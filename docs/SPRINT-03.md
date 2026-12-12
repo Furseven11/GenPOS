@@ -19,7 +19,8 @@ the server (catalog sync is Phase 6–7, central catalog management Phase 8).
 
 Approved by the owner with the default answers (Dec 12, 2026): no variants, VAT-inclusive prices, no scale
 barcodes, 32-character receipt names, about 20,000 products, VAT-registered. Built Dec 12 on PR 3's branch
-(tasks 1–8 and 11). Waiting for the owner's run on the Windows PC (task 9) and the Z108 visit (task 10).
+(tasks 1–8 and 11). **Accepted on the owner's Windows PC (Dec 12):** products, price check, scheduled prices,
+CSV import/export and the cashier permission check all tested good. The Z108 check (task 10) stays open for the next branch visit.
 Standing rule: no paid tools or subscriptions.
 
 ### As built (differences from the plan)
@@ -108,7 +109,7 @@ necessary it will be explained first.
           → "Not found" with "Add product" for users with `catalog.manage`.
 - [x] 8. **Tests and build.** Unit tests for rules, integration tests on SQLite (migration, lookup,
         import), app view models compile-checked; CI green.
-- [ ] 9. **Run on the owner's PC.** Add 10 products by hand (one by weight, one with a BOX pack size),
+- [x] 9. **Run on the owner's PC.** Add 10 products by hand (one by weight, one with a BOX pack size),
         scan or type barcodes, change a price with a future date, import a 200-row CSV, export it, check
         price check speed.
 - [ ] 10. **Z108 (next branch visit).** Same checks with the built-in scanner, plus the Sprint 01/02
