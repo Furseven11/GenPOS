@@ -196,7 +196,7 @@ with JwtBearer. Rate limiting, ECDSA and the CLI need nothing extra.
         using the admin CLI to create a code, linking the Windows app to the local API.
 - [x] 18. **Tests and build.** All new rules covered by unit tests; integration and API tests as above.
         `dotnet build` of the whole solution with 0 warnings / 0 errors (warnings as errors stay on); CI
-        green (CodeQL as decided by the owner).
+        green (CodeQL removed: no paid tools).
 - [ ] 19. **Run on the owner's PC.** Upgrade the existing Windows install (keeps the business, asks for the
         owner account), then walk through: create a cashier and a manager, sign in as cashier, 5 wrong PINs →
         locked, manager unlocks, cashier opens Security settings → manager approval → change saved and
@@ -212,8 +212,8 @@ with JwtBearer. Rate limiting, ECDSA and the CLI need nothing extra.
 
 ## Acceptance criteria (all must pass before Sprint 03)
 
-- `dotnet build` of the whole solution: 0 warnings, 0 errors; all tests pass; CI green (CodeQL per the
-  owner's decision).
+- `dotnet build` of the whole solution: 0 warnings, 0 errors; all tests pass; CI green (no CodeQL: the owner
+  chose no paid tools).
 - A fresh "Start offline" creates the business, first branch, device **and** Owner user in one
   transaction (proven by test), with outbox events for each record.
 - A device upgraded from Sprint 01 keeps its business, branch, device and outbox rows and asks for an

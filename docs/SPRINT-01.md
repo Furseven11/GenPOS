@@ -20,8 +20,7 @@ scanner path was checked on the PC by typing a code (the app read it as a scan).
 
 **Closed by the owner (Dec 12, 2026):** Sprint 01 is accepted on the Windows PC and work moves to Sprint 02.
 The Z108 is at another branch, so the device checks below are **deferred** to the next branch visit and are
-repeated as Sprint 02 task 13. CodeQL is still waiting for the owner's decision (enable code scanning or
-remove the workflow).
+repeated as Sprint 02 task 20. CodeQL was dropped: the owner chose no paid tools (see `docs/SECURITY.md` §7).
 
 ### Deferred / open
 
@@ -32,7 +31,7 @@ remove the workflow).
 | Printer paper width (58/80 mm), cash drawer on RJ12 | task 0 | deferred |
 | Android app runs on the Z108, layout at 800 × 1280 | task 13 | deferred (debug APK already built) |
 | Release-signed APK installs from USB stick; newer build over it keeps data | task 13, acceptance | deferred |
-| CodeQL workflow (needs code scanning on the private repo) | task 12 | waiting for owner decision |
+| CodeQL workflow (needs paid code scanning on the private repo) | task 12 | removed: no paid tools (owner, Dec 12) |
 
 ## Prerequisites (owner's machine — verify, don't assume)
 
@@ -95,9 +94,9 @@ remove the workflow).
 - [x] 12. `.github/workflows/ci.yml`: on push/PR — ubuntu job builds and tests non-MAUI projects and runs
         `dotnet list package --vulnerable --include-transitive` (fail on high/critical); windows job
         installs the `maui` workload and builds the App for Android and Windows. Actions pinned to commit
-        SHAs, minimal `permissions:`. Add `.github/dependabot.yml` (nuget + github-actions) and a CodeQL
-        workflow for C#. Remind the owner to enable secret scanning with push protection and branch
-        protection on `main` in the repo settings.
+        SHAs, minimal `permissions:`. Add `.github/dependabot.yml` (nuget + github-actions). ~~CodeQL workflow~~
+        deferred: no paid tools (CodeQL/secret scanning are paid on private repos). Remind the owner to
+        enable branch protection on `main` in the repo settings.
 - [ ] 13. *(Windows done; Z108 deferred)* Build and run: Windows app opens; Android app opens **on the owner's ZCS Z108 over USB
         debugging** (emulator only if the device isn't connected); layout usable at 800 × 1280 portrait; both can "Start offline"
         and show pending outbox count > 0; Cloud API health returns OK against local PostgreSQL.
