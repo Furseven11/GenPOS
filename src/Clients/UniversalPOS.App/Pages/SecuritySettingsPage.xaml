@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.SecuritySettingsPage"
+             x:DataType="vm:SecuritySettingsViewModel"
+             Title="Security settings">
+    <ScrollView>
+        <VerticalStackLayout Spacing="10" Padding="24" MaximumWidthRequest="600">
+            <Label Text="Security settings" Style="{StaticResource Title}" />
+            <Label Text="These apply to every store of the business." Style="{StaticResource Caption}" />
+            <Label Text="Wrong PINs before a user is locked" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Label Text="{Binding MaxFailedAttempts, StringFormat='{0:0}'}" FontSize="20" VerticalOptions="Center" />
+                <Stepper Grid.Column="1" Value="{Binding MaxFailedAttempts, Mode=TwoWay}" Minimum="3" Maximum="10" Increment="1" />
+            </Grid>
+            <Label Text="Lock the screen after this many idle minutes" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Label Text="{Binding AutoLockMinutes, StringFormat='{0:0}'}" FontSize="20" VerticalOptions="Center" />
+                <Stepper Grid.Column="1" Value="{Binding AutoLockMinutes, Mode=TwoWay}" Minimum="1" Maximum="30" Increment="1" />
+            </Grid>
+            <Label Text="Minimum PIN length" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Label Text="{Binding MinPinLength, StringFormat='{0:0}'}" FontSize="20" VerticalOptions="Center" />
+                <Stepper Grid.Column="1" Value="{Binding MinPinLength, Mode=TwoWay}" Minimum="6" Maximum="12" Increment="1" />
+            </Grid>
+            <Label Text="A manager approval is valid for (seconds)" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Label Text="{Binding ApprovalValidSeconds, StringFormat='{0:0}'}" FontSize="20" VerticalOptions="Center" />
+                <Stepper Grid.Column="1" Value="{Binding ApprovalValidSeconds, Mode=TwoWay}" Minimum="30" Maximum="600" Increment="30" />
+            </Grid>
+            <Label Text="Hours a removed device keeps working before it becomes read-only" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Label Text="{Binding RevokedGraceHours, StringFormat='{0:0}'}" FontSize="20" VerticalOptions="Center" />
+                <Stepper Grid.Column="1" Value="{Binding RevokedGraceHours, Mode=TwoWay}" Minimum="1" Maximum="168" Increment="1" />
+            </Grid>
+            <Label Text="Sign-in screen" />
+            <Picker ItemsSource="{Binding SignInStyles}" SelectedIndex="{Binding SignInStyleIndex, Mode=TwoWay}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+            <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

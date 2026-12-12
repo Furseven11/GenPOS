@@ -1,13 +1,24 @@
+using UniversalPOS.App.Pages;
+using UniversalPOS.App.Services.Ui;
+
 namespace UniversalPOS.App;
 
 public partial class AppShell : Shell
 {
-    public const string StartupRoute = "//startup";
-    public const string FirstRunRoute = "//firstrun";
-    public const string HomeRoute = "//home";
-
     public AppShell()
     {
         InitializeComponent();
+
+        // Screens pushed on top of Home or First run (back button returns).
+        Routing.RegisterRoute(Routes.JoinAccount, typeof(JoinAccountPage));
+        Routing.RegisterRoute(Routes.Users, typeof(UsersPage));
+        Routing.RegisterRoute(Routes.UserEdit, typeof(UserEditPage));
+        Routing.RegisterRoute(Routes.Roles, typeof(RolesPage));
+        Routing.RegisterRoute(Routes.RoleEdit, typeof(RoleEditPage));
+        Routing.RegisterRoute(Routes.Business, typeof(BusinessPage));
+        Routing.RegisterRoute(Routes.SecuritySettings, typeof(SecuritySettingsPage));
+        Routing.RegisterRoute(Routes.AuditLog, typeof(AuditLogPage));
+        Routing.RegisterRoute(Routes.CloudAccount, typeof(CloudAccountPage));
+        Routing.RegisterRoute(Routes.ChangeCredentials, typeof(ChangeCredentialsPage));
     }
 }

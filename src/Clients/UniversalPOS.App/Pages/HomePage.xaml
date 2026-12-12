@@ -6,9 +6,35 @@
              x:DataType="vm:HomeViewModel"
              Title="Home">
     <ScrollView>
-        <VerticalStackLayout Spacing="16" MaximumWidthRequest="600">
-            <Label Text="{Binding BusinessName}" Style="{StaticResource Title}" />
-            <Label Text="{Binding BranchName, StringFormat='Store: {0}'}" />
+        <VerticalStackLayout Spacing="16" Padding="24" MaximumWidthRequest="600">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <VerticalStackLayout>
+                    <Label Text="{Binding BusinessName}" Style="{StaticResource Title}" />
+                    <Label Text="{Binding BranchName, StringFormat='Store: {0}'}" />
+                    <Label Text="{Binding UserName, StringFormat='Signed in: {0}'}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <Button Grid.Column="1" Text="Lock" Command="{Binding LockCommand}" VerticalOptions="Start" />
+                <Button Grid.Column="2" Text="Sign out" Style="{StaticResource SecondaryButton}"
+                        Command="{Binding SignOutCommand}" VerticalOptions="Start" />
+            </Grid>
+
+            <Label Text="{Binding CloudWarning}" TextColor="{StaticResource Danger}"
+                   IsVisible="{Binding CloudWarning, Converter={StaticResource IsNotNullConverter}}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Manage" FontAttributes="Bold" />
+                    <Button Text="Users" Command="{Binding GoCommand}" CommandParameter="users" IsVisible="{Binding CanManageUsers}" />
+                    <Button Text="Roles and permissions" Command="{Binding GoCommand}" CommandParameter="roles" IsVisible="{Binding CanManageRoles}" />
+                    <Button Text="Business and stores" Command="{Binding GoCommand}" CommandParameter="business" IsVisible="{Binding CanManageBusiness}" />
+                    <Button Text="Security settings" Command="{Binding GoCommand}" CommandParameter="securitysettings" IsVisible="{Binding CanEditSettings}" />
+                    <Button Text="Audit log" Command="{Binding GoCommand}" CommandParameter="auditlog" IsVisible="{Binding CanViewAudit}" />
+                    <Button Text="Cloud account" Command="{Binding GoCommand}" CommandParameter="cloudaccount" IsVisible="{Binding CanLinkAccount}" />
+                    <Button Text="Change my PIN or password" Style="{StaticResource SecondaryButton}"
+                            Command="{Binding GoCommand}" CommandParameter="changecredentials" />
+                </VerticalStackLayout>
+            </Border>
 
             <Border Padding="16" StrokeShape="RoundRectangle 8">
                 <VerticalStackLayout Spacing="8">

@@ -1,13 +1,14 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using UniversalPOS.Application.Organization;
+using UniversalPOS.App.Services.Ui;
+using UniversalPOS.Application.Identity;
 using UniversalPOS.Infrastructure.Sqlite.Persistence;
 using UniversalPOS.Infrastructure.Sqlite.Security;
 
 namespace UniversalPOS.App.ViewModels;
 
-/// <summary>Opens (or creates) the encrypted database, then routes to First-run or Home.</summary>
+/// <summary>Opens (or creates) the encrypted database, then routes to First run, Create first user or Sign in.</summary>
 public sealed partial class StartupViewModel(
     DatabaseInitializer initializer,
     IServiceScopeFactory scopes,
@@ -26,8 +27,13 @@ public sealed partial class StartupViewModel(
             await initializer.InitializeAsync();
 
             await using var scope = scopes.CreateAsyncScope();
-            var current = await scope.ServiceProvider.GetRequiredService<GetCurrentBusinessHandler>().HandleAsync();
-            return current is null ? AppShell.FirstRunRoute : AppShell.HomeRoute;
+            var state = await scope.ServiceProvider.GetRequiredService<FirstUserHandler>().GetStartupStateAsync();
+            return state switch
+            {
+                StartupState.NotSetUp => Routes.FirstRun,
+                StartupState.NeedsFirstUser => Routes.FirstUser,
+                _ => Routes.SignIn,
+            };
         }
         catch (LocalDatabaseKeyMissingException ex)
         {

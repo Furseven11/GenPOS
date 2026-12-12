@@ -8,6 +8,7 @@ public partial class HomePage : ContentPage
 
     public HomePage(HomeViewModel viewModel)
     {
+        Resources.Add("IsNotNullConverter", new CommunityToolkit.Maui.Converters.IsNotNullConverter());
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
     }

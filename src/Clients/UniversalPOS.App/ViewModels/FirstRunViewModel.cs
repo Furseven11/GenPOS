@@ -1,14 +1,15 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
-using UniversalPOS.Application.Common;
+using UniversalPOS.App.Services.Ui;
+using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Organization;
-using DomainPlatform = UniversalPOS.Domain.Devices.DevicePlatform;
 
 namespace UniversalPOS.App.ViewModels;
 
-/// <summary>First run: "Start offline" (create business locally) or "Link to account" (Phase 2).</summary>
-public sealed partial class FirstRunViewModel(IServiceScopeFactory scopes) : ObservableObject
+/// <summary>First run: "Start offline" (business, first store and owner created locally) or "Link to account".</summary>
+public sealed partial class FirstRunViewModel(CommandRunner runner, INavigator navigator, IAppEnvironment environment)
+    : PageViewModel(runner)
 {
     [ObservableProperty]
     public partial string BusinessName { get; set; } = string.Empty;
@@ -23,55 +24,67 @@ public sealed partial class FirstRunViewModel(IServiceScopeFactory scopes) : Obs
     public partial string BranchCode { get; set; } = "MAIN";
 
     [ObservableProperty]
-    public partial string? ErrorMessage { get; set; }
+    public partial string OwnerName { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string? InfoMessage { get; set; }
+    public partial string OwnerUsername { get; set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(StartOfflineCommand))]
-    public partial bool IsBusy { get; set; }
+    public partial string OwnerPin { get; set; } = string.Empty;
 
-    private bool CanStart() => !IsBusy;
+    [ObservableProperty]
+    public partial string OwnerPinConfirm { get; set; } = string.Empty;
 
-    [RelayCommand(CanExecute = nameof(CanStart))]
+    [ObservableProperty]
+    public partial string OwnerPassword { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string OwnerPasswordConfirm { get; set; } = string.Empty;
+
+    [RelayCommand]
     private async Task StartOfflineAsync()
     {
-        ErrorMessage = null;
-        InfoMessage = null;
-        IsBusy = true;
-        try
+        if (OwnerPin != OwnerPinConfirm)
         {
-            await using var scope = scopes.CreateAsyncScope();
-            var handler = scope.ServiceProvider.GetRequiredService<CreateLocalBusinessHandler>();
-            await handler.HandleAsync(new CreateLocalBusinessCommand(
+            ErrorMessage = "The two PINs are not the same.";
+            return;
+        }
+
+        if (OwnerPassword != OwnerPasswordConfirm)
+        {
+            ErrorMessage = "The two passwords are not the same.";
+            return;
+        }
+
+        var ok = await RunAsync(async (sp, _) =>
+        {
+            await sp.GetRequiredService<CreateLocalBusinessHandler>().HandleAsync(new CreateLocalBusinessCommand(
                 BusinessCode: string.IsNullOrWhiteSpace(BusinessCode) ? DeriveCode(BusinessName) : BusinessCode,
                 LegalName: BusinessName,
                 TradeName: null,
                 BranchCode: BranchCode,
                 BranchName: BranchName,
                 BranchAddress: null,
-                DeviceName: DeviceInfo.Current.Name is { Length: > 0 } n ? n : DeviceInfo.Current.Model,
-                Platform: DeviceInfo.Current.Platform == Microsoft.Maui.Devices.DevicePlatform.WinUI
-                    ? DomainPlatform.Windows
-                    : DomainPlatform.Android,
-                AppVersion: AppInfo.Current.VersionString));
+                DeviceName: environment.DeviceName,
+                Platform: environment.Platform,
+                AppVersion: environment.AppVersion,
+                Owner: new FirstUserInput(OwnerUsername, OwnerName, OwnerPin, OwnerPassword)));
+        });
 
-            await Shell.Current.GoToAsync(AppShell.HomeRoute);
-        }
-        catch (ValidationException ex)
+        if (ok)
         {
-            ErrorMessage = ex.Message;
-        }
-        finally
-        {
-            IsBusy = false;
+            ClearSecrets();
+            await navigator.GoToAsync(Routes.SignIn);
         }
     }
 
     [RelayCommand]
-    private void LinkToAccount() =>
-        InfoMessage = "Linking to a cloud account comes in a later version. Use \"Start offline\" for now; you can link later.";
+    private Task LinkToAccountAsync() => navigator.GoToAsync(Routes.JoinAccount);
+
+    private void ClearSecrets()
+    {
+        OwnerPin = OwnerPinConfirm = OwnerPassword = OwnerPasswordConfirm = string.Empty;
+    }
 
     /// <summary>"Juan's Sari-Sari Store" → "JUANS-SARI-SARI-ST" (max 20).</summary>
     internal static string DeriveCode(string name)

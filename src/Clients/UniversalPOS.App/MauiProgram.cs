@@ -1,12 +1,15 @@
 using System.Reflection;
 using CommunityToolkit.Maui;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Maui.LifecycleEvents;
 using Microsoft.Extensions.Logging;
 using UniversalPOS.App.Hardware;
 using UniversalPOS.App.Pages;
 using UniversalPOS.App.Services;
+using UniversalPOS.App.Services.Ui;
 using UniversalPOS.App.ViewModels;
 using UniversalPOS.Application;
+using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Infrastructure;
 using UniversalPOS.Infrastructure.Sqlite;
@@ -24,7 +27,8 @@ public static class MauiProgram
         var builder = MauiApp.CreateBuilder();
         builder
             .UseMauiApp<App>()
-            .UseMauiCommunityToolkit();
+            .UseMauiCommunityToolkit()
+            .ConfigureLifecycleEvents(ConfigureInactivityHooks);
 
         LoadConfiguration(builder.Configuration);
 
@@ -46,25 +50,93 @@ public static class MauiProgram
             DatabasePath = Path.Combine(FileSystem.AppDataDirectory, DatabaseFileName),
         });
 
-        // Cloud API (reachability only in Sprint 01).
+        // PIN/password hashing (PBKDF2) and device-signature support.
+        services.AddUniversalPosSecurity();
+
+        // Cloud API: reachability, device enrolment and tokens (Sprint 02).
         var apiBase = builder.Configuration["ApiBaseUrl"];
         services.AddUniversalPosCloudClient(Uri.TryCreate(apiBase, UriKind.Absolute, out var uri) ? uri : null);
+
+        // Device cloud identity: key in the platform keystore, refresh token in SecureStorage.
+#if ANDROID
+        services.AddSingleton<IDeviceKeyStore, UniversalPOS.App.Platforms.AndroidKeystoreDeviceKeyStore>();
+#elif WINDOWS
+        services.AddSingleton<IDeviceKeyStore, UniversalPOS.App.Platforms.WindowsCngDeviceKeyStore>();
+#endif
+        services.AddSingleton<IDeviceCredentialVault, SecureStorageDeviceCredentialVault>();
 
         // Hardware: generic implementations until the ZCS SDK arrives (docs/HARDWARE-Z108.md).
         services.AddSingleton<KeyboardWedgeScanner>();
         services.AddSingleton<IBarcodeScannerService>(sp => sp.GetRequiredService<KeyboardWedgeScanner>());
         services.AddSingleton<IReceiptPrinterService, LoggingNoOpPrinter>();
 
-        // UI
+        // UI services
+        services.AddSingleton<INavigator, ShellNavigator>();
+        services.AddSingleton<IUiDispatcher, MainThreadDispatcher>();
+        services.AddSingleton<IAppEnvironment, MauiAppEnvironment>();
+        services.AddSingleton<IApprovalPrompt, ApprovalPrompt>();
+        services.AddSingleton<SessionScreens>();
+        services.AddSingleton<ISessionScreens>(sp => sp.GetRequiredService<SessionScreens>());
+        services.AddSingleton<InactivityMonitor>();
+        services.AddSingleton<CommandRunner>();
+
+        // Screens
         services.AddSingleton<AppShell>();
-        services.AddTransient<StartupViewModel>();
-        services.AddTransient<StartupPage>();
-        services.AddTransient<FirstRunViewModel>();
-        services.AddTransient<FirstRunPage>();
-        services.AddTransient<HomeViewModel>();
-        services.AddTransient<HomePage>();
+        AddScreen<StartupPage, StartupViewModel>(services);
+        AddScreen<FirstRunPage, FirstRunViewModel>(services);
+        AddScreen<FirstUserPage, FirstUserViewModel>(services);
+        AddScreen<JoinAccountPage, JoinAccountViewModel>(services);
+        AddScreen<SignInPage, SignInViewModel>(services);
+        AddScreen<LockPage, LockViewModel>(services);
+        AddScreen<ApprovalPage, ApprovalViewModel>(services);
+        AddScreen<HomePage, HomeViewModel>(services);
+        AddScreen<UsersPage, UsersViewModel>(services);
+        AddScreen<UserEditPage, UserEditViewModel>(services);
+        AddScreen<RolesPage, RolesViewModel>(services);
+        AddScreen<RoleEditPage, RoleEditViewModel>(services);
+        AddScreen<BusinessPage, BusinessViewModel>(services);
+        AddScreen<SecuritySettingsPage, SecuritySettingsViewModel>(services);
+        AddScreen<AuditLogPage, AuditLogViewModel>(services);
+        AddScreen<CloudAccountPage, CloudAccountViewModel>(services);
+        AddScreen<ChangeCredentialsPage, ChangeCredentialsViewModel>(services);
 
         return builder.Build();
+    }
+
+    private static void AddScreen<TPage, TViewModel>(IServiceCollection services)
+        where TPage : class
+        where TViewModel : class
+    {
+        services.AddTransient<TPage>();
+        services.AddTransient<TViewModel>();
+    }
+
+    /// <summary>Every touch or key press resets the auto-lock timer (Android hooks are in MainActivity).</summary>
+    private static void ConfigureInactivityHooks(ILifecycleBuilder events)
+    {
+#if WINDOWS
+        events.AddWindows(windows => windows.OnActivated((window, _) =>
+        {
+            if (window.Content is not Microsoft.UI.Xaml.UIElement root || root.Tag is "upos-input-hooked")
+            {
+                return;
+            }
+
+            root.Tag = "upos-input-hooked";
+            var monitor = IPlatformApplication.Current?.Services.GetService<InactivityMonitor>();
+            if (monitor is null)
+            {
+                return;
+            }
+
+            root.AddHandler(Microsoft.UI.Xaml.UIElement.PointerPressedEvent,
+                new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => monitor.Touch()), handledEventsToo: true);
+            root.AddHandler(Microsoft.UI.Xaml.UIElement.KeyDownEvent,
+                new Microsoft.UI.Xaml.Input.KeyEventHandler((_, _) => monitor.Touch()), handledEventsToo: true);
+        }));
+#else
+        _ = events;
+#endif
     }
 
     private static void LoadConfiguration(ConfigurationManager configuration)

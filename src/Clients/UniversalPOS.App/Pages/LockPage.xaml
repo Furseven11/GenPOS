@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             x:Class="UniversalPOS.App.Pages.LockPage"
+             x:DataType="vm:LockViewModel"
+             Title="Locked">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="24" MaximumWidthRequest="600">
+            <Label Text="Locked" Style="{StaticResource Title}" />
+            <Label Text="{Binding UserName, StringFormat='Signed in as {0}. Enter your PIN to continue.'}" />
+
+            <ContentView IsVisible="{Binding UsePin}">
+                <controls:PinPad x:Name="PinPad" BindingContext="{Binding Pin}" />
+            </ContentView>
+            <VerticalStackLayout IsVisible="{Binding UsePassword}" Spacing="6">
+                <Label Text="Password" />
+                <Entry x:Name="PasswordBox" Text="{Binding Password}" IsPassword="True" />
+            </VerticalStackLayout>
+
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Button Text="Unlock" Command="{Binding UnlockCommand}" IsEnabled="{Binding IsNotBusy}" />
+            <Button Text="Use password instead" Style="{StaticResource SecondaryButton}" IsVisible="{Binding UsePin}"
+                    Command="{Binding TogglePasswordCommand}" />
+            <Button Text="Use PIN instead" Style="{StaticResource SecondaryButton}" IsVisible="{Binding UsePassword}"
+                    Command="{Binding TogglePasswordCommand}" />
+            <Button Text="Switch user" Style="{StaticResource SecondaryButton}" Command="{Binding SwitchUserCommand}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

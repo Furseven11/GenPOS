@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.RoleEditPage"
+             x:DataType="vm:RoleEditViewModel"
+             Title="Role">
+    <ScrollView>
+        <VerticalStackLayout Spacing="10" Padding="24" MaximumWidthRequest="600">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <Label Text="The Owner role always has every permission and cannot be changed." Style="{StaticResource Caption}"
+                   IsVisible="{Binding IsOwnerRole}" />
+
+            <Label Text="Code" />
+            <Entry Text="{Binding Code}" IsEnabled="{Binding IsNew}" MaxLength="20" IsSpellCheckEnabled="False" />
+            <Label Text="Name" />
+            <Entry Text="{Binding Name}" IsEnabled="{Binding IsEditable}" />
+
+            <Label Text="Permissions" FontAttributes="Bold" Margin="0,8,0,0" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Permissions}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SelectableItem">
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}" />
+                            <VerticalStackLayout VerticalOptions="Center">
+                                <Label Text="{Binding Title}" />
+                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" IsVisible="{Binding HasDetail}" />
+                            </VerticalStackLayout>
+                        </HorizontalStackLayout>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding IsEditable}" />
+            <Button Text="Disable or enable role" Style="{StaticResource SecondaryButton}" Command="{Binding ToggleActiveCommand}"
+                    IsVisible="{Binding IsExisting}" />
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

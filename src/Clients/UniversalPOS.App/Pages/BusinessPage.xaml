@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.BusinessPage"
+             x:DataType="vm:BusinessViewModel"
+             Title="Business and stores">
+    <ScrollView>
+        <VerticalStackLayout Spacing="10" Padding="24" MaximumWidthRequest="600">
+            <Label Text="Business and stores" Style="{StaticResource Title}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+
+            <Label Text="{Binding BusinessCode, StringFormat='Business code: {0}'}" Style="{StaticResource Caption}" />
+            <Label Text="Registered (legal) name" />
+            <Entry Text="{Binding LegalName}" />
+            <Label Text="Trade name (optional)" />
+            <Entry Text="{Binding TradeName}" />
+            <Label Text="Business type (optional)" />
+            <Entry Text="{Binding BusinessType}" Placeholder="e.g. Retail, Food service" />
+            <Button Text="Save business details" Command="{Binding SaveProfileCommand}" IsEnabled="{Binding IsNotBusy}" />
+
+            <Label Text="Stores" FontAttributes="Bold" Margin="0,12,0,0" />
+            <Label Text="Tap a store to edit it." Style="{StaticResource Caption}" />
+            <CollectionView ItemsSource="{Binding Branches}" SelectionMode="Single"
+                            SelectedItem="{Binding SelectedBranch, Mode=TwoWay}" HeightRequest="220">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ListRow">
+                        <VerticalStackLayout Padding="8,8">
+                            <Label Text="{Binding Title}" FontAttributes="Bold" />
+                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <Label Text="{Binding BranchHeading}" FontAttributes="Bold" Margin="0,8,0,0" />
+            <Label Text="Store code" />
+            <Entry Text="{Binding BranchCode}" IsEnabled="{Binding IsNewBranch}" MaxLength="20" />
+            <Label Text="Store name" />
+            <Entry Text="{Binding BranchName}" />
+            <Label Text="Address (optional)" />
+            <Entry Text="{Binding BranchAddress}" />
+            <Button Text="Save store" Command="{Binding SaveBranchCommand}" IsEnabled="{Binding IsNotBusy}" />
+            <Button Text="Close this store" Style="{StaticResource SecondaryButton}" Command="{Binding CloseBranchCommand}"
+                    IsVisible="{Binding IsExistingBranch}" />
+            <Button Text="Add a new store instead" Style="{StaticResource SecondaryButton}" Command="{Binding NewBranchCommand}"
+                    IsVisible="{Binding IsExistingBranch}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

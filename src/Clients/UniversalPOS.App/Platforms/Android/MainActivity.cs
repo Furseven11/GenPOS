@@ -1,5 +1,7 @@
 using Android.App;
 using Android.Content.PM;
+using Android.Views;
+using UniversalPOS.App.Services;
 
 namespace UniversalPOS.App;
 
@@ -13,4 +15,21 @@ namespace UniversalPOS.App;
                            ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden)]
 public class MainActivity : MauiAppCompatActivity
 {
+    private InactivityMonitor? _inactivity;
+
+    // Every touch or key press (including the scan button) resets the auto-lock timer.
+    public override bool DispatchTouchEvent(MotionEvent? e)
+    {
+        Inactivity?.Touch();
+        return base.DispatchTouchEvent(e);
+    }
+
+    public override bool DispatchKeyEvent(KeyEvent? e)
+    {
+        Inactivity?.Touch();
+        return base.DispatchKeyEvent(e);
+    }
+
+    private InactivityMonitor? Inactivity =>
+        _inactivity ??= IPlatformApplication.Current?.Services.GetService(typeof(InactivityMonitor)) as InactivityMonitor;
 }

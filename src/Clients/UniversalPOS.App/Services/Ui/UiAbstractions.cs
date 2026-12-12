@@ -1,0 +1,67 @@
+using UniversalPOS.Domain.Devices;
+
+namespace UniversalPOS.App.Services.Ui;
+
+/// <summary>
+/// Navigation and dialogs for view models. Keeps view models free of MAUI types so they stay simple to test.
+/// Routes are the constants on <see cref="Routes"/>.
+/// </summary>
+public interface INavigator
+{
+    Task GoToAsync(string route, IDictionary<string, object>? parameters = null);
+
+    Task BackAsync();
+
+    Task<bool> ConfirmAsync(string title, string message, string accept = "Yes", string cancel = "No");
+
+    Task AlertAsync(string title, string message);
+}
+
+/// <summary>Runs work on the UI thread.</summary>
+public interface IUiDispatcher
+{
+    void Post(Action action);
+}
+
+/// <summary>Facts about the device the app runs on.</summary>
+public interface IAppEnvironment
+{
+    string DeviceName { get; }
+
+    DevicePlatform Platform { get; }
+
+    string AppVersion { get; }
+}
+
+/// <summary>
+/// Asks a manager for their username and PIN on this screen. Returns the approval id, or null when cancelled.
+/// </summary>
+public interface IApprovalPrompt
+{
+    Task<Guid?> RequestAsync(string permission, CancellationToken cancellationToken = default);
+}
+
+public static class Routes
+{
+    // Top-level screens (absolute routes; navigating to them clears the back stack).
+    public const string Startup = "//startup";
+    public const string FirstRun = "//firstrun";
+    public const string FirstUser = "//firstuser";
+    public const string SignIn = "//signin";
+    public const string Home = "//home";
+
+    // Pushed screens.
+    public const string JoinAccount = "joinaccount";
+    public const string Users = "users";
+    public const string UserEdit = "useredit";
+    public const string Roles = "roles";
+    public const string RoleEdit = "roleedit";
+    public const string Business = "business";
+    public const string SecuritySettings = "securitysettings";
+    public const string AuditLog = "auditlog";
+    public const string CloudAccount = "cloudaccount";
+    public const string ChangeCredentials = "changecredentials";
+
+    /// <summary>Query parameter that carries an entity id (user, role) to an edit screen.</summary>
+    public const string IdParameter = "id";
+}
