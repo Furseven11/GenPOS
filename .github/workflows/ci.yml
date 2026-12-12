@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build-test:
+    name: Build & test (core, infrastructure, API, admin)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore UniversalPOS.CI.slnf
+
+      - name: Build
+        run: dotnet build UniversalPOS.CI.slnf --no-restore -c Release
+
+      # Docker is available on ubuntu runners, so Testcontainers starts a real PostgreSQL.
+      - name: Test
+        run: dotnet test UniversalPOS.CI.slnf --no-build -c Release --logger "trx;LogFileName=results.trx"
+
+      - name: Vulnerable packages (fail on high/critical)
+        shell: bash
+        run: |
+          dotnet list UniversalPOS.CI.slnf package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
+          if grep -qiE '\b(high|critical)\b' vulnerable.txt; then
+            echo "::error::High or critical vulnerable packages found"
+            exit 1
+          fi
+
+  app:
+    name: Build MAUI app (Android + Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install MAUI workload
+        run: dotnet workload install maui
+
+      - name: Install Android SDK dependencies
+        run: dotnet build src/Clients/UniversalPOS.App -t:InstallAndroidDependencies -f net10.0-android -p:AcceptAndroidSDKLicenses=True
+
+      - name: Build Android
+        run: dotnet build src/Clients/UniversalPOS.App -f net10.0-android -c Debug
+
+      - name: Vulnerable packages in the app (fail on high/critical)
+        shell: bash
+        run: |
+          dotnet list src/Clients/UniversalPOS.App package --vulnerable --include-transitive 2>&1 | tee vulnerable-app.txt
+          if grep -qiE '\b(high|critical)\b' vulnerable-app.txt; then
+            echo "::error::High or critical vulnerable packages found in the app"
+            exit 1
+          fi
+
+      - name: Build Windows
+        run: dotnet build src/Clients/UniversalPOS.App -f net10.0-windows10.0.19041.0 -c Debug
