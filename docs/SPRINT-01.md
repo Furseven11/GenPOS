@@ -78,9 +78,9 @@ changes and "Online — cloud API reachable" against the local Cloud API + Docke
 - [x] 12. `.github/workflows/ci.yml`: on push/PR — ubuntu job builds and tests non-MAUI projects and runs
         `dotnet list package --vulnerable --include-transitive` (fail on high/critical); windows job
         installs the `maui` workload and builds the App for Android and Windows. Actions pinned to commit
-        SHAs, minimal `permissions:`. Add `.github/dependabot.yml` (nuget + github-actions) and a CodeQL
-        workflow for C#. Remind the owner to enable secret scanning with push protection and branch
-        protection on `main` in the repo settings.
+        SHAs, minimal `permissions:`. Add `.github/dependabot.yml` (nuget + github-actions). ~~CodeQL workflow~~
+        deferred: no paid tools (CodeQL/secret scanning are paid on private repos). Remind the owner to
+        enable branch protection on `main` in the repo settings.
 - [ ] 13. Build and run: Windows app opens; Android app opens **on the owner's ZCS Z108 over USB
         debugging** (emulator only if the device isn't connected); layout usable at 800 × 1280 portrait; both can "Start offline"
         and show pending outbox count > 0; Cloud API health returns OK against local PostgreSQL.

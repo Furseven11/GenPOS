@@ -15,7 +15,7 @@ marked *later*.
 | Cross-tenant data leak (SaaS) | Tenant from token only, composite FKs, PostgreSQL RLS, tests |
 | Compromised VPS or database | Hardening, least-privilege DB roles, encrypted offsite backups, no public 5432 |
 | Malicious update / leaked signing key | Signed packages + SHA-256 manifest, keystore only in CI secrets, release approvals |
-| Vulnerable dependencies / leaked secrets in git | Dependabot, CodeQL, secret scanning + push protection, vulnerable-package check in CI |
+| Vulnerable dependencies / leaked secrets in git | Dependabot, vulnerable-package check in CI, `.gitignore` for keys/settings (CodeQL and secret scanning deferred: paid on private repos) |
 
 ## 2. Android app (Z108)
 
@@ -97,8 +97,11 @@ marked *later*.
 
 ## 7. Source code, CI and releases
 
-- Private repo; `main` protected (CI must pass; no force-push). Enable **secret scanning with push
-  protection**, **Dependabot** alerts/updates and **CodeQL** for C#.
+- Private repo; `main` protected (CI must pass; no force-push). Enable **Dependabot** alerts/updates (free).
+- **No paid tools or subscriptions** (owner decision, Dec 2026). CodeQL code scanning and secret scanning with push
+  protection require GitHub's paid Code Security / Secret Protection on a private repository, so they are
+  **deferred**. Dependencies are covered by Dependabot plus the vulnerable-package gate below; secrets are kept out by
+  `.gitignore` rules, user-secrets/env vars and review. Revisit if the repo becomes public or the owner opts in.
 - CI runs `dotnet list package --vulnerable --include-transitive` and fails on high/critical findings.
 - GitHub Actions pinned to commit SHAs; minimal `permissions:` per workflow.
 - Android release keystore and Windows signing certificate only in GitHub Actions secrets and an
@@ -119,7 +122,7 @@ device/token revocation tools.
 ## 9. Security work per sprint
 
 - **Sprint 01**: SQLCipher-encrypted local DB with Keystore-held key, `allowBackup=false`, secrets out of
-  repo, CI security checks (vulnerable packages, CodeQL, Dependabot config), audit-log table with hash
+  repo, CI security checks (vulnerable packages, Dependabot config; CodeQL deferred, see §7), audit-log table with hash
   chain skeleton.
 - **Phase 2**: users, PIN/lockout/auto-lock, permissions, manager approval, device enrolment, tokens.
 - **Phase 4**: invoice series, grand total, X/Z readings, e-journal, reprint controls (with

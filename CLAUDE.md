@@ -100,7 +100,9 @@ through the Cloud API over HTTPS.
 - Devices enrol with one-time activation codes; short-lived, rotated, device-bound tokens; signed sync
   batches; remote revocation.
 - Audit trail and e-journal are append-only and hash-chained.
-- CI: secret scanning, Dependabot, CodeQL, vulnerable-package check. No secrets in the repo, ever.
+- CI: Dependabot and the vulnerable-package check (fail on high/critical). No secrets in the repo, ever.
+  **No paid tools or subscriptions** in this project: CodeQL and secret scanning/push protection need GitHub's
+  paid Code Security / Secret Protection on a private repo, so they are deferred until the owner decides otherwise.
 
 ### Philippine compliance (details in `docs/COMPLIANCE-PH.md`)
 - Print **"Invoice"**, never "Official Receipt". Invoice content follows RR 7-2024 (seller TIN + branch

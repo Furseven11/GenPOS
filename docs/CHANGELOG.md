@@ -13,4 +13,4 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - MAUI app: First-run ("Start offline" / "Link to account" placeholder) and Home (business, store, pending uploads,
   API status, scanner test). `com.universalpos.app` 0.1.0 (1). No invoice printing.
 - Admin portal shell showing Cloud API health.
-- CI (build, tests with PostgreSQL, vulnerable-package gate, MAUI Android + Windows build), CodeQL, Dependabot.
+- CI (build, tests with PostgreSQL, vulnerable-package gate, MAUI Android + Windows build), Dependabot. CodeQL deferred (paid on private repos).
