@@ -204,7 +204,7 @@ public sealed class SalesDomainTests
     public void Sales_permissions_are_in_catalogue_version_4_and_cashiers_can_sell()
     {
         Permissions.CatalogVersion.ShouldBeGreaterThanOrEqualTo(4);
-        Permissions.All.Where(p => p.Key.StartsWith("sales.", StringComparison.Ordinal)).ShouldAllBe(p => p.Since == 4);
+        Permissions.All.Where(p => p.Key.StartsWith("sales.", StringComparison.Ordinal)).ShouldAllBe(p => p.Since >= 4);
         var cashier = SystemRoles.Defaults.Single(r => r.Code == SystemRoles.Cashier).Permissions;
         cashier.ShouldContain(Permissions.SalesSell);
         cashier.ShouldNotContain(Permissions.SalesVoid);

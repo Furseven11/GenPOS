@@ -69,6 +69,23 @@ public sealed class Product : AuditableEntity, ITenantOwned
     /// <summary>File name of the product photo in the app's data folder (256×256 JPEG), or null.</summary>
     public string? ImageFile { get; private set; }
 
+    /// <summary>Qualifies for the SC/PWD 20 % discount and VAT exemption (e.g. medicines). Sprint 06.</summary>
+    public bool ScPwdQualified { get; private set; }
+
+    /// <summary>A basic necessity or prime commodity (rice, sugar, cooking oil …) for the SC/PWD 5 % special discount.</summary>
+    public bool Bnpc { get; private set; }
+
+    /// <summary>May be returned for a refund (default true).</summary>
+    public bool Returnable { get; private set; } = true;
+
+    public void SetComplianceFlags(bool scPwdQualified, bool bnpc, bool returnable, DateTimeOffset now)
+    {
+        ScPwdQualified = scPwdQualified;
+        Bnpc = bnpc;
+        Returnable = returnable;
+        Touch(now);
+    }
+
     /// <summary>Lower-case, accent-free name + receipt name + SKU, for "contains" search.</summary>
     public string SearchKey { get; private set; } = null!;
 

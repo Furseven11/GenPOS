@@ -1,5 +1,6 @@
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Compliance;
 
 namespace UniversalPOS.Domain.Sales;
 
@@ -13,6 +14,9 @@ public enum SaleStatus
 /// <param name="UnitPrice">VAT-inclusive price of one <paramref name="UnitId"/>.</param>
 /// <param name="ListPrice">The retail price before a break, wholesale or override.</param>
 /// <param name="UnitCost">Average cost of one base unit at the time of sale (cost of goods sold).</param>
+/// <param name="ScPwdQualified">Product flag (Sprint 06): the item gets the SC/PWD main rate.</param>
+/// <param name="Bnpc">Product flag (Sprint 06): basic necessity / prime commodity.</param>
+/// <param name="Returnable">Product flag (Sprint 06): the item can be taken back.</param>
 public sealed record SaleLineDraft(
     Guid ProductId,
     string Sku,
@@ -29,16 +33,22 @@ public sealed record SaleLineDraft(
     TaxKind TaxKind,
     decimal TaxRate,
     bool TracksStock,
-    Money UnitCost);
+    Money UnitCost,
+    bool ScPwdQualified = false,
+    bool Bnpc = false,
+    bool Returnable = true);
 
 /// <summary>Money handed over in one way of paying. Cash may be more than due (change); other methods may not.</summary>
 public sealed record TenderDraft(string MethodCode, string MethodName, bool IsCash, Money Given, string? Reference);
 
-/// <summary>Line money once the sale's discount is shared out.</summary>
-public sealed record ComputedLine(Money Gross, Money LineDiscount, Money SaleDiscountShare, Money Net, Money Vat);
+/// <summary>Line money once the sale's discount is shared out and any special discount applied.</summary>
+/// <param name="VatExemption">VAT taken off a VAT-inclusive price because the line is sold VAT-exempt (SC/PWD).</param>
+public sealed record ComputedLine(Money Gross, Money LineDiscount, Money SaleDiscountShare, Money Net, Money Vat,
+    SpecialDiscountKind? SpecialKind, Money SpecialDiscount, Money VatExemption);
 
+/// <summary>Sale totals. <c>VatableSales + Vat + VatExemptSales + ZeroRatedSales = Total</c> always holds.</summary>
 public sealed record SaleTotals(Money Gross, Money LineDiscounts, Money SaleDiscount, Money Total, Money VatableSales, Money Vat,
-    Money VatExemptSales, Money ZeroRatedSales);
+    Money VatExemptSales, Money ZeroRatedSales, Money SpecialDiscounts, Money VatExemptions);
 
 /// <summary>Centavo arithmetic for sales: line gross, discounts, the sale discount shared pro rata, VAT out of VAT-inclusive prices.</summary>
 public static class SaleMath
@@ -64,10 +74,17 @@ public static class SaleMath
         return new Money(amount);
     }
 
-    public static (IReadOnlyList<ComputedLine> Lines, SaleTotals Totals) Compute(IReadOnlyList<SaleLineDraft> lines, Money saleDiscount)
+    /// <summary>
+    /// Computes lines and totals. With a <paramref name="special"/> discount, qualified lines get the main rate (VAT removed
+    /// first when the rule exempts them: ₱112 → ₱100 → less 20 % → ₱80) and BNPC lines the smaller rate on purchases up to
+    /// the remaining weekly cap. Special lines take no other discount (no double discount).
+    /// </summary>
+    public static (IReadOnlyList<ComputedLine> Lines, SaleTotals Totals) Compute(IReadOnlyList<SaleLineDraft> lines, Money saleDiscount,
+        SpecialDiscountRequest? special = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var afterLine = new List<(Money Gross, Money LineDiscount, Money Base)>();
+        var work = new List<LineWork>();
+        var capLeft = special?.BnpcCapRemaining.Amount ?? 0m;
         foreach (var l in lines)
         {
             var gross = Gross(l.UnitPrice, l.Quantity);
@@ -76,66 +93,123 @@ public static class SaleMath
                 throw new DomainException($"{l.Name}: the discount is more than the line.");
             }
 
-            afterLine.Add((gross, l.LineDiscount, gross - l.LineDiscount));
+            var w = new LineWork { Gross = gross.Amount, LineDiscount = l.LineDiscount.Amount };
+            if (special is not null && l.ScPwdQualified && special.QualifiedPercent > 0)
+            {
+                w.Kind = SpecialDiscountKind.Qualified;
+                var exempt = special.VatExempt && l.TaxKind == TaxKind.Vat && l.TaxRate > 0;
+                var baseAmount = exempt ? Centavos(gross.Amount / (1 + l.TaxRate)) : gross.Amount;
+                w.VatExemption = gross.Amount - baseAmount;
+                w.VatExempted = exempt;
+                w.Special = Centavos(baseAmount * special.QualifiedPercent / 100m);
+            }
+            else if (special is not null && l.Bnpc && special.BnpcPercent > 0 && capLeft > 0 && gross.Amount > 0)
+            {
+                w.Kind = SpecialDiscountKind.Bnpc;
+                var covered = Math.Min(gross.Amount, capLeft);
+                capLeft -= covered;
+                w.Special = Centavos(covered * special.BnpcPercent / 100m);
+            }
+
+            if (w.Kind is not null && w.LineDiscount > 0)
+            {
+                throw new DomainException($"{l.Name}: remove the line discount; it already gets the special discount.");
+            }
+
+            work.Add(w);
         }
 
-        var baseTotal = afterLine.Sum(x => x.Base.Amount);
+        // The sale discount is shared over ordinary lines only, by line amount; the last such line takes the rounding difference.
+        var sharable = work.Select(w => w.Kind is null ? w.Gross - w.LineDiscount : 0m).ToArray();
+        var baseTotal = sharable.Sum();
         if (saleDiscount.IsNegative || saleDiscount.Amount > baseTotal)
         {
-            throw new DomainException("The sale discount is more than the sale.");
+            throw new DomainException(baseTotal == 0 && saleDiscount.Amount > 0
+                ? "A sale discount can't go on items that get the special discount."
+                : "The sale discount is more than the sale.");
         }
 
-        // Share the sale discount by line amount; the last line with an amount takes the rounding difference.
-        var shares = new decimal[lines.Count];
-        var lastIndex = afterLine.FindLastIndex(x => x.Base.Amount > 0);
+        var lastIndex = Array.FindLastIndex(sharable, x => x > 0);
         var given = 0m;
-        for (var i = 0; i < lines.Count; i++)
+        for (var i = 0; i < work.Count; i++)
         {
-            if (baseTotal == 0 || afterLine[i].Base.Amount == 0)
+            if (baseTotal == 0 || sharable[i] == 0)
             {
                 continue;
             }
 
-            shares[i] = i == lastIndex ? saleDiscount.Amount - given : Centavos(saleDiscount.Amount * afterLine[i].Base.Amount / baseTotal);
-            given += shares[i];
+            work[i].Share = i == lastIndex ? saleDiscount.Amount - given : Centavos(saleDiscount.Amount * sharable[i] / baseTotal);
+            given += work[i].Share;
         }
 
         var computed = new List<ComputedLine>();
-        decimal vatable = 0, vat = 0, exempt = 0, zero = 0;
+        decimal vatable = 0, vat = 0, exemptSales = 0, zero = 0;
         for (var i = 0; i < lines.Count; i++)
         {
-            var net = afterLine[i].Base.Amount - shares[i];
             var l = lines[i];
-            var lineVat = l.TaxKind == TaxKind.Vat && l.TaxRate > 0 ? Centavos(net * l.TaxRate / (1 + l.TaxRate)) : 0m;
-            switch (l.TaxKind)
+            var w = work[i];
+            var net = w.Gross - w.LineDiscount - w.Share - w.VatExemption - w.Special;
+            var lineVat = !w.VatExempted && l.TaxKind == TaxKind.Vat && l.TaxRate > 0 ? Centavos(net * l.TaxRate / (1 + l.TaxRate)) : 0m;
+            if (w.VatExempted || l.TaxKind == TaxKind.VatExempt)
             {
-                case TaxKind.Vat:
-                    vatable += net - lineVat;
-                    vat += lineVat;
-                    break;
-                case TaxKind.VatExempt:
-                    exempt += net;
-                    break;
-                default:
-                    zero += net;
-                    break;
+                exemptSales += net;
+            }
+            else if (l.TaxKind == TaxKind.Vat)
+            {
+                vatable += net - lineVat;
+                vat += lineVat;
+            }
+            else
+            {
+                zero += net;
             }
 
-            computed.Add(new ComputedLine(afterLine[i].Gross, afterLine[i].LineDiscount, new Money(shares[i]), new Money(net), new Money(lineVat)));
+            computed.Add(new ComputedLine(new Money(w.Gross), new Money(w.LineDiscount), new Money(w.Share), new Money(net), new Money(lineVat),
+                w.Kind, new Money(w.Special), new Money(w.VatExemption)));
         }
 
         var totals = new SaleTotals(
-            new Money(afterLine.Sum(x => x.Gross.Amount)),
-            new Money(afterLine.Sum(x => x.LineDiscount.Amount)),
+            new Money(work.Sum(x => x.Gross)),
+            new Money(work.Sum(x => x.LineDiscount)),
             saleDiscount,
             new Money(computed.Sum(c => c.Net.Amount)),
             new Money(vatable),
             new Money(vat),
-            new Money(exempt),
-            new Money(zero));
+            new Money(exemptSales),
+            new Money(zero),
+            new Money(work.Sum(x => x.Special)),
+            new Money(work.Sum(x => x.VatExemption)));
         return (computed, totals);
     }
+
+    private sealed class LineWork
+    {
+        public decimal Gross { get; init; }
+
+        public decimal LineDiscount { get; init; }
+
+        public decimal Share { get; set; }
+
+        public SpecialDiscountKind? Kind { get; set; }
+
+        public decimal Special { get; set; }
+
+        public decimal VatExemption { get; set; }
+
+        public bool VatExempted { get; set; }
+    }
 }
+
+/// <summary>Sprint 06 parts of a sale: the terminal's invoice series number, the special discount and the buyer's details.</summary>
+/// <param name="BuyerTinProtected">Buyer TIN, already field-encrypted by the Application layer.</param>
+public sealed record SaleExtras(
+    string? InvoiceNumber,
+    SpecialDiscountRequest? Special = null,
+    Guid? BeneficiaryId = null,
+    string? BeneficiaryName = null,
+    string? BuyerName = null,
+    string? BuyerAddress = null,
+    string? BuyerTinProtected = null);
 
 /// <summary>
 /// A completed sale (immutable). Lines keep snapshots of the product at the time of sale; payments record what was
@@ -150,10 +224,11 @@ public sealed class Sale : Entity, ITenantOwned
 
     public Sale(Guid id, Guid tenantId, Guid branchId, Guid deviceId, Guid userId, string number, PriceMode priceMode, string? customerName,
         IReadOnlyList<SaleLineDraft> lines, Money saleDiscount, IReadOnlyList<TenderDraft> tenders, DateTimeOffset occurredAt, Guid? approvedBy,
-        Guid? customerId = null)
+        Guid? customerId = null, SaleExtras? extras = null)
         : base(id)
     {
         ArgumentNullException.ThrowIfNull(lines);
+        extras ??= new SaleExtras(null);
         ArgumentNullException.ThrowIfNull(tenders);
         TenantId = Guard.NotEmpty(tenantId, nameof(tenantId));
         BranchId = Guard.NotEmpty(branchId, nameof(branchId));
@@ -181,7 +256,25 @@ public sealed class Sale : Entity, ITenantOwned
             throw new DomainException($"{l.Name}: the quantity must be more than zero and the price can't be negative.");
         }
 
-        var (computed, totals) = SaleMath.Compute(lines, saleDiscount);
+        InvoiceNumber = Guard.Optional(extras.InvoiceNumber, "Invoice number", 20);
+        var (computed, totals) = SaleMath.Compute(lines, saleDiscount, extras.Special);
+        if (extras.Special is not null)
+        {
+            if (computed.All(c => c.SpecialKind is null))
+            {
+                throw new DomainException("No item in this sale gets the special discount.");
+            }
+
+            SpecialDiscountType = Guard.Code(extras.Special.TypeCode, "Discount type");
+            BeneficiaryId = extras.BeneficiaryId is { } b && b != Guid.Empty
+                ? b
+                : throw new DomainException("Enter the beneficiary's name and ID for the special discount.");
+            BeneficiaryName = Guard.Required(extras.BeneficiaryName ?? string.Empty, "Beneficiary name", 100);
+        }
+
+        BuyerName = Guard.Optional(extras.BuyerName, "Buyer name", 120);
+        BuyerAddress = Guard.Optional(extras.BuyerAddress, "Buyer address", 200);
+        BuyerTinProtected = Guard.Optional(extras.BuyerTinProtected, "Buyer TIN", 500);
         for (var i = 0; i < lines.Count; i++)
         {
             _lines.Add(new SaleLine(i + 1, lines[i], computed[i]));
@@ -195,6 +288,8 @@ public sealed class Sale : Entity, ITenantOwned
         VatAmount = totals.Vat;
         VatExemptSales = totals.VatExemptSales;
         ZeroRatedSales = totals.ZeroRatedSales;
+        SpecialDiscounts = totals.SpecialDiscounts;
+        VatExemptions = totals.VatExemptions;
         ApplyTenders(tenders);
         if (ChargedAmount > Money.Zero && CustomerId is null)
         {
@@ -214,6 +309,28 @@ public sealed class Sale : Entity, ITenantOwned
 
     /// <summary>Per-device number, e.g. <c>SAL-1A2B3C4D-000123</c> (not a BIR invoice series).</summary>
     public string Number { get; private set; } = null!;
+
+    /// <summary>The terminal's gap-free invoice series number (Sprint 06); null on sales made before it.</summary>
+    public string? InvoiceNumber { get; private set; }
+
+    /// <summary>Special discount type code (SC, PWD…) when one was given.</summary>
+    public string? SpecialDiscountType { get; private set; }
+
+    public Guid? BeneficiaryId { get; private set; }
+
+    /// <summary>Beneficiary name as printed on the document.</summary>
+    public string? BeneficiaryName { get; private set; }
+
+    public string? BuyerName { get; private set; }
+
+    public string? BuyerAddress { get; private set; }
+
+    /// <summary>Buyer TIN, field-encrypted.</summary>
+    public string? BuyerTinProtected { get; private set; }
+
+    public Money SpecialDiscounts { get; private set; }
+
+    public Money VatExemptions { get; private set; }
 
     public PriceMode PriceMode { get; private set; }
 
@@ -334,6 +451,10 @@ public sealed class SaleLine
         Net = c.Net;
         VatAmount = c.Vat;
         CostAmount = d.TracksStock ? new Money(SaleMath.Centavos(d.UnitCost.Amount * d.QuantityInBase.Value)) : Money.Zero;
+        SpecialKind = c.SpecialKind;
+        SpecialDiscount = c.SpecialDiscount;
+        VatExemption = c.VatExemption;
+        Returnable = d.Returnable;
     }
 
     private SaleLine() { }
@@ -382,6 +503,14 @@ public sealed class SaleLine
     public Money VatAmount { get; private set; }
 
     public Money CostAmount { get; private set; }
+
+    public SpecialDiscountKind? SpecialKind { get; private set; }
+
+    public Money SpecialDiscount { get; private set; }
+
+    public Money VatExemption { get; private set; }
+
+    public bool Returnable { get; private set; } = true;
 }
 
 public sealed class SalePayment
@@ -421,9 +550,10 @@ public sealed class SalePayment
 public sealed class SaleVoid : Entity, ITenantOwned
 {
     public SaleVoid(Guid id, Guid tenantId, Guid branchId, Guid deviceId, Guid userId, string number, Guid saleId, string saleNumber,
-        string reason, DateTimeOffset occurredAt, Guid? approvedBy)
+        string reason, DateTimeOffset occurredAt, Guid? approvedBy, string? seriesNumber = null)
         : base(id)
     {
+        SeriesNumber = Guard.Optional(seriesNumber, "Void number", 20);
         TenantId = Guard.NotEmpty(tenantId, nameof(tenantId));
         BranchId = Guard.NotEmpty(branchId, nameof(branchId));
         DeviceId = Guard.NotEmpty(deviceId, nameof(deviceId));
@@ -451,6 +581,9 @@ public sealed class SaleVoid : Entity, ITenantOwned
     public Guid SaleId { get; private set; }
 
     public string SaleNumber { get; private set; } = null!;
+
+    /// <summary>The terminal's void series number (Sprint 06).</summary>
+    public string? SeriesNumber { get; private set; }
 
     public string Reason { get; private set; } = null!;
 

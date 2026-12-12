@@ -43,10 +43,15 @@ public static class Permissions
     public const string CustomersPayment = "customers.payment";
     public const string CustomersPaymentVoid = "customers.payment_void";
     public const string CustomersAdjust = "customers.adjust";
+    public const string SalesReturn = "sales.return";
+    public const string SalesSpecialDiscount = "sales.special_discount";
+    public const string BirSettings = "bir.settings";
+    public const string EJournalView = "ejournal.view";
+    public const string EJournalExport = "ejournal.export";
 
     /// <summary>Highest <see cref="PermissionDefinition.Since"/>. 1 = Sprint 02, 2 = Sprint 03 (catalog), 3 = Sprint 04 (inventory),
-    /// 4 = Sprint 05 (selling), 5 = Sprint 05b (customers and utang).</summary>
-    public const int CatalogVersion = 5;
+    /// 4 = Sprint 05 (selling), 5 = Sprint 05b (customers and utang), 6 = Sprint 06 (BIR controls).</summary>
+    public const int CatalogVersion = 6;
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -80,6 +85,11 @@ public static class Permissions
         new(CustomersPayment, "Take customer payments on account", Approvable: true, Since: 5),
         new(CustomersPaymentVoid, "Void a customer payment (same day)", Approvable: true, Since: 5),
         new(CustomersAdjust, "Adjust a customer balance (opening balance, corrections)", Approvable: true, Since: 5),
+        new(SalesReturn, "Take back items and refund (returns)", Approvable: true, Since: 6),
+        new(SalesSpecialDiscount, "Give SC/PWD and other special discounts with the beneficiary's details", Approvable: true, Since: 6),
+        new(BirSettings, "Enter the terminal's BIR registration details", Approvable: true, Since: 6),
+        new(EJournalView, "View the e-journal and the special-discount register", Approvable: true, ReadOnly: true, Since: 6),
+        new(EJournalExport, "Export the e-journal and the special-discount register", Approvable: true, ReadOnly: true, Since: 6),
     ];
 
     public static PermissionDefinition? Find(string key) => All.FirstOrDefault(p => p.Key == key);
@@ -111,12 +121,14 @@ public static class SystemRoles
             Identity.Permissions.CustomersView, Identity.Permissions.CustomersAdd, Identity.Permissions.CustomersManage,
             Identity.Permissions.CustomersCharge, Identity.Permissions.CustomersCreditOverLimit, Identity.Permissions.CustomersPayment,
             Identity.Permissions.CustomersPaymentVoid, Identity.Permissions.CustomersAdjust,
+            Identity.Permissions.SalesReturn, Identity.Permissions.SalesSpecialDiscount, Identity.Permissions.EJournalView,
+            Identity.Permissions.EJournalExport,
         ]),
         (Cashier, "Cashier",
         [
             Identity.Permissions.InventoryView, Identity.Permissions.SalesSell, Identity.Permissions.SalesDiscount,
             Identity.Permissions.CustomersView, Identity.Permissions.CustomersAdd, Identity.Permissions.CustomersCharge,
-            Identity.Permissions.CustomersPayment,
+            Identity.Permissions.CustomersPayment, Identity.Permissions.SalesSpecialDiscount,
         ]),
     ];
 }
