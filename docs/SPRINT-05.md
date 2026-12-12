@@ -19,7 +19,7 @@ REGISTERED WITH BIR`** and never the word "Invoice" until Sprint 06 and the term
 **Approved Dec 12, 2026** with the default answers to all six questions (80 mm + on-screen preview + LAN ESC/POS
 printer; several breaks per unit; ₱-amount entry; 10 % cashier discount limit; same-day manager void now;
 Cash/GCash/Maya/Card/Bank/Other with references for non-cash). **Built Dec 12** (app 0.5.0): tasks 1–7 and 10 done;
-task 8 (owner's PC run) and task 9 (Z108) are open. The Sprint 01–04 Z108 checks stay open for the next branch
+task 8 (owner's PC run) passed on Dec 12 (owner: tested, more real-store testing to follow while Sprint 05b goes ahead); task 9 (Z108) is open. The Sprint 01–04 Z108 checks stay open for the next branch
 visit. Standing rule: no paid tools or subscriptions.
 
 ## Design summary
@@ -80,7 +80,7 @@ lines of our own code; image resizing uses MAUI graphics).
         Home gets a big **Sell** button.
 - [x] 7. **Tests and build.** Unit tests for prices, breaks, discounts, VAT, change; integration tests on SQLite;
         view models compile-checked; CI green.
-- [ ] 8. **Run on the owner's PC.** Sell rice by the kilo and by ₱ amount, a sack sale that reaches the wholesale
+- [x] 8. **Run on the owner's PC** (Dec 12; real-store testing continues). Sell rice by the kilo and by ₱ amount, a sack sale that reaches the wholesale
         break, WHOLESALE ALL, a discount needing approval, split cash + GCash, quick tender and change, hold and
         resume, receipt preview, a void; stock and sales list are right.
 - [ ] 9. **Z108 (next branch visit).** Scanner, portrait layout, built-in printer once the ZCS SDK is here.
