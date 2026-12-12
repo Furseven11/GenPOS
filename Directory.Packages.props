@@ -15,12 +15,15 @@
   </ItemGroup>
   <ItemGroup Label="Extensions">
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Label="Cloud API">
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />

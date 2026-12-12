@@ -40,6 +40,10 @@ public static class DependencyInjection
         services.AddScoped<IOutboxQueries, OutboxQueries>();
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<IAuditChainVerifier, AuditChainVerifier>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IRoleRepository, RoleRepository>();
+        services.AddScoped<ISecuritySettingsRepository, SecuritySettingsRepository>();
+        services.AddScoped<IAuditLogQueries, AuditLogQueries>();
         return services;
 
         static void Configure(IServiceProvider sp, DbContextOptionsBuilder o) =>

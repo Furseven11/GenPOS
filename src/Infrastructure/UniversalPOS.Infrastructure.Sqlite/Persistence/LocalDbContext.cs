@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Devices;
+using UniversalPOS.Domain.Identity;
 using UniversalPOS.Domain.Organization;
 using UniversalPOS.Infrastructure.Sqlite.Persistence.Converters;
 using UniversalPOS.Infrastructure.Sqlite.Persistence.Records;
@@ -21,6 +22,9 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
     public DbSet<DocumentSequence> DocumentSequences => Set<DocumentSequence>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
     public DbSet<AuditLogRecord> AuditLogs => Set<AuditLogRecord>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<BusinessSettingRecord> BusinessSettings => Set<BusinessSettingRecord>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

@@ -2,6 +2,8 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using UniversalPOS.Application;
+using UniversalPOS.Application.Identity;
+using UniversalPOS.Infrastructure;
 using UniversalPOS.Application.Organization;
 using UniversalPOS.Domain.Devices;
 using UniversalPOS.Infrastructure.Sqlite;
@@ -19,6 +21,10 @@ internal sealed class LocalDatabase : IAsyncDisposable
         Services = services;
         Keys = keys;
     }
+
+    public const string OwnerUsername = "owner";
+    public const string OwnerPin = "135790";
+    public const string OwnerPassword = "owner-password-1";
 
     public string Directory { get; }
 
@@ -40,6 +46,7 @@ internal sealed class LocalDatabase : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
         services.AddUniversalPosApplication();
+        services.AddUniversalPosSecurity();
         services.AddUniversalPosSqlite(new SqliteDatabaseOptions { DatabasePath = Path.Combine(directory, "universalpos.db") });
         services.AddSingleton<ILocalKeyStore>(keys);
         configure?.Invoke(services);
@@ -54,7 +61,8 @@ internal sealed class LocalDatabase : IAsyncDisposable
         await using var scope = Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<CreateLocalBusinessHandler>().HandleAsync(
             new CreateLocalBusinessCommand("ACME", "Acme Trading Inc.", "Acme Mart", "MAIN", "Main Store", null,
-                "Counter 1", DevicePlatform.Android, "0.1.0"));
+                "Counter 1", DevicePlatform.Android, "0.1.0",
+                new FirstUserInput(OwnerUsername, "Olivia Owner", OwnerPin, OwnerPassword)));
     }
 
     public async Task<T> WithDbAsync<T>(Func<LocalDbContext, Task<T>> action)

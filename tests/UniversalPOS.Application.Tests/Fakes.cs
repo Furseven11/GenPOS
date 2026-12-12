@@ -1,24 +1,33 @@
+using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.Abstractions.Security;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Domain.Devices;
+using UniversalPOS.Domain.Identity;
 using UniversalPOS.Domain.Organization;
 
 namespace UniversalPOS.Application.Tests;
 
 /// <summary>
-/// In-memory store with transactional semantics: staged changes are only applied when the unit of work
-/// completes without an exception.
+/// In-memory store with transactional semantics for additions: staged adds are only applied when the unit of
+/// work completes without an exception. (Changes to already-loaded entities apply immediately, as with EF's
+/// change tracker before SaveChanges.)
 /// </summary>
 internal sealed class FakeStore : IUnitOfWork, ITenantRepository, IBusinessProfileRepository, IBranchRepository,
-    IDeviceRepository, IAppSettingsRepository, IOutboxWriter, IOutboxQueries, IAuditLog
+    IDeviceRepository, IAppSettingsRepository, IOutboxWriter, IOutboxQueries, IAuditLog, IUserRepository, IRoleRepository,
+    ISecuritySettingsRepository, IAuditLogQueries
 {
     private readonly List<Action> _staged = [];
+    private int _depth;
 
     public List<Tenant> Tenants { get; } = [];
     public List<BusinessProfile> Profiles { get; } = [];
     public List<Branch> Branches { get; } = [];
     public List<Device> Devices { get; } = [];
+    public List<User> Users { get; } = [];
+    public List<Role> Roles { get; } = [];
+    public List<(Guid TenantId, SecuritySettings Settings)> SecuritySettingVersions { get; } = [];
     public Dictionary<string, string> Settings { get; } = [];
     public List<(string EventType, Guid AggregateId, object? Payload)> Outbox { get; } = [];
     public List<AuditEntry> Audit { get; } = [];
@@ -27,14 +36,27 @@ internal sealed class FakeStore : IUnitOfWork, ITenantRepository, IBusinessProfi
 
     public async Task ExecuteAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken = default)
     {
-        _staged.Clear();
-        await work(cancellationToken);
-        foreach (var apply in _staged)
+        if (_depth > 0)
         {
-            apply();
+            await work(cancellationToken);
+            return;
         }
 
+        _depth++;
         _staged.Clear();
+        try
+        {
+            await work(cancellationToken);
+            foreach (var apply in _staged)
+            {
+                apply();
+            }
+        }
+        finally
+        {
+            _staged.Clear();
+            _depth--;
+        }
     }
 
     public Task<bool> AnyAsync(CancellationToken cancellationToken = default) => Task.FromResult(Tenants.Count > 0);
@@ -52,10 +74,16 @@ internal sealed class FakeStore : IUnitOfWork, ITenantRepository, IBusinessProfi
     Task<Branch?> IBranchRepository.GetAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(Branches.FirstOrDefault(b => b.Id == id));
 
+    Task<IReadOnlyList<Branch>> IBranchRepository.ListAsync(Guid tenantId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Branch>>(Branches.Where(b => b.TenantId == tenantId).ToList());
+
     public void Add(Branch branch) => _staged.Add(() => Branches.Add(branch));
 
     Task<Device?> IDeviceRepository.GetAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(Devices.FirstOrDefault(d => d.Id == id));
+
+    public Task<bool> AnyInBranchAsync(Guid branchId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Devices.Any(d => d.BranchId == branchId));
 
     public void Add(Device device) => _staged.Add(() => Devices.Add(device));
 
@@ -87,9 +115,88 @@ internal sealed class FakeStore : IUnitOfWork, ITenantRepository, IBusinessProfi
         _staged.Add(() => Audit.Add(entry));
         return Task.CompletedTask;
     }
+
+    Task<User?> IUserRepository.GetAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(Users.FirstOrDefault(u => u.Id == id));
+
+    public Task<User?> GetByUsernameAsync(Guid tenantId, string normalizedUsername, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Users.FirstOrDefault(u => u.TenantId == tenantId && u.Username == normalizedUsername));
+
+    Task<IReadOnlyList<User>> IUserRepository.ListAsync(Guid tenantId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<User>>(Users.Where(u => u.TenantId == tenantId).ToList());
+
+    Task<bool> IUserRepository.AnyAsync(Guid tenantId, CancellationToken cancellationToken) =>
+        Task.FromResult(Users.Any(u => u.TenantId == tenantId));
+
+    public void Add(User user) => _staged.Add(() => Users.Add(user));
+
+    Task<Role?> IRoleRepository.GetAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(Roles.FirstOrDefault(r => r.Id == id));
+
+    Task<IReadOnlyList<Role>> IRoleRepository.ListAsync(Guid tenantId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Role>>(Roles.Where(r => r.TenantId == tenantId).ToList());
+
+    public void Add(Role role) => _staged.Add(() => Roles.Add(role));
+
+    Task<SecuritySettings> ISecuritySettingsRepository.GetAsync(Guid tenantId, CancellationToken cancellationToken) =>
+        Task.FromResult(SecuritySettingVersions.LastOrDefault(s => s.TenantId == tenantId).Settings ?? SecuritySettings.Default);
+
+    public Task SaveAsync(Guid tenantId, SecuritySettings settings, Guid? changedBy, CancellationToken cancellationToken = default)
+    {
+        _staged.Add(() => SecuritySettingVersions.Add((tenantId, settings)));
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<AuditLogItem>> ListAsync(AuditLogQuery query, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<AuditLogItem>>(Audit
+            .Select((a, i) => new AuditLogItem(i + 1, DateTimeOffset.UnixEpoch, a.Action, a.EntityType, a.EntityId, a.UserId,
+                a.BranchId, a.OldValues, a.NewValues))
+            .Where(a => query.ActionPrefix is null || a.Action.StartsWith(query.ActionPrefix, StringComparison.Ordinal))
+            .Reverse().Take(query.Take).ToList());
 }
 
 internal sealed class FixedClock(DateTimeOffset now) : IClock
 {
     public DateTimeOffset UtcNow { get; set; } = now;
+
+    public void Advance(TimeSpan by) => UtcNow = UtcNow.Add(by);
+}
+
+/// <summary>Fast fake hasher for unit tests. The real PBKDF2 hasher is tested in Infrastructure.Tests.</summary>
+internal sealed class FakeHasher : ICredentialHasher
+{
+    public string Hash(string secret) => "fake$" + new string(secret.Reverse().ToArray());
+
+    public CredentialCheck Verify(string hash, string secret) =>
+        hash == Hash(secret) ? CredentialCheck.Success : CredentialCheck.Failed;
+}
+
+/// <summary>DI container wired like the app, with the fake store behind every repository.</summary>
+internal sealed class TestApp : IDisposable
+{
+    public TestApp()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IClock>(Clock);
+        services.AddUniversalPosApplication();
+        services.AddSingleton(Store);
+        services.AddSingleton<ICredentialHasher, FakeHasher>();
+        foreach (var type in typeof(FakeStore).GetInterfaces())
+        {
+            services.AddSingleton(type, Store);
+        }
+
+        Services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
+    }
+
+    public FakeStore Store { get; } = new();
+
+    public FixedClock Clock { get; } = new(new DateTimeOffset(2026, 12, 12, 1, 0, 0, TimeSpan.Zero));
+
+    public ServiceProvider Services { get; }
+
+    public T Get<T>() where T : notnull => Services.CreateScope().ServiceProvider.GetRequiredService<T>();
+
+    public void Dispose() => Services.Dispose();
 }

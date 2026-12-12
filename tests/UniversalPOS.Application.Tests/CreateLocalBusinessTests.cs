@@ -1,27 +1,28 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Common;
+using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Organization;
 using UniversalPOS.Domain.Devices;
 
 namespace UniversalPOS.Application.Tests;
 
-public class CreateLocalBusinessTests
+public sealed class CreateLocalBusinessTests : IDisposable
 {
-    private readonly FakeStore _store = new();
-    private readonly FixedClock _clock = new(new DateTimeOffset(2026, 12, 12, 1, 0, 0, TimeSpan.Zero));
+    private readonly TestApp _app = new();
 
-    private CreateLocalBusinessHandler Handler() =>
-        new(_store, _store, _store, _store, _store, _store, _store, _store, new GuidV7Generator(), _clock,
-            NullLogger<CreateLocalBusinessHandler>.Instance);
+    private FakeStore _store => _app.Store;
 
-    private static CreateLocalBusinessCommand ValidCommand() =>
+    private CreateLocalBusinessHandler Handler() => _app.Get<CreateLocalBusinessHandler>();
+
+    internal static CreateLocalBusinessCommand ValidCommand() =>
         new("ACME", "Acme Trading Inc.", "Acme Mart", "MAIN", "Main Store", "Quezon City",
-            "Counter 1", DevicePlatform.Android, "0.1.0");
+            "Counter 1", DevicePlatform.Android, "0.1.0", new FirstUserInput("owner", "Olivia Owner", "135790", "owner-password-1"));
+
+    public void Dispose() => _app.Dispose();
 
     [Fact]
-    public async Task Creates_tenant_profile_branch_device_settings_outbox_and_audit()
+    public async Task Creates_tenant_profile_branch_device_owner_settings_outbox_and_audit()
     {
         var result = await Handler().HandleAsync(ValidCommand());
 
@@ -39,9 +40,23 @@ public class CreateLocalBusinessTests
             SyncEventTypes.BusinessProfileCreated,
             SyncEventTypes.BranchCreated,
             SyncEventTypes.DeviceRegistered,
+            SyncEventTypes.RoleCreated,
+            SyncEventTypes.RoleCreated,
+            SyncEventTypes.RoleCreated,
+            SyncEventTypes.RoleCreated,
+            SyncEventTypes.UserCreated,
         ]);
-        _store.Audit.ShouldHaveSingleItem().Action.ShouldBe("business.created_offline");
+        _store.Audit.Select(a => a.Action).ShouldBe(["business.created_offline", "user.owner_created"]);
         _store.Settings.Count.ShouldBe(3);
+
+        var owner = _store.Users.ShouldHaveSingleItem();
+        owner.Id.ShouldBe(result.OwnerUserId);
+        owner.Username.ShouldBe("owner");
+        owner.PinHash.ShouldNotBe("135790");
+        owner.PasswordHash.ShouldNotBeNull();
+        _store.Roles.Select(r => r.Code).ShouldBe(["OWNER", "ADMIN", "MANAGER", "CASHIER"]);
+        owner.RoleAssignments.ShouldHaveSingleItem().RoleId.ShouldBe(_store.Roles.Single(r => r.IsOwner).Id);
+        _store.SecuritySettingVersions.ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -81,6 +96,29 @@ public class CreateLocalBusinessTests
         _store.Branches.ShouldBeEmpty();
         _store.Outbox.ShouldBeEmpty();
         _store.Settings.ShouldBeEmpty();
+        _store.Users.ShouldBeEmpty();
+        _store.Roles.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("12345", "owner-password-1")] // PIN too short
+    [InlineData("111111", "owner-password-1")] // trivial PIN
+    [InlineData("135790", "short")] // password too short
+    public async Task Weak_owner_credentials_are_rejected_and_nothing_is_written(string pin, string password)
+    {
+        var cmd = ValidCommand() with { Owner = new FirstUserInput("owner", "Olivia", pin, password) };
+        await Should.ThrowAsync<ValidationException>(() => Handler().HandleAsync(cmd));
+        _store.Tenants.ShouldBeEmpty();
+        _store.Users.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Outbox_payloads_never_contain_credential_hashes()
+    {
+        await Handler().HandleAsync(ValidCommand());
+        var json = System.Text.Json.JsonSerializer.Serialize(_store.Outbox.Select(o => o.Payload).ToList());
+        json.ShouldNotContain("fake$");
+        json.ShouldNotContain("Hash", Case.Insensitive);
     }
 
     [Fact]
@@ -92,7 +130,7 @@ public class CreateLocalBusinessTests
         summary.ShouldNotBeNull();
         summary.BusinessName.ShouldBe("Acme Mart");
         summary.BranchName.ShouldBe("Main Store");
-        summary.PendingOutboxCount.ShouldBe(4);
+        summary.PendingOutboxCount.ShouldBe(9);
     }
 
     [Fact]

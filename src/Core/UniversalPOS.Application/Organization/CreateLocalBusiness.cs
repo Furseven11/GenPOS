@@ -3,6 +3,7 @@ using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Common;
+using UniversalPOS.Application.Identity;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Devices;
 using UniversalPOS.Domain.Organization;
@@ -19,9 +20,10 @@ public sealed record CreateLocalBusinessCommand(
     string? BranchAddress,
     string DeviceName,
     DevicePlatform Platform,
-    string AppVersion);
+    string AppVersion,
+    FirstUserInput Owner);
 
-public sealed record CreateLocalBusinessResult(Guid TenantId, Guid BusinessProfileId, Guid BranchId, Guid DeviceId);
+public sealed record CreateLocalBusinessResult(Guid TenantId, Guid BusinessProfileId, Guid BranchId, Guid DeviceId, Guid OwnerUserId);
 
 public sealed partial class CreateLocalBusinessHandler(
     IUnitOfWork unitOfWork,
@@ -32,6 +34,7 @@ public sealed partial class CreateLocalBusinessHandler(
     IAppSettingsRepository settings,
     IOutboxWriter outbox,
     IAuditLog auditLog,
+    FirstUserHandler firstUser,
     IIdGenerator ids,
     IClock clock,
     ILogger<CreateLocalBusinessHandler> logger)
@@ -41,6 +44,7 @@ public sealed partial class CreateLocalBusinessHandler(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(command.Owner);
 
         CreateLocalBusinessResult? result = null;
 
@@ -108,7 +112,11 @@ public sealed partial class CreateLocalBusinessHandler(
                 "business.created_offline", "tenant", tenant.Id, tenant.Id, branch.Id, device.Id,
                 NewValues: $$"""{"code":"{{tenant.Code}}","branch":"{{branch.Code}}"}"""), ct);
 
-            result = new CreateLocalBusinessResult(tenant.Id, profile.Id, branch.Id, device.Id);
+            // The Owner, system roles and default security settings are created in the same transaction.
+            var ownerId = await firstUser.CreateFirstUserCoreAsync(tenant.Id, branch.Id, device.Id, [branch.Id], command.Owner,
+                asBranchAdmin: false, ct);
+
+            result = new CreateLocalBusinessResult(tenant.Id, profile.Id, branch.Id, device.Id, ownerId);
         }, cancellationToken);
 
         LogCreated(logger, result!.TenantId, result.BranchId);

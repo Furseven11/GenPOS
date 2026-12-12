@@ -48,7 +48,7 @@ public sealed class AuditChainTests : IAsyncLifetime
     {
         var result = await VerifyAsync();
         result.IsValid.ShouldBeTrue();
-        result.EntriesChecked.ShouldBe(4);
+        result.EntriesChecked.ShouldBe(5); // business created + owner created + 3 appended
     }
 
     [Fact]

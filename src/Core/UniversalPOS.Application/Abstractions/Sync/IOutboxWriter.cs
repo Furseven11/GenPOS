@@ -25,4 +25,11 @@ public static class SyncEventTypes
     public const string BusinessProfileCreated = "organization.business_profile.created";
     public const string BranchCreated = "organization.branch.created";
     public const string DeviceRegistered = "identity.device.registered";
+    public const string BusinessProfileUpdated = "organization.business_profile.updated";
+    public const string BranchUpdated = "organization.branch.updated";
+    public const string RoleCreated = "identity.role.created";
+    public const string RoleUpdated = "identity.role.updated";
+    public const string UserCreated = "identity.user.created";
+    public const string UserUpdated = "identity.user.updated";
+    public const string SecuritySettingsUpdated = "organization.security_settings.updated";
 }

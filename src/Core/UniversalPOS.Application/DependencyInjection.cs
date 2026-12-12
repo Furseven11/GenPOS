@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Organization;
 using UniversalPOS.Application.Sync;
 
@@ -15,6 +16,23 @@ public static class DependencyInjection
         services.TryAddSingleton<IIdGenerator, GuidV7Generator>();
         services.AddScoped<CreateLocalBusinessHandler>();
         services.AddScoped<GetCurrentBusinessHandler>();
+
+        // Identity and access control (docs/SPRINT-02.md)
+        services.TryAddSingleton<ICurrentSession, CurrentSession>();
+        services.TryAddSingleton<IApprovalStore, InMemoryApprovalStore>();
+        services.AddScoped<DeviceContextReader>();
+        services.AddScoped<DeviceAccessState>();
+        services.AddScoped<PermissionResolver>();
+        services.AddScoped<IAuthorizationService, AuthorizationService>();
+        services.AddScoped<ApprovalService>();
+        services.AddScoped<SignInHandler>();
+        services.AddScoped<IdentitySeeder>();
+        services.AddScoped<FirstUserHandler>();
+        services.AddScoped<UserManagementHandler>();
+        services.AddScoped<RoleManagementHandler>();
+        services.AddScoped<BusinessAdministrationHandler>();
+        services.AddScoped<SecuritySettingsHandler>();
+        services.AddScoped<AuditLogViewer>();
         return services;
     }
 
