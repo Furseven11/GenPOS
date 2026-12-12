@@ -1,0 +1,213 @@
+using UniversalPOS.Domain.Common;
+
+namespace UniversalPOS.Domain.Catalog;
+
+public enum ProductType
+{
+    /// <summary>Counted in stock (Sprint 04 keeps a ledger for it).</summary>
+    Stock = 1,
+
+    /// <summary>Sold but not counted (e.g. ice, plastic bags).</summary>
+    NonStock = 2,
+
+    /// <summary>A service (e.g. delivery, repair labour).</summary>
+    Service = 3,
+}
+
+/// <summary>
+/// A product of the business. Master data: versioned, never hard-deleted (deactivate instead). Owns its pack sizes
+/// (<see cref="ProductUnit"/>) and barcodes (<see cref="ProductBarcode"/>). Barcode uniqueness across the business is
+/// checked by the Application layer and enforced by a unique index.
+/// </summary>
+public sealed class Product : AuditableEntity, ITenantOwned
+{
+    public const int NameMaxLength = 120;
+    public const int ReceiptNameMaxLength = 32;
+    public const int MaxBarcodes = 20;
+
+    private readonly List<ProductUnit> _units = [];
+    private readonly List<ProductBarcode> _barcodes = [];
+
+    public Product(Guid id, Guid tenantId, string sku, string name, string? receiptName, ProductType type, Guid baseUnitId,
+        Guid taxCategoryId, Guid? categoryId, Guid? brandId, bool allowPriceOverride, DateTimeOffset createdAt, Guid? createdBy = null)
+        : base(id, createdAt, createdBy)
+    {
+        TenantId = Guard.NotEmpty(tenantId, nameof(tenantId));
+        Sku = CatalogText.Sku(sku);
+        BaseUnitId = Guard.NotEmpty(baseUnitId, "Base unit");
+        _units.Add(new ProductUnit(baseUnitId, Quantity.One));
+        IsActive = true;
+        SetDetails(name, receiptName, type, taxCategoryId, categoryId, brandId, allowPriceOverride);
+    }
+
+    private Product() { }
+
+    public Guid TenantId { get; private set; }
+
+    public string Sku { get; private set; } = null!;
+
+    public string Name { get; private set; } = null!;
+
+    /// <summary>Short name printed on receipts (fits a 58 mm line). Defaults to the start of <see cref="Name"/>.</summary>
+    public string ReceiptName { get; private set; } = null!;
+
+    public ProductType Type { get; private set; }
+
+    public Guid BaseUnitId { get; private set; }
+
+    public Guid TaxCategoryId { get; private set; }
+
+    public Guid? CategoryId { get; private set; }
+
+    public Guid? BrandId { get; private set; }
+
+    /// <summary>The cashier may change the price at the till (with a manager's approval when they lack prices.manage).</summary>
+    public bool AllowPriceOverride { get; private set; }
+
+    public bool IsActive { get; private set; }
+
+    /// <summary>Lower-case, accent-free name + receipt name + SKU, for "contains" search.</summary>
+    public string SearchKey { get; private set; } = null!;
+
+    public IReadOnlyCollection<ProductUnit> Units => _units;
+
+    public IReadOnlyCollection<ProductBarcode> Barcodes => _barcodes;
+
+    public void Update(string name, string? receiptName, ProductType type, Guid taxCategoryId, Guid? categoryId, Guid? brandId,
+        bool allowPriceOverride, DateTimeOffset now)
+    {
+        SetDetails(name, receiptName, type, taxCategoryId, categoryId, brandId, allowPriceOverride);
+        Touch(now);
+    }
+
+    public void SetActive(bool active, DateTimeOffset now)
+    {
+        IsActive = active;
+        Touch(now);
+    }
+
+    /// <summary>How many base units one <paramref name="unitId"/> holds (1 for the base unit).</summary>
+    public Quantity QuantityInBase(Guid unitId) =>
+        _units.FirstOrDefault(u => u.UnitId == unitId)?.QuantityInBase
+        ?? throw new DomainException("This unit is not set up for the product.");
+
+    public bool HasUnit(Guid unitId) => _units.Any(u => u.UnitId == unitId);
+
+    /// <summary>Adds a pack size, e.g. 1 BOX = 24 PC. <paramref name="quantityInBase"/> must be more than zero.</summary>
+    public void AddPackSize(Guid unitId, Quantity quantityInBase, DateTimeOffset now)
+    {
+        Guard.NotEmpty(unitId, "Unit");
+        if (HasUnit(unitId))
+        {
+            throw new DomainException("The product already has this unit.");
+        }
+
+        if (quantityInBase <= Quantity.Zero)
+        {
+            throw new DomainException("A pack must hold more than zero base units.");
+        }
+
+        _units.Add(new ProductUnit(unitId, quantityInBase));
+        Touch(now);
+    }
+
+    public void RemovePackSize(Guid unitId, DateTimeOffset now)
+    {
+        if (unitId == BaseUnitId)
+        {
+            throw new DomainException("The base unit can't be removed.");
+        }
+
+        var unit = _units.FirstOrDefault(u => u.UnitId == unitId) ?? throw new DomainException("The product has no such unit.");
+        if (_barcodes.Any(b => b.UnitId == unitId))
+        {
+            throw new DomainException("Remove the barcodes of this pack size first.");
+        }
+
+        _units.Remove(unit);
+        Touch(now);
+    }
+
+    /// <summary>Adds a barcode for one of the product's units. Returns the normalised code.</summary>
+    public string AddBarcode(string code, Guid unitId, DateTimeOffset now)
+    {
+        var normalized = BarcodeRules.Normalize(code);
+        if (!HasUnit(unitId))
+        {
+            throw new DomainException("Add the pack size before giving it a barcode.");
+        }
+
+        if (_barcodes.Any(b => b.Code == normalized))
+        {
+            throw new DomainException($"The product already has barcode {normalized}.");
+        }
+
+        if (_barcodes.Count >= MaxBarcodes)
+        {
+            throw new DomainException($"A product can have at most {MaxBarcodes} barcodes.");
+        }
+
+        _barcodes.Add(new ProductBarcode(normalized, unitId));
+        Touch(now);
+        return normalized;
+    }
+
+    public void RemoveBarcode(string code, DateTimeOffset now)
+    {
+        var normalized = code?.Trim().ToUpperInvariant();
+        var barcode = _barcodes.FirstOrDefault(b => b.Code == normalized) ?? throw new DomainException("The product has no such barcode.");
+        _barcodes.Remove(barcode);
+        Touch(now);
+    }
+
+    private void SetDetails(string name, string? receiptName, ProductType type, Guid taxCategoryId, Guid? categoryId, Guid? brandId,
+        bool allowPriceOverride)
+    {
+        if (!Enum.IsDefined(type))
+        {
+            throw new DomainException("Unknown product type.");
+        }
+
+        Name = Guard.Required(name, "Product name", NameMaxLength);
+        var receipt = Guard.Optional(receiptName, "Receipt name", ReceiptNameMaxLength);
+        ReceiptName = receipt ?? (Name.Length <= ReceiptNameMaxLength ? Name : Name[..ReceiptNameMaxLength].TrimEnd());
+        Type = type;
+        TaxCategoryId = Guard.NotEmpty(taxCategoryId, "Tax category");
+        CategoryId = categoryId == Guid.Empty ? null : categoryId;
+        BrandId = brandId == Guid.Empty ? null : brandId;
+        AllowPriceOverride = allowPriceOverride;
+        SearchKey = CatalogText.SearchKey(Name, ReceiptName, Sku);
+    }
+}
+
+/// <summary>A unit the product is sold or counted in, with how many base units it holds (owned by <see cref="Product"/>).</summary>
+public sealed class ProductUnit
+{
+    internal ProductUnit(Guid unitId, Quantity quantityInBase)
+    {
+        UnitId = unitId;
+        QuantityInBase = quantityInBase;
+    }
+
+    private ProductUnit() { }
+
+    public Guid UnitId { get; private set; }
+
+    public Quantity QuantityInBase { get; private set; }
+}
+
+/// <summary>A barcode of a product, tied to one of its units (owned by <see cref="Product"/>).</summary>
+public sealed class ProductBarcode
+{
+    internal ProductBarcode(string code, Guid unitId)
+    {
+        Code = code;
+        UnitId = unitId;
+    }
+
+    private ProductBarcode() { }
+
+    public string Code { get; private set; } = null!;
+
+    public Guid UnitId { get; private set; }
+}

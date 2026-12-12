@@ -3,7 +3,9 @@ namespace UniversalPOS.Domain.Identity;
 /// <param name="Key">Stable key stored in <c>role_permissions</c>. Never rename a key once released.</param>
 /// <param name="Approvable">A user without the permission can still do the action with a manager's approval.</param>
 /// <param name="ReadOnly">Allowed while the device is read-only (for example after remote revocation).</param>
-public sealed record PermissionDefinition(string Key, string Description, bool Approvable, bool ReadOnly = false);
+/// <param name="Since">Catalogue version that introduced the key. Upgraded installs grant new keys to the system roles
+/// whose defaults include them, once (see <see cref="Permissions.CatalogVersion"/>).</param>
+public sealed record PermissionDefinition(string Key, string Description, bool Approvable, bool ReadOnly = false, int Since = 1);
 
 /// <summary>
 /// The fixed catalogue of permission keys. Which role has which key is data (<see cref="Role"/>);
@@ -19,6 +21,11 @@ public static class Permissions
     public const string SettingsEdit = "settings.edit";
     public const string SecurityUnlockUser = "security.unlock_user";
     public const string AuditView = "audit.view";
+    public const string CatalogManage = "catalog.manage";
+    public const string PricesManage = "prices.manage";
+
+    /// <summary>Highest <see cref="PermissionDefinition.Since"/>. 1 = Sprint 02, 2 = Sprint 03 (catalog).</summary>
+    public const int CatalogVersion = 2;
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -30,6 +37,8 @@ public static class Permissions
         new(SettingsEdit, "Change security and device settings", Approvable: true),
         new(SecurityUnlockUser, "Unlock users locked out after wrong PINs", Approvable: true),
         new(AuditView, "View the audit log", Approvable: true, ReadOnly: true),
+        new(CatalogManage, "Add and edit products, categories, brands, units and barcodes", Approvable: true, Since: 2),
+        new(PricesManage, "Set and schedule prices, store prices", Approvable: true, Since: 2),
     ];
 
     public static PermissionDefinition? Find(string key) => All.FirstOrDefault(p => p.Key == key);
@@ -49,7 +58,11 @@ public static class SystemRoles
     [
         (Owner, "Owner", Identity.Permissions.All.Select(p => p.Key).ToList()),
         (Admin, "Admin", Identity.Permissions.All.Select(p => p.Key).Where(k => k != Identity.Permissions.BusinessLink).ToList()),
-        (Manager, "Manager", [Identity.Permissions.SecurityUnlockUser, Identity.Permissions.AuditView, Identity.Permissions.SettingsEdit]),
+        (Manager, "Manager",
+        [
+            Identity.Permissions.SecurityUnlockUser, Identity.Permissions.AuditView, Identity.Permissions.SettingsEdit,
+            Identity.Permissions.CatalogManage, Identity.Permissions.PricesManage,
+        ]),
         (Cashier, "Cashier", []),
     ];
 }
