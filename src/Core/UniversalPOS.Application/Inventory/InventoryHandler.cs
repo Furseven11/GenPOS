@@ -575,6 +575,13 @@ public sealed class InventoryHandler(
         return balance;
     }
 
+    /// <summary>Posts a document built elsewhere in the Application layer (CSV opening stock); joins an outer unit of work.</summary>
+    internal Task PostNewAsync(Actor actor, StockDocument doc, CancellationToken ct)
+    {
+        Rule(doc.Validate);
+        return PostCoreAsync(actor, doc, ct, isNew: true);
+    }
+
     private async Task<Product> StockProductAsync(Actor actor, Guid productId, CancellationToken ct)
     {
         var product = await products.GetAsync(productId, ct);

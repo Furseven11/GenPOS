@@ -351,4 +351,60 @@ public sealed class InventoryTests : IDisposable
         Store.StockDocuments.Count.ShouldBe(1);
         Balance(cola).OnHand.Value.ShouldBe(6m);
     }
+
+    [Fact]
+    public async Task Catalog_csv_stock_columns_give_opening_stock_and_reorder_levels_once()
+    {
+        await SetUpAsync();
+        const string csv = """
+            sku,name,unit,qty_in_base,type,opening_qty,opening_cost,reorder_level
+            RICE,Dinorado rice,KG,,stock,,,50
+            RICE,,SACK,25,,4,1250,
+            SOAP,Bath soap,PC,,stock,12,18.50,
+            FEE,Delivery fee,PC,,service,,,
+            """;
+        (await _app.Get<CatalogCsvHandler>().ImportAsync(csv)).CanImport.ShouldBeTrue();
+        var importer = _app.Get<StockCsvImporter>();
+
+        var preview = await importer.PreviewAsync(csv);
+        preview.OpeningLines.ShouldBe(2);
+        preview.ReorderLevels.ShouldBe(1);
+        var result = await importer.ImportAsync(csv);
+
+        result.Number.ShouldNotBeNull().ShouldStartWith("OPN-");
+        var rice = Store.Products.Single(p => p.Sku == "RICE").Id;
+        Balance(rice).OnHand.Value.ShouldBe(100m);
+        Balance(rice).AverageCost.Amount.ShouldBe(50m);
+        Balance(rice).ReorderLevel.Value.ShouldBe(50m);
+        Store.Balances.Count(b => b.ProductId == rice).ShouldBe(1);
+        Balance(Store.Products.Single(p => p.Sku == "SOAP").Id).OnHand.Value.ShouldBe(12m);
+
+        // The same file again: opening stock is skipped, nothing doubles.
+        var again = await importer.ImportAsync(csv);
+        again.Skipped.ShouldBe(["RICE", "SOAP"], ignoreOrder: true);
+        again.Number.ShouldBeNull();
+        Balance(rice).OnHand.Value.ShouldBe(100m);
+    }
+
+    [Fact]
+    public async Task Catalog_csv_stock_columns_report_errors_and_write_nothing()
+    {
+        await SetUpAsync();
+        await ProductAsync("COLA");
+        var service = await ProductAsync("FEE", type: ProductType.Service);
+        const string csv = """
+            sku,name,unit,opening_qty,opening_cost,reorder_level
+            COLA,Cola,PC,10,18,
+            FEE,Fee,PC,1,0,
+            NOPE,Missing,PC,1,0,
+            COLA,Cola,CASE,1,200,
+            """;
+
+        var summary = await _app.Get<StockCsvImporter>().ImportAsync(csv);
+
+        summary.Errors.Count.ShouldBe(3);
+        summary.CanImport.ShouldBeFalse();
+        Store.Movements.ShouldBeEmpty();
+        service.ShouldNotBe(Guid.Empty);
+    }
 }

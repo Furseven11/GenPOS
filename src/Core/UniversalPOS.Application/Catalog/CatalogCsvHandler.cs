@@ -252,7 +252,7 @@ public sealed class CatalogCsvHandler(
             }
         }
 
-        foreach (var unknown in header.Where(h => !Columns.Contains(h)))
+        foreach (var unknown in header.Where(h => !Columns.Contains(h) && !Inventory.StockCsvImporter.Columns.Contains(h)))
         {
             errors.Add(new CatalogImportIssue(1, null, $"Unknown column '{unknown}'."));
         }

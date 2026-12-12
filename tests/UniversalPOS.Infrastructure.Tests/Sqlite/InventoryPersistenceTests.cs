@@ -185,6 +185,24 @@ public sealed class InventoryPersistenceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Csv_stock_columns_post_opening_stock_and_reorder_levels_in_one_transaction()
+    {
+        await SetUpAsync();
+        const string csv = "sku,name,unit,qty_in_base,type,opening_qty,opening_cost,reorder_level\n"
+                           + "RICE,Dinorado rice,KG,,stock,,,50\nRICE,,SACK,25,,4,1250,\nSOAP,Bath soap,PC,,stock,12,18.50,6\n";
+        (await InScopeAsync(sp => sp.GetRequiredService<CatalogCsvHandler>().ImportAsync(csv))).CanImport.ShouldBeTrue();
+
+        var result = await InScopeAsync(sp => sp.GetRequiredService<StockCsvImporter>().ImportAsync(csv));
+
+        result.Number.ShouldNotBeNull();
+        var balances = await _db.WithDbAsync(db => db.StockBalances.ToListAsync());
+        balances.Count.ShouldBe(2);
+        balances.Sum(b => b.OnHand.Value).ShouldBe(112m);
+        balances.Count(b => b.ReorderLevel.Value > 0).ShouldBe(2);
+        (await _db.WithDbAsync(db => db.StockMovements.CountAsync())).ShouldBe(2);
+    }
+
+    [Fact]
     public async Task Upgrading_a_sprint_03_database_adds_inventory_tables_units_and_permissions()
     {
         await _db.CreateBusinessAsync();

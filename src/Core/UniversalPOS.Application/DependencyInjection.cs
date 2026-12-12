@@ -49,6 +49,7 @@ public static class DependencyInjection
         // Inventory (docs/SPRINT-04.md)
         services.AddScoped<InventoryHandler>();
         services.AddScoped<InventoryQueries>();
+        services.AddScoped<StockCsvImporter>();
 
         // Cloud link (device side). The host registers ICloudDeviceApi, IDeviceKeyStore and IDeviceCredentialVault.
         services.TryAddSingleton<DeviceTokenProvider>();

@@ -51,8 +51,11 @@ internal sealed partial class FakeStore : IStockRepository, IStockDocumentReposi
             })
             .ToList());
 
+    private readonly List<StockBalance> _stagedBalances = [];
+
+    /// <summary>Includes balances staged in the current unit of work, like the real repository.</summary>
     public Task<StockBalance?> GetBalanceAsync(Guid branchId, Guid productId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Balances.FirstOrDefault(b => b.BranchId == branchId && b.ProductId == productId));
+        Task.FromResult(Balances.Concat(_stagedBalances).FirstOrDefault(b => b.BranchId == branchId && b.ProductId == productId));
 
     public Task<IReadOnlyList<StockBalance>> ListBalancesAsync(Guid branchId, IReadOnlyCollection<Guid>? productIds,
         CancellationToken cancellationToken = default) =>
@@ -69,7 +72,15 @@ internal sealed partial class FakeStore : IStockRepository, IStockDocumentReposi
     public Task<IReadOnlyList<CostLot>> ListCostLotsByDocumentAsync(Guid documentId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<CostLot>>(CostLots.Where(l => l.DocumentId == documentId).ToList());
 
-    public void Add(StockBalance balance) => Stage(() => Balances.Add(balance));
+    public void Add(StockBalance balance)
+    {
+        _stagedBalances.Add(balance);
+        Stage(() =>
+        {
+            _stagedBalances.Remove(balance);
+            Balances.Add(balance);
+        });
+    }
 
     public void Add(StockMovement movement) => Stage(() => Movements.Add(movement));
 
