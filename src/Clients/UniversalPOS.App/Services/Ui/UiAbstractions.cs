@@ -77,9 +77,18 @@ public static class Routes
     public const string CatalogSetup = "catalogsetup";
     public const string CatalogCsv = "catalogcsv";
     public const string PriceCheck = "pricecheck";
+    public const string Stock = "stock";
+    public const string StockItem = "stockitem";
+    public const string StockDocuments = "stockdocuments";
+    public const string StockDocument = "stockdocument";
+    public const string StockCount = "stockcount";
+    public const string OpenSack = "opensack";
 
     /// <summary>Query parameter that carries a scanned barcode to the product screen ("Add product" from price check).</summary>
     public const string BarcodeParameter = "barcode";
+
+    /// <summary>Query parameter that carries the type of a new stock document.</summary>
+    public const string TypeParameter = "type";
 
     /// <summary>Query parameter that carries an entity id (user, role) to an edit screen.</summary>
     public const string IdParameter = "id";

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.OpenSackPage"
+             x:DataType="vm:OpenSackViewModel"
+             Title="Open sack / repack">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" Padding="24" MaximumWidthRequest="700">
+            <Label Text="Open sack / repack" Style="{StaticResource Title}" />
+            <Label Text="Moves stock and its cost from one item to another, e.g. 1 SACK of rice (sack item) to 25 KG of loose rice. Not needed when one item has both KG and SACK units."
+                   Style="{StaticResource Caption}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Take out of" FontAttributes="Bold" />
+                    <SearchBar Text="{Binding From.SearchText}" Placeholder="Scan or search the item to open" SearchCommand="{Binding FindFromCommand}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding From.Results}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ListRow">
+                                <Button Text="{Binding Title}" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
+                                        Command="{Binding ChooseFromCommand, Source={RelativeSource AncestorType={x:Type vm:OpenSackViewModel}}, x:DataType=vm:OpenSackViewModel}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label Text="{Binding From.ProductTitle}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Entry Text="{Binding FromQuantity}" Placeholder="Quantity" Keyboard="Numeric" />
+                        <Picker Grid.Column="1" Title="Unit" ItemsSource="{Binding From.Units}" SelectedItem="{Binding From.SelectedUnit, Mode=TwoWay}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Put into" FontAttributes="Bold" />
+                    <SearchBar Text="{Binding To.SearchText}" Placeholder="Scan or search the item it becomes" SearchCommand="{Binding FindToCommand}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding To.Results}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ListRow">
+                                <Button Text="{Binding Title}" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
+                                        Command="{Binding ChooseToCommand, Source={RelativeSource AncestorType={x:Type vm:OpenSackViewModel}}, x:DataType=vm:OpenSackViewModel}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label Text="{Binding To.ProductTitle}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Entry Text="{Binding ToQuantity}" Placeholder="Quantity" Keyboard="Numeric" />
+                        <Picker Grid.Column="1" Title="Unit" ItemsSource="{Binding To.Units}" SelectedItem="{Binding To.SelectedUnit, Mode=TwoWay}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Entry Text="{Binding Notes}" Placeholder="Notes (optional)" MaxLength="300" />
+            <Button Text="Post" Command="{Binding PostCommand}" IsEnabled="{Binding IsNotBusy}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

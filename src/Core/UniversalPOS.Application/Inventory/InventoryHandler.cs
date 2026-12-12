@@ -31,6 +31,24 @@ public sealed record SaveStockDocumentCommand(
     IReadOnlyList<StockLineInput> Lines,
     Guid? ApprovalId = null);
 
+/// <summary>
+/// The document screen's save: creates the draft when <paramref name="DocumentId"/> is null, replaces its header and lines, and
+/// posts it when <paramref name="Post"/> is set. One permission check (and one manager approval) covers the whole step.
+/// </summary>
+public sealed record EditStockDocumentCommand(
+    Guid? DocumentId,
+    StockDocumentType Type,
+    string? Supplier,
+    string? Reference,
+    AdjustmentReason? Reason,
+    string? Notes,
+    IReadOnlyList<StockLineInput> Lines,
+    bool Post,
+    Guid? ApprovalId = null);
+
+/// <param name="Number">Set when the document was posted.</param>
+public sealed record EditStockDocumentResult(Guid DocumentId, string? Number);
+
 public sealed record PostStockDocumentCommand(Guid DocumentId, Guid? ApprovalId = null);
 
 public sealed record DeleteStockDraftCommand(Guid DocumentId, Guid? ApprovalId = null);
@@ -114,10 +132,67 @@ public sealed class InventoryHandler(
         }
 
         var now = clock.UtcNow;
-        var lines = new List<StockDocumentLine>();
-        foreach (var input in command.Lines ?? [])
+        var lines = await BuildLinesAsync(actor, doc.Type, command.Lines, cancellationToken);
+        Rule(() =>
         {
-            var product = await StockProductAsync(actor, input.ProductId, cancellationToken);
+            doc.SetHeader(command.Supplier, command.Reference, command.Reason, command.Notes, now);
+            doc.ReplaceLines(lines, now);
+        });
+        await unitOfWork.ExecuteAsync(_ => Task.CompletedTask, cancellationToken);
+    }
+
+    public async Task<EditStockDocumentResult> SaveAsync(EditStockDocumentCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (command.Type == StockDocumentType.Count)
+        {
+            throw new ValidationException("Enter counted quantities line by line.");
+        }
+
+        var existing = command.DocumentId is { } id ? await LoadAsync(id, cancellationToken) : null;
+        if (existing is not null && existing.Type != command.Type)
+        {
+            throw new ValidationException("The document type can't be changed.");
+        }
+
+        var actor = await authorization.EnsureAsync(EditPermission(command.Type), command.ApprovalId, cancellationToken);
+        var now = clock.UtcNow;
+        var doc = existing ?? Rule(() => new StockDocument(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, command.Type, now,
+            actor.UserId));
+        CheckStore(actor, doc);
+        var lines = await BuildLinesAsync(actor, doc.Type, command.Lines, cancellationToken);
+        Rule(() =>
+        {
+            doc.SetHeader(command.Supplier, command.Reference, command.Reason, command.Notes, now);
+            doc.ReplaceLines(lines, now);
+        });
+
+        if (command.Post)
+        {
+            Rule(doc.Validate);
+            await PostCoreAsync(actor, doc, cancellationToken, isNew: existing is null);
+            return new EditStockDocumentResult(doc.Id, doc.Number);
+        }
+
+        await unitOfWork.ExecuteAsync(_ =>
+        {
+            if (existing is null)
+            {
+                documents.Add(doc);
+            }
+
+            return Task.CompletedTask;
+        }, cancellationToken);
+        return new EditStockDocumentResult(doc.Id, null);
+    }
+
+    private async Task<List<StockDocumentLine>> BuildLinesAsync(Actor actor, StockDocumentType type, IReadOnlyList<StockLineInput>? inputs,
+        CancellationToken ct)
+    {
+        var lines = new List<StockDocumentLine>();
+        foreach (var input in inputs ?? [])
+        {
+            var product = await StockProductAsync(actor, input.ProductId, ct);
             lines.Add(Rule(() =>
             {
                 var qty = new Quantity(input.Quantity);
@@ -127,20 +202,14 @@ public sealed class InventoryHandler(
                 }
 
                 var perUnit = product.QuantityInBase(input.UnitId);
-                var cost = doc.Type is StockDocumentType.Delivery or StockDocumentType.Opening
-                    ? new Money(input.UnitCost ?? 0m)
-                    : Money.Zero;
-                var direction = doc.Type is StockDocumentType.Delivery or StockDocumentType.Opening ? StockLineDirection.In : input.Direction;
+                var receiving = type is StockDocumentType.Delivery or StockDocumentType.Opening;
+                var cost = receiving ? new Money(input.UnitCost ?? 0m) : Money.Zero;
+                var direction = receiving ? StockLineDirection.In : input.Direction;
                 return new StockDocumentLine(product.Id, input.UnitId, qty, new Quantity(qty.Value * perUnit.Value), cost, direction);
             }));
         }
 
-        Rule(() =>
-        {
-            doc.SetHeader(command.Supplier, command.Reference, command.Reason, command.Notes, now);
-            doc.ReplaceLines(lines, now);
-        });
-        await unitOfWork.ExecuteAsync(_ => Task.CompletedTask, cancellationToken);
+        return lines;
     }
 
     public async Task DeleteDraftAsync(DeleteStockDraftCommand command, CancellationToken cancellationToken = default)

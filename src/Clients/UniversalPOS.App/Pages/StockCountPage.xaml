@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.StockCountPage"
+             x:DataType="vm:StockCountViewModel"
+             Title="Stock count">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Padding="24" RowSpacing="12" MaximumWidthRequest="700">
+        <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+        <SearchBar Grid.Row="1" Text="{Binding Filter}" Placeholder="Filter by name, or scan a barcode" SearchCommand="{Binding FindCommand}" />
+        <VerticalStackLayout Grid.Row="2">
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+            <Label Text="{Binding Progress}" Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+        <CollectionView Grid.Row="3" ItemsSource="{Binding Lines}" SelectionMode="None">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:CountLineRow">
+                    <Grid ColumnDefinitions="*,110,Auto" ColumnSpacing="8" Padding="4,8">
+                        <VerticalStackLayout>
+                            <Label Text="{Binding Name}" FontAttributes="Bold" />
+                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding Difference}" Style="{StaticResource Caption}" TextColor="{StaticResource Danger}" />
+                        </VerticalStackLayout>
+                        <Entry Grid.Column="1" Text="{Binding Counted}" Placeholder="Counted" Keyboard="Numeric"
+                               IsEnabled="{Binding IsDraft, Source={RelativeSource AncestorType={x:Type vm:StockCountViewModel}}, x:DataType=vm:StockCountViewModel}"
+                               ReturnCommandParameter="{Binding .}"
+                               ReturnCommand="{Binding SaveLineCommand, Source={RelativeSource AncestorType={x:Type vm:StockCountViewModel}}, x:DataType=vm:StockCountViewModel}" />
+                        <Label Grid.Column="2" Text="{Binding UnitCode}" VerticalOptions="Center" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Grid Grid.Row="4" ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding IsDraft}">
+            <Button Text="Post differences" Command="{Binding PostCommand}" IsEnabled="{Binding IsNotBusy}" />
+            <Button Grid.Column="1" Text="Delete count" Style="{StaticResource SecondaryButton}" Command="{Binding DeleteCommand}" />
+        </Grid>
+    </Grid>
+</ContentPage>

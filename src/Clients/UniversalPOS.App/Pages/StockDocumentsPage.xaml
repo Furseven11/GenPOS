@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.StockDocumentsPage"
+             x:DataType="vm:StockDocumentsViewModel"
+             Title="Stock documents">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="24" RowSpacing="12" MaximumWidthRequest="700">
+        <Label Text="Stock documents" Style="{StaticResource Title}" />
+        <Border Grid.Row="1" Padding="12" StrokeShape="RoundRectangle 8">
+            <VerticalStackLayout Spacing="8">
+                <Label Text="New" FontAttributes="Bold" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="8">
+                    <Button Text="Delivery" Command="{Binding NewCommand}" CommandParameter="Delivery" IsVisible="{Binding CanReceive}" />
+                    <Button Grid.Column="1" Text="Opening stock" Style="{StaticResource SecondaryButton}" Command="{Binding NewCommand}"
+                            CommandParameter="Opening" IsVisible="{Binding CanReceive}" />
+                    <Button Grid.Row="1" Text="Adjustment" Style="{StaticResource SecondaryButton}" Command="{Binding NewCommand}"
+                            CommandParameter="Adjustment" IsVisible="{Binding CanAdjust}" />
+                    <Button Grid.Row="1" Grid.Column="1" Text="Open sack / repack" Style="{StaticResource SecondaryButton}"
+                            Command="{Binding OpenSackCommand}" IsVisible="{Binding CanAdjust}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding CanCount}">
+                    <Button Text="Start a stock count" Style="{StaticResource SecondaryButton}" Command="{Binding StartCountCommand}" />
+                    <Switch Grid.Column="1" IsToggled="{Binding CountBlind}" VerticalOptions="Center" />
+                    <Label Grid.Column="2" Text="Blind" VerticalOptions="Center" />
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+        <HorizontalStackLayout Grid.Row="2" Spacing="8">
+            <Switch IsToggled="{Binding ShowPosted}" VerticalOptions="Center" />
+            <Label Text="Show posted documents (otherwise drafts only)" VerticalOptions="Center" />
+        </HorizontalStackLayout>
+        <Label Grid.Row="3" Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+        <CollectionView Grid.Row="4" ItemsSource="{Binding Documents}" SelectionMode="Single"
+                        SelectedItem="{Binding SelectedDocument, Mode=TwoWay}" SelectionChangedCommand="{Binding OpenSelectedCommand}">
+            <CollectionView.EmptyView>
+                <Label Text="No documents yet." Style="{StaticResource Caption}" Padding="8" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ListRow">
+                    <VerticalStackLayout Padding="8,10">
+                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

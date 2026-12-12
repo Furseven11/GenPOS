@@ -106,6 +106,12 @@ public static class MauiProgram
         AddScreen<CatalogSetupPage, CatalogSetupViewModel>(services);
         AddScreen<CatalogCsvPage, CatalogCsvViewModel>(services);
         AddScreen<PriceCheckPage, PriceCheckViewModel>(services);
+        AddScreen<StockPage, StockViewModel>(services);
+        AddScreen<StockItemPage, StockItemViewModel>(services);
+        AddScreen<StockDocumentsPage, StockDocumentsViewModel>(services);
+        AddScreen<StockDocumentPage, StockDocumentViewModel>(services);
+        AddScreen<StockCountPage, StockCountViewModel>(services);
+        AddScreen<OpenSackPage, OpenSackViewModel>(services);
 
         return builder.Build();
     }

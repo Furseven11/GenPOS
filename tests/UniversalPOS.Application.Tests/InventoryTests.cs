@@ -313,4 +313,42 @@ public sealed class InventoryTests : IDisposable
         await Should.ThrowAsync<ValidationException>(() =>
             Inventory.DeleteDraftAsync(new DeleteStockDraftCommand(Store.StockDocuments.Single().Id)));
     }
+
+    [Fact]
+    public async Task Screen_save_creates_saves_and_posts_with_one_manager_approval()
+    {
+        await SetUpAsync();
+        var cola = await ProductAsync("COLA");
+        await DeliverAsync(cola, Unit("PC"), 10m, 18m);
+        await SignIn.SignOutAsync();
+        await SignIn.SignInWithPinAsync("carl", CashierPin);
+
+        var draft = new EditStockDocumentCommand(null, StockDocumentType.Adjustment, null, null, AdjustmentReason.Damage, "Dropped",
+            [new StockLineInput(cola, Unit("PC"), 2m, Direction: StockLineDirection.Out)], Post: true);
+        await Should.ThrowAsync<ApprovalRequiredException>(() => Inventory.SaveAsync(draft));
+        var grant = await _app.Get<ApprovalService>().ApproveAsync(Permissions.InventoryAdjust, "mara", ManagerPin);
+
+        var result = await Inventory.SaveAsync(draft with { ApprovalId = grant.Id });
+
+        result.Number.ShouldNotBeNull().ShouldStartWith("ADJ-");
+        Balance(cola).OnHand.Value.ShouldBe(8m);
+        Store.StockDocuments.Single(d => d.Id == result.DocumentId).ApprovedBy.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task Screen_save_keeps_a_draft_and_updates_it()
+    {
+        await SetUpAsync();
+        var cola = await ProductAsync("COLA");
+        var first = await Inventory.SaveAsync(new EditStockDocumentCommand(null, StockDocumentType.Delivery, "ABC Trading", null, null, null,
+            [new StockLineInput(cola, Unit("PC"), 5m, 18m)], Post: false));
+        first.Number.ShouldBeNull();
+
+        var second = await Inventory.SaveAsync(new EditStockDocumentCommand(first.DocumentId, StockDocumentType.Delivery, "ABC Trading", "SI-9",
+            null, null, [new StockLineInput(cola, Unit("PC"), 6m, 18m)], Post: true));
+
+        second.DocumentId.ShouldBe(first.DocumentId);
+        Store.StockDocuments.Count.ShouldBe(1);
+        Balance(cola).OnHand.Value.ShouldBe(6m);
+    }
 }

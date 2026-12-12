@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.StockItemPage"
+             x:DataType="vm:StockItemViewModel"
+             Title="Stock item">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="24" RowSpacing="12" MaximumWidthRequest="700">
+        <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+        <VerticalStackLayout Grid.Row="1" Spacing="4">
+            <Label Text="{Binding OnHandLine}" FontAttributes="Bold" />
+            <Label Text="{Binding CostLine}" Style="{StaticResource Caption}" IsVisible="{Binding HasCost}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+        </VerticalStackLayout>
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding CanAdjust}">
+            <Entry Text="{Binding ReorderLevel}" Placeholder="Reorder level (warn at or below)" Keyboard="Numeric" />
+            <Button Grid.Column="1" Text="Save" Command="{Binding SaveReorderLevelCommand}" IsEnabled="{Binding IsNotBusy}" />
+        </Grid>
+        <Label Grid.Row="3" Text="History (newest first; tap to open the document)" FontAttributes="Bold" />
+        <CollectionView Grid.Row="4" ItemsSource="{Binding History}" SelectionMode="Single"
+                        SelectedItem="{Binding SelectedMovement, Mode=TwoWay}" SelectionChangedCommand="{Binding OpenMovementCommand}">
+            <CollectionView.EmptyView>
+                <Label Text="No stock movements yet." Style="{StaticResource Caption}" Padding="8" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ListRow">
+                    <VerticalStackLayout Padding="8,10">
+                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

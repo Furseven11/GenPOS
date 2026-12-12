@@ -72,6 +72,12 @@ public sealed partial class HomeViewModel : PageViewModel
     [ObservableProperty]
     public partial bool CanManageCatalog { get; set; }
 
+    [ObservableProperty]
+    public partial bool CanViewStock { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanUseStockDocuments { get; set; }
+
     [RelayCommand]
     public async Task RefreshAsync()
     {
@@ -85,6 +91,9 @@ public sealed partial class HomeViewModel : PageViewModel
         CanViewAudit = current?.Has(Permissions.AuditView) == true;
         CanLinkAccount = current?.Has(Permissions.BusinessLink) == true;
         CanManageCatalog = current?.Has(Permissions.CatalogManage) == true;
+        CanViewStock = current?.Has(Permissions.InventoryView) == true;
+        CanUseStockDocuments = current?.Has(Permissions.InventoryReceive) == true || current?.Has(Permissions.InventoryAdjust) == true
+                               || current?.Has(Permissions.InventoryCount) == true;
 
         var loaded = await RunAsync(async (sp, _) =>
         {

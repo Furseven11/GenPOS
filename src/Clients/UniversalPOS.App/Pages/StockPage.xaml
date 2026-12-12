@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.StockPage"
+             x:DataType="vm:StockViewModel"
+             Title="Stock">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Padding="24" RowSpacing="12" MaximumWidthRequest="700">
+        <Label Text="Stock on hand" Style="{StaticResource Title}" />
+        <SearchBar Grid.Row="1" Text="{Binding SearchText}" Placeholder="Name or SKU" SearchCommand="{Binding SearchCommand}" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Picker Title="Category" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" />
+            <Picker Grid.Column="1" Title="Show" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter, Mode=TwoWay}" />
+        </Grid>
+        <VerticalStackLayout Grid.Row="3">
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding Summary}" Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+        <CollectionView Grid.Row="4" ItemsSource="{Binding Items}" SelectionMode="Single"
+                        SelectedItem="{Binding SelectedItem, Mode=TwoWay}" SelectionChangedCommand="{Binding OpenSelectedCommand}">
+            <CollectionView.EmptyView>
+                <Label Text="No stock items here. Stock items are products of type 'Stock item'." Style="{StaticResource Caption}" Padding="8" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ListRow">
+                    <VerticalStackLayout Padding="8,10">
+                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Grid Grid.Row="5" ColumnDefinitions="*,*,*" ColumnSpacing="8">
+            <Button Text="Receive delivery" Command="{Binding ReceiveCommand}" IsVisible="{Binding CanReceive}" />
+            <Button Grid.Column="1" Text="Open sack" Style="{StaticResource SecondaryButton}" Command="{Binding OpenSackCommand}" IsVisible="{Binding CanAdjust}" />
+            <Button Grid.Column="2" Text="Documents" Style="{StaticResource SecondaryButton}" Command="{Binding DocumentsCommand}" IsVisible="{Binding CanUseDocuments}" />
+        </Grid>
+    </Grid>
+</ContentPage>
