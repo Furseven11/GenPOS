@@ -21,7 +21,7 @@ X/Z readings (Sprint 07); sync of customers between stores (server phase). Recei
 **Approved Dec 12, 2026** with the default answers to all six questions (no interest; manager override over the
 limit; cashiers charge within the limit; new customers start at ₱0 limit; opening balances by hand and by CSV;
 "PAYMENT SLIP" wording pending the tax practitioner). **Built Dec 12** (app 0.6.0): tasks 1–6 and 9 done; task 7
-(owner's PC run) and task 8 (Z108) are open. Sprint 05 passed its PC check on Dec 12; real-store testing continues
+(owner's PC run) passed on Dec 13 (more real-store testing to follow); task 8 (Z108) is open. Sprint 05 passed its PC check on Dec 12; real-store testing continues
 in parallel. Standing rule: no paid tools or subscriptions.
 
 ## Design summary
@@ -72,7 +72,7 @@ customer picker and "Charge to account" on the till), tests. No new NuGet packag
         Take payment), add/edit customer, payment screen and slip, till customer picker and "Charge to account",
         Home top-debtors card.
 - [x] 6. **Tests and build.** Unit and integration tests; view models compile-checked; CI green.
-- [ ] 7. **Run on the owner's PC.** Add a customer with a ₱5,000 limit; sell ₱3,000 on credit with ₱500 down;
+- [x] 7. **Run on the owner's PC** (Dec 13; real-store testing continues). Add a customer with a ₱5,000 limit; sell ₱3,000 on credit with ₱500 down;
         try a sale over the limit (manager approval); take a partial payment by GCash; void a credit sale (balance
         goes down); pay more than the balance (advance); statement and aging are right.
 - [ ] 8. **Z108 (next branch visit).** Customer picker and payment slip on the portrait screen and printer.
