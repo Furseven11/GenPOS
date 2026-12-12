@@ -18,8 +18,9 @@ and low stock (Sprint 08).
 
 Approved by the owner with the default answers (Dec 12, 2026): sell below zero with a warning (Sprint 05),
 weighted average with cost lots kept, rice as one KG product with a SACK pack size, free-text supplier, no
-lot/expiry, costs for owner/admin/manager only. Built Dec 12 on PR 3's branch (tasks 1–7 and 10). Waiting for
-the run on the owner's PC (task 8); the Z108 check (task 9) stays open for the next branch visit. Standing rule:
+lot/expiry, costs for owner/admin/manager only. Built Dec 12 on PR 3's branch (tasks 1–7 and 10). **Accepted on the
+owner's Windows PC (Dec 12):** opening stock, delivery and average cost, damage adjustment, count, reorder level,
+reversal and the cashier check all work. The Z108 check (task 9) stays open for the next branch visit. Standing rule:
 no paid tools or subscriptions.
 
 ### As built (differences from the plan)
@@ -125,7 +126,7 @@ expected.
         (opening stock only for products without movements).
 - [x] 7. **Tests and build.** Unit tests for the rules, integration tests on SQLite (migration, balances match
         the ledger, rollback writes nothing), view models compile-checked; CI green.
-- [ ] 8. **Run on the owner's PC.** Opening stock for 10 products, one delivery at a new cost (check the
+- [x] 8. **Run on the owner's PC.** Opening stock for 10 products, one delivery at a new cost (check the
         average), one damage write-off, open one sack into loose kilos, one count with a variance, low-stock
         list.
 - [ ] 9. **Z108 (next branch visit).** Same checks with the built-in scanner.
