@@ -72,6 +72,9 @@ public interface IProductRepository
 
     Task<IReadOnlyList<Product>> SearchAsync(ProductSearch search, CancellationToken cancellationToken = default);
 
+    /// <summary>The products with these ids (the till prices a cart in one read).</summary>
+    Task<IReadOnlyList<Product>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
     /// <summary>All products of the business (export and import matching).</summary>
     Task<IReadOnlyList<Product>> ListAllAsync(Guid tenantId, CancellationToken cancellationToken = default);
 

@@ -1,0 +1,106 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Organization;
+using UniversalPOS.Domain.Sales;
+using UniversalPOS.Infrastructure.Sqlite.Persistence.Converters;
+
+namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Configurations;
+
+/// <summary>Completed sales: inserted once; only the void mark (status, void id) changes afterwards.</summary>
+internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
+{
+    public void Configure(EntityTypeBuilder<Sale> b)
+    {
+        b.ToTable("sales");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Number).HasMaxLength(40).IsRequired();
+        b.Property(x => x.PriceMode).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.CustomerName).HasMaxLength(100);
+        b.Property(x => x.RowVersion).IsConcurrencyToken();
+        b.Ignore(x => x.CostTotal);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.BranchId, x.OccurredAt });
+        b.HasIndex(x => x.Number).IsUnique();
+
+        b.OwnsMany(x => x.Lines, o =>
+        {
+            o.ToTable("sale_lines");
+            o.WithOwner().HasForeignKey("SaleId");
+            o.HasKey("SaleId", nameof(SaleLine.LineNumber));
+            o.Property(x => x.LineNumber).ValueGeneratedNever();
+            o.Property(x => x.Sku).HasMaxLength(30).IsRequired();
+            o.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            o.Property(x => x.UnitCode).HasMaxLength(20).IsRequired();
+            o.Property(x => x.PriceSource).HasConversion<string>().HasMaxLength(20);
+            o.Property(x => x.TaxKind).HasConversion<string>().HasMaxLength(20);
+            o.Property(x => x.TaxRate).HasConversion<DecimalToScaledLongConverter>();
+            o.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            o.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
+            o.HasIndex(x => x.ProductId);
+        });
+        b.Navigation(x => x.Lines).HasField("_lines").UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
+
+        b.OwnsMany(x => x.Payments, o =>
+        {
+            o.ToTable("sale_payments");
+            o.WithOwner().HasForeignKey("SaleId");
+            o.HasKey("SaleId", nameof(SalePayment.LineNumber));
+            o.Property(x => x.LineNumber).ValueGeneratedNever();
+            o.Property(x => x.MethodCode).HasMaxLength(20).IsRequired();
+            o.Property(x => x.MethodName).HasMaxLength(50).IsRequired();
+            o.Property(x => x.Reference).HasMaxLength(60);
+        });
+        b.Navigation(x => x.Payments).HasField("_payments").UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
+    }
+}
+
+internal sealed class SaleVoidConfiguration : IEntityTypeConfiguration<SaleVoid>
+{
+    public void Configure(EntityTypeBuilder<SaleVoid> b)
+    {
+        b.ToTable("sale_voids");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Number).HasMaxLength(40).IsRequired();
+        b.Property(x => x.SaleNumber).HasMaxLength(40).IsRequired();
+        b.Property(x => x.Reason).HasMaxLength(200).IsRequired();
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Sale>().WithMany().HasForeignKey(x => x.SaleId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => x.SaleId).IsUnique();
+        b.HasIndex(x => x.Number).IsUnique();
+    }
+}
+
+internal sealed class HeldCartConfiguration : IEntityTypeConfiguration<HeldCart>
+{
+    public void Configure(EntityTypeBuilder<HeldCart> b)
+    {
+        b.ToTable("held_carts");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Label).HasMaxLength(100).IsRequired();
+        b.Property(x => x.CartJson).IsRequired();
+        b.HasIndex(x => new { x.DeviceId, x.CreatedAt });
+    }
+}
+
+/// <summary>Append-only, effective-dated like product prices.</summary>
+internal sealed class PriceBreakConfiguration : IEntityTypeConfiguration<PriceBreak>
+{
+    public void Configure(EntityTypeBuilder<PriceBreak> b)
+    {
+        b.ToTable("product_price_breaks");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<PriceList>().WithMany().HasForeignKey(x => x.PriceListId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.ProductId, x.UnitId, x.PriceListId, x.EffectiveFrom });
+    }
+}

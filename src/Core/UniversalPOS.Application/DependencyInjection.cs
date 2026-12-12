@@ -5,6 +5,7 @@ using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Inventory;
+using UniversalPOS.Application.Sales;
 using UniversalPOS.Application.Organization;
 using UniversalPOS.Application.Sync;
 
@@ -48,6 +49,11 @@ public static class DependencyInjection
 
         // Inventory (docs/SPRINT-04.md)
         services.AddScoped<InventoryHandler>();
+        services.AddScoped<CartPricer>();
+        services.AddScoped<TillService>();
+        services.AddScoped<CheckoutHandler>();
+        services.AddScoped<SalesQueries>();
+        services.AddScoped<ProductSalesSetupHandler>();
         services.AddScoped<InventoryQueries>();
         services.AddScoped<StockCsvImporter>();
 

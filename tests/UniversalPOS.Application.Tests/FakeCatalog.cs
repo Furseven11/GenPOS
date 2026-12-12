@@ -67,6 +67,9 @@ internal sealed partial class FakeStore : IUnitRepository, ICategoryRepository, 
     Task<Product?> IProductRepository.GetAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(Products.FirstOrDefault(p => p.Id == id));
 
+    public Task<IReadOnlyList<Product>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Product>>(Products.Where(p => ids.Contains(p.Id)).ToList());
+
     public Task<Product?> GetBySkuAsync(Guid tenantId, string sku, CancellationToken cancellationToken = default) =>
         Task.FromResult(Products.FirstOrDefault(p => p.TenantId == tenantId && p.Sku == sku));
 

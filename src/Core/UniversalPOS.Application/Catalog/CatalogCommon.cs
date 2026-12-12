@@ -54,6 +54,7 @@ internal static class CatalogPayloads
         p.CategoryId,
         p.BrandId,
         p.AllowPriceOverride,
+        p.ImageFile,
         p.IsActive,
         Units = p.Units.Select(u => new { u.UnitId, QuantityInBase = u.QuantityInBase.Value }),
         Barcodes = p.Barcodes.Select(b => new { b.Code, b.UnitId }),

@@ -129,6 +129,18 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
         return await q.OrderBy(p => p.Name).Take(search.Take).ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Product>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var result = new List<Product>();
+        foreach (var chunk in ids.Distinct().Chunk(500))
+        {
+            result.AddRange(await db.Products.AsNoTracking().Where(p => chunk.Contains(p.Id)).ToListAsync(cancellationToken));
+        }
+
+        return result;
+    }
+
     public async Task<IReadOnlyList<Product>> ListAllAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
         await db.Products.Where(p => p.TenantId == tenantId).ToListAsync(cancellationToken);
 

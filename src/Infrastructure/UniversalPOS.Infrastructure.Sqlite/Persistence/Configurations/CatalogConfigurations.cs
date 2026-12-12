@@ -126,6 +126,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.Property(x => x.ReceiptName).HasMaxLength(Product.ReceiptNameMaxLength).IsRequired();
         b.Property(x => x.Type).HasConversion<string>().HasMaxLength(16);
         b.Property(x => x.SearchKey).HasMaxLength(400).IsRequired();
+        b.Property(x => x.ImageFile).HasMaxLength(100);
         b.Property(x => x.RowVersion).IsConcurrencyToken();
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.BaseUnitId).OnDelete(DeleteBehavior.Restrict);

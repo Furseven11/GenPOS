@@ -1,0 +1,237 @@
+using System.Globalization;
+using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.Common;
+using UniversalPOS.Application.Identity;
+using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Inventory;
+using UniversalPOS.Domain.Sales;
+
+namespace UniversalPOS.Application.Sales;
+
+/// <summary>A priced cart with the domain drafts the checkout turns into a sale.</summary>
+internal sealed record PricingResult(PricedCart Cart, IReadOnlyList<SaleLineDraft> Drafts, Money SaleDiscount, SalesSettings Settings);
+
+/// <summary>
+/// Prices a cart from the database every time: store price in force, quantity breaks and the price mode, overrides,
+/// discounts, VAT from the tax category's rate in force. The till's preview and the checkout use the same code.
+/// </summary>
+public sealed class CartPricer(
+    IProductRepository products,
+    IUnitRepository units,
+    ITaxRepository taxes,
+    IPriceListRepository priceLists,
+    IPriceRepository prices,
+    IPriceBreakRepository priceBreaks,
+    IStockRepository stock,
+    ISalesSettingsRepository salesSettings,
+    IClock clock)
+{
+    internal async Task<PricingResult> PriceAsync(Actor actor, CartInput cart, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(cart);
+        if (cart.Lines.Count > Sale.MaxLines)
+        {
+            throw new ValidationException($"A sale can have at most {Sale.MaxLines} lines.");
+        }
+
+        var settings = await salesSettings.GetAsync(actor.TenantId, ct);
+        if (cart.Lines.Count == 0)
+        {
+            return new PricingResult(new PricedCart([], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, settings.DiscountLimitPercent, false), [], Money.Zero,
+                settings);
+        }
+
+        var now = clock.UtcNow;
+        var ids = cart.Lines.Select(l => l.ProductId).Distinct().ToList();
+        var productMap = (await products.ListByIdsAsync(ids, ct)).Where(p => p.TenantId == actor.TenantId).ToDictionary(p => p.Id);
+        var unitMap = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id);
+        var lists = await priceLists.ListAsync(actor.TenantId, ct);
+        var defaultList = lists.FirstOrDefault(l => l.IsDefault);
+        var storeList = lists.FirstOrDefault(l => l.BranchId == actor.BranchId);
+        var priceRows = (await prices.ListForProductsAsync(ids, ct)).ToLookup(p => (p.ProductId, p.UnitId));
+        var breakRows = (await priceBreaks.ListForProductsAsync(ids, ct)).ToLookup(b => (b.ProductId, b.UnitId));
+        var taxCategories = (await taxes.ListCategoriesAsync(actor.TenantId, ct)).ToDictionary(t => t.Id);
+        var taxRates = await taxes.ListRatesAsync(actor.TenantId, ct);
+        var balances = (await stock.ListBalancesAsync(actor.BranchId, ids, ct)).ToDictionary(b => b.ProductId);
+
+        var drafts = new List<SaleLineDraft>();
+        var meta = new List<(CartLineInput Input, Product Product, UnitOfMeasure Unit, string? BreakHint, IReadOnlyList<UnitChoice> Units)>();
+        decimal maxPercent = 0;
+        var hasOverride = false;
+        for (var i = 0; i < cart.Lines.Count; i++)
+        {
+            var input = cart.Lines[i];
+            if (!productMap.TryGetValue(input.ProductId, out var product))
+            {
+                throw new ValidationException("A product in the cart was not found.");
+            }
+
+            if (!product.IsActive)
+            {
+                throw new ValidationException($"{product.Name} is inactive and can't be sold.");
+            }
+
+            if (!product.HasUnit(input.UnitId) || !unitMap.TryGetValue(input.UnitId, out var unit))
+            {
+                throw new ValidationException($"{product.Name}: this unit is not set up for the product.");
+            }
+
+            var qty = Validate(product, unit, input.Quantity);
+            var retail = defaultList is null
+                ? null
+                : PriceResolver.Resolve(priceRows[(product.Id, unit.Id)], defaultList.Id, storeList?.Id, now);
+            if (retail is null)
+            {
+                throw new ValidationException($"{product.Name} has no price for {unit.Code}. Set one on the product screen.");
+            }
+
+            var active = defaultList is null
+                ? []
+                : PriceBreaks.InForce(breakRows[(product.Id, unit.Id)].Where(b => b.PriceListId == defaultList.Id), now);
+            var (price, source) = PriceBreaks.Apply(retail.Amount, active, qty, cart.PriceMode);
+            if (input.OverridePrice is { } overridePrice)
+            {
+                if (!product.AllowPriceOverride)
+                {
+                    throw new ValidationException($"{product.Name}: the price can't be changed at the till.");
+                }
+
+                if (overridePrice < 0)
+                {
+                    throw new ValidationException($"{product.Name}: a price can't be negative.");
+                }
+
+                price = new Money(SaleMath.Centavos(overridePrice));
+                source = LinePriceSource.Override;
+                hasOverride = true;
+            }
+
+            var gross = SaleMath.Gross(price, qty);
+            var discount = Rule(() => SaleMath.Discount(gross, input.Discount, input.DiscountPercent));
+            if (gross.Amount > 0 && discount.Amount > 0)
+            {
+                maxPercent = Math.Max(maxPercent, discount.Amount * 100m / gross.Amount);
+            }
+
+            var category = taxCategories.GetValueOrDefault(product.TaxCategoryId);
+            var rate = TaxRate.InForce(taxRates.Where(r => r.TaxCategoryId == product.TaxCategoryId), now)?.Rate ?? 0m;
+            var tracks = product.Type == ProductType.Stock;
+            var unitCost = tracks && balances.TryGetValue(product.Id, out var b) ? b.AverageCost : Money.Zero;
+            drafts.Add(new SaleLineDraft(product.Id, product.Sku, product.ReceiptName, unit.Id, unit.Code, qty,
+                new Quantity(qty.Value * product.QuantityInBase(unit.Id).Value), price, retail.Amount, source, discount, product.TaxCategoryId,
+                category?.Kind ?? TaxKind.Vat, rate, tracks, unitCost));
+            var choices = product.Units
+                .OrderBy(u => u.QuantityInBase)
+                .Where(u => unitMap.ContainsKey(u.UnitId))
+                .Select(u => new UnitChoice(u.UnitId, unitMap[u.UnitId].Code, u.QuantityInBase.Value, unitMap[u.UnitId].DecimalPlaces))
+                .ToList();
+            meta.Add((input, product, unit, BreakHint(active), choices));
+        }
+
+        var lineBase = drafts.Sum(d => SaleMath.Gross(d.UnitPrice, d.Quantity).Amount - d.LineDiscount.Amount);
+        var saleDiscount = Rule(() => SaleMath.Discount(new Money(lineBase), cart.SaleDiscount, cart.SaleDiscountPercent));
+        if (lineBase > 0 && saleDiscount.Amount > 0)
+        {
+            maxPercent = Math.Max(maxPercent, saleDiscount.Amount * 100m / lineBase);
+        }
+
+        var (computed, totals) = Rule(() => SaleMath.Compute(drafts, saleDiscount));
+
+        // Stock warning per product: the whole cart's base quantity against what the store shows on hand.
+        var wanted = drafts.Where(d => d.TracksStock).GroupBy(d => d.ProductId).ToDictionary(g => g.Key, g => g.Sum(d => d.QuantityInBase.Value));
+        var lines = new List<PricedLine>();
+        for (var i = 0; i < drafts.Count; i++)
+        {
+            var d = drafts[i];
+            var (input, product, unit, hint, choices) = meta[i];
+            string? warning = null;
+            if (d.TracksStock)
+            {
+                var onHand = balances.TryGetValue(d.ProductId, out var bal) ? bal.OnHand.Value : 0m;
+                if (wanted[d.ProductId] > onHand)
+                {
+                    var baseCode = unitMap.TryGetValue(product.BaseUnitId, out var bu) ? bu.Code : string.Empty;
+                    warning = $"Only {onHand.ToString("#,##0.###", CultureInfo.InvariantCulture)} {baseCode} on hand";
+                }
+            }
+
+            lines.Add(new PricedLine(i, d.ProductId, d.Sku, d.Name, d.UnitId, d.UnitCode, unit.DecimalPlaces, d.Quantity.Value, d.QuantityInBase.Value,
+                d.UnitPrice.Amount, d.ListPrice.Amount, d.PriceSource, computed[i].Gross.Amount, computed[i].LineDiscount.Amount, computed[i].Net.Amount,
+                input.Amount, product.AllowPriceOverride, warning, hint, choices));
+        }
+
+        var priced = new PricedCart(lines, totals.Gross.Amount, totals.LineDiscounts.Amount, totals.SaleDiscount.Amount, totals.Total.Amount,
+            totals.VatableSales.Amount, totals.Vat.Amount, totals.VatExemptSales.Amount, totals.ZeroRatedSales.Amount,
+            drafts.Sum(d => d.Quantity.Value), decimal.Round(maxPercent, 2), settings.DiscountLimitPercent, hasOverride);
+        return new PricingResult(priced, drafts, saleDiscount, settings);
+    }
+
+    internal Task<SalesSettings> SettingsAsync(Guid tenantId, CancellationToken ct) => salesSettings.GetAsync(tenantId, ct);
+
+    /// <summary>"₱100 worth": the quantity of the unit at its current price, rounded to the unit's decimals.</summary>
+    internal async Task<decimal> QuantityForAmountAsync(Actor actor, Guid productId, Guid unitId, decimal amount, CancellationToken ct)
+    {
+        if (amount <= 0)
+        {
+            throw new ValidationException("Enter an amount more than zero.");
+        }
+
+        var priced = await PriceAsync(actor, new CartInput(PriceMode.Auto, [new CartLineInput(productId, unitId, 1)]), ct);
+        var line = priced.Cart.Lines[0];
+        if (line.DecimalPlaces == 0)
+        {
+            throw new ValidationException($"{line.Name} is sold in whole {line.UnitCode}; enter a quantity instead.");
+        }
+
+        if (line.UnitPrice <= 0)
+        {
+            throw new ValidationException($"{line.Name} has no price.");
+        }
+
+        var qty = decimal.Round(amount / line.UnitPrice, line.DecimalPlaces, MidpointRounding.AwayFromZero);
+        if (qty <= 0)
+        {
+            throw new ValidationException("The amount is too small for one step of this unit.");
+        }
+
+        return qty;
+    }
+
+    internal static string? BreakHint(IReadOnlyList<ActiveBreak> breaks) =>
+        breaks.Count == 0
+            ? null
+            : string.Join(" · ", breaks.Select(b =>
+                $"{b.MinQuantity.Value.ToString("0.###", CultureInfo.InvariantCulture)}+ ₱{b.Price.Amount.ToString("#,##0.##", CultureInfo.InvariantCulture)}"));
+
+    private static Quantity Validate(Product product, UnitOfMeasure unit, decimal quantity)
+    {
+        if (quantity <= 0)
+        {
+            throw new ValidationException($"{product.Name}: the quantity must be more than zero.");
+        }
+
+        var qty = new Quantity(quantity);
+        if (!unit.Allows(qty))
+        {
+            throw new ValidationException(unit.DecimalPlaces == 0
+                ? $"{product.Name}: {unit.Code} is sold in whole numbers."
+                : $"{product.Name}: {unit.Code} takes at most {unit.DecimalPlaces} decimals.");
+        }
+
+        return qty;
+    }
+
+    private static T Rule<T>(Func<T> change)
+    {
+        try
+        {
+            return change();
+        }
+        catch (DomainException ex)
+        {
+            throw new ValidationException(ex.Message, ex);
+        }
+    }
+}
