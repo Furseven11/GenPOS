@@ -19,4 +19,9 @@
     </PackageReference>
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="UniversalPOS.Infrastructure.Tests" />
+    <InternalsVisibleTo Include="UniversalPOS.Api.Tests" />
+  </ItemGroup>
+
 </Project>
