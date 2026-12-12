@@ -34,7 +34,7 @@ public sealed class CreateLocalBusinessTests : IDisposable
         device.BranchId.ShouldBe(branch.Id);
         device.TenantId.ShouldBe(result.TenantId);
 
-        _store.Outbox.Select(o => o.EventType).ShouldBe(
+        _store.Outbox.Select(o => o.EventType).Where(e => !e.StartsWith("catalog.", StringComparison.Ordinal)).ShouldBe(
         [
             SyncEventTypes.TenantCreated,
             SyncEventTypes.BusinessProfileCreated,
@@ -46,6 +46,15 @@ public sealed class CreateLocalBusinessTests : IDisposable
             SyncEventTypes.RoleCreated,
             SyncEventTypes.UserCreated,
         ]);
+
+        // Catalog configuration seeded in the same transaction (Sprint 03): 8 units, 3 tax categories + rates, default price list.
+        _store.Outbox.Count(o => o.EventType == Catalog.CatalogEvents.UnitUpserted).ShouldBe(8);
+        _store.Outbox.Count(o => o.EventType == Catalog.CatalogEvents.TaxCategoryCreated).ShouldBe(3);
+        _store.Outbox.Count(o => o.EventType == Catalog.CatalogEvents.TaxRateAdded).ShouldBe(3);
+        _store.Outbox.Count(o => o.EventType == Catalog.CatalogEvents.PriceListCreated).ShouldBe(1);
+        _store.Outbox.Count.ShouldBe(24);
+        _store.PriceLists.ShouldHaveSingleItem().IsDefault.ShouldBeTrue();
+        _store.TaxSettingVersions.ShouldHaveSingleItem();
         _store.Audit.Select(a => a.Action).ShouldBe(["business.created_offline", "user.owner_created"]);
         _store.Settings.Count.ShouldBe(3);
 
@@ -130,7 +139,7 @@ public sealed class CreateLocalBusinessTests : IDisposable
         summary.ShouldNotBeNull();
         summary.BusinessName.ShouldBe("Acme Mart");
         summary.BranchName.ShouldBe("Main Store");
-        summary.PendingOutboxCount.ShouldBe(9);
+        summary.PendingOutboxCount.ShouldBe(24);
     }
 
     [Fact]

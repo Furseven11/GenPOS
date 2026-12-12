@@ -14,11 +14,13 @@ namespace UniversalPOS.Application.Tests;
 /// work completes without an exception. (Changes to already-loaded entities apply immediately, as with EF's
 /// change tracker before SaveChanges.)
 /// </summary>
-internal sealed class FakeStore : IUnitOfWork, ITenantRepository, IBusinessProfileRepository, IBranchRepository,
+internal sealed partial class FakeStore : IUnitOfWork, ITenantRepository, IBusinessProfileRepository, IBranchRepository,
     IDeviceRepository, IAppSettingsRepository, IOutboxWriter, IOutboxQueries, IAuditLog, IUserRepository, IRoleRepository,
     ISecuritySettingsRepository, IAuditLogQueries
 {
     private readonly List<Action> _staged = [];
+
+    private void Stage(Action apply) => _staged.Add(apply);
     private int _depth;
 
     public List<Tenant> Tenants { get; } = [];

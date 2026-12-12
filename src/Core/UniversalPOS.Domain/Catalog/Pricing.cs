@@ -36,10 +36,11 @@ public sealed class PriceList : AuditableEntity, ITenantOwned
 /// <summary>
 /// One price of a product unit in a price list from <see cref="EffectiveFrom"/> on. Append-only: a price change adds
 /// a new row, so history and future-dated changes are kept. Amounts include VAT unless the business says otherwise.
+/// A store-list row with no amount means "use the default list again" from its effective date.
 /// </summary>
 public sealed class ProductPrice : Entity, ITenantOwned
 {
-    public ProductPrice(Guid id, Guid tenantId, Guid priceListId, Guid productId, Guid unitId, Money amount,
+    public ProductPrice(Guid id, Guid tenantId, Guid priceListId, Guid productId, Guid unitId, Money? amount,
         DateTimeOffset effectiveFrom, DateTimeOffset createdAt, Guid? createdBy)
         : base(id)
     {
@@ -47,7 +48,7 @@ public sealed class ProductPrice : Entity, ITenantOwned
         PriceListId = Guard.NotEmpty(priceListId, nameof(priceListId));
         ProductId = Guard.NotEmpty(productId, nameof(productId));
         UnitId = Guard.NotEmpty(unitId, nameof(unitId));
-        if (amount.IsNegative)
+        if (amount is { IsNegative: true })
         {
             throw new DomainException("A price can't be negative.");
         }
@@ -68,7 +69,8 @@ public sealed class ProductPrice : Entity, ITenantOwned
 
     public Guid UnitId { get; private set; }
 
-    public Money Amount { get; private set; }
+    /// <summary>Null on a store list = back to the default list's price.</summary>
+    public Money? Amount { get; private set; }
 
     public DateTimeOffset EffectiveFrom { get; private set; }
 
@@ -95,12 +97,14 @@ public static class PriceResolver
     {
         ArgumentNullException.ThrowIfNull(prices);
         var list = prices as IReadOnlyCollection<ProductPrice> ?? prices.ToList();
-        if (storeListId is { } storeId && InForce(list, storeId, at) is { } store)
+        if (storeListId is { } storeId && InForce(list, storeId, at) is { Amount: { } storeAmount } store)
         {
-            return new ResolvedPrice(store.Amount, PriceSource.StoreList, store.EffectiveFrom, store.Id);
+            return new ResolvedPrice(storeAmount, PriceSource.StoreList, store.EffectiveFrom, store.Id);
         }
 
-        return InForce(list, defaultListId, at) is { } d ? new ResolvedPrice(d.Amount, PriceSource.DefaultList, d.EffectiveFrom, d.Id) : null;
+        return InForce(list, defaultListId, at) is { Amount: { } amount } d
+            ? new ResolvedPrice(amount, PriceSource.DefaultList, d.EffectiveFrom, d.Id)
+            : null;
     }
 
     /// <summary>Latest row of the list that has started; ties broken by the most recently created.</summary>

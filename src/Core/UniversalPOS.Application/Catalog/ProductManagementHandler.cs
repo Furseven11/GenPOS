@@ -1,0 +1,301 @@
+using System.Security.Cryptography;
+using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.Abstractions.Sync;
+using UniversalPOS.Application.Common;
+using UniversalPOS.Application.Identity;
+using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Identity;
+using static UniversalPOS.Application.Catalog.CatalogGuard;
+
+namespace UniversalPOS.Application.Catalog;
+
+/// <param name="Barcode">Optional first barcode for the base unit.</param>
+/// <param name="Price">Optional default price of the base unit (needs prices.manage too).</param>
+public sealed record CreateProductCommand(
+    string Sku,
+    string Name,
+    string? ReceiptName,
+    ProductType Type,
+    Guid BaseUnitId,
+    Guid TaxCategoryId,
+    Guid? CategoryId,
+    Guid? BrandId,
+    bool AllowPriceOverride,
+    string? Barcode = null,
+    decimal? Price = null,
+    Guid? ApprovalId = null);
+
+public sealed record UpdateProductCommand(
+    Guid ProductId,
+    string Name,
+    string? ReceiptName,
+    ProductType Type,
+    Guid TaxCategoryId,
+    Guid? CategoryId,
+    Guid? BrandId,
+    bool AllowPriceOverride,
+    Guid? ApprovalId = null);
+
+public sealed record SetProductActiveCommand(Guid ProductId, bool Active, Guid? ApprovalId = null);
+
+public sealed record AddPackSizeCommand(Guid ProductId, Guid UnitId, decimal QuantityInBase, Guid? ApprovalId = null);
+
+public sealed record RemovePackSizeCommand(Guid ProductId, Guid UnitId, Guid? ApprovalId = null);
+
+public sealed record AddBarcodeCommand(Guid ProductId, string Code, Guid UnitId, Guid? ApprovalId = null);
+
+public sealed record RemoveBarcodeCommand(Guid ProductId, string Code, Guid? ApprovalId = null);
+
+/// <summary>Creates and changes products, pack sizes and barcodes (catalog.manage). Products are never deleted.</summary>
+public sealed class ProductManagementHandler(
+    IAuthorizationService authorization,
+    IProductRepository products,
+    IUnitRepository units,
+    ICategoryRepository categories,
+    IBrandRepository brands,
+    ITaxRepository taxes,
+    IPriceListRepository priceLists,
+    IPriceRepository prices,
+    IUnitOfWork unitOfWork,
+    IOutboxWriter outbox,
+    IAuditLog auditLog,
+    IIdGenerator ids,
+    IClock clock)
+{
+    /// <summary>In-store EAN-13 barcodes made by the app start with this GS1 "restricted circulation" prefix.</summary>
+    public const int GeneratedBarcodePrefix = 20;
+
+    public async Task<Guid> CreateAsync(CreateProductCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.CatalogManage, command.ApprovalId, cancellationToken);
+        if (command.Price is not null)
+        {
+            actor = await EnsurePricesAsync(actor, command.ApprovalId, cancellationToken);
+        }
+
+        await CheckReferencesAsync(actor.TenantId, command.TaxCategoryId, command.CategoryId, command.BrandId, cancellationToken);
+        var baseUnit = (await units.ListAsync(actor.TenantId, cancellationToken)).FirstOrDefault(u => u.Id == command.BaseUnitId);
+        if (baseUnit is not { IsActive: true })
+        {
+            throw new ValidationException("Choose an active base unit.");
+        }
+
+        var now = clock.UtcNow;
+        var product = Rule(() => new Product(ids.NewId(), actor.TenantId, command.Sku, command.Name, command.ReceiptName, command.Type,
+            command.BaseUnitId, command.TaxCategoryId, command.CategoryId, command.BrandId, command.AllowPriceOverride, now, actor.UserId));
+        if (await products.GetBySkuAsync(actor.TenantId, product.Sku, cancellationToken) is not null)
+        {
+            throw new ValidationException($"SKU {product.Sku} is already used by another product.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(command.Barcode))
+        {
+            var code = Rule(() => product.AddBarcode(command.Barcode, product.BaseUnitId, now));
+            await EnsureBarcodeFreeAsync(actor.TenantId, code, product.Id, cancellationToken);
+        }
+
+        ProductPrice? price = null;
+        PriceList? newDefaultList = null;
+        if (command.Price is { } amount)
+        {
+            var lists = await priceLists.ListAsync(actor.TenantId, cancellationToken);
+            var defaultList = lists.FirstOrDefault(l => l.IsDefault);
+            if (defaultList is null)
+            {
+                newDefaultList = new PriceList(SeedIds.For(actor.TenantId, "price-list:default"), actor.TenantId, PriceList.DefaultCode,
+                    "Default prices", null, now);
+                defaultList = newDefaultList;
+            }
+
+            price = Rule(() => new ProductPrice(ids.NewId(), actor.TenantId, defaultList.Id, product.Id, product.BaseUnitId,
+                new Money(amount), now, now, actor.UserId));
+        }
+
+        await unitOfWork.ExecuteAsync(async ct =>
+        {
+            products.Add(product);
+            await outbox.EnqueueAsync(CatalogEvents.ProductCreated, "product", product.Id, CatalogPayloads.Product(product), ct);
+            if (newDefaultList is not null)
+            {
+                priceLists.Add(newDefaultList);
+                await outbox.EnqueueAsync(CatalogEvents.PriceListCreated, "price_list", newDefaultList.Id,
+                    new { newDefaultList.Id, newDefaultList.TenantId, newDefaultList.Code, newDefaultList.Name, newDefaultList.BranchId }, ct);
+            }
+
+            if (price is not null)
+            {
+                prices.Add(price);
+                await outbox.EnqueueAsync(CatalogEvents.PriceSet, "product_price", price.Id, CatalogPayloads.Price(price), ct);
+            }
+
+            await auditLog.AppendAsync(Audit(actor, "product.created", "product", product.Id, new
+            {
+                product.Sku,
+                product.Name,
+                Type = product.Type.ToString(),
+                product.BaseUnitId,
+                product.TaxCategoryId,
+                Barcodes = product.Barcodes.Select(b => b.Code),
+                Price = command.Price,
+            }), ct);
+        }, cancellationToken);
+        return product.Id;
+    }
+
+    public async Task UpdateAsync(UpdateProductCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.CatalogManage, command.ApprovalId, cancellationToken);
+        var product = await LoadAsync(actor, command.ProductId, cancellationToken);
+        await CheckReferencesAsync(actor.TenantId, command.TaxCategoryId, command.CategoryId, command.BrandId, cancellationToken);
+        var old = Snapshot(product);
+        Rule(() => product.Update(command.Name, command.ReceiptName, command.Type, command.TaxCategoryId, command.CategoryId,
+            command.BrandId, command.AllowPriceOverride, clock.UtcNow));
+        await SaveAsync(actor, product, "product.updated", Snapshot(product), old, cancellationToken);
+    }
+
+    public async Task SetActiveAsync(SetProductActiveCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.CatalogManage, command.ApprovalId, cancellationToken);
+        var product = await LoadAsync(actor, command.ProductId, cancellationToken);
+        product.SetActive(command.Active, clock.UtcNow);
+        await SaveAsync(actor, product, command.Active ? "product.activated" : "product.deactivated", new { command.Active }, null,
+            cancellationToken);
+    }
+
+    public async Task AddPackSizeAsync(AddPackSizeCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.CatalogManage, command.ApprovalId, cancellationToken);
+        var product = await LoadAsync(actor, command.ProductId, cancellationToken);
+        var unitList = await units.ListAsync(actor.TenantId, cancellationToken);
+        var unit = unitList.FirstOrDefault(u => u.Id == command.UnitId);
+        if (unit is not { IsActive: true })
+        {
+            throw new ValidationException("Choose an active unit.");
+        }
+
+        var baseUnit = unitList.FirstOrDefault(u => u.Id == product.BaseUnitId);
+        var quantity = Rule(() => new Quantity(command.QuantityInBase));
+        if (baseUnit is not null && !baseUnit.Allows(quantity))
+        {
+            throw new ValidationException($"{baseUnit.Code} allows at most {baseUnit.DecimalPlaces} decimal places.");
+        }
+
+        Rule(() => product.AddPackSize(unit.Id, quantity, clock.UtcNow));
+        await SaveAsync(actor, product, "product.pack_size_added", new { unit.Code, QuantityInBase = quantity.Value }, null, cancellationToken);
+    }
+
+    public async Task RemovePackSizeAsync(RemovePackSizeCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.CatalogManage, command.ApprovalId, cancellationToken);
+        var product = await LoadAsync(actor, command.ProductId, cancellationToken);
+        Rule(() => product.RemovePackSize(command.UnitId, clock.UtcNow));
+        await SaveAsync(actor, product, "product.pack_size_removed", new { command.UnitId }, null, cancellationToken);
+    }
+
+    /// <summary>Adds a barcode. A code already used by any product of the business is refused.</summary>
+    public async Task<string> AddBarcodeAsync(AddBarcodeCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.CatalogManage, command.ApprovalId, cancellationToken);
+        var product = await LoadAsync(actor, command.ProductId, cancellationToken);
+        var code = Rule(() => BarcodeRules.Normalize(command.Code));
+        await EnsureBarcodeFreeAsync(actor.TenantId, code, product.Id, cancellationToken);
+        Rule(() => product.AddBarcode(code, command.UnitId, clock.UtcNow));
+        await SaveAsync(actor, product, "product.barcode_added", new { Code = code, command.UnitId }, null, cancellationToken);
+        return code;
+    }
+
+    public async Task RemoveBarcodeAsync(RemoveBarcodeCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.CatalogManage, command.ApprovalId, cancellationToken);
+        var product = await LoadAsync(actor, command.ProductId, cancellationToken);
+        Rule(() => product.RemoveBarcode(command.Code, clock.UtcNow));
+        await SaveAsync(actor, product, "product.barcode_removed", new { Code = command.Code.Trim().ToUpperInvariant() }, null,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// A new in-store EAN-13 (prefix 20) not used by any product of the business, for items without a maker's
+    /// barcode. Random rather than sequential so two offline devices are very unlikely to pick the same code.
+    /// </summary>
+    public async Task<string> GenerateBarcodeAsync(CancellationToken cancellationToken = default)
+    {
+        var actor = authorization.RequireSignedIn();
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            var number = RandomNumberGenerator.GetInt32(0, 100_000) * 100_000L + RandomNumberGenerator.GetInt32(0, 100_000);
+            var code = BarcodeRules.InStoreEan13(GeneratedBarcodePrefix, number);
+            if (await products.FindByBarcodeAsync(actor.TenantId, code, cancellationToken) is null)
+            {
+                return code;
+            }
+        }
+
+        throw new ValidationException("Couldn't find a free barcode. Try again.");
+    }
+
+    internal async Task EnsureBarcodeFreeAsync(Guid tenantId, string code, Guid productId, CancellationToken ct)
+    {
+        var owner = await products.FindByBarcodeAsync(tenantId, code, ct);
+        if (owner is not null && owner.Id != productId)
+        {
+            throw new ValidationException($"Barcode {code} already belongs to {owner.Sku} {owner.Name}.");
+        }
+    }
+
+    private async Task<Actor> EnsurePricesAsync(Actor actor, Guid? approvalId, CancellationToken ct)
+    {
+        var priced = await authorization.EnsureAsync(Permissions.PricesManage, approvalId, ct);
+        return actor with { ApprovedBy = actor.ApprovedBy ?? priced.ApprovedBy };
+    }
+
+    private async Task<Product> LoadAsync(Actor actor, Guid productId, CancellationToken ct)
+    {
+        var product = await products.GetAsync(productId, ct);
+        return product is not null && product.TenantId == actor.TenantId ? product : throw new ValidationException("Product not found.");
+    }
+
+    private async Task CheckReferencesAsync(Guid tenantId, Guid taxCategoryId, Guid? categoryId, Guid? brandId, CancellationToken ct)
+    {
+        if (!(await taxes.ListCategoriesAsync(tenantId, ct)).Any(t => t.Id == taxCategoryId))
+        {
+            throw new ValidationException("Choose a tax category.");
+        }
+
+        if (categoryId is { } c && c != Guid.Empty && !(await categories.ListAsync(tenantId, ct)).Any(x => x.Id == c && x.IsActive))
+        {
+            throw new ValidationException("Choose an active category.");
+        }
+
+        if (brandId is { } b && b != Guid.Empty && !(await brands.ListAsync(tenantId, ct)).Any(x => x.Id == b && x.IsActive))
+        {
+            throw new ValidationException("Choose an active brand.");
+        }
+    }
+
+    private Task SaveAsync(Actor actor, Product product, string action, object values, object? old, CancellationToken cancellationToken) =>
+        unitOfWork.ExecuteAsync(async ct =>
+        {
+            await outbox.EnqueueAsync(CatalogEvents.ProductUpdated, "product", product.Id, CatalogPayloads.Product(product), ct);
+            await auditLog.AppendAsync(Audit(actor, action, "product", product.Id, values, old), ct);
+        }, cancellationToken);
+
+    private static object Snapshot(Product p) => new
+    {
+        p.Name,
+        p.ReceiptName,
+        Type = p.Type.ToString(),
+        p.TaxCategoryId,
+        p.CategoryId,
+        p.BrandId,
+        p.AllowPriceOverride,
+    };
+}

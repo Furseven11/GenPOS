@@ -165,6 +165,10 @@ public class CatalogDomainTests
         PriceResolver.Resolve(prices, defaultList, storeList, Now)!.Source.ShouldBe(PriceSource.StoreList);
         PriceResolver.Resolve(prices, defaultList, null, Now)!.Amount.ShouldBe(new Money(20m));
 
+        // A store row without an amount returns the store to the default price.
+        prices.Add(new ProductPrice(Guid.CreateVersion7(), Tenant, storeList, product, Pc, null, Now.AddHours(-1), Now.AddSeconds(1), null));
+        PriceResolver.Resolve(prices, defaultList, storeList, Now)!.Source.ShouldBe(PriceSource.DefaultList);
+
         Should.Throw<DomainException>(() => Price(defaultList, -1m, Now));
     }
 }

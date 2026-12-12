@@ -64,6 +64,7 @@ public sealed class FirstUserHandler(
     IUserRepository users,
     IBranchRepository branches,
     IdentitySeeder seeder,
+    Catalog.CatalogSeeder catalogSeeder,
     ICredentialHasher hasher,
     IUnitOfWork unitOfWork,
     IOutboxWriter outbox,
@@ -118,6 +119,7 @@ public sealed class FirstUserHandler(
     {
         var now = clock.UtcNow;
         var seeded = await seeder.EnsureAsync(tenantId, now, null, ct);
+        await catalogSeeder.EnsureAsync(tenantId, now, ct);
         var settings = SecuritySettings.Default;
 
         User user;

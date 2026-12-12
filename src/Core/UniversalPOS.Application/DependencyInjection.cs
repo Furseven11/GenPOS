@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Organization;
@@ -34,6 +35,15 @@ public static class DependencyInjection
         services.AddScoped<BusinessAdministrationHandler>();
         services.AddScoped<SecuritySettingsHandler>();
         services.AddScoped<AuditLogViewer>();
+
+        // Product catalog (docs/SPRINT-03.md)
+        services.AddScoped<CatalogSeeder>();
+        services.AddScoped<StartupUpgradeHandler>();
+        services.AddScoped<CatalogSetupHandler>();
+        services.AddScoped<ProductLookup>();
+        services.AddScoped<ProductManagementHandler>();
+        services.AddScoped<PriceManagementHandler>();
+        services.AddScoped<CatalogCsvHandler>();
 
         // Cloud link (device side). The host registers ICloudDeviceApi, IDeviceKeyStore and IDeviceCredentialVault.
         services.TryAddSingleton<DeviceTokenProvider>();
