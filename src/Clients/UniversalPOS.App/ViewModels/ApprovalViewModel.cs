@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Identity;
-using UniversalPOS.Domain.Identity;
+using Permissions = UniversalPOS.Domain.Identity.Permissions;
 
 namespace UniversalPOS.App.ViewModels;
 

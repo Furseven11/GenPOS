@@ -1,4 +1,4 @@
-using UniversalPOS.Domain.Devices;
+using DevicePlatform = UniversalPOS.Domain.Devices.DevicePlatform;
 
 namespace UniversalPOS.App.Services.Ui;
 

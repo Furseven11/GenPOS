@@ -8,7 +8,7 @@ using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Organization;
-using UniversalPOS.Domain.Identity;
+using Permissions = UniversalPOS.Domain.Identity.Permissions;
 
 namespace UniversalPOS.App.ViewModels;
 
