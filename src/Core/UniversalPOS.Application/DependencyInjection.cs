@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Devices;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Organization;
 using UniversalPOS.Application.Sync;
@@ -33,6 +34,10 @@ public static class DependencyInjection
         services.AddScoped<BusinessAdministrationHandler>();
         services.AddScoped<SecuritySettingsHandler>();
         services.AddScoped<AuditLogViewer>();
+
+        // Cloud link (device side). The host registers ICloudDeviceApi, IDeviceKeyStore and IDeviceCredentialVault.
+        services.TryAddSingleton<DeviceTokenProvider>();
+        services.AddScoped<DeviceCloudLinkHandler>();
         return services;
     }
 
@@ -42,6 +47,11 @@ public static class DependencyInjection
         services.TryAddSingleton<IClock, SystemClock>();
         services.TryAddSingleton<IIdGenerator, GuidV7Generator>();
         services.AddScoped<ReceivePushBatchHandler>();
+        services.AddScoped<CreateActivationCodeHandler>();
+        services.AddScoped<EnrolDeviceHandler>();
+        services.AddScoped<DeviceTokenIssuer>();
+        services.AddScoped<RefreshDeviceTokenHandler>();
+        services.AddScoped<RevokeDeviceHandler>();
         return services;
     }
 }

@@ -1,5 +1,8 @@
 using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using UniversalPOS.Cloud.Api.Auth;
 using UniversalPOS.Application.Sync;
 using UniversalPOS.Contracts.Sync;
 
@@ -7,13 +10,16 @@ namespace UniversalPOS.Cloud.Api.Controllers;
 
 [ApiController]
 [Route("api/sync")]
+[Authorize(Policy = DeviceAuthorization.DevicePolicy)]
 public sealed class SyncController(ReceivePushBatchHandler pushHandler, IValidator<PushBatchRequest> validator) : ControllerBase
 {
     /// <summary>
-    /// Sprint 01 stub: stores pushed events idempotently in <c>sync.sync_inbox</c>; no processing yet.
-    /// TODO(Phase 6): require device authentication; take device/tenant/branch from the token, verify the batch signature.
+    /// Stores pushed events idempotently in <c>sync.sync_inbox</c>; no processing yet (Phase 6).
+    /// Only enrolled devices may push; the device (and so tenant and branch) comes from the access token.
+    /// TODO(Phase 6–7): verify the batch signature.
     /// </summary>
     [HttpPost("push")]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
     [RequestSizeLimit(4 * 1024 * 1024)]
     [ProducesResponseType<PushBatchResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -25,6 +31,17 @@ public sealed class SyncController(ReceivePushBatchHandler pushHandler, IValidat
             return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
         }
 
-        return Ok(await pushHandler.HandleAsync(request.DeviceId, request, cancellationToken));
+        var device = DeviceClaims.Read(User);
+        if (device is null)
+        {
+            return Unauthorized();
+        }
+
+        if (request.DeviceId != device.Value.DeviceId)
+        {
+            return Problem(detail: "The batch's device does not match the authenticated device.", statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        return Ok(await pushHandler.HandleAsync(device.Value.DeviceId, request, cancellationToken));
     }
 }

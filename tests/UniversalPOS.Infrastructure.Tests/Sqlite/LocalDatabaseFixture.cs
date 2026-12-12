@@ -47,6 +47,9 @@ internal sealed class LocalDatabase : IAsyncDisposable
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
         services.AddUniversalPosApplication();
         services.AddUniversalPosSecurity();
+        services.AddUniversalPosCloudClient(null);
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.IDeviceKeyStore, UniversalPOS.Infrastructure.Security.SoftwareDeviceKeyStore>();
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.IDeviceCredentialVault, UniversalPOS.Infrastructure.Security.InMemoryDeviceCredentialVault>();
         services.AddUniversalPosSqlite(new SqliteDatabaseOptions { DatabasePath = Path.Combine(directory, "universalpos.db") });
         services.AddSingleton<ILocalKeyStore>(keys);
         configure?.Invoke(services);

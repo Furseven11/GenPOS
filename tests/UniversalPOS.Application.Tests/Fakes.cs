@@ -187,10 +187,17 @@ internal sealed class TestApp : IDisposable
             services.AddSingleton(type, Store);
         }
 
+        foreach (var type in typeof(FakeCloud).GetInterfaces())
+        {
+            services.AddSingleton(type, Cloud);
+        }
+
         Services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }
 
     public FakeStore Store { get; } = new();
+
+    public FakeCloud Cloud { get; } = new();
 
     public FixedClock Clock { get; } = new(new DateTimeOffset(2026, 12, 12, 1, 0, 0, TimeSpan.Zero));
 
@@ -199,4 +206,74 @@ internal sealed class TestApp : IDisposable
     public T Get<T>() where T : notnull => Services.CreateScope().ServiceProvider.GetRequiredService<T>();
 
     public void Dispose() => Services.Dispose();
+}
+
+/// <summary>Fake cloud: records requests and returns canned answers, or throws a configured problem.</summary>
+internal sealed class FakeCloud : UniversalPOS.Application.Abstractions.Devices.ICloudDeviceApi,
+    UniversalPOS.Application.Abstractions.Devices.IDeviceKeyStore, UniversalPOS.Application.Abstractions.Devices.IDeviceCredentialVault
+{
+    public List<UniversalPOS.Contracts.Devices.EnrolDeviceRequest> Enrolments { get; } = [];
+    public UniversalPOS.Application.Abstractions.Devices.StoredDeviceCredential? Stored { get; set; }
+    public UniversalPOS.Application.Devices.CloudRequestException? FailWith { get; set; }
+    public UniversalPOS.Contracts.Devices.BusinessSnapshotDto? JoinSnapshot { get; set; }
+    public int Refreshes { get; private set; }
+    public string? PublicKey { get; private set; }
+
+    public Task<UniversalPOS.Contracts.Devices.EnrolDeviceResponse> EnrolAsync(UniversalPOS.Contracts.Devices.EnrolDeviceRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (FailWith is not null)
+        {
+            throw FailWith;
+        }
+
+        Enrolments.Add(request);
+        var snapshot = request.Business ?? JoinSnapshot ?? throw new InvalidOperationException("No snapshot configured.");
+        return Task.FromResult(new UniversalPOS.Contracts.Devices.EnrolDeviceResponse(request.Device.DeviceId, snapshot.TenantId,
+            snapshot.BranchId, snapshot, Tokens("r0")));
+    }
+
+    public Task<UniversalPOS.Contracts.Devices.TokenNonceResponse> GetNonceAsync(Guid deviceId, CancellationToken cancellationToken = default) =>
+        FailWith is not null
+            ? throw FailWith
+            : Task.FromResult(new UniversalPOS.Contracts.Devices.TokenNonceResponse("nonce", DateTimeOffset.UtcNow.AddMinutes(2)));
+
+    public Task<UniversalPOS.Contracts.Devices.TokenResponse> RefreshAsync(UniversalPOS.Contracts.Devices.RefreshTokenRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (FailWith is not null)
+        {
+            throw FailWith;
+        }
+
+        Refreshes++;
+        return Task.FromResult(Tokens("r" + Refreshes));
+    }
+
+    public Task<UniversalPOS.Contracts.Devices.DeviceStatusResponse> GetStatusAsync(string accessToken, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new UniversalPOS.Contracts.Devices.DeviceStatusResponse(Guid.Empty, Guid.Empty, Guid.Empty, "active", DateTimeOffset.UtcNow));
+
+    public Task<string> CreateKeyAsync(CancellationToken cancellationToken = default) => Task.FromResult(PublicKey = "PUBKEY");
+
+    public Task<string?> GetPublicKeyAsync(CancellationToken cancellationToken = default) => Task.FromResult(PublicKey);
+
+    public Task<byte[]> SignAsync(byte[] data, CancellationToken cancellationToken = default) => Task.FromResult(new byte[] { 1, 2, 3 });
+
+    Task<UniversalPOS.Application.Abstractions.Devices.StoredDeviceCredential?> UniversalPOS.Application.Abstractions.Devices.IDeviceCredentialVault.GetAsync(
+        CancellationToken cancellationToken) => Task.FromResult(Stored);
+
+    public Task SaveAsync(UniversalPOS.Application.Abstractions.Devices.StoredDeviceCredential credential, CancellationToken cancellationToken = default)
+    {
+        Stored = credential;
+        return Task.CompletedTask;
+    }
+
+    public Task ClearAsync(CancellationToken cancellationToken = default)
+    {
+        Stored = null;
+        return Task.CompletedTask;
+    }
+
+    private static UniversalPOS.Contracts.Devices.TokenResponse Tokens(string refresh) =>
+        new("access-" + refresh, DateTimeOffset.UtcNow.AddMinutes(10), refresh, DateTimeOffset.UtcNow.AddDays(30));
 }

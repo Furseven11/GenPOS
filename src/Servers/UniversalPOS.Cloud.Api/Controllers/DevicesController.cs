@@ -1,0 +1,98 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Devices;
+using UniversalPOS.Cloud.Api.Auth;
+using UniversalPOS.Contracts.Devices;
+
+namespace UniversalPOS.Cloud.Api.Controllers;
+
+/// <summary>Device enrolment and device tokens (docs/SECURITY.md §3).</summary>
+[ApiController]
+[Route("api/devices")]
+public sealed class DevicesController(
+    EnrolDeviceHandler enrol,
+    RefreshDeviceTokenHandler refresh,
+    IClock clock) : ControllerBase
+{
+    /// <summary>Enrols a device with a one-time activation code.</summary>
+    [HttpPost("enrol")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Enrol)]
+    [RequestSizeLimit(16 * 1024)]
+    [ProducesResponseType<EnrolDeviceResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<EnrolDeviceResponse>> Enrol([FromBody] EnrolDeviceRequest request, CancellationToken cancellationToken)
+    {
+        if (request?.Device is null || request.Device.DeviceId == Guid.Empty || string.IsNullOrWhiteSpace(request.ActivationCode) ||
+            string.IsNullOrWhiteSpace(request.PublicKey) || string.IsNullOrWhiteSpace(request.Signature))
+        {
+            return Problem(detail: "Activation code, device, public key and signature are required.", statusCode: 400,
+                type: DeviceProblemTypes.CodeInvalid);
+        }
+
+        try
+        {
+            return Ok(await enrol.HandleAsync(request, cancellationToken));
+        }
+        catch (CloudRequestException ex)
+        {
+            return ProblemResults.From(this, ex);
+        }
+    }
+
+    /// <summary>Single-use challenge for a token refresh. The device signs it with its enrolled key.</summary>
+    [HttpPost("token/nonce")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Token)]
+    [ProducesResponseType<TokenNonceResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<TokenNonceResponse>> Nonce([FromBody] TokenNonceRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await refresh.IssueNonceAsync(request?.DeviceId ?? Guid.Empty, cancellationToken));
+        }
+        catch (CloudRequestException ex)
+        {
+            return ProblemResults.From(this, ex);
+        }
+    }
+
+    /// <summary>Rotates the refresh token and issues a new access token.</summary>
+    [HttpPost("token")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Token)]
+    [ProducesResponseType<TokenResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<TokenResponse>> Token([FromBody] RefreshTokenRequest request, CancellationToken cancellationToken)
+    {
+        if (request is null || string.IsNullOrWhiteSpace(request.RefreshToken) || string.IsNullOrWhiteSpace(request.Nonce))
+        {
+            return Problem(detail: "Refresh token and signed challenge are required.", statusCode: 401, type: DeviceProblemTypes.TokenInvalid);
+        }
+
+        try
+        {
+            return Ok(await refresh.RefreshAsync(request, cancellationToken));
+        }
+        catch (CloudRequestException ex)
+        {
+            return ProblemResults.From(this, ex);
+        }
+    }
+
+    /// <summary>The authenticated device as the server sees it.</summary>
+    [HttpGet("me")]
+    [Authorize(Policy = DeviceAuthorization.DevicePolicy)]
+    [ProducesResponseType<DeviceStatusResponse>(StatusCodes.Status200OK)]
+    public ActionResult<DeviceStatusResponse> Me()
+    {
+        var device = DeviceClaims.Read(User);
+        return device is null
+            ? Unauthorized()
+            : Ok(new DeviceStatusResponse(device.Value.DeviceId, device.Value.TenantId, device.Value.BranchId, "active", clock.UtcNow));
+    }
+}

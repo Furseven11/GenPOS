@@ -2,6 +2,9 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 using UniversalPOS.Application;
+using UniversalPOS.Cloud.Api;
+using UniversalPOS.Cloud.Api.Auth;
+using UniversalPOS.Infrastructure;
 using UniversalPOS.Cloud.Api.Validation;
 using UniversalPOS.Contracts.Sync;
 using UniversalPOS.Infrastructure.Postgres;
@@ -9,9 +12,17 @@ using UniversalPOS.Infrastructure.Postgres.Persistence;
 
 Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateBootstrapLogger();
 
+if (AdminCli.TryRunOffline(args, Console.Out))
+{
+    return 0;
+}
+
+var isAdmin = AdminCli.IsAdminCommand(args);
+
 try
 {
-    var builder = WebApplication.CreateBuilder(args);
+    // Admin verbs are positional, so they are not passed on as configuration.
+    var builder = WebApplication.CreateBuilder(isAdmin ? [] : args);
 
     builder.Services.AddSerilog((services, lc) => lc
         .ReadFrom.Configuration(builder.Configuration)
@@ -30,7 +41,9 @@ try
 
     builder.Services.AddUniversalPosServerApplication();
     builder.Services.AddUniversalPosPostgres(connectionString);
+    builder.Services.AddUniversalPosSecurity();
     builder.Services.AddSingleton<IValidator<PushBatchRequest>, PushBatchRequestValidator>();
+    builder.Services.AddDeviceAuthentication(builder.Configuration);
 
     builder.Services.AddProblemDetails();
     builder.Services.AddControllers();
@@ -39,6 +52,11 @@ try
     builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 4 * 1024 * 1024);
 
     var app = builder.Build();
+
+    if (isAdmin)
+    {
+        return await AdminCli.RunAsync(app.Services, args, Console.Out);
+    }
 
     if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
     {
@@ -50,6 +68,9 @@ try
     app.UseExceptionHandler();
     app.UseStatusCodePages();
     app.UseSerilogRequestLogging();
+    app.UseAuthentication();
+    app.UseRateLimiter();
+    app.UseAuthorization();
 
     if (app.Environment.IsDevelopment())
     {
@@ -60,11 +81,12 @@ try
     app.MapControllers();
 
     await app.RunAsync();
+    return 0;
 }
 catch (Exception ex) when (ex is not HostAbortedException)
 {
     Log.Fatal(ex, "Cloud API terminated unexpectedly");
-    throw;
+    return 1;
 }
 finally
 {
