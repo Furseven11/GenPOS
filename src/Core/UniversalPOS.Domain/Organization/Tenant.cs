@@ -17,8 +17,8 @@ public sealed class Tenant : AuditableEntity
     public Tenant(Guid id, string code, string name, DateTimeOffset createdAt, Guid? createdBy = null)
         : base(id, createdAt, createdBy)
     {
-        Code = Guard.Code(code, nameof(code));
-        Name = Guard.Required(name, nameof(name), NameMaxLength);
+        Code = Guard.Code(code, "Business code");
+        Name = Guard.Required(name, "Business name", NameMaxLength);
         Status = TenantStatus.Active;
     }
 
@@ -35,7 +35,7 @@ public sealed class Tenant : AuditableEntity
 
     public void Rename(string name, DateTimeOffset now)
     {
-        Name = Guard.Required(name, nameof(name), NameMaxLength);
+        Name = Guard.Required(name, "Business name", NameMaxLength);
         Touch(now);
     }
 

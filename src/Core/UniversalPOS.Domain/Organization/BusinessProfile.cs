@@ -24,7 +24,7 @@ public sealed class BusinessProfile : AuditableEntity, ITenantOwned
         : base(id, createdAt, createdBy)
     {
         TenantId = Guard.NotEmpty(tenantId, nameof(tenantId));
-        LegalName = Guard.Required(legalName, nameof(legalName), 200);
+        LegalName = Guard.Required(legalName, "Business name", 200);
         TradeName = Guard.Optional(tradeName, nameof(tradeName), 200);
         BusinessType = Guard.Optional(businessType, nameof(businessType), 100);
         CurrencyCode = ValidCurrency(currencyCode);

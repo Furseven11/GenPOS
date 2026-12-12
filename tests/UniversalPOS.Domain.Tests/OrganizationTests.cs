@@ -115,3 +115,19 @@ public class OrganizationTests
             new BusinessProfile(Guid.CreateVersion7(), tenant.Id, "Acme", null, null, Now, currencyCode: "PESO"));
     }
 }
+
+public class ValidationMessageTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Messages_name_the_field_the_user_sees()
+    {
+        Should.Throw<DomainException>(() => new Tenant(Guid.CreateVersion7(), "Azzy Store", "Azzy", Now))
+            .Message.ShouldStartWith("Business code may contain only letters, digits and hyphens (no spaces)");
+        Should.Throw<DomainException>(() => new Branch(Guid.CreateVersion7(), Guid.CreateVersion7(), "Main Store", "Main", null, Now))
+            .Message.ShouldStartWith("Store code");
+        Should.Throw<DomainException>(() => new Branch(Guid.CreateVersion7(), Guid.CreateVersion7(), "MAIN", " ", null, Now))
+            .Message.ShouldBe("Store name is required.");
+    }
+}

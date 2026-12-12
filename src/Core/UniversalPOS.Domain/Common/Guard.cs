@@ -54,7 +54,7 @@ internal static partial class Guard
         var code = Required(value, name, 20).ToUpperInvariant();
         if (!CodePattern().IsMatch(code))
         {
-            throw new DomainException($"{name} may contain only letters, digits and hyphens.");
+            throw new DomainException($"{name} may contain only letters, digits and hyphens (no spaces), e.g. AZZY-STORE.");
         }
 
         return code;
