@@ -12,7 +12,7 @@ public class MainApplication(IntPtr handle, JniHandleOwnership ownership) : Maui
 {
     protected override MauiApp CreateMauiApp()
     {
-        Services.StartupCrashLog.HookUnhandledExceptions();
+        UniversalPOS.App.Services.StartupCrashLog.HookUnhandledExceptions();
         return MauiProgram.CreateMauiApp();
     }
 }
