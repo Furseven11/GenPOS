@@ -1,3 +1,4 @@
+using UniversalPOS.App.Services;
 using UniversalPOS.App.ViewModels;
 
 namespace UniversalPOS.App.Pages;
@@ -12,21 +13,33 @@ public partial class StartupPage : ContentPage
         Resources.Add("InvertedBoolConverter", new CommunityToolkit.Maui.Converters.InvertedBoolConverter());
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
+
+        // Not OnAppearing: on Windows it fires while Shell is still building its first navigation stack,
+        // and navigating then throws "Pending Navigations still processing".
+        Loaded += OnLoaded;
     }
 
-    protected override async void OnAppearing()
+    private async void OnLoaded(object? sender, EventArgs e)
     {
-        base.OnAppearing();
         if (_started)
         {
             return;
         }
 
         _started = true;
-        var route = await _viewModel.InitializeAsync();
-        if (route is not null)
+        try
         {
-            await Shell.Current.GoToAsync(route);
+            var route = await _viewModel.InitializeAsync();
+            if (route is not null)
+            {
+                // Queue the navigation after the current layout/navigation pass has finished.
+                Dispatcher.Dispatch(async () => await Shell.Current.GoToAsync(route));
+            }
+        }
+        catch (Exception ex)
+        {
+            StartupCrashLog.Write("StartupPage.OnLoaded", ex);
+            throw;
         }
     }
 }
