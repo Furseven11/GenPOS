@@ -117,7 +117,7 @@ public static class MauiProgram
 #if WINDOWS
         events.AddWindows(windows => windows.OnActivated((window, _) =>
         {
-            if (window.Content is not Microsoft.UI.Xaml.UIElement root || root.Tag is "upos-input-hooked")
+            if (window.Content is not Microsoft.UI.Xaml.FrameworkElement root || root.Tag is "upos-input-hooked")
             {
                 return;
             }
