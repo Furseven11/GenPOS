@@ -3,6 +3,19 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.2.0 — Sprint 02 identity, access control and device enrolment (unreleased) — minor
+
+- Users, roles and permissions (Owner, Admin, Manager, Cashier, plus custom roles); stores per user.
+- Offline sign-in with name tiles or username and PIN; password option; lockout after failed PINs; auto-lock;
+  manager approval (single use, expiring) for protected actions; own PIN/password change.
+- Business and stores editing, security settings (versioned), read-only audit log viewer.
+- First run creates the owner account; Sprint 01 installs are asked for one (data kept).
+- Cloud: one-time activation codes, device enrolment with a device key (Android Keystore / Windows CNG),
+  10-minute ES256 access tokens, rotating refresh tokens with reuse detection, revocation with read-only grace,
+  rate limits, authenticated sync push, server `admin` CLI. "Link to account" on first run and Cloud account screen.
+- SQLite migration `S2_Identity`, PostgreSQL migration `S2_DeviceIdentity` (both additive).
+- `com.universalpos.app` 0.2.0 (2). Still no invoice printing.
+
 ## 0.1.0 — Sprint 01 foundation (unreleased) — minor
 
 - Solution scaffold (.NET 10, central package management, warnings as errors).

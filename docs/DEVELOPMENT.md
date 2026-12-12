@@ -21,6 +21,18 @@ dotnet user-secrets set "ConnectionStrings:Cloud" "Host=localhost;Database=unive
 The password lives only in user-secrets (`%APPDATA%\Microsoft\UserSecrets\universalpos-cloud-api`), never in the repo.
 In Development the API applies migrations at startup (`Database:ApplyMigrationsOnStartup`).
 
+**Device-token signing key (Sprint 02).** The API signs device access tokens with an ES256 key and refuses to
+start without one. Generate a dev key once and keep it in user-secrets (never in the repo):
+
+```powershell
+cd src/Servers/UniversalPOS.Cloud.Api
+$pem = (dotnet run -- admin signing-key generate | Out-String).Trim()
+dotnet user-secrets set "Auth:DeviceTokens:SigningKeyPem" "$pem"
+```
+
+On the VPS the same value goes in an environment variable (`Auth__DeviceTokens__SigningKeyPem`). Changing the
+key signs everyone out of the cloud for up to 10 minutes (devices refresh automatically); it does not unlink them.
+
 ## 3. Run the Cloud API
 
 ```powershell
@@ -45,8 +57,42 @@ Windows Firewall must allow inbound TCP 5080 on the private network for the Z108
 - Z108: `adb devices` shows it as `device`; pick it under *Android Local Devices*, F5
   (or `dotnet build src/Clients/UniversalPOS.App -t:Run -f net10.0-android`).
 
-First launch shows **Welcome** → *Start offline* creates the business, store and device locally; Home then shows
-"Pending changes to upload: 4" and the API status.
+First launch shows **Welcome** → *Start offline* creates the business, store, device and the **owner account**
+(username, PIN, password) locally, then shows **Sign in**. An install from Sprint 01 opens on **Create the owner
+account** instead; its business data is kept.
+
+## 5a. Users, sign-in and approvals (Sprint 02)
+
+- Sign in by tapping your name and entering your PIN (or typing your username: Security settings → Sign-in screen).
+  "Use password instead" works for accounts that have a password; a locked-out Owner can always get back in with it.
+- **Lock** on Home, or idle for the auto-lock minutes (default 5), shows the lock screen over the current screen.
+  "Switch user" signs out.
+- A cashier who tries something they may not do sees **Manager approval needed**: a manager types their username
+  and PIN on the same screen. Each approval is used once and expires (default 120 seconds).
+- Users, Roles, Business and stores, Security settings, Audit log and Cloud account are on Home for users who
+  have the permission. Roles chosen on the user screen apply in all of that user's stores.
+
+## 5b. Link the app to your local Cloud API
+
+1. Run the API (section 3) with the signing key set, and point the app at your PC (section 4).
+2. Create a one-time code (valid 24 hours by default):
+
+   ```powershell
+   cd src/Servers/UniversalPOS.Cloud.Api
+   dotnet run -- admin activation-code create --kind link-business --note "owner PC"
+   ```
+
+3. In the app, sign in as the owner → **Cloud account** → enter the code and the owner password → **Link business**.
+   The screen then shows "Linked". **Check connection with the cloud** refreshes the token and asks the API.
+4. A second device joins the same store with a join-branch code:
+   `dotnet run -- admin activation-code create --kind join-branch --tenant <BUSINESS-CODE> --branch <STORE-CODE>`,
+   then on the new device's first run choose **Link to account**. It then asks for a store admin account.
+5. `dotnet run -- admin device list` shows enrolled devices; `dotnet run -- admin device revoke <device-id> --reason lost`
+   removes one. The device keeps its data, shows a warning, and becomes read-only after the grace period
+   (Security settings, default 24 hours).
+
+The device's private key stays in the Android Keystore or, on Windows, the current user's CNG key store; the refresh
+token is in SecureStorage. Neither is in the SQLite file or the logs.
 
 ## 6. Release APK (sideload)
 

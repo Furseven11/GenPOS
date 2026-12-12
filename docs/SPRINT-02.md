@@ -28,6 +28,9 @@ Approved by the owner on Dec 12, 2026, with device enrolment added. Builds on Sp
 checks deferred from Sprint 01 (see `docs/SPRINT-01.md`) are re-checked on the device at the end of this
 sprint.
 
+**Build status (Dec 12):** tasks 1–18 and 21 done in PR #3. The app screens compile only in CI (no MAUI
+workload in the cloud session). Waiting on the owner's PC (task 19) and the next Z108 visit (task 20).
+
 ## Design summary
 
 | Topic | Decision |
@@ -103,7 +106,7 @@ with JwtBearer. Rate limiting, ECDSA and the CLI need nothing extra.
 
 ## Tasks
 
-- [ ] 1. **Domain — identity.** `User` (username rules: 3–32 chars, letters/digits/`.`/`_`, case-insensitive
+- [x] 1. **Domain — identity.** `User` (username rules: 3–32 chars, letters/digits/`.`/`_`, case-insensitive
         unique per tenant; display name; status; failed-attempt counter and lock with methods
         `RecordFailedSignIn(maxAttempts, now)`, `RecordSuccessfulSignIn(now)`, `Unlock(by, now)`,
         `Disable`/`Enable`), `Role` (system flag; system roles can't be renamed or disabled),
@@ -111,40 +114,40 @@ with JwtBearer. Rate limiting, ECDSA and the CLI need nothing extra.
         approvable), `SecuritySettings` value object with range validation. Rules: a user must have access to
         at least one branch; the last active Owner can't be disabled, demoted or locked out without the owner
         password path. Unit tests for every rule.
-- [ ] 2. **Application — abstractions.** `ICredentialHasher` (hash/verify, needs-rehash), `ICurrentSession`,
+- [x] 2. **Application — abstractions.** `ICredentialHasher` (hash/verify, needs-rehash), `ICurrentSession`,
         `IAuthorizationService`, `IApprovalService`, `ISecuritySettingsProvider`, repositories for users,
         roles and settings; `ForbiddenException`, `ApprovalRequiredException` (carries the permission key so
         the UI can ask for a manager).
-- [ ] 3. **Application — sign-in and lock.** Use cases `SignInWithPin`, `SignInWithPassword`, `SignOut`,
+- [x] 3. **Application — sign-in and lock.** Use cases `SignInWithPin`, `SignInWithPassword`, `SignOut`,
         `LockSession` (auto-lock), `ResumeSession`, `UnlockUser`. Same error message for unknown user and
         wrong PIN; constant-time verify through the hasher; failed attempts, lockout and audit written in one
         unit of work. Tests with fakes: 5th wrong PIN locks, success resets the counter, locked user can't
         sign in even with the right PIN, unlock needs permission, disabled user can't sign in.
-- [ ] 4. **Application — authorization and approval.** `AuthorizationService` (permission × active branch,
+- [x] 4. **Application — authorization and approval.** `AuthorizationService` (permission × active branch,
         Owner = all), `ApprovalService` (verify approver PIN, approver ≠ requester, approver has the
         permission at the branch, single use, expiry from settings). Tests: denied command writes nothing
         but the audit entry; an approval can't be reused or used for another permission; an expired approval
         is rejected; approval by a locked or disabled manager is rejected.
-- [ ] 5. **Application — management use cases** (each checks its permission, writes outbox + audit in the
+- [x] 5. **Application — management use cases** (each checks its permission, writes outbox + audit in the
         same unit of work): `CreateUser`, `UpdateUser`, `SetUserPin`, `SetUserPassword`, `DisableUser`,
         `EnableUser`, `AssignUserRoles`, `SetUserBranches`, `CreateRole`, `UpdateRolePermissions`,
         `DisableRole`, `UpdateBusinessProfile`, `CreateBranch`, `UpdateBranch`, `CloseBranch` (only if no
         device is assigned to it), `UpdateSecuritySettings`, `ListAuditLog` (`audit.view`). Users may change
         their own PIN/password after re-entering the current one.
-- [ ] 6. **Application — first run.** Extend `CreateLocalBusiness` to also create the Owner user (username,
+- [x] 6. **Application — first run.** Extend `CreateLocalBusiness` to also create the Owner user (username,
         display name, PIN, password), seed the system roles and permissions and default security settings, all
         in the existing single unit of work. New `CreateOwnerAccount` for devices that already have a business
         and no users (Sprint 01 installs). Tests for both paths, including that a second owner can't be created
         this way once users exist.
-- [ ] 7. **Infrastructure.** `IdentityCredentialHasher` wrapping `PasswordHasher<T>` (current PBKDF2 settings,
+- [x] 7. **Infrastructure.** `IdentityCredentialHasher` wrapping `PasswordHasher<T>` (current PBKDF2 settings,
         rehash on verify when parameters change). Tests: hash never equals input, verify works, two hashes of
         the same PIN differ.
-- [ ] 8. **Infrastructure.Sqlite.** Entity configurations, repositories, unique indexes (tenant + username,
+- [x] 8. **Infrastructure.Sqlite.** Entity configurations, repositories, unique indexes (tenant + username,
         tenant + role code, tenant + branch code), migration `S2_Identity`. Integration tests: migrating a
         Sprint 01 database keeps business, branch, device and outbox rows; user + outbox + audit are atomic
         (forced failure writes none); lockout state survives reopening the database; no plain PIN appears in
         any table or outbox payload (scan the file contents after decrypting).
-- [ ] 9. **App — screens** (MVVM, no logic in code-behind, laid out for 800 × 1280 portrait and usable on
+- [x] 9. **App — screens** (MVVM, no logic in code-behind, laid out for 800 × 1280 portrait and usable on
         the Windows window):
         - First-run "Start offline" gains an Owner section (username, display name, PIN + confirm, password +
           confirm).
@@ -157,21 +160,21 @@ with JwtBearer. Rate limiting, ECDSA and the CLI need nothing extra.
           (permissions checklist), **Business & branches**, **Security settings**, **Audit log** viewer
           (read-only, filter by user/action/date).
         - Home shows the signed-in user and active branch, with Sign out.
-- [ ] 10. **App — inactivity.** An `IInactivityMonitor` fed by platform input hooks (Android
+- [x] 10. **App — inactivity.** An `IInactivityMonitor` fed by platform input hooks (Android
         `Activity.DispatchTouchEvent`/`DispatchKeyEvent`, Windows pointer/key events) and app lifecycle
         (resume after the timeout locks). The keyboard-wedge scanner counts as activity.
-- [ ] 11. **Contracts.** `EnrolDeviceRequest/Response`, `TokenNonceResponse`, `RefreshTokenRequest`,
+- [x] 11. **Contracts.** `EnrolDeviceRequest/Response`, `TokenNonceResponse`, `RefreshTokenRequest`,
         `TokenResponse`, `BusinessSnapshotDto`; problem types `device_revoked`, `code_invalid`,
         `code_expired`, `token_reuse`.
-- [ ] 12. **Infrastructure.Postgres — identity.** Entities and configurations for the four `identity`
+- [x] 12. **Infrastructure.Postgres — identity.** Entities and configurations for the four `identity`
         tables, stores behind Application abstractions (`IActivationCodeStore`, `IDeviceCredentialStore`,
         `IRefreshTokenStore`), migration `S2_DeviceIdentity`. Testcontainers test applies migrations.
-- [ ] 13. **Application — cloud use cases.** `CreateActivationCode`, `EnrolDevice` (both kinds),
+- [x] 13. **Application — cloud use cases.** `CreateActivationCode`, `EnrolDevice` (both kinds),
         `IssueTokenNonce`, `RefreshDeviceToken` (rotation + reuse detection), `RevokeDevice`, `ListDevices`.
         Behind `IAccessTokenIssuer`, `ISignatureVerifier`. Unit tests: used/expired/wrong-kind code rejected;
         bad signature rejected; tenant/branch id owned by another account rejected; reuse of a rotated
         refresh token revokes the family; revoked device can't refresh.
-- [ ] 14. **Cloud.Api.** `DevicesController` (`enrol`, `token/nonce`, `token`, `me`), ES256 key loading from
+- [x] 14. **Cloud.Api.** `DevicesController` (`enrol`, `token/nonce`, `token`, `me`), ES256 key loading from
         configuration (`Auth:DeviceTokens:SigningKey` as PEM via user-secrets/env; the API refuses to start
         without it outside tests), JwtBearer setup, `[Authorize]` on `SyncController` with tenant/branch/device
         from claims, rate-limiter policies, ProblemDetails for the new errors, and the `admin` CLI verbs
@@ -179,19 +182,19 @@ with JwtBearer. Rate limiting, ECDSA and the CLI need nothing extra.
         exit without starting the web host. API tests (WebApplicationFactory + Testcontainers): full
         enrol → push → refresh → revoke → refused flow; push without/with expired token → 401; token for
         device A can't push as device B; same push batch twice still idempotent; rate limit returns 429.
-- [ ] 15. **Infrastructure (device side).** `CloudDeviceClient` (enrol, nonce, refresh), `DeviceTokenHandler`
+- [x] 15. **Infrastructure (device side).** `CloudDeviceClient` (enrol, nonce, refresh), `DeviceTokenHandler`
         (adds bearer, refreshes once on 401, surfaces `device_revoked`), `IDeviceCredentialVault` over
         `SecureStorage`. Application use cases on the device: `LinkBusinessToAccount` (link-business),
         `JoinAccountAtFirstRun` (join-branch: stores the snapshot as local tenant/profile/branch/device rows
         with outbox events, then the admin-user step), `GetCloudLinkStatus`, `HandleDeviceRevoked` (records
         revoked_at, audit, read-only after grace). Tests with a fake server and an in-memory key store.
-- [ ] 16. **App — device key stores and screens.** `AndroidKeystoreDeviceKeyStore` (P-256, non-exportable,
+- [x] 16. **App — device key stores and screens.** `AndroidKeystoreDeviceKeyStore` (P-256, non-exportable,
         `SHA256withECDSA`) and `WindowsCngDeviceKeyStore`; first-run **Link to account** page (code + device
         name → snapshot shown → create admin user); Settings → **Cloud account** (link with code, linked
         status, last token refresh, "Device revoked" banner). Home shows "Linked" / "Not linked".
-- [ ] 17. **Docs for running it.** `docs/DEVELOPMENT.md`: generating the dev ES256 key into user-secrets,
+- [x] 17. **Docs for running it.** `docs/DEVELOPMENT.md`: generating the dev ES256 key into user-secrets,
         using the admin CLI to create a code, linking the Windows app to the local API.
-- [ ] 18. **Tests and build.** All new rules covered by unit tests; integration and API tests as above.
+- [x] 18. **Tests and build.** All new rules covered by unit tests; integration and API tests as above.
         `dotnet build` of the whole solution with 0 warnings / 0 errors (warnings as errors stay on); CI
         green (CodeQL as decided by the owner).
 - [ ] 19. **Run on the owner's PC.** Upgrade the existing Windows install (keeps the business, asks for the
@@ -204,7 +207,7 @@ with JwtBearer. Rate limiting, ECDSA and the CLI need nothing extra.
         existing build with `adb install -r` or USB stick, confirm data kept and the owner-account step,
         PIN pad usable at 800 × 1280, auto-lock works with the scanner as input, and (if the PC's API is
         reachable on the LAN) join the Z108 to the linked business with a join-branch code.
-- [ ] 21. Update `docs/` (`DATABASE.md` S2 marks, `SECURITY.md` §3 with the final token details,
+- [x] 21. Update `docs/` (`DATABASE.md` S2 marks, `SECURITY.md` §3 with the final token details,
         `ARCHITECTURE.md` §5 endpoints, `CHANGELOG.md` entry marked minor), list files changed.
 
 ## Acceptance criteria (all must pass before Sprint 03)

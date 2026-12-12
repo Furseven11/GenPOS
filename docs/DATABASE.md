@@ -24,9 +24,13 @@ not hardcoded) · `branches` **S1** (code, name, address, timezone, status; uniq
 `warehouses` · `terminals` (branch_id, device_id, terminal_code) · `business_settings` ·
 `subscription_plans`, `subscriptions` (SaaS, Phase 11).
 
-**Identity & devices** — `users` (username, email, password_hash, pin_hash, status) · `roles` ·
-`permissions` · `role_permissions` · `user_roles` · `user_branches` · `devices` **S1** (branch_id,
-device_name, platform, app_version, last_seen_at) · `device_credentials` (credential_hash, revoked_at) ·
+**Identity & devices** — `users` **S2** (username, display_name, password_hash, pin_hash, status,
+failed_attempts, locked_at, last_sign_in_at) · `roles` **S2** · permissions are a fixed catalogue in code (keys
+stored in `role_permissions` **S2**) · `user_roles` **S2** (role_id, branch_id nullable = all the user's stores) ·
+`user_branches` **S2** · `business_settings` **S2** (versioned JSON, e.g. security settings) · `devices` **S1** (branch_id,
+device_name, platform, app_version, last_seen_at) · cloud only, schema `identity` **S2**: `activation_codes`
+(code_hash, kind, expires_at, used_at), `device_credentials` (public_key, status, revoked_at),
+`device_refresh_tokens` (token_hash, family_id, used_at), `device_nonces` ·
 `audit_logs` (user, branch, action, entity_type, entity_id, old_values, new_values).
 
 **Catalog & pricing** — `categories` (parent_id) · `brands` · `units_of_measure` (decimal_precision) ·

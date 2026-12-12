@@ -128,7 +128,11 @@ Two stores that are both offline cannot exchange data; they converge when each r
   `sync_inbox` keyed by `event_id`, processes idempotently, returns per-event ack/reject.
 - Cloud → device: `GET /api/sync/pull?stream=<name>&after=<cursor>` returns changes for the device's
   tenant and branch with the new cursor.
-- `GET /api/sync/status`, `POST /api/devices/register`, `POST /api/devices/revoke`,
+- Device identity (Sprint 02): `POST /api/devices/enrol` (activation code + public key → device id and
+  tokens), `POST /api/devices/token/nonce` and `POST /api/devices/token` (rotating refresh with a signed
+  nonce), `GET /api/devices/me` (status). Revocation is a server-side admin command until the portal exists.
+  `POST /api/sync/push` needs a device access token.
+- Planned: `GET /api/sync/status`,
   `GET /api/monitoring/{dashboard|sales|inventory}`, `GET /api/updates/latest`.
 - Transport-agnostic core: the same push/pull contract can later run against a store-host device on
   local Wi-Fi.
