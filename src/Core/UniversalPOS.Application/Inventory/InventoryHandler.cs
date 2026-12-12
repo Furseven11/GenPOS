@@ -1,0 +1,613 @@
+using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.Abstractions.Sync;
+using UniversalPOS.Application.Common;
+using UniversalPOS.Application.Identity;
+using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Inventory;
+using UniversalPOS.Domain.Identity;
+
+namespace UniversalPOS.Application.Inventory;
+
+public static class InventoryEvents
+{
+    public const string DocumentPosted = "inventory.document.posted";
+    public const string ReorderLevelSet = "inventory.reorder_level.set";
+}
+
+/// <param name="UnitCost">Cost of one <paramref name="UnitId"/> (deliveries and opening stock); ignored otherwise.</param>
+public sealed record StockLineInput(Guid ProductId, Guid UnitId, decimal Quantity, decimal? UnitCost = null,
+    StockLineDirection Direction = StockLineDirection.In);
+
+public sealed record CreateStockDocumentCommand(StockDocumentType Type, Guid? ApprovalId = null);
+
+public sealed record SaveStockDocumentCommand(
+    Guid DocumentId,
+    string? Supplier,
+    string? Reference,
+    AdjustmentReason? Reason,
+    string? Notes,
+    IReadOnlyList<StockLineInput> Lines,
+    Guid? ApprovalId = null);
+
+public sealed record PostStockDocumentCommand(Guid DocumentId, Guid? ApprovalId = null);
+
+public sealed record DeleteStockDraftCommand(Guid DocumentId, Guid? ApprovalId = null);
+
+public sealed record ReverseStockDocumentCommand(Guid DocumentId, Guid? ApprovalId = null);
+
+public sealed record StartCountCommand(Guid? CategoryId, bool Blind, Guid? ApprovalId = null);
+
+/// <param name="Counted">Counted quantity in the product's base unit; null clears the line.</param>
+public sealed record SetCountedCommand(Guid DocumentId, Guid ProductId, decimal? Counted, Guid? ApprovalId = null);
+
+/// <summary>Open a sack / repack in one step: e.g. 1 SACK of the sack item → 25 KG of the loose item.</summary>
+public sealed record ConvertStockCommand(
+    Guid FromProductId,
+    Guid FromUnitId,
+    decimal FromQuantity,
+    Guid ToProductId,
+    Guid ToUnitId,
+    decimal ToQuantity,
+    string? Notes = null,
+    Guid? ApprovalId = null);
+
+public sealed record SetReorderLevelCommand(Guid ProductId, decimal Level, Guid? ApprovalId = null);
+
+/// <summary>
+/// Stock documents: opening stock, deliveries, adjustments, open sack / repack and counts, and their reversals.
+/// Posting writes the movements, the balances, the outbox event and the audit entry in one unit of work.
+/// </summary>
+public sealed class InventoryHandler(
+    IAuthorizationService authorization,
+    IStockRepository stock,
+    IStockDocumentRepository documents,
+    IProductRepository products,
+    ICategoryRepository categories,
+    IDocumentNumberer numberer,
+    IUnitOfWork unitOfWork,
+    IOutboxWriter outbox,
+    IAuditLog auditLog,
+    IIdGenerator ids,
+    IClock clock)
+{
+    /// <summary>Permission needed to create, edit and post each document type (counts post with inventory.adjust).</summary>
+    public static string EditPermission(StockDocumentType type) => type switch
+    {
+        StockDocumentType.Opening or StockDocumentType.Delivery => Permissions.InventoryReceive,
+        StockDocumentType.Count => Permissions.InventoryCount,
+        _ => Permissions.InventoryAdjust,
+    };
+
+    public static string PostPermission(StockDocumentType type) =>
+        type == StockDocumentType.Count ? Permissions.InventoryAdjust : EditPermission(type);
+
+    public async Task<Guid> CreateDraftAsync(CreateStockDocumentCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (command.Type == StockDocumentType.Count)
+        {
+            throw new ValidationException("Start a count with StartCountAsync.");
+        }
+
+        var actor = await authorization.EnsureAsync(EditPermission(command.Type), command.ApprovalId, cancellationToken);
+        var doc = Rule(() => new StockDocument(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, command.Type, clock.UtcNow,
+            actor.UserId));
+        await unitOfWork.ExecuteAsync(_ =>
+        {
+            documents.Add(doc);
+            return Task.CompletedTask;
+        }, cancellationToken);
+        return doc.Id;
+    }
+
+    public async Task SaveDraftAsync(SaveStockDocumentCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var doc = await LoadAsync(command.DocumentId, cancellationToken);
+        var actor = await authorization.EnsureAsync(EditPermission(doc.Type), command.ApprovalId, cancellationToken);
+        CheckStore(actor, doc);
+        if (doc.Type == StockDocumentType.Count)
+        {
+            throw new ValidationException("Enter counted quantities line by line.");
+        }
+
+        var now = clock.UtcNow;
+        var lines = new List<StockDocumentLine>();
+        foreach (var input in command.Lines ?? [])
+        {
+            var product = await StockProductAsync(actor, input.ProductId, cancellationToken);
+            lines.Add(Rule(() =>
+            {
+                var qty = new Quantity(input.Quantity);
+                if (qty <= Quantity.Zero)
+                {
+                    throw new DomainException($"{product.Name}: the quantity must be more than zero.");
+                }
+
+                var perUnit = product.QuantityInBase(input.UnitId);
+                var cost = doc.Type is StockDocumentType.Delivery or StockDocumentType.Opening
+                    ? new Money(input.UnitCost ?? 0m)
+                    : Money.Zero;
+                var direction = doc.Type is StockDocumentType.Delivery or StockDocumentType.Opening ? StockLineDirection.In : input.Direction;
+                return new StockDocumentLine(product.Id, input.UnitId, qty, new Quantity(qty.Value * perUnit.Value), cost, direction);
+            }));
+        }
+
+        Rule(() =>
+        {
+            doc.SetHeader(command.Supplier, command.Reference, command.Reason, command.Notes, now);
+            doc.ReplaceLines(lines, now);
+        });
+        await unitOfWork.ExecuteAsync(_ => Task.CompletedTask, cancellationToken);
+    }
+
+    public async Task DeleteDraftAsync(DeleteStockDraftCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var doc = await LoadAsync(command.DocumentId, cancellationToken);
+        var actor = await authorization.EnsureAsync(EditPermission(doc.Type), command.ApprovalId, cancellationToken);
+        CheckStore(actor, doc);
+        if (!doc.IsDraft)
+        {
+            throw new ValidationException("A posted document can't be deleted. Reverse it instead.");
+        }
+
+        await unitOfWork.ExecuteAsync(_ =>
+        {
+            documents.Remove(doc);
+            return Task.CompletedTask;
+        }, cancellationToken);
+    }
+
+    /// <summary>Posts a draft: writes its stock movements. Returns the document number.</summary>
+    public async Task<string> PostAsync(PostStockDocumentCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var doc = await LoadAsync(command.DocumentId, cancellationToken);
+        var actor = await authorization.EnsureAsync(PostPermission(doc.Type), command.ApprovalId, cancellationToken);
+        CheckStore(actor, doc);
+        Rule(doc.Validate);
+        await PostCoreAsync(actor, doc, cancellationToken);
+        return doc.Number!;
+    }
+
+    public async Task<Guid> StartCountAsync(StartCountCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.InventoryCount, command.ApprovalId, cancellationToken);
+        var now = clock.UtcNow;
+        var categoryIds = command.CategoryId is { } c ? await WithDescendantsAsync(actor.TenantId, c, cancellationToken) : null;
+        var toCount = (await products.ListAllAsync(actor.TenantId, cancellationToken))
+            .Where(p => p.IsActive && p.Type == ProductType.Stock)
+            .Where(p => categoryIds is null || (p.CategoryId is { } pc && categoryIds.Contains(pc)))
+            .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        if (toCount.Count == 0)
+        {
+            throw new ValidationException("There are no stock items to count here.");
+        }
+
+        var balances = (await stock.ListBalancesAsync(actor.BranchId, null, cancellationToken)).ToDictionary(b => b.ProductId);
+        var doc = Rule(() =>
+        {
+            var d = new StockDocument(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, StockDocumentType.Count, now, actor.UserId);
+            d.SetCountScope(command.CategoryId, command.Blind, now);
+            d.ReplaceLines(toCount.Select(p => new StockDocumentLine(p.Id, p.BaseUnitId, Quantity.Zero, Quantity.Zero, Money.Zero,
+                StockLineDirection.In, balances.TryGetValue(p.Id, out var b) ? b.OnHand : Quantity.Zero)), now);
+            return d;
+        });
+        await unitOfWork.ExecuteAsync(_ =>
+        {
+            documents.Add(doc);
+            return Task.CompletedTask;
+        }, cancellationToken);
+        return doc.Id;
+    }
+
+    public async Task SetCountedAsync(SetCountedCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var doc = await LoadAsync(command.DocumentId, cancellationToken);
+        var actor = await authorization.EnsureAsync(Permissions.InventoryCount, command.ApprovalId, cancellationToken);
+        CheckStore(actor, doc);
+        var product = await products.GetAsync(command.ProductId, cancellationToken) ?? throw new ValidationException("Product not found.");
+        Rule(() => doc.SetCounted(product.Id, command.Counted is { } c ? new Quantity(c) : null, clock.UtcNow));
+        await unitOfWork.ExecuteAsync(_ => Task.CompletedTask, cancellationToken);
+    }
+
+    /// <summary>Open sack / repack in one step (creates and posts a conversion document). Returns the document number.</summary>
+    public async Task<string> ConvertAsync(ConvertStockCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.InventoryAdjust, command.ApprovalId, cancellationToken);
+        var from = await StockProductAsync(actor, command.FromProductId, cancellationToken);
+        var to = await StockProductAsync(actor, command.ToProductId, cancellationToken);
+        var now = clock.UtcNow;
+        var doc = Rule(() =>
+        {
+            var d = new StockDocument(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, StockDocumentType.Conversion, now,
+                actor.UserId);
+            d.SetHeader(null, null, null, command.Notes, now);
+            var fromQty = new Quantity(command.FromQuantity);
+            var toQty = new Quantity(command.ToQuantity);
+            d.ReplaceLines(
+            [
+                new StockDocumentLine(from.Id, command.FromUnitId, fromQty, new Quantity(fromQty.Value * from.QuantityInBase(command.FromUnitId).Value),
+                    Money.Zero, StockLineDirection.Out),
+                new StockDocumentLine(to.Id, command.ToUnitId, toQty, new Quantity(toQty.Value * to.QuantityInBase(command.ToUnitId).Value),
+                    Money.Zero, StockLineDirection.In),
+            ], now);
+            d.Validate();
+            return d;
+        });
+        await PostCoreAsync(actor, doc, cancellationToken, isNew: true);
+        return doc.Number!;
+    }
+
+    /// <summary>Cancels a posted document with a reversal document of opposite movements. Returns the reversal's number.</summary>
+    public async Task<string> ReverseAsync(ReverseStockDocumentCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var original = await LoadAsync(command.DocumentId, cancellationToken);
+        var actor = await authorization.EnsureAsync(Permissions.InventoryAdjust, command.ApprovalId, cancellationToken);
+        CheckStore(actor, original);
+        var now = clock.UtcNow;
+        Rule(() => original.MarkReversed(now));
+
+        var movements = await stock.ListMovementsByDocumentAsync(original.Id, cancellationToken);
+        var lots = await stock.ListCostLotsByDocumentAsync(original.Id, cancellationToken);
+        var reversal = Rule(() =>
+        {
+            var d = new StockDocument(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, original.Type, now, actor.UserId);
+            d.MarkAsReversalOf(original);
+            d.ReplaceLines(original.Lines.Select(l => new StockDocumentLine(l.ProductId, l.UnitId, l.Quantity, l.QuantityInBase, l.UnitCost,
+                l.Direction == StockLineDirection.In ? StockLineDirection.Out : StockLineDirection.In)), now);
+            return d;
+        });
+
+        var balances = new Dictionary<Guid, StockBalance>();
+        var newMovements = new List<StockMovement>();
+        var newBalances = new List<StockBalance>();
+
+        // Take back what came in first, so a reversal fails cleanly when that stock was already used.
+        foreach (var m in movements.OrderBy(m => m.QuantityDelta.Value > 0 ? 0 : 1))
+        {
+            var balance = await BalanceAsync(actor, m.ProductId, balances, newBalances, now, cancellationToken);
+            var qty = new Quantity(Math.Abs(m.QuantityDelta.Value));
+            Rule(() =>
+            {
+                if (m.QuantityDelta > Quantity.Zero)
+                {
+                    balance.RemoveAtCost(qty, m.UnitCost, now);
+                }
+                else
+                {
+                    balance.ReceiveIn(qty, m.UnitCost, now);
+                }
+            });
+            newMovements.Add(new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, m.ProductId, m.Type,
+                -m.QuantityDelta, m.UnitId, m.QuantityEntered, m.UnitCost, reversal.Id, m.Reason, m.Id, now, actor.ApprovedBy));
+        }
+
+        foreach (var lot in lots)
+        {
+            lot.MarkReversed();
+        }
+
+        await unitOfWork.ExecuteAsync(async ct =>
+        {
+            var number = await numberer.NextAsync(actor.BranchId, actor.DeviceId, Prefix(original.Type), ct);
+            reversal.MarkPosted(number, now, actor.UserId, actor.ApprovedBy);
+            documents.Add(reversal);
+            newBalances.ForEach(stock.Add);
+            newMovements.ForEach(stock.Add);
+            await outbox.EnqueueAsync(InventoryEvents.DocumentPosted, "stock_document", reversal.Id, Payload(reversal, newMovements), ct);
+            await auditLog.AppendAsync(new AuditEntry("stock.document_reversed", "stock_document", original.Id, actor.TenantId, actor.BranchId,
+                actor.DeviceId, actor.UserId, null,
+                AuditJson.Of(new { original = original.Number, reversal = number, approvedBy = actor.ApprovedBy })), ct);
+        }, cancellationToken);
+        return reversal.Number!;
+    }
+
+    public async Task SetReorderLevelAsync(SetReorderLevelCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.InventoryAdjust, command.ApprovalId, cancellationToken);
+        var product = await StockProductAsync(actor, command.ProductId, cancellationToken);
+        var now = clock.UtcNow;
+        var created = new List<StockBalance>();
+        var balance = await BalanceAsync(actor, product.Id, [], created, now, cancellationToken);
+        var old = balance.ReorderLevel.Value;
+        Rule(() => balance.SetReorderLevel(new Quantity(command.Level), now));
+        await unitOfWork.ExecuteAsync(async ct =>
+        {
+            created.ForEach(stock.Add);
+            await outbox.EnqueueAsync(InventoryEvents.ReorderLevelSet, "stock_balance", balance.Id,
+                new { balance.Id, balance.TenantId, balance.BranchId, balance.ProductId, ReorderLevel = balance.ReorderLevel.Value, balance.RowVersion },
+                ct);
+            await auditLog.AppendAsync(new AuditEntry("stock.reorder_level_set", "product", product.Id, actor.TenantId, actor.BranchId,
+                actor.DeviceId, actor.UserId, AuditJson.Of(new { reorderLevel = old }),
+                AuditJson.Of(new { reorderLevel = balance.ReorderLevel.Value, approvedBy = actor.ApprovedBy })), ct);
+        }, cancellationToken);
+    }
+
+    private async Task PostCoreAsync(Actor actor, StockDocument doc, CancellationToken cancellationToken, bool isNew = false)
+    {
+        var now = clock.UtcNow;
+        var balances = new Dictionary<Guid, StockBalance>();
+        var newBalances = new List<StockBalance>();
+        var movements = new List<StockMovement>();
+        var lots = new List<CostLot>();
+
+        StockMovement Move(StockDocumentLine line, StockMovementType type, Quantity delta, Money unitCost, AdjustmentReason? reason = null) =>
+            new(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, line.ProductId, type, delta, line.UnitId,
+                line.Quantity, unitCost, doc.Id, reason, null, now, actor.ApprovedBy);
+
+        switch (doc.Type)
+        {
+            case StockDocumentType.Opening:
+            case StockDocumentType.Delivery:
+                foreach (var line in doc.Lines)
+                {
+                    var balance = await BalanceAsync(actor, line.ProductId, balances, newBalances, now, cancellationToken);
+                    if (doc.Type == StockDocumentType.Opening && balance.MovementCount > 0)
+                    {
+                        var name = (await products.GetAsync(line.ProductId, cancellationToken))?.Name ?? "A product";
+                        throw new ValidationException($"{name} already has stock movements. Use an adjustment instead of opening stock.");
+                    }
+
+                    var cost = line.UnitCostPerBase;
+                    Rule(() => balance.ReceiveIn(line.QuantityInBase, cost, now));
+                    var move = Move(line, doc.Type == StockDocumentType.Opening ? StockMovementType.Opening : StockMovementType.Receipt,
+                        line.QuantityInBase, cost);
+                    movements.Add(move);
+                    lots.Add(new CostLot(ids.NewId(), actor.TenantId, actor.BranchId, line.ProductId, doc.Id, move.Id, line.QuantityInBase, cost,
+                        doc.Supplier, now));
+                }
+
+                break;
+
+            case StockDocumentType.Adjustment:
+                foreach (var line in doc.Lines)
+                {
+                    var balance = await BalanceAsync(actor, line.ProductId, balances, newBalances, now, cancellationToken);
+                    if (line.Direction == StockLineDirection.In)
+                    {
+                        var cost = balance.AverageCost;
+                        Rule(() => balance.ReceiveIn(line.QuantityInBase, cost, now));
+                        movements.Add(Move(line, StockMovementType.AdjustmentIn, line.QuantityInBase, cost, doc.Reason));
+                    }
+                    else
+                    {
+                        var cost = await IssueAsync(balance, line, now, cancellationToken);
+                        movements.Add(Move(line, StockMovementType.AdjustmentOut, -line.QuantityInBase, cost, doc.Reason));
+                    }
+                }
+
+                break;
+
+            case StockDocumentType.Conversion:
+            {
+                var outLine = doc.Lines.Single(l => l.Direction == StockLineDirection.Out);
+                var inLine = doc.Lines.Single(l => l.Direction == StockLineDirection.In);
+                var fromBalance = await BalanceAsync(actor, outLine.ProductId, balances, newBalances, now, cancellationToken);
+                var outCost = await IssueAsync(fromBalance, outLine, now, cancellationToken);
+                movements.Add(Move(outLine, StockMovementType.ConversionOut, -outLine.QuantityInBase, outCost));
+
+                // The cost moves with the stock: what left the sack is what the loose stock is worth.
+                var total = outCost.Amount * outLine.QuantityInBase.Value;
+                var inCost = new Money(total / inLine.QuantityInBase.Value);
+                var toBalance = await BalanceAsync(actor, inLine.ProductId, balances, newBalances, now, cancellationToken);
+                Rule(() => toBalance.ReceiveIn(inLine.QuantityInBase, inCost, now));
+                movements.Add(Move(inLine, StockMovementType.ConversionIn, inLine.QuantityInBase, inCost));
+                break;
+            }
+
+            case StockDocumentType.Count:
+                foreach (var line in doc.Lines.Where(l => l.Counted is not null))
+                {
+                    var delta = line.Counted!.Value.Value - (line.Expected ?? Quantity.Zero).Value;
+                    if (delta == 0)
+                    {
+                        continue;
+                    }
+
+                    var balance = await BalanceAsync(actor, line.ProductId, balances, newBalances, now, cancellationToken);
+                    var qty = new Quantity(Math.Abs(delta));
+                    if (delta > 0)
+                    {
+                        var cost = balance.AverageCost;
+                        Rule(() => balance.ReceiveIn(qty, cost, now));
+                        movements.Add(new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, line.ProductId,
+                            StockMovementType.CountVariance, qty, line.UnitId, qty, cost, doc.Id, null, null, now, actor.ApprovedBy));
+                    }
+                    else
+                    {
+                        var name = (await products.GetAsync(line.ProductId, cancellationToken))?.Name ?? "A product";
+                        var cost = Rule(() =>
+                        {
+                            try
+                            {
+                                return balance.IssueOut(qty, allowNegative: false, now);
+                            }
+                            catch (DomainException ex)
+                            {
+                                throw new DomainException($"{name}: stock changed since the count started. {ex.Message} Start a new count.");
+                            }
+                        });
+                        movements.Add(new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, line.ProductId,
+                            StockMovementType.CountVariance, -qty, line.UnitId, qty, cost, doc.Id, null, null, now, actor.ApprovedBy));
+                    }
+                }
+
+                break;
+        }
+
+        await unitOfWork.ExecuteAsync(async ct =>
+        {
+            var number = await numberer.NextAsync(actor.BranchId, actor.DeviceId, Prefix(doc.Type), ct);
+            doc.MarkPosted(number, now, actor.UserId, actor.ApprovedBy);
+            if (isNew)
+            {
+                documents.Add(doc);
+            }
+
+            newBalances.ForEach(stock.Add);
+            movements.ForEach(stock.Add);
+            lots.ForEach(stock.Add);
+            await outbox.EnqueueAsync(InventoryEvents.DocumentPosted, "stock_document", doc.Id, Payload(doc, movements), ct);
+            await auditLog.AppendAsync(new AuditEntry($"stock.{doc.Type.ToString().ToLowerInvariant()}_posted", "stock_document", doc.Id,
+                actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, null, AuditJson.Of(new
+                {
+                    number,
+                    doc.Supplier,
+                    doc.Reference,
+                    Reason = doc.Reason?.ToString(),
+                    Lines = movements.Count,
+                    Value = movements.Sum(m => m.CostAmount.Amount),
+                    approvedBy = actor.ApprovedBy,
+                })), ct);
+        }, cancellationToken);
+    }
+
+    private async Task<Money> IssueAsync(StockBalance balance, StockDocumentLine line, DateTimeOffset now, CancellationToken ct)
+    {
+        var name = (await products.GetAsync(line.ProductId, ct))?.Name ?? "A product";
+        return Rule(() =>
+        {
+            try
+            {
+                return balance.IssueOut(line.QuantityInBase, allowNegative: false, now);
+            }
+            catch (DomainException ex)
+            {
+                throw new DomainException($"{name}: {ex.Message}");
+            }
+        });
+    }
+
+    private async Task<StockBalance> BalanceAsync(Actor actor, Guid productId, Dictionary<Guid, StockBalance> cache, List<StockBalance> created,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        if (cache.TryGetValue(productId, out var cached))
+        {
+            return cached;
+        }
+
+        var balance = await stock.GetBalanceAsync(actor.BranchId, productId, ct);
+        if (balance is null)
+        {
+            balance = new StockBalance(ids.NewId(), actor.TenantId, actor.BranchId, productId, now);
+            created.Add(balance);
+        }
+
+        cache[productId] = balance;
+        return balance;
+    }
+
+    private async Task<Product> StockProductAsync(Actor actor, Guid productId, CancellationToken ct)
+    {
+        var product = await products.GetAsync(productId, ct);
+        if (product is null || product.TenantId != actor.TenantId)
+        {
+            throw new ValidationException("Product not found.");
+        }
+
+        if (product.Type != ProductType.Stock)
+        {
+            throw new ValidationException($"{product.Name} is not a stock item, so it has no stock.");
+        }
+
+        return product;
+    }
+
+    private async Task<StockDocument> LoadAsync(Guid id, CancellationToken ct) =>
+        await documents.GetAsync(id, ct) ?? throw new ValidationException("Document not found.");
+
+    private static void CheckStore(Actor actor, StockDocument doc)
+    {
+        if (doc.TenantId != actor.TenantId || doc.BranchId != actor.BranchId)
+        {
+            throw new ValidationException("Document not found.");
+        }
+    }
+
+    private async Task<HashSet<Guid>> WithDescendantsAsync(Guid tenantId, Guid categoryId, CancellationToken ct)
+    {
+        var all = await categories.ListAsync(tenantId, ct);
+        var result = new HashSet<Guid> { categoryId };
+        bool added;
+        do
+        {
+            added = false;
+            foreach (var c in all.Where(c => c.ParentId is { } p && result.Contains(p) && !result.Contains(c.Id)))
+            {
+                result.Add(c.Id);
+                added = true;
+            }
+        }
+        while (added);
+
+        return result;
+    }
+
+    internal static string Prefix(StockDocumentType type) => type switch
+    {
+        StockDocumentType.Opening => "OPN",
+        StockDocumentType.Delivery => "DLV",
+        StockDocumentType.Adjustment => "ADJ",
+        StockDocumentType.Conversion => "CNV",
+        _ => "CNT",
+    };
+
+    private static object Payload(StockDocument d, IReadOnlyList<StockMovement> movements) => new
+    {
+        d.Id,
+        d.TenantId,
+        d.BranchId,
+        d.DeviceId,
+        Type = d.Type.ToString(),
+        d.Number,
+        d.Supplier,
+        d.Reference,
+        Reason = d.Reason?.ToString(),
+        d.Notes,
+        d.ReversalOfId,
+        d.PostedAt,
+        d.PostedBy,
+        d.ApprovedBy,
+        Movements = movements.Select(m => new
+        {
+            m.Id,
+            m.ProductId,
+            Type = m.Type.ToString(),
+            QuantityDelta = m.QuantityDelta.Value,
+            m.UnitId,
+            QuantityEntered = m.QuantityEntered.Value,
+            UnitCost = m.UnitCost.Amount,
+            m.ReversalOfId,
+            Reason = m.Reason?.ToString(),
+            m.OccurredAt,
+        }),
+    };
+
+    private static T Rule<T>(Func<T> change)
+    {
+        try
+        {
+            return change();
+        }
+        catch (DomainException ex)
+        {
+            throw new ValidationException(ex.Message, ex);
+        }
+    }
+
+    private static void Rule(Action change) => Rule(() =>
+    {
+        change();
+        return true;
+    });
+}

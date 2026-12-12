@@ -4,6 +4,7 @@ using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Application.Identity;
+using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Organization;
 using UniversalPOS.Application.Sync;
 
@@ -44,6 +45,10 @@ public static class DependencyInjection
         services.AddScoped<ProductManagementHandler>();
         services.AddScoped<PriceManagementHandler>();
         services.AddScoped<CatalogCsvHandler>();
+
+        // Inventory (docs/SPRINT-04.md)
+        services.AddScoped<InventoryHandler>();
+        services.AddScoped<InventoryQueries>();
 
         // Cloud link (device side). The host registers ICloudDeviceApi, IDeviceKeyStore and IDeviceCredentialVault.
         services.TryAddSingleton<DeviceTokenProvider>();

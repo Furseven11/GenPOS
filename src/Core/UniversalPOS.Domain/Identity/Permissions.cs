@@ -23,9 +23,14 @@ public static class Permissions
     public const string AuditView = "audit.view";
     public const string CatalogManage = "catalog.manage";
     public const string PricesManage = "prices.manage";
+    public const string InventoryView = "inventory.view";
+    public const string InventoryReceive = "inventory.receive";
+    public const string InventoryAdjust = "inventory.adjust";
+    public const string InventoryCount = "inventory.count";
+    public const string InventoryCostsView = "inventory.costs.view";
 
-    /// <summary>Highest <see cref="PermissionDefinition.Since"/>. 1 = Sprint 02, 2 = Sprint 03 (catalog).</summary>
-    public const int CatalogVersion = 2;
+    /// <summary>Highest <see cref="PermissionDefinition.Since"/>. 1 = Sprint 02, 2 = Sprint 03 (catalog), 3 = Sprint 04 (inventory).</summary>
+    public const int CatalogVersion = 3;
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -39,6 +44,11 @@ public static class Permissions
         new(AuditView, "View the audit log", Approvable: true, ReadOnly: true),
         new(CatalogManage, "Add and edit products, categories, brands, units and barcodes", Approvable: true, Since: 2),
         new(PricesManage, "Set and schedule prices, store prices", Approvable: true, Since: 2),
+        new(InventoryView, "View stock on hand and stock history", Approvable: false, ReadOnly: true, Since: 3),
+        new(InventoryReceive, "Record deliveries and opening stock", Approvable: true, Since: 3),
+        new(InventoryAdjust, "Adjust stock (damage, spoilage, found), open sacks, post counts, reverse documents", Approvable: true, Since: 3),
+        new(InventoryCount, "Start stock counts and enter counted quantities", Approvable: true, Since: 3),
+        new(InventoryCostsView, "See product costs and stock value", Approvable: false, ReadOnly: true, Since: 3),
     ];
 
     public static PermissionDefinition? Find(string key) => All.FirstOrDefault(p => p.Key == key);
@@ -62,7 +72,9 @@ public static class SystemRoles
         [
             Identity.Permissions.SecurityUnlockUser, Identity.Permissions.AuditView, Identity.Permissions.SettingsEdit,
             Identity.Permissions.CatalogManage, Identity.Permissions.PricesManage,
+            Identity.Permissions.InventoryView, Identity.Permissions.InventoryReceive, Identity.Permissions.InventoryAdjust,
+            Identity.Permissions.InventoryCount, Identity.Permissions.InventoryCostsView,
         ]),
-        (Cashier, "Cashier", []),
+        (Cashier, "Cashier", [Identity.Permissions.InventoryView]),
     ];
 }

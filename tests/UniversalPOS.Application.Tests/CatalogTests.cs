@@ -54,7 +54,7 @@ public sealed class CatalogTests : IDisposable
         await SetUpAsync();
         var setup = _app.Get<CatalogSetupHandler>();
 
-        (await setup.ListUnitsAsync()).Select(u => u.Code).ShouldBe(["BOX", "CASE", "G", "KG", "L", "ML", "PACK", "PC"]);
+        (await setup.ListUnitsAsync()).Select(u => u.Code).ShouldBe(["BOTTLE", "BOX", "BUNDLE", "CAN", "CASE", "DOZEN", "G", "KG", "L", "ML", "PACK", "PC", "SACK", "TRAY"]);
         var tax = await setup.ListTaxCategoriesAsync();
         tax.Single(t => t.Code == "VAT").CurrentRate.ShouldBe(0.12m);
         tax.Single(t => t.Code == "VAT-EXEMPT").CurrentRate.ShouldBe(0m);
@@ -358,6 +358,6 @@ public sealed class CatalogTests : IDisposable
         await _app.Get<StartupUpgradeHandler>().RunAsync();
         manager.PermissionKeys.ShouldNotContain(Permissions.PricesManage);
         Store.Audit.Count(a => a.Action == "role.permissions_upgraded").ShouldBe(upgrades);
-        Store.Units.Count.ShouldBe(8); // seeding is idempotent
+        Store.Units.Count.ShouldBe(14); // seeding is idempotent
     }
 }

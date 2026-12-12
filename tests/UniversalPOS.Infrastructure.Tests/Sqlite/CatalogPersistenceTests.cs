@@ -52,7 +52,7 @@ public sealed class CatalogPersistenceTests : IAsyncLifetime
             await db.PriceLists.ToListAsync(),
             await db.BusinessSettings.CountAsync(s => s.Key == "tax")));
 
-        units.ShouldBe(8);
+        units.ShouldBe(14);
         rates.Count.ShouldBe(3);
         rates.Max(r => r.Rate).ShouldBe(0.12m);
         lists.ShouldHaveSingleItem().IsDefault.ShouldBeTrue();
@@ -162,7 +162,7 @@ public sealed class CatalogPersistenceTests : IAsyncLifetime
 
         Directory.GetFiles(dir, "*.bak").Length.ShouldBe(backupsBefore + 1);
         (await _db.WithDbAsync(db => db.Users.CountAsync())).ShouldBe(usersBefore);
-        (await _db.WithDbAsync(db => db.Units.CountAsync())).ShouldBe(8);
+        (await _db.WithDbAsync(db => db.Units.CountAsync())).ShouldBe(14);
         (await _db.WithDbAsync(db => db.PriceLists.CountAsync())).ShouldBe(1);
         var roles = await _db.WithDbAsync(db => db.Roles.ToListAsync());
         roles.Single(r => r.Code == SystemRoles.Manager).PermissionKeys.ShouldContain(Permissions.CatalogManage);

@@ -66,5 +66,11 @@ public static class DefaultUnits
         ("G", "Gram", 0),
         ("L", "Litre", 3),
         ("ML", "Millilitre", 0),
+        ("SACK", "Sack", 0),
+        ("TRAY", "Tray", 0),
+        ("DOZEN", "Dozen", 0),
+        ("BUNDLE", "Bundle", 0),
+        ("BOTTLE", "Bottle", 0),
+        ("CAN", "Can", 0),
     ];
 }
