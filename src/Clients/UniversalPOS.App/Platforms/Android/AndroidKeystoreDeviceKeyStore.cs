@@ -25,11 +25,10 @@ public sealed class AndroidKeystoreDeviceKeyStore : IDeviceKeyStore
 
         var generator = KeyPairGenerator.GetInstance(KeyProperties.KeyAlgorithmEc, Provider)
                         ?? throw new InvalidOperationException("EC key generation is not available on this device.");
-        var spec = new KeyGenParameterSpec.Builder(Alias, KeyStorePurpose.Sign)
-            .SetAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
-            .SetDigests(KeyProperties.DigestSha256)
-            .Build();
-        generator.Initialize(spec);
+        var builder = new KeyGenParameterSpec.Builder(Alias, KeyStorePurpose.Sign);
+        builder.SetAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"));
+        builder.SetDigests(KeyProperties.DigestSha256);
+        generator.Initialize(builder.Build());
         var pair = generator.GenerateKeyPair()
                    ?? throw new InvalidOperationException("The device key could not be created.");
         var encoded = pair.Public?.GetEncoded() ?? throw new InvalidOperationException("The device public key is missing.");
