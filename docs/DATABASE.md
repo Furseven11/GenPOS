@@ -43,13 +43,21 @@ effective_from, created_at, created_by) · `tax_categories` **S3** (VAT, VAT-EXE
 (rate as scaled integer, effective_from) · tax settings live in `business_settings` (key `tax`) **S3**.
 Later: `product_variants` (variant_sku, attributes_json) if the owner needs variants (Sprint 03 question 1).
 
-**Sales** — `sales` (branch_id, terminal_id, invoice_number, cashier_id, customer_id, status
-Draft→Completed→Voided/PartiallyReturned/Returned, subtotal, discount_total, tax_total, grand_total,
-occurred_at, received_at; unique terminal+invoice_number) · `sale_items` (product_id, variant_id,
-name/sku/unit snapshots, quantity > 0, unit_price ≥ 0, discount_amount, tax_amount, line_total) ·
-`sale_item_taxes` · `sale_payments` (payment_method_id, amount, reference) · `payment_methods` ·
-`sale_discounts` · `sale_returns` + `sale_return_items` · `sale_voids` (reason, approved_by) ·
-`held_sales` · `receipt_templates`.
+**Sales** — `sales` **S5** (branch, device, user, number per device e.g. `SAL-1A2B3C4D-000123` from
+`document_sequences` — not the BIR series, which comes in Sprint 06 —, status Completed→Voided, price_mode
+Auto/WholesaleAll, customer_name text, gross, line_discounts, sale_discount, total, vatable_sales, vat_amount,
+vat_exempt_sales, zero_rated_sales, tendered, change, approved_by, void_id, occurred_at; index branch+occurred_at,
+unique number) + `sale_lines` **S5** (snapshots: product, sku, receipt name, unit and unit code, quantity,
+quantity_in_base, unit_price, list_price, price_source Retail/Break/WholesaleAll/Override, tax category, tax kind and
+rate, gross, line_discount, sale_discount_share, net, vat_amount, unit_cost and cost_amount for COGS) +
+`sale_payments` **S5** (method code and name, amount applied, tendered, change, reference) · `sale_voids` **S5**
+(number `VOD-…`, sale, sale number, reason, approved_by; unique per sale; the sale's stock comes back as reversing
+`Sale` movements) · `held_carts` **S5** (device-local drafts: label, cart JSON, user; never synced) ·
+`product_price_breaks` **S5** (append-only like prices: list, product, unit, min_quantity, price — null removes the
+break — effective_from) · `products.image_file` **S5** (photo file name in the app data folder) · sales settings
+(payment methods, discount limit, receipt footer) live in `business_settings` (key `sales`) **S5**.
+Later: `sale_returns` + items, BIR invoice/void/return series (Sprint 06), `customer_id` and credit (Sprint 05b),
+`receipt_templates`.
 
 **Inventory** — `stock_movements` **S4** (append-only source of truth: branch, product, type, quantity_delta in base
 units, unit and quantity as entered, unit_cost, cost_amount, document_id, reason, reversal_of_id, user, device,

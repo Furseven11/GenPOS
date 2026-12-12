@@ -16,9 +16,11 @@ REGISTERED WITH BIR`** and never the word "Invoice" until Sprint 06 and the term
 
 ## Status
 
-Draft for the owner's approval (Dec 12, 2026). Starts after Sprint 04's acceptance on the Windows PC (done
-Dec 12). The Sprint 01–04 Z108 checks stay open for the next branch visit. Standing rule: no paid tools or
-subscriptions.
+**Approved Dec 12, 2026** with the default answers to all six questions (80 mm + on-screen preview + LAN ESC/POS
+printer; several breaks per unit; ₱-amount entry; 10 % cashier discount limit; same-day manager void now;
+Cash/GCash/Maya/Card/Bank/Other with references for non-cash). **Built Dec 12** (app 0.5.0): tasks 1–7 and 10 done;
+task 8 (owner's PC run) and task 9 (Z108) are open. The Sprint 01–04 Z108 checks stay open for the next branch
+visit. Standing rule: no paid tools or subscriptions.
 
 ## Design summary
 
@@ -61,28 +63,71 @@ lines of our own code; image resizing uses MAUI graphics).
 
 ## Tasks
 
-- [ ] 1. **Domain.** Sale with lines, payments and totals; immutable after completion; void document; price
+- [x] 1. **Domain.** Sale with lines, payments and totals; immutable after completion; void document; price
         breaks (effective-dated); VAT computation per line from the snapshot rate; discount limits. Unit tests.
-- [ ] 2. **Pricing.** Price resolver with breaks and price mode (AUTO / WHOLESALE ALL); ₱-amount to quantity for
+- [x] 2. **Pricing.** Price resolver with breaks and price mode (AUTO / WHOLESALE ALL); ₱-amount to quantity for
         decimal units; overrides with approval.
-- [ ] 3. **Application.** Cart service (add by barcode/search, change, remove, hold, resume), complete sale
+- [x] 3. **Application.** Cart service (add by barcode/search, change, remove, hold, resume), complete sale
         (sale + stock movements + outbox + audit in one unit of work), void, reprint, queries (day's sales, sale
         details, held carts). Permissions and the one-time upgrade.
-- [ ] 4. **Receipt.** Text renderer for 32/48 columns with the `NOT AN INVOICE` header (compliance test that the
+- [x] 4. **Receipt.** Text renderer for 32/48 columns with the `NOT AN INVOICE` header (compliance test that the
         word "Invoice" alone is never printed), preview printer, network ESC/POS printer, printer settings.
-- [ ] 5. **Infrastructure.Sqlite.** Configurations, repositories, migration `S5_Sales`; upgrade test from S4;
+- [x] 5. **Infrastructure.Sqlite.** Configurations, repositories, migration `S5_Sales`; upgrade test from S4;
         rollback test (a failure writes nothing); performance test (20-line sale under 300 ms).
-- [ ] 6. **App screens:** Till (tiles, chips, search/scan, cart, kilo and ₱-amount entry, AUTO/WHOLESALE ALL,
+- [x] 6. **App screens:** Till (tiles, chips, search/scan, cart, kilo and ₱-amount entry, AUTO/WHOLESALE ALL,
         discounts, hold/resume), Payment (methods, split, quick tender, change), Receipt preview, Sales list and
         sale details (reprint, void), Printer settings; product screen gets **photo** and **price breaks**.
         Home gets a big **Sell** button.
-- [ ] 7. **Tests and build.** Unit tests for prices, breaks, discounts, VAT, change; integration tests on SQLite;
+- [x] 7. **Tests and build.** Unit tests for prices, breaks, discounts, VAT, change; integration tests on SQLite;
         view models compile-checked; CI green.
 - [ ] 8. **Run on the owner's PC.** Sell rice by the kilo and by ₱ amount, a sack sale that reaches the wholesale
         break, WHOLESALE ALL, a discount needing approval, split cash + GCash, quick tender and change, hold and
         resume, receipt preview, a void; stock and sales list are right.
 - [ ] 9. **Z108 (next branch visit).** Scanner, portrait layout, built-in printer once the ZCS SDK is here.
-- [ ] 10. Docs: `DATABASE.md` S5 marks, `CHANGELOG.md` 0.5.0 (minor), receipt layout, files changed.
+- [x] 10. Docs: `DATABASE.md` S5 marks, `CHANGELOG.md` 0.5.0 (minor), receipt layout, files changed.
+
+## As built
+
+- **Domain** (`Domain/Sales`): `Sale` with owned `SaleLine`s and `SalePayment`s, `SaleMath` (centavo rounding, ₱/%
+  discounts, sale discount shared pro rata with the last line taking the rounding, VAT = net × rate / (1 + rate)
+  per line from the snapshot rate), tenders applied non-cash first then cash (excess cash = change), `SaleVoid`,
+  `HeldCart`, `PriceBreak` + `PriceBreaks.InForce/Apply`, `SalesSettings` (payment methods, discount limit, footer),
+  `Product.ImageFile`. Permissions catalogue version 4 adds seven `sales.*` keys (one more than planned:
+  `sales.discount.over_limit`, so "discount within the limit" and "above the limit" are separate rights).
+- **Application** (`Application/Sales`): `CartPricer` prices every cart change from the database (store price,
+  breaks of the default list, mode, overrides, discounts, VAT, stock warnings); `TillService` (tiles, categories,
+  scan by barcode or SKU, ₱-amount to quantity, payment methods); `CheckoutHandler` (complete, void, receipt,
+  reprint, hold, resume); `SalesQueries` (day list with totals by method, details); `ProductSalesSetupHandler`
+  (price breaks, photo); `ReceiptBuilder` (32/48-column text, ESC/POS-safe ASCII). One approval covers a sale: it is
+  asked for the strongest missing right and the approving manager must hold the others.
+- **SQLite**: migration `S5_Sales` (`sales`, `sale_lines`, `sale_payments`, `sale_voids`, `held_carts`,
+  `product_price_breaks`, `products.image_file`); sales settings as `business_settings` key `sales`.
+- **App**: Till page (tiles, chips, cart, line editor, wholesale switch, sale discount, customer, hold/held carts,
+  payment panel with quick tender and split, done panel with change and the receipt preview), Sales, Sale details
+  (reprint, void with reason), Printer settings (preview only / network printer, 58/80 mm, drawer, test page,
+  needs `settings.edit`), product screen gets wholesale price breaks and a photo (resized to fit 256×256 JPEG in the
+  app data folder). `ConfigurablePrinter` replaces the no-op printer; printing never blocks a sale.
+- **Tests**: Domain 112, Application 101 (15 new sales tests), Infrastructure SQLite 41 (sale round trip with void,
+  a failure writes nothing and does not use up the number, held carts/photos, upgrade from S4 adds tables and
+  permissions once, 20-line sale with 20,000 products under 300 ms).
+
+## How to test on the PC (task 8)
+
+1. `git pull`, rebuild, run. Home shows **Version 0.5.0** and a green **Sell** button.
+2. On rice (base KG, SACK = 25 KG): open the product, set a SACK price (e.g. 1,200) and in **Wholesale prices**
+   choose SACK and enter 10 → 1,150. Optionally choose a photo.
+3. **Sell** → tap the rice tile, tap the line, type 2.5 and Apply (125.00); or clear the quantity and type ₱100 in
+   "₱ amount" and Apply (2 KG at ₱50).
+4. Add rice as SACK (tap the line, choose SACK) and set 10: the price turns 1,150 ("wholesale"). Set 9: back to
+   1,200. Turn on **Wholesale all** with 1 SACK: 1,150.
+5. Sign in as a cashier, give a 15 % discount → the manager approval screen appears at Pay; 10 % goes through.
+6. **Pay** → GCash 500 with a reference + Cash with **+1000**, **Complete sale** → the change shows big and the
+   receipt preview has `NOT AN INVOICE — SYSTEM NOT YET REGISTERED WITH BIR`.
+7. **Hold** a cart, start another sale, then **Held carts → Resume**.
+8. **Sales** (top right or Home) → open a sale → **Reprint** (marked REPRINT) and **Void sale** with a reason
+   (manager approval for a cashier). Stock on hand goes back up; the sale shows VOIDED.
+9. Stock on hand for rice went down by what was sold. Optional: **Receipt printer** → Network printer with the
+   printer's IP, port 9100, then **Print a test page**.
 
 ## Acceptance criteria (all must pass before Sprint 05b)
 

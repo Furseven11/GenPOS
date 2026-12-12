@@ -3,6 +3,33 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.5.0 — Sprint 05 selling (unreleased) — minor
+
+- Till: scan or type (barcode, SKU or name), category chips and product tiles with photo, price, stock and the
+  wholesale rule; cart with + / −, units (KG / SACK …), kilo quantities and "₱ amount" entry (₱100 of rice gives the
+  kilos, rounded to the unit's decimals), line and sale discounts in ₱ or %, changed prices on products that allow
+  it, customer name, hold and resume carts on the device. Stacks the cart above the tiles on narrow screens.
+- Quantity price breaks per product unit (append-only, effective-dated, set on the product screen): AUTO uses the
+  best break the quantity reaches; WHOLESALE ALL uses each item's first break. Price source kept on every line.
+- Payment: cash, GCash, Maya, card, bank transfer, other (configuration), reference number required for non-cash
+  except Other, split payments, quick tender +50 / +100 / +500 / +1000 / Exact, change shown big.
+- Completing a sale writes the sale, line snapshots (incl. VAT and average cost), payments, one `Sale` stock
+  movement per stock line, the outbox event and the audit entry in one transaction; a failure writes nothing.
+  Selling below zero is allowed with a warning on the line.
+- Discounts above the cashier limit (10 %, configuration), changed prices, voids and reprints need the permission or
+  a manager's approval. Same-day void with a reason writes a `VOD-…` document and puts the stock back; the sale
+  itself is only marked voided.
+- Receipt for 58 mm (32 columns) or 80 mm (48 columns) with `NOT AN INVOICE — SYSTEM NOT YET REGISTERED WITH BIR`
+  at the top and bottom, VAT breakdown, payments and change; `REPRINT` with the time on reprints. On-screen
+  preview always; network ESC/POS printer (TCP 9100) with optional cash drawer; Printer settings screen.
+- Sales list for the day (own sales, or all with `sales.view_all`) with totals by payment method; sale details with
+  reprint and void. Home gets a big Sell button and Today's sales.
+- New permissions `sales.sell`, `sales.discount`, `sales.discount.over_limit`, `sales.price_override`, `sales.void`,
+  `sales.reprint`, `sales.view_all` (Cashier: sell and discounts within the limit; Manager and Admin: all);
+  upgraded installs get them once.
+- SQLite migration `S5_Sales` (additive).
+- `com.universalpos.app` 0.5.0 (5). Still no invoice printing.
+
 ## 0.4.0 — Sprint 04 inventory (unreleased) — minor
 
 - Append-only stock ledger per store with balances (on hand, weighted-average cost, value) updated in the same
