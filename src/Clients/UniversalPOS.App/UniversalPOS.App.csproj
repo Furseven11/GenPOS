@@ -17,6 +17,9 @@
 
     <!-- Unpackaged Windows app: bundle the Windows App SDK runtime so it starts without a separate
          Windows App Runtime install (otherwise the exe exits with code 3 at bootstrap). -->
+    <!-- The Windows data folder (FileSystem.AppDataDirectory = %LOCALAPPDATA%\<Company>\<AssemblyName>\Data for an
+         unpackaged app) depends on the assembly name and Company. Do not set Company or rename the assembly, or the
+         installed app will look in a new, empty folder. Installer: build/windows (docs/DEVELOPMENT.md §6b). -->
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">true</WindowsAppSDKSelfContained>
 
@@ -29,13 +32,14 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
   </PropertyGroup>
 
-  <!-- Release: not debuggable, trimmed. EF Core needs partial trimming (it uses reflection). -->
+  <!-- Release: not debuggable. Android is trimmed (EF Core needs partial trimming, it uses reflection).
+       Windows is NOT trimmed: size doesn't matter on a PC and an untrimmed build is the one verified in Debug. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <DebugSymbols>false</DebugSymbols>
-    <PublishTrimmed>true</PublishTrimmed>
-    <TrimMode>partial</TrimMode>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Release' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <AndroidLinkTool>r8</AndroidLinkTool>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>

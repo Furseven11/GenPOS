@@ -83,3 +83,21 @@ jobs:
 
       - name: Build Windows
         run: dotnet build src/Clients/UniversalPOS.App -f net10.0-windows10.0.19041.0 -c Debug
+
+      # Windows installer (docs/DEVELOPMENT.md §6b). Unsigned test build; Inno Setup is installed if the image lacks it.
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: ./build/windows/Build-WindowsInstaller.ps1
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: UniversalPOS-Setup-win-x64
+          path: artifacts/windows/UniversalPOS-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 14

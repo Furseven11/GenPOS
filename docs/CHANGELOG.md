@@ -14,3 +14,5 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
   API status, scanner test). `com.universalpos.app` 0.1.0 (1). No invoice printing.
 - Admin portal shell showing Cloud API health.
 - CI (build, tests with PostgreSQL, vulnerable-package gate, MAUI Android + Windows build), CodeQL, Dependabot.
+- Windows installer (Inno Setup, self-contained unpackaged, unsigned for test installs); app data in `%LOCALAPPDATA%`
+  survives update, uninstall and reinstall. Windows Release builds are no longer trimmed. CI uploads the installer.
