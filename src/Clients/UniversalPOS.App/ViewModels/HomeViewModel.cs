@@ -94,6 +94,16 @@ public sealed partial class HomeViewModel : PageViewModel
     [ObservableProperty]
     public partial bool CanSell { get; set; }
 
+    [ObservableProperty]
+    public partial bool CanViewCustomers { get; set; }
+
+    /// <summary>Managers' card: total utang and the top debtors; null hides the card.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUtangSummary))]
+    public partial string? UtangSummary { get; set; }
+
+    public bool HasUtangSummary => UtangSummary is not null;
+
     [RelayCommand]
     public async Task RefreshAsync()
     {
@@ -109,6 +119,8 @@ public sealed partial class HomeViewModel : PageViewModel
         CanManageCatalog = current?.Has(Permissions.CatalogManage) == true;
         CanViewStock = current?.Has(Permissions.InventoryView) == true;
         CanSell = current?.Has(Permissions.SalesSell) == true;
+        CanViewCustomers = current?.Has(Permissions.CustomersView) == true;
+        var showUtang = current?.Has(Permissions.CustomersManage) == true;
         CanUseStockDocuments = current?.Has(Permissions.InventoryReceive) == true || current?.Has(Permissions.InventoryAdjust) == true
                                || current?.Has(Permissions.InventoryCount) == true;
 
@@ -123,6 +135,20 @@ public sealed partial class HomeViewModel : PageViewModel
             BusinessName = loaded.summary.BusinessName;
             BranchName = loaded.summary.BranchName;
             PendingOutboxCount = loaded.summary.PendingOutboxCount;
+        }
+
+        UtangSummary = null;
+        if (showUtang)
+        {
+            var (utang, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Customers.CustomerHandler>().SummaryAsync(3));
+            if (utang is { CustomersOwing: > 0 })
+            {
+                UtangSummary = $"Utang: {Numbers.Money(utang.TotalOwed)} from {utang.CustomersOwing} customers"
+                               + (utang.Aging.Days31To60 + utang.Aging.Days61To90 + utang.Aging.Over90 > 0
+                                   ? $" · over 30 days {Numbers.Money(utang.Aging.Days31To60 + utang.Aging.Days61To90 + utang.Aging.Over90)}"
+                                   : string.Empty)
+                               + "\nTop: " + string.Join(", ", utang.TopDebtors.Select(d => $"{d.Name} {Numbers.Money(d.Balance)}"));
+            }
         }
 
         CloudWarning = loaded.link switch

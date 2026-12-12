@@ -28,6 +28,14 @@
                     Command="{Binding GoCommand}" CommandParameter="till" IsVisible="{Binding CanSell}" />
             <Button Text="Today's sales" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="sales"
                     IsVisible="{Binding CanSell}" />
+            <Button Text="Customers and utang" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="customers"
+                    IsVisible="{Binding CanViewCustomers}" />
+            <Border Padding="12" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasUtangSummary}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding GoCommand}" CommandParameter="customers" />
+                </Border.GestureRecognizers>
+                <Label Text="{Binding UtangSummary}" FontAttributes="Bold" />
+            </Border>
 
             <Border Padding="16" StrokeShape="RoundRectangle 8">
                 <VerticalStackLayout Spacing="8">

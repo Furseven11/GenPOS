@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.CustomerEditPage"
+             x:DataType="vm:CustomerEditViewModel"
+             Title="Customer">
+    <ScrollView>
+        <VerticalStackLayout Spacing="10" MaximumWidthRequest="600">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <Label Text="Code (leave empty for the next number, e.g. C0001)" Style="{StaticResource Caption}" IsVisible="{Binding IsNew}" />
+            <Entry Text="{Binding Code}" Placeholder="Code" IsEnabled="{Binding IsNew}" MaxLength="20" />
+            <Entry Text="{Binding Name}" Placeholder="Name" MaxLength="100" />
+            <Entry Text="{Binding Phone}" Placeholder="Phone (optional)" Keyboard="Telephone" MaxLength="30" />
+            <Entry Text="{Binding Address}" Placeholder="Address (optional)" MaxLength="200" />
+            <Entry Text="{Binding Notes}" Placeholder="Notes (optional)" MaxLength="300" />
+            <Label Text="Credit" FontAttributes="Bold" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Entry Text="{Binding CreditLimit}" Placeholder="Credit limit ₱" Keyboard="Numeric" />
+                <Entry Grid.Column="1" Text="{Binding TermsDays}" Placeholder="Terms in days (optional)" Keyboard="Numeric" />
+            </Grid>
+            <Label Text="{Binding CreditHint}" Style="{StaticResource Caption}" />
+            <Picker Title="Status" ItemsSource="{Binding Statuses}" SelectedItem="{Binding Status, Mode=TwoWay}" IsVisible="{Binding IsExisting}" />
+            <Label Text="We keep only what credit needs: name, phone and address. No ID numbers." Style="{StaticResource Caption}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

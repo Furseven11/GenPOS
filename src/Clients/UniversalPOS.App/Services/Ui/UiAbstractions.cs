@@ -90,6 +90,9 @@ public static class Routes
     public const string Sales = "sales";
     public const string SaleDetails = "sale";
     public const string PrinterSettings = "printersettings";
+    public const string Customers = "customers";
+    public const string Customer = "customer";
+    public const string CustomerEdit = "customeredit";
 
     /// <summary>Query parameter that carries a scanned barcode to the product screen ("Add product" from price check).</summary>
     public const string BarcodeParameter = "barcode";

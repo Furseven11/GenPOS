@@ -7,7 +7,9 @@ using UniversalPOS.App.Hardware;
 using UniversalPOS.App.Services;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Abstractions.Hardware;
+using UniversalPOS.Application.Customers;
 using UniversalPOS.Application.Sales;
+using UniversalPOS.Domain.Customers;
 using UniversalPOS.Domain.Sales;
 
 namespace UniversalPOS.App.ViewModels;
@@ -118,6 +120,7 @@ public sealed partial class TillViewModel : PageViewModel
     private readonly SemaphoreSlim _gate = new(1, 1);
     private List<CartLineInput> _lines = [];
     private Guid? _categoryId;
+    private Guid? _customerId;
     private bool _loaded;
 
     public TillViewModel(CommandRunner runner, KeyboardWedgeScanner scanner, INavigator navigator, IUiDispatcher dispatcher,
@@ -146,6 +149,8 @@ public sealed partial class TillViewModel : PageViewModel
     public ObservableCollection<TenderRow> Tenders { get; } = [];
 
     public ObservableCollection<HeldCartRow> HeldCarts { get; } = [];
+
+    public ObservableCollection<CustomerPick> CustomerResults { get; } = [];
 
     [ObservableProperty]
     public partial bool NoHeldCarts { get; set; }
@@ -187,6 +192,19 @@ public sealed partial class TillViewModel : PageViewModel
 
     [ObservableProperty]
     public partial string CustomerName { get; set; } = string.Empty;
+
+    /// <summary>Text typed in the customer box (search by name, code or phone).</summary>
+    [ObservableProperty]
+    public partial string CustomerSearch { get; set; } = string.Empty;
+
+    /// <summary>The chosen customer's code, balance and available credit.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCustomer), nameof(NoCustomer))]
+    public partial string? CustomerInfo { get; set; }
+
+    public bool HasCustomer => CustomerInfo is not null;
+
+    public bool NoCustomer => CustomerInfo is null;
 
     [ObservableProperty]
     public partial string SaleDiscountText { get; set; } = string.Empty;
@@ -555,6 +573,7 @@ public sealed partial class TillViewModel : PageViewModel
         EditUnits.Clear();
         Priced = null;
         CustomerName = string.Empty;
+        ClearCustomer();
         SaleDiscountText = string.Empty;
         SaleDiscountPercent = false;
         WholesaleAll = false;
@@ -573,7 +592,7 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         return new CartInput(WholesaleAll ? PriceMode.WholesaleAll : PriceMode.Auto, lines, saleDiscount, SaleDiscountPercent,
-            string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim());
+            string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim(), _customerId);
     }
 
     /// <summary>Changes a copy of the lines, prices it, and keeps the change only if pricing accepts it.</summary>
@@ -697,6 +716,12 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         CustomerName = cart.CustomerName ?? string.Empty;
+        if (cart.CustomerId is { } customerId)
+        {
+            _customerId = customerId;
+            CustomerInfo = $"{CustomerName} · tap Find to see the balance";
+        }
+
         SaleDiscountPercent = cart.SaleDiscountPercent;
         SaleDiscountText = cart.SaleDiscount == 0 ? string.Empty : cart.SaleDiscount.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
         WholesaleAll = cart.PriceMode == PriceMode.WholesaleAll;
@@ -727,6 +752,17 @@ public sealed partial class TillViewModel : PageViewModel
             {
                 Methods.Add(new PaymentMethodRow(m, m.IsCash));
             }
+        }
+
+        // "Charge to account" only when a customer is chosen.
+        foreach (var account in Methods.Where(m => m.Method.IsAccount).ToList())
+        {
+            Methods.Remove(account);
+        }
+
+        if (_customerId is not null)
+        {
+            Methods.Add(new PaymentMethodRow(PaymentMethodSetting.Account, false));
         }
 
         SelectedMethod = Methods.FirstOrDefault(m => m.Method.IsCash) ?? Methods.FirstOrDefault();
@@ -891,7 +927,11 @@ public sealed partial class TillViewModel : PageViewModel
             return;
         }
 
-        ResultTitle = $"Sale {outcome.result.Number} done · total {Numbers.Money(outcome.result.Total)}";
+        ResultTitle = $"Sale {outcome.result.Number} done · total {Numbers.Money(outcome.result.Total)}"
+                      + (outcome.result.Charged > 0 ? $" · {Numbers.Money(outcome.result.Charged)} charged to account" : string.Empty)
+                      + (outcome.result.CustomerBalance is { } balance
+                          ? balance < 0 ? $" · advance {Numbers.Money(-balance)}" : $" · balance {Numbers.Money(balance)}"
+                          : string.Empty);
         ChangeText = Numbers.Money(outcome.result.Change);
         _lastReceipt = outcome.receipt;
         ReceiptText = string.Join('\n', ReceiptBuilder.ToText(outcome.receipt));
@@ -940,4 +980,75 @@ public sealed partial class TillViewModel : PageViewModel
 
     [RelayCommand]
     private Task OpenSalesAsync() => _navigator.GoToAsync(Routes.Sales);
+
+    // ---- Customer (utang) ----
+    [RelayCommand]
+    private async Task FindCustomerAsync()
+    {
+        var text = string.IsNullOrWhiteSpace(CustomerSearch) && _customerId is not null ? CustomerName : CustomerSearch;
+        var found = await RunAsync((sp, _) => sp.GetRequiredService<CustomerHandler>().SearchAsync(text));
+        CustomerResults.Clear();
+        foreach (var c in found ?? [])
+        {
+            CustomerResults.Add(c);
+        }
+
+        if (found is { Count: 0 })
+        {
+            InfoMessage = "No customer found. Tap New to add one.";
+        }
+    }
+
+    [RelayCommand]
+    private void PickCustomer(CustomerPick? pick)
+    {
+        if (pick is null)
+        {
+            return;
+        }
+
+        _customerId = pick.Id;
+        CustomerName = pick.Name;
+        CustomerSearch = string.Empty;
+        CustomerResults.Clear();
+        var balance = pick.Balance < 0 ? $"advance {Numbers.Money(-pick.Balance)}" : $"owes {Numbers.Money(pick.Balance)}";
+        var status = pick.Status == CustomerStatus.Blocked ? " · BLOCKED" : string.Empty;
+        CustomerInfo = $"{pick.Name} ({pick.Code}) · {balance} · can charge {Numbers.Money(pick.Available)}{status}";
+    }
+
+    [RelayCommand]
+    private void ClearCustomer()
+    {
+        _customerId = null;
+        CustomerInfo = null;
+        CustomerSearch = string.Empty;
+        CustomerResults.Clear();
+        foreach (var account in Methods.Where(m => m.Method.IsAccount).ToList())
+        {
+            Methods.Remove(account);
+        }
+    }
+
+    [RelayCommand]
+    private async Task NewCustomerAsync()
+    {
+        var name = await _navigator.PromptAsync("New customer", "Customer name", "Next", 100);
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        var phone = await _navigator.PromptAsync("New customer", "Phone number (optional)", "Add", 30);
+        var id = await RunAsync((sp, approvalId) => sp.GetRequiredService<CustomerHandler>().AddAsync(
+            new AddCustomerCommand(null, name, phone, null, null, ApprovalId: approvalId)));
+        if (id == Guid.Empty)
+        {
+            return;
+        }
+
+        CustomerSearch = name;
+        await FindCustomerAsync();
+        PickCustomer(CustomerResults.FirstOrDefault(c => c.Id == id));
+        InfoMessage = "Customer added with no credit limit. A manager can set the limit in Customers.";
+    }
 }

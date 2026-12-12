@@ -118,6 +118,9 @@ public static class MauiProgram
         AddScreen<SalesPage, SalesViewModel>(services);
         AddScreen<SaleDetailsPage, SaleDetailsViewModel>(services);
         AddScreen<PrinterSettingsPage, PrinterSettingsViewModel>(services);
+        AddScreen<CustomersPage, CustomersViewModel>(services);
+        AddScreen<CustomerPage, CustomerViewModel>(services);
+        AddScreen<CustomerEditPage, CustomerEditViewModel>(services);
 
         return builder.Build();
     }

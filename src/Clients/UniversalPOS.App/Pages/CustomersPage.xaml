@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.CustomersPage"
+             x:DataType="vm:CustomersViewModel"
+             Title="Customers">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" MaximumWidthRequest="800">
+            <Label Text="Customers and utang" Style="{StaticResource Title}" />
+            <Label Text="{Binding Summary}" FontSize="20" FontAttributes="Bold" />
+            <Label Text="{Binding AgingText}" Style="{StaticResource Caption}" />
+            <Label Text="{Binding TopDebtorsText}" Style="{StaticResource Caption}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Entry Text="{Binding SearchText}" Placeholder="Search name, code or phone" ReturnCommand="{Binding LoadCommand}" />
+                <Button Grid.Column="1" Text="Search" Command="{Binding LoadCommand}" />
+            </Grid>
+            <FlexLayout Wrap="Wrap" AlignItems="Center">
+                <HorizontalStackLayout Spacing="6" Margin="0,0,16,0">
+                    <Switch IsToggled="{Binding OwingOnly}" VerticalOptions="Center" />
+                    <Label Text="With utang only (biggest first)" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout Spacing="6">
+                    <Switch IsToggled="{Binding ShowInactive}" VerticalOptions="Center" />
+                    <Label Text="Show inactive" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+            </FlexLayout>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="Add customer" Command="{Binding AddCommand}" />
+                <Button Grid.Column="1" Text="Import customers (CSV)" Style="{StaticResource SecondaryButton}" Command="{Binding ImportCommand}" />
+            </Grid>
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" Style="{StaticResource Caption}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="6">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CustomerRow">
+                        <Border Padding="12,8" StrokeShape="RoundRectangle 6">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:CustomersViewModel}}, x:DataType=vm:CustomersViewModel}"
+                                                      CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <VerticalStackLayout>
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Label Grid.Column="1" Text="{Binding BalanceText}" FontSize="18" FontAttributes="Bold" VerticalOptions="Center" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

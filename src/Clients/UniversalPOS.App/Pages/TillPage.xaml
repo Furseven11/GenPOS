@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              xmlns:sales="clr-namespace:UniversalPOS.Application.Sales;assembly=UniversalPOS.Application"
+             xmlns:cust="clr-namespace:UniversalPOS.Application.Customers;assembly=UniversalPOS.Application"
              x:Class="UniversalPOS.App.Pages.TillPage"
              x:DataType="vm:TillViewModel"
              Padding="12"
@@ -134,7 +135,34 @@
                     <Button Grid.Column="3" Text="Apply" Style="{StaticResource Small}" Command="{Binding ApplySaleDiscountCommand}"
                             IsEnabled="{Binding CanEditCart}" />
                 </Grid>
-                <Entry Text="{Binding CustomerName}" Placeholder="Customer name (optional)" FontSize="16" IsVisible="{Binding HasLines}" />
+                <VerticalStackLayout Spacing="4" IsVisible="{Binding HasLines}">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" IsVisible="{Binding NoCustomer}">
+                        <Entry Text="{Binding CustomerSearch}" Placeholder="Customer (for utang): name, code or phone" FontSize="16"
+                               ReturnCommand="{Binding FindCustomerCommand}" />
+                        <Button Grid.Column="1" Text="Find" Style="{StaticResource Small}" Command="{Binding FindCustomerCommand}" />
+                        <Button Grid.Column="2" Text="New" Style="{StaticResource Small}" Command="{Binding NewCustomerCommand}" />
+                    </Grid>
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding CustomerResults}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="cust:CustomerPick">
+                                <Border Padding="10,6" StrokeShape="RoundRectangle 6">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding PickCustomerCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                                              CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                        <Label Grid.Column="1" Text="{Binding Code}" Style="{StaticResource Caption}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding HasCustomer}">
+                        <Label Text="{Binding CustomerInfo}" FontAttributes="Bold" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="✕" Style="{StaticResource Small}" Command="{Binding ClearCustomerCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
                 <Grid ColumnDefinitions="*,Auto">
                     <Label Text="{Binding SummaryText}" Style="{StaticResource Caption}" VerticalOptions="Center" />
                     <Label Grid.Column="1" Text="{Binding TotalText}" FontSize="34" FontAttributes="Bold" />
