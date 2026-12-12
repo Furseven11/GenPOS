@@ -45,7 +45,7 @@ public sealed class IdentityPersistenceTests : IAsyncLifetime
         var (owner, roles, settingsRows) = await _db.WithDbAsync(async db => (
             await db.Users.SingleAsync(),
             await db.Roles.OrderBy(r => r.Code).ToListAsync(),
-            await db.BusinessSettings.CountAsync()));
+            await db.BusinessSettings.CountAsync(s => s.Key == "security")));
 
         owner.Username.ShouldBe(LocalDatabase.OwnerUsername);
         owner.Branches.Count.ShouldBe(1);
@@ -160,7 +160,7 @@ public sealed class IdentityPersistenceTests : IAsyncLifetime
         var current = await InScopeAsync(sp => sp.GetRequiredService<SecuritySettingsHandler>().GetAsync());
         current.MaxFailedAttempts.ShouldBe(4);
         current.MinPinLength.ShouldBe(8);
-        (await _db.WithDbAsync(db => db.BusinessSettings.Select(s => s.Version).OrderBy(v => v).ToListAsync())).ShouldBe([1, 2]);
+        (await _db.WithDbAsync(db => db.BusinessSettings.Where(s => s.Key == "security").Select(s => s.Version).OrderBy(v => v).ToListAsync())).ShouldBe([1, 2]);
     }
 
     [Fact]

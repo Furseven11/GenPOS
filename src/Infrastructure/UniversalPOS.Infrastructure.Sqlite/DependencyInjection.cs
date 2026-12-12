@@ -44,6 +44,14 @@ public static class DependencyInjection
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<ISecuritySettingsRepository, SecuritySettingsRepository>();
         services.AddScoped<IAuditLogQueries, AuditLogQueries>();
+        services.AddScoped<IUnitRepository, UnitRepository>();
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<IBrandRepository, BrandRepository>();
+        services.AddScoped<ITaxRepository, TaxRepository>();
+        services.AddScoped<ITaxSettingsRepository, TaxSettingsRepository>();
+        services.AddScoped<IPriceListRepository, PriceListRepository>();
+        services.AddScoped<IPriceRepository, PriceRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
         return services;
 
         static void Configure(IServiceProvider sp, DbContextOptionsBuilder o) =>

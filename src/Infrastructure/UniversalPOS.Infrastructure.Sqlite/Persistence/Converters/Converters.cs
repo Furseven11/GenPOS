@@ -25,3 +25,6 @@ public sealed class UtcDateTimeOffsetToStringConverter() : ValueConverter<DateTi
     public static DateTimeOffset FromText(string text) =>
         new(DateTime.SpecifyKind(DateTime.ParseExact(text, Format, CultureInfo.InvariantCulture), DateTimeKind.Utc));
 }
+
+/// <summary>A rate or other plain decimal ↔ INTEGER scaled ×10,000 (4 decimal places), exact and sortable.</summary>
+public sealed class DecimalToScaledLongConverter() : ValueConverter<decimal, long>(d => (long)(d * 10_000m), v => v / 10_000m);
