@@ -2,19 +2,26 @@ using UniversalPOS.Admin.Components;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+// Sprint 01: the portal only shows Cloud API health. Base URL is configuration (CloudApi:BaseUrl).
+var apiBase = builder.Configuration["CloudApi:BaseUrl"]
+    ?? throw new InvalidOperationException("CloudApi:BaseUrl is not configured.");
+builder.Services.AddHttpClient("CloudApi", c =>
+{
+    c.BaseAddress = new Uri(apiBase);
+    c.Timeout = TimeSpan.FromSeconds(5);
+});
+
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
+
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
@@ -24,4 +31,4 @@ app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
-app.Run();
+await app.RunAsync();

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<!--
+	  Security (docs/SECURITY.md §2):
+	  - allowBackup="false" + fullBackupContent/dataExtractionRules: the database and secure storage never
+	    leave the device through adb backup, cloud backup or device-to-device transfer.
+	  - networkSecurityConfig is set per build configuration in MainApplication.cs
+	    (Release: HTTPS only; Debug: cleartext only to the listed dev hosts).
+	-->
+	<application android:allowBackup="false"
+	             android:fullBackupContent="false"
+	             android:dataExtractionRules="@xml/data_extraction_rules"
+	             android:icon="@mipmap/appicon"
+	             android:roundIcon="@mipmap/appicon_round"
+	             android:supportsRtl="true"></application>
+	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+	<uses-permission android:name="android.permission.INTERNET" />
+</manifest>

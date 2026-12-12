@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.StartupPage"
+             x:DataType="vm:StartupViewModel"
+             Title="UniversalPOS">
+    <VerticalStackLayout VerticalOptions="Center" Spacing="16" MaximumWidthRequest="600">
+        <Label Text="UniversalPOS" Style="{StaticResource Title}" HorizontalOptions="Center" />
+        <ActivityIndicator IsRunning="True" IsVisible="{Binding HasError, Converter={StaticResource InvertedBoolConverter}}" />
+        <Label Text="{Binding Status}" HorizontalTextAlignment="Center" />
+    </VerticalStackLayout>
+</ContentPage>

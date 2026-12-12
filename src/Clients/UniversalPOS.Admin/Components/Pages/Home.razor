@@ -1,7 +1,55 @@
-﻿@page "/"
+@page "/"
+@rendermode InteractiveServer
+@using System.Net.Http.Json
+@using UniversalPOS.Contracts.System
+@inject IHttpClientFactory HttpClientFactory
 
-<PageTitle>Home</PageTitle>
+<PageTitle>UniversalPOS Admin</PageTitle>
 
-<h1>Hello, world!</h1>
+<h1>UniversalPOS Admin</h1>
 
-Welcome to your new app.
+<section aria-live="polite">
+    <h2 class="h5 mt-4">Cloud API</h2>
+    @if (_checking)
+    {
+        <p>Checking…</p>
+    }
+    else if (_health is { IsHealthy: true })
+    {
+        <p class="text-success">Online. Database @_health.Database. Version @_health.Version.</p>
+    }
+    else
+    {
+        <p class="text-danger">Unavailable@(_error is null ? "." : $" ({_error}).")</p>
+    }
+    <button class="btn btn-outline-primary" @onclick="CheckAsync" disabled="@_checking">Check again</button>
+</section>
+
+@code {
+    private HealthResponse? _health;
+    private string? _error;
+    private bool _checking = true;
+
+    protected override Task OnInitializedAsync() => CheckAsync();
+
+    private async Task CheckAsync()
+    {
+        _checking = true;
+        _error = null;
+        try
+        {
+            var client = HttpClientFactory.CreateClient("CloudApi");
+            using var response = await client.GetAsync(new Uri("api/health", UriKind.Relative));
+            _health = await response.Content.ReadFromJsonAsync<HealthResponse>();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            _health = null;
+            _error = "cannot reach the API";
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
+}
