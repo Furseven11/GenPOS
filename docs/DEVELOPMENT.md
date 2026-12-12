@@ -111,6 +111,58 @@ Passwords are read by the Android build from the environment (`env:` prefix in t
 Install over an existing install with `adb install -r <apk>` or from a USB stick. Never `adb uninstall` or clear data on
 a device with real data without the owner's approval. Bump `ApplicationVersion` for every release.
 
+## 6b. Windows installer (test installs, no paid certificate)
+
+**Approach:** a self-contained, *unpackaged* Release publish (bundles .NET 10 and the Windows App SDK runtime, so
+nothing else needs installing) wrapped in an **Inno Setup 6** installer (free). Files: `build/windows/UniversalPOS.iss`
+and `build/windows/Build-WindowsInstaller.ps1`.
+
+Why not MSIX yet: an MSIX keeps the app's data in its package folder, and Windows **deletes that folder when the app
+is uninstalled**, so a reinstall would lose the local database. MSIX also needs a trusted signing certificate even
+for test installs. The unpackaged app keeps its data in `%LOCALAPPDATA%`, outside the install folder, and the
+installer never touches it. Signed MSIX (or an Authenticode-signed installer) stays the Phase 10 plan
+(docs/DEPLOYMENT.md); moving to MSIX will then need a one-time copy of the data into the package folder.
+
+### Build the installer (once per version)
+
+```powershell
+winget install --id JRSoftware.InnoSetup -e          # one time; then open a NEW PowerShell window
+cd C:\dev\GenPOS
+git pull
+powershell -ExecutionPolicy Bypass -File build\windows\Build-WindowsInstaller.ps1
+```
+
+Output: `artifacts\windows\UniversalPOS-Setup-<version>-win-x64.exe` (git-ignored) and its SHA-256. The version is
+`ApplicationDisplayVersion` from the app's csproj; bump it (and `ApplicationVersion`) for each release.
+
+### Install, update, uninstall
+
+- Run the setup exe. It is not signed yet, so SmartScreen shows *Windows protected your PC*: click **More info →
+  Run anyway**. No admin rights needed: it installs for the current user in `%LOCALAPPDATA%\Programs\UniversalPOS`
+  (choose *Install for all users* in the first dialog to use `C:\Program Files\UniversalPOS` instead).
+- Start menu entry **UniversalPOS**, optional desktop icon.
+- **Update:** run the newer setup exe over the old one. It closes UniversalPOS if it is running, replaces the program
+  files and keeps all data. The app backs up the database itself before applying migrations (§8).
+- **Uninstall** (Settings → Apps) removes only the program files. The data stays, and reinstalling picks it up again.
+- To copy the installer to another PC, use a USB stick; the data on that PC starts empty (each PC is its own device).
+
+### Where the data lives
+
+`%LOCALAPPDATA%\<publisher>\<package name>\Data\universalpos.db` (plus `.bak` copies), with the DPAPI-protected
+SecureStorage file in the sibling `Settings` folder. Find it with:
+
+```powershell
+Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter universalpos.db -ErrorAction SilentlyContinue | Select-Object FullName
+```
+
+The folder name comes from the app project's identity, so the Visual Studio Debug build and the installed app use
+**the same database**; don't run both at the same time. Don't rename the app assembly or set `<Company>` in the
+csproj, or the app would look in a new, empty folder. The key is tied to the Windows user account (DPAPI): copying
+the `Data` folder to another PC or user does not make it readable there, by design.
+
+Release builds ignore `appsettings.local.json` and point at `https://pos.fourseventechnology.com/`, which is not live
+yet, so Home shows the API as unreachable. Selling offline is unaffected.
+
 ## 7. Tests and migrations
 
 ```powershell
