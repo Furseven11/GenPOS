@@ -28,9 +28,17 @@ public static class Permissions
     public const string InventoryAdjust = "inventory.adjust";
     public const string InventoryCount = "inventory.count";
     public const string InventoryCostsView = "inventory.costs.view";
+    public const string SalesSell = "sales.sell";
+    public const string SalesDiscount = "sales.discount";
+    public const string SalesDiscountOverLimit = "sales.discount.over_limit";
+    public const string SalesPriceOverride = "sales.price_override";
+    public const string SalesVoid = "sales.void";
+    public const string SalesReprint = "sales.reprint";
+    public const string SalesViewAll = "sales.view_all";
 
-    /// <summary>Highest <see cref="PermissionDefinition.Since"/>. 1 = Sprint 02, 2 = Sprint 03 (catalog), 3 = Sprint 04 (inventory).</summary>
-    public const int CatalogVersion = 3;
+    /// <summary>Highest <see cref="PermissionDefinition.Since"/>. 1 = Sprint 02, 2 = Sprint 03 (catalog), 3 = Sprint 04 (inventory),
+    /// 4 = Sprint 05 (selling).</summary>
+    public const int CatalogVersion = 4;
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -49,6 +57,13 @@ public static class Permissions
         new(InventoryAdjust, "Adjust stock (damage, spoilage, found), open sacks, post counts, reverse documents", Approvable: true, Since: 3),
         new(InventoryCount, "Start stock counts and enter counted quantities", Approvable: true, Since: 3),
         new(InventoryCostsView, "See product costs and stock value", Approvable: false, ReadOnly: true, Since: 3),
+        new(SalesSell, "Sell at the till, hold and resume carts", Approvable: false, Since: 4),
+        new(SalesDiscount, "Give line and sale discounts up to the cashier limit", Approvable: true, Since: 4),
+        new(SalesDiscountOverLimit, "Give discounts above the cashier limit", Approvable: true, Since: 4),
+        new(SalesPriceOverride, "Change a price at the till (products that allow it)", Approvable: true, Since: 4),
+        new(SalesVoid, "Void a completed sale (same day)", Approvable: true, Since: 4),
+        new(SalesReprint, "Reprint a receipt", Approvable: true, ReadOnly: true, Since: 4),
+        new(SalesViewAll, "See other users' sales", Approvable: false, ReadOnly: true, Since: 4),
     ];
 
     public static PermissionDefinition? Find(string key) => All.FirstOrDefault(p => p.Key == key);
@@ -74,7 +89,10 @@ public static class SystemRoles
             Identity.Permissions.CatalogManage, Identity.Permissions.PricesManage,
             Identity.Permissions.InventoryView, Identity.Permissions.InventoryReceive, Identity.Permissions.InventoryAdjust,
             Identity.Permissions.InventoryCount, Identity.Permissions.InventoryCostsView,
+            Identity.Permissions.SalesSell, Identity.Permissions.SalesDiscount, Identity.Permissions.SalesDiscountOverLimit,
+            Identity.Permissions.SalesPriceOverride, Identity.Permissions.SalesVoid, Identity.Permissions.SalesReprint,
+            Identity.Permissions.SalesViewAll,
         ]),
-        (Cashier, "Cashier", [Identity.Permissions.InventoryView]),
+        (Cashier, "Cashier", [Identity.Permissions.InventoryView, Identity.Permissions.SalesSell, Identity.Permissions.SalesDiscount]),
     ];
 }

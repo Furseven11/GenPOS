@@ -66,6 +66,9 @@ public sealed class Product : AuditableEntity, ITenantOwned
 
     public bool IsActive { get; private set; }
 
+    /// <summary>File name of the product photo in the app's data folder (256×256 JPEG), or null.</summary>
+    public string? ImageFile { get; private set; }
+
     /// <summary>Lower-case, accent-free name + receipt name + SKU, for "contains" search.</summary>
     public string SearchKey { get; private set; } = null!;
 
@@ -77,6 +80,19 @@ public sealed class Product : AuditableEntity, ITenantOwned
         bool allowPriceOverride, DateTimeOffset now)
     {
         SetDetails(name, receiptName, type, taxCategoryId, categoryId, brandId, allowPriceOverride);
+        Touch(now);
+    }
+
+    /// <summary>Sets or clears the photo file name (a plain file name, no folders).</summary>
+    public void SetImage(string? fileName, DateTimeOffset now)
+    {
+        var name = Guard.Optional(fileName, "Photo file", 100);
+        if (name is not null && (name.Contains('/', StringComparison.Ordinal) || name.Contains('\\', StringComparison.Ordinal) || name.Contains("..", StringComparison.Ordinal)))
+        {
+            throw new DomainException("The photo file name is not valid.");
+        }
+
+        ImageFile = name;
         Touch(now);
     }
 
