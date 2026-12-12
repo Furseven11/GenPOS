@@ -45,6 +45,13 @@ thresholds that are marked *configurable*.
   original invoice number. Originals are never altered or deleted.
 - **Reprints** print `REPRINT` with the reprint date/time, create no new sale, change no data, require
   permission and are logged.
+- **Credit sales and collections (utang, Sprint 05b).** A sale charged to a customer's account is still a
+  sale at that moment: the receipt marks "Charged to account" and the balance after the sale. A later payment on
+  account gets a separate `PAY-…` payment slip, which until registration is headed `PAYMENT SLIP` plus the
+  `NOT AN INVOICE` line. **Question for the tax practitioner:** under RR 7-2024, should a credit sale print a
+  "Charge Invoice" (and a cash sale a "Cash Invoice") in their own series, and what document, if any, the store
+  issues when it collects utang (no "Official Receipt" any more). The wording and series are configuration, so the
+  answer can be applied in Sprint 06 without a redesign.
 - Offline sales sync later without duplicate or skipped numbers (already guaranteed by per-terminal
   sequences). **If the local database is lost**, the terminal must not issue invoices until the last
   invoice number, grand total and Z-counter are restored from the cloud copy; it must never restart at 1.

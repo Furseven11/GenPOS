@@ -3,6 +3,31 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.6.0 — Sprint 05b customers and credit (utang) (unreleased) — minor
+
+- Customers: code (`C0001` …), name, phone, address, notes, credit limit (₱0 = cash only), terms in days, status
+  Active / Blocked / Inactive. Cashiers can add a cash-only customer at the till; limits, terms and status need a
+  manager. Customer list with balances, available credit, total utang by age, top debtors; CSV import with opening
+  balances (all or nothing).
+- Charge to account at the till: pick the customer, take an optional downpayment (cash, GCash …) and charge the
+  rest. The sale, its stock movements, the ledger line, the customer balance, outbox events and audit are written in
+  one transaction. Over the credit limit, a blocked customer or utang past its due date needs a manager
+  (`customers.credit_over_limit`); the approver and reason are kept on the charge.
+- Append-only customer ledger: charges, payments, sale-void reversals, payment-void reversals and manager
+  adjustments; the balance always equals the sum of the ledger. Paying more than the utang leaves an advance
+  (never a negative utang).
+- Payments on account (full or partial, any method) with a `PAY-…` payment slip; same-day payment void with a
+  reason and manager approval (`PVD-…`). Voiding a credit sale reverses its charge.
+- Receipts of credit sales show "Charged to account", the customer and the balance after the sale, with a signature
+  line. Statement of account for a date range (all / charges only / payments only), printable and saved as CSV.
+  Aging: current, 1–30, 31–60, 61–90, over 90 days (from the due date when the customer has terms).
+- Home: Customers and utang; managers see a card with total utang and the top debtors.
+- New permissions `customers.view`, `customers.add`, `customers.manage`, `customers.charge`,
+  `customers.credit_over_limit`, `customers.payment`, `customers.payment_void`, `customers.adjust` (Cashier: view,
+  add, charge within the limit, take payments; Manager and Admin: all); upgraded installs get them once.
+- SQLite migration `S5b_Customers` (additive).
+- `com.universalpos.app` 0.6.0 (6). Still no invoice printing.
+
 ## 0.5.0 — Sprint 05 selling (unreleased) — minor
 
 - Till: scan or type (barcode, SKU or name), category chips and product tiles with photo, price, stock and the

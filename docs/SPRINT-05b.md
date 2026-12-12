@@ -18,9 +18,11 @@ X/Z readings (Sprint 07); sync of customers between stores (server phase). Recei
 
 ## Status
 
-**Draft, Dec 12, 2026 — waiting for the owner's approval** and answers to the questions at the end (defaults are
-used if you approve without answering). Sprint 05 passed its PC check on Dec 12; real-store testing continues in
-parallel. Standing rule: no paid tools or subscriptions.
+**Approved Dec 12, 2026** with the default answers to all six questions (no interest; manager override over the
+limit; cashiers charge within the limit; new customers start at ₱0 limit; opening balances by hand and by CSV;
+"PAYMENT SLIP" wording pending the tax practitioner). **Built Dec 12** (app 0.6.0): tasks 1–6 and 9 done; task 7
+(owner's PC run) and task 8 (Z108) are open. Sprint 05 passed its PC check on Dec 12; real-store testing continues
+in parallel. Standing rule: no paid tools or subscriptions.
 
 ## Design summary
 
@@ -57,25 +59,71 @@ customer picker and "Charge to account" on the till), tests. No new NuGet packag
 
 ## Tasks
 
-- [ ] 1. **Domain.** Customer, ledger lines, account balance with advance, payment allocation oldest-first, aging
+- [x] 1. **Domain.** Customer, ledger lines, account balance with advance, payment allocation oldest-first, aging
         buckets, credit-limit check. Unit tests.
-- [ ] 2. **Application.** Customers (add, edit, deactivate, search), charge at checkout in the sale's transaction,
+- [x] 2. **Application.** Customers (add, edit, deactivate, search), charge at checkout in the sale's transaction,
         limit approval, payments and payment void, adjustments, statement, aging and top debtors, CSV import.
         Permissions and the one-time upgrade.
-- [ ] 3. **Receipts.** Credit sale lines (charged, balance after), payment slip, statement printout; compliance
+- [x] 3. **Receipts.** Credit sale lines (charged, balance after), payment slip, statement printout; compliance
         test (no "Invoice" / "Official Receipt").
-- [ ] 4. **Infrastructure.Sqlite.** Configurations, repositories, migration `S5b_Customers`; upgrade test from
+- [x] 4. **Infrastructure.Sqlite.** Configurations, repositories, migration `S5b_Customers`; upgrade test from
         S5; rollback test (a failed credit sale writes no charge); performance tests.
-- [ ] 5. **App screens:** Customers (list with balance, aging, top debtors), customer details (ledger, statement,
+- [x] 5. **App screens:** Customers (list with balance, aging, top debtors), customer details (ledger, statement,
         Take payment), add/edit customer, payment screen and slip, till customer picker and "Charge to account",
         Home top-debtors card.
-- [ ] 6. **Tests and build.** Unit and integration tests; view models compile-checked; CI green.
+- [x] 6. **Tests and build.** Unit and integration tests; view models compile-checked; CI green.
 - [ ] 7. **Run on the owner's PC.** Add a customer with a ₱5,000 limit; sell ₱3,000 on credit with ₱500 down;
         try a sale over the limit (manager approval); take a partial payment by GCash; void a credit sale (balance
         goes down); pay more than the balance (advance); statement and aging are right.
 - [ ] 8. **Z108 (next branch visit).** Customer picker and payment slip on the portrait screen and printer.
-- [ ] 9. Docs: `DATABASE.md` S5b marks, `CHANGELOG.md` 0.6.0 (minor), `COMPLIANCE-PH.md` question on credit sales
+- [x] 9. Docs: `DATABASE.md` S5b marks, `CHANGELOG.md` 0.6.0 (minor), `COMPLIANCE-PH.md` question on credit sales
         and collections, files changed.
+
+## As built
+
+- **Domain** (`Domain/Customers`): `Customer` (versioned master data), `CustomerAccount` (balance per customer and
+  store; `Post` adds a ledger line and moves the balance, so the two never drift), `CustomerTransaction` (signed
+  amounts with `balance_after`; sign checked per type; adjustments need a reason; reversals name the line they
+  reverse), `CustomerPayment` / `CustomerPaymentVoid`, `CustomerAging` (reversals cancel their own line, other
+  credits pay the oldest charges first, leftover credit is the advance) and `CreditRules` (over limit, blocked,
+  past due). `Sale.CustomerId` and `Sale.ChargedAmount`; the built-in payment method `ACCOUNT` ("Charge to account")
+  is not part of the configurable list. Permissions catalogue version 5 adds eight `customers.*` keys (one more than
+  planned: `customers.add`, so cashiers can add cash-only customers while `customers.manage` sets limits).
+- **Application** (`Application/Customers`): `CustomerLedgerService` (credit check and posting, shared by the
+  till, payments and adjustments), `CustomerHandler` (add, edit, picker search, list, details with aging, summary
+  with top debtors, statement), `CustomerPaymentHandler` (payments, payment slips, same-day payment void,
+  adjustments), `CustomerCsvImporter` (all or nothing, opening balances), `CustomerDocuments` (payment slip,
+  statement printout and CSV, credit lines on the sale receipt). `CheckoutHandler` charges the account inside the
+  sale's unit of work, reverses the charge on a void, and folds the credit right into the sale's single approval
+  (strongest first: `customers.credit_over_limit`, then the price and discount rights).
+- **SQLite**: migration `S5b_Customers` (`customers`, `customer_accounts`, `customer_transactions`,
+  `customer_payments`, `customer_payment_voids`, `sales.customer_id`).
+- **App**: Customers (search, with-utang-only sorted by balance, totals by age, top debtors, add, CSV import),
+  Customer (balance or advance, limit and available credit, aging, history with Void on today's payments, Take
+  payment with slip preview and print, Statement with dates, filter, print and CSV, Edit, Adjust balance), Customer
+  edit, till customer box (Find / New / ✕) with "Charge to account" in the payment methods when a customer is
+  chosen, Home button and managers' utang card.
+- **Tests**: Domain 120 (8 new), Application 114 (13 new customer tests), Infrastructure SQLite 45 (credit sale,
+  payment and voids round trip with balance = ledger; a failed credit sale writes nothing; upgrade from S5 adds
+  tables and permissions once; 5,000-customer search under 100 ms and a year's statement under 500 ms).
+
+## How to test on the PC (task 7)
+
+1. `git pull`, rebuild, run. Home shows **Version 0.6.0** and a **Customers and utang** button.
+2. **Customers → Add customer**: Juan, phone, credit limit **5000**, terms empty. Save.
+3. **Sell** → add 60 KG of rice (₱3,000). In the customer box type `juan` → **Find** → tap Juan. The line shows what
+   he owes and can still charge.
+4. **Pay** → Cash **500** → **Add** → choose **Charge to account** (it fills 2,500) → **Complete sale**. The receipt
+   shows "Charged to account 2,500.00" and "Balance after sale 2,500.00".
+5. New sale for Juan of ₱3,000 all on account: the manager approval screen appears (over the ₱5,000 limit).
+6. **Customers → Juan → Take payment**: GCash 1,000 with a reference → the payment slip shows the new balance.
+   Then Cash 5,000 with cash received 5,000: the balance turns into an **Advance**.
+7. **History**: tap **Void** on today's cash payment (manager approval): the balance goes back up.
+8. **Sales** → open the first credit sale → **Void sale**: Juan's utang goes down by the charged amount.
+9. **Statement of account**: last month to today → Show, Print, Save as CSV. **Customers** shows the totals by age
+   and the top debtors; Home shows the utang card for managers.
+10. Optional: in the till tap **New** to add a customer as a cashier (no limit), and **Customers → Import customers
+    (CSV)** with columns `code,name,phone,address,notes,credit_limit,terms_days,opening_balance`.
 
 ## Acceptance criteria (all must pass before Sprint 06)
 

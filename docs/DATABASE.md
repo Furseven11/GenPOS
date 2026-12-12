@@ -73,8 +73,15 @@ unit cost per base unit, supplier, received_at, is_reversed; for FIFO reports la
 **Purchasing** — `suppliers` · `purchase_orders` + items · `goods_receipts` + items ·
 `purchase_invoices` · `purchase_returns`.
 
-**Customers & cash** — `customers` · `customer_addresses` · `customer_accounts` (credit_limit, balance) ·
-`customer_transactions` · `cash_sessions` (terminal, cashier, opening/closing amount, status) ·
+**Customers & cash** — `customers` **S5b** (code unique per tenant e.g. `C0001`, name, phone, address, notes,
+credit_limit, terms_days, status Active/Blocked/Inactive; versioned master data; no ID numbers) ·
+`customer_addresses` · `customer_accounts` **S5b** (per customer and store: balance — negative = advance —,
+last charge/payment, transaction_count; projection updated in the same transaction as the ledger line) ·
+`customer_transactions` **S5b** (append-only ledger: type Charge / Payment / ChargeReversal / PaymentReversal /
+Adjustment, signed amount, balance_after, reference type/id/number, reason, reversal_of_id, due_date, approved_by,
+occurred_at) · `customer_payments` **S5b** (`PAY-…` number per device, method, amount, tendered, change, reference,
+remarks, status) · `customer_payment_voids` **S5b** (`PVD-…`, payment, reason, approved_by) · `sales.customer_id`
+**S5b** (the sale's customer; `customer_name` stays as the snapshot) · `cash_sessions` (terminal, cashier, opening/closing amount, status) ·
 `cash_movements` · `cash_reconciliations` (per payment type: expected, actual, variance).
 
 **Accounting** — `chart_of_accounts` · `accounting_periods` · `journal_entries` (source_type,
