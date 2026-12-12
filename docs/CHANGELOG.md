@@ -3,6 +3,25 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.4.0 — Sprint 04 inventory (unreleased) — minor
+
+- Append-only stock ledger per store with balances (on hand, weighted-average cost, value) updated in the same
+  transaction; only products of type Stock have stock.
+- Stock documents numbered per device: opening stock (only before any movement), deliveries with supplier,
+  reference and a cost lot per line, adjustments with a reason (found, damage, spoilage, expired, theft/loss,
+  own use, other), open sack / repack (cost moves with the stock), stock counts (all or one category, blind
+  option, only differences are posted). Posted documents are corrected by reversal, never edited.
+- Adjustments, conversions and counts can't take stock below zero. Reorder level per item with In stock / Low /
+  Out status.
+- Screens: Stock on hand (search, category, low/out filter, value), item history with reorder level, stock
+  documents, document editor, open sack, count sheet. Home gets an Inventory section.
+- Catalog CSV gains optional `opening_qty`, `opening_cost` and `reorder_level` columns.
+- New units SACK, TRAY, DOZEN, BUNDLE, BOTTLE, CAN. New permissions `inventory.view`, `inventory.receive`,
+  `inventory.adjust`, `inventory.count`, `inventory.costs.view` (Admin and Manager all; Cashier view only);
+  upgraded installs get them once.
+- SQLite migration `S4_Inventory` (additive).
+- `com.universalpos.app` 0.4.0 (4). Still no invoice printing.
+
 ## 0.3.0 — Sprint 03 product catalog (unreleased) — minor
 
 - Products with SKU, receipt name, type, base unit, tax category, category (3 levels) and brand; pack sizes

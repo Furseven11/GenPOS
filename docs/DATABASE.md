@@ -51,11 +51,16 @@ name/sku/unit snapshots, quantity > 0, unit_price ≥ 0, discount_amount, tax_am
 `sale_discounts` · `sale_returns` + `sale_return_items` · `sale_voids` (reason, approved_by) ·
 `held_sales` · `receipt_templates`.
 
-**Inventory** — `stock_movements` (warehouse_id, product_id, variant_id, movement_type, quantity_delta,
-reference_type, reference_id, occurred_at) = source of truth · `stock_balances` (on_hand, reserved) =
-projection · `stock_adjustments` + items · `stock_transfers` (source_branch_id, destination_branch_id,
-status Draft→Dispatched→Received) + items · `stock_counts` + items · `inventory_cost_layers`
-(weighted average first, FIFO later).
+**Inventory** — `stock_movements` **S4** (append-only source of truth: branch, product, type, quantity_delta in base
+units, unit and quantity as entered, unit_cost, cost_amount, document_id, reason, reversal_of_id, user, device,
+approved_by, occurred_at) · `stock_balances` **S4** (projection updated in the same transaction: on_hand,
+average_cost, value, movement_count, reorder_level; unique branch+product) · `stock_documents` **S4** (opening,
+delivery, adjustment, conversion, count; Draft→Posted→Reversed; number per device e.g. `DLV-1A2B3C4D-000012`
+from `document_sequences`; supplier text, reference, reason, notes, blind count, category scope,
+reversal_of_id) + `stock_document_lines` **S4** (product, unit, quantity, quantity_in_base, unit_cost,
+direction, expected and counted for counts) · `cost_lots` **S4** (one per delivered or opening line: quantity,
+unit cost per base unit, supplier, received_at, is_reversed; for FIFO reports later) · `stock_transfers`
+(source_branch_id, destination_branch_id, status Draft→Dispatched→Received) + items (Phase 7).
 
 **Purchasing** — `suppliers` · `purchase_orders` + items · `goods_receipts` + items ·
 `purchase_invoices` · `purchase_returns`.

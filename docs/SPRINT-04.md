@@ -16,9 +16,50 @@ and low stock (Sprint 08).
 
 ## Status
 
-Draft for the owner's approval (Dec 12, 2026). Starts after Sprint 03's acceptance on the Windows PC (done
-Dec 12). The Sprint 01–03 Z108 checks stay open for the next branch visit. Standing rule: no paid tools or
-subscriptions.
+Approved by the owner with the default answers (Dec 12, 2026): sell below zero with a warning (Sprint 05),
+weighted average with cost lots kept, rice as one KG product with a SACK pack size, free-text supplier, no
+lot/expiry, costs for owner/admin/manager only. Built Dec 12 on PR 3's branch (tasks 1–7 and 10). Waiting for
+the run on the owner's PC (task 8); the Z108 check (task 9) stays open for the next branch visit. Standing rule:
+no paid tools or subscriptions.
+
+### As built (differences from the plan)
+
+- **Tables:** count lines are kept in `stock_document_lines` (expected and counted columns) and the reorder level
+  in `stock_balances`, so there is no separate `stock_count_lines` or `product_stock_settings` table.
+- **Outbox:** one event per posted document (`inventory.document.posted`, with its movements) and
+  `inventory.reorder_level.set`, instead of one event name per document type.
+- **Opening stock** is entered on the same document screen as deliveries (Documents → Opening stock), or with the
+  CSV columns. The app refuses opening stock for an item that already has movements; use an adjustment then.
+- **Low stock** is a filter on the Stock on hand screen (Low, Out, Low or out) rather than a separate screen.
+- **Open sack** asks for both quantities; when both items use the same base unit it suggests the output
+  quantity (1 SACK of 25 KG → 25), which you can change for a sack that weighs 24.8 kg.
+- **CSV stock columns** run as a second all-or-nothing step after the catalog part (see `docs/CATALOG-CSV.md`),
+  and re-importing the same file never takes opening stock twice.
+- **Saving a document** creates, saves and posts in one step, so a cashier with a manager's approval needs only
+  one PIN entry per document.
+- **Speed:** the stock list is filtered, counted and paged inside SQLite. The test with 20,000 items and 200,000
+  movements runs in about 130 ms on the build server (target 300 ms); the Z108 check will confirm on the device.
+
+### How to test on the PC (task 8)
+
+1. `git pull`, rebuild and run the Windows app. Startup backs up the database, adds the inventory tables, the new
+   units (SACK, TRAY, ...) and the inventory permissions. Version shows 0.4.0.
+2. Products: make a rice item with base unit **KG** and a **SACK** pack size of 25, plus a few stock items.
+   Optional for open sack: one item "rice sack" with base unit SACK and one "rice loose" with base unit KG.
+3. Home → **Deliveries, adjustments and counts** → **Opening stock**: add about 10 items with quantity and cost,
+   **Post**. Check Home → **Stock on hand** shows them, e.g. "4 SACK (100 KG)".
+4. **Delivery**: supplier, reference, rice 2 SACK at a different cost, Post. Open the rice item: the average
+   cost moved between the two costs; the history shows both documents.
+5. **Adjustment**: reason Damaged, take out 3 KG, Post. Try taking out more than is on hand: it is refused.
+6. **Open sack / repack**: 1 SACK of the sack item → 25 KG of the loose item, Post. Both items change and the
+   loose item gets the sack's cost.
+7. **Start a stock count** (try **Blind**): type a few counted quantities, Post differences. Only the counted
+   items with a difference change.
+8. Stock on hand → set a **reorder level** on one item above its stock; the filter **Low stock** lists it.
+9. Open a posted delivery from the documents list → **Reverse this document**; stock goes back.
+10. Sign in as a cashier: Stock on hand shows quantities without costs; an adjustment asks for a manager's PIN.
+11. Optional: import a CSV with the `opening_qty`, `opening_cost` and `reorder_level` columns (example in
+    `docs/CATALOG-CSV.md`).
 
 ## Design summary
 
@@ -57,20 +98,20 @@ expected.
 
 ## Tasks
 
-- [ ] 1. **Domain.** `StockMovement` (immutable), `StockBalance` with weighted-average costing, `StockDocument`
+- [x] 1. **Domain.** `StockMovement` (immutable), `StockBalance` with weighted-average costing, `StockDocument`
         (delivery, adjustment, conversion, count) with Draft→Posted and reversal, `CostLot`, reorder status.
         Unit tests for every rule (average cost, no negative stock on adjustments, conversion cost transfer,
         reversal).
-- [ ] 2. **Application.** Opening stock, deliveries, adjustments, conversions, counts (start, enter, post),
+- [x] 2. **Application.** Opening stock, deliveries, adjustments, conversions, counts (start, enter, post),
         reversals; queries for stock on hand (search, category, status), product history, low stock, stock
         value. Each command checks its permission and writes movements, balances, outbox and audit in one unit
         of work.
-- [ ] 3. **Configuration.** Seed the new units; new permissions and the one-time upgrade for system roles;
+- [x] 3. **Configuration.** Seed the new units; new permissions and the one-time upgrade for system roles;
         document numbering per device (e.g. `DLV-<device>-000123`), separate from invoice series.
-- [ ] 4. **Infrastructure.Sqlite.** Configurations, repositories, migration `S4_Inventory`; upgrade test from S3;
+- [x] 4. **Infrastructure.Sqlite.** Configurations, repositories, migration `S4_Inventory`; upgrade test from S3;
         balance rebuild check; performance test (20,000 products, 200,000 movements: stock on hand list and
         product history under 300 ms).
-- [ ] 5. **App screens:**
+- [x] 5. **App screens:**
         - **Stock on hand**: search/scan, category filter, In stock / Low / Out filter, quantity in the base
           unit and the largest pack ("3 SACK + 12 KG"), value for users with `inventory.costs.view`.
         - **Product stock**: history of movements with document links, reorder level.
@@ -80,15 +121,15 @@ expected.
         - **Open sack / repack**: from product + unit + quantity → to product + unit + quantity, cost shown.
         - **Stock count**: start (all or category), enter counts by scan, variance list, post.
         - **Low stock** list. Home gets an **Inventory** section.
-- [ ] 6. **CSV.** Optional `opening_qty`, `opening_cost` and `reorder_level` columns in the catalog import
+- [x] 6. **CSV.** Optional `opening_qty`, `opening_cost` and `reorder_level` columns in the catalog import
         (opening stock only for products without movements).
-- [ ] 7. **Tests and build.** Unit tests for the rules, integration tests on SQLite (migration, balances match
+- [x] 7. **Tests and build.** Unit tests for the rules, integration tests on SQLite (migration, balances match
         the ledger, rollback writes nothing), view models compile-checked; CI green.
 - [ ] 8. **Run on the owner's PC.** Opening stock for 10 products, one delivery at a new cost (check the
         average), one damage write-off, open one sack into loose kilos, one count with a variance, low-stock
         list.
 - [ ] 9. **Z108 (next branch visit).** Same checks with the built-in scanner.
-- [ ] 10. Docs: `DATABASE.md` S4 marks, `CHANGELOG.md` 0.4.0 (minor), CSV columns in `CATALOG-CSV.md`, files changed.
+- [x] 10. Docs: `DATABASE.md` S4 marks, `CHANGELOG.md` 0.4.0 (minor), CSV columns in `CATALOG-CSV.md`, files changed.
 
 ## Acceptance criteria (all must pass before Sprint 05)
 
