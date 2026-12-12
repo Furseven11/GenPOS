@@ -18,6 +18,10 @@ public sealed class ShellNavigator : INavigator
 
     public Task AlertAsync(string title, string message) =>
         MainThread.InvokeOnMainThreadAsync(() => Shell.Current.DisplayAlertAsync(title, message, "OK"));
+
+    public Task<string?> PromptAsync(string title, string message, string accept = "OK", int maxLength = 200) =>
+        MainThread.InvokeOnMainThreadAsync<string?>(async () =>
+            await Shell.Current.DisplayPromptAsync(title, message, accept, "Cancel", maxLength: maxLength));
 }
 
 public sealed class MainThreadDispatcher : IUiDispatcher

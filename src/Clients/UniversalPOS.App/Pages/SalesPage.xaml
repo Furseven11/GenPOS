@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.SalesPage"
+             x:DataType="vm:SalesViewModel"
+             Title="Sales">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" MaximumWidthRequest="700">
+            <Label Text="Sales" Style="{StaticResource Title}" />
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <Button Text="‹ Day" Style="{StaticResource SecondaryButton}" Command="{Binding PreviousDayCommand}" />
+                <Label Grid.Column="1" Text="{Binding DayText}" FontAttributes="Bold" HorizontalTextAlignment="Center" VerticalOptions="Center" />
+                <Button Grid.Column="2" Text="Day ›" Style="{StaticResource SecondaryButton}" Command="{Binding NextDayCommand}" />
+            </Grid>
+            <Label Text="{Binding Summary}" FontSize="20" FontAttributes="Bold" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Methods}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <Label Text="{Binding .}" Style="{StaticResource Caption}" />
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" Style="{StaticResource Caption}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="6">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SaleRow">
+                        <Border Padding="12,8" StrokeShape="RoundRectangle 6">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:SalesViewModel}}, x:DataType=vm:SalesViewModel}"
+                                                      CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout>
+                                <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.SaleDetailsPage"
+             x:DataType="vm:SaleDetailsViewModel"
+             Title="Sale">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" MaximumWidthRequest="700">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+            <Label Text="{Binding VoidText}" TextColor="{StaticResource Danger}" FontAttributes="Bold"
+                   IsVisible="{Binding VoidText, Converter={StaticResource IsNotNullConverter}}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding LineRows}" Spacing="6">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ListRow">
+                        <VerticalStackLayout>
+                            <Label Text="{Binding Title}" FontAttributes="Bold" />
+                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding PaymentRows}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <Label Text="{Binding .}" />
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Label Text="{Binding Totals}" FontAttributes="Bold" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="Reprint" Command="{Binding ReprintCommand}" />
+                <Button Grid.Column="1" Text="Void sale" Style="{StaticResource SecondaryButton}" Command="{Binding VoidCommand}"
+                        IsVisible="{Binding CanVoid}" />
+            </Grid>
+            <Border Padding="12" StrokeShape="RoundRectangle 6" BackgroundColor="#FFFDF5" HorizontalOptions="Start"
+                    IsVisible="{Binding ReceiptText, Converter={StaticResource IsNotNullOrEmptyConverter}}">
+                <Label Text="{Binding ReceiptText}" FontFamily="Courier New" FontSize="13" TextColor="Black" />
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

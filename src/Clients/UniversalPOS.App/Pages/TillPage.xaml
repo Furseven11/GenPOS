@@ -1,0 +1,316 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:sales="clr-namespace:UniversalPOS.Application.Sales;assembly=UniversalPOS.Application"
+             x:Class="UniversalPOS.App.Pages.TillPage"
+             x:DataType="vm:TillViewModel"
+             Padding="12"
+             Title="Sell">
+    <ContentPage.Resources>
+        <Style x:Key="Small" TargetType="Button">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
+            <Setter Property="Padding" Value="12,4" />
+        </Style>
+        <Style x:Key="Chip" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="MinimumHeightRequest" Value="44" />
+            <Setter Property="Padding" Value="14,2" />
+            <Setter Property="CornerRadius" Value="22" />
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid x:Name="Root" ColumnDefinitions="5*,6*" RowDefinitions="*" ColumnSpacing="12" RowSpacing="12">
+
+        <!-- ===== Cart ===== -->
+        <Grid x:Name="CartPane" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                <Label Text="Cart" Style="{StaticResource Title}" FontSize="24" VerticalOptions="Center" />
+                <Label Grid.Column="1" Text="Wholesale all" VerticalOptions="Center" FontSize="16" />
+                <Switch Grid.Column="2" IsToggled="{Binding WholesaleAll}" IsEnabled="{Binding CanEditCart}" VerticalOptions="Center" />
+            </Grid>
+
+            <ScrollView Grid.Row="1">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Scan an item or tap a tile to start." Style="{StaticResource Caption}" Padding="4,12"
+                           IsVisible="{Binding HasLines, Converter={StaticResource InvertedBoolConverter}}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CartLineRow">
+                                <Border Padding="10,6" StrokeShape="RoundRectangle 6" StrokeThickness="1">
+                                    <Border.Triggers>
+                                        <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="Stroke" Value="{StaticResource Primary}" />
+                                            <Setter Property="StrokeThickness" Value="3" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding SelectLineCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                                              CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+                                        <VerticalStackLayout>
+                                            <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="17" />
+                                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="14" />
+                                            <Label Text="{Binding Line.StockWarning}" TextColor="{StaticResource Danger}" FontSize="14"
+                                                   IsVisible="{Binding HasWarning}" />
+                                        </VerticalStackLayout>
+                                        <Button Grid.Column="1" Text="−" Style="{StaticResource Small}" WidthRequest="48" VerticalOptions="Center"
+                                                Command="{Binding MinusCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                        <Button Grid.Column="2" Text="+" Style="{StaticResource Small}" WidthRequest="48" VerticalOptions="Center"
+                                                Command="{Binding PlusCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                        <Label Grid.Column="3" Text="{Binding NetText}" FontAttributes="Bold" VerticalOptions="Center"
+                                               MinimumWidthRequest="90" HorizontalTextAlignment="End" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <!-- Line editor -->
+                    <Border Padding="12" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasSelection}" Margin="0,8,0,0">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="{Binding Selected.Title}" FontAttributes="Bold" />
+                            <FlexLayout BindableLayout.ItemsSource="{Binding EditUnits}" Wrap="Wrap">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:UnitChoiceRow">
+                                        <Button Text="{Binding Title}" Style="{StaticResource Chip}" Margin="0,0,6,6"
+                                                Command="{Binding ChangeUnitCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                                CommandParameter="{Binding .}">
+                                            <Button.Triggers>
+                                                <DataTrigger TargetType="Button" Binding="{Binding IsCurrent}" Value="True">
+                                                    <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                                    <Setter Property="TextColor" Value="White" />
+                                                </DataTrigger>
+                                            </Button.Triggers>
+                                        </Button>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </FlexLayout>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <VerticalStackLayout>
+                                    <Label Text="Quantity" Style="{StaticResource Caption}" />
+                                    <Entry Text="{Binding EditQuantity}" Keyboard="Numeric" ReturnCommand="{Binding ApplyLineCommand}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" IsVisible="{Binding CanEditAmount}">
+                                    <Label Text="or ₱ amount" Style="{StaticResource Caption}" />
+                                    <Entry Text="{Binding EditAmount}" Keyboard="Numeric" Placeholder="e.g. 100" ReturnCommand="{Binding ApplyLineCommand}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <VerticalStackLayout>
+                                    <Label Text="Discount" Style="{StaticResource Caption}" />
+                                    <Entry Text="{Binding EditDiscount}" Keyboard="Numeric" Placeholder="0" ReturnCommand="{Binding ApplyLineCommand}" />
+                                </VerticalStackLayout>
+                                <Label Grid.Column="1" Text="%" VerticalOptions="End" Margin="0,0,0,14" />
+                                <Switch Grid.Column="2" IsToggled="{Binding EditDiscountPercent}" VerticalOptions="End" Margin="0,0,0,8" />
+                            </Grid>
+                            <VerticalStackLayout IsVisible="{Binding CanEditPrice}">
+                                <Label Text="Change price (manager approval for cashiers)" Style="{StaticResource Caption}" />
+                                <Entry Text="{Binding EditPrice}" Keyboard="Numeric" Placeholder="Leave empty for the normal price"
+                                       ReturnCommand="{Binding ApplyLineCommand}" />
+                            </VerticalStackLayout>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Button Text="Apply" Command="{Binding ApplyLineCommand}" />
+                                <Button Grid.Column="1" Text="Remove" Style="{StaticResource SecondaryButton}" Command="{Binding RemoveLineCommand}" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <!-- Totals -->
+            <VerticalStackLayout Grid.Row="2" Spacing="4">
+                <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+                <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6" IsVisible="{Binding HasLines}">
+                    <Entry Text="{Binding SaleDiscountText}" Placeholder="Sale discount" Keyboard="Numeric" FontSize="16"
+                           ReturnCommand="{Binding ApplySaleDiscountCommand}" IsEnabled="{Binding CanEditCart}" />
+                    <Label Grid.Column="1" Text="%" VerticalOptions="Center" />
+                    <Switch Grid.Column="2" IsToggled="{Binding SaleDiscountPercent}" VerticalOptions="Center" IsEnabled="{Binding CanEditCart}" />
+                    <Button Grid.Column="3" Text="Apply" Style="{StaticResource Small}" Command="{Binding ApplySaleDiscountCommand}"
+                            IsEnabled="{Binding CanEditCart}" />
+                </Grid>
+                <Entry Text="{Binding CustomerName}" Placeholder="Customer name (optional)" FontSize="16" IsVisible="{Binding HasLines}" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="{Binding SummaryText}" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                    <Label Grid.Column="1" Text="{Binding TotalText}" FontSize="34" FontAttributes="Bold" />
+                </Grid>
+            </VerticalStackLayout>
+
+            <Grid Grid.Row="3" ColumnDefinitions="2*,*,*" ColumnSpacing="8" IsVisible="{Binding CanEditCart}">
+                <Button Text="Pay" FontSize="24" Command="{Binding PayCommand}" IsEnabled="{Binding HasLines}" BackgroundColor="{StaticResource Success}" />
+                <Button Grid.Column="1" Text="Hold" Style="{StaticResource SecondaryButton}" Command="{Binding HoldCommand}" IsEnabled="{Binding HasLines}" />
+                <Button Grid.Column="2" Text="Clear" Style="{StaticResource SecondaryButton}" Command="{Binding ClearCommand}" IsEnabled="{Binding HasLines}" />
+            </Grid>
+        </Grid>
+
+        <!-- ===== Right side: tiles / payment / done / held ===== -->
+        <Grid x:Name="SidePane" Grid.Column="1">
+
+            <!-- Tiles -->
+            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8" IsVisible="{Binding ShowTiles}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                    <Entry x:Name="ScanEntry" Text="{Binding ScanInput}" Placeholder="Scan, or type a name and press Enter"
+                           ReturnCommand="{Binding SubmitCommand}" />
+                    <Button Grid.Column="1" Text="Held carts" Style="{StaticResource Small}" Command="{Binding ShowHeldCommand}" />
+                    <Button Grid.Column="2" Text="Sales" Style="{StaticResource Small}" Command="{Binding OpenSalesCommand}" />
+                </Grid>
+                <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                    <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Categories}" Spacing="6">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ChipRow">
+                                <Button Text="{Binding Title}" Style="{StaticResource Chip}"
+                                        Command="{Binding SelectCategoryCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                        CommandParameter="{Binding .}">
+                                    <Button.Triggers>
+                                        <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                            <Setter Property="TextColor" Value="White" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </HorizontalStackLayout>
+                </ScrollView>
+                <ScrollView Grid.Row="2">
+                    <FlexLayout BindableLayout.ItemsSource="{Binding Tiles}" Wrap="Wrap" JustifyContent="Start" AlignContent="Start">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TileRow">
+                                <Border WidthRequest="150" HeightRequest="190" Margin="0,0,8,8" Padding="8" StrokeShape="RoundRectangle 8">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding AddTileCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                                              CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Grid RowDefinitions="70,*,Auto,Auto" RowSpacing="2">
+                                        <Image Source="{Binding ImagePath}" Aspect="AspectFit" IsVisible="{Binding HasImage}" />
+                                        <Border BackgroundColor="{StaticResource Primary}" StrokeThickness="0" StrokeShape="RoundRectangle 6"
+                                                IsVisible="{Binding HasImage, Converter={StaticResource InvertedBoolConverter}}">
+                                            <Label Text="{Binding Initials}" TextColor="White" FontSize="26" FontAttributes="Bold"
+                                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
+                                        <Label Grid.Row="1" Text="{Binding Tile.Name}" FontSize="15" FontAttributes="Bold" MaxLines="2"
+                                               LineBreakMode="TailTruncation" />
+                                        <Label Grid.Row="2" Text="{Binding PriceText}" FontSize="15" />
+                                        <VerticalStackLayout Grid.Row="3">
+                                            <Label Text="{Binding Tile.OnHandText}" FontSize="12" Style="{StaticResource Caption}" IsVisible="{Binding HasStock}">
+                                                <Label.Triggers>
+                                                    <DataTrigger TargetType="Label" Binding="{Binding Tile.IsLow}" Value="True">
+                                                        <Setter Property="TextColor" Value="{StaticResource Danger}" />
+                                                    </DataTrigger>
+                                                </Label.Triggers>
+                                            </Label>
+                                            <Label Text="{Binding Tile.BreakHint}" FontSize="12" TextColor="{StaticResource Success}" IsVisible="{Binding HasHint}"
+                                                   MaxLines="1" LineBreakMode="TailTruncation" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+                </ScrollView>
+            </Grid>
+
+            <!-- Payment -->
+            <ScrollView IsVisible="{Binding ShowPayment}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Payment" Style="{StaticResource Title}" FontSize="24" />
+                    <Label Text="{Binding DueText, StringFormat='Amount due {0}'}" FontSize="30" FontAttributes="Bold" />
+                    <FlexLayout BindableLayout.ItemsSource="{Binding Methods}" Wrap="Wrap">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PaymentMethodRow">
+                                <Button Text="{Binding Title}" Style="{StaticResource Chip}" Margin="0,0,6,6" MinimumHeightRequest="52"
+                                        Command="{Binding SelectMethodCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                        CommandParameter="{Binding .}">
+                                    <Button.Triggers>
+                                        <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                            <Setter Property="TextColor" Value="White" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+                    <Entry Text="{Binding PayAmount}" Placeholder="Amount received" Keyboard="Numeric" FontSize="28" />
+                    <Entry Text="{Binding PayReference}" Placeholder="Reference number" IsVisible="{Binding NeedsReference}" />
+                    <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="6">
+                        <Button Text="+50" Style="{StaticResource Small}" Command="{Binding QuickTenderCommand}" CommandParameter="50" />
+                        <Button Grid.Column="1" Text="+100" Style="{StaticResource Small}" Command="{Binding QuickTenderCommand}" CommandParameter="100" />
+                        <Button Grid.Column="2" Text="+500" Style="{StaticResource Small}" Command="{Binding QuickTenderCommand}" CommandParameter="500" />
+                        <Button Grid.Column="3" Text="+1000" Style="{StaticResource Small}" Command="{Binding QuickTenderCommand}" CommandParameter="1000" />
+                        <Button Grid.Column="4" Text="Exact" Style="{StaticResource Small}" Command="{Binding ExactCommand}" />
+                    </Grid>
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Tenders}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TenderRow">
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                    <Label Text="{Binding Title}" VerticalOptions="Center" />
+                                    <Label Grid.Column="1" Text="{Binding AmountText}" FontAttributes="Bold" VerticalOptions="Center" />
+                                    <Button Grid.Column="2" Text="✕" Style="{StaticResource Small}"
+                                            Command="{Binding RemoveTenderCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                            CommandParameter="{Binding .}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label Text="{Binding RemainingText}" FontSize="28" FontAttributes="Bold" TextColor="{StaticResource Primary}" />
+                    <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+                    <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="8">
+                        <Button Text="Complete sale" FontSize="22" BackgroundColor="{StaticResource Success}" Command="{Binding CompleteCommand}"
+                                IsEnabled="{Binding IsNotBusy}" />
+                        <Button Grid.Column="1" Text="Split: add" Style="{StaticResource SecondaryButton}" Command="{Binding AddTenderCommand}" />
+                        <Button Grid.Column="2" Text="Back" Style="{StaticResource SecondaryButton}" Command="{Binding BackToTilesCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <!-- Done -->
+            <ScrollView IsVisible="{Binding ShowDone}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{Binding ResultTitle}" FontAttributes="Bold" />
+                    <Label Text="Change" Style="{StaticResource Caption}" />
+                    <Label Text="{Binding ChangeText}" FontSize="56" FontAttributes="Bold" TextColor="{StaticResource Success}" />
+                    <Label Text="{Binding PrintError}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasPrintError}" />
+                    <Grid ColumnDefinitions="2*,*" ColumnSpacing="8">
+                        <Button Text="New sale" FontSize="24" Command="{Binding NewSaleCommand}" />
+                        <Button Grid.Column="1" Text="Print again" Style="{StaticResource SecondaryButton}" Command="{Binding PrintAgainCommand}"
+                                IsVisible="{Binding HasPrintError}" />
+                    </Grid>
+                    <Border Padding="12" StrokeShape="RoundRectangle 6" BackgroundColor="#FFFDF5" HorizontalOptions="Start">
+                        <Label Text="{Binding ReceiptText}" FontFamily="Courier New" FontSize="13" TextColor="Black" />
+                    </Border>
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <!-- Held carts -->
+            <ScrollView IsVisible="{Binding ShowHeld}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Held carts" Style="{StaticResource Title}" FontSize="24" />
+                    <Label Text="No held carts on this device." Style="{StaticResource Caption}"
+                           IsVisible="{Binding NoHeldCarts}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding HeldCarts}" Spacing="6">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="sales:HeldCartRow">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Label}" FontAttributes="Bold" />
+                                        <Label Text="{Binding LineCount, StringFormat='{0} lines'}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Text="Resume" Style="{StaticResource Small}"
+                                            Command="{Binding ResumeCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                            CommandParameter="{Binding .}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Button Text="Back" Style="{StaticResource SecondaryButton}" Command="{Binding BackToTilesCommand}" />
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
+    </Grid>
+</ContentPage>

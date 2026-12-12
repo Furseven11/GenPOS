@@ -99,6 +99,41 @@
                 </VerticalStackLayout>
             </Border>
 
+            <!-- Wholesale price breaks -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsExisting}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Wholesale prices (quantity breaks)" FontAttributes="Bold" />
+                    <Label Text="From this quantity of the unit, the till uses this price (e.g. 10 SACK and up at 1,150). Leave rows empty to remove."
+                           Style="{StaticResource Caption}" />
+                    <Picker Title="Unit" ItemsSource="{Binding ProductUnits}" SelectedItem="{Binding BreakUnit, Mode=TwoWay}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding BreakRows}" Spacing="6">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PriceBreakRow">
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                    <Entry Text="{Binding Quantity}" Placeholder="From quantity" Keyboard="Numeric" />
+                                    <Entry Grid.Column="1" Text="{Binding Price}" Placeholder="Price each" Keyboard="Numeric" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Button Text="Save wholesale prices" Command="{Binding SaveBreaksCommand}" IsVisible="{Binding CanSetPrices}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Photo -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsExisting}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Photo (shown on the till tile)" FontAttributes="Bold" />
+                    <Image Source="{Binding PhotoPath}" HeightRequest="128" WidthRequest="128" HorizontalOptions="Start" Aspect="AspectFit"
+                           IsVisible="{Binding HasPhoto}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding CanManage}">
+                        <Button Text="Choose photo" Command="{Binding ChoosePhotoCommand}" />
+                        <Button Grid.Column="1" Text="Remove photo" Style="{StaticResource SecondaryButton}" Command="{Binding RemovePhotoCommand}"
+                                IsVisible="{Binding HasPhoto}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
             <!-- Barcodes -->
             <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsExisting}">
                 <VerticalStackLayout Spacing="8">

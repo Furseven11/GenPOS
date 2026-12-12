@@ -1,0 +1,943 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using UniversalPOS.App.Hardware;
+using UniversalPOS.App.Services;
+using UniversalPOS.App.Services.Ui;
+using UniversalPOS.Application.Abstractions.Hardware;
+using UniversalPOS.Application.Sales;
+using UniversalPOS.Domain.Sales;
+
+namespace UniversalPOS.App.ViewModels;
+
+public enum TillPanel
+{
+    Tiles = 0,
+    Payment = 1,
+    Done = 2,
+    Held = 3,
+}
+
+/// <summary>A product tile on the till.</summary>
+public sealed record TileRow(TillTile Tile, string? ImagePath)
+{
+    public string Initials => string.Concat(Tile.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+
+    public bool HasImage => ImagePath is not null;
+
+    public string PriceText => $"{Numbers.Money(Tile.Price)} / {Tile.UnitCode}";
+
+    public bool HasHint => Tile.BreakHint is not null;
+
+    public bool HasStock => Tile.OnHandText is not null;
+}
+
+public sealed partial class ChipRow(Guid? id, string title, bool isSelected) : ObservableObject
+{
+    public Guid? Id { get; } = id;
+
+    public string Title { get; } = title;
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; } = isSelected;
+}
+
+/// <summary>One cart line as shown.</summary>
+public sealed partial class CartLineRow(PricedLine line, bool isSelected) : ObservableObject
+{
+    public PricedLine Line { get; } = line;
+
+    public int Index => Line.Index;
+
+    public string Title => Line.Name;
+
+    public string Detail
+    {
+        get
+        {
+            var price = $"{Numbers.Quantity(Line.Quantity)} {Line.UnitCode} × {Numbers.Money(Line.UnitPrice)}";
+            var source = Line.PriceSource switch
+            {
+                LinePriceSource.Break => " · wholesale",
+                LinePriceSource.WholesaleAll => " · wholesale (all)",
+                LinePriceSource.Override => $" · price changed from {Numbers.Money(Line.ListPrice)}",
+                _ => string.Empty,
+            };
+            var amount = Line.Amount is { } a ? $" · {Numbers.Money(a)} worth" : string.Empty;
+            var discount = Line.Discount > 0 ? $" · less {Numbers.Money(Line.Discount)}" : string.Empty;
+            return price + source + amount + discount;
+        }
+    }
+
+    public string NetText => Numbers.Money(Line.Net);
+
+    public bool HasWarning => Line.StockWarning is not null;
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; } = isSelected;
+}
+
+public sealed record UnitChoiceRow(UnitChoice Unit, bool IsCurrent)
+{
+    public string Title => Unit.Code;
+}
+
+public sealed partial class PaymentMethodRow(PaymentMethodSetting method, bool isSelected) : ObservableObject
+{
+    public PaymentMethodSetting Method { get; } = method;
+
+    public string Title => Method.Name;
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; } = isSelected;
+}
+
+public sealed record TenderRow(int Number, PaymentMethodSetting Method, decimal Amount, string? Reference)
+{
+    public string Title => Reference is null ? Method.Name : $"{Method.Name} · ref {Reference}";
+
+    public string AmountText => Numbers.Money(Amount);
+}
+
+/// <summary>
+/// The till: tiles, scan/search, cart with kilo and ₱-amount entry, wholesale mode, discounts, hold/resume, payment
+/// with quick tender and split, and the receipt. The cart lives here until the sale is completed; every change is
+/// priced again by the Application layer, which also completes the sale in one transaction.
+/// </summary>
+public sealed partial class TillViewModel : PageViewModel
+{
+    private readonly KeyboardWedgeScanner _scanner;
+    private readonly INavigator _navigator;
+    private readonly IUiDispatcher _dispatcher;
+    private readonly IProductPhotoStore _photos;
+    private readonly IPrinterSettingsStore _printerSettings;
+    private readonly IReceiptPrinterService _printer;
+    private readonly ILogger<TillViewModel> _logger;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private List<CartLineInput> _lines = [];
+    private Guid? _categoryId;
+    private bool _loaded;
+
+    public TillViewModel(CommandRunner runner, KeyboardWedgeScanner scanner, INavigator navigator, IUiDispatcher dispatcher,
+        IProductPhotoStore photos, IPrinterSettingsStore printerSettings, IReceiptPrinterService printer, ILogger<TillViewModel> logger)
+        : base(runner)
+    {
+        _scanner = scanner;
+        _navigator = navigator;
+        _dispatcher = dispatcher;
+        _photos = photos;
+        _printerSettings = printerSettings;
+        _printer = printer;
+        _logger = logger;
+    }
+
+    public ObservableCollection<TileRow> Tiles { get; } = [];
+
+    public ObservableCollection<ChipRow> Categories { get; } = [];
+
+    public ObservableCollection<CartLineRow> Lines { get; } = [];
+
+    public ObservableCollection<UnitChoiceRow> EditUnits { get; } = [];
+
+    public ObservableCollection<PaymentMethodRow> Methods { get; } = [];
+
+    public ObservableCollection<TenderRow> Tenders { get; } = [];
+
+    public ObservableCollection<HeldCartRow> HeldCarts { get; } = [];
+
+    [ObservableProperty]
+    public partial bool NoHeldCarts { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowTiles), nameof(ShowPayment), nameof(ShowDone), nameof(ShowHeld), nameof(CanEditCart))]
+    public partial TillPanel Panel { get; set; }
+
+    public bool ShowTiles => Panel == TillPanel.Tiles;
+
+    public bool ShowPayment => Panel == TillPanel.Payment;
+
+    public bool ShowDone => Panel == TillPanel.Done;
+
+    public bool ShowHeld => Panel == TillPanel.Held;
+
+    public bool CanEditCart => Panel is TillPanel.Tiles or TillPanel.Held;
+
+    [ObservableProperty]
+    public partial string ScanInput { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string SearchText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLines))]
+    public partial PricedCart? Priced { get; set; }
+
+    public bool HasLines => Lines.Count > 0;
+
+    [ObservableProperty]
+    public partial string TotalText { get; set; } = Numbers.Money(0);
+
+    [ObservableProperty]
+    public partial string SummaryText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool WholesaleAll { get; set; }
+
+    [ObservableProperty]
+    public partial string CustomerName { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string SaleDiscountText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool SaleDiscountPercent { get; set; }
+
+    // Line editor.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    public partial CartLineRow? Selected { get; set; }
+
+    public bool HasSelection => Selected is not null;
+
+    [ObservableProperty]
+    public partial string EditQuantity { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string EditAmount { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string EditDiscount { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool EditDiscountPercent { get; set; }
+
+    [ObservableProperty]
+    public partial string EditPrice { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool CanEditAmount { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanEditPrice { get; set; }
+
+    // Payment.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsReference))]
+    public partial PaymentMethodRow? SelectedMethod { get; set; }
+
+    public bool NeedsReference => SelectedMethod?.Method.RequiresReference == true;
+
+    [ObservableProperty]
+    public partial string PayAmount { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string PayReference { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string DueText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string RemainingText { get; set; } = string.Empty;
+
+    // Result.
+    [ObservableProperty]
+    public partial string ResultTitle { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string ChangeText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string ReceiptText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPrintError))]
+    public partial string? PrintError { get; set; }
+
+    public bool HasPrintError => PrintError is not null;
+
+    private ReceiptDocument? _lastReceipt;
+
+    public async Task LoadAsync()
+    {
+        _scanner.BarcodeScanned -= OnBarcodeScanned;
+        _scanner.BarcodeScanned += OnBarcodeScanned;
+        if (_loaded)
+        {
+            return;
+        }
+
+        _loaded = true;
+        var (cats, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<TillService>().ListCategoriesAsync());
+        ErrorMessage = error;
+        Categories.Clear();
+        Categories.Add(new ChipRow(null, "All", true));
+        foreach (var c in cats ?? [])
+        {
+            Categories.Add(new ChipRow(c.Id, c.Name, false));
+        }
+
+        await LoadTilesAsync();
+    }
+
+    public void Unload() => _scanner.BarcodeScanned -= OnBarcodeScanned;
+
+    private void OnBarcodeScanned(object? sender, BarcodeScannedEventArgs e) => _dispatcher.Post(() => _ = ScanAsync(e.Code));
+
+    /// <summary>Scanner or typed text + Enter: an exact barcode or SKU adds the item, anything else searches the tiles.</summary>
+    [RelayCommand]
+    private void Submit()
+    {
+        var text = ScanInput;
+        ScanInput = string.Empty;
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            _scanner.Submit(text);
+        }
+    }
+
+    private async Task ScanAsync(string code)
+    {
+        if (!CanEditCart)
+        {
+            return;
+        }
+
+        var (hit, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<TillService>().ScanAsync(code));
+        if (error is not null)
+        {
+            ErrorMessage = error;
+            return;
+        }
+
+        if (hit is { } h)
+        {
+            await AddAsync(h.ProductId, h.UnitId);
+            return;
+        }
+
+        // Not a code: use it as a search.
+        SearchText = code;
+        await LoadTilesAsync();
+        if (Tiles.Count == 0)
+        {
+            ErrorMessage = $"Nothing found for \"{code}\".";
+        }
+    }
+
+    [RelayCommand]
+    private Task SearchAsync() => LoadTilesAsync();
+
+    [RelayCommand]
+    private async Task SelectCategoryAsync(ChipRow? chip)
+    {
+        if (chip is null)
+        {
+            return;
+        }
+
+        foreach (var c in Categories)
+        {
+            c.IsSelected = c == chip;
+        }
+
+        _categoryId = chip.Id;
+        await LoadTilesAsync();
+    }
+
+    private async Task LoadTilesAsync()
+    {
+        var text = SearchText;
+        var category = _categoryId;
+        var (tiles, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<TillService>().ListTilesAsync(text, category));
+        if (error is not null)
+        {
+            ErrorMessage = error;
+            return;
+        }
+
+        Tiles.Clear();
+        foreach (var t in tiles ?? [])
+        {
+            Tiles.Add(new TileRow(t, _photos.PathFor(t.ImageFile)));
+        }
+    }
+
+    [RelayCommand]
+    private Task AddTileAsync(TileRow? tile) => tile is null ? Task.CompletedTask : AddAsync(tile.Tile.ProductId, tile.Tile.UnitId);
+
+    /// <summary>Adds one of the unit, or one more to a plain line of the same product and unit.</summary>
+    private Task AddAsync(Guid productId, Guid unitId) => ChangeAsync(lines =>
+    {
+        var i = lines.FindIndex(l => l.ProductId == productId && l.UnitId == unitId && l.OverridePrice is null && l.Discount == 0);
+        if (i >= 0)
+        {
+            lines[i] = lines[i] with { Quantity = lines[i].Quantity + 1, Amount = null };
+            return i;
+        }
+
+        lines.Add(new CartLineInput(productId, unitId, 1));
+        return lines.Count - 1;
+    });
+
+    [RelayCommand]
+    private void SelectLine(CartLineRow? row)
+    {
+        Selected = row == Selected ? null : row;
+        foreach (var l in Lines)
+        {
+            l.IsSelected = l == Selected;
+        }
+
+        FillEditor();
+    }
+
+    private void FillEditor()
+    {
+        EditUnits.Clear();
+        if (Selected is not { } row)
+        {
+            return;
+        }
+
+        var input = _lines[row.Index];
+        EditQuantity = Numbers.Quantity(row.Line.Quantity);
+        EditAmount = input.Amount is { } a ? a.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) : string.Empty;
+        EditDiscount = input.Discount == 0 ? string.Empty : input.Discount.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
+        EditDiscountPercent = input.DiscountPercent;
+        EditPrice = input.OverridePrice is { } p ? p.ToString("0.00", System.Globalization.CultureInfo.CurrentCulture) : string.Empty;
+        CanEditAmount = row.Line.DecimalPlaces > 0;
+        CanEditPrice = row.Line.AllowPriceOverride;
+        foreach (var u in row.Line.Units)
+        {
+            EditUnits.Add(new UnitChoiceRow(u, u.UnitId == row.Line.UnitId));
+        }
+    }
+
+    /// <summary>Applies the editor: quantity (or ₱ amount for kilo items), discount and changed price.</summary>
+    [RelayCommand]
+    private async Task ApplyLineAsync()
+    {
+        if (Selected is not { } row)
+        {
+            return;
+        }
+
+        var index = row.Index;
+        var input = _lines[index];
+        decimal qty;
+        decimal? amount = null;
+        if (CanEditAmount && !string.IsNullOrWhiteSpace(EditAmount))
+        {
+            if (!Numbers.TryParse(EditAmount, out var peso) || peso <= 0)
+            {
+                ErrorMessage = "Enter the amount in pesos, e.g. 100.";
+                return;
+            }
+
+            var (q, error) = await Runner.RunAsync((sp, _) =>
+                sp.GetRequiredService<TillService>().QuantityForAmountAsync(input.ProductId, input.UnitId, peso));
+            if (error is not null)
+            {
+                ErrorMessage = error;
+                return;
+            }
+
+            qty = q;
+            amount = peso;
+        }
+        else if (!Numbers.TryParse(EditQuantity, out qty) || qty <= 0)
+        {
+            ErrorMessage = "Enter a quantity more than zero.";
+            return;
+        }
+
+        decimal discount = 0;
+        if (!string.IsNullOrWhiteSpace(EditDiscount) && !Numbers.TryParse(EditDiscount, out discount))
+        {
+            ErrorMessage = "Enter the discount as a number.";
+            return;
+        }
+
+        decimal? price = null;
+        if (CanEditPrice && !string.IsNullOrWhiteSpace(EditPrice))
+        {
+            if (!Numbers.TryParse(EditPrice, out var p))
+            {
+                ErrorMessage = "Enter the price as a number.";
+                return;
+            }
+
+            price = p;
+        }
+
+        var percent = EditDiscountPercent;
+        await ChangeAsync(lines =>
+        {
+            lines[index] = input with { Quantity = qty, Amount = amount, Discount = discount, DiscountPercent = percent, OverridePrice = price };
+            return index;
+        });
+    }
+
+    [RelayCommand]
+    private Task ChangeUnitAsync(UnitChoiceRow? choice)
+    {
+        if (Selected is not { } row || choice is null || choice.IsCurrent)
+        {
+            return Task.CompletedTask;
+        }
+
+        var index = row.Index;
+        return ChangeAsync(lines =>
+        {
+            lines[index] = lines[index] with { UnitId = choice.Unit.UnitId, Quantity = 1, Amount = null, OverridePrice = null };
+            return index;
+        });
+    }
+
+    [RelayCommand]
+    private Task RemoveLineAsync()
+    {
+        if (Selected is not { } row)
+        {
+            return Task.CompletedTask;
+        }
+
+        var index = row.Index;
+        return ChangeAsync(lines =>
+        {
+            lines.RemoveAt(index);
+            return null;
+        });
+    }
+
+    [RelayCommand]
+    private Task PlusAsync(CartLineRow? row) => row is null ? Task.CompletedTask : StepAsync(row.Index, 1);
+
+    [RelayCommand]
+    private Task MinusAsync(CartLineRow? row) => row is null ? Task.CompletedTask : StepAsync(row.Index, -1);
+
+    private Task StepAsync(int index, decimal by) => ChangeAsync(lines =>
+    {
+        var q = lines[index].Quantity + by;
+        if (q <= 0)
+        {
+            lines.RemoveAt(index);
+            return null;
+        }
+
+        lines[index] = lines[index] with { Quantity = q, Amount = null };
+        return index;
+    });
+
+    partial void OnWholesaleAllChanged(bool value) => _ = ChangeAsync(_ => Selected?.Index);
+
+    [RelayCommand]
+    private Task ApplySaleDiscountAsync() => ChangeAsync(_ => Selected?.Index);
+
+    [RelayCommand]
+    private async Task ClearAsync()
+    {
+        if (_lines.Count > 0 && !await _navigator.ConfirmAsync("Clear the cart", "Remove all items from this sale?"))
+        {
+            return;
+        }
+
+        ResetCart();
+    }
+
+    private void ResetCart()
+    {
+        _lines = [];
+        Lines.Clear();
+        Selected = null;
+        EditUnits.Clear();
+        Priced = null;
+        CustomerName = string.Empty;
+        SaleDiscountText = string.Empty;
+        SaleDiscountPercent = false;
+        WholesaleAll = false;
+        TotalText = Numbers.Money(0);
+        SummaryText = string.Empty;
+        OnPropertyChanged(nameof(HasLines));
+    }
+
+    private CartInput? BuildCart(List<CartLineInput> lines)
+    {
+        decimal saleDiscount = 0;
+        if (!string.IsNullOrWhiteSpace(SaleDiscountText) && !Numbers.TryParse(SaleDiscountText, out saleDiscount))
+        {
+            ErrorMessage = "Enter the sale discount as a number.";
+            return null;
+        }
+
+        return new CartInput(WholesaleAll ? PriceMode.WholesaleAll : PriceMode.Auto, lines, saleDiscount, SaleDiscountPercent,
+            string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim());
+    }
+
+    /// <summary>Changes a copy of the lines, prices it, and keeps the change only if pricing accepts it.</summary>
+    private async Task ChangeAsync(Func<List<CartLineInput>, int?> change)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            ErrorMessage = null;
+            var lines = _lines.ToList();
+            var select = change(lines);
+            var cart = BuildCart(lines);
+            if (cart is null)
+            {
+                return;
+            }
+
+            var (priced, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<TillService>().PriceAsync(cart));
+            if (priced is null)
+            {
+                ErrorMessage = error;
+                return;
+            }
+
+            _lines = lines;
+            Show(priced, select);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private void Show(PricedCart priced, int? select)
+    {
+        Priced = priced;
+        Lines.Clear();
+        foreach (var l in priced.Lines)
+        {
+            Lines.Add(new CartLineRow(l, l.Index == select));
+        }
+
+        Selected = select is { } s && s < Lines.Count ? Lines[s] : null;
+        FillEditor();
+        TotalText = Numbers.Money(priced.Total);
+        var parts = new List<string> { $"{Numbers.Quantity(priced.ItemCount)} items" };
+        if (priced.LineDiscounts + priced.SaleDiscount > 0)
+        {
+            parts.Add($"discounts {Numbers.Money(priced.LineDiscounts + priced.SaleDiscount)}");
+        }
+
+        if (priced.Vat > 0)
+        {
+            parts.Add($"VAT {Numbers.Money(priced.Vat)}");
+        }
+
+        if (priced.MaxDiscountPercent > priced.DiscountLimitPercent)
+        {
+            parts.Add($"discount over {Numbers.Quantity(priced.DiscountLimitPercent)}% needs a manager");
+        }
+
+        SummaryText = string.Join(" · ", parts);
+        OnPropertyChanged(nameof(HasLines));
+    }
+
+    // ---- Hold / resume ----
+    [RelayCommand]
+    private async Task HoldAsync()
+    {
+        var cart = BuildCart(_lines);
+        if (cart is null || _lines.Count == 0)
+        {
+            return;
+        }
+
+        if (await RunAsync((sp, _) => sp.GetRequiredService<CheckoutHandler>().HoldAsync(new HoldCartCommand(cart))) != Guid.Empty)
+        {
+            ResetCart();
+            InfoMessage = "Cart held. Find it under Held carts.";
+        }
+    }
+
+    [RelayCommand]
+    private async Task ShowHeldAsync()
+    {
+        var rows = await RunAsync((sp, _) => sp.GetRequiredService<CheckoutHandler>().ListHeldAsync());
+        if (rows is null)
+        {
+            return;
+        }
+
+        HeldCarts.Clear();
+        foreach (var r in rows)
+        {
+            HeldCarts.Add(r);
+        }
+
+        NoHeldCarts = HeldCarts.Count == 0;
+
+        Panel = TillPanel.Held;
+    }
+
+    [RelayCommand]
+    private async Task ResumeAsync(HeldCartRow? row)
+    {
+        if (row is null)
+        {
+            return;
+        }
+
+        if (_lines.Count > 0)
+        {
+            ErrorMessage = "Hold or clear the current cart first.";
+            return;
+        }
+
+        var cart = await RunAsync((sp, _) => sp.GetRequiredService<CheckoutHandler>().ResumeAsync(row.Id));
+        if (cart is null)
+        {
+            return;
+        }
+
+        CustomerName = cart.CustomerName ?? string.Empty;
+        SaleDiscountPercent = cart.SaleDiscountPercent;
+        SaleDiscountText = cart.SaleDiscount == 0 ? string.Empty : cart.SaleDiscount.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
+        WholesaleAll = cart.PriceMode == PriceMode.WholesaleAll;
+        Panel = TillPanel.Tiles;
+        await ChangeAsync(lines =>
+        {
+            lines.AddRange(cart.Lines);
+            return null;
+        });
+    }
+
+    [RelayCommand]
+    private void BackToTiles() => Panel = TillPanel.Tiles;
+
+    // ---- Payment ----
+    [RelayCommand]
+    private async Task PayAsync()
+    {
+        if (Priced is not { Lines.Count: > 0 } priced)
+        {
+            return;
+        }
+
+        if (Methods.Count == 0)
+        {
+            var methods = await RunAsync((sp, _) => sp.GetRequiredService<TillService>().ListPaymentMethodsAsync());
+            foreach (var m in methods ?? [])
+            {
+                Methods.Add(new PaymentMethodRow(m, m.IsCash));
+            }
+        }
+
+        SelectedMethod = Methods.FirstOrDefault(m => m.Method.IsCash) ?? Methods.FirstOrDefault();
+        foreach (var m in Methods)
+        {
+            m.IsSelected = m == SelectedMethod;
+        }
+
+        Tenders.Clear();
+        PayAmount = PayReference = string.Empty;
+        DueText = Numbers.Money(priced.Total);
+        Selected = null;
+        UpdateRemaining();
+        Panel = TillPanel.Payment;
+    }
+
+    [RelayCommand]
+    private void SelectMethod(PaymentMethodRow? row)
+    {
+        if (row is null)
+        {
+            return;
+        }
+
+        SelectedMethod = row;
+        foreach (var m in Methods)
+        {
+            m.IsSelected = m == row;
+        }
+
+        PayReference = string.Empty;
+        if (!row.Method.IsCash && string.IsNullOrWhiteSpace(PayAmount))
+        {
+            PayAmount = Remaining().ToString("0.00", System.Globalization.CultureInfo.CurrentCulture);
+        }
+
+        UpdateRemaining();
+    }
+
+    [RelayCommand]
+    private void QuickTender(string? amount)
+    {
+        if (!decimal.TryParse(amount, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var add))
+        {
+            return;
+        }
+
+        if (SelectedMethod?.Method.IsCash != true)
+        {
+            SelectMethod(Methods.FirstOrDefault(m => m.Method.IsCash));
+        }
+
+        Numbers.TryParse(PayAmount, out var current);
+        PayAmount = (current + add).ToString("0.00", System.Globalization.CultureInfo.CurrentCulture);
+        UpdateRemaining();
+    }
+
+    [RelayCommand]
+    private void Exact()
+    {
+        PayAmount = Math.Max(0, Remaining(includeEntry: false)).ToString("0.00", System.Globalization.CultureInfo.CurrentCulture);
+        UpdateRemaining();
+    }
+
+    partial void OnPayAmountChanged(string value) => UpdateRemaining();
+
+    /// <summary>Adds the entered amount as one payment (for split payments) and clears the entry.</summary>
+    [RelayCommand]
+    private void AddTender()
+    {
+        var tender = EntryTender();
+        if (tender is null)
+        {
+            return;
+        }
+
+        Tenders.Add(tender);
+        PayAmount = PayReference = string.Empty;
+        UpdateRemaining();
+    }
+
+    [RelayCommand]
+    private void RemoveTender(TenderRow? row)
+    {
+        if (row is not null)
+        {
+            Tenders.Remove(row);
+            UpdateRemaining();
+        }
+    }
+
+    private TenderRow? EntryTender()
+    {
+        if (string.IsNullOrWhiteSpace(PayAmount))
+        {
+            return null;
+        }
+
+        if (!Numbers.TryParse(PayAmount, out var amount) || amount <= 0 || SelectedMethod is not { } method)
+        {
+            ErrorMessage = "Enter the amount received.";
+            return null;
+        }
+
+        return new TenderRow(Tenders.Count + 1, method.Method, amount, string.IsNullOrWhiteSpace(PayReference) ? null : PayReference.Trim());
+    }
+
+    private decimal Remaining(bool includeEntry = true)
+    {
+        var due = Priced?.Total ?? 0m;
+        var paid = Tenders.Sum(t => t.Amount);
+        if (includeEntry && Numbers.TryParse(PayAmount, out var entry))
+        {
+            paid += entry;
+        }
+
+        return due - paid;
+    }
+
+    private void UpdateRemaining()
+    {
+        var r = Remaining();
+        RemainingText = r > 0 ? $"Still due {Numbers.Money(r)}" : $"Change {Numbers.Money(-r)}";
+    }
+
+    [RelayCommand]
+    private async Task CompleteAsync()
+    {
+        var cart = BuildCart(_lines);
+        if (cart is null)
+        {
+            return;
+        }
+
+        var tenders = Tenders.ToList();
+        if (EntryTender() is { } entry)
+        {
+            tenders.Add(entry);
+        }
+        else if (HasError)
+        {
+            return;
+        }
+
+        if (tenders.Count == 0 && Priced?.Total > 0)
+        {
+            ErrorMessage = "Enter the amount received.";
+            return;
+        }
+
+        var width = _printerSettings.Get().PaperWidth;
+        var outcome = await RunAsync(async (sp, approvalId) =>
+        {
+            var checkout = sp.GetRequiredService<CheckoutHandler>();
+            var result = await checkout.CompleteAsync(new CompleteSaleCommand(cart,
+                tenders.Select(t => new TenderInput(t.Method.Code, t.Amount, t.Reference)).ToList(), approvalId));
+            var receipt = await checkout.GetReceiptAsync(result.SaleId, width);
+            return (result, receipt);
+        });
+        if (outcome.result is null)
+        {
+            return;
+        }
+
+        ResultTitle = $"Sale {outcome.result.Number} done · total {Numbers.Money(outcome.result.Total)}";
+        ChangeText = Numbers.Money(outcome.result.Change);
+        _lastReceipt = outcome.receipt;
+        ReceiptText = string.Join('\n', ReceiptBuilder.ToText(outcome.receipt));
+        Panel = TillPanel.Done;
+        ResetCart();
+        await PrintAsync(outcome.result.PaidWithCash);
+    }
+
+    /// <summary>Prints the receipt; a failure never undoes the sale, it shows "Print again".</summary>
+    private async Task PrintAsync(bool openDrawer)
+    {
+        if (_lastReceipt is null)
+        {
+            return;
+        }
+
+        PrintError = null;
+        try
+        {
+            if (openDrawer)
+            {
+                await _printer.OpenCashDrawerAsync();
+            }
+
+            await _printer.PrintReceiptAsync(_lastReceipt);
+        }
+        catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException or InvalidOperationException)
+        {
+            _logger.LogWarning(ex, "Receipt printing failed");
+            PrintError = "The printer did not respond. Check it and tap Print again.";
+        }
+    }
+
+    [RelayCommand]
+    private Task PrintAgainAsync() => PrintAsync(openDrawer: false);
+
+    [RelayCommand]
+    private async Task NewSaleAsync()
+    {
+        Panel = TillPanel.Tiles;
+        ReceiptText = string.Empty;
+        PrintError = null;
+        _lastReceipt = null;
+        await LoadTilesAsync();
+    }
+
+    [RelayCommand]
+    private Task OpenSalesAsync() => _navigator.GoToAsync(Routes.Sales);
+}

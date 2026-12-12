@@ -68,7 +68,9 @@ public static class MauiProgram
         // Hardware: generic implementations until the ZCS SDK arrives (docs/HARDWARE-Z108.md).
         services.AddSingleton<KeyboardWedgeScanner>();
         services.AddSingleton<IBarcodeScannerService>(sp => sp.GetRequiredService<KeyboardWedgeScanner>());
-        services.AddSingleton<IReceiptPrinterService, LoggingNoOpPrinter>();
+        services.AddSingleton<IPrinterSettingsStore, PreferencesPrinterSettingsStore>();
+        services.AddSingleton<IReceiptPrinterService, ConfigurablePrinter>();
+        services.AddSingleton<IProductPhotoStore, ProductPhotoStore>();
 
         // UI services
         services.AddSingleton<INavigator, ShellNavigator>();
@@ -112,6 +114,10 @@ public static class MauiProgram
         AddScreen<StockDocumentPage, StockDocumentViewModel>(services);
         AddScreen<StockCountPage, StockCountViewModel>(services);
         AddScreen<OpenSackPage, OpenSackViewModel>(services);
+        AddScreen<TillPage, TillViewModel>(services);
+        AddScreen<SalesPage, SalesViewModel>(services);
+        AddScreen<SaleDetailsPage, SaleDetailsViewModel>(services);
+        AddScreen<PrinterSettingsPage, PrinterSettingsViewModel>(services);
 
         return builder.Build();
     }

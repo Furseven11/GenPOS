@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using UniversalPOS.App.Services;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Catalog;
+using UniversalPOS.Application.Sales;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Domain.Catalog;
 using Permissions = UniversalPOS.Domain.Identity.Permissions;
@@ -20,12 +22,25 @@ public sealed record ProductUnitRow(Guid UnitId, string Title, string PriceLine,
 
 public sealed record ProductBarcodeRow(string Code, string UnitCode);
 
+/// <summary>One editable quantity price break ("from 10 SACK: ₱1,150").</summary>
+public sealed partial class PriceBreakRow : ObservableObject
+{
+    [ObservableProperty]
+    public partial string Quantity { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Price { get; set; } = string.Empty;
+}
+
 /// <summary>
 /// Add a product (details, first barcode and price) or edit one: details, pack sizes, barcodes and prices.
 /// Every change is checked again by the Application layer (catalog.manage / prices.manage, with manager approval).
 /// </summary>
-public sealed partial class ProductEditViewModel(CommandRunner runner, INavigator navigator, ICurrentSession session) : PageViewModel(runner)
+public sealed partial class ProductEditViewModel(CommandRunner runner, INavigator navigator, ICurrentSession session, IProductPhotoStore photos)
+    : PageViewModel(runner)
 {
+    private IReadOnlyList<UnitPriceBreaks> _breaks = [];
+
     private static readonly Option[] TypeOptions =
     [
         new(new Guid("00000000-0000-0000-0000-000000000001"), "Stock item (counted)"),
@@ -49,6 +64,18 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     public ObservableCollection<ProductUnitRow> UnitRows { get; } = [];
 
     public ObservableCollection<ProductBarcodeRow> BarcodeRows { get; } = [];
+
+    /// <summary>Up to five quantity price breaks of <see cref="BreakUnit"/>.</summary>
+    public ObservableCollection<PriceBreakRow> BreakRows { get; } = [new(), new(), new(), new(), new()];
+
+    [ObservableProperty]
+    public partial Option? BreakUnit { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPhoto))]
+    public partial string? PhotoPath { get; set; }
+
+    public bool HasPhoto => PhotoPath is not null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNew), nameof(IsExisting), nameof(Heading))]
@@ -171,6 +198,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         }
 
         Show(d);
+        await LoadBreaksAsync();
     }
 
     private void Show(ProductDetails d)
@@ -185,6 +213,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         SelectedBrand = Brands.FirstOrDefault(b => b.Id == (d.BrandId ?? Guid.Empty)) ?? Brands[0];
         AllowPriceOverride = d.AllowPriceOverride;
         IsActive = d.IsActive;
+        PhotoPath = photos.PathFor(d.ImageFile);
 
         var baseCode = d.Units.FirstOrDefault(u => u.IsBase)?.UnitCode ?? string.Empty;
         Replace(UnitRows, d.Units.Select(u => new ProductUnitRow(
@@ -201,6 +230,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         Replace(ProductUnits, d.Units.Select(u => new Option(u.UnitId, u.UnitCode)));
         BarcodeUnit = ProductUnits.FirstOrDefault(u => u.Id == BarcodeUnit?.Id) ?? ProductUnits.FirstOrDefault();
         PriceUnit = ProductUnits.FirstOrDefault(u => u.Id == PriceUnit?.Id) ?? ProductUnits.FirstOrDefault();
+        BreakUnit = ProductUnits.FirstOrDefault(u => u.Id == BreakUnit?.Id) ?? ProductUnits.LastOrDefault();
         PackUnit = null;
         PackQuantity = NewBarcode = NewPrice = string.Empty;
     }
@@ -226,6 +256,101 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         if (d is not null)
         {
             Show(d);
+            await LoadBreaksAsync();
+        }
+    }
+
+    private async Task LoadBreaksAsync()
+    {
+        if (ProductId is not { } id)
+        {
+            return;
+        }
+
+        var (breaks, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<ProductSalesSetupHandler>().GetPriceBreaksAsync(id));
+        _breaks = breaks ?? [];
+        FillBreaks();
+    }
+
+    partial void OnBreakUnitChanged(Option? value) => FillBreaks();
+
+    private void FillBreaks()
+    {
+        var current = _breaks.FirstOrDefault(b => b.UnitId == BreakUnit?.Id)?.Breaks ?? [];
+        for (var i = 0; i < BreakRows.Count; i++)
+        {
+            BreakRows[i].Quantity = i < current.Count ? Numbers.Quantity(current[i].MinQuantity) : string.Empty;
+            BreakRows[i].Price = i < current.Count ? current[i].Price.ToString("0.00", System.Globalization.CultureInfo.CurrentCulture) : string.Empty;
+        }
+    }
+
+    /// <summary>Saves the wholesale price breaks of the chosen unit (empty rows are removed breaks).</summary>
+    [RelayCommand]
+    private async Task SaveBreaksAsync()
+    {
+        if (ProductId is not { } id || BreakUnit is not { } unit)
+        {
+            return;
+        }
+
+        var list = new List<PriceBreakInput>();
+        foreach (var row in BreakRows)
+        {
+            if (string.IsNullOrWhiteSpace(row.Quantity) && string.IsNullOrWhiteSpace(row.Price))
+            {
+                continue;
+            }
+
+            if (!Numbers.TryParse(row.Quantity, out var qty) || !Numbers.TryParse(row.Price, out var price))
+            {
+                ErrorMessage = "Each price break needs a quantity and a price.";
+                return;
+            }
+
+            list.Add(new PriceBreakInput(qty, price));
+        }
+
+        if (await RunAsync((sp, approvalId) => sp.GetRequiredService<ProductSalesSetupHandler>().SetPriceBreaksAsync(
+                new SetPriceBreaksCommand(id, unit.Id, list, approvalId))))
+        {
+            await LoadBreaksAsync();
+            InfoMessage = list.Count == 0 ? $"Wholesale prices for {unit.Title} removed." : $"Wholesale prices for {unit.Title} saved.";
+        }
+    }
+
+    [RelayCommand]
+    private async Task ChoosePhotoAsync()
+    {
+        if (ProductId is not { } id)
+        {
+            return;
+        }
+
+        var name = await RunAsync((sp, _) => photos.PickAndSaveAsync());
+        if (name is null)
+        {
+            return;
+        }
+
+        if (await RunAsync((sp, approvalId) => sp.GetRequiredService<ProductSalesSetupHandler>().SetImageAsync(
+                new SetProductImageCommand(id, name, approvalId))))
+        {
+            PhotoPath = photos.PathFor(name);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemovePhotoAsync()
+    {
+        if (ProductId is not { } id)
+        {
+            return;
+        }
+
+        if (await RunAsync((sp, approvalId) => sp.GetRequiredService<ProductSalesSetupHandler>().SetImageAsync(
+                new SetProductImageCommand(id, null, approvalId))))
+        {
+            PhotoPath = null;
         }
     }
 

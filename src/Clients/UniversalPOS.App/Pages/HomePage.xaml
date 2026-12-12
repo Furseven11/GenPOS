@@ -24,6 +24,11 @@
                    IsVisible="{Binding CloudWarning, Converter={StaticResource IsNotNullConverter}}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
 
+            <Button Text="Sell" FontSize="30" MinimumHeightRequest="96" BackgroundColor="{StaticResource Success}"
+                    Command="{Binding GoCommand}" CommandParameter="till" IsVisible="{Binding CanSell}" />
+            <Button Text="Today's sales" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="sales"
+                    IsVisible="{Binding CanSell}" />
+
             <Border Padding="16" StrokeShape="RoundRectangle 8">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Products" FontAttributes="Bold" />
@@ -50,6 +55,7 @@
                     <Button Text="Roles and permissions" Command="{Binding GoCommand}" CommandParameter="roles" IsVisible="{Binding CanManageRoles}" />
                     <Button Text="Business and stores" Command="{Binding GoCommand}" CommandParameter="business" IsVisible="{Binding CanManageBusiness}" />
                     <Button Text="Security settings" Command="{Binding GoCommand}" CommandParameter="securitysettings" IsVisible="{Binding CanEditSettings}" />
+                    <Button Text="Receipt printer" Command="{Binding GoCommand}" CommandParameter="printersettings" IsVisible="{Binding CanEditSettings}" />
                     <Button Text="Audit log" Command="{Binding GoCommand}" CommandParameter="auditlog" IsVisible="{Binding CanViewAudit}" />
                     <Button Text="Cloud account" Command="{Binding GoCommand}" CommandParameter="cloudaccount" IsVisible="{Binding CanLinkAccount}" />
                     <Button Text="Change my PIN or password" Style="{StaticResource SecondaryButton}"

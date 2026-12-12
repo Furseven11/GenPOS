@@ -15,6 +15,9 @@ public interface INavigator
     Task<bool> ConfirmAsync(string title, string message, string accept = "Yes", string cancel = "No");
 
     Task AlertAsync(string title, string message);
+
+    /// <summary>Asks for a line of text; null when cancelled.</summary>
+    Task<string?> PromptAsync(string title, string message, string accept = "OK", int maxLength = 200);
 }
 
 /// <summary>Runs work on the UI thread.</summary>
@@ -83,6 +86,10 @@ public static class Routes
     public const string StockDocument = "stockdocument";
     public const string StockCount = "stockcount";
     public const string OpenSack = "opensack";
+    public const string Till = "till";
+    public const string Sales = "sales";
+    public const string SaleDetails = "sale";
+    public const string PrinterSettings = "printersettings";
 
     /// <summary>Query parameter that carries a scanned barcode to the product screen ("Add product" from price check).</summary>
     public const string BarcodeParameter = "barcode";

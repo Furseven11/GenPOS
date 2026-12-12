@@ -55,7 +55,8 @@ public sealed record ProductDetails(
     bool AllowPriceOverride,
     bool IsActive,
     IReadOnlyList<ProductUnitDetails> Units,
-    IReadOnlyList<ProductBarcodeDetails> Barcodes);
+    IReadOnlyList<ProductBarcodeDetails> Barcodes,
+    string? ImageFile = null);
 
 /// <summary>Reads for the product screens and the till: scan lookup, search, details. Any signed-in user.</summary>
 public sealed class ProductLookup(
@@ -167,7 +168,8 @@ public sealed class ProductLookup(
             .ToList();
 
         return new ProductDetails(product.Id, product.Sku, product.Name, product.ReceiptName, product.Type, product.BaseUnitId,
-            product.TaxCategoryId, product.CategoryId, product.BrandId, product.AllowPriceOverride, product.IsActive, unitDetails, barcodes);
+            product.TaxCategoryId, product.CategoryId, product.BrandId, product.AllowPriceOverride, product.IsActive, unitDetails, barcodes,
+            product.ImageFile);
     }
 
     internal async Task<(PriceList? Default, PriceList? Store)> ListsAsync(Actor actor, CancellationToken ct)

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.PrinterSettingsPage"
+             x:DataType="vm:PrinterSettingsViewModel"
+             Title="Printer">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" MaximumWidthRequest="600">
+            <Label Text="Receipt printer" Style="{StaticResource Title}" />
+            <Label Text="Settings for this device only. The Z108's built-in printer will be added when the ZCS SDK arrives."
+                   Style="{StaticResource Caption}" />
+            <Picker Title="Printer" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind, Mode=TwoWay}" />
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsNetwork}">
+                <Entry Text="{Binding Host}" Placeholder="Printer IP address, e.g. 192.168.1.50" />
+                <Entry Text="{Binding Port}" Placeholder="Port (usually 9100)" Keyboard="Numeric" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="Open the cash drawer on cash sales" VerticalOptions="Center" />
+                    <Switch Grid.Column="1" IsToggled="{Binding OpenDrawer}" />
+                </Grid>
+            </VerticalStackLayout>
+            <Picker Title="Paper width" ItemsSource="{Binding Widths}" SelectedItem="{Binding SelectedWidth, Mode=TwoWay}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="Save" Command="{Binding SaveCommand}" />
+                <Button Grid.Column="1" Text="Print a test page" Style="{StaticResource SecondaryButton}" Command="{Binding TestCommand}" />
+            </Grid>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
