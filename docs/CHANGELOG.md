@@ -3,6 +3,19 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.3.0 — Sprint 03 product catalog (unreleased) — minor
+
+- Products with SKU, receipt name, type, base unit, tax category, category (3 levels) and brand; pack sizes
+  (e.g. 1 BOX = 24 PC); several barcodes per product, unique in the business, GS1 check digits validated,
+  in-store EAN-13 generator (prefix 20).
+- Prices: VAT-inclusive, append-only and effective-dated, one all-stores list plus per-store overrides,
+  scheduled price changes. Tax categories and the 12 % VAT rate are seeded configuration, not code.
+- Screens: Products, Product edit, Categories/brands/units, CSV import (checked first, all-or-nothing) and
+  export, Price check (replaces the scanner test on Home).
+- New permissions `catalog.manage` and `prices.manage` (Admin and Manager); upgraded installs get them once.
+- SQLite migration `S3_Catalog` (additive); catalog seeded on first run and on upgrade.
+- `com.universalpos.app` 0.3.0 (3). Still no invoice printing.
+
 ## 0.2.0 — Sprint 02 identity, access control and device enrolment (unreleased) — minor
 
 - Users, roles and permissions (Owner, Admin, Manager, Cashier, plus custom roles); stores per user.

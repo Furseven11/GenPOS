@@ -33,11 +33,15 @@ device_name, platform, app_version, last_seen_at) · cloud only, schema `identit
 `device_refresh_tokens` (token_hash, family_id, used_at), `device_nonces` ·
 `audit_logs` (user, branch, action, entity_type, entity_id, old_values, new_values).
 
-**Catalog & pricing** — `categories` (parent_id) · `brands` · `units_of_measure` (decimal_precision) ·
-`products` (sku, name, product_type, category_id, brand_id, is_active) · `product_variants`
-(variant_sku, attributes_json) · `product_barcodes` (barcode, variant_id, unit_id; unique per tenant) ·
-`product_unit_conversions` · `price_lists` (branch_id nullable) · `product_prices` (selling_price,
-effective_from) · `tax_categories` · `tax_rates` (rate, effective_from/to).
+**Catalog & pricing** — `categories` **S3** (parent_id, depth ≤ 3) · `brands` **S3** · `units` **S3** (code,
+decimal_places 0–3) · `products` **S3** (sku unique per tenant, name, receipt_name ≤ 32, type, base_unit_id,
+tax_category_id, category_id, brand_id, allow_price_override, is_active, search_key) · `product_units` **S3**
+(pack sizes: unit_id, quantity_in_base) · `product_barcodes` **S3** (code, unit_id; unique — the device database
+holds one business, PostgreSQL will use tenant+code) · `price_lists` **S3** (branch_id null = all stores) ·
+`product_prices` **S3** (append-only: list, product, unit, amount — null on a store list = back to the default —
+effective_from, created_at, created_by) · `tax_categories` **S3** (VAT, VAT-EXEMPT, ZERO-RATED) · `tax_rates` **S3**
+(rate as scaled integer, effective_from) · tax settings live in `business_settings` (key `tax`) **S3**.
+Later: `product_variants` (variant_sku, attributes_json) if the owner needs variants (Sprint 03 question 1).
 
 **Sales** — `sales` (branch_id, terminal_id, invoice_number, cashier_id, customer_id, status
 Draft→Completed→Voided/PartiallyReturned/Returned, subtotal, discount_total, tax_total, grand_total,

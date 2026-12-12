@@ -17,9 +17,38 @@ the server (catalog sync is Phase 6–7, central catalog management Phase 8).
 
 ## Status
 
-Draft for the owner's approval (Dec 12, 2026). Starts after Sprint 02's acceptance on the Windows PC
-(done Dec 12); the Sprint 02 Z108 check stays open for the next branch visit. Standing rule: no paid tools
-or subscriptions.
+Approved by the owner with the default answers (Dec 12, 2026): no variants, VAT-inclusive prices, no scale
+barcodes, 32-character receipt names, about 20,000 products, VAT-registered. Built Dec 12 on PR 3's branch
+(tasks 1–8 and 11). Waiting for the owner's run on the Windows PC (task 9) and the Z108 visit (task 10).
+Standing rule: no paid tools or subscriptions.
+
+### As built (differences from the plan)
+
+- **CSV import is all-or-nothing**: a file with any wrong row imports nothing and lists every problem by line.
+  This is stricter than "import the valid rows after confirming" and avoids half-imported catalogs; say if you
+  prefer the other way.
+- **Store prices** are set on the product screen with "Only for this store", for the store the device belongs
+  to. Setting another store's prices from one place comes with the central portal (Phase 8).
+- The product list filters by text and "show inactive"; the category filter exists in the lookup but has no
+  picker on the screen yet.
+- The device database holds one business, so barcodes are unique across the whole local table; the cloud
+  schema will use (tenant, barcode) in Phase 6.
+- Generated in-store barcodes are random EAN-13 codes with prefix 20 (checked against this device's catalog),
+  so two offline devices are very unlikely to clash; the server will reject a real clash when sync arrives.
+
+### How to test on the PC (task 9)
+
+1. `git pull`, then rebuild and run the Windows app (see `docs/DEVELOPMENT.md`). Startup upgrades the database
+   (a `.bak` copy is made first) and seeds units, tax categories and the price list.
+2. Home → **Products and prices** → **Add product**: SKU, name, base unit, tax, optional barcode (or **Make one**)
+   and price. Save, then add a BOX pack size, a BOX barcode and a BOX price on the same screen.
+3. Add one product with base unit **KG** (sold by weight).
+4. Set a price with **Start on a later date** and check it shows under the unit as scheduled.
+5. Home → **Price check**: type or scan a barcode and press Enter; an unknown code offers **Add a product with
+   this barcode**.
+6. Home → **Import or export products (CSV)**: export, edit the file in Excel (add rows), choose it, read the
+   preview, import. Try a file with a wrong unit to see the problem list (nothing is imported).
+7. Sign in as a cashier: price check works; changing a price asks for a manager's PIN.
 
 ## Design summary
 
@@ -52,22 +81,22 @@ necessary it will be explained first.
 
 ## Tasks
 
-- [ ] 1. **Domain — catalog.** `Product`, `ProductUnit`, `Barcode` (check-digit rules), `Category` (depth
+- [x] 1. **Domain — catalog.** `Product`, `ProductUnit`, `Barcode` (check-digit rules), `Category` (depth
         ≤ 3, no cycles), `Brand`, `UnitOfMeasure`, `TaxCategory`/`TaxRate` (effective-dated), `PriceList`,
         `ProductPrice` (append-only). Unit tests for every rule.
-- [ ] 2. **Application — management use cases.** Create/update/deactivate products, categories, brands,
+- [x] 2. **Application — management use cases.** Create/update/deactivate products, categories, brands,
         units; add/remove barcodes and pack sizes; set price (now or future date) per list and unit; store
         price lists. Each checks its permission, writes outbox + audit in one unit of work.
-- [ ] 3. **Application — lookup and price check.** `IProductLookup` (barcode, text search, current price
+- [x] 3. **Application — lookup and price check.** `IProductLookup` (barcode, text search, current price
         resolution with store override and effective dates). The keyboard-wedge scanner feeds it.
-- [ ] 4. **Application — CSV import/export.** Parser with quoted fields, preview result with per-row errors,
+- [x] 4. **Application — CSV import/export.** Parser with quoted fields, preview result with per-row errors,
         apply in one transaction, export. Tests with good, bad and mixed files.
-- [ ] 5. **Configuration.** Seed units, tax categories and the VAT rate on first run and for upgraded
+- [x] 5. **Configuration.** Seed units, tax categories and the VAT rate on first run and for upgraded
         installs (in the same transaction as the migration's data step). Business setting: VAT-registered
         yes/no (default yes, per `CLAUDE.md` §6).
-- [ ] 6. **Infrastructure.Sqlite.** Configurations, repositories, indexes, migration `S3_Catalog`; upgrade test
+- [x] 6. **Infrastructure.Sqlite.** Configurations, repositories, indexes, migration `S3_Catalog`; upgrade test
         from the S2 schema; lookup performance test with 20,000 products.
-- [ ] 7. **App — screens** (800 × 1280 portrait and the Windows window):
+- [x] 7. **App — screens** (800 × 1280 portrait and the Windows window):
         - **Products**: search box that also accepts a scan, list with name, SKU and price, filter by
           category, show inactive.
         - **Product edit**: details, category/brand pickers, tax category, pack sizes, barcodes (add by
@@ -77,14 +106,14 @@ necessary it will be explained first.
         - **Import / export CSV** with the preview screen.
         - **Price check** (replaces the scanner test on Home): scan → name, unit, price; unknown barcode
           → "Not found" with "Add product" for users with `catalog.manage`.
-- [ ] 8. **Tests and build.** Unit tests for rules, integration tests on SQLite (migration, lookup,
+- [x] 8. **Tests and build.** Unit tests for rules, integration tests on SQLite (migration, lookup,
         import), app view models compile-checked; CI green.
 - [ ] 9. **Run on the owner's PC.** Add 10 products by hand (one by weight, one with a BOX pack size),
         scan or type barcodes, change a price with a future date, import a 200-row CSV, export it, check
         price check speed.
 - [ ] 10. **Z108 (next branch visit).** Same checks with the built-in scanner, plus the Sprint 01/02
         deferred device checks.
-- [ ] 11. Docs: `DATABASE.md` S3 marks, CSV format in `docs/CATALOG-CSV.md`, `CHANGELOG.md` 0.3.0 (minor),
+- [x] 11. Docs: `DATABASE.md` S3 marks, CSV format in `docs/CATALOG-CSV.md`, `CHANGELOG.md` 0.3.0 (minor),
         files changed.
 
 ## Acceptance criteria (all must pass before Sprint 04)
