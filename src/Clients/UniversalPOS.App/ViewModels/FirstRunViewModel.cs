@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Organization;
-using UniversalPOS.Domain.Devices;
+using DomainPlatform = UniversalPOS.Domain.Devices.DevicePlatform;
 
 namespace UniversalPOS.App.ViewModels;
 
@@ -53,8 +53,8 @@ public sealed partial class FirstRunViewModel(IServiceScopeFactory scopes) : Obs
                 BranchAddress: null,
                 DeviceName: DeviceInfo.Current.Name is { Length: > 0 } n ? n : DeviceInfo.Current.Model,
                 Platform: DeviceInfo.Current.Platform == Microsoft.Maui.Devices.DevicePlatform.WinUI
-                    ? DevicePlatform.Windows
-                    : DevicePlatform.Android,
+                    ? DomainPlatform.Windows
+                    : DomainPlatform.Android,
                 AppVersion: AppInfo.Current.VersionString));
 
             await Shell.Current.GoToAsync(AppShell.HomeRoute);
