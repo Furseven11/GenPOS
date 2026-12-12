@@ -12,6 +12,8 @@
                     <Label Text="{Binding BusinessName}" Style="{StaticResource Title}" />
                     <Label Text="{Binding BranchName, StringFormat='Store: {0}'}" />
                     <Label Text="{Binding UserName, StringFormat='Signed in: {0}'}" Style="{StaticResource Caption}" />
+                    <Label Text="{Binding Clock}" Style="{StaticResource Caption}" />
+                    <Label Text="{Binding VersionText}" Style="{StaticResource Caption}" />
                 </VerticalStackLayout>
                 <Button Grid.Column="1" Text="Lock" Command="{Binding LockCommand}" VerticalOptions="Start" />
                 <Button Grid.Column="2" Text="Sign out" Style="{StaticResource SecondaryButton}"

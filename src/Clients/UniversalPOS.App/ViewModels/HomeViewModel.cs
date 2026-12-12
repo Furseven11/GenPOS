@@ -17,13 +17,24 @@ public sealed partial class HomeViewModel : PageViewModel
     private readonly ICurrentSession _session;
     private readonly INavigator _navigator;
 
-    public HomeViewModel(CommandRunner runner, ICloudHealthProbe health, ICurrentSession session, INavigator navigator)
+    public HomeViewModel(CommandRunner runner, ICloudHealthProbe health, ICurrentSession session, INavigator navigator,
+        IAppEnvironment environment)
         : base(runner)
     {
         _health = health;
         _session = session;
         _navigator = navigator;
+        VersionText = $"Version {environment.AppVersion}";
+        Tick();
     }
+
+    public string VersionText { get; }
+
+    /// <summary>Local date and time on the header, e.g. "Sat, Dec 12, 2026 · 7:12 PM"; the page ticks it.</summary>
+    [ObservableProperty]
+    public partial string Clock { get; set; } = string.Empty;
+
+    public void Tick() => Clock = DateTime.Now.ToString("ddd, MMM d, yyyy · h:mm tt", System.Globalization.CultureInfo.CurrentCulture);
 
     [ObservableProperty]
     public partial string BusinessName { get; set; } = string.Empty;
