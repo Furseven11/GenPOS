@@ -1,0 +1,97 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Inventory;
+using UniversalPOS.Domain.Organization;
+
+namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Configurations;
+
+/// <summary>Append-only ledger: rows are only ever inserted.</summary>
+internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<StockMovement>
+{
+    public void Configure(EntityTypeBuilder<StockMovement> b)
+    {
+        b.ToTable("stock_movements");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Reason).HasConversion<string>().HasMaxLength(20);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.BranchId, x.ProductId, x.OccurredAt });
+        b.HasIndex(x => x.DocumentId);
+    }
+}
+
+/// <summary>Projection of the ledger, updated in the same transaction as each movement.</summary>
+internal sealed class StockBalanceConfiguration : IEntityTypeConfiguration<StockBalance>
+{
+    public void Configure(EntityTypeBuilder<StockBalance> b)
+    {
+        b.ToTable("stock_balances");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.RowVersion).IsConcurrencyToken();
+        b.Ignore(x => x.Status);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.BranchId, x.ProductId }).IsUnique();
+    }
+}
+
+internal sealed class StockDocumentConfiguration : IEntityTypeConfiguration<StockDocument>
+{
+    public void Configure(EntityTypeBuilder<StockDocument> b)
+    {
+        b.ToTable("stock_documents");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Reason).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Number).HasMaxLength(40);
+        b.Property(x => x.Supplier).HasMaxLength(100);
+        b.Property(x => x.Reference).HasMaxLength(50);
+        b.Property(x => x.Notes).HasMaxLength(300);
+        b.Property(x => x.RowVersion).IsConcurrencyToken();
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.BranchId, x.Status, x.UpdatedAt });
+        b.HasIndex(x => x.Number).IsUnique();
+
+        // Lines get a local surrogate key so a draft's lines can be replaced (deleted and re-inserted) in one save.
+        b.OwnsMany(x => x.Lines, o =>
+        {
+            o.ToTable("stock_document_lines");
+            o.WithOwner().HasForeignKey("DocumentId");
+            o.Property<long>("Id").ValueGeneratedOnAdd();
+            o.HasKey("Id");
+            o.Property(x => x.Direction).HasConversion<string>().HasMaxLength(10);
+            o.Ignore(x => x.UnitCostPerBase);
+            o.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            o.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
+            o.HasIndex("DocumentId", nameof(StockDocumentLine.LineNumber));
+        });
+        b.Navigation(x => x.Lines).HasField("_lines").UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
+    }
+}
+
+internal sealed class CostLotConfiguration : IEntityTypeConfiguration<CostLot>
+{
+    public void Configure(EntityTypeBuilder<CostLot> b)
+    {
+        b.ToTable("cost_lots");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Supplier).HasMaxLength(100);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<StockDocument>().WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<StockMovement>().WithMany().HasForeignKey(x => x.MovementId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.BranchId, x.ProductId, x.ReceivedAt });
+    }
+}

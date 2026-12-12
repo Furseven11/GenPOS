@@ -179,8 +179,7 @@ public sealed class InventoryHandler(
         var actor = await authorization.EnsureAsync(Permissions.InventoryCount, command.ApprovalId, cancellationToken);
         var now = clock.UtcNow;
         var categoryIds = command.CategoryId is { } c ? await WithDescendantsAsync(actor.TenantId, c, cancellationToken) : null;
-        var toCount = (await products.ListAllAsync(actor.TenantId, cancellationToken))
-            .Where(p => p.IsActive && p.Type == ProductType.Stock)
+        var toCount = (await stock.ListStockItemsAsync(actor.TenantId, null, cancellationToken))
             .Where(p => categoryIds is null || (p.CategoryId is { } pc && categoryIds.Contains(pc)))
             .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -194,8 +193,8 @@ public sealed class InventoryHandler(
         {
             var d = new StockDocument(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, StockDocumentType.Count, now, actor.UserId);
             d.SetCountScope(command.CategoryId, command.Blind, now);
-            d.ReplaceLines(toCount.Select(p => new StockDocumentLine(p.Id, p.BaseUnitId, Quantity.Zero, Quantity.Zero, Money.Zero,
-                StockLineDirection.In, balances.TryGetValue(p.Id, out var b) ? b.OnHand : Quantity.Zero)), now);
+            d.ReplaceLines(toCount.Select(p => new StockDocumentLine(p.ProductId, p.BaseUnitId, Quantity.Zero, Quantity.Zero, Money.Zero,
+                StockLineDirection.In, balances.TryGetValue(p.ProductId, out var b) ? b.OnHand : Quantity.Zero)), now);
             return d;
         });
         await unitOfWork.ExecuteAsync(_ =>

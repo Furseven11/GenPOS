@@ -119,42 +119,30 @@ public sealed class InventoryQueries(
     {
         var actor = await authorization.EnsureAsync(Permissions.InventoryView, null, cancellationToken);
         var showCost = await CanSeeCostsAsync(cancellationToken);
-        var list = string.IsNullOrWhiteSpace(text)
-            ? await products.ListAllAsync(actor.TenantId, cancellationToken)
-            : await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, false, MaxRows * 4), cancellationToken);
         var categoryIds = categoryId is { } c ? await WithDescendantsAsync(actor.TenantId, c, cancellationToken) : null;
-        var stockItems = list
-            .Where(p => p.Type == ProductType.Stock && p.IsActive)
-            .Where(p => categoryIds is null || (p.CategoryId is { } pc && categoryIds.Contains(pc)))
-            .ToList();
-        var balances = (await stock.ListBalancesAsync(actor.BranchId, null, cancellationToken)).ToDictionary(b => b.ProductId);
+        var status = filter switch
+        {
+            StockFilter.Low => StockStatusFilter.Low,
+            StockFilter.Out => StockStatusFilter.Out,
+            StockFilter.NeedsReorder => StockStatusFilter.LowOrOut,
+            _ => StockStatusFilter.All,
+        };
+        var result = await stock.QueryStockAsync(new StockQuery(actor.TenantId, actor.BranchId, text, categoryIds, status, MaxRows),
+            cancellationToken);
         var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
-
-        var rows = stockItems.Select(p => Row(p, balances.GetValueOrDefault(p.Id), unitCodes, showCost)).ToList();
-        var low = rows.Count(r => r.Status == StockStatus.Low);
-        var outCount = rows.Count(r => r.Status == StockStatus.Out);
-        decimal? total = showCost ? rows.Sum(r => r.Value ?? 0m) : null;
-        var filtered = rows.Where(r => filter switch
-            {
-                StockFilter.Low => r.Status == StockStatus.Low,
-                StockFilter.Out => r.Status == StockStatus.Out,
-                StockFilter.NeedsReorder => r.Status != StockStatus.InStock,
-                _ => true,
-            })
-            .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+        var rows = result.Rows.Select(r => new StockRow(r.Item.ProductId, r.Item.Sku, r.Item.Name,
+                unitCodes.GetValueOrDefault(r.Item.BaseUnitId, "?"), r.OnHand, OnHandText(r.Item, r.OnHand, unitCodes),
+                StockBalance.StatusOf(r.OnHand, r.ReorderLevel), r.ReorderLevel, showCost ? r.AverageCost : null, showCost ? r.Value : null))
             .ToList();
-        return new StockListResult(filtered.Take(MaxRows).ToList(), low, outCount, total, filtered.Count > MaxRows);
+        return new StockListResult(rows, result.LowCount, result.OutCount, showCost ? result.TotalValue : null, result.Matching > rows.Count);
     }
 
     public async Task<ProductStockDetails> GetProductStockAsync(Guid productId, int take = 100, CancellationToken cancellationToken = default)
     {
         var actor = await authorization.EnsureAsync(Permissions.InventoryView, null, cancellationToken);
         var showCost = await CanSeeCostsAsync(cancellationToken);
-        var product = await products.GetAsync(productId, cancellationToken);
-        if (product is null || product.TenantId != actor.TenantId)
-        {
-            throw new ValidationException("Product not found.");
-        }
+        var product = (await stock.ListStockItemsAsync(actor.TenantId, [productId], cancellationToken)).SingleOrDefault()
+            ?? throw new ValidationException("This is not an active stock item.");
 
         var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
         var balance = await stock.GetBalanceAsync(actor.BranchId, productId, cancellationToken);
@@ -218,15 +206,25 @@ public sealed class InventoryQueries(
 
         var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
         var productIds = d.Lines.Select(l => l.ProductId).ToHashSet();
-        var byId = (await products.ListAllAsync(actor.TenantId, cancellationToken)).Where(p => productIds.Contains(p.Id)).ToDictionary(p => p.Id);
+        var byId = (await stock.ListStockItemsAsync(actor.TenantId, productIds, cancellationToken))
+            .ToDictionary(p => p.ProductId, p => (p.Sku, p.Name, p.BaseUnitId));
+        foreach (var missing in productIds.Where(id => !byId.ContainsKey(id)))
+        {
+            // Deactivated since the line was entered.
+            if (await products.GetAsync(missing, cancellationToken) is { } gone)
+            {
+                byId[missing] = (gone.Sku, gone.Name, gone.BaseUnitId);
+            }
+        }
+
 
         // A blind count hides what the system expects, except from people who may see costs (managers).
         var hideExpected = d.BlindCount && d.IsDraft && !showCost;
         var lines = d.Lines.Select(l =>
             {
-                var p = byId.GetValueOrDefault(l.ProductId);
-                return new StockDocumentLineDetails(l.ProductId, p?.Sku ?? "?", p?.Name ?? "(unknown product)", l.UnitId,
-                    unitCodes.GetValueOrDefault(l.UnitId, "?"), p is null ? "?" : unitCodes.GetValueOrDefault(p.BaseUnitId, "?"),
+                var found = byId.TryGetValue(l.ProductId, out var p);
+                return new StockDocumentLineDetails(l.ProductId, found ? p.Sku : "?", found ? p.Name : "(unknown product)", l.UnitId,
+                    unitCodes.GetValueOrDefault(l.UnitId, "?"), found ? unitCodes.GetValueOrDefault(p.BaseUnitId, "?") : "?",
                     l.Quantity.Value, l.QuantityInBase.Value, showCost ? l.UnitCost.Amount : null, l.Direction,
                     hideExpected ? null : l.Expected?.Value, l.Counted?.Value);
             })
@@ -244,10 +242,10 @@ public sealed class InventoryQueries(
         var actor = await authorization.EnsureAsync(Permissions.InventoryReceive, null, cancellationToken);
         var balances = (await stock.ListBalancesAsync(actor.BranchId, null, cancellationToken)).ToDictionary(b => b.ProductId);
         var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
-        return (await products.ListAllAsync(actor.TenantId, cancellationToken))
-            .Where(p => p.IsActive && p.Type == ProductType.Stock && (!balances.TryGetValue(p.Id, out var b) || b.MovementCount == 0))
+        return (await stock.ListStockItemsAsync(actor.TenantId, null, cancellationToken))
+            .Where(p => !balances.TryGetValue(p.ProductId, out var b) || b.MovementCount == 0)
             .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(p => new OpeningCandidate(p.Id, p.Sku, p.Name, p.BaseUnitId, unitCodes.GetValueOrDefault(p.BaseUnitId, "?")))
+            .Select(p => new OpeningCandidate(p.ProductId, p.Sku, p.Name, p.BaseUnitId, unitCodes.GetValueOrDefault(p.BaseUnitId, "?")))
             .ToList();
     }
 
@@ -268,28 +266,27 @@ public sealed class InventoryQueries(
     };
 
     /// <summary>"3 SACK + 12 KG": the quantity in the product's largest pack plus the rest in the base unit.</summary>
-    public static string OnHandText(Product product, decimal onHand, IReadOnlyDictionary<Guid, string> unitCodes)
+    public static string OnHandText(StockItem item, decimal onHand, IReadOnlyDictionary<Guid, string> unitCodes)
     {
-        ArgumentNullException.ThrowIfNull(product);
+        ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(unitCodes);
-        var baseCode = unitCodes.GetValueOrDefault(product.BaseUnitId, "?");
+        var baseCode = unitCodes.GetValueOrDefault(item.BaseUnitId, "?");
         string Fmt(decimal v) => v.ToString("0.###", CultureInfo.CurrentCulture);
-        var biggest = product.Units.Where(u => u.UnitId != product.BaseUnitId).MaxBy(u => u.QuantityInBase.Value);
-        if (biggest is null || onHand < biggest.QuantityInBase.Value)
+        if (item.PackUnitId is not { } packUnit || item.PackSize <= 0 || onHand < item.PackSize)
         {
             return $"{Fmt(onHand)} {baseCode}";
         }
 
-        var packs = decimal.Floor(onHand / biggest.QuantityInBase.Value);
-        var rest = onHand - packs * biggest.QuantityInBase.Value;
-        var packText = $"{Fmt(packs)} {unitCodes.GetValueOrDefault(biggest.UnitId, "?")}";
+        var packs = decimal.Floor(onHand / item.PackSize);
+        var rest = onHand - packs * item.PackSize;
+        var packText = $"{Fmt(packs)} {unitCodes.GetValueOrDefault(packUnit, "?")}";
         return rest == 0 ? $"{packText} ({Fmt(onHand)} {baseCode})" : $"{packText} + {Fmt(rest)} {baseCode}";
     }
 
-    private static StockRow Row(Product p, StockBalance? b, IReadOnlyDictionary<Guid, string> unitCodes, bool showCost)
+    private static StockRow Row(StockItem p, StockBalance? b, IReadOnlyDictionary<Guid, string> unitCodes, bool showCost)
     {
         var onHand = b?.OnHand.Value ?? 0m;
-        return new StockRow(p.Id, p.Sku, p.Name, unitCodes.GetValueOrDefault(p.BaseUnitId, "?"), onHand, OnHandText(p, onHand, unitCodes),
+        return new StockRow(p.ProductId, p.Sku, p.Name, unitCodes.GetValueOrDefault(p.BaseUnitId, "?"), onHand, OnHandText(p, onHand, unitCodes),
             b?.Status ?? StockStatus.Out, b?.ReorderLevel.Value ?? 0m, showCost ? b?.AverageCost.Amount ?? 0m : null,
             showCost ? b?.Value.Amount ?? 0m : null);
     }

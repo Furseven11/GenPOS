@@ -2,12 +2,48 @@ using UniversalPOS.Domain.Inventory;
 
 namespace UniversalPOS.Application.Abstractions.Persistence;
 
+/// <summary>
+/// Light read model of an active stock-type product: what stock screens need, without loading the whole product.
+/// <paramref name="PackUnitId"/>/<paramref name="PackSize"/> is the product's largest pack size, if any.
+/// </summary>
+public sealed record StockItem(Guid ProductId, string Sku, string Name, Guid BaseUnitId, Guid? CategoryId, Guid? PackUnitId, decimal PackSize);
+
+public enum StockStatusFilter
+{
+    All = 0,
+    Low = 1,
+    Out = 2,
+    LowOrOut = 3,
+}
+
+/// <param name="Text">Words that must all appear in the product's search key (name, receipt name, SKU).</param>
+public sealed record StockQuery(
+    Guid TenantId,
+    Guid BranchId,
+    string? Text,
+    IReadOnlyCollection<Guid>? CategoryIds,
+    StockStatusFilter Status,
+    int Take);
+
+public sealed record StockQueryRow(StockItem Item, decimal OnHand, decimal AverageCost, decimal Value, decimal ReorderLevel);
+
+/// <param name="Matching">Rows matching the status filter (Rows holds at most Take of them).</param>
+/// <param name="LowCount">Low items among those matching text and category, whatever the status filter.</param>
+public sealed record StockQueryResult(IReadOnlyList<StockQueryRow> Rows, int Matching, int LowCount, int OutCount, decimal TotalValue);
+
 public interface IStockRepository
 {
+    /// <summary>The stock list of a store, filtered, counted and paged in the database (fast with 20,000 items).</summary>
+    Task<StockQueryResult> QueryStockAsync(StockQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>Active stock-type products of the business, ordered by name; only <paramref name="productIds"/> when given.</summary>
+    Task<IReadOnlyList<StockItem>> ListStockItemsAsync(Guid tenantId, IReadOnlyCollection<Guid>? productIds,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Includes a balance staged in the current unit of work.</summary>
     Task<StockBalance?> GetBalanceAsync(Guid branchId, Guid productId, CancellationToken cancellationToken = default);
 
-    /// <summary>Balances of the store; all of them when <paramref name="productIds"/> is null.</summary>
+    /// <summary>Read-only balances of the store (all of them when <paramref name="productIds"/> is null); change balances got by <see cref="GetBalanceAsync"/>.</summary>
     Task<IReadOnlyList<StockBalance>> ListBalancesAsync(Guid branchId, IReadOnlyCollection<Guid>? productIds,
         CancellationToken cancellationToken = default);
 

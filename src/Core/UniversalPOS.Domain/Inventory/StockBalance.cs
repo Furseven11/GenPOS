@@ -50,9 +50,12 @@ public sealed class StockBalance : Entity, ITenantOwned
 
     public long RowVersion { get; private set; } = 1;
 
-    public StockStatus Status =>
-        OnHand <= Quantity.Zero ? StockStatus.Out
-        : ReorderLevel > Quantity.Zero && OnHand <= ReorderLevel ? StockStatus.Low
+    public StockStatus Status => StatusOf(OnHand.Value, ReorderLevel.Value);
+
+    /// <summary>Out at zero or below; low at or below a reorder level that is set; otherwise in stock.</summary>
+    public static StockStatus StatusOf(decimal onHand, decimal reorderLevel) =>
+        onHand <= 0 ? StockStatus.Out
+        : reorderLevel > 0 && onHand <= reorderLevel ? StockStatus.Low
         : StockStatus.InStock;
 
     /// <summary>Stock in at a known cost (opening stock, delivery, found stock, conversion output). Re-averages the cost.</summary>

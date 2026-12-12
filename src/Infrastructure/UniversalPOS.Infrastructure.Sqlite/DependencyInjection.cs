@@ -52,6 +52,9 @@ public static class DependencyInjection
         services.AddScoped<IPriceListRepository, PriceListRepository>();
         services.AddScoped<IPriceRepository, PriceRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IStockRepository, StockRepository>();
+        services.AddScoped<IStockDocumentRepository, StockDocumentRepository>();
+        services.AddScoped<IDocumentNumberer, DocumentNumberer>();
         return services;
 
         static void Configure(IServiceProvider sp, DbContextOptionsBuilder o) =>

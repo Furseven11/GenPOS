@@ -3,6 +3,7 @@ using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Devices;
 using UniversalPOS.Domain.Identity;
+using UniversalPOS.Domain.Inventory;
 using UniversalPOS.Domain.Organization;
 using UniversalPOS.Infrastructure.Sqlite.Persistence.Converters;
 using UniversalPOS.Infrastructure.Sqlite.Persistence.Records;
@@ -34,6 +35,10 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
     public DbSet<PriceList> PriceLists => Set<PriceList>();
     public DbSet<ProductPrice> ProductPrices => Set<ProductPrice>();
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<StockBalance> StockBalances => Set<StockBalance>();
+    public DbSet<StockDocument> StockDocuments => Set<StockDocument>();
+    public DbSet<CostLot> CostLots => Set<CostLot>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

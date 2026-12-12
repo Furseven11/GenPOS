@@ -12,6 +12,45 @@ internal sealed partial class FakeStore : IStockRepository, IStockDocumentReposi
     public List<StockDocument> StockDocuments { get; } = [];
     public Dictionary<string, long> Sequences { get; } = [];
 
+    public async Task<StockQueryResult> QueryStockAsync(StockQuery query, CancellationToken cancellationToken = default)
+    {
+        var words = Domain.Catalog.CatalogText.SearchKey(query.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var items = (await ListStockItemsAsync(query.TenantId, null, cancellationToken))
+            .Where(i => query.CategoryIds is null || (i.CategoryId is { } c && query.CategoryIds.Contains(c)))
+            .Where(i => words.All(w => Products.Single(p => p.Id == i.ProductId).SearchKey.Contains(w, StringComparison.Ordinal)))
+            .Select(i =>
+            {
+                var b = Balances.FirstOrDefault(x => x.BranchId == query.BranchId && x.ProductId == i.ProductId);
+                return new StockQueryRow(i, b?.OnHand.Value ?? 0m, b?.AverageCost.Amount ?? 0m, b?.Value.Amount ?? 0m, b?.ReorderLevel.Value ?? 0m);
+            })
+            .ToList();
+        var status = items.Select(r => (Row: r, Status: StockBalance.StatusOf(r.OnHand, r.ReorderLevel))).ToList();
+        var matching = status.Where(x => query.Status switch
+            {
+                StockStatusFilter.Low => x.Status == StockStatus.Low,
+                StockStatusFilter.Out => x.Status == StockStatus.Out,
+                StockStatusFilter.LowOrOut => x.Status != StockStatus.InStock,
+                _ => true,
+            })
+            .Select(x => x.Row)
+            .ToList();
+        return new StockQueryResult(matching.Take(query.Take).ToList(), matching.Count, status.Count(x => x.Status == StockStatus.Low),
+            status.Count(x => x.Status == StockStatus.Out), items.Sum(r => r.Value));
+    }
+
+    public Task<IReadOnlyList<StockItem>> ListStockItemsAsync(Guid tenantId, IReadOnlyCollection<Guid>? productIds,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<StockItem>>(Products
+            .Where(p => p.TenantId == tenantId && p.IsActive && p.Type == Domain.Catalog.ProductType.Stock)
+            .Where(p => productIds is null || productIds.Contains(p.Id))
+            .OrderBy(p => p.Name, StringComparer.Ordinal)
+            .Select(p =>
+            {
+                var pack = p.Units.Where(u => u.UnitId != p.BaseUnitId).MaxBy(u => u.QuantityInBase.Value);
+                return new StockItem(p.Id, p.Sku, p.Name, p.BaseUnitId, p.CategoryId, pack?.UnitId, pack?.QuantityInBase.Value ?? 0m);
+            })
+            .ToList());
+
     public Task<StockBalance?> GetBalanceAsync(Guid branchId, Guid productId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Balances.FirstOrDefault(b => b.BranchId == branchId && b.ProductId == productId));
 
