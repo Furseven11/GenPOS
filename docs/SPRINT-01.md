@@ -14,6 +14,9 @@ windows-latest builds it for Android and Windows. **Still to do on the owner's P
 smoke test), task 1 (prerequisites), task 13 (run on the Z108, release-signed APK from USB stick, upgrade
 keeps data). See `docs/DEVELOPMENT.md` for the local setup.
 
+**Windows verified on the owner's PC (Dec 12, 2026):** app opens, "Start offline" completes, Home shows 4 pending
+changes and "Online — cloud API reachable" against the local Cloud API + Docker PostgreSQL.
+
 ## Prerequisites (owner's machine — verify, don't assume)
 
 - Visual Studio 2026 with workloads: .NET MAUI, ASP.NET and web, .NET desktop; Android SDK + emulator.
