@@ -111,7 +111,7 @@ Grower Pellets / Layer Mash 50 kg (Sack), Large Eggs (tray), Salted Eggs (Piece)
 | Dashboard KPIs, top products, top debtors, inventory value, low stock, period filter | Sprint 08 on-device reports; Phase 8 portal | Covered; use §2 sheet 2 as the report list |
 | Sale type, staff "handled by" on every record | Our records carry user, device, branch | Covered by design |
 
-## 6. Recommended roadmap changes (owner to approve)
+## 6. Roadmap changes (approved by the owner, Dec 12, 2026; in `docs/ARCHITECTURE.md` §8)
 
 1. **Sprint 04 (inventory), add:** opening/beginning stock entry; adjustment reasons Damage/Spoilage,
    Stock in, Stock out; **open-sack / repack conversion** (one movement out of the sack item, one into the
@@ -121,7 +121,7 @@ Grower Pellets / Layer Mash 50 kg (Sack), Large Eggs (tray), Salted Eggs (Piece)
    kilo (decimal) entry for weight-sold items; **quantity price breaks** (auto-wholesale) and a
    **Wholesale-all** switch, with the price mode stored on the sale and each line; quick tender buttons;
    balance due on credit receipts.
-3. **New sprint "Customers and credit (utang)"**, right after Sprint 05 and before the BIR sprint (bigasan
+3. **New Sprint 05b "Customers and credit (utang)"**, right after Sprint 05 and before the BIR sprint (bigasan
    stores use credit every day): customer list with credit limit; **charge to account** as a payment method
    with optional downpayment; limit check with manager override; customer payments (full/partial, any
    method) with a printed payment slip; append-only customer ledger (charges, payments, reversals; never
