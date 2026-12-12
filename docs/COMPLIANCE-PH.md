@@ -1,0 +1,159 @@
+# UniversalPOS — Philippine regulatory requirements
+
+Researched December 2026 from BIR, NPC and professional-firm summaries of the issuances below.
+**This is an engineering checklist, not legal or tax advice.** Before the app issues invoices to real
+customers, the owner validates these points with a BIR-accredited tax practitioner and the RDO, and the
+software goes through BIR accreditation. Rules change; Claude must not hardcode rates, wording or
+thresholds that are marked *configurable*.
+
+## 0. Compliance gate (read first)
+
+- Software developed by a business for its own use makes the owner a **pseudo-supplier**. Sales
+  machines/software need **BIR accreditation** (currently under RMO 24-2023, through the Enhanced
+  eAccReg system), and each terminal needs its own **Permit to Use (PTU)** and **Machine Identification
+  Number (MIN)** before it issues invoices.
+- Until a terminal's registration details (accreditation no., PTU no., MIN, machine serial) are entered
+  and verified in settings, the app **must not print anything labelled "Invoice"**. Documents print with
+  the header `NOT AN INVOICE — SYSTEM NOT YET REGISTERED WITH BIR`. The owner keeps using their existing
+  registered invoices for real sales until then.
+- After accreditation, **major enhancements require re-accreditation** (new functionality, new
+  validations or reports, database platform changes, parameter-setting changes); minor ones must be
+  reported to the RDO. Therefore the update system has an **accredited release** concept (see §6).
+
+## 1. Invoices (EOPT Act RA 11976; RR 7-2024 as amended by RR 11-2024; RMC 77-2024)
+
+- Documents are titled **"Invoice"** (or "Cash Invoice", "Charge Invoice"). Never print
+  "Official Receipt" — those are no longer valid for claiming input tax.
+- VAT-registered seller: issue a VAT invoice for **every** sale, whatever the amount.
+  Non-VAT seller: issue a non-VAT invoice for sales of **₱500 or more** and whenever the buyer asks.
+  (Threshold = configurable setting.)
+- Required content (implement every item; wording configurable per tenant):
+  - Seller registered name and registered address; `VAT Reg TIN 123-456-789-00000` (TIN + 5-digit branch
+    code) or `Non-VAT Reg TIN …`; business style optional.
+  - The word "Invoice", serial number, date (and time) of transaction.
+  - Per line: quantity, unit cost/price, description.
+  - VATable sales, VAT amount shown separately, VAT-exempt sales, zero-rated sales, discounts, total
+    amount due (stated as VAT-inclusive). Lines that are exempt or zero-rated are labelled
+    "VAT-exempt sale" / "zero-rated sale".
+  - Buyer registered name, address and TIN — **required when the sale is ₱1,000 or more to a
+    VAT-registered buyer** (threshold configurable); always provide the fields so a buyer can request them.
+  - Footer: supplier (here: the owner as pseudo-supplier) name, address, TIN, accreditation number and
+    validity dates; BIR PTU number and date; MIN; machine serial number. Any additional fixed phrase the
+    BIR requires is a configurable footer line — confirm current wording with the RDO.
+- Numbering: one **sequential, zero-padded series per registered terminal (MIN)**, no gaps, no
+  duplicates. Voids and returns/refunds each use their **own separate series** and reference the
+  original invoice number. Originals are never altered or deleted.
+- **Reprints** print `REPRINT` with the reprint date/time, create no new sale, change no data, require
+  permission and are logged.
+- Offline sales sync later without duplicate or skipped numbers (already guaranteed by per-terminal
+  sequences). **If the local database is lost**, the terminal must not issue invoices until the last
+  invoice number, grand total and Z-counter are restored from the cloud copy; it must never restart at 1.
+
+## 2. POS machine controls (RR 11-2004; RMO 24-2023; RMO 27-2014)
+
+- **No training mode, no-sale mode** or any mode that completes a sale without recording it, in any
+  build that can be installed on a business terminal. Demo/testing uses separate dev builds on test devices.
+- **Non-resettable accumulated grand total** per terminal, stored durably and backed up.
+- **Z-reading** (end of day, one per business day per terminal): Z-counter, reset counter, beginning and
+  ending invoice numbers, previous and present accumulated grand total, gross sales, discounts by type,
+  VATable sales, VAT amount, VAT-exempt sales, zero-rated sales, voids, returns/refunds, cancellations,
+  net sales, payment-method breakdown. Must reconcile with the e-journal and backend reports.
+- **X-reading**: per-cashier/shift accountability report, can be printed any number of times.
+- **E-journal**: a copy of every document printed (invoices, voids, refunds, reprints, X/Z readings),
+  exportable in a readable format (TXT/CSV/PDF) — not only a hidden database table.
+- **Audit trail** with date/time, user, activity and data values for: login/logout, sales, voids,
+  cancellations, refunds/returns, price overrides, discounts, reprints, tax-classification changes,
+  master-data edits, exports, settings changes, admin actions, sync and remote access.
+- **Backend reports**: sales summary by tax type and transaction type; discount reports per
+  beneficiary type; void/refund/cancellation report; reprint report; manual-invoice replacement report;
+  all exportable.
+- BIR may inspect terminals during store hours and request backend reports; the owner must be able to
+  produce them from the device and from the cloud.
+- Periodic sales reporting to the BIR (eSales/e-reporting) — implement as an export per machine and
+  month (including zero-sales months); confirm the current submission channel with the RDO.
+
+## 3. Special discounts (configurable rules engine)
+
+Implement discounts as **effective-dated, configurable rules** (rate, VAT treatment, eligible item
+categories, caps, required beneficiary fields), reviewed by the owner's accountant. Defaults to seed:
+
+| Type | Law (for reference) | Default treatment |
+|---|---|---|
+| Senior Citizen (SC) | RA 9994 | 20% discount + VAT exemption on qualified items |
+| Person with Disability (PWD) | RA 10754 | 20% discount + VAT exemption on qualified items |
+| PWD/SC basic necessities special discount | RA 10754 / JAO 17-01 | 5%, no VAT exemption, on basic necessities & prime commodities (caps configurable) |
+| Solo Parent | RA 11861 | per current rules (configurable) |
+| National Athletes & Coaches (NAAC) | RA 10699 | per current rules (configurable) |
+| Medal of Valor (MOV) | per RR 7-2024 | per current rules (configurable) |
+
+- **No double discount**: a person who is both SC and PWD gets only one 20% discount per transaction.
+- Record per beneficiary: name, ID number (OSCA/PWD/other), TIN if given, invoice no., gross amount,
+  discount, VAT exemption; print space for the beneficiary's **signature** on in-store transactions.
+- The invoice shows the detailed breakdown (20% discount and 12% VAT exemption separately).
+- Keep the separate discount records needed for the establishment's tax deduction claims.
+
+## 4. Electronic invoicing (EIS) — design-ready, not yet built
+
+- RR 11-2025 as amended by RR 26-2025 and RMC 98-2026: covered taxpayers must issue e-invoices by
+  **31 December 2026**; micro taxpayers are exempt; mandatory sales-data transmission to the BIR EIS
+  starts only when the BIR issues further rules. POS users become subject when the BIR issues separate
+  implementing rules.
+- Action now: keep invoice data fully structured (seller, buyer, lines, tax breakdown, totals,
+  references) so it maps to the BIR EIS JSON format later, and leave room for a digital signature and a
+  "Permit to Issue e-invoice" setting. Re-check coverage before each release.
+
+## 5. Record retention (NIRC Sec. 235 as amended by RA 11976)
+
+- Books and accounting records: **at least 5 years** from the day after the return-filing deadline.
+  UniversalPOS keeps invoices, e-journals, Z/X readings, audit trails and backend reports for a
+  configurable period, **default 10 years** (the earlier BIR rule, still cited for POS records) — safe in
+  both readings.
+- Data needed for tax records is excluded from privacy erasure requests until the retention period ends
+  (legal-obligation basis), then disposed of securely.
+- The owner keeps access and a full export even if a future SaaS subscription ends.
+
+## 6. Releases vs accreditation
+
+- Every release has a version, changelog, and a flag `bir_accredited_version`. The **stable** update
+  channel for business terminals only serves accredited builds (or builds whose changes the owner has
+  classified as minor and reported). Claude labels each change it makes as *minor* or *major* in the
+  changelog so the owner can decide.
+
+## 7. Data Privacy Act of 2012 (RA 10173, IRR, NPC circulars)
+
+Personal data in this system: customers (name, phone, email, address, TIN), SC/PWD/solo-parent
+beneficiaries (ID numbers; PWD status reveals disability = **sensitive personal information**),
+employees (government ID numbers — TIN, SSS, PhilHealth, Pag-IBIG — salary, bank details,
+attendance), users and audit logs.
+
+- **Data minimisation**: collect only what a feature needs. Customer records are optional for sales.
+- **Lawful basis** recorded per data category (legal obligation for tax/discount records, contract for
+  employees, consent for marketing — no marketing features without explicit opt-in).
+- **Security measures** per NPC Circular 2023-06 (organisational, physical, technical) — see
+  `docs/SECURITY.md`. Sensitive fields are encrypted at field level in addition to database encryption.
+- **Privacy notice** screen/printout template and a configurable notice URL on invoices.
+- **Data subject rights**: export a person's data, correct it, and erase or anonymise it where no legal
+  retention applies.
+- **Breach management** (NPC Circular 16-03): notify the NPC and affected data subjects **within 72 hours**
+  of knowledge or reasonable belief of a notifiable breach. The system supports this with security-event
+  logging, alerts and a breach-report data export; `docs/SECURITY.md` has the runbook.
+- **DPO and registration** (NPC Circular 2022-04): the owner designates a Data Protection Officer;
+  registration with the NPC is mandatory above certain thresholds (e.g. 250+ employees, or large-scale
+  processing of sensitive personal information) — the owner checks the criteria. When UniversalPOS is
+  offered as SaaS, the owner becomes a **personal information processor** for each tenant and needs a
+  data processing agreement with them.
+
+## 8. Payroll and labour rules (Phase 9)
+
+- SSS, PhilHealth and Pag-IBIG contribution tables, BIR withholding-tax tables, 13th-month pay,
+  minimum wages per region, holiday/overtime/night-differential premiums: all **versioned,
+  effective-dated configuration** loaded by an admin, never constants in code.
+- Each payroll run stores the rule versions and inputs used, so approved payroll never changes when
+  rates change. Payroll output must be reviewed by the owner's accountant before first use.
+
+## Sources consulted
+
+BIR RR 11-2004, RR 7-2024, RR 11-2024, RMC 77-2024, RMO 24-2023, RMC 72-2025, RR 11-2025, RR 26-2025,
+RMC 98-2026; RA 11976 (EOPT); RA 9994; RA 10754; NPC Circulars 16-03, 2022-04, 2023-06 — via BIR, NPC,
+Supreme Court E-Library, PwC, KPMG, Grant Thornton, Forvis Mazars, Baker McKenzie and Respicio & Co.
+summaries.

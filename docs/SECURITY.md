@@ -1,0 +1,130 @@
+# UniversalPOS — Security requirements
+
+Baselines: **OWASP MASVS** (Android app), **OWASP ASVS Level 2** (Cloud API and Admin portal), and the
+technical/organisational measures of **NPC Circular 2023-06**. Every item here is a requirement unless
+marked *later*.
+
+## 1. Threat model (what we defend against)
+
+| Threat | Main controls |
+|---|---|
+| Lost or stolen Z108 | Encrypted DB, PIN lock, device revocation, no data in backups |
+| Dishonest cashier (deleting sales, unauthorised discounts/voids/reprints) | Immutable records, manager approval, audit hash chain, Z-reading reconciliation |
+| Tampering with the SQLite file / clock | SQLCipher, integrity checks, server sequence numbers, clock-skew flagging |
+| Stolen API tokens / impersonated device | Device enrolment keys, short tokens, rotation, revocation, rate limits |
+| Cross-tenant data leak (SaaS) | Tenant from token only, composite FKs, PostgreSQL RLS, tests |
+| Compromised VPS or database | Hardening, least-privilege DB roles, encrypted offsite backups, no public 5432 |
+| Malicious update / leaked signing key | Signed packages + SHA-256 manifest, keystore only in CI secrets, release approvals |
+| Vulnerable dependencies / leaked secrets in git | Dependabot, CodeQL, secret scanning + push protection, vulnerable-package check in CI |
+
+## 2. Android app (Z108)
+
+- **Database encryption**: SQLite encrypted with **SQLCipher** (via an SQLitePCLRaw SQLCipher bundle —
+  review the bundle's licence before commercial distribution). A random 256-bit key is generated per
+  device on first run and stored with MAUI `SecureStorage` (Android Keystore-backed). Never derive it
+  from a constant in code.
+- **Field-level encryption** (AES-GCM, key in Keystore) on top for sensitive personal data: beneficiary
+  ID numbers, buyer/employee TINs, government ID numbers, salaries, bank details.
+- **No OS backups**: `android:allowBackup="false"` and data-extraction rules excluding the database
+  (prevents copying data off the device with `adb backup`/cloud backup). Our own backups are encrypted
+  before they leave the app (cloud sync over TLS; USB export as an AES-GCM-encrypted file with a
+  passphrase).
+- **Release builds**: not debuggable, trimmed/R8, no verbose logging, no personal data or secrets in
+  logs, no secrets in the APK (assume it will be decompiled). The API base URL is configuration, not a secret.
+- **Users**: per-user login; cashier PIN min 6 digits, passwords min 10 characters; hashed with ASP.NET
+  Core Identity `PasswordHasher` (PBKDF2); **lockout after 5 failed attempts** (configurable) with
+  manager unlock; **auto-lock after inactivity** (configurable, default 5 min).
+- **Manager approval** (manager PIN or card) for voids, refunds/returns, price overrides, discounts
+  above a threshold, reprints, drawer opening without a sale, end-of-day, and settings. Every approval is
+  audited with both user IDs.
+- **Permissions** are checked in the Application layer for every command, not only by hiding buttons.
+- **Integrity**: `PRAGMA integrity_check` on startup (quick) and nightly (full); flag device clock
+  changes (compare with last server time and monotonic counters) in the audit log.
+- **Kiosk option**: support Android Lock Task mode so cashiers can't leave the POS app (setting).
+- Optional: `FLAG_SECURE` on payroll and customer-detail screens (blocks screenshots).
+- *Later*: certificate pinning with a backup pin, once the domain and certificates are stable.
+
+## 3. Device enrolment and sync
+
+- A terminal is enrolled with a **one-time activation code** generated in the Admin portal (short-lived,
+  single use). On enrolment the device creates a key pair (Android Keystore) and registers its public
+  key; the server issues device credentials bound to tenant, branch and terminal.
+- **Tokens**: access tokens ≤ 15 minutes; refresh tokens rotated on each use, bound to the device, revoked
+  on reuse detection, and stored in `SecureStorage`.
+- **Revocation**: the portal can revoke a lost device; the next sync is refused and the device locks to
+  read-only after a configurable grace period. Local unsynced data is preserved, never wiped remotely
+  without explicit owner action.
+- **Sync batches** carry `event_id` (idempotent) and are signed by the device key; the server verifies
+  signature, device status, tenant/branch scope and schema version before accepting.
+- TLS 1.2+ only (HTTPS everywhere, HSTS on the portal).
+- "Start offline" businesses have no cloud credentials until linked; linking requires an activation code.
+
+## 4. Cloud API and Admin portal
+
+- Tenant, branch and permissions are derived from the authenticated principal; client-sent IDs are
+  checked against it, never trusted.
+- **PostgreSQL Row-Level Security** on tenant tables (set `app.tenant_id` per connection) as defence in
+  depth; composite tenant foreign keys.
+- EF Core parameterised queries only; no string-built SQL. FluentValidation on every request;
+  request-size limits; ASP.NET Core **rate limiting** on auth, enrolment and sync endpoints.
+- **Admin portal**: owner/admin accounts require **MFA (TOTP)**; strong password policy; session timeout;
+  anti-forgery tokens; secure, HttpOnly, SameSite cookies; Content-Security-Policy and standard security
+  headers; restrictive CORS.
+- Errors returned as ProblemDetails without stack traces; full details only in server logs.
+- Structured logs (Serilog) with personal data masked; security events (failed logins, lockouts,
+  revocations, permission denials, unusual sync volumes) raise alerts.
+
+## 5. Audit trail integrity
+
+- Audit entries are append-only. Each entry stores `hash = SHA-256(previous_hash + canonical entry)`
+  per terminal; the chain is verified on sync and in a scheduled cloud job. A broken chain raises an alert
+  and appears in backend reports.
+- Same approach for the e-journal. Grand total and Z-counter changes are only ever increments recorded
+  in the chain.
+
+## 6. Server (Hostinger VPS) — at deployment phase
+
+- Ubuntu LTS, automatic security updates, SSH **key-only**, root login disabled, non-standard admin user,
+  `ufw` allowing only 22 (restricted source if possible), 80, 443; `fail2ban`.
+- Nginx with Let's Encrypt TLS for `pos.fourseventechnology.com`; API and PostgreSQL in Docker;
+  **PostgreSQL never exposed publicly**. Full steps in `docs/DEPLOYMENT.md`.
+- Separate DB roles: migration role (DDL) and app role (DML only, RLS enforced); no superuser for the app.
+- Secrets in environment files readable only by the service user (mode 600) or Docker secrets; never in
+  the repo or images.
+- **Backups**: nightly encrypted dumps (plus WAL archiving *later*) copied off the VPS; retention aligned
+  with `docs/COMPLIANCE-PH.md` §5; **restore tested monthly** and recorded.
+- Uptime and disk monitoring with alerts.
+
+## 7. Source code, CI and releases
+
+- Private repo; `main` protected (CI must pass; no force-push). Enable **secret scanning with push
+  protection**, **Dependabot** alerts/updates and **CodeQL** for C#.
+- CI runs `dotnet list package --vulnerable --include-transitive` and fails on high/critical findings.
+- GitHub Actions pinned to commit SHAs; minimal `permissions:` per workflow.
+- Android release keystore and Windows signing certificate only in GitHub Actions secrets and an
+  offline backup held by the owner.
+- Update manifest lists version, channel, SHA-256 and `bir_accredited_version`; the app verifies hash
+  and package signature before installing and refuses downgrades below the minimum schema version.
+
+## 8. Incident and breach runbook (summary)
+
+1. Contain: revoke affected devices/tokens, rotate keys/secrets, block attacker access.
+2. Assess within hours: what data, how many people, sensitive or not, real risk of harm.
+3. If notifiable under the Data Privacy Act: notify the **NPC and affected data subjects within 72 hours**
+   of knowledge/reasonable belief (NPC Circular 16-03), via the NPC's breach notification system.
+4. Preserve evidence (logs, audit chains), remediate, document, and review.
+The system provides: security-event log export, list of affected records/data subjects per incident, and
+device/token revocation tools.
+
+## 9. Security work per sprint
+
+- **Sprint 01**: SQLCipher-encrypted local DB with Keystore-held key, `allowBackup=false`, secrets out of
+  repo, CI security checks (vulnerable packages, CodeQL, Dependabot config), audit-log table with hash
+  chain skeleton.
+- **Phase 2**: users, PIN/lockout/auto-lock, permissions, manager approval, device enrolment, tokens.
+- **Phase 4**: invoice series, grand total, X/Z readings, e-journal, reprint controls (with
+  `docs/COMPLIANCE-PH.md`).
+- **Phase 6–7**: signed sync, RLS, rate limiting, revocation.
+- **Phase 8**: portal MFA, security headers. **Phase 10**: signed releases, accredited channel.
+- **Before any real business use**: run the MASVS/ASVS checklists, a dependency audit, a restore test,
+  and a penetration test of the API and portal.

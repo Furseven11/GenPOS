@@ -1,0 +1,151 @@
+# UniversalPOS — Database blueprint
+
+Blueprint for EF Core entities and migrations. Build tables when their phase starts; Sprint 01 needs only
+the ones marked **S1**. Naming: `snake_case` tables/columns (use `EFCore.NamingConventions` on PostgreSQL
+or explicit configuration), UUID keys, `numeric(19,4)` money, UTC `timestamptz`.
+
+PostgreSQL schemas: `platform`, `identity`, `organization`, `catalog`, `pricing`, `sales`, `inventory`,
+`purchasing`, `customers`, `cash`, `accounting`, `expenses`, `payroll`, `sync`, `audit`.
+SQLite has no schemas; use the same table names without prefix.
+
+## Common columns
+
+All synced business rows: `id uuid`, `tenant_id`, (`branch_id` where store-owned), `created_at`,
+`created_by`, `updated_at`, `row_version` (master data), `sync_status` (device only).
+Tenant safety on PostgreSQL: composite unique `(tenant_id, id)` on parents and composite FKs
+`(tenant_id, x_id)` on children, so a row can never point at another tenant's data. Row-Level Security
+is added in Phase 11 as defence in depth.
+
+## Tables by module
+
+**Platform & organization** — `tenants` **S1** (code, name, status) · `business_profiles` **S1**
+(legal_name, trade_name, business_type, currency_code default PHP, timezone default Asia/Manila — config,
+not hardcoded) · `branches` **S1** (code, name, address, timezone, status; unique tenant+code) ·
+`warehouses` · `terminals` (branch_id, device_id, terminal_code) · `business_settings` ·
+`subscription_plans`, `subscriptions` (SaaS, Phase 11).
+
+**Identity & devices** — `users` (username, email, password_hash, pin_hash, status) · `roles` ·
+`permissions` · `role_permissions` · `user_roles` · `user_branches` · `devices` **S1** (branch_id,
+device_name, platform, app_version, last_seen_at) · `device_credentials` (credential_hash, revoked_at) ·
+`audit_logs` (user, branch, action, entity_type, entity_id, old_values, new_values).
+
+**Catalog & pricing** — `categories` (parent_id) · `brands` · `units_of_measure` (decimal_precision) ·
+`products` (sku, name, product_type, category_id, brand_id, is_active) · `product_variants`
+(variant_sku, attributes_json) · `product_barcodes` (barcode, variant_id, unit_id; unique per tenant) ·
+`product_unit_conversions` · `price_lists` (branch_id nullable) · `product_prices` (selling_price,
+effective_from) · `tax_categories` · `tax_rates` (rate, effective_from/to).
+
+**Sales** — `sales` (branch_id, terminal_id, invoice_number, cashier_id, customer_id, status
+Draft→Completed→Voided/PartiallyReturned/Returned, subtotal, discount_total, tax_total, grand_total,
+occurred_at, received_at; unique terminal+invoice_number) · `sale_items` (product_id, variant_id,
+name/sku/unit snapshots, quantity > 0, unit_price ≥ 0, discount_amount, tax_amount, line_total) ·
+`sale_item_taxes` · `sale_payments` (payment_method_id, amount, reference) · `payment_methods` ·
+`sale_discounts` · `sale_returns` + `sale_return_items` · `sale_voids` (reason, approved_by) ·
+`held_sales` · `receipt_templates`.
+
+**Inventory** — `stock_movements` (warehouse_id, product_id, variant_id, movement_type, quantity_delta,
+reference_type, reference_id, occurred_at) = source of truth · `stock_balances` (on_hand, reserved) =
+projection · `stock_adjustments` + items · `stock_transfers` (source_branch_id, destination_branch_id,
+status Draft→Dispatched→Received) + items · `stock_counts` + items · `inventory_cost_layers`
+(weighted average first, FIFO later).
+
+**Purchasing** — `suppliers` · `purchase_orders` + items · `goods_receipts` + items ·
+`purchase_invoices` · `purchase_returns`.
+
+**Customers & cash** — `customers` · `customer_addresses` · `customer_accounts` (credit_limit, balance) ·
+`customer_transactions` · `cash_sessions` (terminal, cashier, opening/closing amount, status) ·
+`cash_movements` · `cash_reconciliations` (per payment type: expected, actual, variance).
+
+**Accounting** — `chart_of_accounts` · `accounting_periods` · `journal_entries` (source_type,
+source_id, status) · `journal_lines` (debit, credit) — posted entries must balance (Σdebit = Σcredit),
+enforced in Domain and by a DB check/trigger on PostgreSQL; posted = immutable · `bank_accounts` ·
+`bank_transactions` · `bank_reconciliations`.
+
+**Expenses** — `expense_categories` (account_id) · `expenses` · `expense_attachments` ·
+`expense_approvals` (multi-level, limits) · `expense_payments`.
+
+**Payroll** — `employees` · `employee_branches` · `employee_positions` · `employee_contracts` ·
+`attendance_records` · `leave_types` · `leave_requests` · `payroll_periods` · `payroll_runs` ·
+`payroll_items` · `payroll_item_details` · `payroll_adjustments` · `payslips`. Statutory rules
+(BIR, SSS, PhilHealth, Pag-IBIG) are versioned, effective-dated configuration, never hardcoded; each run
+stores the rule version and inputs used.
+
+**BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
+min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
+supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,
+last_number, padding; increments only) · `grand_totals` (terminal_id, accumulated_total, z_counter,
+reset_counter; increments only) · `z_readings` and `x_readings` (all fields listed in COMPLIANCE-PH §2,
+immutable) · `e_journal` (terminal_id, document_type, document_number, printed_text, printed_at,
+prev_hash, hash) · `reprint_logs` · `special_discount_records` (sale_id, beneficiary_type, name,
+id_number_enc, tin_enc, gross, discount, vat_exempt_amount) · `discount_rules` (type, rate,
+vat_exempt, eligible_categories, caps, effective_from/to) · `tax_settings` (vat_registered, vat_rate,
+thresholds; effective-dated) · `retention_policies`.
+`audit_logs` gains `prev_hash` and `hash` (per-terminal chain).
+
+**Sync & config (device)** — `sync_outbox` **S1** · `sync_inbox` **S1** · `sync_conflicts` **S1** ·
+`sync_cursors` **S1** · `document_sequences` **S1** (branch, terminal, doc type, prefix, next_value) ·
+`app_settings` **S1**.
+**Sync (cloud)** — `sync_inbox` (event_id unique, source device, processing_status) · `sync_batches` ·
+`sync_change_log` (server sequence per tenant/stream for pull cursors) · `sync_conflicts`.
+
+## Device sync tables (reference DDL — create via EF migrations)
+
+```sql
+CREATE TABLE sync_outbox (
+  id TEXT PRIMARY KEY,
+  event_id TEXT NOT NULL UNIQUE,
+  event_type TEXT NOT NULL,
+  aggregate_type TEXT NOT NULL,
+  aggregate_id TEXT NOT NULL,
+  schema_version INTEGER NOT NULL DEFAULT 1,
+  payload TEXT NOT NULL,              -- JSON
+  occurred_at TEXT NOT NULL,          -- UTC ISO-8601
+  sync_status TEXT NOT NULL DEFAULT 'pending',  -- pending|sending|acked|rejected
+  retry_count INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  acked_at TEXT
+);
+CREATE INDEX ix_outbox_pending ON sync_outbox(sync_status, occurred_at);
+
+CREATE TABLE sync_inbox (
+  id TEXT PRIMARY KEY,
+  event_id TEXT NOT NULL UNIQUE,
+  stream TEXT NOT NULL,
+  received_at TEXT NOT NULL,
+  processed_at TEXT,
+  status TEXT NOT NULL DEFAULT 'pending'
+);
+
+CREATE TABLE sync_cursors (
+  stream TEXT PRIMARY KEY,
+  last_sequence INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE sync_conflicts (
+  id TEXT PRIMARY KEY,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  local_version TEXT,
+  cloud_version TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL
+);
+```
+
+Enable `PRAGMA foreign_keys = ON` and WAL journal mode on every SQLite connection. The database file is
+SQLCipher-encrypted (key from `SecureStorage`); columns ending in `_enc` hold field-level AES-GCM
+ciphertext.
+
+## Automatic journal postings (Phase 9)
+
+| Event | Debit | Credit |
+|---|---|---|
+| Cash sale | Cash | Sales revenue (+ output tax) |
+| Credit sale | Accounts receivable | Sales revenue |
+| Cost of sale | COGS | Inventory |
+| Purchase on credit | Inventory | Accounts payable |
+| Expense paid in cash | Expense | Cash |
+| Customer payment | Cash | Accounts receivable |
+
+Account mappings are tenant configuration; treatments should be reviewed by the business's accountant.
