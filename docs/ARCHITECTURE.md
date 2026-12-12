@@ -157,7 +157,7 @@ synced to the cloud; a terminal that lost its database restores them before issu
 | Phase | Deliverable |
 |---|---|
 | 1 | Solution, SQLite + outbox foundation, Cloud API + PostgreSQL shell (Sprint 01) |
-| 2 | First-run setup (offline/link), login, business, branches, users, roles, devices |
+| 2 | First-run setup (offline/link), login, business, branches, users, roles, devices (Sprint 02 = local identity and access control; Sprint 03 = device enrolment, tokens, "Link to account") |
 | 3 | Products, barcodes, units, prices, stock ledger |
 | 4 | POS checkout, payments, invoice printing, scanner, cash sessions, voids/returns, **BIR controls**: invoice series, grand total, X/Z readings, e-journal, special discounts, reprints, audit chain |
 | 5 | Full offline hardening (crash safety, backup, integrity checks) |
