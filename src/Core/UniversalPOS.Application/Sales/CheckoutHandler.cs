@@ -5,8 +5,10 @@ using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Common;
+using UniversalPOS.Application.Customers;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Customers;
 using UniversalPOS.Domain.Identity;
 using UniversalPOS.Domain.Inventory;
 using UniversalPOS.Domain.Sales;
@@ -60,7 +62,9 @@ public sealed class CheckoutHandler(
     IOutboxWriter outbox,
     IAuditLog auditLog,
     IIdGenerator ids,
-    IClock clock)
+    IClock clock,
+    CustomerLedgerService customerLedger,
+    ICustomerLedgerRepository customerLedgerRepository)
 {
     public const string SalePrefix = "SAL";
     public const string VoidPrefix = "VOD";
@@ -76,17 +80,44 @@ public sealed class CheckoutHandler(
             throw new ValidationException("The cart is empty.");
         }
 
-        actor = await EnsurePriceRightsAsync(actor, priced, command.ApprovalId, cancellationToken);
         var tenders = Tenders(priced.Settings, command.Tenders);
+        var charged = new Money(tenders.Where(t => t.MethodCode == PaymentMethodSetting.AccountCode).Sum(t => t.Given.Amount));
+        var customerId = command.Cart.CustomerId is { } cid && cid != Guid.Empty ? cid : (Guid?)null;
+        CreditCheck? credit = null;
+        Customer? customer = null;
+        if (charged > Money.Zero)
+        {
+            if (customerId is null)
+            {
+                throw new ValidationException("Choose the customer to charge.");
+            }
+
+            credit = await customerLedger.CheckAsync(actor, customerId.Value, charged, cancellationToken);
+            customer = credit.Customer;
+        }
+        else if (customerId is not null)
+        {
+            customer = await customerLedger.LoadAsync(actor, customerId.Value, cancellationToken);
+        }
+
+        actor = await EnsurePriceRightsAsync(actor, priced, command.ApprovalId, credit, cancellationToken);
+        var customerName = string.IsNullOrWhiteSpace(command.Cart.CustomerName) ? customer?.Name : command.Cart.CustomerName;
         var now = clock.UtcNow;
         Sale? sale = null;
+        CustomerTransaction? charge = null;
         await unitOfWork.ExecuteAsync(async ct =>
         {
             var number = await numberer.NextAsync(actor.BranchId, actor.DeviceId, SalePrefix, ct);
             var saleId = ids.NewId();
             sale = Rule(() => new Sale(saleId, actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, number, command.Cart.PriceMode,
-                command.Cart.CustomerName, priced.Drafts, priced.SaleDiscount, tenders, now, actor.ApprovedBy));
+                customerName, priced.Drafts, priced.SaleDiscount, tenders, now, actor.ApprovedBy, customer?.Id));
             sales.Add(sale);
+            if (sale.ChargedAmount > Money.Zero)
+            {
+                charge = await customerLedger.PostAsync(actor, customer!, CustomerTransactionType.Charge, sale.ChargedAmount,
+                    new CustomerReference("sale", sale.Id, number), credit!.Issues.Count > 0 ? CustomerLedgerService.Describe(credit.Issues) : null,
+                    null, credit.Issues.Count > 0 ? actor.ApprovedBy : null, ct);
+            }
 
             var movements = new List<StockMovement>();
             foreach (var line in sale.Lines.Where(l => l.TracksStock))
@@ -117,13 +148,18 @@ public sealed class CheckoutHandler(
                         .Select(l => new { l.Sku, oldPrice = l.ListPrice.Amount, newPrice = l.UnitPrice.Amount }),
                     priceMode = sale.PriceMode.ToString(),
                     payments = sale.Payments.Select(p => new { p.MethodCode, amount = p.Amount.Amount }),
+                    customer = customer?.Code,
+                    charged = sale.ChargedAmount.Amount,
                     approvedBy = actor.ApprovedBy,
                 })), ct);
         }, cancellationToken);
 
         var s = sale!;
+        decimal? customerBalance = charge is not null ? charge.BalanceAfter.Amount
+            : customer is not null ? (await customerLedger.BalanceAsync(actor.BranchId, customer.Id, cancellationToken)).Amount
+            : null;
         return new CompleteSaleResult(s.Id, s.Number, s.Total.Amount, s.Tendered.Amount, s.Change.Amount,
-            s.Payments.Any(p => priced.Settings.Method(p.MethodCode)?.IsCash == true));
+            s.Payments.Any(p => priced.Settings.Method(p.MethodCode)?.IsCash == true), s.ChargedAmount.Amount, customerBalance);
     }
 
     public async Task<string> VoidAsync(VoidSaleCommand command, CancellationToken cancellationToken = default)
@@ -149,6 +185,15 @@ public sealed class CheckoutHandler(
         }
 
         var movements = await stock.ListMovementsByDocumentAsync(sale.Id, cancellationToken);
+        CustomerTransaction? charge = null;
+        Customer? customer = null;
+        if (sale.ChargedAmount > Money.Zero)
+        {
+            charge = await customerLedgerRepository.GetByReferenceAsync("sale", sale.Id, cancellationToken)
+                     ?? throw new InvalidOperationException("The credit sale has no charge line.");
+            customer = await customerLedger.LoadAsync(actor, charge.CustomerId, cancellationToken);
+        }
+
         SaleVoid? saleVoid = null;
         await unitOfWork.ExecuteAsync(async ct =>
         {
@@ -157,6 +202,12 @@ public sealed class CheckoutHandler(
                 sale.Number, command.Reason, now, actor.ApprovedBy));
             Rule(() => sale.MarkVoided(saleVoid.Id));
             sales.Add(saleVoid);
+            if (charge is not null)
+            {
+                await customerLedger.PostAsync(actor, customer!, CustomerTransactionType.ChargeReversal, -charge.Amount,
+                    new CustomerReference("sale_void", saleVoid.Id, number), command.Reason, charge.Id, actor.ApprovedBy, ct);
+            }
+
             var back = new List<StockMovement>();
             foreach (var m in movements.Where(m => m.ReversalOfId is null))
             {
@@ -262,9 +313,20 @@ public sealed class CheckoutHandler(
         return cart;
     }
 
-    private async Task<Actor> EnsurePriceRightsAsync(Actor actor, PricingResult priced, Guid? approvalId, CancellationToken ct)
+    private async Task<Actor> EnsurePriceRightsAsync(Actor actor, PricingResult priced, Guid? approvalId, CreditCheck? credit, CancellationToken ct)
     {
         var needed = new List<string>();
+        if (credit is not null)
+        {
+            // Strongest first: a charge with a credit issue needs the over-limit right, and any charge needs the charge right.
+            if (credit.Issues.Count > 0)
+            {
+                needed.Add(Permissions.CustomersCreditOverLimit);
+            }
+
+            needed.Add(Permissions.CustomersCharge);
+        }
+
         if (priced.Cart.HasOverride)
         {
             needed.Add(Permissions.SalesPriceOverride);
@@ -301,7 +363,7 @@ public sealed class CheckoutHandler(
             var lacking = missing.Skip(1).FirstOrDefault(p => !theirs.Has(p));
             if (lacking is not null)
             {
-                throw new ForbiddenException(lacking, "The approving manager may not give this discount or price.");
+                throw new ForbiddenException(lacking, "The approving manager may not give this discount, price or credit.");
             }
         }
 
@@ -350,9 +412,16 @@ public sealed class CheckoutHandler(
         var zone = StoreTime.Zone(branch?.TimeZone);
         var settings = await pricer.SettingsAsync(actor.TenantId, ct);
         var saleVoid = sale.Status == SaleStatus.Voided ? await sales.GetVoidAsync(sale.Id, ct) : null;
+        CreditReceiptInfo? credit = null;
+        if (sale.ChargedAmount > Money.Zero && await customerLedgerRepository.GetByReferenceAsync("sale", sale.Id, ct) is { } charge
+            && await customerLedger.LoadAsync(actor, charge.CustomerId, ct) is { } customer)
+        {
+            credit = new CreditReceiptInfo(customer.Code, customer.Name, charge.Amount.Amount, charge.BalanceAfter.Amount);
+        }
+
         var data = new ReceiptData(profile?.DisplayName ?? "Store", branch?.Name ?? string.Empty, branch?.Address, sale, cashier,
             StoreTime.ToLocal(sale.OccurredAt, zone), settings.ReceiptFooter, saleVoid?.Number,
-            reprint ? StoreTime.ToLocal(clock.UtcNow, zone) : null);
+            reprint ? StoreTime.ToLocal(clock.UtcNow, zone) : null, credit);
         return ReceiptBuilder.Build(data, width);
     }
 
@@ -396,6 +465,8 @@ public sealed class CheckoutHandler(
         s.Number,
         PriceMode = s.PriceMode.ToString(),
         s.CustomerName,
+        s.CustomerId,
+        Charged = s.ChargedAmount.Amount,
         s.OccurredAt,
         s.ApprovedBy,
         Gross = s.GrossTotal.Amount,

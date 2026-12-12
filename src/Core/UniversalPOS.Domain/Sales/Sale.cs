@@ -149,7 +149,8 @@ public sealed class Sale : Entity, ITenantOwned
     private readonly List<SalePayment> _payments = [];
 
     public Sale(Guid id, Guid tenantId, Guid branchId, Guid deviceId, Guid userId, string number, PriceMode priceMode, string? customerName,
-        IReadOnlyList<SaleLineDraft> lines, Money saleDiscount, IReadOnlyList<TenderDraft> tenders, DateTimeOffset occurredAt, Guid? approvedBy)
+        IReadOnlyList<SaleLineDraft> lines, Money saleDiscount, IReadOnlyList<TenderDraft> tenders, DateTimeOffset occurredAt, Guid? approvedBy,
+        Guid? customerId = null)
         : base(id)
     {
         ArgumentNullException.ThrowIfNull(lines);
@@ -161,6 +162,7 @@ public sealed class Sale : Entity, ITenantOwned
         Number = Guard.Required(number, "Sale number", 40);
         PriceMode = priceMode;
         CustomerName = Guard.Optional(customerName, "Customer name", 100);
+        CustomerId = customerId == Guid.Empty ? null : customerId;
         OccurredAt = Guard.Utc(occurredAt, nameof(occurredAt));
         ApprovedBy = approvedBy;
         Status = SaleStatus.Completed;
@@ -194,6 +196,10 @@ public sealed class Sale : Entity, ITenantOwned
         VatExemptSales = totals.VatExemptSales;
         ZeroRatedSales = totals.ZeroRatedSales;
         ApplyTenders(tenders);
+        if (ChargedAmount > Money.Zero && CustomerId is null)
+        {
+            throw new DomainException("Choose the customer to charge.");
+        }
     }
 
     private Sale() { }
@@ -212,6 +218,9 @@ public sealed class Sale : Entity, ITenantOwned
     public PriceMode PriceMode { get; private set; }
 
     public string? CustomerName { get; private set; }
+
+    /// <summary>The customer (Sprint 05b); <see cref="CustomerName"/> stays as the snapshot of the name.</summary>
+    public Guid? CustomerId { get; private set; }
 
     public DateTimeOffset OccurredAt { get; private set; }
 
@@ -249,6 +258,9 @@ public sealed class Sale : Entity, ITenantOwned
     public IReadOnlyList<SalePayment> Payments => _payments;
 
     public Money CostTotal => new(_lines.Sum(l => l.CostAmount.Amount));
+
+    /// <summary>Part of the total charged to the customer's account (utang).</summary>
+    public Money ChargedAmount => new(_payments.Where(p => p.IsAccount).Sum(p => p.Amount.Amount));
 
     public void MarkVoided(Guid voidId)
     {
@@ -401,6 +413,8 @@ public sealed class SalePayment
     public Money Change { get; private set; }
 
     public string? Reference { get; private set; }
+
+    public bool IsAccount => string.Equals(MethodCode, PaymentMethodSetting.AccountCode, StringComparison.Ordinal);
 }
 
 /// <summary>Cancels a completed sale (same day, manager approval). The sale stays as it was; stock goes back.</summary>

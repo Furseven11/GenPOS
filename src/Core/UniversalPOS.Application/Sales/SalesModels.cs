@@ -28,7 +28,8 @@ public sealed record CartInput(
     IReadOnlyList<CartLineInput> Lines,
     decimal SaleDiscount = 0,
     bool SaleDiscountPercent = false,
-    string? CustomerName = null)
+    string? CustomerName = null,
+    Guid? CustomerId = null)
 {
     public static CartInput Empty { get; } = new(PriceMode.Auto, []);
 }
@@ -80,7 +81,10 @@ public sealed record TenderInput(string MethodCode, decimal Amount, string? Refe
 
 public sealed record CompleteSaleCommand(CartInput Cart, IReadOnlyList<TenderInput> Tenders, Guid? ApprovalId = null);
 
-public sealed record CompleteSaleResult(Guid SaleId, string Number, decimal Total, decimal Tendered, decimal Change, bool PaidWithCash);
+/// <param name="Charged">Part charged to the customer's account (utang).</param>
+/// <param name="CustomerBalance">The customer's balance after the sale, when a customer was chosen.</param>
+public sealed record CompleteSaleResult(Guid SaleId, string Number, decimal Total, decimal Tendered, decimal Change, bool PaidWithCash,
+    decimal Charged = 0, decimal? CustomerBalance = null);
 
 public sealed record VoidSaleCommand(Guid SaleId, string Reason, Guid? ApprovalId = null);
 

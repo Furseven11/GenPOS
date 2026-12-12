@@ -35,10 +35,18 @@ public static class Permissions
     public const string SalesVoid = "sales.void";
     public const string SalesReprint = "sales.reprint";
     public const string SalesViewAll = "sales.view_all";
+    public const string CustomersView = "customers.view";
+    public const string CustomersAdd = "customers.add";
+    public const string CustomersManage = "customers.manage";
+    public const string CustomersCharge = "customers.charge";
+    public const string CustomersCreditOverLimit = "customers.credit_over_limit";
+    public const string CustomersPayment = "customers.payment";
+    public const string CustomersPaymentVoid = "customers.payment_void";
+    public const string CustomersAdjust = "customers.adjust";
 
     /// <summary>Highest <see cref="PermissionDefinition.Since"/>. 1 = Sprint 02, 2 = Sprint 03 (catalog), 3 = Sprint 04 (inventory),
-    /// 4 = Sprint 05 (selling).</summary>
-    public const int CatalogVersion = 4;
+    /// 4 = Sprint 05 (selling), 5 = Sprint 05b (customers and utang).</summary>
+    public const int CatalogVersion = 5;
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -64,6 +72,14 @@ public static class Permissions
         new(SalesVoid, "Void a completed sale (same day)", Approvable: true, Since: 4),
         new(SalesReprint, "Reprint a receipt", Approvable: true, ReadOnly: true, Since: 4),
         new(SalesViewAll, "See other users' sales", Approvable: false, ReadOnly: true, Since: 4),
+        new(CustomersView, "See customers, balances and statements", Approvable: false, ReadOnly: true, Since: 5),
+        new(CustomersAdd, "Add a customer (name and phone, no credit limit)", Approvable: true, Since: 5),
+        new(CustomersManage, "Edit customers, credit limits, terms and status", Approvable: true, Since: 5),
+        new(CustomersCharge, "Charge sales to a customer's account within the limit", Approvable: true, Since: 5),
+        new(CustomersCreditOverLimit, "Charge over the credit limit, to a blocked or past-due customer", Approvable: true, Since: 5),
+        new(CustomersPayment, "Take customer payments on account", Approvable: true, Since: 5),
+        new(CustomersPaymentVoid, "Void a customer payment (same day)", Approvable: true, Since: 5),
+        new(CustomersAdjust, "Adjust a customer balance (opening balance, corrections)", Approvable: true, Since: 5),
     ];
 
     public static PermissionDefinition? Find(string key) => All.FirstOrDefault(p => p.Key == key);
@@ -92,7 +108,15 @@ public static class SystemRoles
             Identity.Permissions.SalesSell, Identity.Permissions.SalesDiscount, Identity.Permissions.SalesDiscountOverLimit,
             Identity.Permissions.SalesPriceOverride, Identity.Permissions.SalesVoid, Identity.Permissions.SalesReprint,
             Identity.Permissions.SalesViewAll,
+            Identity.Permissions.CustomersView, Identity.Permissions.CustomersAdd, Identity.Permissions.CustomersManage,
+            Identity.Permissions.CustomersCharge, Identity.Permissions.CustomersCreditOverLimit, Identity.Permissions.CustomersPayment,
+            Identity.Permissions.CustomersPaymentVoid, Identity.Permissions.CustomersAdjust,
         ]),
-        (Cashier, "Cashier", [Identity.Permissions.InventoryView, Identity.Permissions.SalesSell, Identity.Permissions.SalesDiscount]),
+        (Cashier, "Cashier",
+        [
+            Identity.Permissions.InventoryView, Identity.Permissions.SalesSell, Identity.Permissions.SalesDiscount,
+            Identity.Permissions.CustomersView, Identity.Permissions.CustomersAdd, Identity.Permissions.CustomersCharge,
+            Identity.Permissions.CustomersPayment,
+        ]),
     ];
 }

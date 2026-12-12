@@ -57,9 +57,12 @@ internal sealed partial class FakeStore : IUnitOfWork, ITenantRepository, IBusin
         finally
         {
             _staged.Clear();
+            ClearPending();
             _depth--;
         }
     }
+
+    partial void ClearPending();
 
     public Task<bool> AnyAsync(CancellationToken cancellationToken = default) => Task.FromResult(Tenants.Count > 0);
 

@@ -15,7 +15,8 @@ public sealed record ReceiptData(
     DateTimeOffset LocalTime,
     string? Footer,
     string? VoidNumber,
-    DateTimeOffset? ReprintedAtLocal);
+    DateTimeOffset? ReprintedAtLocal,
+    Customers.CreditReceiptInfo? Credit = null);
 
 /// <summary>
 /// Builds the receipt for the paper width. Until the terminal is registered with the BIR (Sprint 06 and later) the
@@ -97,6 +98,11 @@ public static class ReceiptBuilder
         }
 
         lines.Add(new ReceiptColumnsLine("CHANGE", Amount(s.Change.Amount), Bold: true));
+        if (data.Credit is { } credit)
+        {
+            lines.AddRange(Customers.CustomerDocuments.CreditLines(credit));
+        }
+
         lines.Add(new ReceiptSeparatorLine());
         lines.Add(new ReceiptColumnsLine("VATable sales", Amount(s.VatableSales.Amount)));
         lines.Add(new ReceiptColumnsLine("VAT", Amount(s.VatAmount.Amount)));
