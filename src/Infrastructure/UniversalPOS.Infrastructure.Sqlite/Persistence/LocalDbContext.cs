@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Customers;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Devices;
 using UniversalPOS.Domain.Identity;
@@ -44,6 +45,11 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
     public DbSet<SaleVoid> SaleVoids => Set<SaleVoid>();
     public DbSet<HeldCart> HeldCarts => Set<HeldCart>();
     public DbSet<PriceBreak> PriceBreaks => Set<PriceBreak>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerAccount> CustomerAccounts => Set<CustomerAccount>();
+    public DbSet<CustomerTransaction> CustomerTransactions => Set<CustomerTransaction>();
+    public DbSet<CustomerPayment> CustomerPayments => Set<CustomerPayment>();
+    public DbSet<CustomerPaymentVoid> CustomerPaymentVoids => Set<CustomerPaymentVoid>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

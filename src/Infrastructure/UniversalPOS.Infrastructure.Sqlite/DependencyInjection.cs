@@ -58,6 +58,8 @@ public static class DependencyInjection
         services.AddScoped<IHeldCartRepository, HeldCartRepository>();
         services.AddScoped<IPriceBreakRepository, PriceBreakRepository>();
         services.AddScoped<ISalesSettingsRepository, SalesSettingsRepository>();
+        services.AddScoped<ICustomerRepository, CustomerRepository>();
+        services.AddScoped<ICustomerLedgerRepository, CustomerLedgerRepository>();
         services.AddScoped<IDocumentNumberer, DocumentNumberer>();
         return services;
 

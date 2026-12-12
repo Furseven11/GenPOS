@@ -21,6 +21,9 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         b.Property(x => x.CustomerName).HasMaxLength(100);
         b.Property(x => x.RowVersion).IsConcurrencyToken();
         b.Ignore(x => x.CostTotal);
+        b.Ignore(x => x.ChargedAmount);
+        b.HasOne<Domain.Customers.Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => x.CustomerId);
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.BranchId, x.OccurredAt });
@@ -53,6 +56,7 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
             o.Property(x => x.MethodCode).HasMaxLength(20).IsRequired();
             o.Property(x => x.MethodName).HasMaxLength(50).IsRequired();
             o.Property(x => x.Reference).HasMaxLength(60);
+            o.Ignore(x => x.IsAccount);
         });
         b.Navigation(x => x.Payments).HasField("_payments").UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
     }
