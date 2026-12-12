@@ -75,6 +75,17 @@ public sealed class UserManagementHandler(
         return list.OrderBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase).Select(ToSummary).ToList();
     }
 
+    /// <summary>Locked users, for managers who may unlock but not manage users.</summary>
+    public async Task<IReadOnlyList<UserSummary>> ListLockedAsync(Guid? approvalId = null, CancellationToken cancellationToken = default)
+    {
+        var actor = await authorization.EnsureAsync(Permissions.SecurityUnlockUser, approvalId, cancellationToken);
+        var list = await users.ListAsync(actor.TenantId, cancellationToken);
+        return list.Where(u => u.IsLocked)
+            .OrderBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(ToSummary)
+            .ToList();
+    }
+
     /// <summary>Active users who can sign in at this store, for the sign-in tiles. Needs no session.</summary>
     public async Task<IReadOnlyList<SignInUser>> ListForSignInAsync(CancellationToken cancellationToken = default)
     {

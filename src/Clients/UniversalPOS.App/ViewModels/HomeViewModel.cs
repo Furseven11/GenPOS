@@ -64,6 +64,10 @@ public sealed partial class HomeViewModel : PageViewModel, IDisposable
     [ObservableProperty]
     public partial bool CanManageUsers { get; set; }
 
+    /// <summary>May unlock users but not manage them (Manager): gets the "Unlock users" screen.</summary>
+    [ObservableProperty]
+    public partial bool CanOnlyUnlockUsers { get; set; }
+
     [ObservableProperty]
     public partial bool CanManageRoles { get; set; }
 
@@ -85,6 +89,7 @@ public sealed partial class HomeViewModel : PageViewModel, IDisposable
         var current = _session.Current;
         UserName = current?.DisplayName ?? string.Empty;
         CanManageUsers = current?.Has(Permissions.UsersManage) == true;
+        CanOnlyUnlockUsers = !CanManageUsers && current?.Has(Permissions.SecurityUnlockUser) == true;
         CanManageRoles = current?.Has(Permissions.RolesManage) == true;
         CanManageBusiness = current?.Has(Permissions.BusinessEdit) == true || current?.Has(Permissions.BranchesManage) == true;
         CanEditSettings = current?.Has(Permissions.SettingsEdit) == true;

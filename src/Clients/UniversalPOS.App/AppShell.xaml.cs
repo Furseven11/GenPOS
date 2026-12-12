@@ -12,6 +12,7 @@ public partial class AppShell : Shell
         // Screens pushed on top of Home or First run (back button returns).
         Routing.RegisterRoute(Routes.JoinAccount, typeof(JoinAccountPage));
         Routing.RegisterRoute(Routes.Users, typeof(UsersPage));
+        Routing.RegisterRoute(Routes.LockedUsers, typeof(LockedUsersPage));
         Routing.RegisterRoute(Routes.UserEdit, typeof(UserEditPage));
         Routing.RegisterRoute(Routes.Roles, typeof(RolesPage));
         Routing.RegisterRoute(Routes.RoleEdit, typeof(RoleEditPage));

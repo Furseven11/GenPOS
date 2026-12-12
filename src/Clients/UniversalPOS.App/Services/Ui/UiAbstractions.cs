@@ -53,6 +53,7 @@ public static class Routes
     // Pushed screens.
     public const string JoinAccount = "joinaccount";
     public const string Users = "users";
+    public const string LockedUsers = "lockedusers";
     public const string UserEdit = "useredit";
     public const string Roles = "roles";
     public const string RoleEdit = "roleedit";

@@ -26,6 +26,7 @@
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Manage" FontAttributes="Bold" />
                     <Button Text="Users" Command="{Binding GoCommand}" CommandParameter="users" IsVisible="{Binding CanManageUsers}" />
+                    <Button Text="Unlock users" Command="{Binding GoCommand}" CommandParameter="lockedusers" IsVisible="{Binding CanOnlyUnlockUsers}" />
                     <Button Text="Roles and permissions" Command="{Binding GoCommand}" CommandParameter="roles" IsVisible="{Binding CanManageRoles}" />
                     <Button Text="Business and stores" Command="{Binding GoCommand}" CommandParameter="business" IsVisible="{Binding CanManageBusiness}" />
                     <Button Text="Security settings" Command="{Binding GoCommand}" CommandParameter="securitysettings" IsVisible="{Binding CanEditSettings}" />

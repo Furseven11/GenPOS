@@ -91,6 +91,7 @@ public static class MauiProgram
         AddScreen<ApprovalPage, ApprovalViewModel>(services);
         AddScreen<HomePage, HomeViewModel>(services);
         AddScreen<UsersPage, UsersViewModel>(services);
+        AddScreen<LockedUsersPage, LockedUsersViewModel>(services);
         AddScreen<UserEditPage, UserEditViewModel>(services);
         AddScreen<RolesPage, RolesViewModel>(services);
         AddScreen<RoleEditPage, RoleEditViewModel>(services);

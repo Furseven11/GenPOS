@@ -115,7 +115,11 @@ public sealed class IdentityTests : IDisposable
         }
 
         await SignIn.SignInWithPinAsync("mara", ManagerPin);
+        var locked = await Users.ListLockedAsync();
+        locked.Select(u => u.Id).ShouldBe([_cashierId]);
+        await Should.ThrowAsync<ApprovalRequiredException>(() => Users.ListAsync());
         await Users.UnlockAsync(new UnlockUserCommand(_cashierId));
+        (await Users.ListLockedAsync()).ShouldBeEmpty();
         await SignIn.SignOutAsync();
 
         await SignIn.SignInWithPinAsync("carl", CashierPin);
