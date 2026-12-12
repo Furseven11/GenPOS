@@ -35,3 +35,50 @@ public sealed class MauiAppEnvironment : IAppEnvironment
 
     public string AppVersion => AppInfo.Current.VersionString;
 }
+
+/// <summary>CSV files through the system file picker and the toolkit's file saver.</summary>
+public sealed class MauiFileExchange : IFileExchange
+{
+    /// <summary>Largest file read for import (a 50,000-row catalog is well under this).</summary>
+    private const long MaxBytes = 20 * 1024 * 1024;
+
+    private static readonly FilePickerFileType CsvTypes = new(new Dictionary<Microsoft.Maui.Devices.DevicePlatform, IEnumerable<string>>
+    {
+        [Microsoft.Maui.Devices.DevicePlatform.Android] = ["text/csv", "text/comma-separated-values", "text/plain", "application/vnd.ms-excel"],
+        [Microsoft.Maui.Devices.DevicePlatform.WinUI] = [".csv", ".txt"],
+    });
+
+    public async Task<(string FileName, string Text)?> PickTextFileAsync(CancellationToken cancellationToken = default)
+    {
+        var file = await MainThread.InvokeOnMainThreadAsync(() =>
+            FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Choose a CSV file", FileTypes = CsvTypes }));
+        if (file is null)
+        {
+            return null;
+        }
+
+        await using var stream = await file.OpenReadAsync();
+        if (stream.CanSeek && stream.Length > MaxBytes)
+        {
+            throw new UniversalPOS.Application.Common.ValidationException("The file is larger than 20 MB.");
+        }
+
+        using var reader = new StreamReader(stream, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return (file.FileName, await reader.ReadToEndAsync(cancellationToken));
+    }
+
+    public async Task<string?> SaveTextFileAsync(string suggestedName, string text, CancellationToken cancellationToken = default)
+    {
+        using var stream = new MemoryStream(new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text));
+        var result = await CommunityToolkit.Maui.Storage.FileSaver.Default.SaveAsync(suggestedName, stream, cancellationToken);
+        if (result.IsSuccessful)
+        {
+            return result.FilePath;
+        }
+
+        // Cancelling the save dialog is reported as a failure too; treat it as "no file".
+        var cancelled = result.Exception is null or OperationCanceledException
+                        || result.Exception.Message.Contains("cancel", StringComparison.OrdinalIgnoreCase);
+        return cancelled ? null : throw result.Exception!;
+    }
+}

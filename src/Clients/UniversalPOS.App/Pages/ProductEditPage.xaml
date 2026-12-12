@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.ProductEditPage"
+             x:DataType="vm:ProductEditViewModel"
+             Title="Product">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" Padding="24" MaximumWidthRequest="700">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+
+            <!-- Details -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Details" FontAttributes="Bold" />
+                    <Label Text="SKU (your item code)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding Sku}" Placeholder="e.g. COLA-330" IsEnabled="{Binding IsNew}" />
+                    <Label Text="Name" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding Name}" Placeholder="e.g. Cola 330ml can" />
+                    <Label Text="Name on receipt (max 32 letters; blank = start of the name)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding ReceiptName}" MaxLength="32" />
+                    <Picker Title="Type" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType, Mode=TwoWay}" />
+                    <Picker Title="Base unit (how it is counted)" ItemsSource="{Binding AllUnits}" SelectedItem="{Binding SelectedBaseUnit, Mode=TwoWay}"
+                            IsEnabled="{Binding IsNew}" />
+                    <Picker Title="Tax" ItemsSource="{Binding TaxCategories}" SelectedItem="{Binding SelectedTax, Mode=TwoWay}" />
+                    <Picker Title="Category" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" />
+                    <Picker Title="Brand" ItemsSource="{Binding Brands}" SelectedItem="{Binding SelectedBrand, Mode=TwoWay}" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Switch IsToggled="{Binding AllowPriceOverride}" VerticalOptions="Center" />
+                        <Label Text="Cashier may change the price at the till" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding IsNew}">
+                        <Label Text="Barcode (optional)" Style="{StaticResource Caption}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Entry Text="{Binding FirstBarcode}" Placeholder="Scan or type" />
+                            <Button Grid.Column="1" Text="Make one" Style="{StaticResource SecondaryButton}" Command="{Binding GenerateBarcodeCommand}" />
+                        </Grid>
+                        <Label Text="Price for all stores (optional)" Style="{StaticResource Caption}" />
+                        <Entry Text="{Binding FirstPrice}" Placeholder="e.g. 25.00" Keyboard="Numeric" />
+                    </VerticalStackLayout>
+
+                    <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
+                    <Button Text="Deactivate / reactivate" Style="{StaticResource SecondaryButton}" Command="{Binding ToggleActiveCommand}"
+                            IsVisible="{Binding IsExisting}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Units and prices -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsExisting}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Units and prices" FontAttributes="Bold" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding UnitRows}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProductUnitRow">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                        <Label Text="{Binding PriceLine}" />
+                                        <Label Text="{Binding Scheduled}" Style="{StaticResource Caption}" IsVisible="{Binding HasScheduled}" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Text="Remove" Style="{StaticResource SecondaryButton}" VerticalOptions="Start"
+                                            IsVisible="{Binding CanRemove}"
+                                            Command="{Binding RemovePackSizeCommand, Source={RelativeSource AncestorType={x:Type vm:ProductEditViewModel}}, x:DataType=vm:ProductEditViewModel}"
+                                            CommandParameter="{Binding .}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <Label Text="Add a pack size" FontAttributes="Bold" Margin="0,8,0,0" />
+                    <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
+                        <Picker Title="Unit" ItemsSource="{Binding AllUnits}" SelectedItem="{Binding PackUnit, Mode=TwoWay}" />
+                        <Entry Grid.Column="1" Text="{Binding PackQuantity}" Placeholder="holds how many base units" Keyboard="Numeric" />
+                        <Button Grid.Column="2" Text="Add" Command="{Binding AddPackSizeCommand}" />
+                    </Grid>
+
+                    <Label Text="Set a price" FontAttributes="Bold" Margin="0,8,0,0" IsVisible="{Binding CanSetPrices}" />
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding CanSetPrices}">
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Picker Title="Unit" ItemsSource="{Binding ProductUnits}" SelectedItem="{Binding PriceUnit, Mode=TwoWay}" />
+                            <Entry Grid.Column="1" Text="{Binding NewPrice}" Placeholder="Price incl. VAT" Keyboard="Numeric" />
+                        </Grid>
+                        <HorizontalStackLayout Spacing="8">
+                            <Switch IsToggled="{Binding PriceForThisStore}" VerticalOptions="Center" />
+                            <Label Text="Only for this store" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                        <HorizontalStackLayout Spacing="8">
+                            <Switch IsToggled="{Binding PriceLater}" VerticalOptions="Center" />
+                            <Label Text="Start on a later date" VerticalOptions="Center" />
+                            <DatePicker Date="{Binding PriceDate, Mode=TwoWay}" IsVisible="{Binding PriceLater}" />
+                        </HorizontalStackLayout>
+                        <Button Text="Save price" Command="{Binding SetPriceCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        <Button Text="This store: use the all-stores price again" Style="{StaticResource SecondaryButton}"
+                                Command="{Binding UseAllStoresPriceCommand}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Barcodes -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsExisting}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Barcodes" FontAttributes="Bold" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding BarcodeRows}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProductBarcodeRow">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Label VerticalOptions="Center">
+                                        <Label.FormattedText>
+                                            <FormattedString>
+                                                <Span Text="{Binding Code}" FontAttributes="Bold" />
+                                                <Span Text="  " />
+                                                <Span Text="{Binding UnitCode}" />
+                                            </FormattedString>
+                                        </Label.FormattedText>
+                                    </Label>
+                                    <Button Grid.Column="1" Text="Remove" Style="{StaticResource SecondaryButton}"
+                                            Command="{Binding RemoveBarcodeCommand, Source={RelativeSource AncestorType={x:Type vm:ProductEditViewModel}}, x:DataType=vm:ProductEditViewModel}"
+                                            CommandParameter="{Binding .}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <Entry Text="{Binding NewBarcode}" Placeholder="Scan or type a barcode" />
+                        <Picker Grid.Column="1" Title="Unit" ItemsSource="{Binding ProductUnits}" SelectedItem="{Binding BarcodeUnit, Mode=TwoWay}" />
+                        <Button Grid.Column="2" Text="Make one" Style="{StaticResource SecondaryButton}" Command="{Binding GenerateBarcodeCommand}" />
+                    </Grid>
+                    <Button Text="Add barcode" Command="{Binding AddBarcodeCommand}" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

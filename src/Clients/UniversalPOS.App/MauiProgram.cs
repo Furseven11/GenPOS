@@ -75,6 +75,7 @@ public static class MauiProgram
         services.AddSingleton<IUiDispatcher, MainThreadDispatcher>();
         services.AddSingleton<IAppEnvironment, MauiAppEnvironment>();
         services.AddSingleton<IApprovalPrompt, ApprovalPrompt>();
+        services.AddSingleton<IFileExchange, MauiFileExchange>();
         services.AddSingleton<SessionScreens>();
         services.AddSingleton<ISessionScreens>(sp => sp.GetRequiredService<SessionScreens>());
         services.AddSingleton<InactivityMonitor>();
@@ -100,6 +101,11 @@ public static class MauiProgram
         AddScreen<AuditLogPage, AuditLogViewModel>(services);
         AddScreen<CloudAccountPage, CloudAccountViewModel>(services);
         AddScreen<ChangeCredentialsPage, ChangeCredentialsViewModel>(services);
+        AddScreen<ProductsPage, ProductsViewModel>(services);
+        AddScreen<ProductEditPage, ProductEditViewModel>(services);
+        AddScreen<CatalogSetupPage, CatalogSetupViewModel>(services);
+        AddScreen<CatalogCsvPage, CatalogCsvViewModel>(services);
+        AddScreen<PriceCheckPage, PriceCheckViewModel>(services);
 
         return builder.Build();
     }

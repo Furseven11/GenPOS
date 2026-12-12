@@ -24,6 +24,16 @@
 
             <Border Padding="16" StrokeShape="RoundRectangle 8">
                 <VerticalStackLayout Spacing="8">
+                    <Label Text="Products" FontAttributes="Bold" />
+                    <Button Text="Price check (scan a barcode)" Command="{Binding GoCommand}" CommandParameter="pricecheck" />
+                    <Button Text="Products and prices" Command="{Binding GoCommand}" CommandParameter="products" />
+                    <Button Text="Categories, brands and units" Command="{Binding GoCommand}" CommandParameter="catalogsetup" IsVisible="{Binding CanManageCatalog}" />
+                    <Button Text="Import or export products (CSV)" Command="{Binding GoCommand}" CommandParameter="catalogcsv" IsVisible="{Binding CanManageCatalog}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
                     <Label Text="Manage" FontAttributes="Bold" />
                     <Button Text="Users" Command="{Binding GoCommand}" CommandParameter="users" IsVisible="{Binding CanManageUsers}" />
                     <Button Text="Unlock users" Command="{Binding GoCommand}" CommandParameter="lockedusers" IsVisible="{Binding CanOnlyUnlockUsers}" />
@@ -49,16 +59,6 @@
                         </Label.Triggers>
                     </Label>
                     <Button Text="Refresh" Command="{Binding RefreshCommand}" Style="{StaticResource SecondaryButton}" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Border Padding="16" StrokeShape="RoundRectangle 8">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Scanner test" FontAttributes="Bold" />
-                    <Label Text="Tap the box, then press the scan button and scan a barcode." Style="{StaticResource Caption}" />
-                    <Entry x:Name="ScanEntry" Text="{Binding ScanInput}" Placeholder="Scan here"
-                           ReturnCommand="{Binding SubmitScanCommand}" />
-                    <Label Text="{Binding LastScan, StringFormat='Last scan: {0}'}" />
                 </VerticalStackLayout>
             </Border>
         </VerticalStackLayout>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.PriceCheckPage"
+             x:DataType="vm:PriceCheckViewModel"
+             Title="Price check">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" Padding="24" MaximumWidthRequest="600">
+            <Label Text="Price check" Style="{StaticResource Title}" />
+            <Label Text="Tap the box, then press the scan button and scan a barcode. You can also type it and press Enter."
+                   Style="{StaticResource Caption}" />
+            <Entry x:Name="ScanEntry" Text="{Binding ScanInput}" Placeholder="Scan here" ReturnCommand="{Binding SubmitCommand}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" />
+            <Button Text="Add a product with this barcode" Command="{Binding AddScannedCommand}" IsVisible="{Binding CanAddScanned}" />
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasResult}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="{Binding ProductName}" FontAttributes="Bold" FontSize="20" />
+                    <Label Text="{Binding PriceText}" FontSize="28" FontAttributes="Bold" />
+                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                    <Button Text="Open product" Style="{StaticResource SecondaryButton}" Command="{Binding OpenProductCommand}" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

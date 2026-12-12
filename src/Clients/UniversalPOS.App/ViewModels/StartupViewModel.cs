@@ -27,6 +27,9 @@ public sealed partial class StartupViewModel(
             await initializer.InitializeAsync();
 
             await using var scope = scopes.CreateAsyncScope();
+
+            // Bring data from an older app version up to date (catalog seed, new permissions). No-op when current.
+            await scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Catalog.StartupUpgradeHandler>().RunAsync();
             var state = await scope.ServiceProvider.GetRequiredService<FirstUserHandler>().GetStartupStateAsync();
             return state switch
             {

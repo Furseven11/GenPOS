@@ -12,8 +12,8 @@
     <!-- Identity. ApplicationId must NEVER change: a different id installs a second, empty app (CLAUDE.md §4). -->
     <ApplicationTitle>UniversalPOS</ApplicationTitle>
     <ApplicationId>com.universalpos.app</ApplicationId>
-    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
-    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>0.3.0</ApplicationDisplayVersion>
+    <ApplicationVersion>3</ApplicationVersion>
 
     <!-- Unpackaged Windows app: bundle the Windows App SDK runtime so it starts without a separate
          Windows App Runtime install (otherwise the exe exits with code 3 at bootstrap). -->

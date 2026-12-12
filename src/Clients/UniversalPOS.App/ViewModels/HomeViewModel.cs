@@ -1,9 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
-using UniversalPOS.App.Hardware;
 using UniversalPOS.App.Services.Ui;
-using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Application.Identity;
@@ -12,25 +10,19 @@ using Permissions = UniversalPOS.Domain.Identity.Permissions;
 
 namespace UniversalPOS.App.ViewModels;
 
-/// <summary>Home: who is signed in, the menu they may use, sync status and the scanner test.</summary>
-public sealed partial class HomeViewModel : PageViewModel, IDisposable
+/// <summary>Home: who is signed in, the menu they may use and sync status.</summary>
+public sealed partial class HomeViewModel : PageViewModel
 {
     private readonly ICloudHealthProbe _health;
-    private readonly KeyboardWedgeScanner _scanner;
     private readonly ICurrentSession _session;
     private readonly INavigator _navigator;
-    private readonly IUiDispatcher _dispatcher;
 
-    public HomeViewModel(CommandRunner runner, ICloudHealthProbe health, KeyboardWedgeScanner scanner,
-        ICurrentSession session, INavigator navigator, IUiDispatcher dispatcher)
+    public HomeViewModel(CommandRunner runner, ICloudHealthProbe health, ICurrentSession session, INavigator navigator)
         : base(runner)
     {
         _health = health;
-        _scanner = scanner;
         _session = session;
         _navigator = navigator;
-        _dispatcher = dispatcher;
-        _scanner.BarcodeScanned += OnBarcodeScanned;
     }
 
     [ObservableProperty]
@@ -53,12 +45,6 @@ public sealed partial class HomeViewModel : PageViewModel, IDisposable
 
     [ObservableProperty]
     public partial string? CloudWarning { get; set; }
-
-    [ObservableProperty]
-    public partial string ScanInput { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string LastScan { get; set; } = "—";
 
     // Menu visibility only; every command re-checks the permission in the Application layer.
     [ObservableProperty]
@@ -83,6 +69,9 @@ public sealed partial class HomeViewModel : PageViewModel, IDisposable
     [ObservableProperty]
     public partial bool CanLinkAccount { get; set; }
 
+    [ObservableProperty]
+    public partial bool CanManageCatalog { get; set; }
+
     [RelayCommand]
     public async Task RefreshAsync()
     {
@@ -95,6 +84,7 @@ public sealed partial class HomeViewModel : PageViewModel, IDisposable
         CanEditSettings = current?.Has(Permissions.SettingsEdit) == true;
         CanViewAudit = current?.Has(Permissions.AuditView) == true;
         CanLinkAccount = current?.Has(Permissions.BusinessLink) == true;
+        CanManageCatalog = current?.Has(Permissions.CatalogManage) == true;
 
         var loaded = await RunAsync(async (sp, _) =>
         {
@@ -143,17 +133,4 @@ public sealed partial class HomeViewModel : PageViewModel, IDisposable
             await RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().SignOutAsync());
         }
     }
-
-    /// <summary>Keyboard-wedge scanners "type" the code and press Enter in the focused field.</summary>
-    [RelayCommand]
-    private void SubmitScan()
-    {
-        _scanner.Submit(ScanInput);
-        ScanInput = string.Empty;
-    }
-
-    private void OnBarcodeScanned(object? sender, BarcodeScannedEventArgs e) =>
-        _dispatcher.Post(() => LastScan = $"{e.Code}  ({e.Source})");
-
-    public void Dispose() => _scanner.BarcodeScanned -= OnBarcodeScanned;
 }

@@ -41,6 +41,16 @@ public interface IApprovalPrompt
     Task<Guid?> RequestAsync(string permission, CancellationToken cancellationToken = default);
 }
 
+/// <summary>Lets the user pick a text file to read, or choose where to save one (CSV import/export).</summary>
+public interface IFileExchange
+{
+    /// <summary>Returns the file name and its text, or null when cancelled.</summary>
+    Task<(string FileName, string Text)?> PickTextFileAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Returns where the file was saved, or null when cancelled.</summary>
+    Task<string?> SaveTextFileAsync(string suggestedName, string text, CancellationToken cancellationToken = default);
+}
+
 public static class Routes
 {
     // Top-level screens (absolute routes; navigating to them clears the back stack).
@@ -62,6 +72,14 @@ public static class Routes
     public const string AuditLog = "auditlog";
     public const string CloudAccount = "cloudaccount";
     public const string ChangeCredentials = "changecredentials";
+    public const string Products = "products";
+    public const string ProductEdit = "productedit";
+    public const string CatalogSetup = "catalogsetup";
+    public const string CatalogCsv = "catalogcsv";
+    public const string PriceCheck = "pricecheck";
+
+    /// <summary>Query parameter that carries a scanned barcode to the product screen ("Add product" from price check).</summary>
+    public const string BarcodeParameter = "barcode";
 
     /// <summary>Query parameter that carries an entity id (user, role) to an edit screen.</summary>
     public const string IdParameter = "id";
