@@ -21,7 +21,7 @@ MAUI shapes and tables; no new package).
 
 **Approved Dec 13, 2026 with all defaults** (POs, supplier payables, managers record expenses, weighted-average cost
 for profit, profit for the Owner and Admin roles only, monthly CSV export including zero-sales months). **Built Dec 13**
-(app 0.9.0 (9), migration `S8_SuppliersExpenses`, permissions catalogue 8); waiting for the owner's PC run (task 6)
+(app 0.9.0 (9), migration `S8_SuppliersExpenses`, permissions catalogue 8); **first PC test passed Dec 13** (more testing with real users to follow)
 and the Z108 (task 7). Standing rule: no paid tools or subscriptions.
 
 ## Design summary
@@ -140,7 +140,7 @@ dotnet build src/Clients/UniversalPOS.App -f net10.0-windows10.0.19041.0 -t:Run
         deliveries; Purchase orders; Expenses (record, photo, void); Dashboard with period filter; Reports with CSV
         export and print; BIR reports and monthly export; Home buttons.
 - [x] 5. **Tests and build.** Unit and integration tests; view models compile-checked; CI green.
-- [ ] 6. **Run on the owner's PC.** Add two suppliers; PO for rice, receive part of it on terms; pay part from the
+- [x] 6. **Run on the owner's PC.** Add two suppliers; PO for rice, receive part of it on terms; pay part from the
         drawer; record two expenses (one from the drawer); sell for a day; check the dashboard and the profit report
         against a hand calculation; export a report CSV; BIR reports; monthly export.
 - [ ] 7. **Z108 (next branch visit).** Dashboard and reports on the portrait screen; report print on the built-in
