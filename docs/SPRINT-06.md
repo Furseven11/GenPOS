@@ -18,8 +18,8 @@ to the BIR EIS (design-ready only, §4); sync of these records (server phase).
 **Approved Dec 13, 2026** with the default answers to all six questions (VAT-registered; SC, PWD and the 5 % BNPC
 discount on, Solo Parent/NAAC/MOV off; 30-day returns with cash, original method or customer account, always with a
 manager; one series for cash and charge sales; buyer details from ₱1,000; practitioner questions in
-`COMPLIANCE-PH.md` §3). **Built Dec 13** (app 0.7.0): tasks 1–6 and 9 done; task 7 (owner's PC run) and task 8
-(Z108) are open. Standing rule: no paid tools or subscriptions.
+`COMPLIANCE-PH.md` §3). **Built Dec 13** (app 0.7.0): tasks 1–6 and 9 done; task 7 (owner's PC run) passed on Dec 13;
+task 8 (Z108) is open. Standing rule: no paid tools or subscriptions.
 
 ## Design summary
 
@@ -75,7 +75,7 @@ product flags, discount register), tests. **No new NuGet packages expected** (AE
 - [x] 5. **App screens:** BIR registration (settings), Return items (from sale details), special discount and buyer
         details on the till, e-journal viewer and export, discount register, product flags.
 - [x] 6. **Tests and build.** Unit and integration tests; view models compile-checked; CI green.
-- [ ] 7. **Run on the owner's PC.** Sell, void and return with the series numbers; apply an SC discount to a medicine
+- [x] 7. **Run on the owner's PC.** Sell, void and return with the series numbers; apply an SC discount to a medicine
         and the 5 % BNPC discount to rice up to the weekly cap; buyer details above ₱1,000; e-journal shows every
         document and exports; grand total only grows; enter test BIR details on a test install and see the registered
         layout (then remove them; real details only after accreditation).
