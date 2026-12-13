@@ -16,6 +16,9 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Product photo can be taken with the camera (Android permission CAMERA) or chosen from a file.
 - Receipts and slips end with a small "TindahanMate POS / by Fourseventechnology.com" software line, after the BIR
   footer. No database change. `com.universalpos.app` 0.11.0 (11).
+- Deployment testing: Windows installer (Inno Setup, self-contained, unsigned; data in `%LOCALAPPDATA%` survives
+  update and uninstall; Windows Release builds no longer trimmed; CI uploads the installer) and signed Android
+  release APK scripts (`build/android`, keystore kept outside the repo; CI checks the Release build).
 
 ## 0.10.0 — Sprint 08b product setup, labels, Bluetooth printers, discount records (unreleased) — minor
 

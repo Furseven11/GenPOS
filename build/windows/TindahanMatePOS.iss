@@ -1,4 +1,5 @@
-; UniversalPOS — Windows installer (Inno Setup 6). Built by Build-WindowsInstaller.ps1; see docs/DEVELOPMENT.md §6b.
+; TindahanMate POS (code name UniversalPOS) — Windows installer (Inno Setup 6). Built by Build-WindowsInstaller.ps1; see docs/DEVELOPMENT.md §6b.
+; The exe keeps its code name UniversalPOS.App.exe and the data folder is unchanged by the rename (Sprint 08c).
 ;
 ; The installer only copies the self-contained, unpackaged app into {app}. The app's data (encrypted
 ; universalpos.db, its .bak copies, the SecureStorage key file, crash.log) lives under %LOCALAPPDATA% and is
@@ -18,7 +19,7 @@
   #define OutputDir "."
 #endif
 
-#define AppName "UniversalPOS"
+#define AppName "TindahanMate POS"
 #define AppExe  "UniversalPOS.App.exe"
 
 [Setup]
@@ -26,7 +27,9 @@ AppId={{6E0B3C52-8D7A-4F1E-9B2C-5A41D7E3F190}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=Four Seven Technology
+AppPublisher=Fourseventechnology.com
+AppPublisherURL=https://fourseventechnology.com
+AppComments=Your trusted partner in every sale.
 VersionInfoVersion={#AppVersion}
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
@@ -38,12 +41,15 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 UninstallDisplayIcon={app}\{#AppExe}
+SetupIconFile=tindahanmate.ico
+; An earlier test build may have installed into ...\UniversalPOS: Inno Setup keeps that folder on upgrade (same AppId).
+UsePreviousAppDir=yes
 UninstallDisplayName={#AppName}
-; Close a running UniversalPOS before replacing its files, and start it again afterwards.
+; Close a running TindahanMate POS before replacing its files, and start it again afterwards.
 CloseApplications=yes
 RestartApplications=no
 OutputDir={#OutputDir}
-OutputBaseFilename=UniversalPOS-Setup-{#AppVersion}-win-x64
+OutputBaseFilename=TindahanMatePOS-Setup-{#AppVersion}-win-x64
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern

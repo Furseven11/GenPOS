@@ -96,25 +96,31 @@ token is in SecureStorage. Neither is in the SQLite file or the logs.
 
 ## 6. Release APK (sideload)
 
-The release keystore stays **outside the repo**. Back it up offline; losing it means installed devices can never be updated.
+The release keystore stays **outside the repo**. Back it up to two safe places; losing the file or its password means
+installed devices can never be updated again (Android only updates an app signed with the same key).
 
 ```powershell
-keytool -genkeypair -v -keystore D:\secure\universalpos-release.keystore -alias universalpos -keyalg RSA -keysize 4096 -validity 10000
-$env:UPOS_ANDROID_KEYSTORE   = "D:\secure\universalpos-release.keystore"
-$env:UPOS_ANDROID_KEY_ALIAS  = "universalpos"
-$env:UPOS_ANDROID_STORE_PASS = "<store password>"
-$env:UPOS_ANDROID_KEY_PASS   = "<key password>"
-dotnet publish src/Clients/UniversalPOS.App -f net10.0-android -c Release -p:AndroidPackageFormat=apk
+cd C:\dev\GenPOS; git pull
+# Once only: creates %USERPROFILE%\TindahanMate-keys\universalpos-release.keystore (keytool asks for a password twice)
+powershell -ExecutionPolicy Bypass -File build\android\New-AndroidKeystore.ps1
+# Every release: asks for the password, builds and signs
+powershell -ExecutionPolicy Bypass -File build\android\Build-AndroidApk.ps1
 ```
 
-Passwords are read by the Android build from the environment (`env:` prefix in the csproj), never written to files.
-Install over an existing install with `adb install -r <apk>` or from a USB stick. Never `adb uninstall` or clear data on
-a device with real data without the owner's approval. Bump `ApplicationVersion` for every release.
+Output: `artifacts\android\TindahanMatePOS-<version>-android.apk` (git-ignored) and its SHA-256. The script keeps the
+password only in its own PowerShell process; the csproj reads it with the `env:` prefix, so it never reaches a file
+or a build log. CI builds the Release APK only as a check and never uploads it (it is signed with a throwaway key).
+
+Install from a USB stick (open the APK in the file manager, allow *Install unknown apps*) or with
+`adb install -r <apk>` (`-r` keeps app data). A device that already has a **Debug** build (signed with the PC's debug
+key) refuses the release APK as an update: it must be uninstalled first, which deletes its data. Only do that on a
+test device with test data, and never `adb uninstall` or clear data on a device with real data without the owner's
+approval. Bump `ApplicationVersion` (and `ApplicationDisplayVersion`) for every release.
 
 ## 6b. Windows installer (test installs, no paid certificate)
 
 **Approach:** a self-contained, *unpackaged* Release publish (bundles .NET 10 and the Windows App SDK runtime, so
-nothing else needs installing) wrapped in an **Inno Setup 6** installer (free). Files: `build/windows/UniversalPOS.iss`
+nothing else needs installing) wrapped in an **Inno Setup 6** installer (free). Files: `build/windows/TindahanMatePOS.iss`
 and `build/windows/Build-WindowsInstaller.ps1`.
 
 Why not MSIX yet: an MSIX keeps the app's data in its package folder, and Windows **deletes that folder when the app
@@ -132,16 +138,17 @@ git pull
 powershell -ExecutionPolicy Bypass -File build\windows\Build-WindowsInstaller.ps1
 ```
 
-Output: `artifacts\windows\UniversalPOS-Setup-<version>-win-x64.exe` (git-ignored) and its SHA-256. The version is
+Output: `artifacts\windows\TindahanMatePOS-Setup-<version>-win-x64.exe` (git-ignored) and its SHA-256. The version is
 `ApplicationDisplayVersion` from the app's csproj; bump it (and `ApplicationVersion`) for each release.
 
 ### Install, update, uninstall
 
 - Run the setup exe. It is not signed yet, so SmartScreen shows *Windows protected your PC*: click **More info →
-  Run anyway**. No admin rights needed: it installs for the current user in `%LOCALAPPDATA%\Programs\UniversalPOS`
-  (choose *Install for all users* in the first dialog to use `C:\Program Files\UniversalPOS` instead).
-- Start menu entry **UniversalPOS**, optional desktop icon.
-- **Update:** run the newer setup exe over the old one. It closes UniversalPOS if it is running, replaces the program
+  Run anyway**. No admin rights needed: it installs for the current user in `%LOCALAPPDATA%\Programs\TindahanMate POS`
+  (choose *Install for all users* in the first dialog to use `C:\Program Files\TindahanMate POS` instead).
+- Start menu entry **TindahanMate POS**, optional desktop icon. CI also uploads the installer as a build artifact
+  (*TindahanMatePOS-Setup-win-x64*, kept 14 days) on every push.
+- **Update:** run the newer setup exe over the old one. It closes TindahanMate POS if it is running, replaces the program
   files and keeps all data. The app backs up the database itself before applying migrations (§8).
 - **Uninstall** (Settings → Apps) removes only the program files. The data stays, and reinstalling picks it up again.
 - To copy the installer to another PC, use a USB stick; the data on that PC starts empty (each PC is its own device).
