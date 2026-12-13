@@ -16,8 +16,10 @@ records (server phase).
 
 ## Status
 
-**Draft, Dec 13, 2026 — waiting for the owner's approval** and answers to the questions at the end (defaults are
-used if you approve without answering). Standing rule: no paid tools or subscriptions.
+**Approved Dec 13, 2026 with all defaults** (shift required, shared drawer per terminal, blind count, manager for
+every cash out, manager Z once per business day after all shifts close and none on zero-sales days, ₱100 over/short
+threshold). **Built Dec 13** (app 0.8.0, migration `S7_CashSessions`, permissions catalogue 7). Waiting for the
+owner's PC run (task 7) and the Z108 checks (task 8). Standing rule: no paid tools or subscriptions.
 
 ## Design summary
 
@@ -60,29 +62,73 @@ with denomination count, X-reading, Z-reading, readings history, cash settings),
 
 ## Tasks
 
-- [ ] 1. **Domain.** Cash session (open, record movements, expected cash = fund + cash sales − change − cash
+- [x] 1. **Domain.** Cash session (open, record movements, expected cash = fund + cash sales − change − cash
         refunds + cash collections − payment-void refunds + cash in − cash out), count lines, over/short, close;
         X/Z reading models; Z-counter. Unit tests, including the drawer math with split payments and refunds.
-- [ ] 2. **Application.** Open/close shift; cash in, cash out, no-sale with approvals; sales, returns, voids and utang
+- [x] 2. **Application.** Open/close shift; cash in, cash out, no-sale with approvals; sales, returns, voids and utang
         payments take the open shift in the same unit of work (and are refused when a shift is required and none is
         open); X-reading (also mid-shift); Z-reading from the terminal totals since the last Z, with all shifts
         closed; missed-Z check; reprints marked `REPRINT`; everything journaled and audited. Permissions v7 and the
         one-time upgrade.
-- [ ] 3. **Documents.** Cash in/out slip, no-sale slip, X-reading and Z-reading layouts (32/48 columns), never
+- [x] 3. **Documents.** Cash in/out slip, no-sale slip, X-reading and Z-reading layouts (32/48 columns), never
         titled as a sales document; compliance tests.
-- [ ] 4. **Infrastructure.Sqlite.** Configurations, migration `S7_CashSessions`; upgrade test from S6 (old sales
+- [x] 4. **Infrastructure.Sqlite.** Configurations, migration `S7_CashSessions`; upgrade test from S6 (old sales
         without a shift, first Z covers them); Z reconciles with the e-journal and the grand total; rollback test (a
         failed close or Z writes nothing and uses no number); speed tests.
-- [ ] 5. **App screens:** shift bar on the till (shift no., cashier, Cash in, Cash out, Open drawer, Close shift),
+- [x] 5. **App screens:** shift bar on the till (shift no., cashier, Cash in, Cash out, Open drawer, Close shift),
         Open shift, Close shift with denomination count and blind count, X-reading, Z-reading (manager), Readings
         history, Cash settings, Home buttons.
-- [ ] 6. **Tests and build.** Unit and integration tests; view models compile-checked; CI green.
+- [x] 6. **Tests and build.** Unit and integration tests; view models compile-checked; CI green.
 - [ ] 7. **Run on the owner's PC.** Open a shift with ₱1,000; sell cash, GCash and on account; take an utang payment;
         do a cash return; cash out a pickup (manager); open the drawer (manager); close with a count ₱20 short (reason);
         X-reading; Z-reading; next day the Z-counter is 2 and the previous grand total matches.
 - [ ] 8. **Z108 (next branch visit).** Shift bar and count screen on the portrait screen; cash drawer kick on RJ12 if
         a drawer is attached; X/Z print on the built-in printer.
-- [ ] 9. Docs: `DATABASE.md` S7 marks, `CHANGELOG.md` 0.8.0 (minor), `COMPLIANCE-PH.md` status, files changed.
+- [x] 9. Docs: `DATABASE.md` S7 marks, `CHANGELOG.md` 0.8.0 (minor), `COMPLIANCE-PH.md` status, files changed.
+
+## As built
+
+- **Domain** (`Domain/Cash`): `CashSession` (per terminal, number from the `Shift` series, starting fund, owned count
+  lines, `Close` records expected, counted, over/short, reason, closer and approver; `MarkInZ`), `CashMovement`
+  (append-only, signed amount, kinds Sale / SaleVoid / Return / Payment / PaymentVoid / CashIn / CashOut / NoSale,
+  reasons Change fund / Pickup / Expense / Other; a note is required for a no-sale and for a cash out that is not a
+  pickup), `Reading` (X or Z; a Z checks present grand total = previous + net sales and stores the totals sequence
+  range), `CashSettings` (key `cash`). Expected cash = starting fund + the sum of the shift's cash movements.
+  `SeriesType` gains ZReading (the Z-counter), Shift and CashSlip. `TerminalTotalEntry.Sequence` numbers the totals
+  so a Z covers exactly the entries after the previous Z. Permissions catalogue 7: `cash.shift`, `cash.in`,
+  `cash.out`, `cash.no_sale`, `cash.close_other`, `cash.variance_over_limit`, `readings.x`, `readings.z`.
+- **Application** (`Application/Cash`): `CashDrawer` (sales, voids, returns and utang payments refuse to run without
+  an open shift when one is required, and write their drawer lines in the document's unit of work), `ShiftHandler`
+  (status, open, cash in/out, no-sale, preview count, close with one approval for the strongest missing right,
+  X so far, settings), `ReadingHandler` (Z check, Z, list, view, reprint marked `REPRINT`), `ReadingCalculator`
+  (per payment method, per cashier, cash moves, over/short), slips `CS-…`, X numbers `X-<shift>`, Z numbers
+  `Z-<counter>`. Everything is journaled, audited and queued in the outbox.
+- **Differences from the plan:** drawer links are `cash_movements` rows that point at the document (sale, void,
+  return, payment), not new `cash_session_id` columns on those tables; non-cash tenders are not counted at close
+  (they come from the movements); the Z's breakdown by payment method comes from the movements of the shifts it
+  covers. A Z is blocked while a shift is open, when there is nothing to report, or when today's Z was already
+  taken; Home and the drawer screen show a reminder when an earlier day has no Z.
+- **SQLite:** `cash_sessions` (one open per terminal via a filtered unique index) + `cash_count_lines`,
+  `cash_movements`, `readings` (unique Z-counter per terminal); `terminal_totals.sequence` backfilled by the
+  migration so the first Z after the upgrade covers older sales.
+- **App 0.8.0:** Cash drawer screen (open shift, cash in/out, Open drawer, X so far, blind count by bills and coins or
+  a total, over/short reason, cash settings), Readings screen (take Z, list, view, reprint), Drawer button and shift
+  warning on the till, shift line and missed-Z reminder on Home, cash and reading types in the e-journal filter.
+
+## How to test on the PC (task 7)
+
+1. Pull and build (`git pull`, then `dotnet build src/Clients/UniversalPOS.App -f net10.0-windows10.0.19041.0`, then
+   the same with `-t:Run`). Home shows Version 0.8.0 and "No shift open".
+2. Tap **Sell**: the cart says no shift is open. Tap **Drawer**, keep ₱1,000 and tap **Open shift**.
+3. Sell in cash, in GCash and on a customer's account; take an utang payment in cash; do a cash return.
+4. On **Drawer**: cash out ₱500 "Pickup" (manager PIN), then **Open drawer** with a reason (manager PIN).
+   Both print a slip.
+5. **X-reading so far** prints the shift totals without closing.
+6. Count the drawer ₱20 short (bills and coins or the total), **Check count**, enter a reason, **Close shift**.
+   The X-reading prints with SHORT 20.00.
+7. **X- and Z-readings → Take Z-reading** (manager PIN): Z-counter 1, net sales and the grand total match
+   BIR records → Show totals. A second Z today is refused.
+8. Next day: open a shift, sell, close, take the Z: Z-counter 2, previous grand total = yesterday's present one.
 
 ## Acceptance criteria (all must pass before Sprint 08)
 

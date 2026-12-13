@@ -3,6 +3,21 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.8.0 — Sprint 07 shifts, cash and X/Z readings (unreleased) — minor
+
+- Shifts per terminal: open with the starting cash; selling, voids, returns and utang payments need an open shift
+  (setting, on by default). One shared drawer per terminal; the X-reading shows sales per cashier.
+- Cash in (change fund) and cash out (pickup, expense, other; manager) with a slip; opening the drawer without a sale
+  is a recorded, approved event (manager) that never creates a sale.
+- Close the shift with a blind count by bills and coins (or a total); over/short always needs a reason and over
+  ₱100 a manager. The X-reading prints on close and can be printed "so far".
+- Z-reading (manager) once per business day after all shifts close: gap-free, never-reset Z-counter, previous and
+  present grand total, totals since the last Z, breakdown by payment method; reprints marked `REPRINT`; reminder when
+  an earlier day has no Z. All slips and readings are in the e-journal.
+- Permissions catalogue 7: `cash.shift`, `cash.in`, `cash.out`, `cash.no_sale`, `cash.close_other`,
+  `cash.variance_over_limit`, `readings.x`, `readings.z`; upgraded installs get them once.
+- SQLite migration `S7_CashSessions` (additive; numbers existing terminal totals). `com.universalpos.app` 0.8.0 (8).
+
 ## 0.7.0 — Sprint 06 BIR controls (unreleased) — minor
 
 - Per-terminal, gap-free series numbers (`0000000001` …) for sales, voids and returns, taken in the same

@@ -114,6 +114,15 @@ number, exact text, occurred_at, previous hash, SHA-256 hash) · `discount_benef
 flags `products.sc_pwd_qualified`, `bnpc`, `returnable` **S6** · discount rules in `business_settings` (key
 `discounts`) **S6**. Not yet: customer TIN/registered address (buyer details are typed per sale), z-readings (S07).
 
+**Cash and readings as built in Sprint 07 (SQLite)** — `cash_sessions` **S7** (device, number, opened by/at, starting
+fund, status, closed by/at, expected, counted, over/short, reason, approved by, z_reading_id; one open per device via
+a filtered unique index on device + status) + `cash_count_lines` **S7** (denomination,
+quantity, amount) · `cash_movements` **S7** (append-only; session, kind, reason, signed amount, is_cash, payment
+method code and name, document id and number, note, user, approved by) · `readings` **S7** (X or Z, number, z_counter unique per
+device, session, business date, period, from/to totals sequence, previous and present grand total, gross, net,
+totals JSON, exact text) · `terminal_totals.sequence` **S7** (per device, backfilled in order) · cash settings in
+`business_settings` (key `cash`) **S7**.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

@@ -109,7 +109,7 @@ layout of their own time); SC/PWD 20 % + VAT exemption on items flagged "SC/PWD 
 "BNPC" up to ₱2,500 of purchases per beneficiary per Monday–Sunday week (JAO 24-02), one beneficiary per sale, ID
 numbers and TINs encrypted (AES-256-GCM); discount register with CSV; buyer details asked from ₱1,000 (optional);
 returns within 30 days with refund in cash, the original method or to the customer's account. Solo Parent, NAAC and
-MOV are configured but off. Deferred: X/Z readings and Z-counter (Sprint 07), the "restore first" lock after data
+MOV are configured but off. Deferred: the "restore first" lock after data
 loss (Sprint 09), BNPC cap across terminals (needs sync), customer TIN on the customer record.
 
 How the app computes SC/PWD on a VAT item (to confirm): price ₱112 → VAT-exclusive base ₱100 → VAT exemption ₱12 →
@@ -127,6 +127,22 @@ and VAT is computed on what the customer pays.
 4. Which of the store's items count as basic necessities and prime commodities (rice, sugar, cooking oil …), and do
    agrivet medicines qualify for the SC/PWD 20 %?
 5. The exact footer phrase and validity statement required on the registered invoice.
+
+### Status in the app (Sprint 07, app 0.8.0)
+
+Built: shifts per terminal with a starting cash fund and a blind closing count; cash in/out and no-sale drawer opens
+recorded with slips and manager approval; X-reading per shift (and "so far"); Z-reading once per business day after
+all shifts close, with a gap-free, never-reset Z-counter, previous and present grand total (present = previous + net
+sales of the period), totals since the previous Z and a breakdown by payment method; reprints marked `REPRINT`; all
+in the e-journal. No Z is taken on a day with no sales (the next Z covers everything since the last one).
+
+### Questions for the tax practitioner (added in Sprint 07)
+
+1. Must a Z-reading be produced for a business day with no sales (a zero Z), or is it enough that the next Z covers
+   the period?
+2. Is a Z-reading taken after midnight for the previous business day acceptable, and should it carry that day's date
+   or the date it was printed?
+3. Must the X-reading list cash in/out and no-sale opens, or only the sales totals?
 
 ## 4. Electronic invoicing (EIS) — design-ready, not yet built
 
