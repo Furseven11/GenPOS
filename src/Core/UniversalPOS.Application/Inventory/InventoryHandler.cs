@@ -1,4 +1,5 @@
 using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Common;
@@ -22,6 +23,7 @@ public sealed record StockLineInput(Guid ProductId, Guid UnitId, decimal Quantit
 
 public sealed record CreateStockDocumentCommand(StockDocumentType Type, Guid? ApprovalId = null);
 
+/// <param name="SupplierId">Deliveries: the supplier picked from the list (its name replaces <paramref name="Supplier"/>).</param>
 public sealed record SaveStockDocumentCommand(
     Guid DocumentId,
     string? Supplier,
@@ -29,7 +31,9 @@ public sealed record SaveStockDocumentCommand(
     AdjustmentReason? Reason,
     string? Notes,
     IReadOnlyList<StockLineInput> Lines,
-    Guid? ApprovalId = null);
+    Guid? ApprovalId = null,
+    Guid? SupplierId = null,
+    Guid? PurchaseOrderId = null);
 
 /// <summary>
 /// The document screen's save: creates the draft when <paramref name="DocumentId"/> is null, replaces its header and lines, and
@@ -44,12 +48,19 @@ public sealed record EditStockDocumentCommand(
     string? Notes,
     IReadOnlyList<StockLineInput> Lines,
     bool Post,
-    Guid? ApprovalId = null);
+    Guid? ApprovalId = null,
+    Guid? SupplierId = null,
+    Guid? PurchaseOrderId = null,
+    Purchasing.SupplierPaymentInput? Payment = null,
+    PaperWidth Width = PaperWidth.Mm80);
 
 /// <param name="Number">Set when the document was posted.</param>
-public sealed record EditStockDocumentResult(Guid DocumentId, string? Number);
+/// <param name="CashSlip">The cash-out slip when a listed supplier's delivery was paid from the drawer.</param>
+public sealed record EditStockDocumentResult(Guid DocumentId, string? Number, ReceiptDocument? CashSlip = null);
 
-public sealed record PostStockDocumentCommand(Guid DocumentId, Guid? ApprovalId = null);
+/// <param name="Payment">Deliveries from a listed supplier: paid now (null = on the supplier's terms).</param>
+public sealed record PostStockDocumentCommand(Guid DocumentId, Guid? ApprovalId = null, Purchasing.SupplierPaymentInput? Payment = null,
+    PaperWidth Width = PaperWidth.Mm80);
 
 public sealed record DeleteStockDraftCommand(Guid DocumentId, Guid? ApprovalId = null);
 
@@ -79,6 +90,9 @@ public sealed record SetReorderLevelCommand(Guid ProductId, decimal Level, Guid?
 /// </summary>
 public sealed class InventoryHandler(
     IAuthorizationService authorization,
+    PermissionResolver permissionResolver,
+    Purchasing.PurchasingPoster purchasing,
+    ISupplierRepository suppliers,
     IStockRepository stock,
     IStockDocumentRepository documents,
     IProductRepository products,
@@ -133,9 +147,11 @@ public sealed class InventoryHandler(
 
         var now = clock.UtcNow;
         var lines = await BuildLinesAsync(actor, doc.Type, command.Lines, cancellationToken);
+        var supplierName = await SupplierNameAsync(actor, command.SupplierId, command.Supplier, cancellationToken);
         Rule(() =>
         {
-            doc.SetHeader(command.Supplier, command.Reference, command.Reason, command.Notes, now);
+            doc.SetHeader(supplierName, command.Reference, command.Reason, command.Notes, now);
+            doc.SetSupplier(command.SupplierId, command.PurchaseOrderId, now);
             doc.ReplaceLines(lines, now);
         });
         await unitOfWork.ExecuteAsync(_ => Task.CompletedTask, cancellationToken);
@@ -155,23 +171,27 @@ public sealed class InventoryHandler(
             throw new ValidationException("The document type can't be changed.");
         }
 
-        var actor = await authorization.EnsureAsync(EditPermission(command.Type), command.ApprovalId, cancellationToken);
+        var payment = command.Post ? command.Payment : null;
+        var actor = await EnsureWithPaymentAsync(EditPermission(command.Type), payment, command.ApprovalId, cancellationToken);
         var now = clock.UtcNow;
         var doc = existing ?? Rule(() => new StockDocument(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, command.Type, now,
             actor.UserId));
         CheckStore(actor, doc);
         var lines = await BuildLinesAsync(actor, doc.Type, command.Lines, cancellationToken);
+        var supplierName = await SupplierNameAsync(actor, command.SupplierId, command.Supplier, cancellationToken);
         Rule(() =>
         {
-            doc.SetHeader(command.Supplier, command.Reference, command.Reason, command.Notes, now);
+            doc.SetHeader(supplierName, command.Reference, command.Reason, command.Notes, now);
+            doc.SetSupplier(command.SupplierId, command.PurchaseOrderId, now);
             doc.ReplaceLines(lines, now);
         });
 
         if (command.Post)
         {
             Rule(doc.Validate);
-            await PostCoreAsync(actor, doc, cancellationToken, isNew: existing is null);
-            return new EditStockDocumentResult(doc.Id, doc.Number);
+            var plan = await purchasing.PrepareAsync(actor, doc, payment, cancellationToken);
+            var slip = await PostCoreAsync(actor, doc, cancellationToken, isNew: existing is null, plan, command.Width);
+            return new EditStockDocumentResult(doc.Id, doc.Number, slip);
         }
 
         await unitOfWork.ExecuteAsync(_ =>
@@ -235,10 +255,11 @@ public sealed class InventoryHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
         var doc = await LoadAsync(command.DocumentId, cancellationToken);
-        var actor = await authorization.EnsureAsync(PostPermission(doc.Type), command.ApprovalId, cancellationToken);
+        var actor = await EnsureWithPaymentAsync(PostPermission(doc.Type), command.Payment, command.ApprovalId, cancellationToken);
         CheckStore(actor, doc);
         Rule(doc.Validate);
-        await PostCoreAsync(actor, doc, cancellationToken);
+        var plan = await purchasing.PrepareAsync(actor, doc, command.Payment, cancellationToken);
+        await PostCoreAsync(actor, doc, cancellationToken, plan: plan, width: command.Width);
         return doc.Number!;
     }
 
@@ -369,6 +390,7 @@ public sealed class InventoryHandler(
             var number = await numberer.NextAsync(actor.BranchId, actor.DeviceId, Prefix(original.Type), ct);
             reversal.MarkPosted(number, now, actor.UserId, actor.ApprovedBy);
             documents.Add(reversal);
+            await purchasing.ReverseAsync(actor, original, reversal, ct);
             newBalances.ForEach(stock.Add);
             newMovements.ForEach(stock.Add);
             await outbox.EnqueueAsync(InventoryEvents.DocumentPosted, "stock_document", reversal.Id, Payload(reversal, newMovements), ct);
@@ -401,8 +423,10 @@ public sealed class InventoryHandler(
         }, cancellationToken);
     }
 
-    private async Task PostCoreAsync(Actor actor, StockDocument doc, CancellationToken cancellationToken, bool isNew = false)
+    private async Task<ReceiptDocument?> PostCoreAsync(Actor actor, StockDocument doc, CancellationToken cancellationToken, bool isNew = false,
+        Purchasing.DeliveryPlan? plan = null, PaperWidth width = PaperWidth.Mm80)
     {
+        ReceiptDocument? slip = null;
         var now = clock.UtcNow;
         var balances = new Dictionary<Guid, StockBalance>();
         var newBalances = new List<StockBalance>();
@@ -525,6 +549,11 @@ public sealed class InventoryHandler(
             newBalances.ForEach(stock.Add);
             movements.ForEach(stock.Add);
             lots.ForEach(stock.Add);
+            if (plan is not null)
+            {
+                slip = await purchasing.WriteAsync(actor, doc, plan, width, ct);
+            }
+
             await outbox.EnqueueAsync(InventoryEvents.DocumentPosted, "stock_document", doc.Id, Payload(doc, movements), ct);
             await auditLog.AppendAsync(new AuditEntry($"stock.{doc.Type.ToString().ToLowerInvariant()}_posted", "stock_document", doc.Id,
                 actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, null, AuditJson.Of(new
@@ -538,6 +567,33 @@ public sealed class InventoryHandler(
                     approvedBy = actor.ApprovedBy,
                 })), ct);
         }, cancellationToken);
+        return slip;
+    }
+
+    /// <summary>The delivery's supplier text: the listed supplier's name when one was picked.</summary>
+    private async Task<string?> SupplierNameAsync(Actor actor, Guid? supplierId, string? typed, CancellationToken ct)
+    {
+        if (supplierId is not { } id)
+        {
+            return typed;
+        }
+
+        var supplier = await suppliers.GetAsync(id, ct);
+        if (supplier is null || supplier.TenantId != actor.TenantId)
+        {
+            throw new ValidationException("Supplier not found.");
+        }
+
+        return supplier.Name;
+    }
+
+    /// <summary>One approval covers receiving and, when the delivery is paid now, paying the supplier (and the drawer cash out).</summary>
+    private Task<Actor> EnsureWithPaymentAsync(string permission, Purchasing.SupplierPaymentInput? payment, Guid? approvalId, CancellationToken ct)
+    {
+        var extra = Purchasing.PurchasingPoster.ExtraPermissions(payment);
+        return extra.Count == 0
+            ? authorization.EnsureAsync(permission, approvalId, ct)
+            : ApprovalRules.EnsureAllAsync(authorization, permissionResolver, [.. extra, permission], approvalId, ct);
     }
 
     private async Task<Money> IssueAsync(StockBalance balance, StockDocumentLine line, DateTimeOffset now, CancellationToken ct)

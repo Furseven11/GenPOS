@@ -132,37 +132,58 @@ public sealed class ShiftHandler(
     private async Task<CashSlipResult> SlipAsync(Actor actor, CashSession shift, CashMovementKind kind, CashReason? reason, decimal amount, string? note,
         PaperWidth width, CancellationToken cancellationToken)
     {
+        CashSlipResult? result = null;
+        await unitOfWork.ExecuteAsync(async ct => result = (await WriteSlipAsync(actor, shift, kind, reason, amount, note, width, ct)).Result,
+            cancellationToken);
+        return result!;
+    }
+
+    /// <summary>
+    /// Records a cash in, cash out or no-sale with its slip, e-journal entry, outbox event and audit entry. Call inside the
+    /// caller's unit of work (supplier payments and expenses paid from the drawer use it too).
+    /// </summary>
+    internal async Task<(CashSlipResult Result, CashMovement Movement)> WriteSlipAsync(Actor actor, CashSession shift, CashMovementKind kind,
+        CashReason? reason, decimal amount, string? note, PaperWidth width, CancellationToken ct)
+    {
         var now = clock.UtcNow;
-        var header = await support.HeaderAsync(actor, now, cancellationToken);
-        var zone = await support.ZoneAsync(actor, cancellationToken);
-        var userName = await support.NameAsync(actor.UserId, cancellationToken);
-        var approver = actor.ApprovedBy is null ? null : await support.NameAsync(actor.ApprovedBy, cancellationToken);
+        var header = await support.HeaderAsync(actor, now, ct);
+        var zone = await support.ZoneAsync(actor, ct);
+        var userName = await support.NameAsync(actor.UserId, ct);
+        var approver = actor.ApprovedBy is null ? null : await support.NameAsync(actor.ApprovedBy, ct);
         var (title, type) = kind switch
         {
             CashMovementKind.CashIn => ("CASH IN", DocumentTypes.CashIn),
             CashMovementKind.CashOut => ("CASH OUT", DocumentTypes.CashOut),
             _ => ("NO SALE", DocumentTypes.NoSale),
         };
-        string? number = null;
-        ReceiptDocument? slip = null;
-        await unitOfWork.ExecuteAsync(async ct =>
+        var number = "CS-" + await compliance.NextNumberAsync(actor, SeriesType.CashSlip, ct);
+        var movement = Rule(() => new CashMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, shift.Id, actor.UserId, kind,
+            ids.NewId(), number, "CASH", "Cash", true, new Money(amount), now, reason, note, actor.ApprovedBy));
+        cash.Add(movement);
+        var data = new CashSlipData(header, title, number, shift.Number,
+            kind == CashMovementKind.NoSale ? "Drawer opened" : ReadingCalculator.ReasonText(reason), amount, movement.Note, userName, approver,
+            StoreTime.ToLocal(now, zone));
+        var slip = ReceiptBuilder.BuildCashSlip(data, width);
+        await compliance.JournalAsync(actor, type, movement.DocumentId, number, ReceiptBuilder.BuildCashSlip(data, PaperWidth.Mm80), ct);
+        await outbox.EnqueueAsync(CashEvents.Movement, "cash_movement", movement.Id,
+            new { movement.Id, movement.SessionId, Kind = kind.ToString(), Reason = reason?.ToString(), amount, movement.Note, number, now }, ct);
+        await auditLog.AppendAsync(new AuditEntry("cash." + kind.ToString().ToLowerInvariant(), "cash_movement", movement.Id, actor.TenantId,
+            actor.BranchId, actor.DeviceId, actor.UserId, null,
+            AuditJson.Of(new { number, shift = shift.Number, reason = reason?.ToString(), amount, movement.Note, approvedBy = actor.ApprovedBy })), ct);
+        return (new CashSlipResult(number, slip), movement);
+    }
+
+    /// <summary>The open shift for a cash out of <paramref name="amount"/>; refuses when there is none or the drawer lacks the cash.</summary>
+    internal async Task<CashSession> ShiftForCashOutAsync(Actor actor, decimal amount, CancellationToken ct)
+    {
+        var shift = await RequireOpenAsync(actor, ct);
+        var expected = CashSession.Expected(shift.StartingFund, await cash.ListMovementsAsync([shift.Id], ct));
+        if (new Money(amount) > expected)
         {
-            number = "CS-" + await compliance.NextNumberAsync(actor, SeriesType.CashSlip, ct);
-            var movement = Rule(() => new CashMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, shift.Id, actor.UserId, kind,
-                ids.NewId(), number, "CASH", "Cash", true, new Money(amount), now, reason, note, actor.ApprovedBy));
-            cash.Add(movement);
-            var data = new CashSlipData(header, title, number, shift.Number,
-                kind == CashMovementKind.NoSale ? "Drawer opened" : ReadingCalculator.ReasonText(reason), amount, movement.Note, userName, approver,
-                StoreTime.ToLocal(now, zone));
-            slip = ReceiptBuilder.BuildCashSlip(data, width);
-            await compliance.JournalAsync(actor, type, movement.DocumentId, number, ReceiptBuilder.BuildCashSlip(data, PaperWidth.Mm80), ct);
-            await outbox.EnqueueAsync(CashEvents.Movement, "cash_movement", movement.Id,
-                new { movement.Id, movement.SessionId, Kind = kind.ToString(), Reason = reason?.ToString(), amount, movement.Note, number, now }, ct);
-            await auditLog.AppendAsync(new AuditEntry("cash." + kind.ToString().ToLowerInvariant(), "cash_movement", movement.Id, actor.TenantId,
-                actor.BranchId, actor.DeviceId, actor.UserId, null,
-                AuditJson.Of(new { number, shift = shift.Number, reason = reason?.ToString(), amount, movement.Note, approvedBy = actor.ApprovedBy })), ct);
-        }, cancellationToken);
-        return new CashSlipResult(number!, slip!);
+            throw new ValidationException($"The drawer should only have {expected.Amount:N2} in cash.");
+        }
+
+        return shift;
     }
 
     /// <summary>Expected cash and over/short for a count, before closing (shown after the blind count).</summary>

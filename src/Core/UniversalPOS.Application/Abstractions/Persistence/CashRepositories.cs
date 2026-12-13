@@ -19,6 +19,13 @@ public interface ICashRepository
     /// <summary>Movements of the shifts, oldest first (also ones staged in the current unit of work).</summary>
     Task<IReadOnlyList<CashMovement>> ListMovementsAsync(IReadOnlyCollection<Guid> sessionIds, CancellationToken cancellationToken = default);
 
+    /// <summary>Tracked.</summary>
+    Task<CashMovement?> GetMovementAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>The store's "expense" cash outs in the period (Sprint 07 cash outs and drawer expenses), oldest first.</summary>
+    Task<IReadOnlyList<CashMovement>> ListExpenseOutsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
+
     void Add(CashSession session);
 
     void Add(CashMovement movement);

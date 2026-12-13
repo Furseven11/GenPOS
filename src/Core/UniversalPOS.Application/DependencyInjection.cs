@@ -74,6 +74,15 @@ public static class DependencyInjection
         services.AddScoped<Cash.ShiftHandler>();
         services.AddScoped<Cash.ReadingHandler>();
 
+        // Suppliers, purchases, expenses and reports (docs/SPRINT-08.md)
+        services.AddScoped<Purchasing.SupplierLedgerService>();
+        services.AddScoped<Purchasing.SupplierHandler>();
+        services.AddScoped<Purchasing.PurchasingPoster>();
+        services.AddScoped<Purchasing.PurchaseOrderHandler>();
+        services.AddScoped<Expenses.ExpenseHandler>();
+        services.AddScoped<Reports.ReportsHandler>();
+        services.AddScoped<Reports.BirReportsHandler>();
+
         // Cloud link (device side). The host registers ICloudDeviceApi, IDeviceKeyStore and IDeviceCredentialVault.
         services.TryAddSingleton<DeviceTokenProvider>();
         services.AddScoped<DeviceCloudLinkHandler>();
