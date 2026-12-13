@@ -18,8 +18,8 @@ records (server phase).
 
 **Approved Dec 13, 2026 with all defaults** (shift required, shared drawer per terminal, blind count, manager for
 every cash out, manager Z once per business day after all shifts close and none on zero-sales days, ₱100 over/short
-threshold). **Built Dec 13** (app 0.8.0, migration `S7_CashSessions`, permissions catalogue 7). Waiting for the
-owner's PC run (task 7) and the Z108 checks (task 8). Standing rule: no paid tools or subscriptions.
+threshold). **Built Dec 13** (app 0.8.0, migration `S7_CashSessions`, permissions catalogue 7). **PC check PASSED Dec 13** (owner: "Tested, proceed next"). Waiting for
+the Z108 checks (task 8). Standing rule: no paid tools or subscriptions.
 
 ## Design summary
 
@@ -79,7 +79,7 @@ with denomination count, X-reading, Z-reading, readings history, cash settings),
         Open shift, Close shift with denomination count and blind count, X-reading, Z-reading (manager), Readings
         history, Cash settings, Home buttons.
 - [x] 6. **Tests and build.** Unit and integration tests; view models compile-checked; CI green.
-- [ ] 7. **Run on the owner's PC.** Open a shift with ₱1,000; sell cash, GCash and on account; take an utang payment;
+- [x] 7. **Run on the owner's PC.** (passed Dec 13) Open a shift with ₱1,000; sell cash, GCash and on account; take an utang payment;
         do a cash return; cash out a pickup (manager); open the drawer (manager); close with a count ₱20 short (reason);
         X-reading; Z-reading; next day the Z-counter is 2 and the previous grand total matches.
 - [ ] 8. **Z108 (next branch visit).** Shift bar and count screen on the portrait screen; cash drawer kick on RJ12 if
