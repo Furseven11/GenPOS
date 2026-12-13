@@ -33,6 +33,16 @@ internal sealed class CashRepository(LocalDbContext db) : ICashRepository
         return saved.Concat(staged).OrderBy(m => m.OccurredAt).ThenBy(m => m.Id).ToList();
     }
 
+    public async Task<CashMovement?> GetMovementAsync(Guid id, CancellationToken cancellationToken = default) =>
+        db.CashMovements.Local.FirstOrDefault(m => m.Id == id) ?? await db.CashMovements.FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<CashMovement>> ListExpenseOutsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        await db.CashMovements.AsNoTracking()
+            .Where(m => m.BranchId == branchId && m.Reason == CashReason.Expense && m.Kind == CashMovementKind.CashOut && m.OccurredAt >= fromUtc
+                        && m.OccurredAt < toUtc)
+            .OrderBy(m => m.OccurredAt).ToListAsync(cancellationToken);
+
     public void Add(CashSession session) => db.CashSessions.Add(session);
 
     public void Add(CashMovement movement) => db.CashMovements.Add(movement);

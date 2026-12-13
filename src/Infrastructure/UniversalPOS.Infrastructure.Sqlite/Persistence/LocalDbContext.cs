@@ -60,6 +60,34 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
     public DbSet<Domain.Cash.CashSession> CashSessions => Set<Domain.Cash.CashSession>();
     public DbSet<Domain.Cash.CashMovement> CashMovements => Set<Domain.Cash.CashMovement>();
     public DbSet<Domain.Cash.Reading> Readings => Set<Domain.Cash.Reading>();
+    public DbSet<Domain.Purchasing.Supplier> Suppliers => Set<Domain.Purchasing.Supplier>();
+    public DbSet<Domain.Purchasing.SupplierAccount> SupplierAccounts => Set<Domain.Purchasing.SupplierAccount>();
+    public DbSet<Domain.Purchasing.SupplierTransaction> SupplierTransactions => Set<Domain.Purchasing.SupplierTransaction>();
+    public DbSet<Domain.Purchasing.PurchaseOrder> PurchaseOrders => Set<Domain.Purchasing.PurchaseOrder>();
+    public DbSet<Domain.Expenses.Expense> Expenses => Set<Domain.Expenses.Expense>();
+
+    /// <summary>Shadow column sales.cost_total: the sale's cost of goods, filled in when the sale is inserted.</summary>
+    internal const string SaleCostTotal = "StoredCostTotal";
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        StampSaleCosts();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        StampSaleCosts();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void StampSaleCosts()
+    {
+        foreach (var entry in ChangeTracker.Entries<Sale>().Where(e => e.State == EntityState.Added))
+        {
+            entry.Property(SaleCostTotal).CurrentValue = entry.Entity.CostTotal;
+        }
+    }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

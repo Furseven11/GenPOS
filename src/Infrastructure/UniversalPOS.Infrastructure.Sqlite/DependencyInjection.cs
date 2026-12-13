@@ -73,6 +73,12 @@ public static class DependencyInjection
         services.AddScoped<ICashRepository, CashRepository>();
         services.AddScoped<IReadingRepository, ReadingRepository>();
         services.AddScoped<ICashSettingsRepository, CashSettingsRepository>();
+        services.AddScoped<ISupplierRepository, SupplierRepository>();
+        services.AddScoped<ISupplierLedgerRepository, SupplierLedgerRepository>();
+        services.AddScoped<IPurchaseOrderRepository, PurchaseOrderRepository>();
+        services.AddScoped<IExpenseRepository, ExpenseRepository>();
+        services.AddScoped<IExpenseSettingsRepository, ExpenseSettingsRepository>();
+        services.AddScoped<IReportQueries, ReportQueries>();
         return services;
 
         static void Configure(IServiceProvider sp, DbContextOptionsBuilder o) =>

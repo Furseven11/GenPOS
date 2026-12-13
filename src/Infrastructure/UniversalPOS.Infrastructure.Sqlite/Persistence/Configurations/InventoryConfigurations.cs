@@ -61,6 +61,9 @@ internal sealed class StockDocumentConfiguration : IEntityTypeConfiguration<Stoc
         b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.BranchId, x.Status, x.UpdatedAt });
         b.HasIndex(x => x.Number).IsUnique();
+        b.HasOne<Domain.Purchasing.Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Domain.Purchasing.PurchaseOrder>().WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.BranchId, x.Type, x.Status, x.PostedAt });
 
         // Lines get a local surrogate key so a draft's lines can be replaced (deleted and re-inserted) in one save.
         b.OwnsMany(x => x.Lines, o =>

@@ -65,8 +65,8 @@ public interface IReportQueries
     Task<IReadOnlyList<MethodAggregate>> SalesByMethodAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Stock items of the store with balance and the last time each was sold.</summary>
-    Task<IReadOnlyList<StockAggregate>> StockAsync(Guid tenantId, Guid branchId, CancellationToken cancellationToken = default);
+    /// <summary>Stock items of the store with balance and, when asked (it reads all sale lines), the last time each was sold.</summary>
+    Task<IReadOnlyList<StockAggregate>> StockAsync(Guid tenantId, Guid branchId, bool withLastSold, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<MovementAggregate>> MovementsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
         CancellationToken cancellationToken = default);

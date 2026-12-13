@@ -193,7 +193,7 @@ internal sealed partial class FakeStore : ISupplierRepository, ISupplierLedgerRe
         Task.FromResult<IReadOnlyList<MethodAggregate>>(Completed(branchId, fromUtc, toUtc).SelectMany(s => s.Payments)
             .GroupBy(p => p.MethodCode).Select(g => new MethodAggregate(g.Key, g.First().MethodName, g.Count(), g.Sum(p => p.Amount.Amount))).ToList());
 
-    Task<IReadOnlyList<StockAggregate>> IReportQueries.StockAsync(Guid tenantId, Guid branchId, CancellationToken cancellationToken) =>
+    Task<IReadOnlyList<StockAggregate>> IReportQueries.StockAsync(Guid tenantId, Guid branchId, bool withLastSold, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<StockAggregate>>(Balances.Where(b => b.BranchId == branchId)
             .Select(b => new StockAggregate(b.ProductId, string.Empty, string.Empty, null, "PC", b.OnHand.Value, b.AverageCost.Amount,
                 decimal.Round(b.OnHand.Value * b.AverageCost.Amount, 2), b.ReorderLevel.Value, null)).ToList());

@@ -52,6 +52,7 @@ internal sealed class CashMovementConfiguration : IEntityTypeConfiguration<CashM
         b.HasOne<CashSession>().WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => x.SessionId);
         b.HasIndex(x => new { x.Kind, x.DocumentId });
+        b.HasIndex(x => new { x.BranchId, x.Reason, x.OccurredAt });
     }
 }
 

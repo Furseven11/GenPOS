@@ -21,6 +21,9 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         b.Property(x => x.CustomerName).HasMaxLength(100);
         b.Property(x => x.RowVersion).IsConcurrencyToken();
         b.Ignore(x => x.CostTotal);
+
+        // Sum of the lines' cost snapshots, stored once when the sale is inserted (LocalDbContext) so reports need not read the lines.
+        b.Property<Domain.Common.Money>(LocalDbContext.SaleCostTotal).HasColumnName("cost_total");
         b.Ignore(x => x.ChargedAmount);
         b.Property(x => x.InvoiceNumber).HasMaxLength(20);
         b.Property(x => x.SpecialDiscountType).HasMaxLength(20);

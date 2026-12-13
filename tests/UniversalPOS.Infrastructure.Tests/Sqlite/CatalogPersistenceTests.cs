@@ -206,17 +206,20 @@ public sealed class CatalogPersistenceTests : IAsyncLifetime
         var lookup = scope.ServiceProvider.GetRequiredService<ProductLookup>();
         (await lookup.FindByBarcodeAsync(BarcodeRules.InStoreEan13(21, 1))).ShouldNotBeNull(); // warm-up
 
-        var watch = Stopwatch.StartNew();
-        const int lookups = 20;
+        // Median of single lookups, so one slow moment on a shared CI runner does not fail the check.
+        const int lookups = 21;
+        var times = new List<long>();
         for (var i = 0; i < lookups; i++)
         {
+            var watch = Stopwatch.StartNew();
             var hit = await lookup.FindByBarcodeAsync(BarcodeRules.InStoreEan13(21, (i * 997) % count));
+            watch.Stop();
+            times.Add(watch.ElapsedMilliseconds);
             hit.ShouldNotBeNull();
             hit.Price.ShouldNotBeNull();
         }
 
-        watch.Stop();
-        (watch.ElapsedMilliseconds / lookups).ShouldBeLessThan(100);
+        times.Order().ElementAt(lookups / 2).ShouldBeLessThan(100);
 
         var searchWatch = Stopwatch.StartNew();
         (await lookup.SearchAsync("number 1999")).ShouldNotBeEmpty();

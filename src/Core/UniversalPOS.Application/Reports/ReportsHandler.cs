@@ -94,7 +94,7 @@ public sealed class ReportsHandler(
         var net = NetSales(s);
         var cogs = s.Cost - s.ReturnCost;
         var exp = await expenses.ListCoreAsync(actor, from, to, cancellationToken);
-        var stock = await queries.StockAsync(actor.TenantId, actor.BranchId, cancellationToken);
+        var stock = await queries.StockAsync(actor.TenantId, actor.BranchId, false, cancellationToken);
         var receivables = await customers.SummaryAsync(TopCount, cancellationToken);
         var payables = await suppliers.SummaryAsync(cancellationToken);
         var products = await queries.SalesByProductAsync(actor.BranchId, f, t, cancellationToken);
@@ -215,7 +215,7 @@ public sealed class ReportsHandler(
             case ReportKind.LowStock:
             case ReportKind.SlowMovers:
             {
-                var stock = await queries.StockAsync(actor.TenantId, actor.BranchId, cancellationToken);
+                var stock = await queries.StockAsync(actor.TenantId, actor.BranchId, kind != ReportKind.LowStock, cancellationToken);
                 var cutoff = clock.UtcNow.AddDays(-SlowMoverDays);
                 var rows = kind switch
                 {
