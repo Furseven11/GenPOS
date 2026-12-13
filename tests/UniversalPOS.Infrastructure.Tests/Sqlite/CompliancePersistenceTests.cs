@@ -252,13 +252,16 @@ public sealed class CompliancePersistenceTests : IAsyncLifetime
                 });
             }
 
-            // Median of five single appends, so one slow tick on a shared CI runner doesn't decide the result.
+            // Median of five single appends, so one slow tick on a shared CI runner doesn't decide the result. The append runs
+            // inside the document's transaction, so it is timed there; the commit (disk flush) belongs to the sale's 300 ms budget.
             for (var n = 0; n < 5; n++)
             {
-                appendWatch.Restart();
-                await uow.ExecuteAsync(ct => journal.AppendAsync(new EJournalInput(tenant, branch, device, null, "SALE", Guid.CreateVersion7(),
-                    $"ONE-{n}", text), ct));
-                appendWatch.Stop();
+                await uow.ExecuteAsync(async ct =>
+                {
+                    appendWatch.Restart();
+                    await journal.AppendAsync(new EJournalInput(tenant, branch, device, null, "SALE", Guid.CreateVersion7(), $"ONE-{n}", text), ct);
+                    appendWatch.Stop();
+                });
                 appendTimes.Add(appendWatch.ElapsedMilliseconds);
             }
 
