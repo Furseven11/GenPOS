@@ -111,6 +111,8 @@ public static class Routes
     public const string PurchaseOrder = "purchaseorder";
     public const string Expenses = "expenses";
     public const string Dashboard = "dashboard";
+    public const string Services = "services";
+    public const string ServiceWallets = "servicewallets";
     public const string Reports = "reports";
     public const string Settings = "settings";
 

@@ -113,7 +113,7 @@ public sealed class PurchasingDomainTests
         ExpenseSettings.Default.Validate();
         Should.Throw<DomainException>(() => new ExpenseSettings([new("RENT", "Rent"), new("rent", "Rent 2")]).Validate());
         Should.Throw<DomainException>(() => new ExpenseSettings([new(ExpenseSettings.Uncategorised, "X")]).Validate());
-        Permissions.CatalogVersion.ShouldBe(8);
+        Permissions.CatalogVersion.ShouldBeGreaterThanOrEqualTo(8);
         var v8 = Permissions.All.Where(p => p.Since == 8).Select(p => p.Key).ToList();
         v8.ShouldContain(Permissions.ReportsProfit);
         v8.Count.ShouldBe(10);

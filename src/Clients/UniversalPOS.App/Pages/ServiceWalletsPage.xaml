@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.ServiceWalletsPage"
+             x:DataType="vm:ServiceWalletsViewModel"
+             Title="Wallets &amp; fees">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="900">
+            <Label Text="Store wallets &amp; fees" Style="{StaticResource Title}" />
+            <Label Text="Each store wallet's float goes down with cash-ins, loads and bills, and up with cash-outs. Top up, withdraw, or match it to what the app shows."
+                   Style="{StaticResource Caption}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource SuccessText}" IsVisible="{Binding HasInfo}" />
+
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Wallets}" Spacing="8">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:WalletListRow">
+                        <Border Style="{StaticResource Card}" Padding="12">
+                            <VerticalStackLayout Spacing="6">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1" HorizontalOptions="End">
+                                        <Label Text="{Binding Balance}" FontSize="20" FontAttributes="Bold" HorizontalOptions="End" />
+                                        <Label Text="LOW" TextColor="{StaticResource WarningText}" FontAttributes="Bold" IsVisible="{Binding IsLow}" HorizontalOptions="End" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                                <FlexLayout Wrap="Wrap">
+                                    <Button Text="Top up" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" CommandParameter="{Binding .}"
+                                            Command="{Binding TopUpCommand, Source={RelativeSource AncestorType={x:Type vm:ServiceWalletsViewModel}}, x:DataType=vm:ServiceWalletsViewModel}" />
+                                    <Button Text="Withdraw" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" CommandParameter="{Binding .}"
+                                            Command="{Binding WithdrawCommand, Source={RelativeSource AncestorType={x:Type vm:ServiceWalletsViewModel}}, x:DataType=vm:ServiceWalletsViewModel}" />
+                                    <Button Text="Reconcile" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" CommandParameter="{Binding .}"
+                                            Command="{Binding ReconcileCommand, Source={RelativeSource AncestorType={x:Type vm:ServiceWalletsViewModel}}, x:DataType=vm:ServiceWalletsViewModel}" />
+                                    <Button Text="History" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" CommandParameter="{Binding .}"
+                                            Command="{Binding HistoryCommand, Source={RelativeSource AncestorType={x:Type vm:ServiceWalletsViewModel}}, x:DataType=vm:ServiceWalletsViewModel}" />
+                                    <Button Text="Low warning" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" CommandParameter="{Binding .}"
+                                            Command="{Binding SetLowBalanceCommand, Source={RelativeSource AncestorType={x:Type vm:ServiceWalletsViewModel}}, x:DataType=vm:ServiceWalletsViewModel}" />
+                                </FlexLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Button Text="Add a store wallet" Style="{StaticResource SecondaryButton}" Command="{Binding AddWalletCommand}" HorizontalOptions="Start" />
+
+            <Label Text="{Binding EntriesTitle}" Style="{StaticResource SectionTitle}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Entries}" Spacing="4">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:WalletEntryListRow">
+                        <VerticalStackLayout>
+                            <Label Text="{Binding Title}" FontAttributes="Bold" />
+                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <Border Style="{StaticResource Card}" Padding="16">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Fees" Style="{StaticResource SectionTitle}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding FeeLines}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Label Text="{Binding .}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <HorizontalStackLayout Spacing="8">
+                        <CheckBox IsChecked="{Binding CashOutFeeDeducted}" IsEnabled="False" VerticalOptions="Center" />
+                        <Label Text="Cash-out fee is taken from the cash given" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <FlexLayout Wrap="Wrap">
+                        <Button Text="Change a fee" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding EditFeeCommand}" />
+                        <Button Text="Load commission" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding SetCommissionCommand}" />
+                        <Button Text="Switch cash-out fee" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding ToggleCashOutFeeCommand}" />
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Padding="16">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Services offered" Style="{StaticResource SectionTitle}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding ServiceLines}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Label Text="{Binding .}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <FlexLayout Wrap="Wrap">
+                        <Button Text="Add a service" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding AddServiceCommand}" />
+                        <Button Text="Hide a service" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding HideServiceCommand}" />
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

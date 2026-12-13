@@ -66,10 +66,14 @@ public static class Permissions
     public const string ReportsProfit = "reports.profit";
     public const string ReportsExport = "reports.export";
     public const string BirReports = "bir.reports";
+    public const string ServicesSell = "services.sell";
+    public const string ServicesVoid = "services.void";
+    public const string ServicesManage = "services.manage";
 
     /// <summary>Highest <see cref="PermissionDefinition.Since"/>. 1 = Sprint 02, 2 = Sprint 03 (catalog), 3 = Sprint 04 (inventory),
-    /// 4 = Sprint 05 (selling), 5 = Sprint 05b (customers and utang), 6 = Sprint 06 (BIR controls), 7 = Sprint 07 (shifts, cash and readings).</summary>
-    public const int CatalogVersion = 8;
+    /// 4 = Sprint 05 (selling), 5 = Sprint 05b (customers and utang), 6 = Sprint 06 (BIR controls), 7 = Sprint 07 (shifts, cash and readings),
+    /// 8 = Sprint 08 (suppliers, expenses, reports), 9 = Sprint 08d (e-wallet, load and bills services).</summary>
+    public const int CatalogVersion = 9;
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -126,6 +130,9 @@ public static class Permissions
         new(ReportsProfit, "See costs, profit and the owner's dashboard", Approvable: true, ReadOnly: true, Since: 8),
         new(ReportsExport, "Export reports (CSV)", Approvable: true, ReadOnly: true, Since: 8),
         new(BirReports, "BIR backend reports and the monthly sales export", Approvable: true, ReadOnly: true, Since: 8),
+        new(ServicesSell, "Record e-wallet cash-in/out, bank transfer, load and bills payments", Approvable: true, Since: 9),
+        new(ServicesVoid, "Void a service transaction (same day)", Approvable: true, Since: 9),
+        new(ServicesManage, "Manage service wallets (top up, withdraw, reconcile), providers and fees", Approvable: true, Since: 9),
     ];
 
     public static PermissionDefinition? Find(string key) => All.FirstOrDefault(p => p.Key == key);
@@ -165,6 +172,7 @@ public static class SystemRoles
             Identity.Permissions.SuppliersView, Identity.Permissions.SuppliersManage, Identity.Permissions.PurchasesManage,
             Identity.Permissions.SuppliersPay, Identity.Permissions.ExpensesRecord, Identity.Permissions.ExpensesVoid,
             Identity.Permissions.ReportsView, Identity.Permissions.ReportsExport, Identity.Permissions.BirReports,
+            Identity.Permissions.ServicesSell, Identity.Permissions.ServicesVoid, Identity.Permissions.ServicesManage,
         ]),
         (Cashier, "Cashier",
         [
@@ -172,7 +180,7 @@ public static class SystemRoles
             Identity.Permissions.CustomersView, Identity.Permissions.CustomersAdd, Identity.Permissions.CustomersCharge,
             Identity.Permissions.CustomersPayment, Identity.Permissions.SalesSpecialDiscount,
             Identity.Permissions.CashShift, Identity.Permissions.CashIn, Identity.Permissions.ReadingsX,
-            Identity.Permissions.SuppliersView,
+            Identity.Permissions.SuppliersView, Identity.Permissions.ServicesSell,
         ]),
     ];
 }

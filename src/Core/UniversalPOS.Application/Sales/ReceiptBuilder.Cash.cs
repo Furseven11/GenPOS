@@ -134,6 +134,12 @@ public static partial class ReceiptBuilder
             lines.Add(new ReceiptColumnsLine($"  {c.Number} {c.Reason}", Amount(c.Amount)));
         }
 
+        if (t.ServicesIn != 0 || t.ServicesOut != 0)
+        {
+            lines.Add(new ReceiptColumnsLine("Services cash in", Amount(t.ServicesIn)));
+            lines.Add(new ReceiptColumnsLine("Services cash out", Amount(t.ServicesOut)));
+        }
+
         lines.Add(new ReceiptColumnsLine("Drawer opened, no sale", t.NoSaleCount.ToString(CultureInfo.InvariantCulture)));
         if (t.Expected is { } expected)
         {

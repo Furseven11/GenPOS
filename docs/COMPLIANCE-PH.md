@@ -157,6 +157,22 @@ day from the Z-readings (zero days included, MIN shown as `NOT REGISTERED` until
 2. Must supplier purchases and expenses be kept in a BIR-format purchase book on the device, or is that part of the
    later accounting phase (books of accounts)?
 
+### Status in the app (Sprint 08d, app 0.12.0)
+
+Built: e-wallet cash-in/cash-out, bank transfer, load and bills payments recorded as services. The principal is the
+customer's money passing through: it is drawer cash (`ServiceIn`/`ServiceOut`) and a store-wallet ledger line,
+**never** a sale, never in the grand total or VAT. The store's fee is sold as the built-in "Service fee" item (VATable
+by default) on its own sales document, so it is in the series, grand total and Z-reading. Load commissions are
+reported as services income only. X/Z-readings print "Services cash in/out" lines so the cash count balances.
+
+### Questions for the tax practitioner (added in Sprint 08d)
+
+1. Is selling the service fee as a VATable "Service fee" item on the sales series right, or should fees be
+   VAT-exempt or kept off the sales series as other income?
+2. How should load/e-wallet commissions (dealer discounts) be reported: as income when earned, and on which document?
+3. Does acting as a payment centre (bills, cash-in/out) need any BIR or BSP registration (e.g. as a cash agent of the
+   e-wallet) or a separate document for the customer beyond our "service acknowledgement" slip?
+
 ## 4. Electronic invoicing (EIS) — design-ready, not yet built
 
 - RR 11-2025 as amended by RR 26-2025 and RMC 98-2026: covered taxpayers must issue e-invoices by

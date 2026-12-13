@@ -63,10 +63,19 @@ public sealed class ShiftHandler(
         return new ShiftView(s.Id, s.Number, names[s.OpenedBy], StoreTime.ToLocal(s.OpenedAt, zone), s.StartingFund.Amount,
             CashSession.Expected(s.StartingFund, moves).Amount, saleMoves.Select(m => m.DocumentId).Distinct().Count(),
             saleMoves.Sum(m => m.Amount.Amount),
-            moves.Where(m => m.Kind is CashMovementKind.CashIn or CashMovementKind.CashOut or CashMovementKind.NoSale)
+            moves.Where(m => m.Kind is CashMovementKind.CashIn or CashMovementKind.CashOut or CashMovementKind.NoSale
+                    or CashMovementKind.ServiceIn or CashMovementKind.ServiceOut)
                 .Select(m => new ShiftMovementRow(StoreTime.ToLocal(m.OccurredAt, zone), m.DocumentNumber,
-                    m.Kind switch { CashMovementKind.CashIn => "Cash in", CashMovementKind.CashOut => "Cash out", _ => "Drawer opened" },
-                    ReadingCalculator.ReasonText(m.Reason), m.Amount.Amount, m.Note, names[m.UserId]))
+                    m.Kind switch
+                    {
+                        CashMovementKind.CashIn => "Cash in",
+                        CashMovementKind.CashOut => "Cash out",
+                        CashMovementKind.ServiceIn => "Service in",
+                        CashMovementKind.ServiceOut => "Service out",
+                        _ => "Drawer opened",
+                    },
+                    m.Kind is CashMovementKind.ServiceIn or CashMovementKind.ServiceOut ? m.Note ?? "Service" : ReadingCalculator.ReasonText(m.Reason),
+                    m.Amount.Amount, m.Note, names[m.UserId]))
                 .ToList(),
             s.OpenedBy == actor.UserId);
     }

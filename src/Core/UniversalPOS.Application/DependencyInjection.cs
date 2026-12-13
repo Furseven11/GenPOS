@@ -83,6 +83,9 @@ public static class DependencyInjection
         services.AddScoped<Reports.ReportsHandler>();
         services.AddScoped<Reports.BirReportsHandler>();
 
+        // E-wallet, load and bills services (docs/SPRINT-08d.md)
+        services.AddScoped<EServices.ServiceHandler>();
+
         // Cloud link (device side). The host registers ICloudDeviceApi, IDeviceKeyStore and IDeviceCredentialVault.
         services.TryAddSingleton<DeviceTokenProvider>();
         services.AddScoped<DeviceCloudLinkHandler>();

@@ -68,13 +68,34 @@ Built-in provider list is seeded once (like the Sprint 08b brands); unused ones 
 
 ## Tasks
 
-- [ ] 1. Domain + migration `S8d_EServices`: providers (seeded), fee rules, wallets + ledger, transactions, voids; tests.
-- [ ] 2. Application: ServiceHandler (quote fee, record, void with approval), WalletHandler (top up, withdraw,
+- [x] 1. Domain + migration `S8d_EServices`: providers (seeded), fee rules, wallets + ledger, transactions, voids; tests.
+- [x] 2. Application: ServiceHandler (quote fee, record, void with approval), WalletHandler (top up, withdraw,
   reconcile), drawer integration, permissions v9, outbox events; unit + SQLite tests.
-- [ ] 3. App: Sell › Services panel, slip printing, Wallets, Fees, History; Home low-float warning.
-- [ ] 4. Reports and X/Z lines; CSV export of services.
-- [ ] 5. Docs (DATABASE, SECURITY, COMPLIANCE-PH tax question), CHANGELOG 0.12.0 (minor), CI green.
+- [x] 3. App: Sell › Services panel, slip printing, Wallets, Fees, History; Home low-float warning.
+- [x] 4. Reports and X/Z lines; CSV export of services.
+- [x] 5. Docs (DATABASE, SECURITY, COMPLIANCE-PH tax question), CHANGELOG 0.12.0 (minor), CI green.
 - [ ] 6. PC run (owner); 7. Android phone/Z108 run.
+
+## Status
+
+**Approved with all defaults (Dec 14) and built.** Design notes:
+
+- Wallets, providers, fee table and commissions live in versioned `business_settings` (key `services`) instead of
+  separate provider/fee tables; balances in `service_wallets` + `service_wallet_ledger`.
+- The fee sale is made inside the service's unit of work through `CheckoutHandler.CompleteCoreAsync` (trusted price:
+  the fee comes from the fee table; a lower fee needs `services.manage`).
+- Reference number is required except for load; the customer's number is required for every service.
+
+### PC / phone test (task 6–7)
+
+1. Open a shift with ₱2,000. Menu › E-wallet & bills (or Sell › E-wallet & bills).
+2. Cash-in GCash ₱1,000 to 0917 123 4567, ref TEST1: screen shows "Collect ₱1,020.00"; Done prints the slip and a
+   ₱20 Service fee sale. Cash drawer expected = ₱3,020.
+3. Cash-out Maya ₱500: can't save until "Money received in our wallet" is ticked; shows "Give ₱490.00".
+4. Bills › Electric cooperative ₱1,500: fee ₱15.
+5. Wallets & fees: Store GCash shows −₱1,000 (no top-up yet). Top up ₱5,000 from outside; reconcile to the app.
+6. History: void the bill (manager PIN): drawer and wallet go back, fee sale shows voided.
+7. Close the shift: X-reading shows Services cash in/out and the count balances. Reports › Services income.
 
 ## Questions for the owner
 

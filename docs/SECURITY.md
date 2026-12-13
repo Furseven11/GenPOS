@@ -150,6 +150,9 @@ device/token revocation tools.
 - **Phase 2**: users, PIN/lockout/auto-lock, permissions, manager approval, device enrolment, tokens.
 - **Phase 4**: invoice series, grand total, X/Z readings, e-journal, reprint controls (with
   `docs/COMPLIANCE-PH.md`).
+- **Sprint 08d**: e-wallet/bills customer numbers are AES-GCM field-encrypted, shown masked (•••• 1234); the full
+  number needs `services.manage` (or approval) and is audited. Service voids need `services.void`; a fee below the
+  fee table, wallet top-up/withdraw/reconcile and fee changes need `services.manage`.
 - **Phase 6–7**: signed sync, RLS, rate limiting, revocation.
 - **Phase 8**: portal MFA, security headers. **Phase 10**: signed releases, accredited channel.
 - **Before any real business use**: run the MASVS/ASVS checklists, a dependency audit, a restore test,

@@ -138,6 +138,15 @@ expense categories in `business_settings` (key `expenses`) **S8**.
 built-in brands, categories and units seeded with fixed ids (`SeedIds`) once per `catalog.builtin_lists_version`
 (app setting) **S8b**.
 
+**Sprint 08d (SQLite, migration `S8d_EServices`)** — `service_transactions` **S8d** (number `SVC-…`, kind,
+provider code/name snapshot, wallet, `account_protected` AES-256-GCM + `account_last4`, customer name, amount
+(principal, never a sale), fee, fee_deducted, commission, reference, `fee_sale_id` → the "Service fee" sale, status,
+voided at/by/reason) · `service_wallets` **S8d** (store float per branch and wallet code; balance projection,
+entry_count) · `service_wallet_ledger` **S8d** (append-only, signed amount, `balance_after`, type, reference, reason)
+· `cash_movements.kind` gains `ServiceIn`/`ServiceOut`, reason `ServiceFloat` (text enums, no schema change) ·
+wallets, providers, fee table and load commissions in `business_settings` (key `services`, versioned and
+effective-dated) **S8d** · built-in product `SVCFEE` "Service fee" (seed id, ₱0 price, price set per sale).
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

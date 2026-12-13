@@ -13,6 +13,12 @@ public enum CashMovementKind
     CashIn = 6,
     CashOut = 7,
     NoSale = 8,
+
+    /// <summary>Cash taken for an e-wallet/load/bills service: the customer's money passing through (Sprint 08d). Not a sale.</summary>
+    ServiceIn = 9,
+
+    /// <summary>Cash given for an e-wallet cash-out, or back when a service is voided (Sprint 08d).</summary>
+    ServiceOut = 10,
 }
 
 /// <summary>Why cash was put in or taken out.</summary>
@@ -25,6 +31,9 @@ public enum CashReason
 
     /// <summary>Paying a supplier from the drawer (Sprint 08).</summary>
     SupplierPayment = 5,
+
+    /// <summary>Topping up or withdrawing a service wallet (store GCash, load wallet …) through the drawer (Sprint 08d).</summary>
+    ServiceFloat = 6,
 }
 
 /// <summary>
@@ -63,6 +72,10 @@ public sealed class CashMovement : Entity, ITenantOwned
                 throw new DomainException("Cash in must be more than zero.");
             case CashMovementKind.CashOut when amount >= Money.Zero || !isCash:
                 throw new DomainException("Cash out must be more than zero.");
+            case CashMovementKind.ServiceIn when amount <= Money.Zero || !isCash:
+                throw new DomainException("Service cash in must be more than zero.");
+            case CashMovementKind.ServiceOut when amount >= Money.Zero || !isCash:
+                throw new DomainException("Service cash out must be more than zero.");
             case CashMovementKind.NoSale when amount != Money.Zero:
                 throw new DomainException("Opening the drawer moves no money.");
         }

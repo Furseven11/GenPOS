@@ -36,6 +36,9 @@ public enum ReportKind
     PurchasesByProduct = 43,
     ExpensesByCategory = 50,
     ExpenseList = 51,
+    ServicesIncome = 60,
+    ServicesList = 61,
+    ServiceWallets = 62,
 }
 
 public enum BirReportKind

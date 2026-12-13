@@ -30,6 +30,7 @@ public sealed class ReportsHandler(
     ExpenseHandler expenses,
     CustomerHandler customers,
     SupplierHandler suppliers,
+    EServices.ServiceHandler eservices,
     IClock clock)
 {
     public const int TopCount = 10;
@@ -57,6 +58,9 @@ public sealed class ReportsHandler(
         new(ReportKind.PurchasesByProduct, "Suppliers", "Purchases by product", false, true),
         new(ReportKind.ExpensesByCategory, "Expenses", "Expenses by category", false, true),
         new(ReportKind.ExpenseList, "Expenses", "Expense list", false, true),
+        new(ReportKind.ServicesIncome, "Services", "Services income (fees and commissions)", false, true),
+        new(ReportKind.ServicesList, "Services", "Services list (e-wallet, load, bills)", false, true),
+        new(ReportKind.ServiceWallets, "Services", "Store wallet balances", false, false),
     ];
 
     /// <summary>The store-local days of a period preset (custom uses the given days).</summary>
@@ -336,6 +340,36 @@ public sealed class ReportsHandler(
                             "Cash from drawer", string.Empty, M(u.Amount), "Needs a category"))),
                     Row("Total", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, M(list.Total), string.Empty),
                     "Voided expenses are listed but not counted.");
+            }
+
+            case ReportKind.ServicesIncome:
+            case ReportKind.ServicesList:
+            {
+                var list = await eservices.ListCoreAsync(actor, from, to, null, cancellationToken);
+                if (kind == ReportKind.ServicesIncome)
+                {
+                    return Table(["Service", "Provider", "Count", "Amount", "Fees", "Commissions", "Income"],
+                        list.ByProvider.Select(p => Row(Domain.EServices.ServiceSettings.KindName(p.Kind), p.ProviderName, Count(p.Count), M(p.Amount),
+                            M(p.Fees), M(p.Commissions), M(p.Fees + p.Commissions))),
+                        Row("Total", string.Empty, Count(list.Count), M(list.Amount), M(list.Fees), M(list.Commissions), M(list.Income)),
+                        "Amounts are customers' money passing through, not sales. Fees are also in sales (Service fee item).");
+                }
+
+                return Table(["Date", "Number", "Service", "Provider", "Number/account", "Reference", "Amount", "Fee", "Commission", "Cashier", "Status"],
+                    list.Rows.OrderBy(r => r.LocalTime).Select(r => Row(r.LocalTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), r.Number,
+                        r.KindName, r.ProviderName, r.MaskedAccount, r.Reference ?? string.Empty, M(r.Amount), M(r.Fee), M(r.Commission), r.UserName,
+                        r.Status == Domain.EServices.ServiceTransactionStatus.Voided ? $"Voided: {r.VoidReason}" : "Done")),
+                    Row("Total", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, M(list.Amount), M(list.Fees), M(list.Commissions),
+                        string.Empty, string.Empty),
+                    "Voided services are listed but not counted.");
+            }
+
+            case ReportKind.ServiceWallets:
+            {
+                var rows = await eservices.WalletRowsAsync(actor, cancellationToken);
+                return Table(["Wallet", "Balance", "Low below", "Status"],
+                    rows.Select(w => Row(w.Name, M(w.Balance), M(w.LowBalance), !w.Active ? "Hidden" : w.IsLow ? "LOW" : "OK")),
+                    Row("Total", M(rows.Sum(w => w.Balance)), string.Empty, string.Empty));
             }
 
             default:

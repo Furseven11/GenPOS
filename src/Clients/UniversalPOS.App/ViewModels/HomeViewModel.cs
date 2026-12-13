@@ -314,6 +314,10 @@ public sealed partial class HomeViewModel : PageViewModel
             _ => "Offline — working locally",
         };
 
+        var (wallets, _) = await Runner.RunAsync(async (sp, _) =>
+            await sp.GetRequiredService<UniversalPOS.Application.EServices.ServiceHandler>().ListWalletsAsync());
+        var lowWallets = wallets?.Where(w => w.IsLow).ToList() ?? [];
+
         Attention.Clear();
         if (CloudWarning is not null)
         {
@@ -340,7 +344,14 @@ public sealed partial class HomeViewModel : PageViewModel
             Attention.Add(HomeAttention.Warning("Supplier bills overdue", Numbers.Money(today.PayablesOverdue) + " past due", Routes.Suppliers));
         }
 
-        if (CanSell && ShiftSummary.StartsWith("No shift", StringComparison.Ordinal))
+        if (lowWallets.Count > 0)
+        {
+            Attention.Add(HomeAttention.Warning("Low wallet balance",
+                string.Join(" · ", lowWallets.Select(w => $"{w.Name} {Numbers.Money(w.Balance)}")) + ". Top up before the next cash-in or load.",
+                Routes.ServiceWallets));
+        }
+
+                if (CanSell && ShiftSummary.StartsWith("No shift", StringComparison.Ordinal))
         {
             Attention.Add(HomeAttention.Info("No shift open", "Open a shift in Cash drawer before selling", Routes.CashDrawer));
         }

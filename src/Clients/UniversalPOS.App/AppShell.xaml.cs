@@ -43,6 +43,8 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.Expenses, typeof(ExpensesPage));
         Routing.RegisterRoute(Routes.Dashboard, typeof(DashboardPage));
         Routing.RegisterRoute(Routes.Reports, typeof(ReportsPage));
+        Routing.RegisterRoute(Routes.Services, typeof(ServicesPage));
+        Routing.RegisterRoute(Routes.ServiceWallets, typeof(ServiceWalletsPage));
         Routing.RegisterRoute(Routes.Settings, typeof(SettingsPage));
         Routing.RegisterRoute(Routes.LockedUsers, typeof(LockedUsersPage));
         Routing.RegisterRoute(Routes.UserEdit, typeof(UserEditPage));

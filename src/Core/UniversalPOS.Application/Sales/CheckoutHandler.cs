@@ -87,6 +87,18 @@ public sealed class CheckoutHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
         var actor = await authorization.EnsureAsync(Permissions.SalesSell, null, cancellationToken);
+        return await CompleteCoreAsync(actor, command, false, cancellationToken);
+    }
+
+    /// <summary>
+    /// Completes a sale for an already authorised <paramref name="actor"/>. <paramref name="trustedPrices"/> skips the price,
+    /// discount and credit rights check: only for sales the app builds itself (the e-services fee, whose amount comes from the
+    /// fee table and is checked by the services handler). Runs inside the caller's unit of work when there is one.
+    /// </summary>
+    internal async Task<CompleteSaleResult> CompleteCoreAsync(Actor actor, CompleteSaleCommand command, bool trustedPrices,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
         var priced = await pricer.PriceAsync(actor, command.Cart, cancellationToken);
         if (priced.Drafts.Count == 0)
         {
@@ -113,7 +125,10 @@ public sealed class CheckoutHandler(
             customer = await customerLedger.LoadAsync(actor, customerId.Value, cancellationToken);
         }
 
-        actor = await EnsurePriceRightsAsync(actor, priced, command.ApprovalId, credit, cancellationToken);
+        if (!trustedPrices)
+        {
+            actor = await EnsurePriceRightsAsync(actor, priced, command.ApprovalId, credit, cancellationToken);
+        }
         var customerName = string.IsNullOrWhiteSpace(command.Cart.CustomerName) ? customer?.Name : command.Cart.CustomerName;
         var special = priced.Special;
         if (special is not null && !priced.Cart.Lines.Any(l => l.HasSpecial))
@@ -259,6 +274,13 @@ public sealed class CheckoutHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
         var actor = await authorization.EnsureAsync(Permissions.SalesVoid, command.ApprovalId, cancellationToken);
+        return await VoidCoreAsync(actor, command, cancellationToken);
+    }
+
+    /// <summary>Voids a sale for an already authorised actor (the e-services void voids its fee sale this way).</summary>
+    internal async Task<string> VoidCoreAsync(Actor actor, VoidSaleCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
         var sale = await LoadAsync(actor, command.SaleId, cancellationToken);
         if (sale.Status != SaleStatus.Completed)
         {

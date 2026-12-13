@@ -240,6 +240,8 @@
                             Command="{Binding ShowHeldCommand}" />
                     <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Sales" Style="{StaticResource Small}" LineBreakMode="NoWrap"
                             Command="{Binding OpenSalesCommand}" />
+                    <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="E-wallet &amp; bills" Style="{StaticResource Small}" LineBreakMode="NoWrap"
+                            Command="{Binding OpenServicesCommand}" />
                 </FlexLayout>
                 <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Categories}" Spacing="6">

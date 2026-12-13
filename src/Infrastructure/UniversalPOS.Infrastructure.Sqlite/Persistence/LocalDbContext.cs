@@ -65,6 +65,9 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
     public DbSet<Domain.Purchasing.SupplierTransaction> SupplierTransactions => Set<Domain.Purchasing.SupplierTransaction>();
     public DbSet<Domain.Purchasing.PurchaseOrder> PurchaseOrders => Set<Domain.Purchasing.PurchaseOrder>();
     public DbSet<Domain.Expenses.Expense> Expenses => Set<Domain.Expenses.Expense>();
+    public DbSet<Domain.EServices.ServiceTransaction> ServiceTransactions => Set<Domain.EServices.ServiceTransaction>();
+    public DbSet<Domain.EServices.ServiceWallet> ServiceWallets => Set<Domain.EServices.ServiceWallet>();
+    public DbSet<Domain.EServices.ServiceWalletEntry> ServiceWalletEntries => Set<Domain.EServices.ServiceWalletEntry>();
 
     /// <summary>Shadow column sales.cost_total: the sale's cost of goods, filled in when the sale is inserted.</summary>
     internal const string SaleCostTotal = "StoredCostTotal";

@@ -98,4 +98,6 @@ public sealed record ReadingTotals(
     IReadOnlyList<ShiftLine> Shifts,
     string PreparedBy,
     string? ApprovedBy,
-    bool SoFar = false);
+    bool SoFar = false,
+    decimal ServicesIn = 0,
+    decimal ServicesOut = 0);

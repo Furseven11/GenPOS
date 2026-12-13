@@ -7,7 +7,8 @@ namespace UniversalPOS.Application.Cash;
 /// <summary>Builds the totals of X- and Z-readings from shift movements, sales and the terminal totals ledger.</summary>
 internal static class ReadingCalculator
 {
-    private static readonly HashSet<CashMovementKind> DrawerOnly = [CashMovementKind.CashIn, CashMovementKind.CashOut, CashMovementKind.NoSale];
+    private static readonly HashSet<CashMovementKind> DrawerOnly = [CashMovementKind.CashIn, CashMovementKind.CashOut, CashMovementKind.NoSale,
+        CashMovementKind.ServiceIn, CashMovementKind.ServiceOut];
 
     public static IReadOnlyList<MethodTotal> Methods(IEnumerable<CashMovement> movements) =>
         movements.Where(m => !DrawerOnly.Contains(m.Kind))
@@ -25,6 +26,14 @@ internal static class ReadingCalculator
                 m.Note))
             .ToList();
 
+    /// <summary>Customers' money taken in for e-wallet, load and bills services (not sales; Sprint 08d).</summary>
+    public static decimal ServicesIn(IEnumerable<CashMovement> movements) =>
+        movements.Where(m => m.Kind == CashMovementKind.ServiceIn).Sum(m => m.Amount.Amount);
+
+    /// <summary>Cash given out for e-wallet cash-outs and service voids, as a positive amount.</summary>
+    public static decimal ServicesOut(IEnumerable<CashMovement> movements) =>
+        -movements.Where(m => m.Kind == CashMovementKind.ServiceOut).Sum(m => m.Amount.Amount);
+
     public static string ReasonText(CashReason? reason) => reason switch
     {
         CashReason.ChangeFund => "Change fund",
@@ -32,6 +41,7 @@ internal static class ReadingCalculator
         CashReason.Expense => "Expense",
         CashReason.Other => "Other",
         CashReason.SupplierPayment => "Supplier payment",
+        CashReason.ServiceFloat => "Service wallet",
         _ => "No sale",
     };
 
@@ -77,7 +87,8 @@ internal static class ReadingCalculator
                 .Select(g => new CashierTotal(names.GetValueOrDefault(g.Key, "?"), g.Count(), g.Sum(s => s.Total.Amount)))
                 .OrderBy(c => c.Name, StringComparer.Ordinal).ToList(),
             [],
-            preparedBy, approvedBy, soFar);
+            preparedBy, approvedBy, soFar,
+            ServicesIn(movements), ServicesOut(movements));
     }
 
     /// <summary>Totals of a Z-reading: the terminal totals entries since the previous Z plus the shifts it closes off.</summary>
@@ -127,6 +138,7 @@ internal static class ReadingCalculator
                 .OrderBy(c => c.Name, StringComparer.Ordinal).ToList(),
             shifts.Select(s => new ShiftLine(s.Number, names.GetValueOrDefault(s.OpenedBy, "?"), s.ExpectedCash.Amount, s.CountedCash.Amount,
                 s.OverShort.Amount)).ToList(),
-            preparedBy, approvedBy);
+            preparedBy, approvedBy, false,
+            ServicesIn(movements), ServicesOut(movements));
     }
 }

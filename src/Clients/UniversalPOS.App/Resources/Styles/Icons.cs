@@ -56,4 +56,9 @@ public static class Icons
     public const string Description = "\uE873";
     public const string History = "\uE8B3";
     public const string Category = "\uE72C";
+    public const string CurrencyExchange = "\uEB70";
+    public const string Smartphone = "\uE32C";
+    public const string AccountBalance = "\uE84F";
+    public const string Bolt = "\uEA0B";
+    public const string Wallet = "\uF8FF";
 }

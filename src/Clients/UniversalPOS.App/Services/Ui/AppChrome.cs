@@ -36,6 +36,7 @@ public sealed partial class AppChrome : ObservableObject
             new NavItem(Icons.Home, "Home", "home", _ => true),
             new NavItem(Icons.PointOfSale, "Sell", Routes.Till, s => s.Has(Permissions.SalesSell)),
             new NavItem(Icons.ReceiptLong, "Sales", Routes.Sales, s => s.Has(Permissions.SalesSell)),
+            new NavItem(Icons.CurrencyExchange, "E-wallet & bills", Routes.Services, s => s.Has(Permissions.ServicesSell)),
             new NavItem(Icons.Inventory2, "Products", Routes.Products, _ => true),
             new NavItem(Icons.StackedBarChart, "Stock", Routes.Stock, s => s.Has(Permissions.InventoryView)),
             new NavItem(Icons.Group, "Customers & utang", Routes.Customers, s => s.Has(Permissions.CustomersView)),

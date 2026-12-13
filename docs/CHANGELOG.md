@@ -3,6 +3,24 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.12.0 — Sprint 08d e-wallet, load and bills services (unreleased) — minor
+
+- New **E-wallet & bills** screen (menu, and a button on Sell): GCash/Maya cash-in and cash-out, bank transfer
+  (InstaPay/PESONet), mobile and GSAT/Cignal load, electric cooperative, water and other bills. Record-only: the store
+  does the transfer in its own app and records it with the reference number; no paid agent connection.
+- Shows "Collect ₱…" or "Give ₱…", prints a SERVICE ACKNOWLEDGEMENT slip (number masked •••• 1234) and the fee's
+  sales document. The principal is never a sale; the fee is sold as the built-in "Service fee" item.
+- Fee table (default ₱10 per ₱500 or part for cash-in/out and bank, bills ₱10 up to ₱1,000 then ₱5 per ₱500, load no
+  fee) and load commission %, editable under Wallets & fees; cash-out fee taken from the cash given by default.
+- Store wallets with running balance, top up / withdraw (through the drawer with a cash slip, or outside), reconcile
+  to the app's balance, history; low-balance warning on Home.
+- Same-day void with manager approval puts back the drawer and wallet and voids the fee sale. History with search;
+  full number for managers only (audited).
+- Cash drawer, X- and Z-readings show service cash in/out; new reports: services income, services list, wallet
+  balances (CSV export and print).
+- Permissions catalogue v9: `services.sell` (cashiers), `services.void`, `services.manage` (managers).
+- SQLite migration `S8d_EServices` (three new tables). No new packages. `com.universalpos.app` 0.12.0 (12).
+
 ## 0.11.0 — Sprint 08c TindahanMate POS: new name and look (unreleased) — minor
 
 - The app is now called **TindahanMate POS** by Fourseventechnology.com, "Your trusted partner in every sale." App

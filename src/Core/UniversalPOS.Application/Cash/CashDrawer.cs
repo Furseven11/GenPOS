@@ -35,7 +35,7 @@ public sealed class CashDrawer(ICashRepository cash, ICashSettingsRepository set
     }
 
     internal void Record(Actor actor, CashSession? shift, CashMovementKind kind, Guid documentId, string documentNumber,
-        IEnumerable<DrawerLine> lines, DateTimeOffset now)
+        IEnumerable<DrawerLine> lines, DateTimeOffset now, string? note = null)
     {
         if (shift is null)
         {
@@ -51,7 +51,7 @@ public sealed class CashDrawer(ICashRepository cash, ICashSettingsRepository set
         foreach (var l in list)
         {
             cash.Add(Rule(() => new CashMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, shift.Id, actor.UserId, kind, documentId,
-                documentNumber, l.Code, l.Name, l.IsCash, new Money(l.Amount), now)));
+                documentNumber, l.Code, l.Name, l.IsCash, new Money(l.Amount), now, note: note)));
         }
     }
 

@@ -1072,6 +1072,10 @@ public sealed partial class TillViewModel : PageViewModel
     [RelayCommand]
     private Task OpenSalesAsync() => _navigator.GoToAsync(Routes.Sales);
 
+    /// <summary>E-wallet cash-in/out, bank transfer, load and bills (Sprint 08d): its own quick transaction, never in the goods cart.</summary>
+    [RelayCommand]
+    private Task OpenServicesAsync() => _navigator.GoToAsync(Routes.Services);
+
     // ---- Special discount (SC/PWD) and buyer details ----
     [RelayCommand]
     private async Task SpecialDiscountAsync()
