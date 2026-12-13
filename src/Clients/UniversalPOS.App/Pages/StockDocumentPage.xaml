@@ -16,7 +16,28 @@
                 <VerticalStackLayout Spacing="8">
                     <VerticalStackLayout Spacing="8" IsVisible="{Binding IsDelivery}">
                         <Label Text="Supplier" Style="{StaticResource Caption}" />
-                        <Entry Text="{Binding Supplier}" MaxLength="100" Placeholder="e.g. NFA Trading" IsEnabled="{Binding IsDraft}" />
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <Entry Text="{Binding Supplier}" MaxLength="100" Placeholder="e.g. NFA Trading" IsEnabled="{Binding IsDraft}" />
+                            <Button Grid.Column="1" Text="Choose" Style="{StaticResource SecondaryButton}" Command="{Binding ChooseSupplierCommand}"
+                                    IsVisible="{Binding IsDraft}" />
+                            <Button Grid.Column="2" Text="Not listed" Style="{StaticResource SecondaryButton}" Command="{Binding ClearSupplierCommand}"
+                                    IsVisible="{Binding HasListedSupplier}" />
+                        </Grid>
+                        <Label Text="{Binding SupplierHint}" Style="{StaticResource Caption}" />
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowPayment}">
+                            <HorizontalStackLayout Spacing="6">
+                                <Switch IsToggled="{Binding PaidNow}" VerticalOptions="Center" />
+                                <Label Text="Paid now (otherwise on the supplier's terms)" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <VerticalStackLayout Spacing="8" IsVisible="{Binding PaidNow}">
+                                <Picker Title="Paid with" ItemsSource="{Binding MethodNames}" SelectedItem="{Binding SelectedMethodName, Mode=TwoWay}" />
+                                <HorizontalStackLayout Spacing="6" IsVisible="{Binding CanUseDrawer}">
+                                    <Switch IsToggled="{Binding FromDrawer}" VerticalOptions="Center" />
+                                    <Label Text="Cash from the drawer (needs an open shift)" VerticalOptions="Center" />
+                                </HorizontalStackLayout>
+                                <Entry Text="{Binding PaymentReference}" Placeholder="Payment reference (optional)" MaxLength="60" />
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
                         <Label Text="Supplier's delivery receipt or reference no." Style="{StaticResource Caption}" />
                         <Entry Text="{Binding Reference}" MaxLength="50" IsEnabled="{Binding IsDraft}" />
                     </VerticalStackLayout>
@@ -83,6 +104,8 @@
                 <Button Text="Save draft" Style="{StaticResource SecondaryButton}" Command="{Binding SaveDraftCommand}" IsEnabled="{Binding IsNotBusy}" />
                 <Button Text="Delete draft" Style="{StaticResource SecondaryButton}" Command="{Binding DeleteCommand}" />
             </VerticalStackLayout>
+            <Label Text="{Binding SlipText}" FontFamily="monospace" IsVisible="{Binding HasSlip}" />
+            <Button Text="Print the cash slip again" Style="{StaticResource SecondaryButton}" Command="{Binding PrintSlipAgainCommand}" IsVisible="{Binding HasSlip}" />
             <Button Text="Reverse this document" Style="{StaticResource SecondaryButton}" Command="{Binding ReverseCommand}" IsVisible="{Binding CanReverse}" />
         </VerticalStackLayout>
     </ScrollView>

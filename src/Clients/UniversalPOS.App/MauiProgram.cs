@@ -126,6 +126,14 @@ public static class MauiProgram
         AddScreen<RecordsPage, RecordsViewModel>(services);
         AddScreen<CashDrawerPage, CashDrawerViewModel>(services);
         AddScreen<ReadingsPage, ReadingsViewModel>(services);
+        AddScreen<SuppliersPage, SuppliersViewModel>(services);
+        AddScreen<SupplierPage, SupplierViewModel>(services);
+        AddScreen<SupplierEditPage, SupplierEditViewModel>(services);
+        AddScreen<PurchaseOrdersPage, PurchaseOrdersViewModel>(services);
+        AddScreen<PurchaseOrderPage, PurchaseOrderViewModel>(services);
+        AddScreen<ExpensesPage, ExpensesViewModel>(services);
+        AddScreen<DashboardPage, DashboardViewModel>(services);
+        AddScreen<ReportsPage, ReportsViewModel>(services);
 
         return builder.Build();
     }

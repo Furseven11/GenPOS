@@ -2,10 +2,16 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using UniversalPOS.App.Hardware;
 using UniversalPOS.App.Services.Ui;
+using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Inventory;
+using UniversalPOS.Application.Purchasing;
+using UniversalPOS.Application.Sales;
 using UniversalPOS.Domain.Inventory;
+using UniversalPOS.Domain.Sales;
 
 namespace UniversalPOS.App.ViewModels;
 
@@ -17,8 +23,16 @@ public sealed record StockLineRow(Guid ProductId, Guid UnitId, decimal Quantity,
 /// Opening stock, delivery or adjustment: header, lines entered by scan or search, save as draft, post, delete, reverse.
 /// Posted documents are read-only; a mistake is corrected by reversing the document.
 /// </summary>
-public sealed partial class StockDocumentViewModel(CommandRunner runner, INavigator navigator) : StockPickerViewModel(runner)
+public sealed partial class StockDocumentViewModel(
+    CommandRunner runner,
+    INavigator navigator,
+    IPrinterSettingsStore printerSettings,
+    IReceiptPrinterService printer,
+    ILogger<StockDocumentViewModel> logger) : StockPickerViewModel(runner)
 {
+    private readonly List<PaymentMethodSetting> _methods = [];
+    private ReceiptDocument? _slip;
+
     private static readonly AdjustmentReason[] ReasonValues = Enum.GetValues<AdjustmentReason>();
 
     private static readonly Option[] DirectionOptions =
@@ -37,11 +51,11 @@ public sealed partial class StockDocumentViewModel(CommandRunner runner, INaviga
     public ObservableCollection<Option> Directions { get; } = new(DirectionOptions);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Heading), nameof(IsDelivery), nameof(IsAdjustment), nameof(HasCost))]
+    [NotifyPropertyChangedFor(nameof(Heading), nameof(IsDelivery), nameof(IsAdjustment), nameof(HasCost), nameof(ShowPayment))]
     public partial StockDocumentType Type { get; set; } = StockDocumentType.Delivery;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDraft), nameof(CanReverse))]
+    [NotifyPropertyChangedFor(nameof(IsDraft), nameof(CanReverse), nameof(ShowPayment))]
     public partial StockDocumentStatus Status { get; set; } = StockDocumentStatus.Draft;
 
     [ObservableProperty]
@@ -59,6 +73,46 @@ public sealed partial class StockDocumentViewModel(CommandRunner runner, INaviga
 
     [ObservableProperty]
     public partial string Reference { get; set; } = string.Empty;
+
+    /// <summary>The supplier picked from the list (Sprint 08): the delivery goes on its payables ledger.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasListedSupplier), nameof(ShowPayment), nameof(SupplierHint))]
+    public partial Guid? SupplierId { get; set; }
+
+    public bool HasListedSupplier => SupplierId is not null;
+
+    public string SupplierHint => SupplierId is null
+        ? "Type a name, or tap Choose to pick a listed supplier (then the delivery is added to what we owe them)."
+        : "Listed supplier: this delivery is added to what we owe them unless it is paid now.";
+
+    [ObservableProperty]
+    public partial Guid? PurchaseOrderId { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowPayment))]
+    public partial bool PaidNow { get; set; }
+
+    public bool ShowPayment => IsDelivery && IsDraft && SupplierId is not null;
+
+    public ObservableCollection<string> MethodNames { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUseDrawer))]
+    public partial string? SelectedMethodName { get; set; }
+
+    public bool CanUseDrawer => _methods.FirstOrDefault(m => m.Name == SelectedMethodName)?.IsCash == true;
+
+    [ObservableProperty]
+    public partial bool FromDrawer { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string PaymentReference { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSlip))]
+    public partial string? SlipText { get; set; }
+
+    public bool HasSlip => SlipText is not null;
 
     [ObservableProperty]
     public partial string Notes { get; set; } = string.Empty;
@@ -100,6 +154,16 @@ public sealed partial class StockDocumentViewModel(CommandRunner runner, INaviga
     public async Task LoadAsync(Guid? documentId, StockDocumentType? type)
     {
         CanSeeCosts = await RunAsync((sp, _) => sp.GetRequiredService<InventoryQueries>().CanSeeCostsAsync());
+        var methods = await RunAsync((sp, _) => sp.GetRequiredService<TillService>().ListPaymentMethodsAsync());
+        _methods.Clear();
+        _methods.AddRange(methods ?? []);
+        MethodNames.Clear();
+        foreach (var m in _methods)
+        {
+            MethodNames.Add(m.Name);
+        }
+
+        SelectedMethodName = _methods.FirstOrDefault(m => m.IsCash)?.Name ?? _methods.FirstOrDefault()?.Name;
         if (documentId is not { } id)
         {
             Type = type ?? StockDocumentType.Delivery;
@@ -118,6 +182,8 @@ public sealed partial class StockDocumentViewModel(CommandRunner runner, INaviga
         Number = d.Number;
         IsReversal = d.IsReversal;
         Supplier = d.Supplier ?? string.Empty;
+        SupplierId = d.SupplierId;
+        PurchaseOrderId = d.PurchaseOrderId;
         Reference = d.Reference ?? string.Empty;
         Notes = d.Notes ?? string.Empty;
         SelectedReason = d.Reason is { } r ? Reasons[Array.IndexOf(ReasonValues, r)] : null;
@@ -128,6 +194,52 @@ public sealed partial class StockDocumentViewModel(CommandRunner runner, INaviga
         }
 
         UpdateTotal();
+    }
+
+    [RelayCommand]
+    private async Task ChooseSupplierAsync()
+    {
+        var text = Supplier;
+        var found = await RunAsync((sp, _) => sp.GetRequiredService<SupplierHandler>().SearchAsync(string.IsNullOrWhiteSpace(text) ? null : text, 30));
+        if (found is null)
+        {
+            return;
+        }
+
+        if (found.Count == 0)
+        {
+            ErrorMessage = "No listed supplier matches. Add suppliers in Suppliers, or keep the typed name.";
+            return;
+        }
+
+        var names = found.Select(s => $"{s.Name} ({s.Code})" + (s.Balance > 0 ? $" · we owe {Numbers.Money(s.Balance)}" : string.Empty)).ToList();
+        var chosen = await navigator.ChooseAsync("Supplier", names);
+        if (chosen is null)
+        {
+            return;
+        }
+
+        var pick = found[names.IndexOf(chosen)];
+        SupplierId = pick.Id;
+        Supplier = pick.Name;
+        PaidNow = pick.TermsDays is null;
+    }
+
+    [RelayCommand]
+    private void ClearSupplier()
+    {
+        SupplierId = null;
+        PurchaseOrderId = null;
+        PaidNow = false;
+    }
+
+    [RelayCommand]
+    private async Task PrintSlipAgainAsync()
+    {
+        if (_slip is { } slip)
+        {
+            ErrorMessage = await DocumentOutput.PrintAsync(printer, logger, slip, openDrawer: false);
+        }
     }
 
     [RelayCommand]
@@ -207,9 +319,24 @@ public sealed partial class StockDocumentViewModel(CommandRunner runner, INaviga
 
     private async Task SaveAsync(bool post)
     {
+        SupplierPaymentInput? payment = null;
+        if (post && ShowPayment && PaidNow)
+        {
+            if (_methods.FirstOrDefault(m => m.Name == SelectedMethodName) is not { } method)
+            {
+                ErrorMessage = "Choose how the delivery was paid.";
+                return;
+            }
+
+            payment = new SupplierPaymentInput(method.Code, method.IsCash && FromDrawer,
+                string.IsNullOrWhiteSpace(PaymentReference) ? null : PaymentReference.Trim());
+        }
+
         var command = new EditStockDocumentCommand(DocumentId, Type, Supplier, Reference,
             IsAdjustment && SelectedReason is { } r ? ReasonValues[Reasons.IndexOf(r)] : null, Notes,
-            Lines.Select(l => new StockLineInput(l.ProductId, l.UnitId, l.Quantity, l.UnitCost, l.Direction)).ToList(), post);
+            Lines.Select(l => new StockLineInput(l.ProductId, l.UnitId, l.Quantity, l.UnitCost, l.Direction)).ToList(), post,
+            SupplierId: IsDelivery ? SupplierId : null, PurchaseOrderId: IsDelivery ? PurchaseOrderId : null, Payment: payment,
+            Width: printerSettings.Get().PaperWidth);
         var result = await RunAsync((sp, approvalId) =>
             sp.GetRequiredService<InventoryHandler>().SaveAsync(command with { ApprovalId = approvalId }));
         if (result is null)
@@ -222,7 +349,15 @@ public sealed partial class StockDocumentViewModel(CommandRunner runner, INaviga
         {
             Number = number;
             Status = StockDocumentStatus.Posted;
-            InfoMessage = $"Posted as {number}. Stock is updated.";
+            InfoMessage = $"Posted as {number}. Stock is updated."
+                          + (SupplierId is not null && payment is null ? " Added to what we owe the supplier." : string.Empty);
+            OnPropertyChanged(nameof(ShowPayment));
+            if (result.CashSlip is { } slip)
+            {
+                _slip = slip;
+                SlipText = DocumentOutput.Text(slip);
+                ErrorMessage = await DocumentOutput.PrintAsync(printer, logger, slip, openDrawer: true);
+            }
         }
         else
         {

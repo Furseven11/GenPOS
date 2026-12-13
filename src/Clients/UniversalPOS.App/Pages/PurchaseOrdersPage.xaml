@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.PurchaseOrdersPage"
+             x:DataType="vm:PurchaseOrdersViewModel"
+             Title="Purchase orders">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="24" MaximumWidthRequest="800">
+            <Label Text="Purchase orders" Style="{StaticResource Title}" />
+            <Label Text="An order does not change stock. Receive it to make a delivery, which does." Style="{StaticResource Caption}" />
+            <Button Text="New purchase order" Command="{Binding NewCommand}" />
+            <HorizontalStackLayout Spacing="6">
+                <Switch IsToggled="{Binding OpenOnly}" VerticalOptions="Center" />
+                <Label Text="Open orders only" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" Style="{StaticResource Caption}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="6">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PurchaseOrderListRow">
+                        <Border Padding="12,8" StrokeShape="RoundRectangle 6">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:PurchaseOrdersViewModel}}, x:DataType=vm:PurchaseOrdersViewModel}"
+                                                      CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout>
+                                <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

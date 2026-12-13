@@ -101,6 +101,17 @@ public static class Routes
     public const string Records = "records";
     public const string CashDrawer = "cashdrawer";
     public const string Readings = "readings";
+    public const string Suppliers = "suppliers";
+    public const string Supplier = "supplier";
+    public const string SupplierEdit = "supplieredit";
+    public const string PurchaseOrders = "purchaseorders";
+    public const string PurchaseOrder = "purchaseorder";
+    public const string Expenses = "expenses";
+    public const string Dashboard = "dashboard";
+    public const string Reports = "reports";
+
+    /// <summary>Query parameter that carries the supplier of a new purchase order.</summary>
+    public const string SupplierParameter = "supplier";
 
     /// <summary>Query parameter that carries a scanned barcode to the product screen ("Add product" from price check).</summary>
     public const string BarcodeParameter = "barcode";

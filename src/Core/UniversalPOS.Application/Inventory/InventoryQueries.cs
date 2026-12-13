@@ -97,7 +97,9 @@ public sealed record StockDocumentDetails(
     DateTimeOffset CreatedAt,
     DateTimeOffset? PostedAt,
     decimal? TotalCost,
-    IReadOnlyList<StockDocumentLineDetails> Lines);
+    IReadOnlyList<StockDocumentLineDetails> Lines,
+    Guid? SupplierId = null,
+    Guid? PurchaseOrderId = null);
 
 public sealed record OpeningCandidate(Guid ProductId, string Sku, string Name, Guid BaseUnitId, string BaseUnitCode);
 
@@ -233,7 +235,7 @@ public sealed class InventoryQueries(
             ? d.Lines.Sum(l => l.UnitCost.Amount * l.Quantity.Value)
             : null;
         return new StockDocumentDetails(d.Id, d.Type, d.Status, d.Number, d.Supplier, d.Reference, d.Reason, d.Notes, d.BlindCount,
-            d.ReversalOfId is not null, d.CreatedAt, d.PostedAt, total, lines);
+            d.ReversalOfId is not null, d.CreatedAt, d.PostedAt, total, lines, d.SupplierId, d.PurchaseOrderId);
     }
 
     /// <summary>Active stock items with no stock movements at this store yet (they can get opening stock).</summary>

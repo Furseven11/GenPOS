@@ -97,6 +97,31 @@ public sealed partial class HomeViewModel : PageViewModel
     [ObservableProperty]
     public partial bool CanViewCustomers { get; set; }
 
+    [ObservableProperty]
+    public partial bool CanViewSuppliers { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanRecordExpenses { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanViewReports { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanViewBirReports { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBusinessCard))]
+    public partial bool CanSeeProfit { get; set; }
+
+    public bool HasBusinessCard => CanViewSuppliers || CanRecordExpenses || CanViewReports || CanViewBirReports;
+
+    /// <summary>Owner tile: today's sales and gross profit (reports.profit only); null hides it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTodayTile))]
+    public partial string? TodayTile { get; set; }
+
+    public bool HasTodayTile => TodayTile is not null;
+
     /// <summary>Managers' card: total utang and the top debtors; null hides the card.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUtangSummary))]
@@ -128,6 +153,12 @@ public sealed partial class HomeViewModel : PageViewModel
         CanViewStock = current?.Has(Permissions.InventoryView) == true;
         CanSell = current?.Has(Permissions.SalesSell) == true;
         CanViewCustomers = current?.Has(Permissions.CustomersView) == true;
+        CanViewSuppliers = current?.Has(Permissions.SuppliersView) == true;
+        CanRecordExpenses = current?.Has(Permissions.ExpensesRecord) == true;
+        CanViewReports = current?.Has(Permissions.ReportsView) == true;
+        CanViewBirReports = current?.Has(Permissions.BirReports) == true;
+        CanSeeProfit = current?.Has(Permissions.ReportsProfit) == true;
+        OnPropertyChanged(nameof(HasBusinessCard));
         var showUtang = current?.Has(Permissions.CustomersManage) == true;
         CanUseStockDocuments = current?.Has(Permissions.InventoryReceive) == true || current?.Has(Permissions.InventoryAdjust) == true
                                || current?.Has(Permissions.InventoryCount) == true;
@@ -173,6 +204,22 @@ public sealed partial class HomeViewModel : PageViewModel
             }
         }
 
+        TodayTile = null;
+        if (CanSeeProfit && CanViewReports)
+        {
+            var (today, _) = await Runner.RunAsync(async (sp, _) =>
+            {
+                var reports = sp.GetRequiredService<UniversalPOS.Application.Reports.ReportsHandler>();
+                var (from, to) = await reports.ResolveAsync(UniversalPOS.Application.Reports.ReportPeriod.Today);
+                return await reports.DashboardAsync(from, to);
+            });
+            if (today is not null)
+            {
+                TodayTile = $"Today: sales {Numbers.Money(today.SalesWithVat)} ({today.SalesCount}) · gross profit {Numbers.Money(today.GrossProfit)}"
+                            + $" · expenses {Numbers.Money(today.Expenses)}";
+            }
+        }
+
         CloudWarning = loaded.link switch
         {
             { IsReadOnly: true } => "This device was removed from the cloud account. It is now read-only. Contact the owner.",
@@ -194,6 +241,10 @@ public sealed partial class HomeViewModel : PageViewModel
 
     [RelayCommand]
     private Task GoAsync(string route) => _navigator.GoToAsync(route);
+
+    [RelayCommand]
+    private Task GoBirReportsAsync() =>
+        _navigator.GoToAsync(Routes.Reports, new Dictionary<string, object> { [Routes.TypeParameter] = ReportsViewModel.BirMode });
 
     /// <summary>The session screens show the lock screen when the session locks.</summary>
     [RelayCommand]

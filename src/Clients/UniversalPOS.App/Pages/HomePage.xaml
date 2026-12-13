@@ -45,6 +45,25 @@
                 <Label Text="{Binding UtangSummary}" FontAttributes="Bold" />
             </Border>
 
+            <Border Padding="12" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasTodayTile}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding GoCommand}" CommandParameter="dashboard" />
+                </Border.GestureRecognizers>
+                <Label Text="{Binding TodayTile}" FontAttributes="Bold" />
+            </Border>
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasBusinessCard}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Business" FontAttributes="Bold" />
+                    <Button Text="Dashboard" Command="{Binding GoCommand}" CommandParameter="dashboard" IsVisible="{Binding CanViewReports}" />
+                    <Button Text="Reports" Command="{Binding GoCommand}" CommandParameter="reports" IsVisible="{Binding CanViewReports}" />
+                    <Button Text="Suppliers, purchase orders and payables" Command="{Binding GoCommand}" CommandParameter="suppliers"
+                            IsVisible="{Binding CanViewSuppliers}" />
+                    <Button Text="Expenses" Command="{Binding GoCommand}" CommandParameter="expenses" IsVisible="{Binding CanRecordExpenses}" />
+                    <Button Text="BIR backend reports and monthly sales export" Command="{Binding GoBirReportsCommand}"
+                            IsVisible="{Binding CanViewBirReports}" />
+                </VerticalStackLayout>
+            </Border>
+
             <Border Padding="16" StrokeShape="RoundRectangle 8">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Products" FontAttributes="Bold" />

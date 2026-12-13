@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.SuppliersPage"
+             x:DataType="vm:SuppliersViewModel"
+             Title="Suppliers">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="24" MaximumWidthRequest="800">
+            <Label Text="Suppliers and what we owe" Style="{StaticResource Title}" />
+            <Label Text="{Binding Summary}" FontSize="20" FontAttributes="Bold" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Entry Text="{Binding SearchText}" Placeholder="Search name, code, contact or phone" ReturnCommand="{Binding LoadCommand}" />
+                <Button Grid.Column="1" Text="Search" Command="{Binding LoadCommand}" />
+            </Grid>
+            <FlexLayout Wrap="Wrap" AlignItems="Center">
+                <HorizontalStackLayout Spacing="6" Margin="0,0,16,0">
+                    <Switch IsToggled="{Binding OwingOnly}" VerticalOptions="Center" />
+                    <Label Text="We owe them (overdue first)" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout Spacing="6">
+                    <Switch IsToggled="{Binding ShowInactive}" VerticalOptions="Center" />
+                    <Label Text="Show inactive" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+            </FlexLayout>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="Add supplier" Command="{Binding AddCommand}" />
+                <Button Grid.Column="1" Text="Purchase orders" Command="{Binding OrdersCommand}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="Import (CSV)" Style="{StaticResource SecondaryButton}" Command="{Binding ImportCommand}" />
+                <Button Grid.Column="1" Text="Export (CSV)" Style="{StaticResource SecondaryButton}" Command="{Binding ExportCommand}" />
+            </Grid>
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" Style="{StaticResource Caption}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="6">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SupplierRow">
+                        <Border Padding="12,8" StrokeShape="RoundRectangle 6">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:SuppliersViewModel}}, x:DataType=vm:SuppliersViewModel}"
+                                                      CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <VerticalStackLayout>
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Label Grid.Column="1" Text="{Binding BalanceText}" FontSize="18" FontAttributes="Bold" VerticalOptions="Center" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

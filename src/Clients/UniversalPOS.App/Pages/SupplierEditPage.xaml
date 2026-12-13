@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.SupplierEditPage"
+             x:DataType="vm:SupplierEditViewModel"
+             Title="Supplier">
+    <ScrollView>
+        <VerticalStackLayout Spacing="10" Padding="24" MaximumWidthRequest="600">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <Label Text="Code (leave empty for the next number, e.g. S0001)" Style="{StaticResource Caption}" IsVisible="{Binding IsNew}" />
+            <Entry Text="{Binding Code}" Placeholder="Code" IsEnabled="{Binding IsNew}" MaxLength="20" />
+            <Entry Text="{Binding Name}" Placeholder="Name" MaxLength="100" />
+            <Entry Text="{Binding ContactPerson}" Placeholder="Contact person (optional)" MaxLength="100" />
+            <Entry Text="{Binding Phone}" Placeholder="Phone (optional)" Keyboard="Telephone" MaxLength="30" />
+            <Entry Text="{Binding Address}" Placeholder="Address (optional)" MaxLength="200" />
+            <Entry Text="{Binding Tin}" Placeholder="TIN (optional, kept encrypted)" MaxLength="20" />
+            <Entry Text="{Binding TermsDays}" Placeholder="Terms in days (empty = pay on delivery)" Keyboard="Numeric" />
+            <Entry Text="{Binding Notes}" Placeholder="Notes (optional)" MaxLength="300" />
+            <Picker Title="Status" ItemsSource="{Binding Statuses}" SelectedItem="{Binding Status, Mode=TwoWay}" IsVisible="{Binding IsExisting}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
