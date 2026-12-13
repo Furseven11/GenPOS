@@ -29,7 +29,8 @@ public sealed class CustomerPaymentHandler(
     IAuditLog auditLog,
     IIdGenerator ids,
     IClock clock,
-    Compliance.ComplianceService compliance)
+    Compliance.ComplianceService compliance,
+    Cash.CashDrawer drawer)
 {
     public const string PaymentPrefix = "PAY";
     public const string PaymentVoidPrefix = "PVD";
@@ -53,6 +54,7 @@ public sealed class CustomerPaymentHandler(
         }
 
         var now = clock.UtcNow;
+        var shift = await drawer.ShiftAsync(actor, cancellationToken);
         CustomerPayment? payment = null;
         CustomerTransaction? line = null;
         await unitOfWork.ExecuteAsync(async ct =>
@@ -62,6 +64,8 @@ public sealed class CustomerPaymentHandler(
                 method.Code, method.Name, method.IsCash, new Money(command.Amount), new Money(method.IsCash ? command.Tendered : 0), reference,
                 command.Remarks, now));
             ledger.Add(payment);
+            drawer.Record(actor, shift, Domain.Cash.CashMovementKind.Payment, payment.Id, number,
+                [new Cash.DrawerLine(method.Code, method.Name, method.IsCash, payment.Amount.Amount)], now);
             line = await ledgerService.PostAsync(actor, customer, CustomerTransactionType.Payment, -payment.Amount,
                 new CustomerReference("payment", payment.Id, number), null, null, actor.ApprovedBy, ct);
             await outbox.EnqueueAsync(CustomerEvents.PaymentReceived, "customer_payment", payment.Id, PaymentPayload(payment), ct);
@@ -105,6 +109,8 @@ public sealed class CustomerPaymentHandler(
         var original = await ledger.GetByReferenceAsync("payment", payment.Id, cancellationToken)
                        ?? throw new InvalidOperationException("The payment has no ledger line.");
         var customer = await ledgerService.LoadAsync(actor, payment.CustomerId, cancellationToken);
+        var shift = await drawer.ShiftAsync(actor, cancellationToken);
+        var paidInCash = (await salesSettings.GetAsync(actor.TenantId, cancellationToken)).Method(payment.MethodCode)?.IsCash == true;
         CustomerPaymentVoid? paymentVoid = null;
         await unitOfWork.ExecuteAsync(async ct =>
         {
@@ -113,6 +119,8 @@ public sealed class CustomerPaymentHandler(
                 payment.Id, payment.Number, command.Reason, now, actor.ApprovedBy));
             Rule(() => payment.MarkVoided(paymentVoid.Id));
             ledger.Add(paymentVoid);
+            drawer.Record(actor, shift, Domain.Cash.CashMovementKind.PaymentVoid, paymentVoid.Id, number,
+                [new Cash.DrawerLine(payment.MethodCode, payment.MethodName, paidInCash, -payment.Amount.Amount)], now);
             await ledgerService.PostAsync(actor, customer, CustomerTransactionType.PaymentReversal, payment.Amount,
                 new CustomerReference("payment_void", paymentVoid.Id, number), command.Reason, original.Id, actor.ApprovedBy, ct);
             var slip = await SlipAsync(actor, payment, customer, original, number, false, PaperWidth.Mm80, ct);

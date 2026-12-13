@@ -19,8 +19,13 @@ public static class DocumentTypes
     public const string Reprint = "REPRINT";
     public const string Payment = "PAYMENT";
     public const string PaymentVoid = "PAYMENT_VOID";
+    public const string CashIn = "CASH_IN";
+    public const string CashOut = "CASH_OUT";
+    public const string NoSale = "NO_SALE";
+    public const string XReading = "X_READING";
+    public const string ZReading = "Z_READING";
 
-    public static IReadOnlyList<string> All { get; } = [Sale, Void, Return, Reprint, Payment, PaymentVoid];
+    public static IReadOnlyList<string> All { get; } = [Sale, Void, Return, Reprint, Payment, PaymentVoid, CashIn, CashOut, NoSale, XReading, ZReading];
 }
 
 /// <summary>

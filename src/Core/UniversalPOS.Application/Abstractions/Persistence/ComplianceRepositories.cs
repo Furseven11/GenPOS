@@ -26,6 +26,9 @@ public interface ITerminalTotalsRepository
     /// <summary>Sum of all entries' net sales: must equal the balance's grand total.</summary>
     Task<decimal> SumNetSalesAsync(Guid deviceId, CancellationToken cancellationToken = default);
 
+    /// <summary>The device's entries after <paramref name="afterSequence"/>, in sequence order (what the next Z-reading covers).</summary>
+    Task<IReadOnlyList<TerminalTotalEntry>> ListEntriesAsync(Guid deviceId, long afterSequence, CancellationToken cancellationToken = default);
+
     void Add(TerminalTotalBalance balance);
 
     void Add(TerminalTotalEntry entry);

@@ -15,6 +15,8 @@ public interface ISaleRepository
 
     Task<SaleVoid?> GetVoidAsync(Guid saleId, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Sale>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
     void Add(Sale sale);
 
     void Add(SaleVoid saleVoid);

@@ -25,6 +25,9 @@ internal sealed partial class FakeStore : ISaleRepository, IHeldCartRepository, 
 
     public void Add(Sale sale) => Stage(() => Sales.Add(sale));
 
+    Task<IReadOnlyList<Sale>> ISaleRepository.ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Sale>>(Sales.Where(s => ids.Contains(s.Id)).ToList());
+
     public void Add(SaleVoid saleVoid) => Stage(() => SaleVoids.Add(saleVoid));
 
     public List<SaleReturn> SaleReturns { get; } = [];

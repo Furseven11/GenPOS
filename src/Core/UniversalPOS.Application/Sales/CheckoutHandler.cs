@@ -76,7 +76,8 @@ public sealed class CheckoutHandler(
     CustomerLedgerService customerLedger,
     ICustomerLedgerRepository customerLedgerRepository,
     ComplianceService compliance,
-    IDiscountBeneficiaryRepository beneficiaries)
+    IDiscountBeneficiaryRepository beneficiaries,
+    Cash.CashDrawer drawer)
 {
     public const string SalePrefix = "SAL";
     public const string VoidPrefix = "VOD";
@@ -125,6 +126,7 @@ public sealed class CheckoutHandler(
         var protectedSpecialTin = special?.Tin is null ? null : await compliance.ProtectAsync(special.Tin, cancellationToken);
         var now = clock.UtcNow;
         var registration = await compliance.RegistrationAsync(actor.DeviceId, now, cancellationToken);
+        var shift = await drawer.ShiftAsync(actor, cancellationToken);
         Sale? sale = null;
         CustomerTransaction? charge = null;
         await unitOfWork.ExecuteAsync(async ct =>
@@ -155,6 +157,9 @@ public sealed class CheckoutHandler(
                 customerName, priced.Drafts, priced.SaleDiscount, tenders, now, actor.ApprovedBy, customer?.Id, extras));
             sales.Add(sale);
             await compliance.AddTotalsAsync(actor, DocumentTypes.Sale, sale.Id, invoiceNumber, TotalsDelta.ForSale(sale), ct);
+            drawer.Record(actor, shift, Domain.Cash.CashMovementKind.Sale, sale.Id, invoiceNumber,
+                sale.Payments.Select(p => new Cash.DrawerLine(p.MethodCode, p.MethodName, priced.Settings.Method(p.MethodCode)?.IsCash == true,
+                    p.Amount.Amount)), now);
             if (sale.ChargedAmount > Money.Zero)
             {
                 charge = await customerLedger.PostAsync(actor, customer!, CustomerTransactionType.Charge, sale.ChargedAmount,
@@ -272,6 +277,8 @@ public sealed class CheckoutHandler(
             customer = await customerLedger.LoadAsync(actor, charge.CustomerId, cancellationToken);
         }
 
+        var shift = await drawer.ShiftAsync(actor, cancellationToken);
+        var methodSettings = await pricer.SettingsAsync(actor.TenantId, cancellationToken);
         SaleVoid? saleVoid = null;
         await unitOfWork.ExecuteAsync(async ct =>
         {
@@ -282,6 +289,9 @@ public sealed class CheckoutHandler(
             Rule(() => sale.MarkVoided(saleVoid.Id));
             sales.Add(saleVoid);
             await compliance.AddTotalsAsync(actor, DocumentTypes.Void, saleVoid.Id, seriesNumber, TotalsDelta.ForVoid(sale), ct);
+            drawer.Record(actor, shift, Domain.Cash.CashMovementKind.SaleVoid, saleVoid.Id, seriesNumber,
+                sale.Payments.Select(p => new Cash.DrawerLine(p.MethodCode, p.MethodName, methodSettings.Method(p.MethodCode)?.IsCash == true,
+                    -p.Amount.Amount)), now);
             await compliance.JournalAsync(actor, DocumentTypes.Void, saleVoid.Id, seriesNumber,
                 ReceiptBuilder.BuildVoid(new VoidDocumentData(header, saleVoid, sale, cashier, approver, StoreTime.ToLocal(now, zone2)), PaperWidth.Mm80), ct);
             if (charge is not null)

@@ -1,0 +1,69 @@
+using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.Common;
+using UniversalPOS.Application.Identity;
+using UniversalPOS.Domain.Cash;
+using UniversalPOS.Domain.Common;
+
+namespace UniversalPOS.Application.Cash;
+
+/// <summary>One payment method's part of a document's effect on the drawer (signed: in positive, out negative).</summary>
+internal sealed record DrawerLine(string Code, string Name, bool IsCash, decimal Amount);
+
+/// <summary>
+/// Ties money documents (sales, voids, returns, utang payments and their voids) to the terminal's open shift. Handlers
+/// call <see cref="ShiftAsync"/> before their unit of work (it refuses when a shift is required and none is open) and
+/// <see cref="Record"/> inside it, so the document and its drawer movements are saved together.
+/// </summary>
+public sealed class CashDrawer(ICashRepository cash, ICashSettingsRepository settings, IIdGenerator ids)
+{
+    internal async Task<CashSession?> ShiftAsync(Actor actor, CancellationToken ct)
+    {
+        var s = await settings.GetAsync(actor.TenantId, ct);
+        var open = await cash.GetOpenAsync(actor.DeviceId, ct);
+        if (open is null)
+        {
+            return s.ShiftRequired ? throw new ValidationException("Open a shift first, with the starting cash in the drawer.") : null;
+        }
+
+        if (!s.SharedDrawer && open.OpenedBy != actor.UserId)
+        {
+            throw new ValidationException("Another cashier's shift is open on this terminal. Close it first, then open your own.");
+        }
+
+        return open;
+    }
+
+    internal void Record(Actor actor, CashSession? shift, CashMovementKind kind, Guid documentId, string documentNumber,
+        IEnumerable<DrawerLine> lines, DateTimeOffset now)
+    {
+        if (shift is null)
+        {
+            return;
+        }
+
+        var list = lines.ToList();
+        if (list.Count == 0)
+        {
+            list.Add(new DrawerLine("CASH", "Cash", true, 0m));
+        }
+
+        foreach (var l in list)
+        {
+            cash.Add(Rule(() => new CashMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, shift.Id, actor.UserId, kind, documentId,
+                documentNumber, l.Code, l.Name, l.IsCash, new Money(l.Amount), now)));
+        }
+    }
+
+    private static T Rule<T>(Func<T> change)
+    {
+        try
+        {
+            return change();
+        }
+        catch (DomainException ex)
+        {
+            throw new ValidationException(ex.Message, ex);
+        }
+    }
+}

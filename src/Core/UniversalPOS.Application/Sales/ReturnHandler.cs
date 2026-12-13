@@ -57,7 +57,8 @@ public sealed class ReturnHandler(
     ComplianceService compliance,
     CheckoutHandler checkout,
     CustomerLedgerService customerLedger,
-    ICustomerLedgerRepository customerLedgerRepository)
+    ICustomerLedgerRepository customerLedgerRepository,
+    Cash.CashDrawer drawer)
 {
     public const string ReturnPrefix = "RET";
     public const string ReturnCompleted = "sales.return.completed";
@@ -147,6 +148,8 @@ public sealed class ReturnHandler(
         var approver = actor.ApprovedBy is { } a ? (await users.GetAsync(a, cancellationToken))?.DisplayName : null;
         var zone = StoreTime.Zone((await branches.GetAsync(actor.BranchId, cancellationToken))?.TimeZone);
         var saleMovements = await stock.ListMovementsByDocumentAsync(sale.Id, cancellationToken);
+        var shift = await drawer.ShiftAsync(actor, cancellationToken);
+        var refundIsCash = (await salesSettings.GetAsync(actor.TenantId, cancellationToken)).Method(method.Code)?.IsCash == true;
         SaleReturn? saleReturn = null;
         CustomerTransaction? reversal = null;
         await unitOfWork.ExecuteAsync(async ct =>
@@ -156,6 +159,8 @@ public sealed class ReturnHandler(
             saleReturn = Rule(() => new SaleReturn(ids.NewId(), actor.BranchId, actor.DeviceId, actor.UserId, number, seriesNumber, sale, drafts, soFar,
                 method.Code, method.Name, command.Reason, window, now, actor.ApprovedBy));
             sales.Add(saleReturn);
+            drawer.Record(actor, shift, Domain.Cash.CashMovementKind.Return, saleReturn.Id, seriesNumber,
+                [new Cash.DrawerLine(method.Code, method.Name, refundIsCash, -saleReturn.Total.Amount)], now);
             var back = new List<StockMovement>();
             foreach (var line in saleReturn.Lines.Where(l => l.Restock))
             {

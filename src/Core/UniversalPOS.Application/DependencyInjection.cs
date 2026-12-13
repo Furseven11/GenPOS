@@ -69,6 +69,10 @@ public static class DependencyInjection
         services.AddScoped<Compliance.EJournalHandler>();
         services.AddScoped<Compliance.DiscountRegisterHandler>();
         services.AddScoped<ReturnHandler>();
+        services.AddScoped<Cash.CashDrawer>();
+        services.AddScoped<Cash.CashSupport>();
+        services.AddScoped<Cash.ShiftHandler>();
+        services.AddScoped<Cash.ReadingHandler>();
 
         // Cloud link (device side). The host registers ICloudDeviceApi, IDeviceKeyStore and IDeviceCredentialVault.
         services.TryAddSingleton<DeviceTokenProvider>();

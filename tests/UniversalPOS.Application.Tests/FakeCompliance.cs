@@ -58,6 +58,10 @@ internal sealed partial class FakeStore : ITerminalRegistrationRepository, IDocu
 
     public void Add(TerminalTotalEntry entry) => Stage(() => TotalEntries.Add(entry));
 
+    public Task<IReadOnlyList<TerminalTotalEntry>> ListEntriesAsync(Guid deviceId, long afterSequence, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<TerminalTotalEntry>>(TotalEntries.Where(e => e.DeviceId == deviceId && e.Sequence > afterSequence)
+            .OrderBy(e => e.Sequence).ToList());
+
     Task<DiscountBeneficiary?> IDiscountBeneficiaryRepository.GetAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(Beneficiaries.Concat(_pendingBeneficiaries).FirstOrDefault(b => b.Id == id));
 
