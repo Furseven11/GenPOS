@@ -3,6 +3,20 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.11.0 — Sprint 08c TindahanMate POS: new name and look (unreleased) — minor
+
+- The app is now called **TindahanMate POS** by Fourseventechnology.com, "Your trusted partner in every sale." App
+  id `com.universalpos.app`, data folder and keystore unchanged, so updates keep all data.
+- New look in the owner's palette (blue primary, teal, orange for attention, green for payments), Inter font and
+  Material Symbols icons bundled; sharper 6–8 px corners; always light.
+- Navy sidebar menu and white top bar on every signed-in screen (menu button on narrow screens).
+- Home is a dashboard (greeting, today's numbers, quick actions, needs attention, top products); the old Home menu
+  moved to a new Settings screen.
+- Till: products left, sale right; photo tiles with stock badges; larger Pay and Complete sale buttons.
+- Product photo can be taken with the camera (Android permission CAMERA) or chosen from a file.
+- Receipts and slips end with a small "TindahanMate POS / by Fourseventechnology.com" software line, after the BIR
+  footer. No database change. `com.universalpos.app` 0.11.0 (11).
+
 ## 0.10.0 — Sprint 08b product setup, labels, Bluetooth printers, discount records (unreleased) — minor
 
 - New products get the next 6-digit SKU and an in-store barcode filled in; the receipt name copies the name until

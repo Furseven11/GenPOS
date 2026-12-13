@@ -28,6 +28,16 @@ public static class MauiProgram
         builder
             .UseMauiApp<App>()
             .UseMauiCommunityToolkit()
+            .ConfigureFonts(fonts =>
+            {
+                // Bundled so the look is identical offline on every device (licences in Resources/Fonts/LICENSES.md).
+                fonts.AddFont("Inter-Regular.ttf", "Inter");
+                fonts.AddFont("Inter-Medium.ttf", "InterMedium");
+                fonts.AddFont("Inter-SemiBold.ttf", "InterSemiBold");
+                fonts.AddFont("Inter-Bold.ttf", "InterBold");
+                fonts.AddFont("Inter-ExtraBold.ttf", "InterExtraBold");
+                fonts.AddFont("MaterialSymbolsRounded.ttf", "Icons");
+            })
             .ConfigureLifecycleEvents(ConfigureInactivityHooks);
 
         LoadConfiguration(builder.Configuration);
@@ -89,6 +99,7 @@ public static class MauiProgram
         services.AddSingleton<ISessionScreens>(sp => sp.GetRequiredService<SessionScreens>());
         services.AddSingleton<InactivityMonitor>();
         services.AddSingleton<CommandRunner>();
+        services.AddSingleton<AppChrome>();
 
         // Screens
         services.AddSingleton<AppShell>();
@@ -100,6 +111,7 @@ public static class MauiProgram
         AddScreen<LockPage, LockViewModel>(services);
         AddScreen<ApprovalPage, ApprovalViewModel>(services);
         AddScreen<HomePage, HomeViewModel>(services);
+        services.AddTransient<SettingsPage>();
         AddScreen<UsersPage, UsersViewModel>(services);
         AddScreen<LockedUsersPage, LockedUsersViewModel>(services);
         AddScreen<UserEditPage, UserEditViewModel>(services);

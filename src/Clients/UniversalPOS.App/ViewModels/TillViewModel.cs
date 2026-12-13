@@ -35,6 +35,10 @@ public sealed record TileRow(TillTile Tile, string? ImagePath)
     public bool HasHint => Tile.BreakHint is not null;
 
     public bool HasStock => Tile.OnHandText is not null;
+
+    public bool IsOk => HasStock && !Tile.IsLow;
+
+    public bool IsLow => HasStock && Tile.IsLow;
 }
 
 public sealed partial class ChipRow(Guid? id, string title, bool isSelected) : ObservableObject
@@ -55,6 +59,8 @@ public sealed partial class CartLineRow(PricedLine line, bool isSelected) : Obse
     public int Index => Line.Index;
 
     public string Title => Line.Name;
+
+    public string Initials => string.Concat(Line.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
 
     public string Detail
     {

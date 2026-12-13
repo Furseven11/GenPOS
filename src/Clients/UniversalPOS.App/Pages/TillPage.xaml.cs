@@ -15,7 +15,7 @@ public partial class TillPage : ContentPage
         Resources.Add("InvertedBoolConverter", new CommunityToolkit.Maui.Converters.InvertedBoolConverter());
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
-        SizeChanged += (_, _) => Arrange();
+        Root.SizeChanged += (_, _) => Arrange();
     }
 
     protected override async void OnAppearing()
@@ -34,8 +34,8 @@ public partial class TillPage : ContentPage
     /// <summary>Layout only: two columns on wide screens, two rows on narrow ones.</summary>
     private void Arrange()
     {
-        var wide = Width >= SideBySideWidth;
-        if (_wide == wide || Width <= 0)
+        var wide = Root.Width >= SideBySideWidth;
+        if (_wide == wide || Root.Width <= 0)
         {
             return;
         }
@@ -45,17 +45,22 @@ public partial class TillPage : ContentPage
         Root.RowDefinitions.Clear();
         if (wide)
         {
-            Root.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(5, GridUnitType.Star)));
-            Root.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(6, GridUnitType.Star)));
+            // Products on the left, the sale on the right.
+            Root.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(3, GridUnitType.Star)));
+            Root.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(2, GridUnitType.Star)));
             Root.RowDefinitions.Add(new RowDefinition(GridLength.Star));
             Grid.SetRow(SidePane, 0);
-            Grid.SetColumn(SidePane, 1);
+            Grid.SetColumn(SidePane, 0);
+            Grid.SetRow(CartPane, 0);
+            Grid.SetColumn(CartPane, 1);
         }
         else
         {
             Root.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
             Root.RowDefinitions.Add(new RowDefinition(new GridLength(5, GridUnitType.Star)));
             Root.RowDefinitions.Add(new RowDefinition(new GridLength(6, GridUnitType.Star)));
+            Grid.SetRow(CartPane, 0);
+            Grid.SetColumn(CartPane, 0);
             Grid.SetRow(SidePane, 1);
             Grid.SetColumn(SidePane, 0);
         }

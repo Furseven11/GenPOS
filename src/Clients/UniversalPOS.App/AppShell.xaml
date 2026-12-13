@@ -5,7 +5,7 @@
        x:Class="UniversalPOS.App.AppShell"
        Shell.FlyoutBehavior="Disabled"
        Shell.NavBarIsVisible="False"
-       Title="UniversalPOS">
+       Title="TindahanMate POS">
 
     <ShellContent Route="startup" ContentTemplate="{DataTemplate pages:StartupPage}" />
     <ShellContent Route="firstrun" ContentTemplate="{DataTemplate pages:FirstRunPage}" />

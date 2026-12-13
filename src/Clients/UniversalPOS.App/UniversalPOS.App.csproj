@@ -10,10 +10,10 @@
     <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
 
     <!-- Identity. ApplicationId must NEVER change: a different id installs a second, empty app (CLAUDE.md §4). -->
-    <ApplicationTitle>UniversalPOS</ApplicationTitle>
+    <ApplicationTitle>TindahanMate POS</ApplicationTitle>
     <ApplicationId>com.universalpos.app</ApplicationId>
-    <ApplicationDisplayVersion>0.10.0</ApplicationDisplayVersion>
-    <ApplicationVersion>10</ApplicationVersion>
+    <ApplicationDisplayVersion>0.11.0</ApplicationDisplayVersion>
+    <ApplicationVersion>11</ApplicationVersion>
 
     <!-- Unpackaged Windows app: bundle the Windows App SDK runtime so it starts without a separate
          Windows App Runtime install (otherwise the exe exits with code 3 at bootstrap). -->
@@ -51,8 +51,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#1F4E79" />
-    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#1F4E79" BaseSize="128,128" />
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#155EEF" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0B1F3A" BaseSize="160,160" />
+    <MauiFont Include="Resources\Fonts\*.ttf" />
   </ItemGroup>
 
   <!-- Configuration: appsettings.json always; appsettings.local.json (git-ignored, dev PC LAN address) only in Debug. -->

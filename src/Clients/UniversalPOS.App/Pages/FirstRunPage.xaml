@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.FirstRunPage"
              x:DataType="vm:FirstRunViewModel"
              Title="Welcome">
     <ScrollView>
         <VerticalStackLayout Spacing="12" Padding="24" MaximumWidthRequest="600">
-            <Label Text="Welcome to UniversalPOS" Style="{StaticResource Title}" />
+            <controls:BrandHeader />
+            <Label Text="Welcome! Let's set up your store." Style="{StaticResource Title}" />
             <Label Text="Set up this device. You can start selling offline right away and link a cloud account later."
                    Style="{StaticResource Caption}" />
 

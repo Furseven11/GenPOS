@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              x:Class="UniversalPOS.App.App">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- Frame of every signed-in screen: sidebar menu, top bar and the page content (Sprint 08c). -->
+            <ControlTemplate x:Key="AppChrome">
+                <controls:ChromeLayout />
+            </ControlTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -10,6 +10,10 @@ spreadsheet tracker and POS video): use it for what the store needs, and these d
 
 ## 1. What we are building
 
+Product name (from Sprint 08c): **TindahanMate POS** by Fourseventechnology.com, "Your trusted partner in every
+sale." It is a display name only: projects, namespaces and the app id keep `UniversalPOS` / `com.universalpos.app`.
+UI colours follow the owner's palette in `docs/SPRINT-08c.md`.
+
 An **offline-first POS and business-management app** for Android (primary) and Windows (secondary),
 built from one .NET MAUI codebase.
 

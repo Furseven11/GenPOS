@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.ProductEditPage"
@@ -196,7 +196,7 @@
                     <Image Source="{Binding PhotoPath}" HeightRequest="128" WidthRequest="128" HorizontalOptions="Start" Aspect="AspectFit"
                            IsVisible="{Binding HasPhoto}" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding CanManage}">
-                        <Button Text="Choose photo" Command="{Binding ChoosePhotoCommand}" />
+                        <Button Text="Add photo (camera or file)" Command="{Binding ChoosePhotoCommand}" />
                         <Button Grid.Column="1" Text="Remove photo" Style="{StaticResource SecondaryButton}" Command="{Binding RemovePhotoCommand}"
                                 IsVisible="{Binding HasPhoto}" />
                     </Grid>

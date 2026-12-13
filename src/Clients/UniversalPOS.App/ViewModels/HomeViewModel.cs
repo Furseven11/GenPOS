@@ -137,11 +137,63 @@ public sealed partial class HomeViewModel : PageViewModel
     [ObservableProperty]
     public partial string? MissedZ { get; set; }
 
+    /// <summary>"Magandang umaga, Ana" by local time of day.</summary>
+    [ObservableProperty]
+    public partial string Greeting { get; set; } = string.Empty;
+
+    // Home KPI cards (reports.view); profit only with reports.profit.
+    [ObservableProperty]
+    public partial bool HasKpis { get; set; }
+
+    [ObservableProperty]
+    public partial string KpiSales { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string KpiSalesNote { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string KpiProfit { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string KpiProfitNote { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string KpiUtang { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string KpiUtangNote { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string KpiStock { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string KpiStockNote { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool HasTopProducts { get; set; }
+
+    public System.Collections.ObjectModel.ObservableCollection<HomeTopProduct> TopProducts { get; } = [];
+
+    public System.Collections.ObjectModel.ObservableCollection<HomeAttention> Attention { get; } = [];
+
+    private static string GreetingFor(DateTime now, string name)
+    {
+        var part = now.Hour switch
+        {
+            < 12 => "Magandang umaga",
+            < 18 => "Magandang hapon",
+            _ => "Magandang gabi",
+        };
+        var first = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return first is null ? part + "!" : $"{part}, {first}!";
+    }
+
     [RelayCommand]
     public async Task RefreshAsync()
     {
         var current = _session.Current;
         UserName = current?.DisplayName ?? string.Empty;
+        Greeting = GreetingFor(DateTime.Now, UserName);
         CanManageUsers = current?.Has(Permissions.UsersManage) == true;
         CanOnlyUnlockUsers = !CanManageUsers && current?.Has(Permissions.SecurityUnlockUser) == true;
         CanManageRoles = current?.Has(Permissions.RolesManage) == true;
@@ -205,20 +257,44 @@ public sealed partial class HomeViewModel : PageViewModel
         }
 
         TodayTile = null;
-        if (CanSeeProfit && CanViewReports)
+        HasKpis = false;
+        TopProducts.Clear();
+        UniversalPOS.Application.Reports.DashboardView? today = null;
+        if (CanViewReports)
         {
-            var (today, _) = await Runner.RunAsync(async (sp, _) =>
+            (today, _) = await Runner.RunAsync(async (sp, _) =>
             {
                 var reports = sp.GetRequiredService<UniversalPOS.Application.Reports.ReportsHandler>();
                 var (from, to) = await reports.ResolveAsync(UniversalPOS.Application.Reports.ReportPeriod.Today);
                 return await reports.DashboardAsync(from, to);
             });
-            if (today is not null)
+        }
+
+        if (today is not null)
+        {
+            HasKpis = true;
+            KpiSales = Numbers.Money(today.SalesWithVat);
+            KpiSalesNote = today.SalesCount == 1 ? "1 sale today" : $"{today.SalesCount} sales today";
+            KpiProfit = today.GrossProfit is { } profit ? Numbers.Money(profit) : "Hidden";
+            KpiProfitNote = today.GrossMarginPercent is { } margin ? $"{margin:0.#}% margin" : "Owner and admin only";
+            KpiUtang = Numbers.Money(today.Receivables);
+            KpiUtangNote = "Customers owe";
+            KpiStock = (today.LowStock + today.OutOfStock).ToString(System.Globalization.CultureInfo.CurrentCulture);
+            KpiStockNote = $"{today.LowStock} low · {today.OutOfStock} out";
+            var rank = 0;
+            foreach (var top in today.TopProducts.Take(5))
             {
-                TodayTile = $"Today: sales {Numbers.Money(today.SalesWithVat)} ({today.SalesCount}) · gross profit {Numbers.Money(today.GrossProfit)}"
+                TopProducts.Add(new HomeTopProduct(++rank, top.Name, Numbers.Quantity(top.Quantity) + " sold", Numbers.Money(top.Sales)));
+            }
+
+            if (CanSeeProfit)
+            {
+                TodayTile = $"Today: sales {Numbers.Money(today.SalesWithVat)} ({today.SalesCount}) · gross profit {Numbers.Money(today.GrossProfit ?? 0m)}"
                             + $" · expenses {Numbers.Money(today.Expenses)}";
             }
         }
+
+        HasTopProducts = TopProducts.Count > 0;
 
         CloudWarning = loaded.link switch
         {
@@ -237,7 +313,52 @@ public sealed partial class HomeViewModel : PageViewModel
             CloudReachabilityState.NotConfigured => "Cloud API address not configured",
             _ => "Offline — working locally",
         };
+
+        Attention.Clear();
+        if (CloudWarning is not null)
+        {
+            Attention.Add(HomeAttention.Error("Cloud account", CloudWarning, Routes.CloudAccount));
+        }
+
+        if (MissedZ is not null)
+        {
+            Attention.Add(HomeAttention.Error("Z-reading missing", MissedZ, Routes.Readings));
+        }
+
+        if (today is { OutOfStock: > 0 })
+        {
+            Attention.Add(HomeAttention.Error("Out of stock", $"{today.OutOfStock} products have none left", Routes.Stock));
+        }
+
+        if (today is { LowStock: > 0 })
+        {
+            Attention.Add(HomeAttention.Warning("Low stock", $"{today.LowStock} products are at or below their reorder level", Routes.Stock));
+        }
+
+        if (today is { PayablesOverdue: > 0 } && CanViewSuppliers)
+        {
+            Attention.Add(HomeAttention.Warning("Supplier bills overdue", Numbers.Money(today.PayablesOverdue) + " past due", Routes.Suppliers));
+        }
+
+        if (CanSell && ShiftSummary.StartsWith("No shift", StringComparison.Ordinal))
+        {
+            Attention.Add(HomeAttention.Info("No shift open", "Open a shift in Cash drawer before selling", Routes.CashDrawer));
+        }
+
+        if (PendingOutboxCount > 0 && !IsApiReachable)
+        {
+            Attention.Add(HomeAttention.Info("Waiting to upload", $"{PendingOutboxCount} changes are saved on this device", null));
+        }
+
+        if (Attention.Count == 0)
+        {
+            Attention.Add(HomeAttention.Good("All good", "Nothing needs your attention right now", null));
+        }
     }
+
+    [RelayCommand]
+    private Task OpenAttentionAsync(HomeAttention item) =>
+        item.Route is { } route ? _navigator.GoToAsync(route) : Task.CompletedTask;
 
     [RelayCommand]
     private Task GoAsync(string route) => _navigator.GoToAsync(route);
@@ -258,4 +379,25 @@ public sealed partial class HomeViewModel : PageViewModel
             await RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().SignOutAsync());
         }
     }
+}
+
+/// <summary>One row of Home's "Top products today".</summary>
+public sealed record HomeTopProduct(int Rank, string Name, string QuantityText, string SalesText);
+
+/// <summary>One row of Home's "Needs attention": colour always comes with an icon and text.</summary>
+public sealed record HomeAttention(string Icon, Color Tint, Color Soft, string Title, string Detail, string? Route)
+{
+    public bool HasRoute => Route is not null;
+
+    public static HomeAttention Error(string title, string detail, string? route) =>
+        new(Resources.Styles.Icons.Error, Color.FromArgb("#D92D20"), Color.FromArgb("#FEE4E2"), title, detail, route);
+
+    public static HomeAttention Warning(string title, string detail, string? route) =>
+        new(Resources.Styles.Icons.Warning, Color.FromArgb("#B54708"), Color.FromArgb("#FEF0C7"), title, detail, route);
+
+    public static HomeAttention Info(string title, string detail, string? route) =>
+        new(Resources.Styles.Icons.Info, Color.FromArgb("#175CD3"), Color.FromArgb("#D1E9FF"), title, detail, route);
+
+    public static HomeAttention Good(string title, string detail, string? route) =>
+        new(Resources.Styles.Icons.CheckCircle, Color.FromArgb("#067647"), Color.FromArgb("#D1FADF"), title, detail, route);
 }

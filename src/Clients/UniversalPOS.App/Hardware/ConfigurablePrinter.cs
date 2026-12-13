@@ -41,14 +41,14 @@ public sealed partial class ConfigurablePrinter(IPrinterSettingsStore settings, 
         var s = settings.Get();
         var lines = new List<ReceiptLine>
         {
-            new ReceiptTextLine("UniversalPOS", ReceiptAlignment.Center, Bold: true, DoubleSize: true),
+            new ReceiptTextLine("TindahanMate POS", ReceiptAlignment.Center, Bold: true, DoubleSize: true),
             new ReceiptTextLine("Printer test", ReceiptAlignment.Center),
             new ReceiptSeparatorLine(),
             new ReceiptColumnsLine("Paper", $"{(int)s.PaperWidth} mm"),
             new ReceiptColumnsLine("Columns", UniversalPOS.Application.Sales.ReceiptBuilder.Columns(s.PaperWidth).ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new ReceiptTextLine("0123456789012345678901234567890123456789012345678"),
             new ReceiptBarcodeLine("4800000000019", "EAN13"),
-            new ReceiptQrLine("UniversalPOS"),
+            new ReceiptQrLine("TindahanMate POS"),
             new ReceiptFeedLine(3),
         };
         return PrintReceiptAsync(new ReceiptDocument(s.PaperWidth, lines), cancellationToken);

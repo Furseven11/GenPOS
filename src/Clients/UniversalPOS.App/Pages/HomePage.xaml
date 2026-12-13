@@ -1,120 +1,178 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
              x:Class="UniversalPOS.App.Pages.HomePage"
              x:DataType="vm:HomeViewModel"
              Title="Home">
-    <ScrollView>
-        <VerticalStackLayout Spacing="16" Padding="24" MaximumWidthRequest="600">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                <VerticalStackLayout>
-                    <Label Text="{Binding BusinessName}" Style="{StaticResource Title}" />
-                    <Label Text="{Binding BranchName, StringFormat='Store: {0}'}" />
-                    <Label Text="{Binding UserName, StringFormat='Signed in: {0}'}" Style="{StaticResource Caption}" />
-                    <Label Text="{Binding Clock}" Style="{StaticResource Caption}" />
-                    <Label Text="{Binding VersionText}" Style="{StaticResource Caption}" />
-                </VerticalStackLayout>
-                <Button Grid.Column="1" Text="Lock" Command="{Binding LockCommand}" VerticalOptions="Start" />
-                <Button Grid.Column="2" Text="Sign out" Style="{StaticResource SecondaryButton}"
-                        Command="{Binding SignOutCommand}" VerticalOptions="Start" />
-            </Grid>
+    <ContentPage.Resources>
+        <Style x:Key="KpiCard" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="FlexLayout.Grow" Value="1" />
+            <Setter Property="FlexLayout.Basis" Value="220" />
+            <Setter Property="Margin" Value="0,0,12,12" />
+        </Style>
+        <Style x:Key="IconTile" TargetType="Border">
+            <Setter Property="StrokeThickness" Value="0" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 6" />
+            <Setter Property="WidthRequest" Value="40" />
+            <Setter Property="HeightRequest" Value="40" />
+            <Setter Property="HorizontalOptions" Value="Start" />
+            <Setter Property="VerticalOptions" Value="Start" />
+        </Style>
+        <Style x:Key="Quick" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Margin" Value="0,0,10,10" />
+            <Setter Property="FlexLayout.Grow" Value="1" />
+            <Setter Property="FlexLayout.Basis" Value="180" />
+        </Style>
+        <Style x:Key="Half" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="FlexLayout.Grow" Value="1" />
+            <Setter Property="FlexLayout.Basis" Value="380" />
+            <Setter Property="Margin" Value="0,0,12,12" />
+        </Style>
+    </ContentPage.Resources>
 
-            <Label Text="{Binding CloudWarning}" TextColor="{StaticResource Danger}"
-                   IsVisible="{Binding CloudWarning, Converter={StaticResource IsNotNullConverter}}" />
+    <ScrollView>
+        <VerticalStackLayout Spacing="20" Padding="24" MaximumWidthRequest="1280">
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
 
-            <Button Text="Sell" FontSize="30" MinimumHeightRequest="96" BackgroundColor="{StaticResource Success}"
-                    Command="{Binding GoCommand}" CommandParameter="till" IsVisible="{Binding CanSell}" />
-            <Button Text="Today's sales" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="sales"
-                    IsVisible="{Binding CanSell}" />
-            <Label Text="{Binding ShiftSummary}" FontAttributes="Bold" IsVisible="{Binding CanSell}" />
-            <Label Text="{Binding MissedZ}" TextColor="{StaticResource Danger}" FontAttributes="Bold"
-                   IsVisible="{Binding MissedZ, Converter={StaticResource IsNotNullConverter}}" />
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding CanSell}">
-                <Button Text="Cash drawer and shift" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="cashdrawer" />
-                <Button Grid.Column="1" Text="X- and Z-readings" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}"
-                        CommandParameter="readings" />
-            </Grid>
-            <Button Text="Customers and utang" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="customers"
-                    IsVisible="{Binding CanViewCustomers}" />
-            <Border Padding="12" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasUtangSummary}">
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Command="{Binding GoCommand}" CommandParameter="customers" />
-                </Border.GestureRecognizers>
-                <Label Text="{Binding UtangSummary}" FontAttributes="Bold" />
+            <!-- Greeting with a blue accent edge and the main action. -->
+            <Border Style="{StaticResource Card}" Padding="0">
+                <Grid ColumnDefinitions="4,*,Auto" ColumnSpacing="0">
+                    <BoxView Color="{StaticResource Primary}" />
+                    <VerticalStackLayout Grid.Column="1" Padding="20,18" Spacing="4">
+                        <Label Text="{Binding Greeting}" Style="{StaticResource Title}" />
+                        <Label Text="{Binding BusinessName}" Style="{StaticResource Caption}" />
+                        <Label Text="{Binding ShiftSummary}" FontFamily="InterMedium" FontSize="15" IsVisible="{Binding CanSell}" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="2" Text="Start selling" Margin="0,0,20,0" VerticalOptions="Center" FontSize="18"
+                            MinimumWidthRequest="180" Command="{Binding GoCommand}" CommandParameter="till" IsVisible="{Binding CanSell}" />
+                </Grid>
             </Border>
 
-            <Border Padding="12" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasTodayTile}">
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Command="{Binding GoCommand}" CommandParameter="dashboard" />
-                </Border.GestureRecognizers>
-                <Label Text="{Binding TodayTile}" FontAttributes="Bold" />
-            </Border>
-            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasBusinessCard}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Business" FontAttributes="Bold" />
-                    <Button Text="Dashboard" Command="{Binding GoCommand}" CommandParameter="dashboard" IsVisible="{Binding CanViewReports}" />
-                    <Button Text="Reports" Command="{Binding GoCommand}" CommandParameter="reports" IsVisible="{Binding CanViewReports}" />
-                    <Button Text="Suppliers, purchase orders and payables" Command="{Binding GoCommand}" CommandParameter="suppliers"
-                            IsVisible="{Binding CanViewSuppliers}" />
-                    <Button Text="Expenses" Command="{Binding GoCommand}" CommandParameter="expenses" IsVisible="{Binding CanRecordExpenses}" />
-                    <Button Text="BIR backend reports and monthly sales export" Command="{Binding GoBirReportsCommand}"
-                            IsVisible="{Binding CanViewBirReports}" />
-                </VerticalStackLayout>
-            </Border>
+            <!-- Today's numbers (reports.view; profit only for reports.profit). -->
+            <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Stretch" Margin="0,0,-12,-12" IsVisible="{Binding HasKpis}">
+                <Border Style="{StaticResource KpiCard}">
+                    <VerticalStackLayout Spacing="6">
+                        <Border Style="{StaticResource IconTile}" BackgroundColor="{StaticResource PrimarySoft}">
+                            <Label Style="{StaticResource Icon}" Text="{x:Static icons:Icons.PointOfSale}" TextColor="{StaticResource Primary}" />
+                        </Border>
+                        <Label Text="Sales today" Style="{StaticResource Caption}" />
+                        <Label Text="{Binding KpiSales}" Style="{StaticResource BigNumber}" />
+                        <Label Text="{Binding KpiSalesNote}" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource KpiCard}" IsVisible="{Binding CanSeeProfit}">
+                    <VerticalStackLayout Spacing="6">
+                        <Border Style="{StaticResource IconTile}" BackgroundColor="{StaticResource SuccessSoft}">
+                            <Label Style="{StaticResource Icon}" Text="{x:Static icons:Icons.TrendingUp}" TextColor="{StaticResource SuccessText}" />
+                        </Border>
+                        <Label Text="Gross profit" Style="{StaticResource Caption}" />
+                        <Label Text="{Binding KpiProfit}" Style="{StaticResource BigNumber}" />
+                        <Label Text="{Binding KpiProfitNote}" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource KpiCard}" IsVisible="{Binding CanViewCustomers}">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding GoCommand}" CommandParameter="customers" />
+                    </Border.GestureRecognizers>
+                    <VerticalStackLayout Spacing="6">
+                        <Border Style="{StaticResource IconTile}" BackgroundColor="{StaticResource TealSoft}">
+                            <Label Style="{StaticResource Icon}" Text="{x:Static icons:Icons.AccountBalanceWallet}" TextColor="{StaticResource Teal}" />
+                        </Border>
+                        <Label Text="Utang" Style="{StaticResource Caption}" />
+                        <Label Text="{Binding KpiUtang}" Style="{StaticResource BigNumber}" />
+                        <Label Text="{Binding KpiUtangNote}" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource KpiCard}" IsVisible="{Binding CanViewStock}">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding GoCommand}" CommandParameter="stock" />
+                    </Border.GestureRecognizers>
+                    <VerticalStackLayout Spacing="6">
+                        <Border Style="{StaticResource IconTile}" BackgroundColor="{StaticResource AccentSoft}">
+                            <Label Style="{StaticResource Icon}" Text="{x:Static icons:Icons.Inventory2}" TextColor="{StaticResource WarningText}" />
+                        </Border>
+                        <Label Text="Stock alerts" Style="{StaticResource Caption}" />
+                        <Label Text="{Binding KpiStock}" Style="{StaticResource BigNumber}" />
+                        <Label Text="{Binding KpiStockNote}" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+            </FlexLayout>
 
-            <Border Padding="16" StrokeShape="RoundRectangle 8">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Products" FontAttributes="Bold" />
-                    <Button Text="Price check (scan a barcode)" Command="{Binding GoCommand}" CommandParameter="pricecheck" />
-                    <Button Text="Products and prices" Command="{Binding GoCommand}" CommandParameter="products" />
-                    <Button Text="Categories, brands and units" Command="{Binding GoCommand}" CommandParameter="catalogsetup" IsVisible="{Binding CanManageCatalog}" />
-                    <Button Text="Import or export products (CSV)" Command="{Binding GoCommand}" CommandParameter="catalogcsv" IsVisible="{Binding CanManageCatalog}" />
-                </VerticalStackLayout>
-            </Border>
-            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding CanViewStock}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Inventory" FontAttributes="Bold" />
-                    <Button Text="Stock on hand" Command="{Binding GoCommand}" CommandParameter="stock" />
-                    <Button Text="Deliveries, adjustments and counts" Command="{Binding GoCommand}" CommandParameter="stockdocuments"
+            <!-- Quick actions. Orange only for adding a product (attention colour). -->
+            <VerticalStackLayout Spacing="10">
+                <Label Text="Quick actions" Style="{StaticResource SectionTitle}" />
+                <FlexLayout Wrap="Wrap" Direction="Row" Margin="0,0,-10,-10">
+                    <Button Style="{StaticResource Quick}" Text="Price check" Command="{Binding GoCommand}" CommandParameter="pricecheck" />
+                    <Button Style="{StaticResource Quick}" BackgroundColor="{StaticResource Accent}" TextColor="White" BorderWidth="0"
+                            Text="+ Add product" Command="{Binding GoCommand}" CommandParameter="productedit"
+                            IsVisible="{Binding CanManageCatalog}" />
+                    <Button Style="{StaticResource Quick}" Text="Receive stock" Command="{Binding GoCommand}" CommandParameter="stockdocuments"
                             IsVisible="{Binding CanUseStockDocuments}" />
-                </VerticalStackLayout>
-            </Border>
+                    <Button Style="{StaticResource Quick}" Text="Today's sales" Command="{Binding GoCommand}" CommandParameter="sales"
+                            IsVisible="{Binding CanSell}" />
+                    <Button Style="{StaticResource Quick}" Text="X- and Z-readings" Command="{Binding GoCommand}" CommandParameter="readings"
+                            IsVisible="{Binding CanSell}" />
+                </FlexLayout>
+            </VerticalStackLayout>
 
-            <Border Padding="16" StrokeShape="RoundRectangle 8">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Manage" FontAttributes="Bold" />
-                    <Button Text="Users" Command="{Binding GoCommand}" CommandParameter="users" IsVisible="{Binding CanManageUsers}" />
-                    <Button Text="Unlock users" Command="{Binding GoCommand}" CommandParameter="lockedusers" IsVisible="{Binding CanOnlyUnlockUsers}" />
-                    <Button Text="Roles and permissions" Command="{Binding GoCommand}" CommandParameter="roles" IsVisible="{Binding CanManageRoles}" />
-                    <Button Text="Business and stores" Command="{Binding GoCommand}" CommandParameter="business" IsVisible="{Binding CanManageBusiness}" />
-                    <Button Text="Security settings" Command="{Binding GoCommand}" CommandParameter="securitysettings" IsVisible="{Binding CanEditSettings}" />
-                    <Button Text="Receipt printer" Command="{Binding GoCommand}" CommandParameter="printersettings" IsVisible="{Binding CanEditSettings}" />
-                    <Button Text="BIR registration and SC/PWD discounts" Command="{Binding GoCommand}" CommandParameter="birregistration"
-                            IsVisible="{Binding CanEditSettings}" />
-                    <Button Text="BIR records (e-journal, totals, discount register)" Command="{Binding GoCommand}" CommandParameter="records" />
-                    <Button Text="Audit log" Command="{Binding GoCommand}" CommandParameter="auditlog" IsVisible="{Binding CanViewAudit}" />
-                    <Button Text="Cloud account" Command="{Binding GoCommand}" CommandParameter="cloudaccount" IsVisible="{Binding CanLinkAccount}" />
-                    <Button Text="Change my PIN or password" Style="{StaticResource SecondaryButton}"
-                            Command="{Binding GoCommand}" CommandParameter="changecredentials" />
-                </VerticalStackLayout>
-            </Border>
+            <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Start" Margin="0,0,-12,-12">
+                <!-- Needs attention: every colour has an icon and words. -->
+                <Border Style="{StaticResource Half}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Needs attention" FontFamily="InterSemiBold" FontSize="18" TextColor="{StaticResource Heading}" />
+                        <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Attention}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:HomeAttention">
+                                    <Border Style="{StaticResource SoftPanel}">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding OpenAttentionCommand, Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, x:DataType=vm:HomeViewModel}"
+                                                                  CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                            <Border Style="{StaticResource IconTile}" WidthRequest="36" HeightRequest="36" BackgroundColor="{Binding Soft}">
+                                                <Label Style="{StaticResource Icon}" Text="{Binding Icon}" TextColor="{Binding Tint}" />
+                                            </Border>
+                                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                                <Label Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="16" />
+                                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="2" Style="{StaticResource Icon}" Text="{x:Static icons:Icons.ChevronRight}"
+                                                   IsVisible="{Binding HasRoute}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
 
-            <Border Padding="16" StrokeShape="RoundRectangle 8">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Sync" FontAttributes="Bold" />
-                    <Label Text="{Binding PendingOutboxCount, StringFormat='Pending changes to upload: {0}'}" />
-                    <Label Text="{Binding ApiStatus}">
-                        <Label.Triggers>
-                            <DataTrigger TargetType="Label" Binding="{Binding IsApiReachable}" Value="True">
-                                <Setter Property="TextColor" Value="{StaticResource Success}" />
-                            </DataTrigger>
-                        </Label.Triggers>
-                    </Label>
-                    <Button Text="Refresh" Command="{Binding RefreshCommand}" Style="{StaticResource SecondaryButton}" />
-                </VerticalStackLayout>
-            </Border>
+                <!-- Best sellers today. -->
+                <Border Style="{StaticResource Half}" IsVisible="{Binding HasKpis}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Top products today" FontFamily="InterSemiBold" FontSize="18" TextColor="{StaticResource Heading}" />
+                        <Label Text="No sales yet today." Style="{StaticResource Caption}" IsVisible="{Binding HasTopProducts, Converter={StaticResource InvertedBoolConverter}}" />
+                        <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding TopProducts}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:HomeTopProduct">
+                                    <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="12" Padding="0,4">
+                                        <Border Style="{StaticResource IconTile}" WidthRequest="32" HeightRequest="32" BackgroundColor="{StaticResource TealSoft}">
+                                            <Label Text="{Binding Rank}" FontFamily="InterBold" TextColor="{StaticResource Teal}"
+                                                   HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                        </Border>
+                                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                            <Label Text="{Binding Name}" FontFamily="InterMedium" FontSize="16" LineBreakMode="TailTruncation" />
+                                            <Label Text="{Binding QuantityText}" Style="{StaticResource Caption}" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="2" Text="{Binding SalesText}" FontFamily="InterSemiBold" VerticalOptions="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </FlexLayout>
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

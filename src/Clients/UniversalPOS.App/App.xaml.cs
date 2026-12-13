@@ -9,9 +9,13 @@ public partial class App : Microsoft.Maui.Controls.Application
     private readonly SessionScreens _sessionScreens;
     private readonly InactivityMonitor _inactivity;
 
-    public App(AppShell shell, SessionScreens sessionScreens, InactivityMonitor inactivity)
+    public App(AppShell shell, SessionScreens sessionScreens, InactivityMonitor inactivity, AppChrome chrome)
     {
         InitializeComponent();
+        // Always light: easier to read in a bright store (owner's choice, Sprint 08c). The frame state must exist
+        // before the first screen uses the "AppChrome" template.
+        UserAppTheme = AppTheme.Light;
+        _ = chrome;
         _shell = shell;
         _sessionScreens = sessionScreens;
         _inactivity = inactivity;
@@ -22,7 +26,7 @@ public partial class App : Microsoft.Maui.Controls.Application
         _sessionScreens.Attach();
         _inactivity.Start(Dispatcher);
 
-        var window = new Window(_shell) { Title = "UniversalPOS" };
+        var window = new Window(_shell) { Title = AppChrome.ProductName };
 
         // Coming back from the background: lock at once if the idle time has passed.
         window.Resumed += async (_, _) => await _inactivity.CheckAsync();

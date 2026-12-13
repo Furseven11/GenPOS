@@ -43,6 +43,9 @@ public static partial class ReceiptBuilder
 {
     public const string UnregisteredHeader = "NOT AN INVOICE — SYSTEM NOT YET REGISTERED WITH BIR";
 
+    /// <summary>Small software credit at the very end of every printout; it never replaces the BIR supplier footer.</summary>
+    public static readonly IReadOnlyList<string> SoftwareLines = ["TindahanMate POS", "by Fourseventechnology.com"];
+
     /// <summary>Title of a registered sales document.</summary>
     public const string RegisteredTitle = "INVOICE";
 
@@ -255,6 +258,12 @@ public static partial class ReceiptBuilder
         else
         {
             lines.Add(new ReceiptTextLine(UnregisteredHeader, ReceiptAlignment.Center));
+        }
+
+        lines.Add(new ReceiptFeedLine(1));
+        foreach (var software in SoftwareLines)
+        {
+            lines.Add(new ReceiptTextLine(software, ReceiptAlignment.Center));
         }
 
         lines.Add(new ReceiptFeedLine(3));

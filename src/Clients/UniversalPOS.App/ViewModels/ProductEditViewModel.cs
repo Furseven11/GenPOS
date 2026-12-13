@@ -486,7 +486,15 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
             return;
         }
 
-        var name = await RunAsync((sp, _) => photos.PickAndSaveAsync());
+        const string camera = "Take a photo";
+        const string file = "Choose a picture file";
+        var source = photos.CanTakePhoto ? await navigator.ChooseAsync("Product photo", [camera, file]) : file;
+        if (source is not (camera or file))
+        {
+            return;
+        }
+
+        var name = await RunAsync((sp, _) => source == camera ? photos.TakeAndSaveAsync() : photos.PickAndSaveAsync());
         if (name is null)
         {
             return;

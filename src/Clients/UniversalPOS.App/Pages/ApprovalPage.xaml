@@ -8,6 +8,7 @@
              Title="Manager approval">
     <ScrollView>
         <VerticalStackLayout Spacing="12" Padding="24" MaximumWidthRequest="600">
+            <controls:BrandHeader />
             <Label Text="Manager approval needed" Style="{StaticResource Title}" />
             <Label Text="{Binding ActionDescription}" FontAttributes="Bold" />
             <Label Text="A manager enters their username and PIN to approve this once." Style="{StaticResource Caption}" />

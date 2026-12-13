@@ -112,6 +112,7 @@ public static class Routes
     public const string Expenses = "expenses";
     public const string Dashboard = "dashboard";
     public const string Reports = "reports";
+    public const string Settings = "settings";
 
     /// <summary>Query parameter that carries the supplier of a new purchase order.</summary>
     public const string SupplierParameter = "supplier";

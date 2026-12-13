@@ -9,6 +9,7 @@
              Title="Sign in">
     <ScrollView>
         <VerticalStackLayout Spacing="12" Padding="24" MaximumWidthRequest="600">
+            <controls:BrandHeader />
             <Label Text="Sign in" Style="{StaticResource Title}" />
             <Label Text="{Binding StoreName}" Style="{StaticResource Caption}" />
 
