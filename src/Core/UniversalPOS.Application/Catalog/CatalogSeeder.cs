@@ -14,15 +14,24 @@ public sealed class CatalogSeeder(
     ITaxRepository taxes,
     IPriceListRepository priceLists,
     ITaxSettingsRepository taxSettings,
+    ICategoryRepository categories,
+    IBrandRepository brands,
+    IAppSettingsRepository appSettings,
     IOutboxWriter outbox)
 {
+    /// <summary>App setting that records which version of <see cref="BuiltInCatalog"/> brands and categories was added.</summary>
+    public const string BuiltInListsVersionKey = "catalog.builtin_lists_version";
+
+    /// <summary>Raise when <see cref="BuiltInCatalog"/> gains brands or categories that existing installs should get.</summary>
+    public const int BuiltInListsVersion = 1;
+
     /// <summary>Returns true when anything was created.</summary>
     public async Task<bool> EnsureAsync(Guid tenantId, DateTimeOffset now, CancellationToken ct)
     {
         var created = false;
 
         var existingUnits = await units.ListAsync(tenantId, ct);
-        foreach (var (code, name, decimals) in DefaultUnits.All)
+        foreach (var (code, name, decimals) in DefaultUnits.All.Concat(BuiltInCatalog.ExtraUnits))
         {
             if (existingUnits.Any(u => u.Code == code))
             {
@@ -66,6 +75,73 @@ public sealed class CatalogSeeder(
             created = true;
         }
 
+        created |= await EnsureBuiltInListsAsync(tenantId, now, ct);
+        return created;
+    }
+
+    /// <summary>
+    /// Adds the built-in brands and categories once per <see cref="BuiltInListsVersion"/>. Rows get fixed IDs (same on
+    /// every device); a name the business already has is skipped, and a row the user hid or renamed is never re-added.
+    /// </summary>
+    private async Task<bool> EnsureBuiltInListsAsync(Guid tenantId, DateTimeOffset now, CancellationToken ct)
+    {
+        var stored = int.TryParse(await appSettings.GetAsync(BuiltInListsVersionKey, ct), System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
+        if (stored >= BuiltInListsVersion)
+        {
+            return false;
+        }
+
+        var created = false;
+        var existingCategories = await categories.ListAsync(tenantId, ct);
+        var categoryIds = existingCategories.Select(c => c.Id).ToHashSet();
+        var categoryNames = existingCategories.Select(c => (c.ParentId, Name: c.Name.ToUpperInvariant())).ToHashSet();
+        foreach (var (name, children) in BuiltInCatalog.Categories)
+        {
+            var parentId = SeedIds.For(tenantId, "category:" + name);
+            var parent = existingCategories.FirstOrDefault(c => c.Id == parentId)
+                ?? existingCategories.FirstOrDefault(c => c.ParentId is null && string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (parent is null)
+            {
+                parent = new Category(parentId, tenantId, name, null, now);
+                categories.Add(parent);
+                await outbox.EnqueueAsync(CatalogEvents.CategoryUpserted, "category", parent.Id, CatalogPayloads.Category(parent), ct);
+                created = true;
+            }
+
+            foreach (var child in children)
+            {
+                var childId = SeedIds.For(tenantId, "category:" + name + "/" + child);
+                if (categoryIds.Contains(childId) || categoryNames.Contains((parent.Id, child.ToUpperInvariant())))
+                {
+                    continue;
+                }
+
+                var category = new Category(childId, tenantId, child, parent, now);
+                categories.Add(category);
+                await outbox.EnqueueAsync(CatalogEvents.CategoryUpserted, "category", category.Id, CatalogPayloads.Category(category), ct);
+                created = true;
+            }
+        }
+
+        var existingBrands = await brands.ListAsync(tenantId, ct);
+        var brandIds = existingBrands.Select(b => b.Id).ToHashSet();
+        var brandNames = existingBrands.Select(b => b.Name.ToUpperInvariant()).ToHashSet();
+        foreach (var name in BuiltInCatalog.Brands)
+        {
+            var id = SeedIds.For(tenantId, "brand:" + name);
+            if (brandIds.Contains(id) || !brandNames.Add(name.ToUpperInvariant()))
+            {
+                continue;
+            }
+
+            var brand = new Brand(id, tenantId, name, now);
+            brands.Add(brand);
+            await outbox.EnqueueAsync(CatalogEvents.BrandUpserted, "brand", brand.Id, CatalogPayloads.Brand(brand), ct);
+            created = true;
+        }
+
+        await appSettings.SetAsync(BuiltInListsVersionKey, BuiltInListsVersion.ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
         return created;
     }
 }

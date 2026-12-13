@@ -52,7 +52,7 @@ public sealed class CatalogPersistenceTests : IAsyncLifetime
             await db.PriceLists.ToListAsync(),
             await db.BusinessSettings.CountAsync(s => s.Key == "tax")));
 
-        units.ShouldBe(14);
+        units.ShouldBe(LocalDatabase.SeededUnitCount);
         rates.Count.ShouldBe(3);
         rates.Max(r => r.Rate).ShouldBe(0.12m);
         lists.ShouldHaveSingleItem().IsDefault.ShouldBeTrue();
@@ -140,6 +140,7 @@ public sealed class CatalogPersistenceTests : IAsyncLifetime
         var usersBefore = await _db.WithDbAsync(db => db.Users.CountAsync());
 
         // Roll back to Sprint 02 (drops the catalog tables) and remove the permissions that did not exist then.
+        await _db.ClearBuiltInListsAsync();
         await _db.WithDbAsync(async db =>
         {
             await db.GetService<IMigrator>().MigrateAsync("20261212050604_S2_Identity");
@@ -162,7 +163,7 @@ public sealed class CatalogPersistenceTests : IAsyncLifetime
 
         Directory.GetFiles(dir, "*.bak").Length.ShouldBe(backupsBefore + 1);
         (await _db.WithDbAsync(db => db.Users.CountAsync())).ShouldBe(usersBefore);
-        (await _db.WithDbAsync(db => db.Units.CountAsync())).ShouldBe(14);
+        (await _db.WithDbAsync(db => db.Units.CountAsync())).ShouldBe(LocalDatabase.SeededUnitCount);
         (await _db.WithDbAsync(db => db.PriceLists.CountAsync())).ShouldBe(1);
         var roles = await _db.WithDbAsync(db => db.Roles.ToListAsync());
         roles.Single(r => r.Code == SystemRoles.Manager).PermissionKeys.ShouldContain(Permissions.CatalogManage);

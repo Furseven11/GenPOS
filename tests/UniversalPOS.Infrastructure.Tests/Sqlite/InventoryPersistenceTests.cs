@@ -231,7 +231,7 @@ public sealed class InventoryPersistenceTests : IAsyncLifetime
 
         (await _db.WithDbAsync(db => db.Products.CountAsync())).ShouldBe(productsBefore);
         (await _db.WithDbAsync(db => db.StockMovements.CountAsync())).ShouldBe(0);
-        (await _db.WithDbAsync(db => db.Units.CountAsync())).ShouldBe(14);
+        (await _db.WithDbAsync(db => db.Units.CountAsync())).ShouldBe(LocalDatabase.SeededUnitCount);
         var roles = await _db.WithDbAsync(db => db.Roles.ToListAsync());
         roles.Single(r => r.Code == SystemRoles.Manager).PermissionKeys.ShouldContain(Permissions.InventoryAdjust);
         roles.Single(r => r.Code == SystemRoles.Cashier).PermissionKeys.ShouldContain(Permissions.InventoryView);

@@ -7,6 +7,12 @@ a **Bluetooth** thermal printer as well as a network (Wi-Fi/LAN) one. Every disc
 Asked for by the owner on Dec 13, 2026 after the first Sprint 08 test. The roadmap's Sprint 09 (backup/restore and
 hardening) comes right after this one. App 0.10.0 (10). Migration `S8b_ProductSetup`. Permissions catalogue unchanged.
 
+## Status
+
+**Approved Dec 13, 2026.** Owner's answers: SKU is plain 6 digits; the customer's name and ID on a discount are
+**optional**; labels follow the printer's paper width; add all built-in brands, and users hide what they don't sell.
+ZXing.Net approved. Building.
+
 ## What the app does today
 
 - SKU is typed by hand. The receipt name is optional (an empty one prints the product name), but the box stays empty.
@@ -27,7 +33,7 @@ hardening) comes right after this one. App 0.10.0 (10). Migration `S8b_ProductSe
 | 3 | **Barcode and QR label** | The product screen shows the barcode as bars (EAN-13, or Code 128 for other codes) and a QR code. The label shows the name, price, unit and SKU. **Save as image** (PNG to the Pictures folder on Windows, the share sheet on Android) and **Print label** on the receipt printer. The QR code holds the barcode number, so any scanner that reads QR codes adds the item. Labels for several products at once from the product list. |
 | 4 | **Built-in brands, categories and units** | About 150 brands common in sari-sari stores and groceries in the Philippines (food, drinks, snacks, personal care, household, rice, and agrivet feeds and medicines), about 30 categories, and new units (SACHET, ROLL, REAM, PAIR, SET, METER, GALLON, JAR, POUCH, CUP, TIE, BAG and others). Gathered from public sources and checked by hand. Added once on first run or upgrade, never duplicated. You can hide any of them and add your own as today. |
 | 5 | **Bluetooth printer** | New printer type **Bluetooth**: pick a paired printer from a list, then test print. Android uses classic Bluetooth (SPP), which most cheap 58/80 mm thermal printers support. Windows uses the paired printer's Bluetooth serial link. The network type stays for Wi-Fi and LAN printers. |
-| 6 | **Discount records** | When a cashier or manager discount is given, the sale asks for the customer's name and ID number. They are saved with the sale for internal use only, never printed. The ID number is encrypted like other ID numbers, and shown masked (last 4) in the sale details and the discount report. |
+| 6 | **Discount records** | When a cashier or manager discount is given, the sale offers boxes for the customer's name and ID number (both optional). When filled in, they are saved with the sale for internal use only, never printed. The ID number is encrypted like other ID numbers, and shown masked (last 4) in the sale details and the discount report. |
 | 7 | **Price check by name or SKU** | Type a name, SKU or barcode and pick from the matches, same as the till search. |
 
 ### New package (needs your OK)

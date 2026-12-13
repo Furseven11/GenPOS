@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -67,6 +68,22 @@ internal sealed class LocalDatabase : IAsyncDisposable
                 "Counter 1", DevicePlatform.Android, "0.1.0",
                 new FirstUserInput(OwnerUsername, "Olivia Owner", OwnerPin, OwnerPassword)));
     }
+
+    /// <summary>Outbox rows a new business writes: identity rows, catalog configuration and the built-in lists (S8b).</summary>
+    public static int NewBusinessOutboxCount { get; } = 30 + Domain.Catalog.BuiltInCatalog.ExtraUnits.Count
+        + Domain.Catalog.BuiltInCatalog.Brands.Count + Domain.Catalog.BuiltInCatalog.Categories.Sum(c => 1 + c.Children.Length);
+
+    public static int SeededUnitCount { get; } = Domain.Catalog.DefaultUnits.All.Count + Domain.Catalog.BuiltInCatalog.ExtraUnits.Count;
+
+    /// <summary>
+    /// Removes the built-in brands and categories (S8b) so a test can roll the schema back to a version from before
+    /// they existed, as on a device that ran that version.
+    /// </summary>
+    public Task ClearBuiltInListsAsync() => WithDbAsync(async db =>
+    {
+        await db.Database.ExecuteSqlRawAsync("DELETE FROM categories WHERE depth = 3; DELETE FROM categories WHERE depth = 2; DELETE FROM categories; DELETE FROM brands; DELETE FROM app_settings WHERE key = 'catalog.builtin_lists_version';");
+        return 0;
+    });
 
     public async Task<T> WithDbAsync<T>(Func<LocalDbContext, Task<T>> action)
     {

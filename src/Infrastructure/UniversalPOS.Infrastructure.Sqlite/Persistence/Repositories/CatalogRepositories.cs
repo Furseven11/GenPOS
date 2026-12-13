@@ -129,6 +129,25 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
         return await q.OrderBy(p => p.Name).Take(search.Take).ToListAsync(cancellationToken);
     }
 
+    public async Task<long> MaxNumericSkuAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        var stored = await db.Products.AsNoTracking()
+            .Where(p => p.TenantId == tenantId && p.Sku.Length <= 18 && !EF.Functions.Glob(p.Sku, "*[^0-9]*"))
+            .OrderByDescending(p => p.Sku.Length).ThenByDescending(p => p.Sku)
+            .Select(p => p.Sku).FirstOrDefaultAsync(cancellationToken);
+        var max = long.TryParse(stored, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0;
+        foreach (var local in db.Products.Local.Where(p => p.TenantId == tenantId))
+        {
+            if (local.Sku.Length <= 18 && local.Sku.All(char.IsAsciiDigit)
+                && long.TryParse(local.Sku, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var l) && l > max)
+            {
+                max = l;
+            }
+        }
+
+        return max;
+    }
+
     public async Task<IReadOnlyList<Product>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(ids);

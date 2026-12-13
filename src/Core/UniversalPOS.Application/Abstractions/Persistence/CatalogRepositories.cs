@@ -78,5 +78,8 @@ public interface IProductRepository
     /// <summary>All products of the business (export and import matching).</summary>
     Task<IReadOnlyList<Product>> ListAllAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
+    /// <summary>The highest SKU made only of digits (at most 18), as a number; 0 when there is none.</summary>
+    Task<long> MaxNumericSkuAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
     void Add(Product product);
 }

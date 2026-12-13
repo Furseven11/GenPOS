@@ -90,7 +90,10 @@ public sealed record TenderInput(string MethodCode, decimal Amount, string? Refe
 
 /// <param name="Buyer">Buyer's registered name, address and TIN for the document (asked at or above the configured amount).</param>
 public sealed record CompleteSaleCommand(CartInput Cart, IReadOnlyList<TenderInput> Tenders, Guid? ApprovalId = null,
-    Compliance.BuyerInput? Buyer = null);
+    Compliance.BuyerInput? Buyer = null, DiscountRecipientInput? DiscountRecipient = null);
+
+/// <summary>Optional name and ID number of the customer who got a cashier or manager discount (internal record).</summary>
+public sealed record DiscountRecipientInput(string? Name, string? IdNumber);
 
 /// <param name="Charged">Part charged to the customer's account (utang).</param>
 /// <param name="CustomerBalance">The customer's balance after the sale, when a customer was chosen.</param>
@@ -167,7 +170,8 @@ public sealed record SaleDetails(
     decimal VatExemptions = 0,
     decimal Returned = 0,
     bool HasReturns = false,
-    string? BuyerName = null);
+    string? BuyerName = null,
+    string? DiscountRecipient = null);
 
 public sealed record PriceBreakInput(decimal MinQuantity, decimal Price);
 

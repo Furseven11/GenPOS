@@ -30,7 +30,13 @@ internal sealed partial class FakeStore : IUnitOfWork, ITenantRepository, IBusin
     public List<User> Users { get; } = [];
     public List<Role> Roles { get; } = [];
     public List<(Guid TenantId, SecuritySettings Settings)> SecuritySettingVersions { get; } = [];
-    public Dictionary<string, string> Settings { get; } = [];
+    /// <summary>
+    /// Pre-set so tests start without the ~300 built-in brands and categories (BuiltInListsTests clears it to test seeding).
+    /// </summary>
+    public Dictionary<string, string> Settings { get; } = new()
+    {
+        [Catalog.CatalogSeeder.BuiltInListsVersionKey] = Catalog.CatalogSeeder.BuiltInListsVersion.ToString(System.Globalization.CultureInfo.InvariantCulture),
+    };
     public List<(string EventType, Guid AggregateId, object? Payload)> Outbox { get; } = [];
     public List<AuditEntry> Audit { get; } = [];
 

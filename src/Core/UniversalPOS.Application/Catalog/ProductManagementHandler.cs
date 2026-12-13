@@ -241,6 +241,20 @@ public sealed class ProductManagementHandler(
             cancellationToken);
     }
 
+    /// <summary>Digits in a suggested SKU (owner's choice, Sprint 08b): <c>000124</c>.</summary>
+    public const int SkuDigits = 6;
+
+    /// <summary>
+    /// The SKU suggested for a new product: one more than the highest all-digit SKU, zero-padded to
+    /// <see cref="SkuDigits"/> (longer once past 999999). Only a suggestion; the user may type another.
+    /// </summary>
+    public async Task<string> NextSkuAsync(CancellationToken cancellationToken = default)
+    {
+        var actor = authorization.RequireSignedIn();
+        var next = await products.MaxNumericSkuAsync(actor.TenantId, cancellationToken) + 1;
+        return next.ToString(new string('0', SkuDigits), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     /// <summary>
     /// A new in-store EAN-13 (prefix 20) not used by any product of the business, for items without a maker's
     /// barcode. Random rather than sequential so two offline devices are very unlikely to pick the same code.

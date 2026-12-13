@@ -31,6 +31,9 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         b.Property(x => x.BuyerName).HasMaxLength(120);
         b.Property(x => x.BuyerAddress).HasMaxLength(200);
         b.Property(x => x.BuyerTinProtected).HasColumnName("buyer_tin_encrypted").HasMaxLength(500);
+        b.Property(x => x.DiscountRecipientName).HasMaxLength(100);
+        b.Property(x => x.DiscountRecipientIdProtected).HasColumnName("discount_recipient_id_encrypted").HasMaxLength(500);
+        b.Property(x => x.DiscountRecipientIdLast4).HasMaxLength(4);
         b.HasOne<Domain.Compliance.DiscountBeneficiary>().WithMany().HasForeignKey(x => x.BeneficiaryId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => x.BeneficiaryId);
         b.HasIndex(x => new { x.DeviceId, x.InvoiceNumber }).IsUnique().HasFilter("invoice_number IS NOT NULL");

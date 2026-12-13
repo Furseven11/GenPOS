@@ -54,7 +54,7 @@ public sealed class CatalogTests : IDisposable
         await SetUpAsync();
         var setup = _app.Get<CatalogSetupHandler>();
 
-        (await setup.ListUnitsAsync()).Select(u => u.Code).ShouldBe(["BOTTLE", "BOX", "BUNDLE", "CAN", "CASE", "DOZEN", "G", "KG", "L", "ML", "PACK", "PC", "SACK", "TRAY"]);
+        (await setup.ListUnitsAsync()).Select(u => u.Code).ShouldBe(DefaultUnits.All.Select(u => u.Code).Concat(BuiltInCatalog.ExtraUnits.Select(u => u.Code)).Order(StringComparer.Ordinal));
         var tax = await setup.ListTaxCategoriesAsync();
         tax.Single(t => t.Code == "VAT").CurrentRate.ShouldBe(0.12m);
         tax.Single(t => t.Code == "VAT-EXEMPT").CurrentRate.ShouldBe(0m);
@@ -295,7 +295,7 @@ public sealed class CatalogTests : IDisposable
         const string csv = """
             sku,name,unit,barcodes,price
             WATER-500,Water 500ml,PC,,15
-            CHIPS,Potato chips,BAG,,30
+            CHIPS,Potato chips,XYZ,,30
             JUICE,Juice,PC,4800016644306,40
             BAD SKU!,Bad,PC,,1
             """;
@@ -304,7 +304,7 @@ public sealed class CatalogTests : IDisposable
 
         result.CanImport.ShouldBeFalse();
         result.Errors.Select(e => e.Line).ShouldBe([3, 4, 5]);
-        result.Errors.Single(e => e.Line == 3).Message.ShouldContain("BAG");
+        result.Errors.Single(e => e.Line == 3).Message.ShouldContain("XYZ");
         result.Errors.Single(e => e.Line == 4).Message.ShouldContain("COLA-330");
         Store.Products.Count.ShouldBe(1);
         Store.Outbox.Count.ShouldBe(outboxBefore);
@@ -358,6 +358,6 @@ public sealed class CatalogTests : IDisposable
         await _app.Get<StartupUpgradeHandler>().RunAsync();
         manager.PermissionKeys.ShouldNotContain(Permissions.PricesManage);
         Store.Audit.Count(a => a.Action == "role.permissions_upgraded").ShouldBe(upgrades);
-        Store.Units.Count.ShouldBe(14); // seeding is idempotent
+        Store.Units.Count.ShouldBe(DefaultUnits.All.Count + BuiltInCatalog.ExtraUnits.Count); // seeding is idempotent
     }
 }

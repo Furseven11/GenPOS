@@ -3156,6 +3156,21 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("device_id");
 
+                    b.Property<string>("DiscountRecipientIdLast4")
+                        .HasMaxLength(4)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("discount_recipient_id_last4");
+
+                    b.Property<string>("DiscountRecipientIdProtected")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("discount_recipient_id_encrypted");
+
+                    b.Property<string>("DiscountRecipientName")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("discount_recipient_name");
+
                     b.Property<long>("GrossTotal")
                         .HasColumnType("INTEGER")
                         .HasColumnName("gross_total");

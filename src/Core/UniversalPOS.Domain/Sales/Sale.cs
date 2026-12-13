@@ -209,7 +209,14 @@ public sealed record SaleExtras(
     string? BeneficiaryName = null,
     string? BuyerName = null,
     string? BuyerAddress = null,
-    string? BuyerTinProtected = null);
+    string? BuyerTinProtected = null,
+    DiscountRecipient? DiscountRecipient = null);
+
+/// <summary>
+/// Who received a cashier or manager discount (Sprint 08b): for the store's own records only, never printed. Both parts
+/// are optional; the ID number arrives field-encrypted with its last four characters for display.
+/// </summary>
+public sealed record DiscountRecipient(string? Name, string? IdProtected, string? IdLast4);
 
 /// <summary>
 /// A completed sale (immutable). Lines keep snapshots of the product at the time of sale; payments record what was
@@ -290,6 +297,13 @@ public sealed class Sale : Entity, ITenantOwned
         ZeroRatedSales = totals.ZeroRatedSales;
         SpecialDiscounts = totals.SpecialDiscounts;
         VatExemptions = totals.VatExemptions;
+        if (extras.DiscountRecipient is { } recipient && LineDiscounts + SaleDiscount > Money.Zero)
+        {
+            DiscountRecipientName = Guard.Optional(recipient.Name, "Discount customer name", 100);
+            DiscountRecipientIdProtected = Guard.Optional(recipient.IdProtected, "Discount customer ID", 500);
+            DiscountRecipientIdLast4 = DiscountRecipientIdProtected is null ? null : Guard.Optional(recipient.IdLast4, "ID last 4", 4);
+        }
+
         ApplyTenders(tenders);
         if (ChargedAmount > Money.Zero && CustomerId is null)
         {
@@ -327,6 +341,14 @@ public sealed class Sale : Entity, ITenantOwned
 
     /// <summary>Buyer TIN, field-encrypted.</summary>
     public string? BuyerTinProtected { get; private set; }
+
+    /// <summary>Who got the cashier or manager discount (internal only, never printed).</summary>
+    public string? DiscountRecipientName { get; private set; }
+
+    /// <summary>Their ID number, field-encrypted.</summary>
+    public string? DiscountRecipientIdProtected { get; private set; }
+
+    public string? DiscountRecipientIdLast4 { get; private set; }
 
     public Money SpecialDiscounts { get; private set; }
 

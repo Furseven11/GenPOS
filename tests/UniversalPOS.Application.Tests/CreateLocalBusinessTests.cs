@@ -48,15 +48,15 @@ public sealed class CreateLocalBusinessTests : IDisposable
         ]);
 
         // Catalog configuration seeded in the same transaction (Sprint 03): 8 units, 3 tax categories + rates, default price list.
-        _store.Outbox.Count(o => o.EventType == Catalog.CatalogEvents.UnitUpserted).ShouldBe(14);
+        _store.Outbox.Count(o => o.EventType == Catalog.CatalogEvents.UnitUpserted).ShouldBe(Domain.Catalog.DefaultUnits.All.Count + Domain.Catalog.BuiltInCatalog.ExtraUnits.Count);
         _store.Outbox.Count(o => o.EventType == Catalog.CatalogEvents.TaxCategoryCreated).ShouldBe(3);
         _store.Outbox.Count(o => o.EventType == Catalog.CatalogEvents.TaxRateAdded).ShouldBe(3);
         _store.Outbox.Count(o => o.EventType == Catalog.CatalogEvents.PriceListCreated).ShouldBe(1);
-        _store.Outbox.Count.ShouldBe(30);
+        _store.Outbox.Count.ShouldBe(30 + Domain.Catalog.BuiltInCatalog.ExtraUnits.Count);
         _store.PriceLists.ShouldHaveSingleItem().IsDefault.ShouldBeTrue();
         _store.TaxSettingVersions.ShouldHaveSingleItem();
         _store.Audit.Select(a => a.Action).ShouldBe(["business.created_offline", "user.owner_created"]);
-        _store.Settings.Count.ShouldBe(3);
+        _store.Settings.Count.ShouldBe(4); // 3 + the fixture's built-in lists key
 
         var owner = _store.Users.ShouldHaveSingleItem();
         owner.Id.ShouldBe(result.OwnerUserId);
@@ -104,7 +104,7 @@ public sealed class CreateLocalBusinessTests : IDisposable
         _store.Tenants.ShouldBeEmpty();
         _store.Branches.ShouldBeEmpty();
         _store.Outbox.ShouldBeEmpty();
-        _store.Settings.ShouldBeEmpty();
+        _store.Settings.Keys.ShouldBe([Catalog.CatalogSeeder.BuiltInListsVersionKey]); // only the test fixture's pre-set key
         _store.Users.ShouldBeEmpty();
         _store.Roles.ShouldBeEmpty();
     }
@@ -139,7 +139,7 @@ public sealed class CreateLocalBusinessTests : IDisposable
         summary.ShouldNotBeNull();
         summary.BusinessName.ShouldBe("Acme Mart");
         summary.BranchName.ShouldBe("Main Store");
-        summary.PendingOutboxCount.ShouldBe(30);
+        summary.PendingOutboxCount.ShouldBe(30 + Domain.Catalog.BuiltInCatalog.ExtraUnits.Count);
     }
 
     [Fact]

@@ -70,6 +70,10 @@ internal sealed partial class FakeStore : IUnitRepository, ICategoryRepository, 
     public Task<IReadOnlyList<Product>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Product>>(Products.Where(p => ids.Contains(p.Id)).ToList());
 
+    public Task<long> MaxNumericSkuAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Products.Where(p => p.TenantId == tenantId && p.Sku.Length <= 18 && p.Sku.All(char.IsAsciiDigit))
+            .Select(p => long.Parse(p.Sku, System.Globalization.CultureInfo.InvariantCulture)).DefaultIfEmpty(0).Max());
+
     public Task<Product?> GetBySkuAsync(Guid tenantId, string sku, CancellationToken cancellationToken = default) =>
         Task.FromResult(Products.FirstOrDefault(p => p.TenantId == tenantId && p.Sku == sku));
 

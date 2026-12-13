@@ -122,6 +122,7 @@ public sealed class CheckoutHandler(
         }
 
         var buyer = await BuyerAsync(command.Buyer, cancellationToken);
+        var recipient = await RecipientAsync(command.DiscountRecipient, cancellationToken);
         var protectedId = special is null ? null : await compliance.ProtectAsync(special.IdText, cancellationToken);
         var protectedSpecialTin = special?.Tin is null ? null : await compliance.ProtectAsync(special.Tin, cancellationToken);
         var now = clock.UtcNow;
@@ -151,7 +152,7 @@ public sealed class CheckoutHandler(
                 }
             }
 
-            var extras = new SaleExtras(invoiceNumber, special?.Request, beneficiary?.Id, special?.Name, buyer.Name, buyer.Address, buyer.TinProtected);
+            var extras = new SaleExtras(invoiceNumber, special?.Request, beneficiary?.Id, special?.Name, buyer.Name, buyer.Address, buyer.TinProtected, recipient);
             var saleId = ids.NewId();
             sale = Rule(() => new Sale(saleId, actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, number, command.Cart.PriceMode,
                 customerName, priced.Drafts, priced.SaleDiscount, tenders, now, actor.ApprovedBy, customer?.Id, extras));
@@ -216,6 +217,24 @@ public sealed class CheckoutHandler(
             : null;
         return new CompleteSaleResult(s.Id, s.Number, s.Total.Amount, s.Tendered.Amount, s.Change.Amount,
             s.Payments.Any(p => priced.Settings.Method(p.MethodCode)?.IsCash == true), s.ChargedAmount.Amount, customerBalance, s.InvoiceNumber);
+    }
+
+    private async Task<DiscountRecipient?> RecipientAsync(DiscountRecipientInput? input, CancellationToken ct)
+    {
+        var name = string.IsNullOrWhiteSpace(input?.Name) ? null : input.Name.Trim();
+        var id = string.IsNullOrWhiteSpace(input?.IdNumber) ? null : input.IdNumber.Trim().ToUpperInvariant();
+        if (name is null && id is null)
+        {
+            return null;
+        }
+
+        if (id is { Length: > 30 })
+        {
+            throw new ValidationException("The ID number is too long (30 characters at most).");
+        }
+
+        return new DiscountRecipient(name, id is null ? null : await compliance.ProtectAsync(id, ct),
+            id is null ? null : DiscountBeneficiary.Last4(id));
     }
 
     private async Task<(string? Name, string? Address, string? TinProtected)> BuyerAsync(BuyerInput? buyer, CancellationToken ct)
@@ -612,6 +631,8 @@ public sealed class CheckoutHandler(
         VatExemptions = s.VatExemptions.Amount,
         s.BuyerName,
         s.BuyerAddress,
+        s.DiscountRecipientName,
+        s.DiscountRecipientIdLast4,
         PriceMode = s.PriceMode.ToString(),
         s.CustomerName,
         s.CustomerId,

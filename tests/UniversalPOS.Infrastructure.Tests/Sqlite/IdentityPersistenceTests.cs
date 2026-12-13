@@ -170,6 +170,7 @@ public sealed class IdentityPersistenceTests : IAsyncLifetime
         var outboxBefore = await _db.WithDbAsync(db => db.SyncOutbox.CountAsync());
 
         // Roll the schema back to Sprint 01 (drops the identity tables), as on a device that ran Sprint 01.
+        await _db.ClearBuiltInListsAsync();
         await _db.WithDbAsync(async db =>
         {
             await db.GetService<IMigrator>().MigrateAsync("20261212024101_InitialLocal");

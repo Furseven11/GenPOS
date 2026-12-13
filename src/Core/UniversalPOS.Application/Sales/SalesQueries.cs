@@ -69,6 +69,16 @@ public sealed class SalesQueries(
             sale.Status == SaleStatus.Voided, saleVoid?.SeriesNumber ?? saleVoid?.Number, saleVoid?.Reason,
             sale.Status == SaleStatus.Completed && returns.Count == 0 && StoreTime.Day(sale.OccurredAt, zone) == StoreTime.Day(clock.UtcNow, zone),
             sale.InvoiceNumber, sale.SpecialDiscountType, sale.SpecialDiscounts.Amount, sale.VatExemptions.Amount, returns.Sum(r => r.Total.Amount),
-            returns.Count > 0, sale.BuyerName);
+            returns.Count > 0, sale.BuyerName, RecipientText(sale));
     }
+
+    /// <summary>"Juan Cruz · ID ••••1234" (masked; the full ID number is never shown).</summary>
+    internal static string? RecipientText(Sale sale) =>
+        (sale.DiscountRecipientName, sale.DiscountRecipientIdLast4) switch
+        {
+            (null, null) => null,
+            ({ } n, null) => n,
+            (null, { } l) => "ID ••••" + l,
+            ({ } n, { } l) => n + " · ID ••••" + l,
+        };
 }
