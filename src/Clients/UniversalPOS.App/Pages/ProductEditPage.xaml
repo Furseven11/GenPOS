@@ -99,6 +99,26 @@
                 </VerticalStackLayout>
             </Border>
 
+            <!-- SC/PWD and returns -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsExisting}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="SC/PWD discount and returns" FontAttributes="Bold" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Switch IsToggled="{Binding ScPwdQualified}" VerticalOptions="Center" />
+                        <Label Text="SC/PWD 20% item (medicine, meals): 20% off and no VAT" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="8">
+                        <Switch IsToggled="{Binding Bnpc}" VerticalOptions="Center" />
+                        <Label Text="Basic necessity (rice, oil, etc.): SC/PWD 5% up to the weekly cap" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="8">
+                        <Switch IsToggled="{Binding Returnable}" VerticalOptions="Center" />
+                        <Label Text="Can be returned" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Button Text="Save these settings" Command="{Binding SaveComplianceFlagsCommand}" IsVisible="{Binding CanManage}" />
+                </VerticalStackLayout>
+            </Border>
+
             <!-- Wholesale price breaks -->
             <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsExisting}">
                 <VerticalStackLayout Spacing="8">

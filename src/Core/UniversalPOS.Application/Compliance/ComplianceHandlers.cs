@@ -189,7 +189,7 @@ public sealed record EJournalRow(long Sequence, DateTimeOffset LocalTime, string
 
 public sealed record TerminalTotalsView(decimal GrandTotal, decimal GrossSales, decimal RegularDiscounts, decimal SpecialDiscounts,
     decimal VatExemptions, decimal VatableSales, decimal Vat, decimal VatExemptSales, decimal ZeroRatedSales, decimal Voids, decimal Returns,
-    long Invoices, long VoidCount, long ReturnCount, string? LastSeriesNumber, bool TotalsMatch);
+    long SalesCount, long VoidCount, long ReturnCount, string? LastSeriesNumber, bool TotalsMatch);
 
 public enum ExportFormat
 {

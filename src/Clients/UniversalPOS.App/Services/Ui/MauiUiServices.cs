@@ -22,6 +22,13 @@ public sealed class ShellNavigator : INavigator
     public Task<string?> PromptAsync(string title, string message, string accept = "OK", int maxLength = 200) =>
         MainThread.InvokeOnMainThreadAsync<string?>(async () =>
             await Shell.Current.DisplayPromptAsync(title, message, accept, "Cancel", maxLength: maxLength));
+
+    public Task<string?> ChooseAsync(string title, IReadOnlyList<string> options) =>
+        MainThread.InvokeOnMainThreadAsync<string?>(async () =>
+        {
+            var choice = await Shell.Current.DisplayActionSheetAsync(title, "Cancel", null, [.. options]);
+            return choice is null || choice == "Cancel" || !options.Contains(choice) ? null : choice;
+        });
 }
 
 public sealed class MainThreadDispatcher : IUiDispatcher

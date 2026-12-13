@@ -7,7 +7,6 @@ public partial class SaleDetailsPage : ContentPage, IQueryAttributable
 {
     private readonly SaleDetailsViewModel _viewModel;
     private Guid _id;
-    private bool _loaded;
 
     public SaleDetailsPage(SaleDetailsViewModel viewModel)
     {
@@ -26,10 +25,8 @@ public partial class SaleDetailsPage : ContentPage, IQueryAttributable
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (!_loaded)
-        {
-            _loaded = true;
-            await _viewModel.LoadAsync(_id);
-        }
+
+        // Reload each time: coming back from "Return items" changes what is shown.
+        await _viewModel.LoadAsync(_id);
     }
 }

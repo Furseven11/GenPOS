@@ -155,6 +155,17 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     [ObservableProperty]
     public partial bool PriceLater { get; set; }
 
+    /// <summary>SC/PWD 20% + VAT exemption applies (medicine, restaurant food, etc.).</summary>
+    [ObservableProperty]
+    public partial bool ScPwdQualified { get; set; }
+
+    /// <summary>Basic necessity / prime commodity: SC/PWD 5% discount with the weekly cap.</summary>
+    [ObservableProperty]
+    public partial bool Bnpc { get; set; }
+
+    [ObservableProperty]
+    public partial bool Returnable { get; set; } = true;
+
     [ObservableProperty]
     public partial DateTime? PriceDate { get; set; }
 
@@ -212,6 +223,9 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         SelectedCategory = Categories.FirstOrDefault(c => c.Id == (d.CategoryId ?? Guid.Empty)) ?? Categories[0];
         SelectedBrand = Brands.FirstOrDefault(b => b.Id == (d.BrandId ?? Guid.Empty)) ?? Brands[0];
         AllowPriceOverride = d.AllowPriceOverride;
+        ScPwdQualified = d.ScPwdQualified;
+        Bnpc = d.Bnpc;
+        Returnable = d.Returnable;
         IsActive = d.IsActive;
         PhotoPath = photos.PathFor(d.ImageFile);
 
@@ -453,6 +467,28 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
                 new RemovePackSizeCommand(id, row.UnitId, approvalId))))
         {
             await ReloadAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveComplianceFlagsAsync()
+    {
+        if (ProductId is not { } id)
+        {
+            return;
+        }
+
+        if (ScPwdQualified && Bnpc)
+        {
+            ErrorMessage = "Pick one: SC/PWD 20% item or basic necessity (5%), not both.";
+            return;
+        }
+
+        var command = new SetProductComplianceFlagsCommand(id, ScPwdQualified, Bnpc, Returnable);
+        if (await RunAsync((sp, approvalId) => sp.GetRequiredService<ProductManagementHandler>().SetComplianceFlagsAsync(
+                command with { ApprovalId = approvalId })))
+        {
+            InfoMessage = "Discount and return settings saved.";
         }
     }
 

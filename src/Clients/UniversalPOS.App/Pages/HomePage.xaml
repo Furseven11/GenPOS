@@ -64,6 +64,9 @@
                     <Button Text="Business and stores" Command="{Binding GoCommand}" CommandParameter="business" IsVisible="{Binding CanManageBusiness}" />
                     <Button Text="Security settings" Command="{Binding GoCommand}" CommandParameter="securitysettings" IsVisible="{Binding CanEditSettings}" />
                     <Button Text="Receipt printer" Command="{Binding GoCommand}" CommandParameter="printersettings" IsVisible="{Binding CanEditSettings}" />
+                    <Button Text="BIR registration and SC/PWD discounts" Command="{Binding GoCommand}" CommandParameter="birregistration"
+                            IsVisible="{Binding CanEditSettings}" />
+                    <Button Text="BIR records (e-journal, totals, discount register)" Command="{Binding GoCommand}" CommandParameter="records" />
                     <Button Text="Audit log" Command="{Binding GoCommand}" CommandParameter="auditlog" IsVisible="{Binding CanViewAudit}" />
                     <Button Text="Cloud account" Command="{Binding GoCommand}" CommandParameter="cloudaccount" IsVisible="{Binding CanLinkAccount}" />
                     <Button Text="Change my PIN or password" Style="{StaticResource SecondaryButton}"

@@ -7,6 +7,7 @@ using UniversalPOS.App.Hardware;
 using UniversalPOS.App.Services;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Abstractions.Hardware;
+using UniversalPOS.Application.Compliance;
 using UniversalPOS.Application.Customers;
 using UniversalPOS.Application.Sales;
 using UniversalPOS.Domain.Customers;
@@ -69,7 +70,11 @@ public sealed partial class CartLineRow(PricedLine line, bool isSelected) : Obse
             };
             var amount = Line.Amount is { } a ? $" · {Numbers.Money(a)} worth" : string.Empty;
             var discount = Line.Discount > 0 ? $" · less {Numbers.Money(Line.Discount)}" : string.Empty;
-            return price + source + amount + discount;
+            var special = Line.SpecialDiscount > 0
+                ? $" · special discount {Numbers.Money(Line.SpecialDiscount)}"
+                  + (Line.VatExemption > 0 ? $" + VAT {Numbers.Money(Line.VatExemption)}" : string.Empty)
+                : string.Empty;
+            return price + source + amount + discount + special;
         }
     }
 
@@ -205,6 +210,21 @@ public sealed partial class TillViewModel : PageViewModel
     public bool HasCustomer => CustomerInfo is not null;
 
     public bool NoCustomer => CustomerInfo is null;
+
+    /// <summary>SC/PWD (or other special) discount entered for this sale: type, name and ID number.</summary>
+    private SpecialDiscountInput? _special;
+
+    /// <summary>Buyer details for the document (asked at or above the configured amount).</summary>
+    private BuyerInput? _buyer;
+
+    /// <summary>What the special discount does on this cart (type, name, amounts, BNPC weekly cap left).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSpecial), nameof(NoSpecial))]
+    public partial string? SpecialText { get; set; }
+
+    public bool HasSpecial => _special is not null;
+
+    public bool NoSpecial => _special is null;
 
     [ObservableProperty]
     public partial string SaleDiscountText { get; set; } = string.Empty;
@@ -574,6 +594,9 @@ public sealed partial class TillViewModel : PageViewModel
         Priced = null;
         CustomerName = string.Empty;
         ClearCustomer();
+        _special = null;
+        _buyer = null;
+        SpecialText = null;
         SaleDiscountText = string.Empty;
         SaleDiscountPercent = false;
         WholesaleAll = false;
@@ -592,7 +615,7 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         return new CartInput(WholesaleAll ? PriceMode.WholesaleAll : PriceMode.Auto, lines, saleDiscount, SaleDiscountPercent,
-            string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim(), _customerId);
+            string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim(), _customerId, _special);
     }
 
     /// <summary>Changes a copy of the lines, prices it, and keeps the change only if pricing accepts it.</summary>
@@ -644,6 +667,16 @@ public sealed partial class TillViewModel : PageViewModel
             parts.Add($"discounts {Numbers.Money(priced.LineDiscounts + priced.SaleDiscount)}");
         }
 
+        if (priced.SpecialDiscounts > 0)
+        {
+            parts.Add($"special discount {Numbers.Money(priced.SpecialDiscounts)}");
+        }
+
+        if (priced.VatExemptions > 0)
+        {
+            parts.Add($"VAT exempt {Numbers.Money(priced.VatExemptions)}");
+        }
+
         if (priced.Vat > 0)
         {
             parts.Add($"VAT {Numbers.Money(priced.Vat)}");
@@ -655,6 +688,7 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         SummaryText = string.Join(" · ", parts);
+        SpecialText = _special is null ? null : priced.SpecialNote ?? $"{_special.TypeCode} · {_special.Name}";
         OnPropertyChanged(nameof(HasLines));
     }
 
@@ -913,12 +947,18 @@ public sealed partial class TillViewModel : PageViewModel
             return;
         }
 
+        if (Priced?.AskBuyerDetails == true && _buyer is null)
+        {
+            _buyer = await AskBuyerAsync();
+        }
+
+        var buyer = _buyer is { } b && (b.Name ?? b.Address ?? b.Tin) is not null ? b : null;
         var width = _printerSettings.Get().PaperWidth;
         var outcome = await RunAsync(async (sp, approvalId) =>
         {
             var checkout = sp.GetRequiredService<CheckoutHandler>();
             var result = await checkout.CompleteAsync(new CompleteSaleCommand(cart,
-                tenders.Select(t => new TenderInput(t.Method.Code, t.Amount, t.Reference)).ToList(), approvalId));
+                tenders.Select(t => new TenderInput(t.Method.Code, t.Amount, t.Reference)).ToList(), approvalId, buyer));
             var receipt = await checkout.GetReceiptAsync(result.SaleId, width);
             return (result, receipt);
         });
@@ -927,7 +967,7 @@ public sealed partial class TillViewModel : PageViewModel
             return;
         }
 
-        ResultTitle = $"Sale {outcome.result.Number} done · total {Numbers.Money(outcome.result.Total)}"
+        ResultTitle = $"Sale {outcome.result.SeriesNumber ?? outcome.result.Number} done · total {Numbers.Money(outcome.result.Total)}"
                       + (outcome.result.Charged > 0 ? $" · {Numbers.Money(outcome.result.Charged)} charged to account" : string.Empty)
                       + (outcome.result.CustomerBalance is { } balance
                           ? balance < 0 ? $" · advance {Numbers.Money(-balance)}" : $" · balance {Numbers.Money(balance)}"
@@ -980,6 +1020,100 @@ public sealed partial class TillViewModel : PageViewModel
 
     [RelayCommand]
     private Task OpenSalesAsync() => _navigator.GoToAsync(Routes.Sales);
+
+    // ---- Special discount (SC/PWD) and buyer details ----
+    [RelayCommand]
+    private async Task SpecialDiscountAsync()
+    {
+        if (_lines.Count == 0)
+        {
+            ErrorMessage = "Add the items first, then the SC/PWD discount.";
+            return;
+        }
+
+        var settings = await RunAsync((sp, _) => sp.GetRequiredService<ComplianceSettingsHandler>().GetAsync());
+        if (settings is null)
+        {
+            return;
+        }
+
+        var rules = settings.Active(DateOnly.FromDateTime(DateTime.Now)).ToList();
+        if (rules.Count == 0)
+        {
+            ErrorMessage = "No special discount is turned on. A manager can turn them on in BIR and discounts.";
+            return;
+        }
+
+        var labels = rules.Select(r => $"{r.Code} · {r.Name}").ToList();
+        var choice = await _navigator.ChooseAsync("Special discount", labels);
+        var rule = choice is null ? null : rules[labels.IndexOf(choice)];
+        if (rule is null)
+        {
+            return;
+        }
+
+        var name = await _navigator.PromptAsync(rule.Name, "Full name as shown on the ID", "Next", 100);
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        var id = await _navigator.PromptAsync(rule.Name, $"{rule.IdLabel} number", "Next", 40);
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            return;
+        }
+
+        string? tin = null;
+        if (rule.TinAsked)
+        {
+            tin = await _navigator.PromptAsync(rule.Name, "TIN (optional, leave blank if none)", "OK", 20);
+        }
+
+        var previous = _special;
+        _special = new SpecialDiscountInput(rule.Code, name.Trim(), id.Trim(), string.IsNullOrWhiteSpace(tin) ? null : tin.Trim());
+        OnPropertyChanged(nameof(HasSpecial));
+        OnPropertyChanged(nameof(NoSpecial));
+        await ChangeAsync(_ => Selected?.Index);
+        if (HasError)
+        {
+            _special = previous;
+            OnPropertyChanged(nameof(HasSpecial));
+        OnPropertyChanged(nameof(NoSpecial));
+        }
+    }
+
+    [RelayCommand]
+    private async Task ClearSpecialAsync()
+    {
+        _special = null;
+        SpecialText = null;
+        OnPropertyChanged(nameof(HasSpecial));
+        OnPropertyChanged(nameof(NoSpecial));
+        await ChangeAsync(_ => Selected?.Index);
+    }
+
+    /// <summary>Asks for the buyer's name, address and TIN (all optional). Returns empty details when skipped.</summary>
+    private async Task<BuyerInput> AskBuyerAsync()
+    {
+        var empty = new BuyerInput(null, null, null);
+        if (!await _navigator.ConfirmAsync("Buyer details",
+                $"This sale is {Numbers.Money(Priced?.Total ?? 0)}. Print the buyer's name, address and TIN on the receipt?", "Enter", "Skip"))
+        {
+            return empty;
+        }
+
+        var name = await _navigator.PromptAsync("Buyer details", "Buyer's registered name", "Next", 100);
+        if (name is null)
+        {
+            return empty;
+        }
+
+        var address = await _navigator.PromptAsync("Buyer details", "Address (optional)", "Next", 150);
+        var tin = await _navigator.PromptAsync("Buyer details", "TIN (optional)", "OK", 20);
+        static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+        return new BuyerInput(Clean(name), Clean(address), Clean(tin));
+    }
 
     // ---- Customer (utang) ----
     [RelayCommand]

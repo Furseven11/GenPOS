@@ -48,7 +48,7 @@ public sealed partial class SalesTests
         var totals = await _app.Get<EJournalHandler>().TotalsAsync();
         totals.GrandTotal.ShouldBe(336m);
         totals.Voids.ShouldBe(112m);
-        totals.Invoices.ShouldBe(2);
+        totals.SalesCount.ShouldBe(2);
         totals.VoidCount.ShouldBe(1);
         totals.TotalsMatch.ShouldBeTrue();
         totals.LastSeriesNumber.ShouldBe("0000000002");

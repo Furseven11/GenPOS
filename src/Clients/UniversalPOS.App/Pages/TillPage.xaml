@@ -162,6 +162,13 @@
                         <Label Text="{Binding CustomerInfo}" FontAttributes="Bold" VerticalOptions="Center" />
                         <Button Grid.Column="1" Text="✕" Style="{StaticResource Small}" Command="{Binding ClearCustomerCommand}" />
                     </Grid>
+                    <Button Text="SC / PWD discount" Style="{StaticResource Small}" HorizontalOptions="Start"
+                            Command="{Binding SpecialDiscountCommand}" IsVisible="{Binding NoSpecial}" IsEnabled="{Binding CanEditCart}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding HasSpecial}">
+                        <Label Text="{Binding SpecialText}" FontAttributes="Bold" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="✕" Style="{StaticResource Small}" Command="{Binding ClearSpecialCommand}"
+                                IsEnabled="{Binding CanEditCart}" />
+                    </Grid>
                 </VerticalStackLayout>
                 <Grid ColumnDefinitions="*,Auto">
                     <Label Text="{Binding SummaryText}" Style="{StaticResource Caption}" VerticalOptions="Center" />

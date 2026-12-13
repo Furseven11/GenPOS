@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.RecordsPage"
+             x:DataType="vm:RecordsViewModel"
+             Title="BIR records">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" MaximumWidthRequest="800">
+            <Label Text="BIR records of this terminal" Style="{StaticResource Title}" />
+            <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8">
+                <Label Text="From" VerticalOptions="Center" />
+                <DatePicker Grid.Column="1" Date="{Binding From, Mode=TwoWay}" />
+                <Label Grid.Column="2" Text="To" VerticalOptions="Center" />
+                <DatePicker Grid.Column="3" Date="{Binding To, Mode=TwoWay}" />
+            </Grid>
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+            <Label Text="{Binding SummaryText}" Style="{StaticResource Caption}" />
+
+            <!-- Totals -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Running totals" FontAttributes="Bold" />
+                    <Button Text="Show totals" Style="{StaticResource SecondaryButton}" Command="{Binding ShowTotalsCommand}" />
+                    <Label Text="{Binding TotalsText}" FontFamily="Courier New" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- E-journal -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="E-journal (every printed document)" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Picker Title="Document type" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType, Mode=TwoWay}" />
+                        <Entry Grid.Column="1" Text="{Binding NumberSearch}" Placeholder="Number (optional)" ReturnCommand="{Binding ShowJournalCommand}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
+                        <Button Text="Show" Command="{Binding ShowJournalCommand}" />
+                        <Button Grid.Column="1" Text="Export TXT" Style="{StaticResource SecondaryButton}" Command="{Binding ExportTextCommand}" />
+                        <Button Grid.Column="2" Text="Export CSV" Style="{StaticResource SecondaryButton}" Command="{Binding ExportCsvCommand}" />
+                        <Button Grid.Column="3" Text="Check chain" Style="{StaticResource SecondaryButton}" Command="{Binding VerifyCommand}" />
+                    </Grid>
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding JournalRows}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:JournalListRow">
+                                <Border Padding="10,6" StrokeShape="RoundRectangle 6">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding OpenDocumentCommand, Source={RelativeSource AncestorType={x:Type vm:RecordsViewModel}}, x:DataType=vm:RecordsViewModel}"
+                                                              CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                        <Label Grid.Column="1" Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Border Padding="12" StrokeShape="RoundRectangle 6" BackgroundColor="#FFFDF5" HorizontalOptions="Start"
+                            IsVisible="{Binding DocumentText, Converter={StaticResource IsNotNullOrEmptyConverter}}">
+                        <Label Text="{Binding DocumentText}" FontFamily="Courier New" FontSize="13" TextColor="Black" />
+                    </Border>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Discount register -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Special-discount register (SC, PWD ...)" FontAttributes="Bold" />
+                    <Picker Title="Type" ItemsSource="{Binding DiscountTypes}" SelectedItem="{Binding SelectedDiscountType, Mode=TwoWay}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Show" Command="{Binding ShowDiscountsCommand}" />
+                        <Button Grid.Column="1" Text="Export CSV" Style="{StaticResource SecondaryButton}" Command="{Binding ExportDiscountsCommand}" />
+                    </Grid>
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding DiscountRows}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DiscountListRow">
+                                <VerticalStackLayout>
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
