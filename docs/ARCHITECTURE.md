@@ -176,7 +176,7 @@ its acceptance criteria. Standing rule: **no paid tools or subscriptions**. Biga
 | 6 | 4a+ | **Customers and credit (utang)**: customers with credit limit, charge to account with downpayment, limit override by manager, partial payments, append-only customer ledger, statement of account, balances/aging, top debtors, balance on receipts | 05b (accepted on PC, Z108 open) |
 | 7 | 4b | **BIR controls**: per-terminal invoice series, void and return series referencing the original, reprints marked `REPRINT`, non-resettable grand total, e-journal, special discounts (SC/PWD/solo parent/NAAC/MOV) rules engine, customers | 06 (accepted on PC, Z108 open) |
 | 8 | 4c | Cash and day close: cash sessions, cash in/out, no-sale opens with approval, X- and Z-readings, Z-counter | 07 (accepted on PC, Z108 open) |
-| 9 | 9a | Suppliers, purchase orders, receiving into stock, expenses; on-device reports (sales, stock, cash; owner dashboard: COGS, gross/net profit, inventory value, receivables, top products, top debtors, by payment method, top expenses, period filter) | 08 (built Dec 13, PC run pending) |
+| 9 | 9a | Suppliers, purchase orders, receiving into stock, expenses; on-device reports (sales, stock, cash; owner dashboard: COGS, gross/net profit, inventory value, receivables, top products, top debtors, by payment method, top expenses, period filter) | 08 (first PC test passed Dec 13); 08b product setup, labels, Bluetooth printers (built Dec 13) |
 | 10 | 5 | Offline hardening: backup/restore to USB stick, integrity checks, crash safety, upgrade tests for the APK and Windows installer | 09 |
 
 **Server track (after the offline app)**

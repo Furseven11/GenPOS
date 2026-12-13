@@ -90,3 +90,10 @@ for an output-mode option, or get the intent action/extra names from the seller.
 | Printer paper width | |
 | Cash drawer on RJ12 | |
 | ZCS SDK received | no (requested from seller) |
+
+## External printers (Sprint 08b)
+
+Until the ZCS SDK arrives, the Z108 (and any Android or Windows device) can print to an external ESC/POS thermal
+printer: **Network** (LAN or Wi-Fi, raw TCP port 9100) or **Bluetooth** (classic SPP, paired in Android settings).
+Barcodes (GS k: EAN-13 / Code 128) and QR codes (GS ( k, model 2) use the printer's own commands. Check on the Z108:
+pairing a Bluetooth printer, the "Nearby devices" permission prompt, and a label print.

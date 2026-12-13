@@ -3,6 +3,21 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.10.0 — Sprint 08b product setup, labels, Bluetooth printers, discount records (unreleased) — minor
+
+- New products get the next 6-digit SKU and an in-store barcode filled in; the receipt name copies the name until
+  edited. All stay editable.
+- Barcode label on the product screen (bars, QR code, name, price, SKU): save as a PNG or print on the receipt
+  printer; print labels for a whole product list.
+- Built-in Philippine brands (291), categories (24 with sub-categories) and 23 extra units, added once; users hide
+  what they don't sell.
+- Bluetooth thermal printers (Android and Windows), alongside network (LAN/Wi-Fi) printers; printers now print
+  barcodes and QR codes with their own commands.
+- Optional customer name and ID number for cashier/manager discounts, kept encrypted for internal records only.
+- Price check by barcode, SKU or name.
+- SQLite migration `S8b_ProductSetup` (additive: three nullable sale columns). New package ZXing.Net (app only).
+  Android permission BLUETOOTH_CONNECT. `com.universalpos.app` 0.10.0 (10).
+
 ## 0.9.0 — Sprint 08 suppliers, purchases, expenses and reports (unreleased) — minor
 
 - Suppliers (code, contact, terms, TIN encrypted) with CSV import/export and a payables ledger: deliveries on terms,

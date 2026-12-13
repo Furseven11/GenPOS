@@ -133,6 +133,11 @@ category, amount, method, from drawer, `cash_movement_id` unique when set, suppl
 `stock_documents.supplier_id`, `purchase_order_id` **S8** · `sales.cost_total` **S8** (sum of line costs, backfilled) ·
 expense categories in `business_settings` (key `expenses`) **S8**.
 
+**Sprint 08b (SQLite)** — `sales.discount_recipient_name`, `discount_recipient_id_encrypted` (AES-256-GCM),
+`discount_recipient_id_last4` **S8b** (optional record of who got a cashier/manager discount; never printed) ·
+built-in brands, categories and units seeded with fixed ids (`SeedIds`) once per `catalog.builtin_lists_version`
+(app setting) **S8b**.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,
