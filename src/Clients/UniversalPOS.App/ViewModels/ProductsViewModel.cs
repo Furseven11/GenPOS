@@ -48,6 +48,7 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
         SelectedProduct = null;
         var text = SearchText.Trim();
         var showInactive = ShowInactive;
+        var showStock = session.Current?.Has(Permissions.InventoryView) == true;
         var result = await RunAsync(async (sp, _) =>
         {
             var lookup = sp.GetRequiredService<ProductLookup>();
@@ -57,7 +58,10 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
                 ? await lookup.FindByBarcodeAsync(text)
                 : null;
             var list = byBarcode is null ? await lookup.SearchAsync(text, null, showInactive, 200) : [];
-            return (byBarcode, list);
+            var stock = showStock && list.Count > 0
+                ? await sp.GetRequiredService<UniversalPOS.Application.Inventory.InventoryQueries>().OnHandAsync(list.Select(p => p.Id).ToList())
+                : new Dictionary<Guid, UniversalPOS.Application.Inventory.OnHandSummary>();
+            return (byBarcode, list, stock);
         });
         if (result.byBarcode is { } hit)
         {
@@ -75,7 +79,13 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
         foreach (var p in result.list)
         {
             var state = p.IsActive ? string.Empty : " · inactive";
-            Products.Add(new ListRow(p.Id, p.Name, $"{p.Sku} · {Numbers.Money(p.Price)} / {p.UnitCode}{state}"));
+            var stock = result.stock.TryGetValue(p.Id, out var s) ? s.Status switch
+            {
+                UniversalPOS.Domain.Inventory.StockStatus.Out => " · OUT OF STOCK",
+                UniversalPOS.Domain.Inventory.StockStatus.Low => $" · {s.OnHandText} left (low)",
+                _ => $" · {s.OnHandText} on hand",
+            } : string.Empty;
+            Products.Add(new ListRow(p.Id, p.Name, $"{p.Sku} · {Numbers.Money(p.Price)} / {p.UnitCode}{stock}{state}"));
         }
 
         ResultInfo = result.list.Count switch
@@ -135,7 +145,7 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
             return;
         }
 
-        var error = await DocumentOutput.PrintAsync(printer, logger, ProductLabels.ToReceipt(labels, settings.PaperWidth), false);
+        var error = await DocumentOutput.PrintAsync(printer, logger, ProductLabels.ToReceipt(labels, settings.PaperWidth, settings.LabelStyle), false);
         ErrorMessage = error;
         ResultInfo = error is null ? $"{labels.Count} label(s) sent to the printer." : ResultInfo;
     }

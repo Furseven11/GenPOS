@@ -40,6 +40,10 @@ ZXing.Net approved. **Built Dec 13** (app 0.10.0 (10), migration `S8b_ProductSet
 - **Discount record.** At payment, a sale with a cashier or manager discount asks "Record the customer's name and
   ID?" (Record / Skip). Both boxes are optional. The ID number is encrypted on the device; sale details show
   "discount for Juan Cruz · ID ••••1234". Not printed and not in the outbox payload (only name and last 4).
+- **Label style** (owner request): the label shows the **barcode** by default; a "Label shows" picker on the label card
+  switches to the QR code or both. The choice is remembered on the device and used for list labels too.
+- **Stock on hand** (owner request): the product screen shows this store's stock on hand ("3 SACK + 12 KG", low/out
+  in red) with a Stock history button, and the product list shows it on each line. Needs inventory.view.
 - **Price check** accepts a barcode, an SKU or part of a name; several matches show as a list to tap.
 - **Package:** ZXing.Net 0.16.11 (Apache-2.0) in the app only. PNG pictures are written by our own small encoder.
 
@@ -64,6 +68,8 @@ dotnet build src/Clients/UniversalPOS.App -f net10.0-windows10.0.19041.0 -t:Run
 7. Till: sell with a 10 % discount; at payment tap **Record**, enter a name and an ID; open the sale in **Sales**:
    "discount for … · ID ••••1234". Sell another with a discount and tap **Skip**: nothing is recorded.
 8. **Price check**: type part of a product name, then an SKU.
+9. Open a stock item: the stock on hand shows at the top; the product list shows it per line. On the label card,
+   switch **Label shows** between Barcode, QR code and both.
 
 ## What the app did before this sprint
 

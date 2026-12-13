@@ -91,7 +91,7 @@ public sealed partial class PrinterSettingsViewModel(CommandRunner runner, IPrin
 
         var kind = IsNetwork ? PrinterKind.Network : IsBluetooth ? PrinterKind.Bluetooth : PrinterKind.PreviewOnly;
         return new PrinterSettings(kind, host, port, SelectedWidth == Widths[1] ? PaperWidth.Mm58 : PaperWidth.Mm80, OpenDrawer,
-            SelectedBluetooth?.Address, SelectedBluetooth?.Name);
+            SelectedBluetooth?.Address, SelectedBluetooth?.Name, store.Get().LabelStyle);
     }
 
     [RelayCommand]

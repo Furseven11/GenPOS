@@ -195,6 +195,34 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
     public bool LabelHasNoCode => !LabelHasCode;
 
+    /// <summary>Label shows: barcode (default), QR code or both. Remembered on this device.</summary>
+    public ObservableCollection<string> LabelStyles { get; } = ["Barcode", "QR code", "Barcode and QR code"];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowLabelBars), nameof(ShowLabelQr))]
+    public partial string? SelectedLabelStyle { get; set; }
+
+    private LabelCodeStyle CurrentLabelStyle => (LabelCodeStyle)Math.Max(0, LabelStyles.IndexOf(SelectedLabelStyle ?? LabelStyles[0]));
+
+    public bool ShowLabelBars => LabelHasCode && CurrentLabelStyle != LabelCodeStyle.QrCode;
+
+    public bool ShowLabelQr => LabelHasCode && CurrentLabelStyle != LabelCodeStyle.Barcode;
+
+    partial void OnSelectedLabelStyleChanged(string? value)
+    {
+        var settings = printerSettings.Get();
+        if (settings.LabelStyle != CurrentLabelStyle)
+        {
+            printerSettings.Save(settings with { LabelStyle = CurrentLabelStyle });
+        }
+    }
+
+    partial void OnLabelHasCodeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowLabelBars));
+        OnPropertyChanged(nameof(ShowLabelQr));
+    }
+
     partial void OnNameChanged(string value)
     {
         if (_receiptNameEdited)
@@ -278,6 +306,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
         Show(d);
         await LoadBreaksAsync();
+        await LoadStockAsync();
     }
 
     private void Show(ProductDetails d)
@@ -342,8 +371,54 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         {
             Show(d);
             await LoadBreaksAsync();
+            await LoadStockAsync();
         }
     }
+
+    /// <summary>"Stock on hand: 3 SACK + 12 KG" at this store, for users who may see inventory and stock items only.</summary>
+    private async Task LoadStockAsync()
+    {
+        if (ProductId is not { } id || session.Current?.Has(Permissions.InventoryView) != true)
+        {
+            HasStock = false;
+            return;
+        }
+
+        var map = await RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Inventory.InventoryQueries>().OnHandAsync([id]));
+        if (map is not null && map.TryGetValue(id, out var onHand))
+        {
+            StockText = onHand.OnHandText;
+            StockStatusText = onHand.Status switch
+            {
+                UniversalPOS.Domain.Inventory.StockStatus.Out => "Out of stock",
+                UniversalPOS.Domain.Inventory.StockStatus.Low => "Low stock",
+                _ => "In stock",
+            };
+            StockIsLow = onHand.Status != UniversalPOS.Domain.Inventory.StockStatus.InStock;
+            HasStock = true;
+        }
+        else
+        {
+            HasStock = false;
+        }
+    }
+
+    [ObservableProperty]
+    public partial bool HasStock { get; set; }
+
+    [ObservableProperty]
+    public partial string StockText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string StockStatusText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool StockIsLow { get; set; }
+
+    [RelayCommand]
+    private Task OpenStockAsync() => ProductId is { } id
+        ? navigator.GoToAsync(Routes.StockItem, new Dictionary<string, object> { [Routes.IdParameter] = id })
+        : Task.CompletedTask;
 
     private async Task LoadBreaksAsync()
     {
@@ -565,6 +640,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
     private void ShowLabel(ProductLabel label)
     {
+        SelectedLabelStyle ??= LabelStyles[(int)printerSettings.Get().LabelStyle is var i and >= 0 and <= 2 ? i : 0];
         Label = label;
         LabelHasCode = label.Code is not null;
         if (label.Code is not { } code)
@@ -604,7 +680,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         }
 
         ErrorMessage = null;
-        var error = await DocumentOutput.PrintAsync(printer, logger, ProductLabels.ToReceipt([label], settings.PaperWidth), false);
+        var error = await DocumentOutput.PrintAsync(printer, logger, ProductLabels.ToReceipt([label], settings.PaperWidth, CurrentLabelStyle), false);
         if (error is null)
         {
             InfoMessage = "Label sent to the printer.";

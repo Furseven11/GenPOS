@@ -16,6 +16,14 @@ public sealed record ProductLabel(Guid ProductId, string Name, string Sku, strin
     public string PriceText => Price is { } p ? "P" + p.ToString("#,##0.00", CultureInfo.InvariantCulture) + " / " + UnitCode : "No price";
 }
 
+/// <summary>What the label shows (owner's choice per device, Sprint 08b): bars by default.</summary>
+public enum LabelCodeStyle
+{
+    Barcode = 0,
+    QrCode = 1,
+    Both = 2,
+}
+
 public static class ProductLabels
 {
     /// <summary>Label from the product's details: the first barcode of the base unit (else any barcode) and the base price.</summary>
@@ -31,10 +39,10 @@ public static class ProductLabels
         code is { Length: 13 } && code.All(char.IsAsciiDigit) && BarcodeRules.HasValidCheckDigit(code) ? "EAN13" : "CODE128";
 
     /// <summary>
-    /// The label as a printer document: name, price, the barcode (printer's own command), the QR code and the SKU. Sized
+    /// The label as a printer document: name, price, the barcode and/or the QR code (printer's own commands, per <paramref name="style"/>) and the SKU. Sized
     /// by the printer's paper width; several labels go one after another with a cut after each.
     /// </summary>
-    public static ReceiptDocument ToReceipt(IReadOnlyList<ProductLabel> labels, PaperWidth width)
+    public static ReceiptDocument ToReceipt(IReadOnlyList<ProductLabel> labels, PaperWidth width, LabelCodeStyle style = LabelCodeStyle.Barcode)
     {
         ArgumentNullException.ThrowIfNull(labels);
         var lines = new List<ReceiptLine>();
@@ -44,8 +52,15 @@ public static class ProductLabels
             lines.Add(new ReceiptTextLine(label.PriceText, ReceiptAlignment.Center, Bold: true, DoubleSize: true));
             if (label.Code is { } code)
             {
-                lines.Add(new ReceiptBarcodeLine(code, label.Symbology));
-                lines.Add(new ReceiptQrLine(code));
+                if (style != LabelCodeStyle.QrCode)
+                {
+                    lines.Add(new ReceiptBarcodeLine(code, label.Symbology));
+                }
+
+                if (style != LabelCodeStyle.Barcode)
+                {
+                    lines.Add(new ReceiptQrLine(code));
+                }
             }
 
             lines.Add(new ReceiptTextLine("SKU " + label.Sku, ReceiptAlignment.Center));

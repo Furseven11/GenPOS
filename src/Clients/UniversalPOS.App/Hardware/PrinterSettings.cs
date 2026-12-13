@@ -17,7 +17,8 @@ public enum PrinterKind
 /// <summary>This device's printer set-up (device setting, not synced).</summary>
 /// <param name="BluetoothAddress">The paired printer's address (Android) or device id (Windows).</param>
 public sealed record PrinterSettings(PrinterKind Kind, string? Host, int Port, PaperWidth PaperWidth, bool OpenDrawerOnCash,
-    string? BluetoothAddress = null, string? BluetoothName = null)
+    string? BluetoothAddress = null, string? BluetoothName = null,
+    UniversalPOS.Application.Catalog.LabelCodeStyle LabelStyle = UniversalPOS.Application.Catalog.LabelCodeStyle.Barcode)
 {
     public const int DefaultPort = 9100;
 
@@ -51,7 +52,8 @@ public sealed class PreferencesPrinterSettingsStore : IPrinterSettingsStore
         Preferences.Default.Get(Prefix + "width", 80) == 58 ? PaperWidth.Mm58 : PaperWidth.Mm80,
         Preferences.Default.Get(Prefix + "drawer", false),
         Preferences.Default.Get<string?>(Prefix + "bt.address", null),
-        Preferences.Default.Get<string?>(Prefix + "bt.name", null));
+        Preferences.Default.Get<string?>(Prefix + "bt.name", null),
+        (UniversalPOS.Application.Catalog.LabelCodeStyle)Preferences.Default.Get(Prefix + "label.style", 0));
 
     public void Save(PrinterSettings settings)
     {
@@ -63,5 +65,6 @@ public sealed class PreferencesPrinterSettingsStore : IPrinterSettingsStore
         Preferences.Default.Set(Prefix + "drawer", settings.OpenDrawerOnCash);
         Preferences.Default.Set(Prefix + "bt.address", settings.BluetoothAddress);
         Preferences.Default.Set(Prefix + "bt.name", settings.BluetoothName);
+        Preferences.Default.Set(Prefix + "label.style", (int)settings.LabelStyle);
     }
 }

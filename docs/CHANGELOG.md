@@ -15,6 +15,7 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
   barcodes and QR codes with their own commands.
 - Optional customer name and ID number for cashier/manager discounts, kept encrypted for internal records only.
 - Price check by barcode, SKU or name.
+- Labels show the barcode by default (QR code or both on request); product screen and list show stock on hand.
 - SQLite migration `S8b_ProductSetup` (additive: three nullable sale columns). New package ZXing.Net (app only).
   Android permission BLUETOOTH_CONNECT. `com.universalpos.app` 0.10.0 (10).
 

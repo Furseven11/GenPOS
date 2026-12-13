@@ -92,7 +92,7 @@ public sealed class ProductLabelTests
     {
         var a = new ProductLabel(Guid.NewGuid(), "Coke 1.5L", "000001", "4800016644306", "EAN13", 112m, "PC");
         var b = new ProductLabel(Guid.NewGuid(), "Loose rice", "000002", null, "CODE128", null, "KG");
-        var doc = ProductLabels.ToReceipt([a, b], Abstractions.Hardware.PaperWidth.Mm58);
+        var doc = ProductLabels.ToReceipt([a, b], Abstractions.Hardware.PaperWidth.Mm58, LabelCodeStyle.Both);
 
         doc.PaperWidth.ShouldBe(Abstractions.Hardware.PaperWidth.Mm58);
         doc.Lines.OfType<Abstractions.Hardware.ReceiptBarcodeLine>().Single().ShouldBe(new Abstractions.Hardware.ReceiptBarcodeLine("4800016644306", "EAN13"));
@@ -101,5 +101,17 @@ public sealed class ProductLabelTests
         text.ShouldContain(t => t.Contains("P112.00 / PC"));
         text.ShouldContain(t => t.Contains("No price"));
         text.ShouldContain(t => t.Contains("SKU 000002"));
+    }
+
+    [Theory]
+    [InlineData(LabelCodeStyle.Barcode, 1, 0)]
+    [InlineData(LabelCodeStyle.QrCode, 0, 1)]
+    [InlineData(LabelCodeStyle.Both, 1, 1)]
+    public void Label_style_chooses_bars_qr_or_both(LabelCodeStyle style, int bars, int qr)
+    {
+        var a = new ProductLabel(Guid.NewGuid(), "Coke 1.5L", "000001", "4800016644306", "EAN13", 112m, "PC");
+        var doc = ProductLabels.ToReceipt([a], Abstractions.Hardware.PaperWidth.Mm80, style);
+        doc.Lines.OfType<Abstractions.Hardware.ReceiptBarcodeLine>().Count().ShouldBe(bars);
+        doc.Lines.OfType<Abstractions.Hardware.ReceiptQrLine>().Count().ShouldBe(qr);
     }
 }

@@ -32,6 +32,9 @@ public sealed record StockRow(
     decimal? AverageCost,
     decimal? Value);
 
+/// <summary>Stock on hand at this store for one product, for the product screens ("12 PC", "Low", "Out").</summary>
+public sealed record OnHandSummary(Guid ProductId, decimal OnHand, string OnHandText, StockStatus Status);
+
 public sealed record StockListResult(IReadOnlyList<StockRow> Rows, int LowCount, int OutCount, decimal? TotalValue, bool Truncated);
 
 public sealed record StockMovementRow(
@@ -137,6 +140,31 @@ public sealed class InventoryQueries(
                 StockBalance.StatusOf(r.OnHand, r.ReorderLevel), r.ReorderLevel, showCost ? r.AverageCost : null, showCost ? r.Value : null))
             .ToList();
         return new StockListResult(rows, result.LowCount, result.OutCount, showCost ? result.TotalValue : null, result.Matching > rows.Count);
+    }
+
+    /// <summary>
+    /// On-hand at this store for the given products (stock items only; non-stock items and services are left out).
+    /// Needs inventory.view; one read for the whole list.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<Guid, OnHandSummary>> OnHandAsync(IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(productIds);
+        var actor = await authorization.EnsureAsync(Permissions.InventoryView, null, cancellationToken);
+        if (productIds.Count == 0)
+        {
+            return new Dictionary<Guid, OnHandSummary>();
+        }
+
+        var items = await stock.ListStockItemsAsync(actor.TenantId, productIds, cancellationToken);
+        var balances = (await stock.ListBalancesAsync(actor.BranchId, productIds, cancellationToken)).ToDictionary(b => b.ProductId);
+        var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
+        return items.ToDictionary(i => i.ProductId, i =>
+        {
+            var b = balances.GetValueOrDefault(i.ProductId);
+            var onHand = b?.OnHand.Value ?? 0m;
+            return new OnHandSummary(i.ProductId, onHand, OnHandText(i, onHand, unitCodes), b?.Status ?? StockStatus.Out);
+        });
     }
 
     public async Task<ProductStockDetails> GetProductStockAsync(Guid productId, int take = 100, CancellationToken cancellationToken = default)
