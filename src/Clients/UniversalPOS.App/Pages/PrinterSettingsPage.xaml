@@ -7,7 +7,7 @@
              x:DataType="vm:PrinterSettingsViewModel"
              Title="Printer">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" MaximumWidthRequest="600">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
             <Label Text="Receipt printer" Style="{StaticResource Title}" />
             <Label Text="Settings for this device only. Network (LAN or Wi-Fi) and Bluetooth ESC/POS thermal printers are supported. The Z108's built-in printer will be added when the ZCS SDK arrives."
                    Style="{StaticResource Caption}" />

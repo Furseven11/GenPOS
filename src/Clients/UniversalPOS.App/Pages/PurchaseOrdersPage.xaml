@@ -6,7 +6,7 @@
              x:DataType="vm:PurchaseOrdersViewModel"
              Title="Purchase orders">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" Padding="24" MaximumWidthRequest="800">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="800">
             <Label Text="Purchase orders" Style="{StaticResource Title}" />
             <Label Text="An order does not change stock. Receive it to make a delivery, which does." Style="{StaticResource Caption}" />
             <Button Text="New purchase order" Command="{Binding NewCommand}" />

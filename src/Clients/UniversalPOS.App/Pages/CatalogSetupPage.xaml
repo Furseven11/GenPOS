@@ -5,7 +5,7 @@
              x:Class="UniversalPOS.App.Pages.CatalogSetupPage"
              x:DataType="vm:CatalogSetupViewModel"
              Title="Categories, brands and units">
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Padding="24" RowSpacing="12" MaximumWidthRequest="700">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="700">
         <Label Text="Categories, brands and units" Style="{StaticResource Title}" />
         <Picker Grid.Row="1" Title="Show" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind, Mode=TwoWay}" />
         <VerticalStackLayout Grid.Row="2">

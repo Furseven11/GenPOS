@@ -58,7 +58,7 @@
 
     <Style x:Key="Title" TargetType="Label" BasedOn="{StaticResource BaseLabel}">
         <Setter Property="FontFamily" Value="InterBold" />
-        <Setter Property="FontSize" Value="26" />
+        <Setter Property="FontSize" Value="{OnIdiom Phone=22, Default=26}" />
         <Setter Property="TextColor" Value="{StaticResource Heading}" />
     </Style>
 
@@ -93,9 +93,15 @@
     <!-- ===== Buttons (touch targets sized for the Z108's 8" screen) ===== -->
     <Style x:Key="BaseButton" TargetType="Button">
         <Setter Property="FontFamily" Value="InterSemiBold" />
-        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontSize" Value="{OnIdiom Phone=16, Default=17}" />
         <Setter Property="MinimumHeightRequest" Value="56" />
-        <Setter Property="Padding" Value="18,8" />
+        <!-- Phones: tighter padding, and long labels wrap onto two lines instead of being cut off. -->
+        <Setter Property="Padding">
+            <Setter.Value>
+                <OnIdiom x:TypeArguments="Thickness" Phone="10,6" Default="18,8" />
+            </Setter.Value>
+        </Setter>
+        <Setter Property="LineBreakMode" Value="WordWrap" />
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="BorderWidth" Value="0" />
         <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />

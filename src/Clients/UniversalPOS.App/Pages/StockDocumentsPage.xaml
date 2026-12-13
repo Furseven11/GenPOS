@@ -5,7 +5,7 @@
              x:Class="UniversalPOS.App.Pages.StockDocumentsPage"
              x:DataType="vm:StockDocumentsViewModel"
              Title="Stock documents">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="24" RowSpacing="12" MaximumWidthRequest="700">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="700">
         <Label Text="Stock documents" Style="{StaticResource Title}" />
         <Border Grid.Row="1" Padding="12" StrokeShape="RoundRectangle 8">
             <VerticalStackLayout Spacing="8">

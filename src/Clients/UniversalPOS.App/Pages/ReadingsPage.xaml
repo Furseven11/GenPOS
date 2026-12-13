@@ -6,7 +6,7 @@
              x:DataType="vm:ReadingsViewModel"
              Title="X- and Z-readings">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" MaximumWidthRequest="760">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="760">
             <Label Text="End of day (Z-reading)" Style="{StaticResource Title}" />
             <Label Text="{Binding ZStatus}" FontAttributes="Bold" />
             <Button Text="Take Z-reading" Command="{Binding TakeZCommand}" IsEnabled="{Binding CanTakeZ}" />

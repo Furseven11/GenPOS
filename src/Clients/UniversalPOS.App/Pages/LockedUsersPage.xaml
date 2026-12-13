@@ -5,7 +5,7 @@
              x:Class="UniversalPOS.App.Pages.LockedUsersPage"
              x:DataType="vm:LockedUsersViewModel"
              Title="Unlock users">
-    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="24" RowSpacing="12" MaximumWidthRequest="600">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="600">
         <Label Text="Unlock users" Style="{StaticResource Title}" />
         <Label Grid.Row="1" Text="Tap a locked user to let them sign in again." Style="{StaticResource Caption}" />
         <VerticalStackLayout Grid.Row="2">

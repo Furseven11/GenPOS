@@ -33,20 +33,23 @@
     </ContentPage.Resources>
 
     <ScrollView>
-        <VerticalStackLayout Spacing="20" Padding="24" MaximumWidthRequest="1280">
+        <VerticalStackLayout Spacing="{OnIdiom Phone=14, Default=20}" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="1280">
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
 
             <!-- Greeting with a blue accent edge and the main action. -->
             <Border Style="{StaticResource Card}" Padding="0">
-                <Grid ColumnDefinitions="4,*,Auto" ColumnSpacing="0">
+                <Grid ColumnDefinitions="4,*" ColumnSpacing="0">
                     <BoxView Color="{StaticResource Primary}" />
-                    <VerticalStackLayout Grid.Column="1" Padding="20,18" Spacing="4">
-                        <Label Text="{Binding Greeting}" Style="{StaticResource Title}" />
-                        <Label Text="{Binding BusinessName}" Style="{StaticResource Caption}" />
-                        <Label Text="{Binding ShiftSummary}" FontFamily="InterMedium" FontSize="15" IsVisible="{Binding CanSell}" />
-                    </VerticalStackLayout>
-                    <Button Grid.Column="2" Text="Start selling" Margin="0,0,20,0" VerticalOptions="Center" FontSize="18"
-                            MinimumWidthRequest="180" Command="{Binding GoCommand}" CommandParameter="till" IsVisible="{Binding CanSell}" />
+                    <!-- Greeting and button side by side when there is room; the button drops below it on phones. -->
+                    <FlexLayout Grid.Column="1" Wrap="Wrap" AlignItems="Center" Padding="{OnIdiom Phone='16,14', Default='20,18'}">
+                        <VerticalStackLayout FlexLayout.Grow="1" FlexLayout.Basis="300" Spacing="4" Margin="0,0,12,0">
+                            <Label Text="{Binding Greeting}" Style="{StaticResource Title}" />
+                            <Label Text="{Binding BusinessName}" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding ShiftSummary}" FontFamily="InterMedium" FontSize="15" IsVisible="{Binding CanSell}" />
+                        </VerticalStackLayout>
+                        <Button FlexLayout.Grow="1" FlexLayout.Basis="180" Text="Start selling" Margin="0,12,0,0" FontSize="18"
+                                MaximumWidthRequest="320" Command="{Binding GoCommand}" CommandParameter="till" IsVisible="{Binding CanSell}" />
+                    </FlexLayout>
                 </Grid>
             </Border>
 

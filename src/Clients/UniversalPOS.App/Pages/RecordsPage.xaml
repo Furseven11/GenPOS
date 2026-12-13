@@ -6,7 +6,7 @@
              x:DataType="vm:RecordsViewModel"
              Title="BIR records">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" MaximumWidthRequest="800">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="800">
             <Label Text="BIR records of this terminal" Style="{StaticResource Title}" />
             <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8">
                 <Label Text="From" VerticalOptions="Center" />

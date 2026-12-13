@@ -6,7 +6,7 @@
              x:DataType="vm:CustomersViewModel"
              Title="Customers">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" MaximumWidthRequest="800">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="800">
             <Label Text="Customers and utang" Style="{StaticResource Title}" />
             <Label Text="{Binding Summary}" FontSize="20" FontAttributes="Bold" />
             <Label Text="{Binding AgingText}" Style="{StaticResource Caption}" />

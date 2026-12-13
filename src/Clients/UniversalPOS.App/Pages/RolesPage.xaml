@@ -5,7 +5,7 @@
              x:Class="UniversalPOS.App.Pages.RolesPage"
              x:DataType="vm:RolesViewModel"
              Title="Roles and permissions">
-    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="24" RowSpacing="12" MaximumWidthRequest="600">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="600">
         <Label Text="Roles and permissions" Style="{StaticResource Title}" />
         <Label Grid.Row="1" Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
         <CollectionView Grid.Row="2" ItemsSource="{Binding Roles}" SelectionMode="Single"

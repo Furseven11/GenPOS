@@ -6,7 +6,7 @@
              x:DataType="vm:OpenSackViewModel"
              Title="Open sack / repack">
     <ScrollView>
-        <VerticalStackLayout Spacing="16" Padding="24" MaximumWidthRequest="700">
+        <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
             <Label Text="Open sack / repack" Style="{StaticResource Title}" />
             <Label Text="Moves stock and its cost from one item to another, e.g. 1 SACK of rice (sack item) to 25 KG of loose rice. Not needed when one item has both KG and SACK units."
                    Style="{StaticResource Caption}" />

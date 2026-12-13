@@ -6,7 +6,7 @@
              x:DataType="vm:CashDrawerViewModel"
              Title="Cash drawer and shift">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" MaximumWidthRequest="760">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="760">
             <Label Text="{Binding ShiftTitle}" Style="{StaticResource Title}" />
             <Label Text="{Binding ShiftDetail}" />
             <Label Text="{Binding MissedZ}" TextColor="{StaticResource Danger}" FontAttributes="Bold" IsVisible="{Binding HasMissedZ}" />

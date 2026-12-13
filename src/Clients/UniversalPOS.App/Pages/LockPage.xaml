@@ -7,7 +7,7 @@
              x:DataType="vm:LockViewModel"
              Title="Locked">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" Padding="24" MaximumWidthRequest="600">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
             <controls:BrandHeader />
             <Label Text="Locked" Style="{StaticResource Title}" />
             <Label Text="{Binding UserName, StringFormat='Signed in as {0}. Enter your PIN to continue.'}" />

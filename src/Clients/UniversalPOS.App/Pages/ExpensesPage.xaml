@@ -6,7 +6,7 @@
              x:DataType="vm:ExpensesViewModel"
              Title="Expenses">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" Padding="24" MaximumWidthRequest="800">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="800">
             <Label Text="Expenses" Style="{StaticResource Title}" />
             <Picker Title="Period" ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod, Mode=TwoWay}" />
             <Label Text="{Binding Summary}" FontSize="20" FontAttributes="Bold" />

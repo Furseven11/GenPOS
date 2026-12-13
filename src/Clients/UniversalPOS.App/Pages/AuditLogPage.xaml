@@ -5,7 +5,7 @@
              x:Class="UniversalPOS.App.Pages.AuditLogPage"
              x:DataType="vm:AuditLogViewModel"
              Title="Audit log">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="24" RowSpacing="10" MaximumWidthRequest="700">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="10" MaximumWidthRequest="700">
         <Label Text="Audit log" Style="{StaticResource Title}" />
         <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="12">
             <VerticalStackLayout>

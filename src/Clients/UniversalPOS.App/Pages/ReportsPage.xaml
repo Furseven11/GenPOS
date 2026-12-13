@@ -6,7 +6,7 @@
              x:DataType="vm:ReportsViewModel"
              Title="Reports">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" Padding="24" MaximumWidthRequest="900">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="900">
             <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
             <Picker Title="Report" ItemsSource="{Binding ReportTitles}" SelectedItem="{Binding SelectedReport, Mode=TwoWay}" />
             <Picker Title="Period" ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod, Mode=TwoWay}" IsVisible="{Binding ShowPeriod}" />

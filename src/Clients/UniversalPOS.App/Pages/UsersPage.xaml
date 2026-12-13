@@ -5,7 +5,7 @@
              x:Class="UniversalPOS.App.Pages.UsersPage"
              x:DataType="vm:UsersViewModel"
              Title="Users">
-    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="24" RowSpacing="12" MaximumWidthRequest="600">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="600">
         <Label Text="Users" Style="{StaticResource Title}" />
         <Label Grid.Row="1" Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
         <CollectionView Grid.Row="2" ItemsSource="{Binding Users}" SelectionMode="Single"

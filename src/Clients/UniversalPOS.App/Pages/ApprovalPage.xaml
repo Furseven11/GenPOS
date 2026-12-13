@@ -7,7 +7,7 @@
              x:DataType="vm:ApprovalViewModel"
              Title="Manager approval">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" Padding="24" MaximumWidthRequest="600">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
             <controls:BrandHeader />
             <Label Text="Manager approval needed" Style="{StaticResource Title}" />
             <Label Text="{Binding ActionDescription}" FontAttributes="Bold" />

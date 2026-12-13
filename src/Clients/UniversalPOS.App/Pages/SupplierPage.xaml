@@ -6,7 +6,7 @@
              x:DataType="vm:SupplierViewModel"
              Title="Supplier">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" Padding="24" MaximumWidthRequest="800">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="800">
             <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
             <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
             <Label Text="{Binding BalanceText}" FontSize="20" FontAttributes="Bold" />

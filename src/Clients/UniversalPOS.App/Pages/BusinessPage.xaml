@@ -6,7 +6,7 @@
              x:DataType="vm:BusinessViewModel"
              Title="Business and stores">
     <ScrollView>
-        <VerticalStackLayout Spacing="10" Padding="24" MaximumWidthRequest="600">
+        <VerticalStackLayout Spacing="10" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
             <Label Text="Business and stores" Style="{StaticResource Title}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />

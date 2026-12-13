@@ -29,18 +29,24 @@
         </Style>
     </ContentPage.Resources>
 
-    <Grid x:Name="Root" ColumnDefinitions="3*,2*" RowDefinitions="*" ColumnSpacing="16" RowSpacing="12" Padding="16">
+    <Grid x:Name="Root" ColumnDefinitions="3*,2*" RowDefinitions="*" ColumnSpacing="16" RowSpacing="12" Padding="{OnIdiom Phone=10, Default=16}">
 
         <!-- ===== Cart (right-hand card on wide screens) ===== -->
-        <Border x:Name="CartPane" Grid.Column="1" Style="{StaticResource Card}" Padding="14">
+        <Border x:Name="CartPane" Grid.Column="1" Style="{StaticResource Card}" Padding="{OnIdiom Phone=10, Default=14}">
         <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="6">
-                <Label Style="{StaticResource Icon}" Text="{x:Static icons:Icons.ShoppingCart}" TextColor="{StaticResource Primary}" Margin="0,0,4,0" />
-                <Label Grid.Column="1" Text="Current sale" FontFamily="InterBold" FontSize="20" TextColor="{StaticResource Heading}" VerticalOptions="Center" />
-                <Label Grid.Column="2" Text="Wholesale all" VerticalOptions="Center" FontSize="14" TextColor="{StaticResource Muted}" />
-                <Switch Grid.Column="3" IsToggled="{Binding WholesaleAll}" IsEnabled="{Binding CanEditCart}" VerticalOptions="Center" />
-                <Button Grid.Column="4" Text="Drawer" Style="{StaticResource Small}" Command="{Binding OpenDrawerScreenCommand}" />
-            </Grid>
+            <!-- Header: title on its own line so it never squeezes; the options wrap below it on phones. -->
+            <FlexLayout Wrap="Wrap" AlignItems="Center" JustifyContent="SpaceBetween">
+                <HorizontalStackLayout Spacing="6" Margin="0,0,8,0">
+                    <Label Style="{StaticResource Icon}" Text="{x:Static icons:Icons.ShoppingCart}" TextColor="{StaticResource Primary}" />
+                    <Label Text="Current sale" FontFamily="InterBold" FontSize="20" TextColor="{StaticResource Heading}" VerticalOptions="Center"
+                           LineBreakMode="NoWrap" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout Spacing="6">
+                    <Label Text="Wholesale all" VerticalOptions="Center" FontSize="14" TextColor="{StaticResource Muted}" LineBreakMode="NoWrap" />
+                    <Switch IsToggled="{Binding WholesaleAll}" IsEnabled="{Binding CanEditCart}" VerticalOptions="Center" />
+                    <Button Text="Drawer" Style="{StaticResource Small}" Command="{Binding OpenDrawerScreenCommand}" LineBreakMode="NoWrap" />
+                </HorizontalStackLayout>
+            </FlexLayout>
 
             <ScrollView Grid.Row="1">
                 <VerticalStackLayout Spacing="4">
@@ -200,11 +206,13 @@
                 </Border>
             </VerticalStackLayout>
 
-            <Grid Grid.Row="3" ColumnDefinitions="2*,*,*" ColumnSpacing="8" IsVisible="{Binding CanEditCart}">
+            <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding CanEditCart}">
                 <Button Text="Pay" FontSize="24" MinimumHeightRequest="64" Style="{StaticResource SuccessButton}" Command="{Binding PayCommand}"
                         IsEnabled="{Binding HasLines}" />
-                <Button Grid.Column="1" Text="Hold" Style="{StaticResource SecondaryButton}" Command="{Binding HoldCommand}" IsEnabled="{Binding HasLines}" />
-                <Button Grid.Column="2" Text="Clear" Style="{StaticResource SecondaryButton}" Command="{Binding ClearCommand}" IsEnabled="{Binding HasLines}" />
+                <Button Grid.Column="1" Text="Hold" Style="{StaticResource SecondaryButton}" Command="{Binding HoldCommand}" IsEnabled="{Binding HasLines}"
+                        LineBreakMode="NoWrap" MinimumWidthRequest="80" />
+                <Button Grid.Column="2" Text="Clear" Style="{StaticResource SecondaryButton}" Command="{Binding ClearCommand}" IsEnabled="{Binding HasLines}"
+                        LineBreakMode="NoWrap" MinimumWidthRequest="80" />
             </Grid>
         </Grid>
         </Border>
@@ -214,17 +222,20 @@
 
             <!-- Tiles -->
             <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8" IsVisible="{Binding ShowTiles}">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                    <Border Stroke="{StaticResource Primary}" StrokeThickness="2" StrokeShape="RoundRectangle 6" Padding="10,0" BackgroundColor="White">
+                <!-- Scan box takes the whole row on phones; the two buttons wrap below it. -->
+                <FlexLayout Wrap="Wrap" AlignItems="Center" Margin="0,0,-8,-8">
+                    <Border FlexLayout.Grow="1" FlexLayout.Basis="300" Margin="0,0,8,8" Stroke="{StaticResource Primary}" StrokeThickness="2" StrokeShape="RoundRectangle 6" Padding="10,0" BackgroundColor="White">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                             <Label Style="{StaticResource Icon}" Text="{x:Static icons:Icons.BarcodeScanner}" TextColor="{StaticResource Primary}" />
                             <Entry Grid.Column="1" x:Name="ScanEntry" Text="{Binding ScanInput}" Placeholder="Scan, or type a name and press Enter"
                                    ReturnCommand="{Binding SubmitCommand}" BackgroundColor="Transparent" />
                         </Grid>
                     </Border>
-                    <Button Grid.Column="1" Text="Held carts" Style="{StaticResource Small}" Command="{Binding ShowHeldCommand}" />
-                    <Button Grid.Column="2" Text="Sales" Style="{StaticResource Small}" Command="{Binding OpenSalesCommand}" />
-                </Grid>
+                    <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Held carts" Style="{StaticResource Small}" LineBreakMode="NoWrap"
+                            Command="{Binding ShowHeldCommand}" />
+                    <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Sales" Style="{StaticResource Small}" LineBreakMode="NoWrap"
+                            Command="{Binding OpenSalesCommand}" />
+                </FlexLayout>
                 <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Categories}" Spacing="6">
                         <BindableLayout.ItemTemplate>

@@ -7,7 +7,7 @@
              x:DataType="vm:SaleReturnViewModel"
              Title="Return items">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" MaximumWidthRequest="700">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
             <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
             <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
             <Label Text="{Binding Blocked}" TextColor="{StaticResource Danger}" FontAttributes="Bold"

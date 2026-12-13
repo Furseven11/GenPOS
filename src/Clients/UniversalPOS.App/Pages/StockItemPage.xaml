@@ -5,7 +5,7 @@
              x:Class="UniversalPOS.App.Pages.StockItemPage"
              x:DataType="vm:StockItemViewModel"
              Title="Stock item">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="24" RowSpacing="12" MaximumWidthRequest="700">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="700">
         <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
         <VerticalStackLayout Grid.Row="1" Spacing="4">
             <Label Text="{Binding OnHandLine}" FontAttributes="Bold" />

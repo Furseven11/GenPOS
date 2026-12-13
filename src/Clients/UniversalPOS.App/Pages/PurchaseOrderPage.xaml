@@ -6,7 +6,7 @@
              x:DataType="vm:PurchaseOrderViewModel"
              Title="Purchase order">
     <ScrollView>
-        <VerticalStackLayout Spacing="16" Padding="24" MaximumWidthRequest="700">
+        <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
             <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
             <Label Text="{Binding SupplierName, StringFormat='Supplier: {0}'}" FontAttributes="Bold" />
             <Label Text="{Binding StatusText}" Style="{StaticResource Caption}" />

@@ -6,7 +6,7 @@
              x:DataType="vm:SupplierEditViewModel"
              Title="Supplier">
     <ScrollView>
-        <VerticalStackLayout Spacing="10" Padding="24" MaximumWidthRequest="600">
+        <VerticalStackLayout Spacing="10" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
             <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
             <Label Text="Code (leave empty for the next number, e.g. S0001)" Style="{StaticResource Caption}" IsVisible="{Binding IsNew}" />
             <Entry Text="{Binding Code}" Placeholder="Code" IsEnabled="{Binding IsNew}" MaxLength="20" />

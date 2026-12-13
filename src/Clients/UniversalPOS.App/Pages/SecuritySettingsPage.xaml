@@ -6,7 +6,7 @@
              x:DataType="vm:SecuritySettingsViewModel"
              Title="Security settings">
     <ScrollView>
-        <VerticalStackLayout Spacing="10" Padding="24" MaximumWidthRequest="600">
+        <VerticalStackLayout Spacing="10" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
             <Label Text="Security settings" Style="{StaticResource Title}" />
             <Label Text="These apply to every store of the business." Style="{StaticResource Caption}" />
             <Label Text="Wrong PINs before a user is locked" />

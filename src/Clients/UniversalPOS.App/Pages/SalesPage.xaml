@@ -6,7 +6,7 @@
              x:DataType="vm:SalesViewModel"
              Title="Sales">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" MaximumWidthRequest="700">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
             <Label Text="Sales" Style="{StaticResource Title}" />
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <Button Text="‹ Day" Style="{StaticResource SecondaryButton}" Command="{Binding PreviousDayCommand}" />

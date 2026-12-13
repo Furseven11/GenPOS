@@ -6,7 +6,7 @@
              x:DataType="vm:BirRegistrationViewModel"
              Title="BIR and discounts">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" MaximumWidthRequest="700">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
             <Label Text="BIR registration of this terminal" Style="{StaticResource Title}" />
             <Label Text="{Binding StatusText}" FontAttributes="Bold" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />

@@ -6,7 +6,7 @@
              x:DataType="vm:UserEditViewModel"
              Title="User">
     <ScrollView>
-        <VerticalStackLayout Spacing="10" Padding="24" MaximumWidthRequest="600">
+        <VerticalStackLayout Spacing="10" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
             <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
             <Label Text="{Binding Status}" Style="{StaticResource Caption}" IsVisible="{Binding IsExisting}" />
 

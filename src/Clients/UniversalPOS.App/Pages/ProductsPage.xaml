@@ -5,7 +5,7 @@
              x:Class="UniversalPOS.App.Pages.ProductsPage"
              x:DataType="vm:ProductsViewModel"
              Title="Products">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Padding="24" RowSpacing="12" MaximumWidthRequest="700">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="700">
         <Label Text="Products and prices" Style="{StaticResource Title}" />
         <SearchBar Grid.Row="1" Text="{Binding SearchText}" Placeholder="Name, SKU or scan a barcode"
                    SearchCommand="{Binding SearchCommand}" />

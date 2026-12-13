@@ -7,7 +7,7 @@
              x:DataType="vm:FirstRunViewModel"
              Title="Welcome">
     <ScrollView>
-        <VerticalStackLayout Spacing="12" Padding="24" MaximumWidthRequest="600">
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
             <controls:BrandHeader />
             <Label Text="Welcome! Let's set up your store." Style="{StaticResource Title}" />
             <Label Text="Set up this device. You can start selling offline right away and link a cloud account later."

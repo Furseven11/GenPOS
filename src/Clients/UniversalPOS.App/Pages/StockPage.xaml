@@ -5,7 +5,7 @@
              x:Class="UniversalPOS.App.Pages.StockPage"
              x:DataType="vm:StockViewModel"
              Title="Stock">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Padding="24" RowSpacing="12" MaximumWidthRequest="700">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="700">
         <Label Text="Stock on hand" Style="{StaticResource Title}" />
         <SearchBar Grid.Row="1" Text="{Binding SearchText}" Placeholder="Name or SKU" SearchCommand="{Binding SearchCommand}" />
         <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">

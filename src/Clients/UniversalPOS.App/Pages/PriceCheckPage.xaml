@@ -7,7 +7,7 @@
              x:DataType="vm:PriceCheckViewModel"
              Title="Price check">
     <ScrollView>
-        <VerticalStackLayout Spacing="16" Padding="24" MaximumWidthRequest="600">
+        <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
             <Label Text="Price check" Style="{StaticResource Title}" />
             <Label Text="Tap the box, then press the scan button and scan a barcode. You can also type a barcode, SKU or product name and press Enter."
                    Style="{StaticResource Caption}" />
