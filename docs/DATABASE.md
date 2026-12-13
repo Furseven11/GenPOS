@@ -123,6 +123,16 @@ device, session, business date, period, from/to totals sequence, previous and pr
 totals JSON, exact text) · `terminal_totals.sequence` **S7** (per device, backfilled in order) · cash settings in
 `business_settings` (key `cash`) **S7**.
 
+**Suppliers, purchases and expenses as built in Sprint 08 (SQLite)** — `suppliers` **S8** (code unique, name, contact,
+phone, address, `tin_protected` (AES-256-GCM), terms days, notes, status) · `supplier_accounts` **S8** (balance, last
+activity) + `supplier_transactions` **S8** (append-only; kind delivery/payment/adjustment/reversal, number, signed
+amount, balance after, method, from drawer, cash movement id, stock document id, reverses id, user, approved by) ·
+`purchase_orders` **S8** (number, supplier, status, expected date, note, ordered/received/cancelled at) +
+`purchase_order_lines` **S8** (product, unit, quantity, expected cost, received quantity) · `expenses` **S8** (number,
+category, amount, method, from drawer, `cash_movement_id` unique when set, supplier, note, voided at/by/reason) ·
+`stock_documents.supplier_id`, `purchase_order_id` **S8** · `sales.cost_total` **S8** (sum of line costs, backfilled) ·
+expense categories in `business_settings` (key `expenses`) **S8**.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

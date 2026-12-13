@@ -144,6 +144,19 @@ in the e-journal. No Z is taken on a day with no sales (the next Z covers everyt
    or the date it was printed?
 3. Must the X-reading list cash in/out and no-sale opens, or only the sales totals?
 
+### Status in the app (Sprint 08, app 0.9.0)
+
+Built: backend reports on the device (sales summary by tax per day with voids and returns, special discounts by
+type, voids, returns, reprints), exportable to CSV and audited; monthly sales export per terminal with one row per
+day from the Z-readings (zero days included, MIN shown as `NOT REGISTERED` until registration).
+
+### Questions for the tax practitioner (added in Sprint 08)
+
+1. The exact column layout, file format and submission channel for the monthly sales report per machine (is our CSV
+   with daily Z rows acceptable, or is a BIR template required?).
+2. Must supplier purchases and expenses be kept in a BIR-format purchase book on the device, or is that part of the
+   later accounting phase (books of accounts)?
+
 ## 4. Electronic invoicing (EIS) — design-ready, not yet built
 
 - RR 11-2025 as amended by RR 26-2025 and RMC 98-2026: covered taxpayers must issue e-invoices by

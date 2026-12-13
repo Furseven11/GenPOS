@@ -3,6 +3,25 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.9.0 — Sprint 08 suppliers, purchases, expenses and reports (unreleased) — minor
+
+- Suppliers (code, contact, terms, TIN encrypted) with CSV import/export and a payables ledger: deliveries on terms,
+  payments (from the drawer or by other methods, with a slip), adjustments and reversals; balance always equals the
+  ledger. Overpayment shows as a credit.
+- Purchase orders: draft, ordered, partly received, received, cancelled; receiving opens a pre-filled delivery; share
+  as text. Deliveries pick a supplier and can be paid now or on terms.
+- Expenses by category (managers), from the drawer (cash out in the same transaction) or other methods; void within
+  the shift; old Sprint 07 expense cash outs can be categorised.
+- Owner dashboard (Today, Yesterday, 7 days, 30 days, custom): sales, VAT, discounts, cost of goods, gross and net
+  profit, expenses, inventory value, receivables, payables, top products, debtors, payment methods and expenses.
+  Reports with CSV export and print. Profit and cost for `reports.profit` only.
+- BIR backend reports (sales summary by tax, special discounts, voids, returns, reprints) and the monthly sales
+  export per terminal from the Z-readings, zero days included; exports audited.
+- Permissions catalogue 8: `suppliers.view`, `suppliers.manage`, `purchases.manage`, `suppliers.pay`,
+  `expenses.record`, `expenses.void`, `reports.view`, `reports.profit`, `reports.export`, `bir.reports`.
+- SQLite migration `S8_SuppliersExpenses` (additive; backfills `sales.cost_total`). SQLite cache 16 MB.
+  `com.universalpos.app` 0.9.0 (9).
+
 ## 0.8.0 — Sprint 07 shifts, cash and X/Z readings (unreleased) — minor
 
 - Shifts per terminal: open with the starting cash; selling, voids, returns and utang payments need an open shift

@@ -20,7 +20,9 @@ MAUI shapes and tables; no new package).
 ## Status
 
 **Approved Dec 13, 2026 with all defaults** (POs, supplier payables, managers record expenses, weighted-average cost
-for profit, profit for the Owner and Admin roles only, monthly CSV export including zero-sales months). Building. Standing rule: no paid tools or subscriptions.
+for profit, profit for the Owner and Admin roles only, monthly CSV export including zero-sales months). **Built Dec 13**
+(app 0.9.0 (9), migration `S8_SuppliersExpenses`, permissions catalogue 8); waiting for the owner's PC run (task 6)
+and the Z108 (task 7). Standing rule: no paid tools or subscriptions.
 
 ## Design summary
 
@@ -73,26 +75,77 @@ BIR reports screens; supplier picker on deliveries; Home buttons and an owner ti
   ₱2,950, inventory value at cost, utang total, owed to suppliers, top 10 products.
 - The monthly export for a month with no sales still produces a file with zero totals.
 
+## As built
+
+- **Numbers.** Suppliers `S0001` …; purchase orders, supplier payments and expenses use the device numberer like
+  the other documents: `PO-<device>-000012`, `SPY-<device>-…`, `EXP-<device>-…`.
+- **Supplier ledger.** `SupplierAccount.Post` writes each line with its balance after, so the balance never drifts.
+  Deliveries on terms add to the balance; payments and adjustments lower or raise it; a payment is cancelled by a
+  reversal line (manager), never edited. Paying more than the balance is allowed and shows as a credit with the supplier.
+- **Paid from the drawer.** A supplier payment or an expense marked "from drawer" writes a cash out in the same
+  transaction (needs an open shift and enough expected cash); if anything fails, nothing is saved. Payments by
+  GCash, bank and so on write no cash out. Only drawer payments and drawer expenses of the current shift can be voided
+  (the reversal is a cash in on the same shift); others are corrected with an adjustment.
+- **Deliveries.** The delivery screen picks a supplier from the list (or "Not listed", which keeps the free text)
+  and asks "Paid now" (method, from drawer, reference) or on terms. Receiving a PO opens a delivery pre-filled with
+  the open quantities; posting it updates what the PO has received.
+- **Expenses.** Categories live in `business_settings` (key `expenses`) and can be added or hidden. The Sprint 07
+  "expense" cash outs show as uncategorised until a manager assigns a category.
+- **Profit.** Cost of goods sold = the weighted-average cost recorded on each sale line, less returned cost. Each
+  sale stores its `cost_total`, so the dashboard does not add up lines (backfilled for old sales by the migration).
+  Profit and cost show only with `reports.profit` (Owner and Admin).
+- **Speed.** SQLite cache raised to 16 MB. With 30,000 sales the 30-day dashboard runs in about 0.6 s on the CI
+  machine (limit 2 s) and every report under 3 s.
+- **BIR reports.** Sales summary by tax per day (with voids and returns), special discounts by type, voids, returns
+  and reprints, each exportable to CSV. The monthly export has one row per day of the month from the Z-readings
+  (MIN, Z-counter, beginning and ending numbers and grand totals, sales, discounts, VAT breakdown, voids, returns,
+  net); days without a Z show zeros; MIN shows `NOT REGISTERED` until the terminal is registered. Exports are audited.
+
+## How to test on the PC (task 6)
+
+```powershell
+cd C:\dev\GenPOS; git checkout claude/project-thread-tv2ygc; git pull
+dotnet build src/Clients/UniversalPOS.App -f net10.0-windows10.0.19041.0
+dotnet build src/Clients/UniversalPOS.App -f net10.0-windows10.0.19041.0 -t:Run
+```
+
+1. The header shows 0.9.0. Sign in as the owner; Home has a **Today** tile and a **Business** card.
+2. **Suppliers** → add two suppliers (one with 30 days terms). Export the list to CSV and import it back.
+3. Open a supplier → **New purchase order**: rice 10 sacks at the expected cost → **Mark ordered**.
+4. **Receive** → the delivery opens with 10 sacks; change it to 6, leave it **on terms**, post. The PO shows
+   "Partly received"; the supplier balance is 6 × cost; stock went up by 6 sacks.
+5. Open a shift. On the supplier, **Pay** part of the balance **from drawer**: a slip prints (preview) and the
+   cash drawer screen shows the cash out. Try paying more than the drawer holds: it is refused and nothing is saved.
+6. Make a second delivery from the other supplier marked **Paid now** with GCash and a reference.
+7. **Expenses** → record one from the drawer (e.g. Electricity) and one paid by bank. Void the drawer one (manager).
+   Categorise any old "expense" cash outs from Sprint 07.
+8. Sell for a while (include a discount, a utang sale and a return). **Dashboard** → Today: check sales, cost,
+   gross profit, expenses and net profit against a hand calculation. Sign in as a cashier or manager: no profit or cost
+   is shown.
+9. **Reports** → try each report, a custom period, **Export CSV** and **Print summary**.
+10. Take the Z-reading, then **BIR reports**: sales summary by tax, special discounts, voids, returns, reprints;
+    **Monthly export** for this month (one row per day). Check the CSV opens in Excel.
+
 ## Tasks
 
-- [ ] 1. **Domain.** Supplier, purchase order (status rules, receive quantities), supplier account ledger (balance
+- [x] 1. **Domain.** Supplier, purchase order (status rules, receive quantities), supplier account ledger (balance
         after, no drift, reversals), expense (void only). Unit tests.
-- [ ] 2. **Application.** Supplier CRUD and CSV; PO create/send/receive into a Delivery; supplier payments (drawer
+- [x] 2. **Application.** Supplier CRUD and CSV; PO create/send/receive into a Delivery; supplier payments (drawer
         cash out in the same unit of work); expenses (drawer cash out; categorise the Sprint 07 expense cash outs);
         report queries, dashboard, BIR backend reports, monthly export; permissions v8 and upgrade. Unit tests.
-- [ ] 3. **Infrastructure.Sqlite.** Configurations, migration `S8_SuppliersExpenses`; upgrade test from S7 (old
+- [x] 3. **Infrastructure.Sqlite.** Configurations, migration `S8_SuppliersExpenses`; upgrade test from S7 (old
         deliveries keep their supplier text, old expense cash outs listed); report totals equal the terminal totals
         and the ledgers; rollback test (a failed supplier payment writes no cash out); speed tests.
-- [ ] 4. **App screens (0.9.0).** Suppliers list/edit with balances; supplier picker and "paid now / on terms" on
+- [x] 4. **App screens (0.9.0).** Suppliers list/edit with balances; supplier picker and "paid now / on terms" on
         deliveries; Purchase orders; Expenses (record, photo, void); Dashboard with period filter; Reports with CSV
         export and print; BIR reports and monthly export; Home buttons.
-- [ ] 5. **Tests and build.** Unit and integration tests; view models compile-checked; CI green.
+- [x] 5. **Tests and build.** Unit and integration tests; view models compile-checked; CI green.
 - [ ] 6. **Run on the owner's PC.** Add two suppliers; PO for rice, receive part of it on terms; pay part from the
         drawer; record two expenses (one from the drawer); sell for a day; check the dashboard and the profit report
         against a hand calculation; export a report CSV; BIR reports; monthly export.
 - [ ] 7. **Z108 (next branch visit).** Dashboard and reports on the portrait screen; report print on the built-in
         printer.
-- [ ] 8. Docs: `DATABASE.md` S8 marks, `CHANGELOG.md` 0.9.0 (minor), `COMPLIANCE-PH.md` status, files changed.
+- [x] 8. Docs: `DATABASE.md` S8 marks, `CHANGELOG.md` 0.9.0 (minor), `COMPLIANCE-PH.md` status, files changed.
 
 ## Acceptance criteria (all must pass before Sprint 09)
 
