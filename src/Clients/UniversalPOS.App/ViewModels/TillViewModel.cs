@@ -217,6 +217,9 @@ public sealed partial class TillViewModel : PageViewModel
     /// <summary>Buyer details for the document (asked at or above the configured amount).</summary>
     private BuyerInput? _buyer;
 
+    /// <summary>Who got the cashier/manager discount (optional, internal record; asked once per sale).</summary>
+    private DiscountRecipientInput? _discountRecipient;
+
     /// <summary>What the special discount does on this cart (type, name, amounts, BNPC weekly cap left).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSpecial), nameof(NoSpecial))]
@@ -615,6 +618,7 @@ public sealed partial class TillViewModel : PageViewModel
         ClearCustomer();
         _special = null;
         _buyer = null;
+        _discountRecipient = null;
         SpecialText = null;
         SaleDiscountText = string.Empty;
         SaleDiscountPercent = false;
@@ -971,13 +975,19 @@ public sealed partial class TillViewModel : PageViewModel
             _buyer = await AskBuyerAsync();
         }
 
+        if (Priced is { } p && p.LineDiscounts + p.SaleDiscount > 0 && _discountRecipient is null)
+        {
+            _discountRecipient = await AskDiscountRecipientAsync();
+        }
+
         var buyer = _buyer is { } b && (b.Name ?? b.Address ?? b.Tin) is not null ? b : null;
+        var recipient = _discountRecipient is { } r && (r.Name ?? r.IdNumber) is not null ? r : null;
         var width = _printerSettings.Get().PaperWidth;
         var outcome = await RunAsync(async (sp, approvalId) =>
         {
             var checkout = sp.GetRequiredService<CheckoutHandler>();
             var result = await checkout.CompleteAsync(new CompleteSaleCommand(cart,
-                tenders.Select(t => new TenderInput(t.Method.Code, t.Amount, t.Reference)).ToList(), approvalId, buyer));
+                tenders.Select(t => new TenderInput(t.Method.Code, t.Amount, t.Reference)).ToList(), approvalId, buyer, recipient));
             var receipt = await checkout.GetReceiptAsync(result.SaleId, width);
             return (result, receipt);
         });
@@ -1132,6 +1142,26 @@ public sealed partial class TillViewModel : PageViewModel
         var tin = await _navigator.PromptAsync("Buyer details", "TIN (optional)", "OK", 20);
         static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
         return new BuyerInput(Clean(name), Clean(address), Clean(tin));
+    }
+
+    /// <summary>
+    /// Optional record of who got a cashier or manager discount: name and ID number, kept for the store's own records and
+    /// never printed. Returns an empty record when skipped, so the question is asked once per sale.
+    /// </summary>
+    private async Task<DiscountRecipientInput> AskDiscountRecipientAsync()
+    {
+        var empty = new DiscountRecipientInput(null, null);
+        if (!await _navigator.ConfirmAsync("Discount record",
+                $"This sale has {Numbers.Money((Priced?.LineDiscounts ?? 0) + (Priced?.SaleDiscount ?? 0))} in discounts. Record the customer's name and ID? (Optional, for the store's records only; not printed.)",
+                "Record", "Skip"))
+        {
+            return empty;
+        }
+
+        var name = await _navigator.PromptAsync("Discount record", "Customer's name (optional)", "Next", 100);
+        var id = await _navigator.PromptAsync("Discount record", "ID number (optional, e.g. company or school ID)", "OK", 30);
+        static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+        return new DiscountRecipientInput(Clean(name), Clean(id));
     }
 
     // ---- Customer (utang) ----

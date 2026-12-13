@@ -28,6 +28,9 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
-        <Button Grid.Row="5" Text="Add product" Command="{Binding AddCommand}" IsVisible="{Binding CanManage}" />
+        <Grid Grid.Row="5" ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Text="Add product" Command="{Binding AddCommand}" IsVisible="{Binding CanManage}" />
+            <Button Grid.Column="1" Text="Print labels for this list" Style="{StaticResource SecondaryButton}" Command="{Binding PrintLabelsCommand}" />
+        </Grid>
     </Grid>
 </ContentPage>

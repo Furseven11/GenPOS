@@ -9,14 +9,27 @@ public enum PrinterKind
 
     /// <summary>A thermal printer on the store network (ESC/POS over TCP, usually port 9100).</summary>
     Network = 1,
+
+    /// <summary>A paired Bluetooth thermal printer (ESC/POS over the Bluetooth serial profile).</summary>
+    Bluetooth = 2,
 }
 
 /// <summary>This device's printer set-up (device setting, not synced).</summary>
-public sealed record PrinterSettings(PrinterKind Kind, string? Host, int Port, PaperWidth PaperWidth, bool OpenDrawerOnCash)
+/// <param name="BluetoothAddress">The paired printer's address (Android) or device id (Windows).</param>
+public sealed record PrinterSettings(PrinterKind Kind, string? Host, int Port, PaperWidth PaperWidth, bool OpenDrawerOnCash,
+    string? BluetoothAddress = null, string? BluetoothName = null)
 {
     public const int DefaultPort = 9100;
 
     public static PrinterSettings Default { get; } = new(PrinterKind.PreviewOnly, null, DefaultPort, PaperWidth.Mm80, false);
+
+    /// <summary>True when receipts actually go to a printer.</summary>
+    public bool CanPrint => Kind switch
+    {
+        PrinterKind.Network => !string.IsNullOrWhiteSpace(Host),
+        PrinterKind.Bluetooth => !string.IsNullOrWhiteSpace(BluetoothAddress),
+        _ => false,
+    };
 }
 
 public interface IPrinterSettingsStore
@@ -36,7 +49,9 @@ public sealed class PreferencesPrinterSettingsStore : IPrinterSettingsStore
         Preferences.Default.Get<string?>(Prefix + "host", null),
         Preferences.Default.Get(Prefix + "port", PrinterSettings.DefaultPort),
         Preferences.Default.Get(Prefix + "width", 80) == 58 ? PaperWidth.Mm58 : PaperWidth.Mm80,
-        Preferences.Default.Get(Prefix + "drawer", false));
+        Preferences.Default.Get(Prefix + "drawer", false),
+        Preferences.Default.Get<string?>(Prefix + "bt.address", null),
+        Preferences.Default.Get<string?>(Prefix + "bt.name", null));
 
     public void Save(PrinterSettings settings)
     {
@@ -46,5 +61,7 @@ public sealed class PreferencesPrinterSettingsStore : IPrinterSettingsStore
         Preferences.Default.Set(Prefix + "port", settings.Port);
         Preferences.Default.Set(Prefix + "width", (int)settings.PaperWidth);
         Preferences.Default.Set(Prefix + "drawer", settings.OpenDrawerOnCash);
+        Preferences.Default.Set(Prefix + "bt.address", settings.BluetoothAddress);
+        Preferences.Default.Set(Prefix + "bt.name", settings.BluetoothName);
     }
 }

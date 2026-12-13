@@ -70,6 +70,13 @@ public static class MauiProgram
         services.AddSingleton<IBarcodeScannerService>(sp => sp.GetRequiredService<KeyboardWedgeScanner>());
         services.AddSingleton<IPrinterSettingsStore, PreferencesPrinterSettingsStore>();
         services.AddSingleton<IReceiptPrinterService, ConfigurablePrinter>();
+#if ANDROID
+        services.AddSingleton<IBluetoothPrinterLink, UniversalPOS.App.Platforms.AndroidBluetoothPrinterLink>();
+#elif WINDOWS
+        services.AddSingleton<IBluetoothPrinterLink, UniversalPOS.App.Platforms.WindowsBluetoothPrinterLink>();
+#else
+        services.AddSingleton<IBluetoothPrinterLink, UnsupportedBluetoothPrinterLink>();
+#endif
         services.AddSingleton<IProductPhotoStore, ProductPhotoStore>();
 
         // UI services

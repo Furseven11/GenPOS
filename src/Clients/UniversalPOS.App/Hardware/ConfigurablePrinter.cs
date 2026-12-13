@@ -5,14 +5,16 @@ namespace UniversalPOS.App.Hardware;
 
 /// <summary>
 /// The receipt printer chosen in Printer settings. "Preview only" prints nothing (the till shows the receipt on screen);
-/// "Network" sends ESC/POS over TCP. The ZCS built-in printer joins here when its SDK arrives.
+/// "Network" sends ESC/POS over TCP (LAN or Wi-Fi printers); "Bluetooth" sends it to a paired Bluetooth printer. The ZCS
+/// built-in printer joins here when its SDK arrives.
 /// </summary>
-public sealed partial class ConfigurablePrinter(IPrinterSettingsStore settings, ILogger<ConfigurablePrinter> logger) : IReceiptPrinterService
+public sealed partial class ConfigurablePrinter(IPrinterSettingsStore settings, IBluetoothPrinterLink bluetooth, ILogger<ConfigurablePrinter> logger)
+    : IReceiptPrinterService
 {
     public Task<PrinterStatus> GetStatusAsync(CancellationToken cancellationToken = default)
     {
         var s = settings.Get();
-        return Task.FromResult(s.Kind == PrinterKind.Network && !string.IsNullOrWhiteSpace(s.Host)
+        return Task.FromResult(s.CanPrint
             ? new PrinterStatus(PrinterState.Ready)
             : new PrinterStatus(PrinterState.NotConfigured, "Receipts show on screen only."));
     }
@@ -21,14 +23,18 @@ public sealed partial class ConfigurablePrinter(IPrinterSettingsStore settings, 
     {
         ArgumentNullException.ThrowIfNull(receipt);
         var s = settings.Get();
-        if (!IsNetwork(s))
+        if (!s.CanPrint)
         {
             return;
         }
 
-        await EscPos.SendAsync(s.Host!, s.Port, EscPos.Receipt(receipt), cancellationToken);
-        LogPrinted(logger, receipt.Lines.Count);
+        await SendAsync(s, EscPos.Receipt(receipt), cancellationToken);
+        LogPrinted(logger, s.Kind, receipt.Lines.Count);
     }
+
+    private Task SendAsync(PrinterSettings s, byte[] data, CancellationToken cancellationToken) => s.Kind == PrinterKind.Bluetooth
+        ? bluetooth.SendAsync(s.BluetoothAddress!, data, cancellationToken)
+        : EscPos.SendAsync(s.Host!, s.Port, data, cancellationToken);
 
     public Task PrintTestPageAsync(CancellationToken cancellationToken = default)
     {
@@ -41,6 +47,8 @@ public sealed partial class ConfigurablePrinter(IPrinterSettingsStore settings, 
             new ReceiptColumnsLine("Paper", $"{(int)s.PaperWidth} mm"),
             new ReceiptColumnsLine("Columns", UniversalPOS.Application.Sales.ReceiptBuilder.Columns(s.PaperWidth).ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new ReceiptTextLine("0123456789012345678901234567890123456789012345678"),
+            new ReceiptBarcodeLine("4800000000019", "EAN13"),
+            new ReceiptQrLine("UniversalPOS"),
             new ReceiptFeedLine(3),
         };
         return PrintReceiptAsync(new ReceiptDocument(s.PaperWidth, lines), cancellationToken);
@@ -49,14 +57,12 @@ public sealed partial class ConfigurablePrinter(IPrinterSettingsStore settings, 
     public async Task OpenCashDrawerAsync(CancellationToken cancellationToken = default)
     {
         var s = settings.Get();
-        if (IsNetwork(s) && s.OpenDrawerOnCash)
+        if (s.CanPrint && s.OpenDrawerOnCash)
         {
-            await EscPos.SendAsync(s.Host!, s.Port, EscPos.OpenDrawer(), cancellationToken);
+            await SendAsync(s, EscPos.OpenDrawer(), cancellationToken);
         }
     }
 
-    private static bool IsNetwork(PrinterSettings s) => s.Kind == PrinterKind.Network && !string.IsNullOrWhiteSpace(s.Host);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Receipt sent to the network printer ({LineCount} lines)")]
-    private static partial void LogPrinted(ILogger logger, int lineCount);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Receipt sent to the {Kind} printer ({LineCount} lines)")]
+    private static partial void LogPrinted(ILogger logger, PrinterKind kind, int lineCount);
 }

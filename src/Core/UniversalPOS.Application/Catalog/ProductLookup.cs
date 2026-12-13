@@ -123,6 +123,26 @@ public sealed class ProductLookup(
             .ToList();
     }
 
+    /// <summary>Labels for several products (product list "Print labels"); unknown ids are skipped.</summary>
+    public async Task<IReadOnlyList<ProductLabel>> LabelsAsync(IReadOnlyList<Guid> productIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(productIds);
+        var result = new List<ProductLabel>();
+        foreach (var id in productIds.Distinct())
+        {
+            try
+            {
+                result.Add(ProductLabels.From(await GetDetailsAsync(id, cancellationToken)));
+            }
+            catch (ValidationException)
+            {
+                // Removed or from another business: nothing to print.
+            }
+        }
+
+        return result;
+    }
+
     public async Task<ProductDetails> GetDetailsAsync(Guid productId, CancellationToken cancellationToken = default)
     {
         var actor = authorization.RequireSignedIn();

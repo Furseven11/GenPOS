@@ -70,7 +70,8 @@ public sealed partial class SaleDetailsViewModel(
         Detail = $"{d.OccurredAt:MMM d, yyyy h:mm tt} · {d.CashierName}"
                  + (d.CustomerName is null ? string.Empty : $" · {d.CustomerName}")
                  + (d.PriceMode == PriceMode.WholesaleAll ? " · wholesale prices" : string.Empty)
-                 + (d.BuyerName is null ? string.Empty : $" · buyer {d.BuyerName}");
+                 + (d.BuyerName is null ? string.Empty : $" · buyer {d.BuyerName}")
+                 + (d.DiscountRecipient is null ? string.Empty : $" · discount for {d.DiscountRecipient}");
         SpecialText = d.SpecialType is null
             ? null
             : $"{d.SpecialType} discount {Numbers.Money(d.SpecialDiscounts)}"

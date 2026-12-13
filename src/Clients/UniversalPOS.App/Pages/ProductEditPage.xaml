@@ -15,11 +15,11 @@
             <Border Padding="16" StrokeShape="RoundRectangle 8">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Details" FontAttributes="Bold" />
-                    <Label Text="SKU (your item code)" Style="{StaticResource Caption}" />
-                    <Entry Text="{Binding Sku}" Placeholder="e.g. COLA-330" IsEnabled="{Binding IsNew}" />
+                    <Label Text="SKU (your item code; the next number is filled in, you can change it)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding Sku}" Placeholder="e.g. 000124" IsEnabled="{Binding IsNew}" />
                     <Label Text="Name" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding Name}" Placeholder="e.g. Cola 330ml can" />
-                    <Label Text="Name on receipt (max 32 letters; blank = start of the name)" Style="{StaticResource Caption}" />
+                    <Label Text="Name on receipt (copied from the name; max 32 letters, you can change it)" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding ReceiptName}" MaxLength="32" />
                     <Picker Title="Type" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType, Mode=TwoWay}" />
                     <Picker Title="Base unit (how it is counted)" ItemsSource="{Binding AllUnits}" SelectedItem="{Binding SelectedBaseUnit, Mode=TwoWay}"
@@ -33,7 +33,7 @@
                     </HorizontalStackLayout>
 
                     <VerticalStackLayout Spacing="8" IsVisible="{Binding IsNew}">
-                        <Label Text="Barcode (optional)" Style="{StaticResource Caption}" />
+                        <Label Text="Barcode (a store barcode is filled in; scan the maker's barcode to replace it, or clear it for none)" Style="{StaticResource Caption}" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <Entry Text="{Binding FirstBarcode}" Placeholder="Scan or type" />
                             <Button Grid.Column="1" Text="Make one" Style="{StaticResource SecondaryButton}" Command="{Binding GenerateBarcodeCommand}" />
@@ -45,6 +45,35 @@
                     <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
                     <Button Text="Deactivate / reactivate" Style="{StaticResource SecondaryButton}" Command="{Binding ToggleActiveCommand}"
                             IsVisible="{Binding IsExisting}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Label: barcode, QR code and details, to print or save as a picture -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasLabel}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Barcode label" FontAttributes="Bold" />
+                    <Border x:Name="LabelCard" Padding="16" BackgroundColor="White" Stroke="#DDDDDD" StrokeShape="RoundRectangle 4"
+                            HorizontalOptions="Center" WidthRequest="320">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{Binding Label.Name, x:DataType=vm:ProductEditViewModel}" TextColor="Black" FontAttributes="Bold"
+                                   HorizontalTextAlignment="Center" LineBreakMode="WordWrap" />
+                            <Label Text="{Binding Label.PriceText, x:DataType=vm:ProductEditViewModel}" TextColor="Black" FontSize="22"
+                                   FontAttributes="Bold" HorizontalTextAlignment="Center" />
+                            <Image Source="{Binding LabelBarcodeImage}" HeightRequest="80" Aspect="Fill" IsVisible="{Binding LabelHasCode}" />
+                            <Label Text="{Binding Label.Code, x:DataType=vm:ProductEditViewModel}" TextColor="Black" HorizontalTextAlignment="Center"
+                                   IsVisible="{Binding LabelHasCode}" />
+                            <Image Source="{Binding LabelQrImage}" HeightRequest="120" WidthRequest="120" HorizontalOptions="Center"
+                                   IsVisible="{Binding LabelHasCode}" />
+                            <Label Text="{Binding Label.Sku, StringFormat='SKU {0}', x:DataType=vm:ProductEditViewModel}" TextColor="Black"
+                                   HorizontalTextAlignment="Center" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label Text="This product has no barcode yet. Add one below (or tap Make one) to get bars and a QR code."
+                           Style="{StaticResource Caption}" IsVisible="{Binding LabelHasNoCode}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Print label" Command="{Binding PrintLabelCommand}" />
+                        <Button Grid.Column="1" Text="Save as image" Style="{StaticResource SecondaryButton}" Clicked="OnSaveLabelClicked" />
+                    </Grid>
                 </VerticalStackLayout>
             </Border>
 

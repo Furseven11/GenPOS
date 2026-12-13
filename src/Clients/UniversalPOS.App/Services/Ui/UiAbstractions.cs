@@ -55,6 +55,9 @@ public interface IFileExchange
 
     /// <summary>Returns where the file was saved, or null when cancelled.</summary>
     Task<string?> SaveTextFileAsync(string suggestedName, string text, CancellationToken cancellationToken = default);
+
+    /// <summary>Saves bytes (e.g. a label picture); returns where, or null when cancelled.</summary>
+    Task<string?> SaveFileAsync(string suggestedName, Stream content, CancellationToken cancellationToken = default);
 }
 
 public static class Routes

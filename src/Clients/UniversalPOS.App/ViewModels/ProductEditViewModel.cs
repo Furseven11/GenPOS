@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using UniversalPOS.App.Services;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Catalog;
@@ -36,10 +37,16 @@ public sealed partial class PriceBreakRow : ObservableObject
 /// Add a product (details, first barcode and price) or edit one: details, pack sizes, barcodes and prices.
 /// Every change is checked again by the Application layer (catalog.manage / prices.manage, with manager approval).
 /// </summary>
-public sealed partial class ProductEditViewModel(CommandRunner runner, INavigator navigator, ICurrentSession session, IProductPhotoStore photos)
+public sealed partial class ProductEditViewModel(CommandRunner runner, INavigator navigator, ICurrentSession session, IProductPhotoStore photos,
+    UniversalPOS.App.Hardware.IPrinterSettingsStore printerSettings, UniversalPOS.Application.Abstractions.Hardware.IReceiptPrinterService printer,
+    IFileExchange files, Microsoft.Extensions.Logging.ILogger<ProductEditViewModel> logger)
     : PageViewModel(runner)
 {
     private IReadOnlyList<UnitPriceBreaks> _breaks = [];
+
+    /// <summary>True once the user typed their own receipt name; until then it follows the product name.</summary>
+    private bool _receiptNameEdited;
+    private bool _settingReceiptName;
 
     private static readonly Option[] TypeOptions =
     [
@@ -169,6 +176,51 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     [ObservableProperty]
     public partial DateTime? PriceDate { get; set; }
 
+    /// <summary>The product's label (saved products with a barcode or SKU).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLabel))]
+    public partial ProductLabel? Label { get; set; }
+
+    public bool HasLabel => Label is not null;
+
+    [ObservableProperty]
+    public partial ImageSource? LabelBarcodeImage { get; set; }
+
+    [ObservableProperty]
+    public partial ImageSource? LabelQrImage { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LabelHasNoCode))]
+    public partial bool LabelHasCode { get; set; }
+
+    public bool LabelHasNoCode => !LabelHasCode;
+
+    partial void OnNameChanged(string value)
+    {
+        if (_receiptNameEdited)
+        {
+            return;
+        }
+
+        _settingReceiptName = true;
+        ReceiptName = ShortName(value);
+        _settingReceiptName = false;
+    }
+
+    partial void OnReceiptNameChanged(string value)
+    {
+        if (!_settingReceiptName)
+        {
+            _receiptNameEdited = !string.Equals(value, ShortName(Name), StringComparison.Ordinal);
+        }
+    }
+
+    private static string ShortName(string name)
+    {
+        var n = name.Trim();
+        return n.Length <= Product.ReceiptNameMaxLength ? n : n[..Product.ReceiptNameMaxLength].TrimEnd();
+    }
+
     public async Task LoadAsync(Guid? productId, string? barcode)
     {
         ProductId = productId;
@@ -204,7 +256,23 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
             SelectedTax = TaxCategories.FirstOrDefault();
             SelectedCategory = Categories[0];
             SelectedBrand = Brands[0];
-            FirstBarcode = barcode ?? string.Empty;
+            _receiptNameEdited = false;
+            if (CanManage)
+            {
+                // Suggestions only: the next SKU number and, without a scanned code, an in-store barcode. Both editable.
+                var suggested = await RunAsync(async (sp, _) =>
+                {
+                    var handler = sp.GetRequiredService<ProductManagementHandler>();
+                    return (sku: await handler.NextSkuAsync(), code: string.IsNullOrWhiteSpace(barcode) ? await handler.GenerateBarcodeAsync() : barcode);
+                });
+                Sku = suggested.sku ?? string.Empty;
+                FirstBarcode = suggested.code ?? barcode ?? string.Empty;
+            }
+            else
+            {
+                FirstBarcode = barcode ?? string.Empty;
+            }
+
             return;
         }
 
@@ -215,8 +283,11 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     private void Show(ProductDetails d)
     {
         Sku = d.Sku;
+        _receiptNameEdited = true;
         Name = d.Name;
         ReceiptName = d.ReceiptName;
+        _receiptNameEdited = !string.Equals(d.ReceiptName, ShortName(d.Name), StringComparison.Ordinal);
+        ShowLabel(ProductLabels.From(d));
         SelectedType = Types[(int)d.Type - 1];
         SelectedBaseUnit = AllUnits.FirstOrDefault(u => u.Id == d.BaseUnitId);
         SelectedTax = TaxCategories.FirstOrDefault(t => t.Id == d.TaxCategoryId);
@@ -489,6 +560,84 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
                 command with { ApprovalId = approvalId })))
         {
             InfoMessage = "Discount and return settings saved.";
+        }
+    }
+
+    private void ShowLabel(ProductLabel label)
+    {
+        Label = label;
+        LabelHasCode = label.Code is not null;
+        if (label.Code is not { } code)
+        {
+            LabelBarcodeImage = LabelQrImage = null;
+            return;
+        }
+
+        try
+        {
+            var bars = UniversalPOS.App.Services.BarcodeImages.BarcodePng(code, label.Symbology);
+            var qr = UniversalPOS.App.Services.BarcodeImages.QrPng(code);
+            LabelBarcodeImage = ImageSource.FromStream(() => new MemoryStream(bars));
+            LabelQrImage = ImageSource.FromStream(() => new MemoryStream(qr));
+        }
+        catch (ArgumentException ex)
+        {
+            // A code the symbology can't draw (e.g. non-ASCII): show the label without pictures.
+            logger.LogWarning(ex, "Could not draw the barcode for the label");
+            LabelBarcodeImage = LabelQrImage = null;
+        }
+    }
+
+    [RelayCommand]
+    private async Task PrintLabelAsync()
+    {
+        if (Label is not { } label)
+        {
+            return;
+        }
+
+        var settings = printerSettings.Get();
+        if (!settings.CanPrint)
+        {
+            ErrorMessage = "No printer is set up on this device. Set one up in Settings › Printer, or use Save as image.";
+            return;
+        }
+
+        ErrorMessage = null;
+        var error = await DocumentOutput.PrintAsync(printer, logger, ProductLabels.ToReceipt([label], settings.PaperWidth), false);
+        if (error is null)
+        {
+            InfoMessage = "Label sent to the printer.";
+        }
+        else
+        {
+            ErrorMessage = error;
+        }
+    }
+
+    /// <summary>Saves the label picture that the page captured from the screen.</summary>
+    public async Task SaveLabelImageAsync(Stream png)
+    {
+        ArgumentNullException.ThrowIfNull(png);
+        if (Label is not { } label)
+        {
+            return;
+        }
+
+        try
+        {
+            var name = "label-" + string.Concat(label.Sku.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) + ".png";
+            var saved = await files.SaveFileAsync(name, png);
+            if (saved is not null)
+            {
+                ErrorMessage = null;
+                InfoMessage = $"Label saved: {saved}";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            logger.LogWarning(ex, "Saving the label failed");
+            ErrorMessage = "Could not save the picture: " + ex.Message;
         }
     }
 

@@ -2,23 +2,33 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:hw="clr-namespace:UniversalPOS.App.Hardware"
              x:Class="UniversalPOS.App.Pages.PrinterSettingsPage"
              x:DataType="vm:PrinterSettingsViewModel"
              Title="Printer">
     <ScrollView>
         <VerticalStackLayout Spacing="12" MaximumWidthRequest="600">
             <Label Text="Receipt printer" Style="{StaticResource Title}" />
-            <Label Text="Settings for this device only. The Z108's built-in printer will be added when the ZCS SDK arrives."
+            <Label Text="Settings for this device only. Network (LAN or Wi-Fi) and Bluetooth ESC/POS thermal printers are supported. The Z108's built-in printer will be added when the ZCS SDK arrives."
                    Style="{StaticResource Caption}" />
             <Picker Title="Printer" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind, Mode=TwoWay}" />
             <VerticalStackLayout Spacing="8" IsVisible="{Binding IsNetwork}">
                 <Entry Text="{Binding Host}" Placeholder="Printer IP address, e.g. 192.168.1.50" />
                 <Entry Text="{Binding Port}" Placeholder="Port (usually 9100)" Keyboard="Numeric" />
-                <Grid ColumnDefinitions="*,Auto">
-                    <Label Text="Open the cash drawer on cash sales" VerticalOptions="Center" />
-                    <Switch Grid.Column="1" IsToggled="{Binding OpenDrawer}" />
-                </Grid>
+                <Label Text="Wi-Fi printers work the same way: connect the printer to the store Wi-Fi and enter its IP address."
+                       Style="{StaticResource Caption}" />
             </VerticalStackLayout>
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsBluetooth}">
+                <Label Text="Pair the printer first in the system's Bluetooth settings (the PIN is usually 0000 or 1234)."
+                       Style="{StaticResource Caption}" />
+                <Button Text="Find paired printers" Style="{StaticResource SecondaryButton}" Command="{Binding FindPairedCommand}" />
+                <Picker Title="Bluetooth printer" ItemsSource="{Binding PairedPrinters}" ItemDisplayBinding="{Binding Name, x:DataType=hw:BluetoothPrinterInfo}"
+                        SelectedItem="{Binding SelectedBluetooth, Mode=TwoWay}" />
+            </VerticalStackLayout>
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasDrawerOption}">
+                <Label Text="Open the cash drawer on cash sales" VerticalOptions="Center" />
+                <Switch Grid.Column="1" IsToggled="{Binding OpenDrawer}" />
+            </Grid>
             <Picker Title="Paper width" ItemsSource="{Binding Widths}" SelectedItem="{Binding SelectedWidth, Mode=TwoWay}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />

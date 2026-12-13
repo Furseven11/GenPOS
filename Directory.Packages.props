@@ -37,6 +37,8 @@
     <PackageVersion Include="Microsoft.Maui.Controls" Version="10.0.130" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="CommunityToolkit.Maui" Version="16.0.0" />
+    <!-- Barcode and QR patterns for product labels (Sprint 08b). Free, Apache-2.0, pure managed code. -->
+    <PackageVersion Include="ZXing.Net" Version="0.16.11" />
   </ItemGroup>
   <ItemGroup Label="Tests">
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />

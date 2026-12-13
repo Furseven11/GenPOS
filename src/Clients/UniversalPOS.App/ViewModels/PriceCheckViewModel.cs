@@ -11,7 +11,9 @@ using Permissions = UniversalPOS.Domain.Identity.Permissions;
 
 namespace UniversalPOS.App.ViewModels;
 
-/// <summary>Scan or type a barcode and see the product, unit and price at this store. Works offline.</summary>
+/// <summary>
+/// Scan or type a barcode, SKU or name and see the product, unit and price at this store. Works offline.
+/// </summary>
 public sealed partial class PriceCheckViewModel : PageViewModel
 {
     private readonly KeyboardWedgeScanner _scanner;
@@ -57,6 +59,12 @@ public sealed partial class PriceCheckViewModel : PageViewModel
 
     public bool CanAddScanned => CanManage && UnknownBarcode is not null;
 
+    /// <summary>Products whose name or SKU matched typed text (when it was not a barcode).</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ProductListItem> Matches { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasMatches { get; set; }
+
     /// <summary>Listens to the scanner while the screen is shown.</summary>
     public void Load()
     {
@@ -85,12 +93,35 @@ public sealed partial class PriceCheckViewModel : PageViewModel
             return;
         }
 
+        Matches.Clear();
+        HasMatches = false;
         if (hit is null)
         {
             ProductName = null;
             ProductId = null;
+            var found = await RunAsync((sp, _) => sp.GetRequiredService<ProductLookup>().SearchAsync(code, take: 30));
+            if (found is { Count: 1 })
+            {
+                UnknownBarcode = null;
+                Show(found[0]);
+                return;
+            }
+
+            if (found is { Count: > 1 })
+            {
+                UnknownBarcode = null;
+                foreach (var item in found)
+                {
+                    Matches.Add(item);
+                }
+
+                HasMatches = true;
+                InfoMessage = $"{found.Count} products match \"{code.Trim()}\". Tap one.";
+                return;
+            }
+
             UnknownBarcode = code.Trim().ToUpperInvariant();
-            InfoMessage = $"No product has barcode {UnknownBarcode}.";
+            InfoMessage = $"No product has the barcode, SKU or name {UnknownBarcode}.";
             return;
         }
 
@@ -108,6 +139,28 @@ public sealed partial class PriceCheckViewModel : PageViewModel
         var source = hit.PriceSource == PriceSource.StoreList ? " · store price" : string.Empty;
         var inactive = hit.IsActive ? string.Empty : " · INACTIVE, not for sale";
         Detail = $"{hit.Sku} · {tax}{pack}{source}{inactive}";
+    }
+
+    [RelayCommand]
+    private void PickMatch(ProductListItem? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        Matches.Clear();
+        HasMatches = false;
+        InfoMessage = null;
+        Show(item);
+    }
+
+    private void Show(ProductListItem item)
+    {
+        ProductId = item.Id;
+        ProductName = item.Name;
+        PriceText = item.Price is { } price ? $"{Numbers.Money(price)} / {item.UnitCode}" : $"No price / {item.UnitCode}";
+        Detail = item.IsActive ? item.Sku : $"{item.Sku} · INACTIVE, not for sale";
     }
 
     [RelayCommand]

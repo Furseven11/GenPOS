@@ -2,17 +2,35 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:cat="clr-namespace:UniversalPOS.Application.Catalog;assembly=UniversalPOS.Application"
              x:Class="UniversalPOS.App.Pages.PriceCheckPage"
              x:DataType="vm:PriceCheckViewModel"
              Title="Price check">
     <ScrollView>
         <VerticalStackLayout Spacing="16" Padding="24" MaximumWidthRequest="600">
             <Label Text="Price check" Style="{StaticResource Title}" />
-            <Label Text="Tap the box, then press the scan button and scan a barcode. You can also type it and press Enter."
+            <Label Text="Tap the box, then press the scan button and scan a barcode. You can also type a barcode, SKU or product name and press Enter."
                    Style="{StaticResource Caption}" />
-            <Entry x:Name="ScanEntry" Text="{Binding ScanInput}" Placeholder="Scan here" ReturnCommand="{Binding SubmitCommand}" />
+            <Entry x:Name="ScanEntry" Text="{Binding ScanInput}" Placeholder="Scan, or type a barcode, SKU or name" ReturnCommand="{Binding SubmitCommand}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" />
+            <CollectionView ItemsSource="{Binding Matches}" IsVisible="{Binding HasMatches}" SelectionMode="None">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="cat:ProductListItem">
+                        <Grid ColumnDefinitions="*,Auto" Padding="8,10">
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding PickMatchCommand, Source={RelativeSource AncestorType={x:Type vm:PriceCheckViewModel}}, x:DataType=vm:PriceCheckViewModel}"
+                                                      CommandParameter="{Binding .}" />
+                            </Grid.GestureRecognizers>
+                            <VerticalStackLayout>
+                                <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                <Label Text="{Binding Sku}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding Price, StringFormat='₱{0:N2}'}" VerticalOptions="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
             <Button Text="Add a product with this barcode" Command="{Binding AddScannedCommand}" IsVisible="{Binding CanAddScanned}" />
 
             <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasResult}">

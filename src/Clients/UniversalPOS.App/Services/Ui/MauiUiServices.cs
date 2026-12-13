@@ -81,6 +81,11 @@ public sealed class MauiFileExchange : IFileExchange
     public async Task<string?> SaveTextFileAsync(string suggestedName, string text, CancellationToken cancellationToken = default)
     {
         using var stream = new MemoryStream(new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text));
+        return await SaveFileAsync(suggestedName, stream, cancellationToken);
+    }
+
+    public async Task<string?> SaveFileAsync(string suggestedName, Stream stream, CancellationToken cancellationToken = default)
+    {
         var result = await CommunityToolkit.Maui.Storage.FileSaver.Default.SaveAsync(suggestedName, stream, cancellationToken);
         if (result.IsSuccessful)
         {

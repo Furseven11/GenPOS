@@ -35,4 +35,28 @@ public partial class ProductEditPage : ContentPage, IQueryAttributable
         _loaded = true;
         await _viewModel.LoadAsync(_id, _barcode);
     }
+
+    /// <summary>Captures the label exactly as shown and hands the picture to the view model to save (UI-only step).</summary>
+    private async void OnSaveLabelClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            var shot = await LabelCard.CaptureAsync();
+            if (shot is null)
+            {
+                _viewModel.ErrorMessage = "Could not take the label picture on this device.";
+                return;
+            }
+
+            await using var png = await shot.OpenReadAsync(ScreenshotFormat.Png);
+            using var copy = new MemoryStream();
+            await png.CopyToAsync(copy);
+            copy.Position = 0;
+            await _viewModel.SaveLabelImageAsync(copy);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or NotSupportedException or NotImplementedException)
+        {
+            _viewModel.ErrorMessage = "Could not take the label picture: " + ex.Message;
+        }
+    }
 }

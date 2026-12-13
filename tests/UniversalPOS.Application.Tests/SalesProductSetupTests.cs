@@ -76,3 +76,30 @@ public sealed partial class SalesTests
         (await Queries.GetAsync(noDiscount.SaleId)).DiscountRecipient.ShouldBeNull();
     }
 }
+
+public sealed class ProductLabelTests
+{
+    [Theory]
+    [InlineData("4800016644306", "EAN13")]
+    [InlineData("4800016644307", "CODE128")] // wrong check digit
+    [InlineData("COLA-330", "CODE128")]
+    [InlineData(null, "CODE128")]
+    public void Symbology_is_ean13_only_for_valid_13_digit_codes(string? code, string expected) =>
+        ProductLabels.SymbologyOf(code).ShouldBe(expected);
+
+    [Fact]
+    public void Label_document_has_name_price_barcode_qr_and_sku_per_product()
+    {
+        var a = new ProductLabel(Guid.NewGuid(), "Coke 1.5L", "000001", "4800016644306", "EAN13", 112m, "PC");
+        var b = new ProductLabel(Guid.NewGuid(), "Loose rice", "000002", null, "CODE128", null, "KG");
+        var doc = ProductLabels.ToReceipt([a, b], Abstractions.Hardware.PaperWidth.Mm58);
+
+        doc.PaperWidth.ShouldBe(Abstractions.Hardware.PaperWidth.Mm58);
+        doc.Lines.OfType<Abstractions.Hardware.ReceiptBarcodeLine>().Single().ShouldBe(new Abstractions.Hardware.ReceiptBarcodeLine("4800016644306", "EAN13"));
+        doc.Lines.OfType<Abstractions.Hardware.ReceiptQrLine>().Single().Data.ShouldBe("4800016644306");
+        var text = Sales.ReceiptBuilder.ToText(doc);
+        text.ShouldContain(t => t.Contains("P112.00 / PC"));
+        text.ShouldContain(t => t.Contains("No price"));
+        text.ShouldContain(t => t.Contains("SKU 000002"));
+    }
+}
