@@ -45,9 +45,10 @@ public sealed record TotalsDelta(
 public sealed class TerminalTotalEntry : Entity, ITenantOwned
 {
     public TerminalTotalEntry(Guid id, Guid tenantId, Guid branchId, Guid deviceId, string documentType, Guid documentId, string documentNumber,
-        TotalsDelta delta, Money grandTotalAfter, DateTimeOffset occurredAt)
+        TotalsDelta delta, Money grandTotalAfter, DateTimeOffset occurredAt, long sequence = 0)
         : base(id)
     {
+        Sequence = sequence;
         ArgumentNullException.ThrowIfNull(delta);
         TenantId = Guard.NotEmpty(tenantId, nameof(tenantId));
         BranchId = Guard.NotEmpty(branchId, nameof(branchId));
@@ -118,6 +119,9 @@ public sealed class TerminalTotalEntry : Entity, ITenantOwned
     public Money GrandTotalAfter { get; private set; }
 
     public DateTimeOffset OccurredAt { get; private set; }
+
+    /// <summary>Position in the terminal's totals (1, 2, 3 ...); a Z-reading covers a range of these.</summary>
+    public long Sequence { get; private set; }
 }
 
 /// <summary>
@@ -201,6 +205,6 @@ public sealed class TerminalTotalBalance : Entity, ITenantOwned
         EntryCount++;
         UpdatedAt = Guard.Utc(now, nameof(now));
         RowVersion++;
-        return new TerminalTotalEntry(entryId, TenantId, branchId, DeviceId, documentType, documentId, documentNumber, d, GrandTotal, now);
+        return new TerminalTotalEntry(entryId, TenantId, branchId, DeviceId, documentType, documentId, documentNumber, d, GrandTotal, now, EntryCount);
     }
 }

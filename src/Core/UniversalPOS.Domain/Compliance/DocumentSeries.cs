@@ -8,6 +8,15 @@ public enum SeriesType
     Invoice = 1,
     Void = 2,
     Return = 3,
+
+    /// <summary>The Z-counter: one per Z-reading, never reset.</summary>
+    ZReading = 4,
+
+    /// <summary>Shift numbers of the terminal.</summary>
+    Shift = 5,
+
+    /// <summary>Cash in / cash out / no-sale slips.</summary>
+    CashSlip = 6,
 }
 
 /// <summary>

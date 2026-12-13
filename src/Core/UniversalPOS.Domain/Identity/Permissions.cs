@@ -48,10 +48,18 @@ public static class Permissions
     public const string BirSettings = "bir.settings";
     public const string EJournalView = "ejournal.view";
     public const string EJournalExport = "ejournal.export";
+    public const string CashShift = "cash.shift";
+    public const string CashIn = "cash.in";
+    public const string CashOut = "cash.out";
+    public const string CashNoSale = "cash.no_sale";
+    public const string CashCloseOther = "cash.close_other";
+    public const string CashVarianceOverLimit = "cash.variance_over_limit";
+    public const string ReadingsX = "readings.x";
+    public const string ReadingsZ = "readings.z";
 
     /// <summary>Highest <see cref="PermissionDefinition.Since"/>. 1 = Sprint 02, 2 = Sprint 03 (catalog), 3 = Sprint 04 (inventory),
-    /// 4 = Sprint 05 (selling), 5 = Sprint 05b (customers and utang), 6 = Sprint 06 (BIR controls).</summary>
-    public const int CatalogVersion = 6;
+    /// 4 = Sprint 05 (selling), 5 = Sprint 05b (customers and utang), 6 = Sprint 06 (BIR controls), 7 = Sprint 07 (shifts, cash and readings).</summary>
+    public const int CatalogVersion = 7;
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -90,6 +98,14 @@ public static class Permissions
         new(BirSettings, "Enter the terminal's BIR registration details", Approvable: true, Since: 6),
         new(EJournalView, "View the e-journal and the special-discount register", Approvable: true, ReadOnly: true, Since: 6),
         new(EJournalExport, "Export the e-journal and the special-discount register", Approvable: true, ReadOnly: true, Since: 6),
+        new(CashShift, "Open and close a shift (cash drawer) and count the cash", Approvable: true, Since: 7),
+        new(CashIn, "Put cash into the drawer (change fund)", Approvable: true, Since: 7),
+        new(CashOut, "Take cash out of the drawer (pickups, expenses)", Approvable: true, Since: 7),
+        new(CashNoSale, "Open the cash drawer without a sale", Approvable: true, Since: 7),
+        new(CashCloseOther, "Close a shift another cashier opened", Approvable: true, Since: 7),
+        new(CashVarianceOverLimit, "Close a shift with over/short above the limit", Approvable: true, Since: 7),
+        new(ReadingsX, "Print X-readings (shift report)", Approvable: true, ReadOnly: true, Since: 7),
+        new(ReadingsZ, "Take the Z-reading (end of day)", Approvable: true, Since: 7),
     ];
 
     public static PermissionDefinition? Find(string key) => All.FirstOrDefault(p => p.Key == key);
@@ -123,12 +139,16 @@ public static class SystemRoles
             Identity.Permissions.CustomersPaymentVoid, Identity.Permissions.CustomersAdjust,
             Identity.Permissions.SalesReturn, Identity.Permissions.SalesSpecialDiscount, Identity.Permissions.EJournalView,
             Identity.Permissions.EJournalExport,
+            Identity.Permissions.CashShift, Identity.Permissions.CashIn, Identity.Permissions.CashOut, Identity.Permissions.CashNoSale,
+            Identity.Permissions.CashCloseOther, Identity.Permissions.CashVarianceOverLimit, Identity.Permissions.ReadingsX,
+            Identity.Permissions.ReadingsZ,
         ]),
         (Cashier, "Cashier",
         [
             Identity.Permissions.InventoryView, Identity.Permissions.SalesSell, Identity.Permissions.SalesDiscount,
             Identity.Permissions.CustomersView, Identity.Permissions.CustomersAdd, Identity.Permissions.CustomersCharge,
             Identity.Permissions.CustomersPayment, Identity.Permissions.SalesSpecialDiscount,
+            Identity.Permissions.CashShift, Identity.Permissions.CashIn, Identity.Permissions.ReadingsX,
         ]),
     ];
 }
