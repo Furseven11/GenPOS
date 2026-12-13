@@ -101,7 +101,7 @@ public sealed class SalesPersistenceTests : IAsyncLifetime
 
         var voidNumber = await CheckoutAsync(c => c.VoidAsync(new VoidSaleCommand(result.SaleId, "Customer changed mind")));
 
-        voidNumber.ShouldStartWith("VOD-");
+        voidNumber.ShouldBe("0000000001");
         (await _db.WithDbAsync(db => db.Sales.SingleAsync())).Status.ShouldBe(SaleStatus.Voided);
         (await _db.WithDbAsync(db => db.StockBalances.SingleAsync(b => b.ProductId == rice))).OnHand.Value.ShouldBe(500m);
         var ledger = await _db.WithDbAsync(db => db.StockMovements.Where(m => m.ProductId == rice).ToListAsync());
