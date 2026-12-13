@@ -24,7 +24,7 @@ ZXing.Net approved. **Built Dec 13** (app 0.10.0 (10), migration `S8b_ProductSet
   20, never clashes with makers' codes). Scan the maker's barcode to replace it, or clear the box for none.
 - **Label.** The product screen shows a label card: name, price per base unit, the barcode as bars (EAN-13 when the
   code is a valid 13-digit EAN, else Code 128) and as a QR code, the number and the SKU. Both hold the barcode
-  number, so either one scans at the till. **Save as image** saves a PNG of the card (Windows: a save dialog; Android:
+  number, so either one scans at the till. **Save as image** saves a PNG of the card named after the product, e.g. `Cola 330ml can.png` (Windows: a save dialog; Android:
   the system file picker). **Print label** prints it on the receipt printer using the printer's own barcode and QR
   commands, sized by the paper width. **Products › Print labels for this list** prints one label per listed product
   (up to 50; search first to choose them).

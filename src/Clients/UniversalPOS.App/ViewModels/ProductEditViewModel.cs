@@ -626,7 +626,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
         try
         {
-            var name = "label-" + string.Concat(label.Sku.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) + ".png";
+            var name = LabelFileName(label.Name, label.Sku);
             var saved = await files.SaveFileAsync(name, png);
             if (saved is not null)
             {
@@ -639,6 +639,23 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
             logger.LogWarning(ex, "Saving the label failed");
             ErrorMessage = "Could not save the picture: " + ex.Message;
         }
+    }
+
+    /// <summary>
+    /// "Cola 330ml can.png": the product name with characters Windows and Android don't allow in file names removed,
+    /// at most 80 characters; the SKU when nothing usable is left.
+    /// </summary>
+    internal static string LabelFileName(string productName, string sku)
+    {
+        var invalid = new HashSet<char>(System.IO.Path.GetInvalidFileNameChars()) { '<', '>', ':', '"', '/', '\\', '|', '?', '*' };
+        var cleaned = new string(productName.Select(c => invalid.Contains(c) || char.IsControl(c) ? ' ' : c).ToArray());
+        cleaned = string.Join(' ', cleaned.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Trim('.', ' ');
+        if (cleaned.Length > 80)
+        {
+            cleaned = cleaned[..80].TrimEnd('.', ' ');
+        }
+
+        return (cleaned.Length > 0 ? cleaned : "label-" + sku) + ".png";
     }
 
     [RelayCommand]
