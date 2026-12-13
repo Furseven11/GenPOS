@@ -150,17 +150,41 @@ public sealed partial class AppChrome : ObservableObject
     };
 
     [RelayCommand]
-    private static async Task GoAsync(NavItem item)
+    private async Task GoAsync(NavItem item)
     {
-        var location = Shell.Current?.CurrentState?.Location?.OriginalString ?? string.Empty;
+        var shell = Shell.Current;
+        if (shell is null)
+        {
+            return;
+        }
+
+        var location = shell.CurrentState?.Location?.OriginalString ?? string.Empty;
         var last = location.TrimEnd('/').Split('/').LastOrDefault() ?? string.Empty;
         if (string.Equals(last, item.Route, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
-        // Every menu screen sits directly on Home, so Back always returns to Home.
-        await Shell.Current!.GoToAsync(item.Route == "home" ? Routes.Home : $"{Routes.Home}/{item.Route}");
+        // Light the menu row at once, before the screen changes.
+        SetActive(item.Route);
+        var nav = shell.Navigation;
+        if (item.Route == "home")
+        {
+            await nav.PopToRootAsync(false);
+            return;
+        }
+
+        // Every menu screen sits directly on Home, so Back always returns to Home. Push the new screen first and then
+        // drop the screens between Home and it: going through Home first made Home flash between two screens.
+        await shell.GoToAsync(item.Route, false);
+        var stack = nav.NavigationStack;
+        for (var i = stack.Count - 2; i >= 1; i--)
+        {
+            if (stack[i] is { } page)
+            {
+                nav.RemovePage(page);
+            }
+        }
     }
 
     /// <summary>The session screens show the lock screen when the session locks.</summary>

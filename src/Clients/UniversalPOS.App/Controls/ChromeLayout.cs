@@ -26,6 +26,9 @@ public sealed class ChromeLayout : Grid
     private readonly Label _title;
     private readonly HorizontalStackLayout _chips;
     private bool? _wide;
+
+    /// <summary>Layout of the last screen, so a new screen opens already arranged instead of jumping into place.</summary>
+    private static bool? s_lastWide;
     private bool _menuOpen;
 
     public ChromeLayout()
@@ -100,6 +103,11 @@ public sealed class ChromeLayout : Grid
         Add(_shade);
         Add(_sidebar);
 
+        if (s_lastWide is { } lastWide)
+        {
+            ApplyLayout(lastWide);
+        }
+
         SizeChanged += (_, _) => Arrange();
         Loaded += OnLoaded;
     }
@@ -136,15 +144,27 @@ public sealed class ChromeLayout : Grid
 
     private void Arrange()
     {
-        var wide = Width >= WideWidth;
-        if (_wide == wide || Width <= 0)
+        if (Width <= 0)
         {
             return;
         }
 
-        _wide = wide;
-        _menuButton.IsVisible = !wide;
+        var wide = Width >= WideWidth;
+        if (_wide != wide)
+        {
+            ApplyLayout(wide);
+        }
+
         _chips.IsVisible = Width >= 1200 || !wide && Width >= 760;
+    }
+
+    private void ApplyLayout(bool wide)
+    {
+        _wide = wide;
+        s_lastWide = wide;
+        _menuButton.IsVisible = !wide;
+        var width = Width > 0 ? Width : Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Width ?? 0;
+        _chips.IsVisible = width >= 1200 || !wide && width >= 760;
         _main.Margin = new Thickness(wide ? SidebarWidth : 0, 0, 0, 0);
         SetMenu(false);
     }
