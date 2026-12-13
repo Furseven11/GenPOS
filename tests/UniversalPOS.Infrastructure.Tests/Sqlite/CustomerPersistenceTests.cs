@@ -47,6 +47,7 @@ public sealed class CustomerPersistenceTests : IAsyncLifetime
             await s.SignInWithPinAsync(LocalDatabase.OwnerUsername, LocalDatabase.OwnerPin);
             return 0;
         });
+        await InScopeAsync(async sp => { await TestShift.EnsureOpenAsync(sp); return 0; });
         var kg = await _db.WithDbAsync(db => db.Units.Where(u => u.Code == "KG").Select(u => u.Id).SingleAsync());
         var exempt = await _db.WithDbAsync(db => db.TaxCategories.Where(t => t.Code == DefaultTaxCategories.VatExempt).Select(t => t.Id).SingleAsync());
         var rice = await InScopeAsync(async sp =>

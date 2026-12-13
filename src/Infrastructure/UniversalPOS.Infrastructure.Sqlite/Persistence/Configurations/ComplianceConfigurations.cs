@@ -64,6 +64,7 @@ internal sealed class TerminalTotalEntryConfiguration : IEntityTypeConfiguration
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.DeviceId, x.OccurredAt });
         b.HasIndex(x => new { x.DocumentType, x.DocumentId }).IsUnique();
+        b.HasIndex(x => new { x.DeviceId, x.Sequence });
     }
 }
 

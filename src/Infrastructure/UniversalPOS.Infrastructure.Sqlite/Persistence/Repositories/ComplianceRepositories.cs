@@ -40,6 +40,10 @@ internal sealed class TerminalTotalsRepository(LocalDbContext db) : ITerminalTot
         return values.Sum(v => v.Amount);
     }
 
+    public async Task<IReadOnlyList<TerminalTotalEntry>> ListEntriesAsync(Guid deviceId, long afterSequence, CancellationToken cancellationToken = default) =>
+        await db.TerminalTotals.AsNoTracking().Where(e => e.DeviceId == deviceId && e.Sequence > afterSequence).OrderBy(e => e.Sequence)
+            .ToListAsync(cancellationToken);
+
     public void Add(TerminalTotalBalance balance) => db.TerminalTotalBalances.Add(balance);
 
     public void Add(TerminalTotalEntry entry) => db.TerminalTotals.Add(entry);

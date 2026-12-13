@@ -57,6 +57,9 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
     public DbSet<Domain.Compliance.DiscountBeneficiary> DiscountBeneficiaries => Set<Domain.Compliance.DiscountBeneficiary>();
     public DbSet<SaleReturn> SaleReturns => Set<SaleReturn>();
     public DbSet<EJournalRecord> EJournal => Set<EJournalRecord>();
+    public DbSet<Domain.Cash.CashSession> CashSessions => Set<Domain.Cash.CashSession>();
+    public DbSet<Domain.Cash.CashMovement> CashMovements => Set<Domain.Cash.CashMovement>();
+    public DbSet<Domain.Cash.Reading> Readings => Set<Domain.Cash.Reading>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

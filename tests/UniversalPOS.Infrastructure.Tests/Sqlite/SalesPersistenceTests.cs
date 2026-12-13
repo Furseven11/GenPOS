@@ -42,6 +42,7 @@ public sealed class SalesPersistenceTests : IAsyncLifetime
         await _db.CreateBusinessAsync();
         await InScopeAsync(async sp => await sp.GetRequiredService<SignInHandler>().SignInWithPinAsync(LocalDatabase.OwnerUsername,
             LocalDatabase.OwnerPin));
+        await InScopeAsync(async sp => { await TestShift.EnsureOpenAsync(sp); return 0; });
     }
 
     private Task<Guid> UnitAsync(string code) => _db.WithDbAsync(db => db.Units.Where(u => u.Code == code).Select(u => u.Id).SingleAsync());

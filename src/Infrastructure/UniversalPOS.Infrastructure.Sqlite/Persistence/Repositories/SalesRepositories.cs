@@ -12,6 +12,18 @@ internal sealed class SaleRepository(LocalDbContext db) : ISaleRepository
     public async Task<Sale?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
         db.Sales.Local.FirstOrDefault(s => s.Id == id) ?? await db.Sales.FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
 
+    public async Task<IReadOnlyList<Sale>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var result = new List<Sale>(ids.Count);
+        foreach (var chunk in ids.Chunk(500))
+        {
+            result.AddRange(await db.Sales.AsNoTracking().Where(s => chunk.Contains(s.Id)).ToListAsync(cancellationToken));
+        }
+
+        return result;
+    }
+
     public async Task<IReadOnlyList<Sale>> ListAsync(SaleListQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);

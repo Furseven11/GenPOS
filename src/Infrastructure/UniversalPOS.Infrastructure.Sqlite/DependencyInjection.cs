@@ -70,6 +70,9 @@ public static class DependencyInjection
         services.AddScoped<IDiscountBeneficiaryRepository, DiscountBeneficiaryRepository>();
         services.AddScoped<IComplianceSettingsRepository, ComplianceSettingsRepository>();
         services.AddScoped<IEJournal, EJournal>();
+        services.AddScoped<ICashRepository, CashRepository>();
+        services.AddScoped<IReadingRepository, ReadingRepository>();
+        services.AddScoped<ICashSettingsRepository, CashSettingsRepository>();
         return services;
 
         static void Configure(IServiceProvider sp, DbContextOptionsBuilder o) =>

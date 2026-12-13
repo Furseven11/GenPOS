@@ -17,6 +17,331 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("UniversalPOS.Domain.Cash.CashMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("approved_by");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("device_id");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("DocumentNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("document_number");
+
+                    b.Property<bool>("IsCash")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_cash");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("MethodCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("method_code");
+
+                    b.Property<string>("MethodName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("method_name");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("note");
+
+                    b.Property<string>("OccurredAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("session_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cash_movements");
+
+                    b.HasIndex("SessionId")
+                        .HasDatabaseName("ix_cash_movements_session_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_cash_movements_tenant_id");
+
+                    b.HasIndex("Kind", "DocumentId")
+                        .HasDatabaseName("ix_cash_movements_kind_document_id");
+
+                    b.ToTable("cash_movements", (string)null);
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Cash.CashSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("approved_by");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("ClosedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid?>("ClosedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("closed_by");
+
+                    b.Property<long>("CountedCash")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("counted_cash");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("device_id");
+
+                    b.Property<long>("ExpectedCash")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("expected_cash");
+
+                    b.Property<long>("Number")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("number");
+
+                    b.Property<string>("OpenedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("opened_at");
+
+                    b.Property<Guid>("OpenedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("opened_by");
+
+                    b.Property<long>("OverShort")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("over_short");
+
+                    b.Property<string>("OverShortReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("over_short_reason");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("row_version");
+
+                    b.Property<long>("StartingFund")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("starting_fund");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("ZReadingId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("z_reading_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cash_sessions");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_cash_sessions_branch_id");
+
+                    b.HasIndex("DeviceId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_cash_sessions_one_open_per_device")
+                        .HasFilter("status = 'Open'");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_cash_sessions_tenant_id");
+
+                    b.HasIndex("DeviceId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cash_sessions_device_id_number");
+
+                    b.HasIndex("DeviceId", "Status")
+                        .HasDatabaseName("ix_cash_sessions_device_id_status");
+
+                    b.ToTable("cash_sessions", (string)null);
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Cash.Reading", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("approved_by");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("branch_id");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("business_date");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("device_id");
+
+                    b.Property<long>("FromSequence")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("from_sequence");
+
+                    b.Property<long>("GrossSales")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("gross_sales");
+
+                    b.Property<long>("NetSales")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("net_sales");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("number");
+
+                    b.Property<string>("PeriodFrom")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("period_from");
+
+                    b.Property<string>("PeriodTo")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("period_to");
+
+                    b.Property<long>("PresentGrandTotal")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("present_grand_total");
+
+                    b.Property<long>("PreviousGrandTotal")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("previous_grand_total");
+
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("session_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("text");
+
+                    b.Property<long>("ToSequence")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("to_sequence");
+
+                    b.Property<string>("TotalsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("totals_json");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("type");
+
+                    b.Property<long?>("ZCounter")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("z_counter");
+
+                    b.HasKey("Id")
+                        .HasName("pk_readings");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_readings_branch_id");
+
+                    b.HasIndex("SessionId")
+                        .HasDatabaseName("ix_readings_session_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_readings_tenant_id");
+
+                    b.HasIndex("DeviceId", "CreatedAt")
+                        .HasDatabaseName("ix_readings_device_id_created_at");
+
+                    b.HasIndex("DeviceId", "ZCounter")
+                        .IsUnique()
+                        .HasDatabaseName("ix_readings_device_id_z_counter")
+                        .HasFilter("z_counter IS NOT NULL");
+
+                    b.HasIndex("DeviceId", "Type", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_readings_device_id_type_number");
+
+                    b.ToTable("readings", (string)null);
+                });
+
             modelBuilder.Entity("UniversalPOS.Domain.Catalog.Brand", b =>
                 {
                     b.Property<Guid>("Id")
@@ -943,6 +1268,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("returns");
 
+                    b.Property<long>("Sequence")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("sequence");
+
                     b.Property<long>("SpecialDiscounts")
                         .HasColumnType("INTEGER")
                         .HasColumnName("special_discounts");
@@ -987,6 +1316,9 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
 
                     b.HasIndex("DeviceId", "OccurredAt")
                         .HasDatabaseName("ix_terminal_totals_device_id_occurred_at");
+
+                    b.HasIndex("DeviceId", "Sequence")
+                        .HasDatabaseName("ix_terminal_totals_device_id_sequence");
 
                     b.HasIndex("DocumentType", "DocumentId")
                         .IsUnique()
@@ -3097,6 +3429,87 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasName("pk_sync_cursors");
 
                     b.ToTable("sync_cursors", (string)null);
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Cash.CashMovement", b =>
+                {
+                    b.HasOne("UniversalPOS.Domain.Cash.CashSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cash_movements_cash_sessions_session_id");
+
+                    b.HasOne("UniversalPOS.Domain.Organization.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cash_movements_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Cash.CashSession", b =>
+                {
+                    b.HasOne("UniversalPOS.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cash_sessions_branches_branch_id");
+
+                    b.HasOne("UniversalPOS.Domain.Organization.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cash_sessions_tenants_tenant_id");
+
+                    b.OwnsMany("UniversalPOS.Domain.Cash.CashSessionCount", "Counts", b1 =>
+                        {
+                            b1.Property<Guid>("SessionId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("session_id");
+
+                            b1.Property<decimal>("Denomination")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("denomination");
+
+                            b1.Property<long>("Amount")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("amount");
+
+                            b1.Property<int>("Quantity")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("quantity");
+
+                            b1.HasKey("SessionId", "Denomination")
+                                .HasName("pk_cash_count_lines");
+
+                            b1.ToTable("cash_count_lines", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("SessionId")
+                                .HasConstraintName("fk_cash_count_lines_cash_sessions_session_id");
+                        });
+
+                    b.Navigation("Counts");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Cash.Reading", b =>
+                {
+                    b.HasOne("UniversalPOS.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_readings_branches_branch_id");
+
+                    b.HasOne("UniversalPOS.Domain.Organization.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_readings_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("UniversalPOS.Domain.Catalog.Brand", b =>

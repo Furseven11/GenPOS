@@ -13,6 +13,7 @@ using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Sales;
 using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Compliance;
 using UniversalPOS.Domain.Identity;
 using UniversalPOS.Domain.Inventory;
 using UniversalPOS.Domain.Sales;
@@ -41,8 +42,11 @@ public sealed class CompliancePersistenceTests : IAsyncLifetime
     private Task<T> Use<TService, T>(Func<TService, Task<T>> action) where TService : notnull =>
         InScopeAsync(sp => action(sp.GetRequiredService<TService>()));
 
-    private Task SignInAsync() => InScopeAsync(async sp =>
-        await sp.GetRequiredService<SignInHandler>().SignInWithPinAsync(LocalDatabase.OwnerUsername, LocalDatabase.OwnerPin));
+    private async Task SignInAsync()
+    {
+        await InScopeAsync(async sp => await sp.GetRequiredService<SignInHandler>().SignInWithPinAsync(LocalDatabase.OwnerUsername, LocalDatabase.OwnerPin));
+        await InScopeAsync(async sp => { await TestShift.EnsureOpenAsync(sp); return 0; });
+    }
 
     private Task<Guid> UnitAsync(string code) => _db.WithDbAsync(db => db.Units.Where(u => u.Code == code).Select(u => u.Id).SingleAsync());
 
@@ -132,7 +136,7 @@ public sealed class CompliancePersistenceTests : IAsyncLifetime
 
         (await _db.WithDbAsync(db => db.TerminalTotals.CountAsync())).ShouldBe(1);
         (await _db.WithDbAsync(db => db.EJournal.CountAsync())).ShouldBe(1);
-        (await _db.WithDbAsync(db => db.DocumentSeries.SingleAsync())).LastNumber.ShouldBe(1);
+        (await _db.WithDbAsync(db => db.DocumentSeries.SingleAsync(s => s.Type == SeriesType.Invoice))).LastNumber.ShouldBe(1);
         await _db.WithDbAsync(db => db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_payments"));
         (await SellAsync(med, pc, 1, 112)).SeriesNumber.ShouldBe("0000000002");
         (await Use<EJournalHandler, TerminalTotalsView>(h => h.TotalsAsync())).GrandTotal.ShouldBe(224m);
