@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.CashDrawerPage"
+             x:DataType="vm:CashDrawerViewModel"
+             Title="Cash drawer and shift">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" MaximumWidthRequest="760">
+            <Label Text="{Binding ShiftTitle}" Style="{StaticResource Title}" />
+            <Label Text="{Binding ShiftDetail}" />
+            <Label Text="{Binding MissedZ}" TextColor="{StaticResource Danger}" FontAttributes="Bold" IsVisible="{Binding HasMissedZ}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+
+            <!-- Open a shift -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsClosed}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Open a shift" FontAttributes="Bold" />
+                    <Label Text="Starting cash in the drawer (₱)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding StartingFund}" Keyboard="Numeric" />
+                    <Button Text="Open shift" Command="{Binding OpenShiftCommand}" IsEnabled="{Binding IsNotBusy}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Cash in / out, drawer -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsOpen}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Cash in and out" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <VerticalStackLayout>
+                            <Label Text="Amount (₱)" Style="{StaticResource Caption}" />
+                            <Entry Text="{Binding MoveAmount}" Keyboard="Numeric" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1">
+                            <Label Text="Reason" Style="{StaticResource Caption}" />
+                            <Picker ItemsSource="{Binding Reasons}" SelectedItem="{Binding MoveReason, Mode=TwoWay}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Entry Text="{Binding MoveNote}" Placeholder="Note (needed for expense and other)" MaxLength="200" />
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                        <Button Text="Cash in" Command="{Binding CashInCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        <Button Grid.Column="1" Text="Cash out" Command="{Binding CashOutCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        <Button Grid.Column="2" Text="Open drawer" Style="{StaticResource SecondaryButton}" Command="{Binding NoSaleCommand}" />
+                    </Grid>
+                    <Label Text="Cash out and opening the drawer without a sale need a manager." Style="{StaticResource Caption}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Moves}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CashMoveRow">
+                                <VerticalStackLayout>
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Close the shift -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsOpen}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Close the shift: count the drawer" FontAttributes="Bold" />
+                    <Label Text="Enter how many of each bill and coin, or just the total. The expected amount shows after you count."
+                           Style="{StaticResource Caption}" />
+                    <FlexLayout BindableLayout.ItemsSource="{Binding CountRows}" Wrap="Wrap" JustifyContent="Start">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CountRow">
+                                <Grid ColumnDefinitions="70,90" Margin="0,0,12,6" WidthRequest="172">
+                                    <Label Text="{Binding Label}" VerticalOptions="Center" FontAttributes="Bold" />
+                                    <Entry Grid.Column="1" Text="{Binding Quantity}" Keyboard="Numeric" Placeholder="0" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+                    <Label Text="{Binding CountTotalText, StringFormat='Bills and coins: {0}'}" FontAttributes="Bold" />
+                    <Entry Text="{Binding CountTotal}" Keyboard="Numeric" Placeholder="Or the total counted (₱)" />
+                    <Button Text="Check count" Style="{StaticResource SecondaryButton}" Command="{Binding CheckCountCommand}" />
+                    <Label Text="{Binding PreviewText}" FontAttributes="Bold" IsVisible="{Binding HasPreview}" />
+                    <Entry Text="{Binding OverShortReason}" Placeholder="Reason for over or short" MaxLength="200" IsVisible="{Binding HasPreview}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Close shift" Command="{Binding CloseShiftCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        <Button Grid.Column="1" Text="X-reading so far" Style="{StaticResource SecondaryButton}" Command="{Binding XSoFarCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Button Text="X- and Z-readings" Style="{StaticResource SecondaryButton}" Command="{Binding OpenReadingsCommand}" />
+
+            <!-- Last printed document -->
+            <Label Text="{Binding PrintError}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasPrintError}" />
+            <Button Text="Print again" Style="{StaticResource SecondaryButton}" Command="{Binding PrintAgainCommand}" IsVisible="{Binding HasPrintError}" />
+            <Border Padding="12" StrokeShape="RoundRectangle 6" BackgroundColor="#FFFDF5" HorizontalOptions="Start"
+                    IsVisible="{Binding DocumentText, Converter={StaticResource IsNotNullOrEmptyConverter}}">
+                <Label Text="{Binding DocumentText}" FontFamily="Courier New" FontSize="13" TextColor="Black" />
+            </Border>
+
+            <!-- Settings -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding CanEditSettings}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Cash settings" FontAttributes="Bold" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Switch IsToggled="{Binding ShiftRequired}" VerticalOptions="Center" />
+                        <Label Text="A shift must be open to sell" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="8">
+                        <Switch IsToggled="{Binding BlindCount}" VerticalOptions="Center" />
+                        <Label Text="Blind count (hide the expected cash until counted)" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Label Text="Over or short above this needs a manager (₱)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding VarianceThreshold}" Keyboard="Numeric" />
+                    <Label Text="Usual starting cash (₱)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding DefaultStartingFund}" Keyboard="Numeric" />
+                    <Label Text="Bills and coins to count, separated by commas" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding Denominations}" />
+                    <Button Text="Save cash settings" Command="{Binding SaveSettingsCommand}" IsEnabled="{Binding IsNotBusy}" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -104,6 +104,14 @@ public sealed partial class HomeViewModel : PageViewModel
 
     public bool HasUtangSummary => UtangSummary is not null;
 
+    /// <summary>"Shift 3 open since 8:02 AM (Ana)" or "No shift open".</summary>
+    [ObservableProperty]
+    public partial string ShiftSummary { get; set; } = string.Empty;
+
+    /// <summary>Reminder when an earlier business day has no Z-reading.</summary>
+    [ObservableProperty]
+    public partial string? MissedZ { get; set; }
+
     [RelayCommand]
     public async Task RefreshAsync()
     {
@@ -135,6 +143,20 @@ public sealed partial class HomeViewModel : PageViewModel
             BusinessName = loaded.summary.BusinessName;
             BranchName = loaded.summary.BranchName;
             PendingOutboxCount = loaded.summary.PendingOutboxCount;
+        }
+
+        ShiftSummary = string.Empty;
+        MissedZ = null;
+        if (CanSell)
+        {
+            var (shift, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Cash.ShiftHandler>().GetStatusAsync());
+            if (shift is not null)
+            {
+                ShiftSummary = shift.Open is { } open
+                    ? $"Shift {open.Number} open since {open.OpenedAtLocal:h:mm tt} ({open.OpenedByName})"
+                    : shift.Settings.ShiftRequired ? "No shift open: open one in Cash drawer before selling." : "No shift open.";
+                MissedZ = shift.MissedZ;
+            }
         }
 
         UtangSummary = null;

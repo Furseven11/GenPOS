@@ -34,7 +34,7 @@ public sealed partial class RecordsViewModel(CommandRunner runner, IFileExchange
 {
     private const string AllTypes = "All documents";
 
-    public IReadOnlyList<string> Types { get; } = [AllTypes, "SALE", "VOID", "RETURN", "REPRINT", "PAYMENT", "PAYMENT_VOID"];
+    public IReadOnlyList<string> Types { get; } = [AllTypes, "SALE", "VOID", "RETURN", "REPRINT", "PAYMENT", "PAYMENT_VOID", "CASH_IN", "CASH_OUT", "NO_SALE", "X_READING", "Z_READING"];
 
     public IReadOnlyList<string> DiscountTypes { get; } = ["All types", "SC", "PWD", "SOLO", "NAAC", "MOV"];
 

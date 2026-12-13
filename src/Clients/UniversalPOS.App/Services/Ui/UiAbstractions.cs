@@ -99,6 +99,8 @@ public static class Routes
     public const string SaleReturn = "salereturn";
     public const string BirRegistration = "birregistration";
     public const string Records = "records";
+    public const string CashDrawer = "cashdrawer";
+    public const string Readings = "readings";
 
     /// <summary>Query parameter that carries a scanned barcode to the product screen ("Add product" from price check).</summary>
     public const string BarcodeParameter = "barcode";

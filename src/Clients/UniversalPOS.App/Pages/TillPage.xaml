@@ -26,14 +26,17 @@
 
         <!-- ===== Cart ===== -->
         <Grid x:Name="CartPane" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
                 <Label Text="Cart" Style="{StaticResource Title}" FontSize="24" VerticalOptions="Center" />
                 <Label Grid.Column="1" Text="Wholesale all" VerticalOptions="Center" FontSize="16" />
                 <Switch Grid.Column="2" IsToggled="{Binding WholesaleAll}" IsEnabled="{Binding CanEditCart}" VerticalOptions="Center" />
+                <Button Grid.Column="3" Text="Drawer" Style="{StaticResource Small}" Command="{Binding OpenDrawerScreenCommand}" />
             </Grid>
 
             <ScrollView Grid.Row="1">
                 <VerticalStackLayout Spacing="4">
+                    <Label Text="{Binding ShiftWarning}" TextColor="{StaticResource Danger}" FontAttributes="Bold" Padding="4,8"
+                           IsVisible="{Binding HasShiftWarning}" />
                     <Label Text="Scan an item or tap a tile to start." Style="{StaticResource Caption}" Padding="4,12"
                            IsVisible="{Binding HasLines, Converter={StaticResource InvertedBoolConverter}}" />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" Spacing="4">

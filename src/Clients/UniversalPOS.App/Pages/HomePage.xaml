@@ -28,6 +28,14 @@
                     Command="{Binding GoCommand}" CommandParameter="till" IsVisible="{Binding CanSell}" />
             <Button Text="Today's sales" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="sales"
                     IsVisible="{Binding CanSell}" />
+            <Label Text="{Binding ShiftSummary}" FontAttributes="Bold" IsVisible="{Binding CanSell}" />
+            <Label Text="{Binding MissedZ}" TextColor="{StaticResource Danger}" FontAttributes="Bold"
+                   IsVisible="{Binding MissedZ, Converter={StaticResource IsNotNullConverter}}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding CanSell}">
+                <Button Text="Cash drawer and shift" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="cashdrawer" />
+                <Button Grid.Column="1" Text="X- and Z-readings" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}"
+                        CommandParameter="readings" />
+            </Grid>
             <Button Text="Customers and utang" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="customers"
                     IsVisible="{Binding CanViewCustomers}" />
             <Border Padding="12" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasUtangSummary}">

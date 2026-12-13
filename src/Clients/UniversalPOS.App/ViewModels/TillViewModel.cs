@@ -301,6 +301,7 @@ public sealed partial class TillViewModel : PageViewModel
     {
         _scanner.BarcodeScanned -= OnBarcodeScanned;
         _scanner.BarcodeScanned += OnBarcodeScanned;
+        await RefreshShiftAsync();
         if (_loaded)
         {
             return;
@@ -320,6 +321,24 @@ public sealed partial class TillViewModel : PageViewModel
     }
 
     public void Unload() => _scanner.BarcodeScanned -= OnBarcodeScanned;
+
+    /// <summary>Shown above the cart when selling needs a shift and none is open.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasShiftWarning))]
+    public partial string? ShiftWarning { get; set; }
+
+    public bool HasShiftWarning => ShiftWarning is not null;
+
+    private async Task RefreshShiftAsync()
+    {
+        var (status, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Cash.ShiftHandler>().GetStatusAsync());
+        ShiftWarning = status is { Open: null, Settings.ShiftRequired: true }
+            ? "No shift open. Tap Drawer, count the starting cash and open a shift before selling."
+            : null;
+    }
+
+    [RelayCommand]
+    private Task OpenDrawerScreenAsync() => _navigator.GoToAsync(Routes.CashDrawer);
 
     private void OnBarcodeScanned(object? sender, BarcodeScannedEventArgs e) => _dispatcher.Post(() => _ = ScanAsync(e.Code));
 
