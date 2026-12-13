@@ -232,6 +232,7 @@ public sealed class CompliancePersistenceTests : IAsyncLifetime
         var device = await _db.WithDbAsync(db => db.Devices.Select(d => d.Id).FirstAsync());
         var text = string.Join('\n', Enumerable.Range(1, 40).Select(i => $"Line {i} of a printed document with some text"));
         var appendWatch = new Stopwatch();
+        var appendTimes = new List<long>();
         await InScopeAsync(async sp =>
         {
             var journal = sp.GetRequiredService<IEJournal>();
@@ -247,13 +248,19 @@ public sealed class CompliancePersistenceTests : IAsyncLifetime
                 });
             }
 
-            appendWatch.Start();
-            await uow.ExecuteAsync(ct => journal.AppendAsync(new EJournalInput(tenant, branch, device, null, "SALE", Guid.CreateVersion7(), "ONE", text),
-                ct));
-            appendWatch.Stop();
+            // Median of five single appends, so one slow tick on a shared CI runner doesn't decide the result.
+            for (var n = 0; n < 5; n++)
+            {
+                appendWatch.Restart();
+                await uow.ExecuteAsync(ct => journal.AppendAsync(new EJournalInput(tenant, branch, device, null, "SALE", Guid.CreateVersion7(),
+                    $"ONE-{n}", text), ct));
+                appendWatch.Stop();
+                appendTimes.Add(appendWatch.ElapsedMilliseconds);
+            }
+
             return 0;
         });
-        appendWatch.ElapsedMilliseconds.ShouldBeLessThan(20);
+        appendTimes.Order().ElementAt(2).ShouldBeLessThan(20);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var exportWatch = Stopwatch.StartNew();
