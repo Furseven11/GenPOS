@@ -21,7 +21,7 @@ public sealed record ReturnableLine(int LineNumber, string Name, string UnitCode
 public sealed record RefundMethodChoice(string Code, string Name);
 
 /// <param name="Blocked">Why no return can be taken (voided, outside the window, everything returned), else null.</param>
-public sealed record ReturnPreview(Guid SaleId, string SaleNumber, string? InvoiceNumber, DateTimeOffset OccurredAt, decimal Total,
+public sealed record ReturnPreview(Guid SaleId, string SaleNumber, string? SeriesNumber, DateTimeOffset OccurredAt, decimal Total,
     IReadOnlyList<ReturnableLine> Lines, IReadOnlyList<RefundMethodChoice> Methods, int WindowDays, string? Blocked,
     IReadOnlyList<ReturnRow> Returns);
 

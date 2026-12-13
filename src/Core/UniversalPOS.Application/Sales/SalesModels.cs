@@ -94,9 +94,9 @@ public sealed record CompleteSaleCommand(CartInput Cart, IReadOnlyList<TenderInp
 
 /// <param name="Charged">Part charged to the customer's account (utang).</param>
 /// <param name="CustomerBalance">The customer's balance after the sale, when a customer was chosen.</param>
-/// <param name="InvoiceNumber">The terminal's series number of the sale.</param>
+/// <param name="SeriesNumber">The terminal's series number of the sale (BIR series).</param>
 public sealed record CompleteSaleResult(Guid SaleId, string Number, decimal Total, decimal Tendered, decimal Change, bool PaidWithCash,
-    decimal Charged = 0, decimal? CustomerBalance = null, string? InvoiceNumber = null);
+    decimal Charged = 0, decimal? CustomerBalance = null, string? SeriesNumber = null);
 
 public sealed record VoidSaleCommand(Guid SaleId, string Reason, Guid? ApprovalId = null);
 
@@ -130,7 +130,7 @@ public sealed record SaleListRow(
     string CashierName,
     int LineCount,
     bool IsVoided,
-    string? InvoiceNumber = null);
+    string? SeriesNumber = null);
 
 public sealed record PaymentTotal(string MethodCode, string MethodName, decimal Amount, int Count);
 
@@ -161,7 +161,7 @@ public sealed record SaleDetails(
     string? VoidNumber,
     string? VoidReason,
     bool CanVoidToday,
-    string? InvoiceNumber = null,
+    string? SeriesNumber = null,
     string? SpecialType = null,
     decimal SpecialDiscounts = 0,
     decimal VatExemptions = 0,

@@ -83,7 +83,7 @@ public sealed class CompliancePersistenceTests : IAsyncLifetime
         var returned = await Use<ReturnHandler, ReturnSaleResult>(r => r.ReturnAsync(new ReturnSaleCommand(senior.SaleId,
             [new ReturnLineInput(1, 1)], "CASH", "Allergy")));
 
-        senior.InvoiceNumber.ShouldBe("0000000002");
+        senior.SeriesNumber.ShouldBe("0000000002");
         voided.ShouldBe("0000000001");
         returned.Number.ShouldBe("0000000001");
         returned.Refund.ShouldBe(80m);
@@ -134,7 +134,7 @@ public sealed class CompliancePersistenceTests : IAsyncLifetime
         (await _db.WithDbAsync(db => db.EJournal.CountAsync())).ShouldBe(1);
         (await _db.WithDbAsync(db => db.DocumentSeries.SingleAsync())).LastNumber.ShouldBe(1);
         await _db.WithDbAsync(db => db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_payments"));
-        (await SellAsync(med, pc, 1, 112)).InvoiceNumber.ShouldBe("0000000002");
+        (await SellAsync(med, pc, 1, 112)).SeriesNumber.ShouldBe("0000000002");
         (await Use<EJournalHandler, TerminalTotalsView>(h => h.TotalsAsync())).GrandTotal.ShouldBe(224m);
     }
 
@@ -210,7 +210,7 @@ public sealed class CompliancePersistenceTests : IAsyncLifetime
         roles.Single(r => r.Code == SystemRoles.Cashier).PermissionKeys.ShouldContain(Permissions.SalesSpecialDiscount);
         roles.Single(r => r.Code == SystemRoles.Cashier).PermissionKeys.ShouldNotContain(Permissions.SalesReturn);
         roles.Single(r => r.Code == SystemRoles.Manager).PermissionKeys.ShouldContain(Permissions.SalesReturn);
-        (await SellAsync(med, pc, 1, 112)).InvoiceNumber.ShouldBe("0000000001");
+        (await SellAsync(med, pc, 1, 112)).SeriesNumber.ShouldBe("0000000001");
     }
 
     [Fact]

@@ -42,8 +42,8 @@ public sealed partial class SalesTests
         var second = await Checkout.CompleteAsync(new CompleteSaleCommand(Cart(new CartLineInput(coke, Unit("PC"), 2)), [Cash(224)]));
         var voidNumber = await Checkout.VoidAsync(new VoidSaleCommand(first.SaleId, "Wrong item"));
 
-        first.InvoiceNumber.ShouldBe("0000000001");
-        second.InvoiceNumber.ShouldBe("0000000002");
+        first.SeriesNumber.ShouldBe("0000000001");
+        second.SeriesNumber.ShouldBe("0000000002");
         voidNumber.ShouldBe("0000000001");
         var totals = await _app.Get<EJournalHandler>().TotalsAsync();
         totals.GrandTotal.ShouldBe(336m);
@@ -51,7 +51,7 @@ public sealed partial class SalesTests
         totals.Invoices.ShouldBe(2);
         totals.VoidCount.ShouldBe(1);
         totals.TotalsMatch.ShouldBeTrue();
-        totals.LastInvoice.ShouldBe("0000000002");
+        totals.LastSeriesNumber.ShouldBe("0000000002");
         Store.Journal.Select(j => j.DocumentType).ShouldBe([DocumentTypes.Sale, DocumentTypes.Sale, DocumentTypes.Void]);
         Store.Journal[0].Text.ShouldContain("Ref No.");
         Store.Journal[0].Text.ShouldContain("NOT AN INVOICE");

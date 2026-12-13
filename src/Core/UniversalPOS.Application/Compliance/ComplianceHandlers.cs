@@ -189,7 +189,7 @@ public sealed record EJournalRow(long Sequence, DateTimeOffset LocalTime, string
 
 public sealed record TerminalTotalsView(decimal GrandTotal, decimal GrossSales, decimal RegularDiscounts, decimal SpecialDiscounts,
     decimal VatExemptions, decimal VatableSales, decimal Vat, decimal VatExemptSales, decimal ZeroRatedSales, decimal Voids, decimal Returns,
-    long Invoices, long VoidCount, long ReturnCount, string? LastInvoice, bool TotalsMatch);
+    long Invoices, long VoidCount, long ReturnCount, string? LastSeriesNumber, bool TotalsMatch);
 
 public enum ExportFormat
 {
@@ -299,7 +299,7 @@ public sealed class EJournalHandler(
     private static string Stamp(DateTimeOffset t) => t.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 }
 
-public sealed record DiscountRegisterRow(DateTimeOffset LocalTime, string InvoiceNumber, string SaleNumber, string TypeCode, string BeneficiaryName,
+public sealed record DiscountRegisterRow(DateTimeOffset LocalTime, string SeriesNumber, string SaleNumber, string TypeCode, string BeneficiaryName,
     string MaskedId, decimal Gross, decimal Discount, decimal VatExemption, decimal Net);
 
 /// <summary>Special-discount register per type and period (for the tax-deduction claims). IDs are shown masked.</summary>
@@ -327,7 +327,7 @@ public sealed class DiscountRegisterHandler(
         Csv.AppendRecord(sb, ["date_time", "invoice_number", "sale_number", "type", "beneficiary", "id", "gross", "discount", "vat_exemption", "net"]);
         foreach (var r in rows)
         {
-            Csv.AppendRecord(sb, [r.LocalTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), r.InvoiceNumber, r.SaleNumber, r.TypeCode,
+            Csv.AppendRecord(sb, [r.LocalTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), r.SeriesNumber, r.SaleNumber, r.TypeCode,
                 Csv.ProtectText(r.BeneficiaryName), r.MaskedId, Num(r.Gross), Num(r.Discount), Num(r.VatExemption), Num(r.Net)]);
         }
 
