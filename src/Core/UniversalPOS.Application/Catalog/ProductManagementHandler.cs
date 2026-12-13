@@ -40,6 +40,9 @@ public sealed record UpdateProductCommand(
 
 public sealed record SetProductActiveCommand(Guid ProductId, bool Active, Guid? ApprovalId = null);
 
+/// <summary>Sprint 06 product flags: SC/PWD 20 % qualified, basic necessity / prime commodity, can be returned.</summary>
+public sealed record SetProductComplianceFlagsCommand(Guid ProductId, bool ScPwdQualified, bool Bnpc, bool Returnable, Guid? ApprovalId = null);
+
 public sealed record AddPackSizeCommand(Guid ProductId, Guid UnitId, decimal QuantityInBase, Guid? ApprovalId = null);
 
 public sealed record RemovePackSizeCommand(Guid ProductId, Guid UnitId, Guid? ApprovalId = null);
@@ -164,6 +167,22 @@ public sealed class ProductManagementHandler(
         var product = await LoadAsync(actor, command.ProductId, cancellationToken);
         product.SetActive(command.Active, clock.UtcNow);
         await SaveAsync(actor, product, command.Active ? "product.activated" : "product.deactivated", new { command.Active }, null,
+            cancellationToken);
+    }
+
+    public async Task SetComplianceFlagsAsync(SetProductComplianceFlagsCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.CatalogManage, command.ApprovalId, cancellationToken);
+        var product = await LoadAsync(actor, command.ProductId, cancellationToken);
+        if (product.ScPwdQualified == command.ScPwdQualified && product.Bnpc == command.Bnpc && product.Returnable == command.Returnable)
+        {
+            return;
+        }
+
+        var old = new { product.ScPwdQualified, product.Bnpc, product.Returnable };
+        product.SetComplianceFlags(command.ScPwdQualified, command.Bnpc, command.Returnable, clock.UtcNow);
+        await SaveAsync(actor, product, "product.flags_updated", new { command.ScPwdQualified, command.Bnpc, command.Returnable }, old,
             cancellationToken);
     }
 

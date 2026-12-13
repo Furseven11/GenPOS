@@ -1,11 +1,18 @@
 using System.Globalization;
 using System.Text;
 using UniversalPOS.Application.Abstractions.Hardware;
+using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Compliance;
 using UniversalPOS.Domain.Sales;
 
 namespace UniversalPOS.Application.Sales;
 
+/// <summary>The beneficiary block of a special-discount sale.</summary>
+/// <param name="IdText">The ID as printed: in full on the registered layout (BIR requires it), masked otherwise.</param>
+public sealed record SpecialReceiptInfo(string TypeCode, string TypeName, string IdLabel, string Name, string IdText, string? Tin);
+
 /// <summary>What a receipt shows, gathered from the sale, the business and the store.</summary>
+/// <param name="Registration">The terminal's complete BIR registration in force when the sale was made, else null.</param>
 public sealed record ReceiptData(
     string BusinessName,
     string StoreName,
@@ -16,15 +23,28 @@ public sealed record ReceiptData(
     string? Footer,
     string? VoidNumber,
     DateTimeOffset? ReprintedAtLocal,
-    Customers.CreditReceiptInfo? Credit = null);
+    Customers.CreditReceiptInfo? Credit = null,
+    TerminalRegistration? Registration = null,
+    SpecialReceiptInfo? Special = null,
+    string? BuyerTin = null);
+
+/// <summary>The seller part of every document: the business as registered with the BIR, or the store as set up.</summary>
+public sealed record DocumentHeader(string BusinessName, string StoreName, string? Address, TerminalRegistration? Registration)
+{
+    public bool Registered => Registration is { IsComplete: true };
+}
 
 /// <summary>
-/// Builds the receipt for the paper width. Until the terminal is registered with the BIR (Sprint 06 and later) the
-/// receipt carries <see cref="UnregisteredHeader"/> and never the words of a registered receipt.
+/// Builds receipts and documents for the paper width. Until the terminal's BIR registration is complete, documents carry
+/// <see cref="UnregisteredHeader"/> and never the registered title; with it they use the registered layout (RR 7-2024:
+/// seller and TIN, document number from the terminal's series, VAT breakdown, buyer, supplier/accreditation/PTU footer).
 /// </summary>
-public static class ReceiptBuilder
+public static partial class ReceiptBuilder
 {
     public const string UnregisteredHeader = "NOT AN INVOICE — SYSTEM NOT YET REGISTERED WITH BIR";
+
+    /// <summary>Title of a registered sales document.</summary>
+    public const string RegisteredTitle = "INVOICE";
 
     public static int Columns(PaperWidth width) => width == PaperWidth.Mm58 ? 32 : 48;
 
@@ -32,19 +52,10 @@ public static class ReceiptBuilder
     {
         ArgumentNullException.ThrowIfNull(data);
         var s = data.Sale;
-        var lines = new List<ReceiptLine>
-        {
-            new ReceiptTextLine(data.BusinessName, ReceiptAlignment.Center, Bold: true, DoubleSize: true),
-            new ReceiptTextLine(data.StoreName, ReceiptAlignment.Center),
-        };
-        if (!string.IsNullOrWhiteSpace(data.Address))
-        {
-            lines.Add(new ReceiptTextLine(data.Address, ReceiptAlignment.Center));
-        }
-
-        lines.Add(new ReceiptSeparatorLine('='));
-        lines.Add(new ReceiptTextLine(UnregisteredHeader, ReceiptAlignment.Center, Bold: true));
-        lines.Add(new ReceiptSeparatorLine('='));
+        var header = new DocumentHeader(data.BusinessName, data.StoreName, data.Address, data.Registration);
+        var reg = header.Registered ? data.Registration : null;
+        var lines = new List<ReceiptLine>();
+        Header(lines, header, reg is null ? null : s.ChargedAmount > Money.Zero ? "CHARGE " + RegisteredTitle : "CASH " + RegisteredTitle);
         if (data.ReprintedAtLocal is { } reprint)
         {
             lines.Add(new ReceiptTextLine($"REPRINT {Time(reprint)}", ReceiptAlignment.Center, Bold: true));
@@ -53,6 +64,12 @@ public static class ReceiptBuilder
         if (data.VoidNumber is not null)
         {
             lines.Add(new ReceiptTextLine($"VOIDED ({data.VoidNumber})", ReceiptAlignment.Center, Bold: true));
+        }
+
+        if (s.InvoiceNumber is not null)
+        {
+            lines.Add(new ReceiptColumnsLine(reg is null ? "Ref No." : "Invoice No.",
+                s.InvoiceNumber, Bold: true));
         }
 
         lines.Add(new ReceiptColumnsLine("Sale", s.Number));
@@ -77,14 +94,38 @@ public static class ReceiptBuilder
             {
                 lines.Add(new ReceiptColumnsLine("  Less discount", "-" + Amount(l.LineDiscount.Amount)));
             }
+
+            if (l.VatExemption.Amount > 0)
+            {
+                lines.Add(new ReceiptColumnsLine("  Less VAT (exempt)", "-" + Amount(l.VatExemption.Amount)));
+            }
+
+            if (l.SpecialDiscount.Amount > 0)
+            {
+                var label = l.SpecialKind == SpecialDiscountKind.Bnpc ? $"  Less {s.SpecialDiscountType} BNPC disc." : $"  Less {s.SpecialDiscountType} discount";
+                lines.Add(new ReceiptColumnsLine(label, "-" + Amount(l.SpecialDiscount.Amount)));
+            }
         }
 
         lines.Add(new ReceiptSeparatorLine());
         lines.Add(new ReceiptColumnsLine($"Items: {Qty(s.Lines.Sum(l => l.Quantity.Value))}", string.Empty));
-        if (s.SaleDiscount.Amount > 0)
+        if (s.SaleDiscount.Amount > 0 || s.SpecialDiscounts.Amount > 0)
         {
-            lines.Add(new ReceiptColumnsLine("Subtotal", Amount(s.GrossTotal.Amount - s.LineDiscounts.Amount)));
-            lines.Add(new ReceiptColumnsLine("Sale discount", "-" + Amount(s.SaleDiscount.Amount)));
+            lines.Add(new ReceiptColumnsLine("Total sales (VAT incl.)", Amount(s.GrossTotal.Amount)));
+            if (s.LineDiscounts.Amount + s.SaleDiscount.Amount > 0)
+            {
+                lines.Add(new ReceiptColumnsLine("Less discounts", "-" + Amount(s.LineDiscounts.Amount + s.SaleDiscount.Amount)));
+            }
+
+            if (s.VatExemptions.Amount > 0)
+            {
+                lines.Add(new ReceiptColumnsLine("Less VAT (SC/PWD)", "-" + Amount(s.VatExemptions.Amount)));
+            }
+
+            if (s.SpecialDiscounts.Amount > 0)
+            {
+                lines.Add(new ReceiptColumnsLine($"Less {s.SpecialDiscountType} discount", "-" + Amount(s.SpecialDiscounts.Amount)));
+            }
         }
 
         lines.Add(new ReceiptColumnsLine("TOTAL", Amount(s.Total.Amount), Bold: true));
@@ -104,19 +145,119 @@ public static class ReceiptBuilder
         }
 
         lines.Add(new ReceiptSeparatorLine());
-        lines.Add(new ReceiptColumnsLine("VATable sales", Amount(s.VatableSales.Amount)));
-        lines.Add(new ReceiptColumnsLine("VAT", Amount(s.VatAmount.Amount)));
-        lines.Add(new ReceiptColumnsLine("VAT-exempt sales", Amount(s.VatExemptSales.Amount)));
-        lines.Add(new ReceiptColumnsLine("Zero-rated sales", Amount(s.ZeroRatedSales.Amount)));
+        if (reg is null || reg.VatRegistered)
+        {
+            lines.Add(new ReceiptColumnsLine("VATable sales", Amount(s.VatableSales.Amount)));
+            lines.Add(new ReceiptColumnsLine("VAT", Amount(s.VatAmount.Amount)));
+            lines.Add(new ReceiptColumnsLine("VAT-exempt sales", Amount(s.VatExemptSales.Amount)));
+            lines.Add(new ReceiptColumnsLine("Zero-rated sales", Amount(s.ZeroRatedSales.Amount)));
+        }
+
+        if (data.Special is { } sp)
+        {
+            lines.Add(new ReceiptSeparatorLine());
+            lines.Add(new ReceiptColumnsLine(sp.TypeName, string.Empty, Bold: true));
+            lines.Add(new ReceiptColumnsLine("Name", sp.Name));
+            lines.Add(new ReceiptColumnsLine(sp.IdLabel, sp.IdText));
+            if (!string.IsNullOrWhiteSpace(sp.Tin))
+            {
+                lines.Add(new ReceiptColumnsLine("TIN", sp.Tin));
+            }
+
+            lines.Add(new ReceiptFeedLine(1));
+            lines.Add(new ReceiptColumnsLine("Signature", "____________________"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(s.BuyerName) || !string.IsNullOrWhiteSpace(s.BuyerAddress) || !string.IsNullOrWhiteSpace(data.BuyerTin))
+        {
+            lines.Add(new ReceiptSeparatorLine());
+            lines.Add(new ReceiptColumnsLine("Sold to", s.BuyerName ?? string.Empty));
+            if (!string.IsNullOrWhiteSpace(s.BuyerAddress))
+            {
+                lines.Add(new ReceiptTextLine("Address: " + s.BuyerAddress));
+            }
+
+            if (!string.IsNullOrWhiteSpace(data.BuyerTin))
+            {
+                lines.Add(new ReceiptColumnsLine("TIN", data.BuyerTin));
+            }
+        }
+
         if (!string.IsNullOrWhiteSpace(data.Footer))
         {
             lines.Add(new ReceiptSeparatorLine());
             lines.Add(new ReceiptTextLine(data.Footer, ReceiptAlignment.Center));
         }
 
-        lines.Add(new ReceiptTextLine(UnregisteredHeader, ReceiptAlignment.Center));
-        lines.Add(new ReceiptFeedLine(3));
+        Footer(lines, header);
         return new ReceiptDocument(width, lines);
+    }
+
+    /// <summary>Seller block and title. <paramref name="registeredTitle"/> is used only on the registered layout.</summary>
+    internal static void Header(List<ReceiptLine> lines, DocumentHeader header, string? registeredTitle)
+    {
+        if (header.Registered && header.Registration is { } r)
+        {
+            lines.Add(new ReceiptTextLine(r.SellerName, ReceiptAlignment.Center, Bold: true, DoubleSize: true));
+            if (!string.IsNullOrWhiteSpace(r.BusinessStyle))
+            {
+                lines.Add(new ReceiptTextLine(r.BusinessStyle, ReceiptAlignment.Center));
+            }
+
+            lines.Add(new ReceiptTextLine(r.SellerAddress, ReceiptAlignment.Center));
+            lines.Add(new ReceiptTextLine((r.VatRegistered ? "VAT REG TIN " : "NON-VAT REG TIN ") + r.Tin, ReceiptAlignment.Center));
+            lines.Add(new ReceiptTextLine($"MIN {r.Min}  SN {r.SerialNumber}", ReceiptAlignment.Center));
+            lines.Add(new ReceiptSeparatorLine('='));
+            lines.Add(new ReceiptTextLine(registeredTitle ?? RegisteredTitle, ReceiptAlignment.Center, Bold: true, DoubleSize: true));
+            lines.Add(new ReceiptSeparatorLine('='));
+            return;
+        }
+
+        lines.Add(new ReceiptTextLine(header.BusinessName, ReceiptAlignment.Center, Bold: true, DoubleSize: true));
+        lines.Add(new ReceiptTextLine(header.StoreName, ReceiptAlignment.Center));
+        if (!string.IsNullOrWhiteSpace(header.Address))
+        {
+            lines.Add(new ReceiptTextLine(header.Address, ReceiptAlignment.Center));
+        }
+
+        lines.Add(new ReceiptSeparatorLine('='));
+        lines.Add(new ReceiptTextLine(UnregisteredHeader, ReceiptAlignment.Center, Bold: true));
+        lines.Add(new ReceiptSeparatorLine('='));
+    }
+
+    /// <summary>Supplier, accreditation and PTU block (registered), or the "not registered" line again.</summary>
+    internal static void Footer(List<ReceiptLine> lines, DocumentHeader header)
+    {
+        if (header.Registered && header.Registration is { } r)
+        {
+            lines.Add(new ReceiptSeparatorLine());
+            lines.Add(new ReceiptTextLine(r.SupplierName, ReceiptAlignment.Center));
+            lines.Add(new ReceiptTextLine(r.SupplierAddress, ReceiptAlignment.Center));
+            lines.Add(new ReceiptTextLine("TIN " + r.SupplierTin, ReceiptAlignment.Center));
+            lines.Add(new ReceiptTextLine("Accreditation No. " + r.AccreditationNumber, ReceiptAlignment.Center));
+            if (r.AccreditationValidFrom is { } from)
+            {
+                lines.Add(new ReceiptTextLine("Date issued " + Day(from) + (r.AccreditationValidUntil is { } until ? " valid until " + Day(until) : string.Empty),
+                    ReceiptAlignment.Center));
+            }
+
+            lines.Add(new ReceiptTextLine("PTU No. " + r.PtuNumber, ReceiptAlignment.Center));
+            if (r.PtuDate is { } ptu)
+            {
+                lines.Add(new ReceiptTextLine("Date issued " + Day(ptu), ReceiptAlignment.Center));
+            }
+
+            if (!string.IsNullOrWhiteSpace(r.FooterText))
+            {
+                lines.Add(new ReceiptTextLine(r.FooterText, ReceiptAlignment.Center));
+            }
+        }
+        else
+        {
+            lines.Add(new ReceiptTextLine(UnregisteredHeader, ReceiptAlignment.Center));
+        }
+
+        lines.Add(new ReceiptFeedLine(3));
     }
 
     /// <summary>The receipt as plain text lines of the paper's column count (preview and ESC/POS text mode).</summary>
@@ -209,7 +350,9 @@ public static class ReceiptBuilder
         LinePriceSource.Break or LinePriceSource.WholesaleAll => " W",
         LinePriceSource.Override => " *",
         _ => string.Empty,
-    };
+    } + (l.SpecialKind is null ? string.Empty : " S");
+
+    private static string Day(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private static string Time(DateTimeOffset t) => t.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 

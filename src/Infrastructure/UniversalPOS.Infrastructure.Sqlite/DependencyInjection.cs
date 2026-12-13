@@ -61,6 +61,15 @@ public static class DependencyInjection
         services.AddScoped<ICustomerRepository, CustomerRepository>();
         services.AddScoped<ICustomerLedgerRepository, CustomerLedgerRepository>();
         services.AddScoped<IDocumentNumberer, DocumentNumberer>();
+
+        // BIR controls (docs/SPRINT-06.md)
+        services.AddSingleton<Application.Abstractions.Security.IFieldProtector, FieldProtector>();
+        services.AddScoped<ITerminalRegistrationRepository, TerminalRegistrationRepository>();
+        services.AddScoped<IDocumentSeriesRepository, DocumentSeriesRepository>();
+        services.AddScoped<ITerminalTotalsRepository, TerminalTotalsRepository>();
+        services.AddScoped<IDiscountBeneficiaryRepository, DiscountBeneficiaryRepository>();
+        services.AddScoped<IComplianceSettingsRepository, ComplianceSettingsRepository>();
+        services.AddScoped<IEJournal, EJournal>();
         return services;
 
         static void Configure(IServiceProvider sp, DbContextOptionsBuilder o) =>

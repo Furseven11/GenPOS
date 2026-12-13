@@ -28,7 +28,8 @@ public sealed class CustomerPaymentHandler(
     IOutboxWriter outbox,
     IAuditLog auditLog,
     IIdGenerator ids,
-    IClock clock)
+    IClock clock,
+    Compliance.ComplianceService compliance)
 {
     public const string PaymentPrefix = "PAY";
     public const string PaymentVoidPrefix = "PVD";
@@ -67,6 +68,8 @@ public sealed class CustomerPaymentHandler(
             await auditLog.AppendAsync(new AuditEntry("customer.payment", "customer", customer.Id, actor.TenantId, actor.BranchId, actor.DeviceId,
                 actor.UserId, null, AuditJson.Of(new { number, amount = payment.Amount.Amount, method = method.Code, balance = line.BalanceAfter.Amount })),
                 ct);
+            var slip = await SlipAsync(actor, payment, customer, line, null, false, PaperWidth.Mm80, ct);
+            await compliance.JournalAsync(actor, Compliance.DocumentTypes.Payment, payment.Id, number, slip, ct);
         }, cancellationToken);
         var p = payment!;
         return new TakePaymentResult(p.Id, p.Number, p.Amount.Amount, p.Change.Amount, line!.BalanceAfter.Amount, method.IsCash);
@@ -112,6 +115,8 @@ public sealed class CustomerPaymentHandler(
             ledger.Add(paymentVoid);
             await ledgerService.PostAsync(actor, customer, CustomerTransactionType.PaymentReversal, payment.Amount,
                 new CustomerReference("payment_void", paymentVoid.Id, number), command.Reason, original.Id, actor.ApprovedBy, ct);
+            var slip = await SlipAsync(actor, payment, customer, original, number, false, PaperWidth.Mm80, ct);
+            await compliance.JournalAsync(actor, Compliance.DocumentTypes.PaymentVoid, paymentVoid.Id, number, slip, ct);
             await outbox.EnqueueAsync(CustomerEvents.PaymentVoided, "customer_payment_void", paymentVoid.Id, new
             {
                 paymentVoid.Id,
@@ -176,18 +181,28 @@ public sealed class CustomerPaymentHandler(
         var customer = await ledgerService.LoadAsync(actor, payment.CustomerId, cancellationToken);
         var line = await ledger.GetByReferenceAsync("payment", payment.Id, cancellationToken)
                    ?? throw new InvalidOperationException("The payment has no ledger line.");
-        var branch = await branches.GetAsync(actor.BranchId, cancellationToken);
-        var profile = await profiles.GetByTenantAsync(actor.TenantId, cancellationToken);
-        var cashier = (await users.GetAsync(payment.UserId, cancellationToken))?.DisplayName ?? "?";
-        var zone = StoreTime.Zone(branch?.TimeZone);
         var voidNumber = payment.Status == CustomerPaymentStatus.Voided ? (await ledger.GetPaymentVoidAsync(payment.Id, cancellationToken))?.Number : null;
+        var slip = await SlipAsync(actor, payment, customer, line, voidNumber, reprint, width, cancellationToken);
         if (reprint)
         {
-            await unitOfWork.ExecuteAsync(ct => auditLog.AppendAsync(new AuditEntry("customer.payment_reprinted", "customer", customer.Id,
-                actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, null, AuditJson.Of(new { payment = payment.Number })), ct),
-                cancellationToken);
+            await unitOfWork.ExecuteAsync(async ct =>
+            {
+                await auditLog.AppendAsync(new AuditEntry("customer.payment_reprinted", "customer", customer.Id,
+                    actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, null, AuditJson.Of(new { payment = payment.Number })), ct);
+                await compliance.JournalAsync(actor, Compliance.DocumentTypes.Reprint, payment.Id, payment.Number, slip, ct);
+            }, cancellationToken);
         }
 
+        return slip;
+    }
+
+    private async Task<ReceiptDocument> SlipAsync(Actor actor, CustomerPayment payment, Customer customer, CustomerTransaction line, string? voidNumber,
+        bool reprint, PaperWidth width, CancellationToken ct)
+    {
+        var branch = await branches.GetAsync(actor.BranchId, ct);
+        var profile = await profiles.GetByTenantAsync(actor.TenantId, ct);
+        var cashier = (await users.GetAsync(payment.UserId, ct))?.DisplayName ?? "?";
+        var zone = StoreTime.Zone(branch?.TimeZone);
         return CustomerDocuments.PaymentSlip(new PaymentSlipData(profile?.DisplayName ?? "Store", branch?.Name ?? string.Empty, branch?.Address,
             payment, customer.Code, customer.Name, line.BalanceAfter.Amount - line.Amount.Amount, line.BalanceAfter.Amount, cashier,
             StoreTime.ToLocal(payment.OccurredAt, zone), voidNumber, reprint ? StoreTime.ToLocal(clock.UtcNow, zone) : null), width);

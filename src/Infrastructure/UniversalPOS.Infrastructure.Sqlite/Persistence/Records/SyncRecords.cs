@@ -89,3 +89,21 @@ public sealed class AuditLogRecord
     public string PrevHash { get; set; } = null!;
     public string Hash { get; set; } = null!;
 }
+
+/// <summary>One issued document in the terminal's e-journal (Sprint 06): append-only and hash-chained per device.</summary>
+public sealed class EJournalRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid DeviceId { get; set; }
+    public long Sequence { get; set; }
+    public Guid? UserId { get; set; }
+    public string DocumentType { get; set; } = null!;
+    public Guid DocumentId { get; set; }
+    public string DocumentNumber { get; set; } = null!;
+    public string Text { get; set; } = null!;
+    public DateTimeOffset OccurredAt { get; set; }
+    public string PrevHash { get; set; } = null!;
+    public string Hash { get; set; } = null!;
+}

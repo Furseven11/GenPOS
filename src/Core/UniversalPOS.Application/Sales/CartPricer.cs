@@ -11,7 +11,8 @@ using UniversalPOS.Domain.Sales;
 namespace UniversalPOS.Application.Sales;
 
 /// <summary>A priced cart with the domain drafts the checkout turns into a sale.</summary>
-internal sealed record PricingResult(PricedCart Cart, IReadOnlyList<SaleLineDraft> Drafts, Money SaleDiscount, SalesSettings Settings);
+internal sealed record PricingResult(PricedCart Cart, IReadOnlyList<SaleLineDraft> Drafts, Money SaleDiscount, SalesSettings Settings,
+    Compliance.SpecialResolution? Special = null);
 
 /// <summary>
 /// Prices a cart from the database every time: store price in force, quantity breaks and the price mode, overrides,
@@ -26,6 +27,8 @@ public sealed class CartPricer(
     IPriceBreakRepository priceBreaks,
     IStockRepository stock,
     ISalesSettingsRepository salesSettings,
+    Compliance.SpecialDiscountResolver specialResolver,
+    Compliance.ComplianceService compliance,
     IClock clock)
 {
     internal async Task<PricingResult> PriceAsync(Actor actor, CartInput cart, CancellationToken ct)
@@ -44,6 +47,8 @@ public sealed class CartPricer(
         }
 
         var now = clock.UtcNow;
+        var special = cart.Special is null ? null : await specialResolver.ResolveAsync(actor, cart.Special, ct);
+        var capLeft = special?.Request.BnpcCapRemaining.Amount ?? 0m;
         var ids = cart.Lines.Select(l => l.ProductId).Distinct().ToList();
         var productMap = (await products.ListByIdsAsync(ids, ct)).Where(p => p.TenantId == actor.TenantId).ToDictionary(p => p.Id);
         var unitMap = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id);
@@ -57,6 +62,7 @@ public sealed class CartPricer(
         var balances = (await stock.ListBalancesAsync(actor.BranchId, ids, ct)).ToDictionary(b => b.ProductId);
 
         var drafts = new List<SaleLineDraft>();
+        var sharable = new List<bool>();
         var meta = new List<(CartLineInput Input, Product Product, UnitOfMeasure Unit, string? BreakHint, IReadOnlyList<UnitChoice> Units)>();
         decimal maxPercent = 0;
         var hasOverride = false;
@@ -109,7 +115,16 @@ public sealed class CartPricer(
             }
 
             var gross = SaleMath.Gross(price, qty);
-            var discount = Rule(() => SaleMath.Discount(gross, input.Discount, input.DiscountPercent));
+
+            // A line that gets the special discount takes no other discount (no double discount).
+            var getsSpecial = special is not null && ((product.ScPwdQualified && special.Rule.QualifiedPercent > 0)
+                                                      || (product.Bnpc && special.Rule.BnpcPercent > 0 && capLeft > 0));
+            if (getsSpecial && !product.ScPwdQualified)
+            {
+                capLeft -= Math.Min(capLeft, gross.Amount);
+            }
+
+            var discount = getsSpecial ? Money.Zero : Rule(() => SaleMath.Discount(gross, input.Discount, input.DiscountPercent));
             if (gross.Amount > 0 && discount.Amount > 0)
             {
                 maxPercent = Math.Max(maxPercent, discount.Amount * 100m / gross.Amount);
@@ -121,7 +136,8 @@ public sealed class CartPricer(
             var unitCost = tracks && balances.TryGetValue(product.Id, out var b) ? b.AverageCost : Money.Zero;
             drafts.Add(new SaleLineDraft(product.Id, product.Sku, product.ReceiptName, unit.Id, unit.Code, qty,
                 new Quantity(qty.Value * product.QuantityInBase(unit.Id).Value), price, retail.Amount, source, discount, product.TaxCategoryId,
-                category?.Kind ?? TaxKind.Vat, rate, tracks, unitCost));
+                category?.Kind ?? TaxKind.Vat, rate, tracks, unitCost, product.ScPwdQualified, product.Bnpc, product.Returnable));
+            sharable.Add(!getsSpecial);
             var choices = product.Units
                 .OrderBy(u => u.QuantityInBase)
                 .Where(u => unitMap.ContainsKey(u.UnitId))
@@ -130,14 +146,14 @@ public sealed class CartPricer(
             meta.Add((input, product, unit, BreakHint(active), choices));
         }
 
-        var lineBase = drafts.Sum(d => SaleMath.Gross(d.UnitPrice, d.Quantity).Amount - d.LineDiscount.Amount);
+        var lineBase = drafts.Where((_, i) => sharable[i]).Sum(d => SaleMath.Gross(d.UnitPrice, d.Quantity).Amount - d.LineDiscount.Amount);
         var saleDiscount = Rule(() => SaleMath.Discount(new Money(lineBase), cart.SaleDiscount, cart.SaleDiscountPercent));
         if (lineBase > 0 && saleDiscount.Amount > 0)
         {
             maxPercent = Math.Max(maxPercent, saleDiscount.Amount * 100m / lineBase);
         }
 
-        var (computed, totals) = Rule(() => SaleMath.Compute(drafts, saleDiscount));
+        var (computed, totals) = Rule(() => SaleMath.Compute(drafts, saleDiscount, special?.Request));
 
         // Stock warning per product: the whole cart's base quantity against what the store shows on hand.
         var wanted = drafts.Where(d => d.TracksStock).GroupBy(d => d.ProductId).ToDictionary(g => g.Key, g => g.Sum(d => d.QuantityInBase.Value));
@@ -159,13 +175,28 @@ public sealed class CartPricer(
 
             lines.Add(new PricedLine(i, d.ProductId, d.Sku, d.Name, d.UnitId, d.UnitCode, unit.DecimalPlaces, d.Quantity.Value, d.QuantityInBase.Value,
                 d.UnitPrice.Amount, d.ListPrice.Amount, d.PriceSource, computed[i].Gross.Amount, computed[i].LineDiscount.Amount, computed[i].Net.Amount,
-                input.Amount, product.AllowPriceOverride, warning, hint, choices));
+                input.Amount, product.AllowPriceOverride, warning, hint, choices, computed[i].SpecialDiscount.Amount,
+                computed[i].VatExemption.Amount, computed[i].SpecialKind is not null));
+        }
+
+        var complianceSettings = await compliance.SettingsAsync(actor.TenantId, ct);
+        string? note = null;
+        if (special is not null)
+        {
+            note = computed.Any(c => c.SpecialKind is not null)
+                ? $"{special.Rule.Name}: {special.Name}"
+                  + (special.Rule.BnpcPercent > 0
+                      ? $" · BNPC left this week ₱{special.Request.BnpcCapRemaining.Amount.ToString("#,##0.00", CultureInfo.InvariantCulture)}"
+                      : string.Empty)
+                : $"No item in the cart gets the {special.Rule.Name} discount.";
         }
 
         var priced = new PricedCart(lines, totals.Gross.Amount, totals.LineDiscounts.Amount, totals.SaleDiscount.Amount, totals.Total.Amount,
             totals.VatableSales.Amount, totals.Vat.Amount, totals.VatExemptSales.Amount, totals.ZeroRatedSales.Amount,
-            drafts.Sum(d => d.Quantity.Value), decimal.Round(maxPercent, 2), settings.DiscountLimitPercent, hasOverride);
-        return new PricingResult(priced, drafts, saleDiscount, settings);
+            drafts.Sum(d => d.Quantity.Value), decimal.Round(maxPercent, 2), settings.DiscountLimitPercent, hasOverride,
+            totals.SpecialDiscounts.Amount, totals.VatExemptions.Amount, special?.Rule.Code, note,
+            totals.Total.Amount >= complianceSettings.BuyerDetailsThreshold);
+        return new PricingResult(priced, drafts, saleDiscount, settings, special);
     }
 
     internal Task<SalesSettings> SettingsAsync(Guid tenantId, CancellationToken ct) => salesSettings.GetAsync(tenantId, ct);

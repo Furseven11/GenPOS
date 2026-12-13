@@ -37,7 +37,7 @@ public sealed class SalesQueries(
         return new SalesDay(d,
             rows.Select(s => new SaleListRow(s.Id, s.Number, StoreTime.ToLocal(s.OccurredAt, zone), s.Total.Amount,
                 string.Join(" + ", s.Payments.Where(p => p.Amount.Amount > 0).Select(p => p.MethodName)),
-                people.GetValueOrDefault(s.UserId) ?? "?", s.Lines.Count, s.Status == SaleStatus.Voided)).ToList(),
+                people.GetValueOrDefault(s.UserId) ?? "?", s.Lines.Count, s.Status == SaleStatus.Voided, s.InvoiceNumber)).ToList(),
             completed.Count, completed.Sum(s => s.Total.Amount), rows.Where(s => s.Status == SaleStatus.Voided).Sum(s => s.Total.Amount),
             byMethod, all);
     }
@@ -60,12 +60,15 @@ public sealed class SalesQueries(
         var zone = StoreTime.Zone((await branches.GetAsync(actor.BranchId, cancellationToken))?.TimeZone);
         var saleVoid = sale.Status == SaleStatus.Voided ? await sales.GetVoidAsync(sale.Id, cancellationToken) : null;
         var cashier = (await users.GetAsync(sale.UserId, cancellationToken))?.DisplayName ?? "?";
+        var returns = await sales.ListReturnsAsync(sale.Id, cancellationToken);
         return new SaleDetails(sale.Id, sale.Number, StoreTime.ToLocal(sale.OccurredAt, zone), cashier, sale.CustomerName, sale.PriceMode,
             sale.Lines.Select(l => new SaleLineView(l.LineNumber, l.Name, l.Sku, l.UnitCode, l.Quantity.Value, l.UnitPrice.Amount, l.ListPrice.Amount,
                 l.PriceSource, l.LineDiscount.Amount + l.SaleDiscountShare.Amount, l.Net.Amount)).ToList(),
             sale.Payments.Select(p => new SalePaymentView(p.MethodName, p.Amount.Amount, p.Tendered.Amount, p.Change.Amount, p.Reference)).ToList(),
             sale.GrossTotal.Amount, sale.LineDiscounts.Amount + sale.SaleDiscount.Amount, sale.Total.Amount, sale.VatAmount.Amount, sale.Change.Amount,
-            sale.Status == SaleStatus.Voided, saleVoid?.Number, saleVoid?.Reason,
-            sale.Status == SaleStatus.Completed && StoreTime.Day(sale.OccurredAt, zone) == StoreTime.Day(clock.UtcNow, zone));
+            sale.Status == SaleStatus.Voided, saleVoid?.SeriesNumber ?? saleVoid?.Number, saleVoid?.Reason,
+            sale.Status == SaleStatus.Completed && returns.Count == 0 && StoreTime.Day(sale.OccurredAt, zone) == StoreTime.Day(clock.UtcNow, zone),
+            sale.InvoiceNumber, sale.SpecialDiscountType, sale.SpecialDiscounts.Amount, sale.VatExemptions.Amount, returns.Sum(r => r.Total.Amount),
+            returns.Count > 0, sale.BuyerName);
     }
 }

@@ -5,9 +5,11 @@ using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Common;
+using UniversalPOS.Application.Compliance;
 using UniversalPOS.Application.Customers;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Compliance;
 using UniversalPOS.Domain.Customers;
 using UniversalPOS.Domain.Identity;
 using UniversalPOS.Domain.Inventory;
@@ -31,6 +33,14 @@ internal static class StoreTime
     public static DateTimeOffset ToLocal(DateTimeOffset utc, TimeZoneInfo zone) => TimeZoneInfo.ConvertTime(utc, zone);
 
     public static DateOnly Day(DateTimeOffset utc, TimeZoneInfo zone) => DateOnly.FromDateTime(ToLocal(utc, zone).DateTime);
+
+    /// <summary>UTC start and end of the local Monday-to-Sunday week that holds <paramref name="utc"/>.</summary>
+    public static (DateTimeOffset From, DateTimeOffset To) Week(DateTimeOffset utc, TimeZoneInfo zone)
+    {
+        var day = Day(utc, zone);
+        var monday = day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+        return (Bounds(monday, zone).From, Bounds(monday.AddDays(6), zone).To);
+    }
 
     /// <summary>UTC start and end of a local day.</summary>
     public static (DateTimeOffset From, DateTimeOffset To) Bounds(DateOnly day, TimeZoneInfo zone)
@@ -64,7 +74,9 @@ public sealed class CheckoutHandler(
     IIdGenerator ids,
     IClock clock,
     CustomerLedgerService customerLedger,
-    ICustomerLedgerRepository customerLedgerRepository)
+    ICustomerLedgerRepository customerLedgerRepository,
+    ComplianceService compliance,
+    IDiscountBeneficiaryRepository beneficiaries)
 {
     public const string SalePrefix = "SAL";
     public const string VoidPrefix = "VOD";
@@ -102,16 +114,47 @@ public sealed class CheckoutHandler(
 
         actor = await EnsurePriceRightsAsync(actor, priced, command.ApprovalId, credit, cancellationToken);
         var customerName = string.IsNullOrWhiteSpace(command.Cart.CustomerName) ? customer?.Name : command.Cart.CustomerName;
+        var special = priced.Special;
+        if (special is not null && !priced.Cart.Lines.Any(l => l.HasSpecial))
+        {
+            throw new ValidationException($"No item in the cart gets the {special.Rule.Name} discount.");
+        }
+
+        var buyer = await BuyerAsync(command.Buyer, cancellationToken);
+        var protectedId = special is null ? null : await compliance.ProtectAsync(special.IdText, cancellationToken);
+        var protectedSpecialTin = special?.Tin is null ? null : await compliance.ProtectAsync(special.Tin, cancellationToken);
         var now = clock.UtcNow;
+        var registration = await compliance.RegistrationAsync(actor.DeviceId, now, cancellationToken);
         Sale? sale = null;
         CustomerTransaction? charge = null;
         await unitOfWork.ExecuteAsync(async ct =>
         {
             var number = await numberer.NextAsync(actor.BranchId, actor.DeviceId, SalePrefix, ct);
+            var invoiceNumber = await compliance.NextNumberAsync(actor, SeriesType.Invoice, ct);
+            DiscountBeneficiary? beneficiary = null;
+            if (special is not null)
+            {
+                beneficiary = special.Existing;
+                if (beneficiary is null)
+                {
+                    beneficiary = Rule(() => new DiscountBeneficiary(ids.NewId(), actor.TenantId, special.Rule.Code, special.Name, protectedId!,
+                        special.IdLookup, DiscountBeneficiary.Last4(special.NormalizedId), protectedSpecialTin, customer?.Id, now, actor.UserId));
+                    beneficiaries.Add(beneficiary);
+                }
+                else if (beneficiary.Name != special.Name || (protectedSpecialTin is not null) || (customer is not null && beneficiary.CustomerId != customer.Id))
+                {
+                    var b = beneficiary;
+                    Rule(() => b.Update(special.Name, protectedId!, DiscountBeneficiary.Last4(special.NormalizedId),
+                        protectedSpecialTin ?? b.TinProtected, customer?.Id ?? b.CustomerId));
+                }
+            }
+
+            var extras = new SaleExtras(invoiceNumber, special?.Request, beneficiary?.Id, special?.Name, buyer.Name, buyer.Address, buyer.TinProtected);
             var saleId = ids.NewId();
             sale = Rule(() => new Sale(saleId, actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, number, command.Cart.PriceMode,
-                customerName, priced.Drafts, priced.SaleDiscount, tenders, now, actor.ApprovedBy, customer?.Id));
+                customerName, priced.Drafts, priced.SaleDiscount, tenders, now, actor.ApprovedBy, customer?.Id, extras));
             sales.Add(sale);
+            await compliance.AddTotalsAsync(actor, DocumentTypes.Sale, sale.Id, invoiceNumber, TotalsDelta.ForSale(sale), ct);
             if (sale.ChargedAmount > Money.Zero)
             {
                 charge = await customerLedger.PostAsync(actor, customer!, CustomerTransactionType.Charge, sale.ChargedAmount,
@@ -150,8 +193,16 @@ public sealed class CheckoutHandler(
                     payments = sale.Payments.Select(p => new { p.MethodCode, amount = p.Amount.Amount }),
                     customer = customer?.Code,
                     charged = sale.ChargedAmount.Amount,
+                    invoice = invoiceNumber,
+                    special = sale.SpecialDiscountType,
+                    specialDiscount = sale.SpecialDiscounts.Amount,
                     approvedBy = actor.ApprovedBy,
                 })), ct);
+            var creditInfo = charge is not null && customer is not null
+                ? new CreditReceiptInfo(customer.Code, customer.Name, charge.Amount.Amount, charge.BalanceAfter.Amount)
+                : null;
+            var receipt = await BuildReceiptAsync(actor, sale, PaperWidth.Mm80, false, ct, creditInfo, beneficiary, registration);
+            await compliance.JournalAsync(actor, DocumentTypes.Sale, sale.Id, invoiceNumber, receipt, ct);
         }, cancellationToken);
 
         var s = sale!;
@@ -159,7 +210,25 @@ public sealed class CheckoutHandler(
             : customer is not null ? (await customerLedger.BalanceAsync(actor.BranchId, customer.Id, cancellationToken)).Amount
             : null;
         return new CompleteSaleResult(s.Id, s.Number, s.Total.Amount, s.Tendered.Amount, s.Change.Amount,
-            s.Payments.Any(p => priced.Settings.Method(p.MethodCode)?.IsCash == true), s.ChargedAmount.Amount, customerBalance);
+            s.Payments.Any(p => priced.Settings.Method(p.MethodCode)?.IsCash == true), s.ChargedAmount.Amount, customerBalance, s.InvoiceNumber);
+    }
+
+    private async Task<(string? Name, string? Address, string? TinProtected)> BuyerAsync(BuyerInput? buyer, CancellationToken ct)
+    {
+        if (buyer is null)
+        {
+            return (null, null, null);
+        }
+
+        var name = string.IsNullOrWhiteSpace(buyer.Name) ? null : buyer.Name.Trim();
+        var address = string.IsNullOrWhiteSpace(buyer.Address) ? null : buyer.Address.Trim();
+        var tin = string.IsNullOrWhiteSpace(buyer.Tin) ? null : ComplianceService.NormalizeTin(buyer.Tin, "Buyer TIN");
+        if (name is null && (address is not null || tin is not null))
+        {
+            throw new ValidationException("Enter the buyer's registered name.");
+        }
+
+        return (name, address, tin is null ? null : await compliance.ProtectAsync(tin, ct));
     }
 
     public async Task<string> VoidAsync(VoidSaleCommand command, CancellationToken cancellationToken = default)
@@ -181,10 +250,19 @@ public sealed class CheckoutHandler(
         var zone = await ZoneAsync(actor, cancellationToken);
         if (StoreTime.Day(sale.OccurredAt, zone) != StoreTime.Day(now, zone))
         {
-            throw new ValidationException("Only today's sales can be voided. Returns and refunds come in a later update.");
+            throw new ValidationException("Only today's sales can be voided. Use Return items for older sales.");
+        }
+
+        if ((await sales.ListReturnsAsync(sale.Id, cancellationToken)).Count > 0)
+        {
+            throw new ValidationException("This sale has returns; it can't be voided. Return the rest of the items instead.");
         }
 
         var movements = await stock.ListMovementsByDocumentAsync(sale.Id, cancellationToken);
+        var header = await HeaderAsync(sale, cancellationToken);
+        var approver = actor.ApprovedBy is { } a ? (await users.GetAsync(a, cancellationToken))?.DisplayName : null;
+        var cashier = (await users.GetAsync(actor.UserId, cancellationToken))?.DisplayName ?? "?";
+        var zone2 = StoreTime.Zone((await branches.GetAsync(sale.BranchId, cancellationToken))?.TimeZone);
         CustomerTransaction? charge = null;
         Customer? customer = null;
         if (sale.ChargedAmount > Money.Zero)
@@ -198,10 +276,14 @@ public sealed class CheckoutHandler(
         await unitOfWork.ExecuteAsync(async ct =>
         {
             var number = await numberer.NextAsync(actor.BranchId, actor.DeviceId, VoidPrefix, ct);
+            var seriesNumber = await compliance.NextNumberAsync(actor, SeriesType.Void, ct);
             saleVoid = Rule(() => new SaleVoid(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, number, sale.Id,
-                sale.Number, command.Reason, now, actor.ApprovedBy));
+                sale.Number, command.Reason, now, actor.ApprovedBy, seriesNumber));
             Rule(() => sale.MarkVoided(saleVoid.Id));
             sales.Add(saleVoid);
+            await compliance.AddTotalsAsync(actor, DocumentTypes.Void, saleVoid.Id, seriesNumber, TotalsDelta.ForVoid(sale), ct);
+            await compliance.JournalAsync(actor, DocumentTypes.Void, saleVoid.Id, seriesNumber,
+                ReceiptBuilder.BuildVoid(new VoidDocumentData(header, saleVoid, sale, cashier, approver, StoreTime.ToLocal(now, zone2)), PaperWidth.Mm80), ct);
             if (charge is not null)
             {
                 await customerLedger.PostAsync(actor, customer!, CustomerTransactionType.ChargeReversal, -charge.Amount,
@@ -229,6 +311,7 @@ public sealed class CheckoutHandler(
                 saleVoid.DeviceId,
                 saleVoid.UserId,
                 saleVoid.Number,
+                saleVoid.SeriesNumber,
                 saleVoid.SaleId,
                 saleVoid.SaleNumber,
                 saleVoid.Reason,
@@ -240,7 +323,29 @@ public sealed class CheckoutHandler(
                 actor.UserId, null, AuditJson.Of(new { sale = sale.Number, voidNumber = number, total = sale.Total.Amount, reason = command.Reason,
                     approvedBy = actor.ApprovedBy })), ct);
         }, cancellationToken);
-        return saleVoid!.Number;
+        return saleVoid!.SeriesNumber ?? saleVoid.Number;
+    }
+
+    /// <summary>The void document of a voided sale (as issued, or marked REPRINT).</summary>
+    public async Task<ReceiptDocument> GetVoidDocumentAsync(Guid saleId, PaperWidth width, CancellationToken cancellationToken = default)
+    {
+        var actor = await authorization.EnsureAsync(Permissions.SalesSell, null, cancellationToken);
+        var sale = await LoadAsync(actor, saleId, cancellationToken);
+        var saleVoid = await sales.GetVoidAsync(sale.Id, cancellationToken) ?? throw new ValidationException("This sale is not voided.");
+        var zone = StoreTime.Zone((await branches.GetAsync(sale.BranchId, cancellationToken))?.TimeZone);
+        var cashier = (await users.GetAsync(saleVoid.UserId, cancellationToken))?.DisplayName ?? "?";
+        var approver = saleVoid.ApprovedBy is { } a ? (await users.GetAsync(a, cancellationToken))?.DisplayName : null;
+        var header = await HeaderAsync(sale, cancellationToken, saleVoid.OccurredAt);
+        return ReceiptBuilder.BuildVoid(new VoidDocumentData(header, saleVoid, sale, cashier, approver, StoreTime.ToLocal(saleVoid.OccurredAt, zone)),
+            width);
+    }
+
+    internal async Task<DocumentHeader> HeaderAsync(Sale sale, CancellationToken ct, DateTimeOffset? at = null)
+    {
+        var branch = await branches.GetAsync(sale.BranchId, ct);
+        var profile = await profiles.GetByTenantAsync(sale.TenantId, ct);
+        var registration = await compliance.RegistrationAsync(sale.DeviceId, at ?? clock.UtcNow, ct);
+        return new DocumentHeader(profile?.DisplayName ?? "Store", branch?.Name ?? string.Empty, branch?.Address, registration);
     }
 
     /// <summary>The receipt of a completed sale, as first printed (any user who may see the sale).</summary>
@@ -256,9 +361,14 @@ public sealed class CheckoutHandler(
     {
         var actor = await authorization.EnsureAsync(Permissions.SalesReprint, approvalId, cancellationToken);
         var sale = await LoadAsync(actor, saleId, cancellationToken);
-        await unitOfWork.ExecuteAsync(ct => auditLog.AppendAsync(new AuditEntry("sale.reprinted", "sale", sale.Id, actor.TenantId, actor.BranchId,
-            actor.DeviceId, actor.UserId, null, AuditJson.Of(new { sale = sale.Number, approvedBy = actor.ApprovedBy })), ct), cancellationToken);
-        return await BuildReceiptAsync(actor, sale, width, reprint: true, cancellationToken);
+        var receipt = await BuildReceiptAsync(actor, sale, width, reprint: true, cancellationToken);
+        await unitOfWork.ExecuteAsync(async ct =>
+        {
+            await auditLog.AppendAsync(new AuditEntry("sale.reprinted", "sale", sale.Id, actor.TenantId, actor.BranchId,
+                actor.DeviceId, actor.UserId, null, AuditJson.Of(new { sale = sale.Number, invoice = sale.InvoiceNumber, approvedBy = actor.ApprovedBy })), ct);
+            await compliance.JournalAsync(actor, DocumentTypes.Reprint, sale.Id, sale.InvoiceNumber ?? sale.Number, receipt, ct);
+        }, cancellationToken);
+        return receipt;
     }
 
     public async Task<Guid> HoldAsync(HoldCartCommand command, CancellationToken cancellationToken = default)
@@ -276,7 +386,7 @@ public sealed class CheckoutHandler(
             ? command.Cart.CustomerName ?? $"Cart {StoreTime.ToLocal(now, zone).ToString("HH:mm", CultureInfo.InvariantCulture)}"
             : command.Label.Trim();
         var held = Rule(() => new HeldCart(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, label,
-            JsonSerializer.Serialize(command.Cart, Json), now));
+            JsonSerializer.Serialize(command.Cart with { Special = null }, Json), now));
         await unitOfWork.ExecuteAsync(_ =>
         {
             heldCarts.Add(held);
@@ -342,6 +452,11 @@ public sealed class CheckoutHandler(
             needed.Add(Permissions.SalesDiscount);
         }
 
+        if (priced.Special is not null)
+        {
+            needed.Add(Permissions.SalesSpecialDiscount);
+        }
+
         if (needed.Count == 0)
         {
             return actor;
@@ -404,7 +519,8 @@ public sealed class CheckoutHandler(
         return result;
     }
 
-    private async Task<ReceiptDocument> BuildReceiptAsync(Actor actor, Sale sale, PaperWidth width, bool reprint, CancellationToken ct)
+    private async Task<ReceiptDocument> BuildReceiptAsync(Actor actor, Sale sale, PaperWidth width, bool reprint, CancellationToken ct,
+        CreditReceiptInfo? credit = null, DiscountBeneficiary? beneficiary = null, TerminalRegistration? registration = null)
     {
         var branch = await branches.GetAsync(sale.BranchId, ct);
         var profile = await profiles.GetByTenantAsync(sale.TenantId, ct);
@@ -412,16 +528,32 @@ public sealed class CheckoutHandler(
         var zone = StoreTime.Zone(branch?.TimeZone);
         var settings = await pricer.SettingsAsync(actor.TenantId, ct);
         var saleVoid = sale.Status == SaleStatus.Voided ? await sales.GetVoidAsync(sale.Id, ct) : null;
-        CreditReceiptInfo? credit = null;
-        if (sale.ChargedAmount > Money.Zero && await customerLedgerRepository.GetByReferenceAsync("sale", sale.Id, ct) is { } charge
+        if (credit is null && sale.ChargedAmount > Money.Zero && await customerLedgerRepository.GetByReferenceAsync("sale", sale.Id, ct) is { } charge
             && await customerLedger.LoadAsync(actor, charge.CustomerId, ct) is { } customer)
         {
             credit = new CreditReceiptInfo(customer.Code, customer.Name, charge.Amount.Amount, charge.BalanceAfter.Amount);
         }
 
+        // The layout is the one in force when the sale was made: a sale from before registration stays unregistered.
+        registration ??= await compliance.RegistrationAsync(sale.DeviceId, sale.OccurredAt, ct);
+        SpecialReceiptInfo? special = null;
+        if (sale.SpecialDiscountType is { } type && sale.BeneficiaryId is { } bid)
+        {
+            beneficiary ??= await beneficiaries.GetAsync(bid, ct);
+            var rule = (await compliance.SettingsAsync(sale.TenantId, ct)).Find(type);
+            var idText = beneficiary is null
+                ? "-"
+                : registration is not null
+                    ? await compliance.UnprotectOrNullAsync(beneficiary.IdNumberProtected, ct) ?? "-"
+                    : beneficiary.MaskedId;
+            var tin = registration is not null && beneficiary is not null ? await compliance.UnprotectOrNullAsync(beneficiary.TinProtected, ct) : null;
+            special = new SpecialReceiptInfo(type, rule?.Name ?? type, rule?.IdLabel ?? "ID", sale.BeneficiaryName ?? beneficiary?.Name ?? "-", idText, tin);
+        }
+
+        var buyerTin = await compliance.UnprotectOrNullAsync(sale.BuyerTinProtected, ct);
         var data = new ReceiptData(profile?.DisplayName ?? "Store", branch?.Name ?? string.Empty, branch?.Address, sale, cashier,
-            StoreTime.ToLocal(sale.OccurredAt, zone), settings.ReceiptFooter, saleVoid?.Number,
-            reprint ? StoreTime.ToLocal(clock.UtcNow, zone) : null, credit);
+            StoreTime.ToLocal(sale.OccurredAt, zone), settings.ReceiptFooter, saleVoid?.SeriesNumber ?? saleVoid?.Number,
+            reprint ? StoreTime.ToLocal(clock.UtcNow, zone) : null, credit, registration, special, buyerTin);
         return ReceiptBuilder.Build(data, width);
     }
 
@@ -463,6 +595,13 @@ public sealed class CheckoutHandler(
         s.DeviceId,
         s.UserId,
         s.Number,
+        s.InvoiceNumber,
+        s.SpecialDiscountType,
+        s.BeneficiaryId,
+        SpecialDiscounts = s.SpecialDiscounts.Amount,
+        VatExemptions = s.VatExemptions.Amount,
+        s.BuyerName,
+        s.BuyerAddress,
         PriceMode = s.PriceMode.ToString(),
         s.CustomerName,
         s.CustomerId,
@@ -502,6 +641,9 @@ public sealed class CheckoutHandler(
             Vat = l.VatAmount.Amount,
             UnitCost = l.UnitCost.Amount,
             CostAmount = l.CostAmount.Amount,
+            SpecialKind = l.SpecialKind?.ToString(),
+            SpecialDiscount = l.SpecialDiscount.Amount,
+            VatExemption = l.VatExemption.Amount,
         }),
         Payments = s.Payments.Select(p => new
         {

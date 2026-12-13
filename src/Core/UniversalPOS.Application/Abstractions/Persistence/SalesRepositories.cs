@@ -18,6 +18,24 @@ public interface ISaleRepository
     void Add(Sale sale);
 
     void Add(SaleVoid saleVoid);
+
+    void Add(SaleReturn saleReturn);
+
+    Task<SaleReturn?> GetReturnAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns against a sale, oldest first, with lines.</summary>
+    Task<IReadOnlyList<SaleReturn>> ListReturnsAsync(Guid saleId, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns made at the branch in a period, newest first.</summary>
+    Task<IReadOnlyList<SaleReturn>> ListReturnsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
+
+    /// <summary>Completed sales with a special discount in a period (with lines), oldest first; one type when given.</summary>
+    Task<IReadOnlyList<Sale>> ListSpecialAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, string? typeCode,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Gross of BNPC-discounted lines on completed sales to these beneficiaries in a period (weekly cap).</summary>
+    Task<decimal> BnpcPurchasesAsync(IReadOnlyCollection<Guid> beneficiaryIds, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IHeldCartRepository

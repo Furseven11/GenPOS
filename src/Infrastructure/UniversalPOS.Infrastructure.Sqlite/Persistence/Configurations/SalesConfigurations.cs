@@ -22,6 +22,15 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         b.Property(x => x.RowVersion).IsConcurrencyToken();
         b.Ignore(x => x.CostTotal);
         b.Ignore(x => x.ChargedAmount);
+        b.Property(x => x.InvoiceNumber).HasMaxLength(20);
+        b.Property(x => x.SpecialDiscountType).HasMaxLength(20);
+        b.Property(x => x.BeneficiaryName).HasMaxLength(100);
+        b.Property(x => x.BuyerName).HasMaxLength(120);
+        b.Property(x => x.BuyerAddress).HasMaxLength(200);
+        b.Property(x => x.BuyerTinProtected).HasColumnName("buyer_tin_encrypted").HasMaxLength(500);
+        b.HasOne<Domain.Compliance.DiscountBeneficiary>().WithMany().HasForeignKey(x => x.BeneficiaryId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => x.BeneficiaryId);
+        b.HasIndex(x => new { x.DeviceId, x.InvoiceNumber }).IsUnique().HasFilter("invoice_number IS NOT NULL");
         b.HasOne<Domain.Customers.Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => x.CustomerId);
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
@@ -41,6 +50,7 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
             o.Property(x => x.PriceSource).HasConversion<string>().HasMaxLength(20);
             o.Property(x => x.TaxKind).HasConversion<string>().HasMaxLength(20);
             o.Property(x => x.TaxRate).HasConversion<DecimalToScaledLongConverter>();
+            o.Property(x => x.SpecialKind).HasConversion<string>().HasMaxLength(20);
             o.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
             o.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
             o.HasIndex(x => x.ProductId);
@@ -72,9 +82,11 @@ internal sealed class SaleVoidConfiguration : IEntityTypeConfiguration<SaleVoid>
         b.Property(x => x.Number).HasMaxLength(40).IsRequired();
         b.Property(x => x.SaleNumber).HasMaxLength(40).IsRequired();
         b.Property(x => x.Reason).HasMaxLength(200).IsRequired();
+        b.Property(x => x.SeriesNumber).HasMaxLength(20);
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Sale>().WithMany().HasForeignKey(x => x.SaleId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.DeviceId, x.SeriesNumber }).IsUnique().HasFilter("series_number IS NOT NULL");
         b.HasIndex(x => x.SaleId).IsUnique();
         b.HasIndex(x => x.Number).IsUnique();
     }

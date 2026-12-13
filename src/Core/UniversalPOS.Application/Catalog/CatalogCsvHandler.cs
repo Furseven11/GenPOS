@@ -52,7 +52,8 @@ public sealed class CatalogCsvHandler(
     public const int MaxErrors = 200;
 
     public static readonly IReadOnlyList<string> Columns =
-        ["sku", "name", "receipt_name", "type", "category", "brand", "unit", "qty_in_base", "barcodes", "price", "tax", "active"];
+        ["sku", "name", "receipt_name", "type", "category", "brand", "unit", "qty_in_base", "barcodes", "price", "tax", "active", "sc_pwd", "bnpc",
+            "returnable"];
 
     /// <summary>The whole catalog with today's default prices. Needs catalog.manage (it lists every price).</summary>
     public async Task<string> ExportAsync(CancellationToken cancellationToken = default)
@@ -93,6 +94,9 @@ public sealed class CatalogCsvHandler(
                     price?.Amount.ToString("0.00##", CultureInfo.InvariantCulture) ?? "",
                     first ? taxById.GetValueOrDefault(p.TaxCategoryId) ?? "" : "",
                     first ? (p.IsActive ? "yes" : "no") : "",
+                    first ? (p.ScPwdQualified ? "yes" : "no") : "",
+                    first ? (p.Bnpc ? "yes" : "no") : "",
+                    first ? (p.Returnable ? "yes" : "no") : "",
                 ]);
                 first = false;
             }
@@ -196,6 +200,11 @@ public sealed class CatalogCsvHandler(
         if (p.IsActive != t.IsActive)
         {
             p.SetActive(t.IsActive, now);
+        }
+
+        if (p.ScPwdQualified != t.ScPwdQualified || p.Bnpc != t.Bnpc || p.Returnable != t.Returnable)
+        {
+            p.SetComplianceFlags(t.ScPwdQualified, t.Bnpc, t.Returnable, now);
         }
 
         foreach (var u in t.Units.Where(u => !p.HasUnit(u.UnitId)))
@@ -345,6 +354,29 @@ public sealed class CatalogCsvHandler(
             var brandText = Csv.UnprotectText(first.Get("brand"));
             var taxText = first.Get("tax");
             var activeText = first.Get("active");
+            var flagValues = new Dictionary<string, bool>
+            {
+                ["sc_pwd"] = existing?.ScPwdQualified ?? false,
+                ["bnpc"] = existing?.Bnpc ?? false,
+                ["returnable"] = existing?.Returnable ?? true,
+            };
+            foreach (var flag in flagValues.Keys.ToList())
+            {
+                var text = first.Get(flag);
+                if (text.Length == 0)
+                {
+                    continue;
+                }
+
+                if (TryParseBool(text, out var value))
+                {
+                    flagValues[flag] = value;
+                }
+                else
+                {
+                    Error(first, $"{flag} '{text}' should be yes or no.");
+                }
+            }
 
             ProductType type = existing?.Type ?? ProductType.Stock;
             if (typeText.Length > 0 && !TryParseType(typeText, out type))
@@ -488,6 +520,8 @@ public sealed class CatalogCsvHandler(
                     target.SetActive(false, now);
                 }
 
+                target.SetComplianceFlags(flagValues["sc_pwd"], flagValues["bnpc"], flagValues["returnable"], now);
+
                 foreach (var u in existing?.Units.Where(u => u.UnitId != existing.BaseUnitId) ?? [])
                 {
                     target.AddPackSize(u.UnitId, u.QuantityInBase, now);
@@ -589,6 +623,7 @@ public sealed class CatalogCsvHandler(
                                   || existing.TaxCategoryId != target.TaxCategoryId || existing.CategoryId != target.CategoryId
                                   || existing.BrandId != target.BrandId);
             var changed = existing is null || detailsChanged || existing.IsActive != target.IsActive
+                          || existing.ScPwdQualified != target.ScPwdQualified || existing.Bnpc != target.Bnpc || existing.Returnable != target.Returnable
                           || existing.Units.Count != target.Units.Count || newBarcodes > 0;
             changes.Add(new ProductChange(existing, target, detailsChanged, changed, newBarcodes));
         }

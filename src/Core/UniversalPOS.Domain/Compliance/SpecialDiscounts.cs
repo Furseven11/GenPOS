@@ -163,10 +163,10 @@ public sealed class DiscountBeneficiary : Entity, ITenantOwned
         RowVersion++;
     }
 
-    /// <summary>ID number as typed, trimmed and upper-cased without spaces, so lookups match however it was keyed in.</summary>
+    /// <summary>The ID's letters and digits only, upper-cased, so lookups match however it was keyed in (spaces, dashes).</summary>
     public static string NormalizeId(string idNumber)
     {
-        var s = new string((idNumber ?? string.Empty).Where(c => !char.IsWhiteSpace(c)).ToArray()).ToUpperInvariant();
+        var s = new string((idNumber ?? string.Empty).Where(char.IsAsciiLetterOrDigit).ToArray()).ToUpperInvariant();
         if (s.Length is < 3 or > 40)
         {
             throw new DomainException("Enter the ID number (3 to 40 characters).");

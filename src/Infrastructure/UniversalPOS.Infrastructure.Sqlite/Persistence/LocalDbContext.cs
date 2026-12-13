@@ -50,6 +50,13 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
     public DbSet<CustomerTransaction> CustomerTransactions => Set<CustomerTransaction>();
     public DbSet<CustomerPayment> CustomerPayments => Set<CustomerPayment>();
     public DbSet<CustomerPaymentVoid> CustomerPaymentVoids => Set<CustomerPaymentVoid>();
+    public DbSet<Domain.Compliance.TerminalRegistration> TerminalRegistrations => Set<Domain.Compliance.TerminalRegistration>();
+    public DbSet<Domain.Compliance.DocumentSeries> DocumentSeries => Set<Domain.Compliance.DocumentSeries>();
+    public DbSet<Domain.Compliance.TerminalTotalEntry> TerminalTotals => Set<Domain.Compliance.TerminalTotalEntry>();
+    public DbSet<Domain.Compliance.TerminalTotalBalance> TerminalTotalBalances => Set<Domain.Compliance.TerminalTotalBalance>();
+    public DbSet<Domain.Compliance.DiscountBeneficiary> DiscountBeneficiaries => Set<Domain.Compliance.DiscountBeneficiary>();
+    public DbSet<SaleReturn> SaleReturns => Set<SaleReturn>();
+    public DbSet<EJournalRecord> EJournal => Set<EJournalRecord>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

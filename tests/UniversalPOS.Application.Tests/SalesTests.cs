@@ -242,7 +242,8 @@ public sealed partial class SalesTests : IDisposable
         var grant = await _app.Get<ApprovalService>().ApproveAsync(Permissions.SalesVoid, "mara", ManagerPin);
         var number = await Checkout.VoidAsync(new VoidSaleCommand(sale.SaleId, "Wrong item", grant.Id));
 
-        number.ShouldStartWith("VOD-");
+        number.ShouldBe("0000000001");
+        Store.SaleVoids.Single().Number.ShouldStartWith("VOD-");
         OnHand(rice).ShouldBe(500m);
         var s = Store.Sales.Single();
         s.Status.ShouldBe(SaleStatus.Voided);

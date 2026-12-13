@@ -27,6 +27,34 @@ internal sealed partial class FakeStore : ISaleRepository, IHeldCartRepository, 
 
     public void Add(SaleVoid saleVoid) => Stage(() => SaleVoids.Add(saleVoid));
 
+    public List<SaleReturn> SaleReturns { get; } = [];
+
+    public void Add(SaleReturn saleReturn) => Stage(() => SaleReturns.Add(saleReturn));
+
+    public Task<SaleReturn?> GetReturnAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(SaleReturns.FirstOrDefault(r => r.Id == id));
+
+    public Task<IReadOnlyList<SaleReturn>> ListReturnsAsync(Guid saleId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<SaleReturn>>(SaleReturns.Where(r => r.SaleId == saleId).OrderBy(r => r.OccurredAt).ToList());
+
+    public Task<IReadOnlyList<SaleReturn>> ListReturnsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<SaleReturn>>(SaleReturns.Where(r => r.BranchId == branchId && r.OccurredAt >= fromUtc && r.OccurredAt < toUtc)
+            .OrderByDescending(r => r.OccurredAt).ToList());
+
+    public Task<IReadOnlyList<Sale>> ListSpecialAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, string? typeCode,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Sale>>(Sales.Where(s => s.BranchId == branchId && s.SpecialDiscountType != null && s.Status == SaleStatus.Completed
+                                                             && s.OccurredAt >= fromUtc && s.OccurredAt < toUtc
+                                                             && (typeCode == null || s.SpecialDiscountType == typeCode))
+            .OrderBy(s => s.OccurredAt).ToList());
+
+    public Task<decimal> BnpcPurchasesAsync(IReadOnlyCollection<Guid> beneficiaryIds, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Sales.Where(s => s.BeneficiaryId is { } b && beneficiaryIds.Contains(b) && s.Status == SaleStatus.Completed
+                                         && s.OccurredAt >= fromUtc && s.OccurredAt < toUtc)
+            .SelectMany(s => s.Lines).Where(l => l.SpecialKind == Domain.Compliance.SpecialDiscountKind.Bnpc).Sum(l => l.Gross.Amount));
+
     Task<IReadOnlyList<HeldCart>> IHeldCartRepository.ListAsync(Guid deviceId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<HeldCart>>(HeldCarts.Where(h => h.DeviceId == deviceId).OrderBy(h => h.CreatedAt).ToList());
 

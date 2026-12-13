@@ -61,6 +61,15 @@ public static class DependencyInjection
         services.AddScoped<Customers.CustomerPaymentHandler>();
         services.AddScoped<Customers.CustomerCsvImporter>();
 
+        // BIR controls (docs/SPRINT-06.md)
+        services.AddScoped<Compliance.ComplianceService>();
+        services.AddScoped<Compliance.SpecialDiscountResolver>();
+        services.AddScoped<Compliance.BirRegistrationHandler>();
+        services.AddScoped<Compliance.ComplianceSettingsHandler>();
+        services.AddScoped<Compliance.EJournalHandler>();
+        services.AddScoped<Compliance.DiscountRegisterHandler>();
+        services.AddScoped<ReturnHandler>();
+
         // Cloud link (device side). The host registers ICloudDeviceApi, IDeviceKeyStore and IDeviceCredentialVault.
         services.TryAddSingleton<DeviceTokenProvider>();
         services.AddScoped<DeviceCloudLinkHandler>();

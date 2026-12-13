@@ -30,6 +30,49 @@ internal sealed class SaleRepository(LocalDbContext db) : ISaleRepository
     public void Add(Sale sale) => db.Sales.Add(sale);
 
     public void Add(SaleVoid saleVoid) => db.SaleVoids.Add(saleVoid);
+
+    public void Add(SaleReturn saleReturn) => db.SaleReturns.Add(saleReturn);
+
+    public Task<SaleReturn?> GetReturnAsync(Guid id, CancellationToken cancellationToken = default) =>
+        db.SaleReturns.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<SaleReturn>> ListReturnsAsync(Guid saleId, CancellationToken cancellationToken = default) =>
+        await db.SaleReturns.AsNoTracking().Where(r => r.SaleId == saleId).OrderBy(r => r.OccurredAt).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<SaleReturn>> ListReturnsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        await db.SaleReturns.AsNoTracking().Where(r => r.BranchId == branchId && r.OccurredAt >= fromUtc && r.OccurredAt < toUtc)
+            .OrderByDescending(r => r.OccurredAt).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Sale>> ListSpecialAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, string? typeCode,
+        CancellationToken cancellationToken = default)
+    {
+        var q = db.Sales.AsNoTracking().Where(s => s.BranchId == branchId && s.SpecialDiscountType != null && s.Status == SaleStatus.Completed
+                                                   && s.OccurredAt >= fromUtc && s.OccurredAt < toUtc);
+        if (typeCode is not null)
+        {
+            q = q.Where(s => s.SpecialDiscountType == typeCode);
+        }
+
+        return await q.OrderBy(s => s.OccurredAt).AsSplitQuery().ToListAsync(cancellationToken);
+    }
+
+    public async Task<decimal> BnpcPurchasesAsync(IReadOnlyCollection<Guid> beneficiaryIds, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(beneficiaryIds);
+        if (beneficiaryIds.Count == 0)
+        {
+            return 0m;
+        }
+
+        var ids = beneficiaryIds.ToList();
+        var list = await db.Sales.AsNoTracking()
+            .Where(s => s.BeneficiaryId != null && ids.Contains(s.BeneficiaryId.Value) && s.Status == SaleStatus.Completed
+                        && s.OccurredAt >= fromUtc && s.OccurredAt < toUtc)
+            .AsSplitQuery().ToListAsync(cancellationToken);
+        return list.SelectMany(s => s.Lines).Where(l => l.SpecialKind == Domain.Compliance.SpecialDiscountKind.Bnpc).Sum(l => l.Gross.Amount);
+    }
 }
 
 internal sealed class HeldCartRepository(LocalDbContext db) : IHeldCartRepository

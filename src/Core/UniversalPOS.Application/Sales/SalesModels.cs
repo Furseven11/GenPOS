@@ -29,7 +29,8 @@ public sealed record CartInput(
     decimal SaleDiscount = 0,
     bool SaleDiscountPercent = false,
     string? CustomerName = null,
-    Guid? CustomerId = null)
+    Guid? CustomerId = null,
+    Compliance.SpecialDiscountInput? Special = null)
 {
     public static CartInput Empty { get; } = new(PriceMode.Auto, []);
 }
@@ -58,7 +59,10 @@ public sealed record PricedLine(
     bool AllowPriceOverride,
     string? StockWarning,
     string? BreakHint,
-    IReadOnlyList<UnitChoice> Units);
+    IReadOnlyList<UnitChoice> Units,
+    decimal SpecialDiscount = 0,
+    decimal VatExemption = 0,
+    bool HasSpecial = false);
 
 /// <param name="MaxDiscountPercent">Largest line or sale discount in the cart, as % (compared with the cashier limit).</param>
 public sealed record PricedCart(
@@ -74,17 +78,25 @@ public sealed record PricedCart(
     decimal ItemCount,
     decimal MaxDiscountPercent,
     decimal DiscountLimitPercent,
-    bool HasOverride);
+    bool HasOverride,
+    decimal SpecialDiscounts = 0,
+    decimal VatExemptions = 0,
+    string? SpecialType = null,
+    string? SpecialNote = null,
+    bool AskBuyerDetails = false);
 
 /// <summary>Money handed over in one way of paying.</summary>
 public sealed record TenderInput(string MethodCode, decimal Amount, string? Reference = null);
 
-public sealed record CompleteSaleCommand(CartInput Cart, IReadOnlyList<TenderInput> Tenders, Guid? ApprovalId = null);
+/// <param name="Buyer">Buyer's registered name, address and TIN for the document (asked at or above the configured amount).</param>
+public sealed record CompleteSaleCommand(CartInput Cart, IReadOnlyList<TenderInput> Tenders, Guid? ApprovalId = null,
+    Compliance.BuyerInput? Buyer = null);
 
 /// <param name="Charged">Part charged to the customer's account (utang).</param>
 /// <param name="CustomerBalance">The customer's balance after the sale, when a customer was chosen.</param>
+/// <param name="InvoiceNumber">The terminal's series number of the sale.</param>
 public sealed record CompleteSaleResult(Guid SaleId, string Number, decimal Total, decimal Tendered, decimal Change, bool PaidWithCash,
-    decimal Charged = 0, decimal? CustomerBalance = null);
+    decimal Charged = 0, decimal? CustomerBalance = null, string? InvoiceNumber = null);
 
 public sealed record VoidSaleCommand(Guid SaleId, string Reason, Guid? ApprovalId = null);
 
@@ -117,7 +129,8 @@ public sealed record SaleListRow(
     string Payment,
     string CashierName,
     int LineCount,
-    bool IsVoided);
+    bool IsVoided,
+    string? InvoiceNumber = null);
 
 public sealed record PaymentTotal(string MethodCode, string MethodName, decimal Amount, int Count);
 
@@ -147,7 +160,14 @@ public sealed record SaleDetails(
     bool IsVoided,
     string? VoidNumber,
     string? VoidReason,
-    bool CanVoidToday);
+    bool CanVoidToday,
+    string? InvoiceNumber = null,
+    string? SpecialType = null,
+    decimal SpecialDiscounts = 0,
+    decimal VatExemptions = 0,
+    decimal Returned = 0,
+    bool HasReturns = false,
+    string? BuyerName = null);
 
 public sealed record PriceBreakInput(decimal MinQuantity, decimal Price);
 
