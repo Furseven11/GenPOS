@@ -19,8 +19,8 @@ MAUI shapes and tables; no new package).
 
 ## Status
 
-**Draft, Dec 13, 2026 — waiting for the owner's approval** and answers to the questions at the end (defaults are
-used if you approve without answering). Standing rule: no paid tools or subscriptions.
+**Approved Dec 13, 2026 with all defaults** (POs, supplier payables, managers record expenses, weighted-average cost
+for profit, profit for the Owner and Admin roles only, monthly CSV export including zero-sales months). Building. Standing rule: no paid tools or subscriptions.
 
 ## Design summary
 

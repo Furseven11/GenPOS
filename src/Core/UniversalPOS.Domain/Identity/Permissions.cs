@@ -56,10 +56,20 @@ public static class Permissions
     public const string CashVarianceOverLimit = "cash.variance_over_limit";
     public const string ReadingsX = "readings.x";
     public const string ReadingsZ = "readings.z";
+    public const string SuppliersView = "suppliers.view";
+    public const string SuppliersManage = "suppliers.manage";
+    public const string PurchasesManage = "purchases.manage";
+    public const string SuppliersPay = "suppliers.pay";
+    public const string ExpensesRecord = "expenses.record";
+    public const string ExpensesVoid = "expenses.void";
+    public const string ReportsView = "reports.view";
+    public const string ReportsProfit = "reports.profit";
+    public const string ReportsExport = "reports.export";
+    public const string BirReports = "bir.reports";
 
     /// <summary>Highest <see cref="PermissionDefinition.Since"/>. 1 = Sprint 02, 2 = Sprint 03 (catalog), 3 = Sprint 04 (inventory),
     /// 4 = Sprint 05 (selling), 5 = Sprint 05b (customers and utang), 6 = Sprint 06 (BIR controls), 7 = Sprint 07 (shifts, cash and readings).</summary>
-    public const int CatalogVersion = 7;
+    public const int CatalogVersion = 8;
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -106,6 +116,16 @@ public static class Permissions
         new(CashVarianceOverLimit, "Close a shift with over/short above the limit", Approvable: true, Since: 7),
         new(ReadingsX, "Print X-readings (shift report)", Approvable: true, ReadOnly: true, Since: 7),
         new(ReadingsZ, "Take the Z-reading (end of day)", Approvable: true, Since: 7),
+        new(SuppliersView, "See suppliers and what the store owes them", Approvable: false, ReadOnly: true, Since: 8),
+        new(SuppliersManage, "Add and edit suppliers", Approvable: true, Since: 8),
+        new(PurchasesManage, "Create, send, receive and cancel purchase orders", Approvable: true, Since: 8),
+        new(SuppliersPay, "Pay suppliers and adjust supplier balances", Approvable: true, Since: 8),
+        new(ExpensesRecord, "Record expenses and categorise drawer expenses", Approvable: true, Since: 8),
+        new(ExpensesVoid, "Void an expense", Approvable: true, Since: 8),
+        new(ReportsView, "See sales, stock, cash, customer, supplier and expense reports", Approvable: true, ReadOnly: true, Since: 8),
+        new(ReportsProfit, "See costs, profit and the owner's dashboard", Approvable: true, ReadOnly: true, Since: 8),
+        new(ReportsExport, "Export reports (CSV)", Approvable: true, ReadOnly: true, Since: 8),
+        new(BirReports, "BIR backend reports and the monthly sales export", Approvable: true, ReadOnly: true, Since: 8),
     ];
 
     public static PermissionDefinition? Find(string key) => All.FirstOrDefault(p => p.Key == key);
@@ -142,6 +162,9 @@ public static class SystemRoles
             Identity.Permissions.CashShift, Identity.Permissions.CashIn, Identity.Permissions.CashOut, Identity.Permissions.CashNoSale,
             Identity.Permissions.CashCloseOther, Identity.Permissions.CashVarianceOverLimit, Identity.Permissions.ReadingsX,
             Identity.Permissions.ReadingsZ,
+            Identity.Permissions.SuppliersView, Identity.Permissions.SuppliersManage, Identity.Permissions.PurchasesManage,
+            Identity.Permissions.SuppliersPay, Identity.Permissions.ExpensesRecord, Identity.Permissions.ExpensesVoid,
+            Identity.Permissions.ReportsView, Identity.Permissions.ReportsExport, Identity.Permissions.BirReports,
         ]),
         (Cashier, "Cashier",
         [
@@ -149,6 +172,7 @@ public static class SystemRoles
             Identity.Permissions.CustomersView, Identity.Permissions.CustomersAdd, Identity.Permissions.CustomersCharge,
             Identity.Permissions.CustomersPayment, Identity.Permissions.SalesSpecialDiscount,
             Identity.Permissions.CashShift, Identity.Permissions.CashIn, Identity.Permissions.ReadingsX,
+            Identity.Permissions.SuppliersView,
         ]),
     ];
 }

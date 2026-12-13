@@ -71,8 +71,14 @@ public sealed class StockDocument : Entity, ITenantOwned
     /// <summary>Per-device number given when posted (e.g. DLV-1A2B3C4D-000012).</summary>
     public string? Number { get; private set; }
 
-    /// <summary>Delivery: who delivered (free text until the supplier list arrives in Sprint 08).</summary>
+    /// <summary>Delivery: who delivered, as text (the supplier's name when picked from the list; free text before Sprint 08).</summary>
     public string? Supplier { get; private set; }
+
+    /// <summary>Delivery: the supplier picked from the list (Sprint 08); null for free-text and older deliveries.</summary>
+    public Guid? SupplierId { get; private set; }
+
+    /// <summary>Delivery: the purchase order it receives, if any.</summary>
+    public Guid? PurchaseOrderId { get; private set; }
 
     /// <summary>Delivery receipt or supplier invoice number.</summary>
     public string? Reference { get; private set; }
@@ -119,6 +125,25 @@ public sealed class StockDocument : Entity, ITenantOwned
         Reference = Guard.Optional(reference, "Reference", 50);
         Reason = reason;
         Notes = Guard.Optional(notes, "Notes", 300);
+        Touch(now);
+    }
+
+    /// <summary>Links a delivery to a listed supplier and, optionally, the purchase order it receives.</summary>
+    public void SetSupplier(Guid? supplierId, Guid? purchaseOrderId, DateTimeOffset now)
+    {
+        RequireDraft();
+        if ((supplierId is not null || purchaseOrderId is not null) && Type != StockDocumentType.Delivery)
+        {
+            throw new DomainException("Only deliveries have a supplier.");
+        }
+
+        if (purchaseOrderId is not null && supplierId is null)
+        {
+            throw new DomainException("A delivery for a purchase order needs its supplier.");
+        }
+
+        SupplierId = supplierId;
+        PurchaseOrderId = purchaseOrderId;
         Touch(now);
     }
 
@@ -253,6 +278,8 @@ public sealed class StockDocument : Entity, ITenantOwned
         RequireDraft();
         ReversalOfId = original.Id;
         Supplier = original.Supplier;
+        SupplierId = original.SupplierId;
+        PurchaseOrderId = original.PurchaseOrderId;
         Reference = original.Reference;
         Reason = original.Reason;
         Notes = $"Reversal of {original.Number}";

@@ -110,7 +110,7 @@ public sealed class CashDomainTests
     {
         CashSettings.Default.Validate();
         Should.Throw<DomainException>(() => (CashSettings.Default with { Denominations = [100m, 100m] }).Validate());
-        Permissions.CatalogVersion.ShouldBe(7);
+        Permissions.CatalogVersion.ShouldBeGreaterThanOrEqualTo(7);
         Permissions.All.Where(p => p.Key.StartsWith("cash.", StringComparison.Ordinal) || p.Key.StartsWith("readings.", StringComparison.Ordinal))
             .ShouldAllBe(p => p.Since == 7);
         SystemRoles.Defaults.Single(r => r.Code == SystemRoles.Cashier).Permissions.ShouldNotContain(Permissions.CashOut);

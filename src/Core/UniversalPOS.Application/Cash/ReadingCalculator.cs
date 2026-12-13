@@ -31,6 +31,7 @@ internal static class ReadingCalculator
         CashReason.Pickup => "Pickup to safe",
         CashReason.Expense => "Expense",
         CashReason.Other => "Other",
+        CashReason.SupplierPayment => "Supplier payment",
         _ => "No sale",
     };
 

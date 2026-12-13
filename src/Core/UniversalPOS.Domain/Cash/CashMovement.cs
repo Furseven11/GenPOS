@@ -22,6 +22,9 @@ public enum CashReason
     Pickup = 2,
     Expense = 3,
     Other = 4,
+
+    /// <summary>Paying a supplier from the drawer (Sprint 08).</summary>
+    SupplierPayment = 5,
 }
 
 /// <summary>
