@@ -72,6 +72,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="CommunityToolkit.Maui" />
     <PackageReference Include="ZXing.Net" />
+    <PackageReference Include="ZXing.Net.Maui.Controls" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
   </ItemGroup>

@@ -39,6 +39,8 @@
     <PackageVersion Include="CommunityToolkit.Maui" Version="16.0.0" />
     <!-- Barcode and QR patterns for product labels (Sprint 08b). Free, Apache-2.0, pure managed code. -->
     <PackageVersion Include="ZXing.Net" Version="0.16.11" />
+    <!-- Camera barcode scanning on phones and tablets (owner request, Dec 13). Free, MIT; builds on ZXing.Net above. -->
+    <PackageVersion Include="ZXing.Net.Maui.Controls" Version="0.10.4" />
   </ItemGroup>
   <ItemGroup Label="Tests">
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />

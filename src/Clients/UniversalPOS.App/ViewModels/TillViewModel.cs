@@ -128,6 +128,7 @@ public sealed partial class TillViewModel : PageViewModel
     private readonly IPrinterSettingsStore _printerSettings;
     private readonly IReceiptPrinterService _printer;
     private readonly ILogger<TillViewModel> _logger;
+    private readonly ICameraScanner _camera;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private List<CartLineInput> _lines = [];
     private Guid? _categoryId;
@@ -135,9 +136,11 @@ public sealed partial class TillViewModel : PageViewModel
     private bool _loaded;
 
     public TillViewModel(CommandRunner runner, KeyboardWedgeScanner scanner, INavigator navigator, IUiDispatcher dispatcher,
-        IProductPhotoStore photos, IPrinterSettingsStore printerSettings, IReceiptPrinterService printer, ILogger<TillViewModel> logger)
+        IProductPhotoStore photos, IPrinterSettingsStore printerSettings, IReceiptPrinterService printer, ILogger<TillViewModel> logger,
+        ICameraScanner camera)
         : base(runner)
     {
+        _camera = camera;
         _scanner = scanner;
         _navigator = navigator;
         _dispatcher = dispatcher;
@@ -350,6 +353,19 @@ public sealed partial class TillViewModel : PageViewModel
     private Task OpenDrawerScreenAsync() => _navigator.GoToAsync(Routes.CashDrawer);
 
     private void OnBarcodeScanned(object? sender, BarcodeScannedEventArgs e) => _dispatcher.Post(() => _ = ScanAsync(e.Code));
+
+    /// <summary>Phones and tablets: scan with the camera (same path as a hardware scan).</summary>
+    public bool CanScanWithCamera => _camera.IsSupported;
+
+    [RelayCommand]
+    private async Task CameraScanAsync()
+    {
+        var code = await RunAsync((_, _) => _camera.ScanAsync("Scan an item"));
+        if (!string.IsNullOrWhiteSpace(code))
+        {
+            _scanner.Submit(code);
+        }
+    }
 
     /// <summary>Scanner or typed text + Enter: an exact barcode or SKU adds the item, anything else searches the tiles.</summary>
     [RelayCommand]

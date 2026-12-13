@@ -16,6 +16,9 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Product photo can be taken with the camera (Android permission CAMERA) or chosen from a file.
 - Receipts and slips end with a small "TindahanMate POS / by Fourseventechnology.com" software line, after the BIR
   footer. No database change. `com.universalpos.app` 0.11.0 (11).
+- Camera barcode scanning on Android phones and tablets: camera button in the Sell scan box, Price check and the
+  product barcode boxes; reads 1D barcodes and QR codes and goes through the same path as a hardware scan. New package
+  ZXing.Net.Maui.Controls 0.10.4 (MIT, free). Windows keeps using USB/keyboard scanners.
 - Deployment testing: Windows installer (Inno Setup, self-contained, unsigned; data in `%LOCALAPPDATA%` survives
   update and uninstall; Windows Release builds no longer trimmed; CI uploads the installer) and signed Android
   release APK scripts (`build/android`, keystore kept outside the repo; CI checks the Release build).

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              xmlns:cat="clr-namespace:UniversalPOS.Application.Catalog;assembly=UniversalPOS.Application"
              x:Class="UniversalPOS.App.Pages.PriceCheckPage"
@@ -11,7 +12,11 @@
             <Label Text="Price check" Style="{StaticResource Title}" />
             <Label Text="Tap the box, then press the scan button and scan a barcode. You can also type a barcode, SKU or product name and press Enter."
                    Style="{StaticResource Caption}" />
-            <Entry x:Name="ScanEntry" Text="{Binding ScanInput}" Placeholder="Scan, or type a barcode, SKU or name" ReturnCommand="{Binding SubmitCommand}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Entry x:Name="ScanEntry" Text="{Binding ScanInput}" Placeholder="Scan, or type a barcode, SKU or name" ReturnCommand="{Binding SubmitCommand}" />
+                <Button Grid.Column="1" Text="{x:Static icons:Icons.PhotoCamera}" FontFamily="Icons" FontSize="24" Style="{StaticResource SecondaryButton}" Padding="12,4" LineBreakMode="NoWrap"
+                        Command="{Binding CameraScanCommand}" IsVisible="{Binding CanScanWithCamera}" SemanticProperties.Description="Scan with camera" />
+            </Grid>
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" />
             <CollectionView ItemsSource="{Binding Matches}" IsVisible="{Binding HasMatches}" SelectionMode="None">

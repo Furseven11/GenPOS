@@ -37,7 +37,7 @@ public sealed partial class PriceBreakRow : ObservableObject
 /// Add a product (details, first barcode and price) or edit one: details, pack sizes, barcodes and prices.
 /// Every change is checked again by the Application layer (catalog.manage / prices.manage, with manager approval).
 /// </summary>
-public sealed partial class ProductEditViewModel(CommandRunner runner, INavigator navigator, ICurrentSession session, IProductPhotoStore photos,
+public sealed partial class ProductEditViewModel(CommandRunner runner, INavigator navigator, ICurrentSession session, IProductPhotoStore photos, ICameraScanner camera,
     UniversalPOS.App.Hardware.IPrinterSettingsStore printerSettings, UniversalPOS.Application.Abstractions.Hardware.IReceiptPrinterService printer,
     IFileExchange files, Microsoft.Extensions.Logging.ILogger<ProductEditViewModel> logger)
     : PageViewModel(runner)
@@ -740,6 +740,28 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         }
 
         return (cleaned.Length > 0 ? cleaned : "label-" + sku) + ".png";
+    }
+
+    public bool CanScanWithCamera => camera.IsSupported;
+
+    /// <summary>Reads the maker's barcode with the camera into the barcode box (new product) or the add-barcode box.</summary>
+    [RelayCommand]
+    private async Task CameraScanBarcodeAsync()
+    {
+        var code = await RunAsync((_, _) => camera.ScanAsync("Scan the product's barcode"));
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return;
+        }
+
+        if (IsNew)
+        {
+            FirstBarcode = code;
+        }
+        else
+        {
+            NewBarcode = code;
+        }
     }
 
     [RelayCommand]

@@ -20,11 +20,25 @@ public sealed partial class PriceCheckViewModel : PageViewModel
     private readonly INavigator _navigator;
     private readonly IUiDispatcher _dispatcher;
     private readonly ICurrentSession _session;
+    private readonly UniversalPOS.App.Services.ICameraScanner _camera;
+
+    public bool CanScanWithCamera => _camera.IsSupported;
+
+    [RelayCommand]
+    private async Task CameraScanAsync()
+    {
+        var code = await RunAsync((_, _) => _camera.ScanAsync("Price check"));
+        if (!string.IsNullOrWhiteSpace(code))
+        {
+            _scanner.Submit(code);
+        }
+    }
 
     public PriceCheckViewModel(CommandRunner runner, KeyboardWedgeScanner scanner, INavigator navigator, IUiDispatcher dispatcher,
-        ICurrentSession session)
+        ICurrentSession session, UniversalPOS.App.Services.ICameraScanner camera)
         : base(runner)
     {
+        _camera = camera;
         _scanner = scanner;
         _navigator = navigator;
         _dispatcher = dispatcher;

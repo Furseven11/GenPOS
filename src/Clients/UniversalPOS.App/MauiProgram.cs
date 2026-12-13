@@ -1,3 +1,4 @@
+using ZXing.Net.Maui.Controls;
 using System.Reflection;
 using CommunityToolkit.Maui;
 using Microsoft.Extensions.Configuration;
@@ -28,6 +29,7 @@ public static class MauiProgram
         builder
             .UseMauiApp<App>()
             .UseMauiCommunityToolkit()
+            .UseBarcodeReader()
             .ConfigureFonts(fonts =>
             {
                 // Bundled so the look is identical offline on every device (licences in Resources/Fonts/LICENSES.md).
@@ -88,6 +90,7 @@ public static class MauiProgram
         services.AddSingleton<IBluetoothPrinterLink, UnsupportedBluetoothPrinterLink>();
 #endif
         services.AddSingleton<IProductPhotoStore, ProductPhotoStore>();
+        services.AddSingleton<ICameraScanner, CameraScanner>();
 
         // UI services
         services.AddSingleton<INavigator, ShellNavigator>();

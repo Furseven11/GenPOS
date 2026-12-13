@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.ProductEditPage"
              x:DataType="vm:ProductEditViewModel"
@@ -53,8 +54,10 @@
 
                     <VerticalStackLayout Spacing="8" IsVisible="{Binding IsNew}">
                         <Label Text="Barcode (a store barcode is filled in; scan the maker's barcode to replace it, or clear it for none)" Style="{StaticResource Caption}" />
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                             <Entry Text="{Binding FirstBarcode}" Placeholder="Scan or type" />
+                            <Button Grid.Column="2" Text="{x:Static icons:Icons.PhotoCamera}" FontFamily="Icons" FontSize="24" Style="{StaticResource SecondaryButton}" Padding="12,4" LineBreakMode="NoWrap"
+                                    Command="{Binding CameraScanBarcodeCommand}" IsVisible="{Binding CanScanWithCamera}" SemanticProperties.Description="Scan with camera" />
                             <Button Grid.Column="1" Text="Make one" Style="{StaticResource SecondaryButton}" Command="{Binding GenerateBarcodeCommand}" />
                         </Grid>
                         <Label Text="Price for all stores (optional)" Style="{StaticResource Caption}" />
@@ -227,8 +230,10 @@
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                         <Entry Text="{Binding NewBarcode}" Placeholder="Scan or type a barcode" />
+                        <Button Grid.Column="3" Text="{x:Static icons:Icons.PhotoCamera}" FontFamily="Icons" FontSize="24" Style="{StaticResource SecondaryButton}" Padding="12,4" LineBreakMode="NoWrap"
+                                Command="{Binding CameraScanBarcodeCommand}" IsVisible="{Binding CanScanWithCamera}" SemanticProperties.Description="Scan with camera" />
                         <Picker Grid.Column="1" Title="Unit" ItemsSource="{Binding ProductUnits}" SelectedItem="{Binding BarcodeUnit, Mode=TwoWay}" />
                         <Button Grid.Column="2" Text="Make one" Style="{StaticResource SecondaryButton}" Command="{Binding GenerateBarcodeCommand}" />
                     </Grid>
