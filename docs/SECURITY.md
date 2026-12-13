@@ -25,6 +25,13 @@ marked *later*.
   from a constant in code.
 - **Field-level encryption** (AES-GCM, key in Keystore) on top for sensitive personal data: beneficiary
   ID numbers, buyer/employee TINs, government ID numbers, salaries, bank details.
+  *As built (Sprint 06):* `FieldProtector` keeps a random 256-bit master key in `SecureStorage`
+  (`universalpos.field.key.v1`), derives separate encryption and lookup keys with HKDF-SHA256, stores values as
+  `v1:` + base64(12-byte nonce | ciphertext | 16-byte tag) (AES-256-GCM), and finds a beneficiary by an
+  HMAC-SHA256 lookup of the normalised ID (letters and digits only) so the plain ID is never stored or indexed.
+  Only the last 4 digits are kept in clear for masked display. Applies to SC/PWD beneficiary ID numbers and TINs and
+  to buyer TINs on sales. The e-journal stores the printed text (which, once registered, includes the full ID) inside
+  the SQLCipher database. To check on the Z108: AES-GCM support on its Android build.
 - **No OS backups**: `android:allowBackup="false"` and data-extraction rules excluding the database
   (prevents copying data off the device with `adb backup`/cloud backup). Our own backups are encrypted
   before they leave the app (cloud sync over TLS; USB export as an AES-GCM-encrypted file with a

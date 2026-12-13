@@ -3,6 +3,29 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.7.0 — Sprint 06 BIR controls (unreleased) — minor
+
+- Per-terminal, gap-free series numbers (`0000000001` …) for sales, voids and returns, taken in the same
+  transaction as the document; a failed sale uses no number. Internal `SAL-`/`VOD-`/`RET-` numbers stay.
+- Non-resettable grand total (accumulated net sales) and running totals per terminal: gross, regular and special
+  discounts, VAT exemptions, vatable, VAT, exempt and zero-rated sales, voids, returns and counters.
+- Hash-chained e-journal of every printed document (sale, void slip, return slip, reprint, payment slip, payment
+  void); BIR records screen with search, TXT/CSV export, chain check and the totals.
+- Special discounts: SC and PWD 20 % + VAT exemption on items flagged "SC/PWD 20 %", 5 % on basic necessities
+  (BNPC) up to ₱2,500 of purchases per week per beneficiary; Solo Parent, NAAC, MOV configured but off. Beneficiary
+  ID numbers and TINs encrypted (AES-256-GCM). Discount register with CSV export.
+- Buyer name, address and TIN asked (optional) for sales of ₱1,000 or more.
+- Returns from the sale screen within 30 days: partial quantities, back on the shelf or damaged, refund in cash,
+  the original method or to the customer's account; return slip; manager approval (`sales.return`). A sale with
+  returns can't be voided.
+- BIR registration screen per terminal (seller, supplier, accreditation, PTU, MIN, serial, footer). Only when every
+  field is filled in does the registered layout print; until then the "not yet registered with BIR" header stays.
+- Product switches "SC/PWD 20 %", "Basic necessity (BNPC)", "Can be returned", also as CSV columns
+  `sc_pwd`, `bnpc`, `returnable`.
+- Permissions catalogue 6: `sales.return`, `sales.special_discount`, `bir.settings`, `ejournal.view`,
+  `ejournal.export`; upgraded installs get them once.
+- SQLite migration `S6_BirControls` (additive). `com.universalpos.app` 0.7.0 (7).
+
 ## 0.6.0 — Sprint 05b customers and credit (utang) (unreleased) — minor
 
 - Customers: code (`C0001` …), name, phone, address, notes, credit limit (₱0 = cash only), terms in days, status

@@ -15,9 +15,11 @@ to the BIR EIS (design-ready only, §4); sync of these records (server phase).
 
 ## Status
 
-**Draft, Dec 13, 2026 — waiting for the owner's approval** and answers to the questions at the end (defaults are
-used if you approve without answering). Sprint 05b's PC check (task 7) can run in parallel. Standing rule: no paid
-tools or subscriptions.
+**Approved Dec 13, 2026** with the default answers to all six questions (VAT-registered; SC, PWD and the 5 % BNPC
+discount on, Solo Parent/NAAC/MOV off; 30-day returns with cash, original method or customer account, always with a
+manager; one series for cash and charge sales; buyer details from ₱1,000; practitioner questions in
+`COMPLIANCE-PH.md` §3). **Built Dec 13** (app 0.7.0): tasks 1–6 and 9 done; task 7 (owner's PC run) and task 8
+(Z108) are open. Standing rule: no paid tools or subscriptions.
 
 ## Design summary
 
@@ -57,29 +59,81 @@ product flags, discount register), tests. **No new NuGet packages expected** (AE
 
 ## Tasks
 
-- [ ] 1. **Domain.** Series numbers, return document (partial quantities, refund methods), terminal totals and grand
+- [x] 1. **Domain.** Series numbers, return document (partial quantities, refund methods), terminal totals and grand
         total, discount rules (rate, VAT exemption, qualification, weekly cap, no double discount) and their
         computation on lines, beneficiary. Unit tests, including the BIR worked examples for SC/PWD.
-- [ ] 2. **Application.** Numbering inside sale/void/return transactions; return and refund (stock back, customer
+- [x] 2. **Application.** Numbering inside sale/void/return transactions; return and refund (stock back, customer
         reversal for credit sales); special discounts at checkout with beneficiary records; buyer details threshold;
         BIR registration settings and the "registered" switch; e-journal writer for every issued document; export;
         discount register. Permissions and the one-time upgrade.
-- [ ] 3. **Documents.** Registered layout (title, seller and supplier blocks, PTU/MIN/serial footer, invoice number,
+- [x] 3. **Documents.** Registered layout (title, seller and supplier blocks, PTU/MIN/serial footer, invoice number,
         VAT breakdown, SC/PWD lines, signature line, buyer block) and the unregistered layout (unchanged header);
         void and return documents referencing the original; compliance tests for both.
-- [ ] 4. **Infrastructure.Sqlite.** Configurations, migration `S6_BirControls`, AES-GCM field encryption for ID numbers
+- [x] 4. **Infrastructure.Sqlite.** Configurations, migration `S6_BirControls`, AES-GCM field encryption for ID numbers
         and TINs; upgrade test from S5b (existing sales keep their numbers; series start after them); rollback test
         (a failed sale uses no invoice number and adds nothing to the grand total); hash-chain test; speed tests.
-- [ ] 5. **App screens:** BIR registration (settings), Return items (from sale details), special discount and buyer
+- [x] 5. **App screens:** BIR registration (settings), Return items (from sale details), special discount and buyer
         details on the till, e-journal viewer and export, discount register, product flags.
-- [ ] 6. **Tests and build.** Unit and integration tests; view models compile-checked; CI green.
+- [x] 6. **Tests and build.** Unit and integration tests; view models compile-checked; CI green.
 - [ ] 7. **Run on the owner's PC.** Sell, void and return with the series numbers; apply an SC discount to a medicine
         and the 5 % BNPC discount to rice up to the weekly cap; buyer details above ₱1,000; e-journal shows every
         document and exports; grand total only grows; enter test BIR details on a test install and see the registered
         layout (then remove them; real details only after accreditation).
 - [ ] 8. **Z108 (next branch visit).** Return screen and special discount on the portrait screen and printer.
-- [ ] 9. Docs: `DATABASE.md` S6 marks, `CHANGELOG.md` 0.7.0 (**minor** now; after accreditation changes like these
+- [x] 9. Docs: `DATABASE.md` S6 marks, `CHANGELOG.md` 0.7.0 (**minor** now; after accreditation changes like these
         would be major), `COMPLIANCE-PH.md` status, `SECURITY.md` field encryption, files changed.
+
+## As built
+
+- **Domain** (`Domain/Compliance`, `Domain/Sales`): `DocumentSeries` (Invoice / Void / Return per device, 10 digits),
+  `TerminalRegistration` (append-only, effective-dated; `IsComplete` only when every required field is filled),
+  `TotalsDelta` / `TerminalTotalEntry` / `TerminalTotalBalance` (grand total = accumulated net sales; it never goes
+  down — voids and returns have their own totals), `ComplianceSettings` + `SpecialDiscountRule` (key `discounts`),
+  `SaleMath.Compute` with a `SpecialDiscountRequest` (SC/PWD: base = price ÷ 1.12, VAT exemption = price − base,
+  discount = 20 % of base, recorded as VAT-exempt sales; BNPC: 5 % on purchases up to the weekly cap left, VAT on the
+  net), `DiscountBeneficiary`, `SaleReturn` (pro-rata refunds; the last return of a line refunds exactly what is
+  left). Permissions catalogue 6.
+- **Application**: `ComplianceService` (series, totals, e-journal, protection), `SpecialDiscountResolver`
+  (beneficiary by encrypted-ID lookup, weekly cap from this terminal's history), checkout/void/reprint/payment slips
+  write the series number, totals and e-journal entry in the document's unit of work; `ReturnHandler` (preview,
+  return, return slip); `BirRegistrationHandler`, `ComplianceSettingsHandler`, `EJournalHandler` (list, TXT/CSV
+  export, chain check, totals), `DiscountRegisterHandler`; registered and unregistered layouts in `ReceiptBuilder`
+  (the layout follows the registration in force at the document's time, so old sales keep theirs).
+- **SQLite**: migration `S6_BirControls` (see `DATABASE.md`), `FieldProtector` (AES-256-GCM + HKDF + HMAC lookup),
+  `EJournal` (SHA-256 chain per device).
+- **App**: till "SC / PWD discount" (type, name, ID, optional TIN; ✕ removes it) and the buyer-details prompt from
+  ₱1,000; sale screen shows the series number, special discount and returns, with **Return items**, **Print void
+  slip** and reprint of return slips; **Return items** screen; **BIR registration and SC/PWD discounts** screen;
+  **BIR records** screen (totals, e-journal list/export/check, discount register); product switches. No App file
+  contains the word "invoice" (compliance test).
+- **Tests**: Domain 136 (16 new), Application 125 (11 new compliance tests), Infrastructure SQLite 51 (6 new: series
+  and rollback, grand total, e-journal chain, field encryption, upgrade from S5b, speed).
+- **Decisions and deferrals**: buyer details are typed per sale (customer TIN on the customer record later); the
+  "restore first" lock after data loss comes with backup/restore in Sprint 09; the BNPC weekly cap counts this
+  terminal only until sync; statements of account are not journaled (not a sales document); held carts drop the
+  special discount (no ID numbers in held-cart files); only one beneficiary per sale.
+
+## How to test on the PC (task 7)
+
+1. `git pull`, rebuild, run. Home shows **Version 0.7.0** and, under Manage, **BIR registration and SC/PWD discounts**
+   and **BIR records**.
+2. **Products** → open a medicine (or any test item) → switch on **SC/PWD 20 % item** → Save these settings. Open rice
+   (KG) → switch on **Basic necessity** → Save.
+3. **Sell** the medicine at ₱112 → **SC / PWD discount** → SC → name → OSCA ID → TIN blank. The line shows the special
+   discount ₱20 + VAT ₱12, total **₱80**. Complete: the receipt shows the SC/PWD lines, the masked ID and a
+   signature line; the title "Sale 0000000001 done" shows the series number.
+4. Sell 60 KG of rice (₱3,000) with the same senior: 5 % is taken only on the first ₱2,500 (₱125). A second sale the
+   same week gets no more BNPC discount.
+5. Sell something for ₱1,000 or more: the till asks for buyer details (Skip or Enter).
+6. **Today's sales** → open a sale → **Return items** → enter 1 of an item, leave "Back on the shelf" on, refund by
+   Cash, reason → Take the return (manager approval) → the return slip prints; stock goes back. Try a credit sale:
+   the refund can go to the customer's account.
+7. Void another sale: a void slip prints with its own series number. A sale with returns can't be voided.
+8. **BIR records** → Show totals (grand total only grows), e-journal Show / Export TXT / Export CSV / Check chain,
+   discount register Show / Export CSV.
+9. Optional, on a **test install only**: fill in every field of **BIR registration** with test values → new sales
+   print the registered layout ("CASH" or "CHARGE" title and the registration footer) → **Clear registration**
+   afterwards. Real details only after accreditation.
 
 ## Acceptance criteria (all must pass before Sprint 07)
 

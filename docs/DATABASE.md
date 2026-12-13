@@ -56,8 +56,13 @@ rate, gross, line_discount, sale_discount_share, net, vat_amount, unit_cost and 
 `product_price_breaks` **S5** (append-only like prices: list, product, unit, min_quantity, price — null removes the
 break — effective_from) · `products.image_file` **S5** (photo file name in the app data folder) · sales settings
 (payment methods, discount limit, receipt footer) live in `business_settings` (key `sales`) **S5**.
-Later: `sale_returns` + items, BIR invoice/void/return series (Sprint 06), `customer_id` and credit (Sprint 05b),
-`receipt_templates`.
+**S6** additions: `sales.invoice_number` (BIR series, unique per device), `special_discount_type`, `beneficiary_id`,
+`beneficiary_name`, `buyer_name`, `buyer_address`, `buyer_tin_encrypted`, `special_discounts`, `vat_exemptions`;
+`sale_lines.special_kind` (Qualified / Bnpc), `special_discount`, `vat_exemption`, `returnable`;
+`sale_voids.series_number` (void series, unique per device); `sale_returns` **S6** (`RET-…` number, series_number,
+sale, refund method code and name, reason, totals, approved_by) + `sale_return_lines` **S6** (sale line number,
+quantity, restock, gross, net, vat, cost). Refunds to a customer account are `ChargeReversal` lines in
+`customer_transactions`. Later: `receipt_templates`.
 
 **Inventory** — `stock_movements` **S4** (append-only source of truth: branch, product, type, quantity_delta in base
 units, unit and quantity as entered, unit_cost, cost_amount, document_id, reason, reversal_of_id, user, device,
@@ -97,6 +102,17 @@ enforced in Domain and by a DB check/trigger on PostgreSQL; posted = immutable �
 `payroll_items` · `payroll_item_details` · `payroll_adjustments` · `payslips`. Statutory rules
 (BIR, SSS, PhilHealth, Pag-IBIG) are versioned, effective-dated configuration, never hardcoded; each run
 stores the rule version and inputs used.
+
+**BIR compliance as built in Sprint 06 (SQLite)** — `terminal_registrations` **S6** (append-only, effective-dated BIR
+details per device; a cleared row turns the registered layout off) · `document_series` **S6** (device, type
+Invoice/Void/Return, last number; unique device+type, row-version concurrency; numbers are taken inside the
+document's transaction) · `terminal_totals` **S6** (append-only increments per document) + `terminal_total_balances`
+**S6** (projection: grand total = accumulated net sales, gross, regular and special discounts, VAT exemptions, vatable,
+VAT, exempt, zero-rated, voids, returns and counters) · `ejournal_entries` **S6** (device, sequence, document type and
+number, exact text, occurred_at, previous hash, SHA-256 hash) · `discount_beneficiaries` **S6** (type, name,
+`id_number_encrypted` and `tin_encrypted` (AES-256-GCM), `id_lookup` (HMAC for search), last 4, customer) · product
+flags `products.sc_pwd_qualified`, `bnpc`, `returnable` **S6** · discount rules in `business_settings` (key
+`discounts`) **S6**. Not yet: customer TIN/registered address (buyer details are typed per sale), z-readings (S07).
 
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,

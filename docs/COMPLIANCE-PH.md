@@ -99,6 +99,35 @@ categories, caps, required beneficiary fields), reviewed by the owner's accounta
 - The invoice shows the detailed breakdown (20% discount and 12% VAT exemption separately).
 - Keep the separate discount records needed for the establishment's tax deduction claims.
 
+### Status in the app (Sprint 06, app 0.7.0)
+
+Built: per-terminal gap-free series for sales, voids and returns (10 digits, taken in the document's transaction);
+non-resettable accumulated grand total and running totals; hash-chained e-journal of every printed document (sale,
+void, return, reprint, payment slip, payment void) with TXT/CSV export and a chain check; BIR registration screen
+(effective-dated; the registered layout is used only when every field is filled in, and old documents keep the
+layout of their own time); SC/PWD 20 % + VAT exemption on items flagged "SC/PWD 20 %", SC/PWD 5 % on items flagged
+"BNPC" up to ₱2,500 of purchases per beneficiary per Monday–Sunday week (JAO 24-02), one beneficiary per sale, ID
+numbers and TINs encrypted (AES-256-GCM); discount register with CSV; buyer details asked from ₱1,000 (optional);
+returns within 30 days with refund in cash, the original method or to the customer's account. Solo Parent, NAAC and
+MOV are configured but off. Deferred: X/Z readings and Z-counter (Sprint 07), the "restore first" lock after data
+loss (Sprint 09), BNPC cap across terminals (needs sync), customer TIN on the customer record.
+
+How the app computes SC/PWD on a VAT item (to confirm): price ₱112 → VAT-exclusive base ₱100 → VAT exemption ₱12 →
+20 % discount ₱20 → customer pays ₱80, recorded as a VAT-exempt sale of ₱80. BNPC 5 % is taken on the price with VAT,
+and VAT is computed on what the customer pays.
+
+### Questions for the tax practitioner (added in Sprint 06)
+
+1. On an SC/PWD sale, should the invoice show the VAT-exempt sale as the amount after the 20 % (₱80 in the example
+   above) or before it (₱100)?
+2. Titles: "CASH INVOICE" for cash sales and "CHARGE INVOICE" for credit sales, one series for both — correct, or
+   two series?
+3. May the beneficiary's full OSCA/PWD ID number print on the invoice (the app does once registered), or should it
+   be masked like on the unregistered slip?
+4. Which of the store's items count as basic necessities and prime commodities (rice, sugar, cooking oil …), and do
+   agrivet medicines qualify for the SC/PWD 20 %?
+5. The exact footer phrase and validity statement required on the registered invoice.
+
 ## 4. Electronic invoicing (EIS) — design-ready, not yet built
 
 - RR 11-2025 as amended by RR 26-2025 and RMC 98-2026: covered taxpayers must issue e-invoices by
