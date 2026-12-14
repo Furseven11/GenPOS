@@ -53,6 +53,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         new(new Guid("00000000-0000-0000-0000-000000000001"), "Stock item (counted)"),
         new(new Guid("00000000-0000-0000-0000-000000000002"), "Non-stock item"),
         new(new Guid("00000000-0000-0000-0000-000000000003"), "Service"),
+        new(new Guid("00000000-0000-0000-0000-000000000004"), "Menu item (food, no stock count)"),
     ];
 
     public ObservableCollection<Option> Types { get; } = new(TypeOptions);

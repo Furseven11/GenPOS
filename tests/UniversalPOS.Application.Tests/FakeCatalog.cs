@@ -86,6 +86,7 @@ internal sealed partial class FakeStore : IUnitRepository, ICategoryRepository, 
         return Task.FromResult<IReadOnlyList<Product>>(Products
             .Where(p => p.TenantId == search.TenantId && (search.IncludeInactive || p.IsActive))
             .Where(p => search.CategoryId is null || p.CategoryId == search.CategoryId)
+            .Where(p => search.Type is null || p.Type == search.Type)
             .Where(p => string.IsNullOrEmpty(text) || p.SearchKey.Contains(text, StringComparison.Ordinal))
             .OrderBy(p => p.Name, StringComparer.Ordinal)
             .Take(search.Take)

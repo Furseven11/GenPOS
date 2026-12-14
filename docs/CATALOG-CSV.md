@@ -23,7 +23,7 @@ or Google Sheets. Export first to get a file in the right shape.
 | `sku` | yes | Item code, 1–30 characters: letters, digits, `.` `_` `/` `-`. Stored in upper case. |
 | `name` | yes for new | Product name, up to 120 characters. Blank on an existing product keeps the name. |
 | `receipt_name` | no | Name printed on receipts, up to 32 characters. Blank = start of the name. |
-| `type` | no | `stock` (default), `nonstock` or `service`. |
+| `type` | no | `stock` (default), `nonstock`, `service` or `menu` (food menu item, no stock count; Sprint 08e). |
 | `category` | no | Path with `>` between levels, e.g. `Beverages > Soft drinks`. Missing categories are created (3 levels at most). |
 | `brand` | no | Brand name. Missing brands are created. |
 | `unit` | yes | Unit code that already exists (PC, PACK, BOX, CASE, KG, G, L, ML or one you added under Units). |

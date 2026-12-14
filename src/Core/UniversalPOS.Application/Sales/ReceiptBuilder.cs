@@ -88,11 +88,23 @@ public static partial class ReceiptBuilder
             lines.Add(new ReceiptTextLine("WHOLESALE PRICES"));
         }
 
+        if (OrderTypeText(s.OrderType) is { } orderType)
+        {
+            lines.Add(new ReceiptTextLine(orderType, ReceiptAlignment.Center, Bold: true));
+        }
+
         lines.Add(new ReceiptSeparatorLine());
         foreach (var l in s.Lines)
         {
-            lines.Add(new ReceiptTextLine(l.Name));
-            lines.Add(new ReceiptColumnsLine($"  {Qty(l.Quantity.Value)} {l.UnitCode} x {Amount(l.UnitPrice.Amount)}{Mark(l)}", Amount(l.Gross.Amount)));
+            // Add-ons and set-meal choices print indented under their item ("  + Garlic rice").
+            var indent = l.ParentLineNumber is null ? string.Empty : "  ";
+            lines.Add(new ReceiptTextLine(indent + (l.ParentLineNumber is null ? l.Name : "+ " + l.Name)));
+            if (l.Note is not null)
+            {
+                lines.Add(new ReceiptTextLine($"{indent}  * {l.Note}"));
+            }
+
+            lines.Add(new ReceiptColumnsLine($"{indent}  {Qty(l.Quantity.Value)} {l.UnitCode} x {Amount(l.UnitPrice.Amount)}{Mark(l)}", Amount(l.Gross.Amount)));
             if (l.LineDiscount.Amount > 0)
             {
                 lines.Add(new ReceiptColumnsLine("  Less discount", "-" + Amount(l.LineDiscount.Amount)));
@@ -353,6 +365,15 @@ public static partial class ReceiptBuilder
 
         return sb.ToString();
     }
+
+    /// <summary>"DINE-IN", "TAKE-OUT" or "DELIVERY" for a food order; null for an ordinary store sale.</summary>
+    public static string? OrderTypeText(OrderType type) => type switch
+    {
+        OrderType.DineIn => "DINE-IN",
+        OrderType.TakeOut => "TAKE-OUT",
+        OrderType.Delivery => "DELIVERY",
+        _ => null,
+    };
 
     private static string Mark(SaleLine l) => l.PriceSource switch
     {

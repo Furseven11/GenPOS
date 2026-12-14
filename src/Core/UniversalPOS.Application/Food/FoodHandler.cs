@@ -1,0 +1,214 @@
+using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.Abstractions.Sync;
+using UniversalPOS.Application.Common;
+using UniversalPOS.Application.Identity;
+using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Food;
+using UniversalPOS.Domain.Identity;
+
+namespace UniversalPOS.Application.Food;
+
+/// <summary>
+/// Carinderia and restaurant settings (Sprint 08e): food service on/off, default order type, take-out container charge,
+/// add-on groups and set-meal choices, and Today's menu (menu items ticked available or sold out at this store).
+/// </summary>
+public sealed class FoodHandler(
+    IAuthorizationService authorization,
+    IFoodSettingsRepository settings,
+    IMenuAvailabilityRepository availability,
+    IProductRepository products,
+    ICategoryRepository categories,
+    IUnitRepository units,
+    IPriceListRepository priceLists,
+    IPriceRepository prices,
+    IUnitOfWork unitOfWork,
+    IOutboxWriter outbox,
+    IAuditLog auditLog,
+    IIdGenerator ids,
+    IClock clock)
+{
+    public const int MaxMenuItems = 1000;
+
+    public async Task<FoodSettings> GetSettingsAsync(CancellationToken cancellationToken = default)
+    {
+        var actor = authorization.RequireSignedIn();
+        return await settings.GetAsync(actor.TenantId, cancellationToken);
+    }
+
+    public async Task SaveSettingsAsync(SaveFoodSettingsCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.FoodSettingsEdit, command.ApprovalId, cancellationToken);
+        var s = command.Settings ?? throw new ValidationException("Settings are missing.");
+        Rule(s.Validate);
+        var named = s.AddOnGroups.SelectMany(g => g.Options).Where(o => o.ProductId is not null).Select(o => o.ProductId!.Value).ToHashSet();
+        if (s.ContainerProductId is { } container)
+        {
+            named.Add(container);
+        }
+
+        var found = (await products.ListByIdsAsync(named, cancellationToken)).Where(p => p.TenantId == actor.TenantId).ToDictionary(p => p.Id);
+        foreach (var id in named.Where(id => !found.ContainsKey(id)))
+        {
+            throw new ValidationException($"A product in the food settings was not found ({id}).");
+        }
+
+        var categoryIds = (await categories.ListAsync(actor.TenantId, cancellationToken)).Select(c => c.Id).ToHashSet();
+        if (s.AddOnGroups.SelectMany(g => g.CategoryIds).Any(c => !categoryIds.Contains(c)))
+        {
+            throw new ValidationException("A category in an add-on group was not found.");
+        }
+
+        var groupItems = s.AddOnGroups.SelectMany(g => g.ProductIds).ToHashSet();
+        var items = (await products.ListByIdsAsync(groupItems, cancellationToken)).Where(p => p.TenantId == actor.TenantId).Select(p => p.Id).ToHashSet();
+        if (groupItems.Any(id => !items.Contains(id)))
+        {
+            throw new ValidationException("A menu item in an add-on group was not found.");
+        }
+
+        var before = await settings.GetAsync(actor.TenantId, cancellationToken);
+        await unitOfWork.ExecuteAsync(async ct =>
+        {
+            await settings.SaveAsync(actor.TenantId, s, actor.UserId, ct);
+            await outbox.EnqueueAsync(FoodEvents.SettingsUpdated, "food_settings", actor.TenantId, new { actor.TenantId, Settings = s }, ct);
+            await auditLog.AppendAsync(new AuditEntry("settings.food_updated", "food_settings", actor.TenantId, actor.TenantId, actor.BranchId,
+                actor.DeviceId, actor.UserId, AuditJson.Of(before), AuditJson.Of(new { values = s, approvedBy = actor.ApprovedBy })), ct);
+        }, cancellationToken);
+    }
+
+    /// <summary>Products named in the settings (container, add-on choices, menu items), for the settings screen.</summary>
+    public async Task<IReadOnlyList<FoodProductRef>> ProductsAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default)
+    {
+        var actor = authorization.RequireSignedIn();
+        return (await products.ListByIdsAsync(productIds, cancellationToken))
+            .Where(p => p.TenantId == actor.TenantId)
+            .Select(p => new FoodProductRef(p.Id, p.Sku, p.Name))
+            .ToList();
+    }
+
+    /// <summary>A product by SKU, barcode or exact name, for picking add-on choices and the container on the settings screen.</summary>
+    public async Task<FoodProductRef?> FindProductAsync(string text, CancellationToken cancellationToken = default)
+    {
+        var actor = authorization.RequireSignedIn();
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        var code = text.Trim();
+        var p = await products.GetBySkuAsync(actor.TenantId, code.ToUpperInvariant(), cancellationToken)
+                ?? await products.FindByBarcodeAsync(actor.TenantId, code.ToUpperInvariant(), cancellationToken);
+        if (p is null)
+        {
+            var hits = await products.SearchAsync(new ProductSearch(actor.TenantId, code, null, false, 5), cancellationToken);
+            p = hits.FirstOrDefault(h => string.Equals(h.Name, code, StringComparison.OrdinalIgnoreCase)) ?? (hits.Count == 1 ? hits[0] : null);
+        }
+
+        return p is null ? null : new FoodProductRef(p.Id, p.Sku, p.Name);
+    }
+
+    /// <summary>The menu items with their price and whether they are available today at this store, by category and name.</summary>
+    public async Task<IReadOnlyList<MenuItemRow>> ListMenuAsync(string? text = null, CancellationToken cancellationToken = default)
+    {
+        var actor = authorization.RequireSignedIn();
+        var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, false, MaxMenuItems, ProductType.Menu), cancellationToken);
+        if (menu.Count == 0)
+        {
+            return [];
+        }
+
+        var soldOut = await availability.ListSoldOutAsync(actor.BranchId, cancellationToken);
+        var categoryNames = (await categories.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(c => c.Id, c => c.Name);
+        var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
+        var lists = await priceLists.ListAsync(actor.TenantId, cancellationToken);
+        var defaultList = lists.FirstOrDefault(l => l.IsDefault);
+        var storeList = lists.FirstOrDefault(l => l.BranchId == actor.BranchId);
+        var priceRows = (await prices.ListForProductsAsync(menu.Select(p => p.Id).ToList(), cancellationToken)).ToLookup(p => (p.ProductId, p.UnitId));
+        var now = clock.UtcNow;
+        return menu
+            .Select(p => new MenuItemRow(p.Id, p.Sku, p.Name, p.CategoryId is { } c ? categoryNames.GetValueOrDefault(c) : null,
+                defaultList is null ? null : PriceResolver.Resolve(priceRows[(p.Id, p.BaseUnitId)], defaultList.Id, storeList?.Id, now)?.Amount.Amount,
+                unitCodes.GetValueOrDefault(p.BaseUnitId) ?? "?", !soldOut.Contains(p.Id)))
+            .OrderBy(r => r.CategoryName ?? "~", StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>Ticks menu items available or sold out at this store. Returns how many changed.</summary>
+    public async Task<int> SetAvailabilityAsync(SetMenuAvailabilityCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.FoodMenuAvailability, command.ApprovalId, cancellationToken);
+        if (command.ProductIds.Count is 0 or > MaxMenuItems)
+        {
+            throw new ValidationException($"Choose 1 to {MaxMenuItems} menu items.");
+        }
+
+        var menu = (await products.ListByIdsAsync(command.ProductIds.Distinct().ToList(), cancellationToken))
+            .Where(p => p.TenantId == actor.TenantId)
+            .ToList();
+        if (menu.Count != command.ProductIds.Distinct().Count())
+        {
+            throw new ValidationException("A menu item was not found.");
+        }
+
+        if (menu.FirstOrDefault(p => p.Type != ProductType.Menu) is { } other)
+        {
+            throw new ValidationException($"{other.Name} is not a menu item. Only menu items are ticked available or sold out.");
+        }
+
+        var changed = 0;
+        await unitOfWork.ExecuteAsync(async ct =>
+        {
+            var now = clock.UtcNow;
+            foreach (var p in menu)
+            {
+                var row = await availability.GetAsync(actor.BranchId, p.Id, ct);
+                if (row is null)
+                {
+                    if (command.Available)
+                    {
+                        continue; // No row means available.
+                    }
+
+                    row = new MenuAvailability(ids.NewId(), actor.TenantId, actor.BranchId, p.Id, false, now, actor.UserId);
+                    availability.Add(row);
+                }
+                else if (row.Available == command.Available)
+                {
+                    continue;
+                }
+                else
+                {
+                    row.Set(command.Available, now, actor.UserId);
+                }
+
+                changed++;
+                await outbox.EnqueueAsync(FoodEvents.AvailabilitySet, "menu_availability", row.Id,
+                    new { row.Id, row.TenantId, row.BranchId, row.ProductId, row.Available, row.ChangedAt, row.ChangedBy }, ct);
+            }
+
+            if (changed > 0)
+            {
+                await auditLog.AppendAsync(new AuditEntry(command.Available ? "menu.available" : "menu.sold_out", "menu_availability", actor.BranchId,
+                    actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, null,
+                    AuditJson.Of(new { items = menu.Select(p => p.Sku), approvedBy = actor.ApprovedBy })), ct);
+            }
+        }, cancellationToken);
+        return changed;
+    }
+
+    private static void Rule(Action change)
+    {
+        try
+        {
+            change();
+        }
+        catch (DomainException ex)
+        {
+            throw new ValidationException(ex.Message, ex);
+        }
+    }
+}

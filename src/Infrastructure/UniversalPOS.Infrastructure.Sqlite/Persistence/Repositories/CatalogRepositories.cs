@@ -116,6 +116,11 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
             q = q.Where(p => p.CategoryId == categoryId);
         }
 
+        if (search.Type is { } type)
+        {
+            q = q.Where(p => p.Type == type);
+        }
+
         var text = CatalogText.SearchKey(search.Text);
         if (text.Length > 0)
         {
