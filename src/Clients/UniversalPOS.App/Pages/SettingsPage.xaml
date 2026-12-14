@@ -40,6 +40,15 @@
                     <Button Text="Import or export products (CSV)" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="catalogcsv" IsVisible="{Binding CanManageCatalog}" />
                 </VerticalStackLayout>
             </Border>
+            <Border Style="{StaticResource Card}" IsVisible="{Binding CanSetMenu}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Carinderia and restaurant" Style="{StaticResource SectionTitle}" />
+                    <Button Text="Today's menu (available / sold out)" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="todaysmenu"
+                            IsVisible="{Binding CanSetMenu}" />
+                    <Button Text="Food service, add-ons and set meals" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="foodsettings"
+                            IsVisible="{Binding CanEditFood}" />
+                </VerticalStackLayout>
+            </Border>
             <Border Style="{StaticResource Card}" IsVisible="{Binding CanViewStock}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Inventory" Style="{StaticResource SectionTitle}" />

@@ -41,6 +41,27 @@
                     <Label Text="Current sale" FontFamily="InterBold" FontSize="20" TextColor="{StaticResource Heading}" VerticalOptions="Center"
                            LineBreakMode="NoWrap" />
                 </HorizontalStackLayout>
+                <!-- Carinderia: how the customer takes the food (Sprint 08e). -->
+                <HorizontalStackLayout Spacing="6" IsVisible="{Binding FoodEnabled}" Margin="0,0,8,0">
+                    <Button Text="Dine-in" Style="{StaticResource Small}" Command="{Binding SetOrderTypeCommand}" CommandParameter="DineIn"
+                            IsEnabled="{Binding CanEditCart}" LineBreakMode="NoWrap">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding IsDineIn}" Value="True">
+                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                <Setter Property="TextColor" Value="White" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                    <Button Text="Take-out" Style="{StaticResource Small}" Command="{Binding SetOrderTypeCommand}" CommandParameter="TakeOut"
+                            IsEnabled="{Binding CanEditCart}" LineBreakMode="NoWrap">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding IsTakeOut}" Value="True">
+                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                <Setter Property="TextColor" Value="White" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                </HorizontalStackLayout>
                 <HorizontalStackLayout Spacing="6">
                     <Label Text="Wholesale all" VerticalOptions="Center" FontSize="14" TextColor="{StaticResource Muted}" LineBreakMode="NoWrap" />
                     <Switch IsToggled="{Binding WholesaleAll}" IsEnabled="{Binding CanEditCart}" VerticalOptions="Center" />
@@ -133,6 +154,11 @@
                                 <Label Grid.Column="1" Text="%" VerticalOptions="End" Margin="0,0,0,14" />
                                 <Switch Grid.Column="2" IsToggled="{Binding EditDiscountPercent}" VerticalOptions="End" Margin="0,0,0,8" />
                             </Grid>
+                            <VerticalStackLayout IsVisible="{Binding FoodEnabled}">
+                                <Label Text="Note for the kitchen / customer" Style="{StaticResource Caption}" />
+                                <Entry Text="{Binding EditNote}" Placeholder="e.g. walang sibuyas, extra sabaw" MaxLength="100"
+                                       ReturnCommand="{Binding ApplyLineCommand}" />
+                            </VerticalStackLayout>
                             <VerticalStackLayout IsVisible="{Binding CanEditPrice}">
                                 <Label Text="Change price (manager approval for cashiers)" Style="{StaticResource Caption}" />
                                 <Entry Text="{Binding EditPrice}" Keyboard="Numeric" Placeholder="Leave empty for the normal price"
@@ -242,6 +268,8 @@
                             Command="{Binding OpenSalesCommand}" />
                     <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="E-wallet &amp; bills" Style="{StaticResource Small}" LineBreakMode="NoWrap"
                             Command="{Binding OpenServicesCommand}" />
+                    <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Today's menu" Style="{StaticResource Small}" LineBreakMode="NoWrap"
+                            Command="{Binding OpenTodaysMenuCommand}" IsVisible="{Binding FoodEnabled}" />
                 </FlexLayout>
                 <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Categories}" Spacing="6">
@@ -266,7 +294,8 @@
                     <FlexLayout BindableLayout.ItemsSource="{Binding Tiles}" Wrap="Wrap" JustifyContent="Start" AlignContent="Start">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:TileRow">
-                                <Border Style="{StaticResource Card}" WidthRequest="168" HeightRequest="232" Margin="0,0,10,10" Padding="0">
+                                <Border Style="{StaticResource Card}" WidthRequest="168" HeightRequest="232" Margin="0,0,10,10" Padding="0"
+                                        Opacity="{Binding TileOpacity}">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding AddTileCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
                                                               CommandParameter="{Binding .}" />
@@ -285,6 +314,9 @@
                                             <Border Style="{StaticResource Badge}" Margin="6" BackgroundColor="{StaticResource WarningSoft}" IsVisible="{Binding IsLow}">
                                                 <Label Text="{Binding Tile.OnHandText, StringFormat='Low · {0}'}" Style="{StaticResource BadgeText}"
                                                        TextColor="{StaticResource WarningText}" />
+                                            </Border>
+                                            <Border Style="{StaticResource Badge}" Margin="6" BackgroundColor="{StaticResource Danger}" IsVisible="{Binding SoldOut}">
+                                                <Label Text="SOLD OUT" Style="{StaticResource BadgeText}" TextColor="White" />
                                             </Border>
                                         </Grid>
                                         <VerticalStackLayout Grid.Row="1" Padding="10,8,10,0" Spacing="2">
@@ -380,6 +412,48 @@
                     <Border Padding="12" StrokeShape="RoundRectangle 6" BackgroundColor="#FFFDF5" HorizontalOptions="Start">
                         <Label Text="{Binding ReceiptText}" FontFamily="Courier New" FontSize="13" TextColor="Black" />
                     </Border>
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <!-- Add-ons and set-meal choices of a tapped dish (Sprint 08e) -->
+            <ScrollView IsVisible="{Binding ShowAddOns}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="{Binding AddOnTitle}" Style="{StaticResource Title}" FontSize="24" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding AddOnGroups}" Spacing="12">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AddOnGroupRow">
+                                <VerticalStackLayout Spacing="6">
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="17" />
+                                    <FlexLayout BindableLayout.ItemsSource="{Binding Choices}" Wrap="Wrap">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:AddOnChoiceRow">
+                                                <Button Text="{Binding Title}" Style="{StaticResource Chip}" Margin="0,0,8,8" MinimumHeightRequest="52"
+                                                        IsEnabled="{Binding IsEnabled}"
+                                                        Command="{Binding ToggleAddOnCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                                        CommandParameter="{Binding .}">
+                                                    <Button.Triggers>
+                                                        <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter Property="BackgroundColor" Value="{StaticResource Teal}" />
+                                                            <Setter Property="BorderColor" Value="{StaticResource Teal}" />
+                                                            <Setter Property="TextColor" Value="White" />
+                                                        </DataTrigger>
+                                                    </Button.Triggers>
+                                                </Button>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </FlexLayout>
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label Text="Note (optional)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding AddOnNote}" Placeholder="e.g. walang sibuyas" MaxLength="100" ReturnCommand="{Binding ConfirmAddOnsCommand}" />
+                    <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+                    <Grid ColumnDefinitions="2*,*" ColumnSpacing="8">
+                        <Button Text="Add to order" FontSize="22" MinimumHeightRequest="60" Style="{StaticResource SuccessButton}"
+                                Command="{Binding ConfirmAddOnsCommand}" />
+                        <Button Grid.Column="1" Text="Cancel" Style="{StaticResource SecondaryButton}" Command="{Binding CancelAddOnsCommand}" />
+                    </Grid>
                 </VerticalStackLayout>
             </ScrollView>
 

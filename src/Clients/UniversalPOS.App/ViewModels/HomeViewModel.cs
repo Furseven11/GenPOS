@@ -85,6 +85,14 @@ public sealed partial class HomeViewModel : PageViewModel
     [ObservableProperty]
     public partial bool CanManageCatalog { get; set; }
 
+    /// <summary>Food service settings: add-ons, set meals, container charge (Sprint 08e).</summary>
+    [ObservableProperty]
+    public partial bool CanEditFood { get; set; }
+
+    /// <summary>Tick dishes available or sold out (Sprint 08e).</summary>
+    [ObservableProperty]
+    public partial bool CanSetMenu { get; set; }
+
     [ObservableProperty]
     public partial bool CanViewStock { get; set; }
 
@@ -202,6 +210,8 @@ public sealed partial class HomeViewModel : PageViewModel
         CanViewAudit = current?.Has(Permissions.AuditView) == true;
         CanLinkAccount = current?.Has(Permissions.BusinessLink) == true;
         CanManageCatalog = current?.Has(Permissions.CatalogManage) == true;
+        CanEditFood = current?.Has(Permissions.FoodSettingsEdit) == true;
+        CanSetMenu = current?.Has(Permissions.FoodMenuAvailability) == true;
         CanViewStock = current?.Has(Permissions.InventoryView) == true;
         CanSell = current?.Has(Permissions.SalesSell) == true;
         CanViewCustomers = current?.Has(Permissions.CustomersView) == true;

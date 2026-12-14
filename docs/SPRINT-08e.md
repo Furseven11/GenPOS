@@ -154,7 +154,7 @@ be opened by name or number instead.
 
 ## 4. Tasks
 
-- [ ] 1. Step 1 — carinderia counter: food mode, order type, menu units, available/sold out, add-ons, set meals,
+- [x] 1. Step 1 — carinderia counter (built Dec 14, app 0.13.0; PC test pending): food mode, order type, menu units, available/sold out, add-ons, set meals,
   container charge; tests; PC test by the owner.
 - [ ] 2. Step 2 — tables, open orders, kitchen stations and tickets, cancel with approval, move/merge; PC test.
 - [ ] 3. Step 3 — bill-out, payment, split bill, service charge, SC/PWD for groups, tips; PC test.
@@ -186,3 +186,34 @@ be opened by name or number instead.
 5. **Leftovers and cost.** Default: track **servings per batch with batch cost** (cost per serving, waste report);
    ingredient recipes later.
 6. **Delivery apps.** Default: **record GrabFood/foodpanda orders by hand** with their own price list and commission %.
+
+## 6. Step 1 as built (Dec 14, 2026, app 0.13.0 (13))
+
+Changes from the plan, all small:
+- Food service is one switch for the business (food settings in `business_settings` key `food`); availability is per
+  store. Sold-out is ticked on the **Today's menu** screen (no long-press on Sell tiles).
+- New units ORDER, HALF, PLATE, BOWL, GLASS (CUP, SLICE, STICK and PIECE already existed).
+- **Set meals** are menu items with a required add-on group (e.g. "Drink", min 1, max 1, choices at ₱0 or extra), so
+  no separate combo table. Each picked part is its own sale line pointing at the meal (`parent_line_number`).
+- Free add-on choices (no product) are joined into the dish's note. The min-picks rule is checked on Sell; the server
+  side checks the group, the item, the choice and the max picks.
+- Order type lines in the X/Z readings and food reports move to Step 4.
+
+### PC test for the owner (Step 1)
+
+1. Install or run 0.13.0. Sign in as the owner. Settings › **Carinderia and restaurant** › **Food service, add-ons and set meals**: switch
+   food service on, default order type Dine-in, Save.
+2. Products › New: make 3 dishes with type **Menu item**, unit **ORDER** (e.g. Adobo ₱60, Sinigang ₱70, Pinakbet ₱50),
+   one in a category "Ulam". Make "Plain rice" (₱15, unit ORDER), "Garlic rice" (₱20), "Iced tea" (₱25) as menu
+   items too, and a normal product "Take-out container" (₱5).
+3. Back in that screen, add a group **Rice** (min 0, max 1) with choices Plain rice (SKU) and Garlic rice (SKU), attached to
+   the category "Ulam". Add a group **Spice level** (min 0, max 1) with choices "Mild" and "Spicy" (no SKU). Set the
+   take-out container to its SKU. Save.
+4. Sell: tap **Dine-in**, tap the **Menu** chip, tap Adobo: the add-on picker opens. Pick Plain rice and Spicy, type
+   "walang sibuyas", Add. The cart shows Adobo with "+ Plain rice" under it and the note. Pay cash: the receipt shows
+   DINE-IN, "+ Plain rice" and "* Spicy, walang sibuyas".
+5. Tap **Take-out**, sell Sinigang: the container line is added once. Remove it, add another dish: it stays removed.
+6. Settings › **Today's menu (available / sold out)**: switch Pinakbet off. On Sell it shows SOLD OUT and can't be added; the Menu chip hides
+   it. Tap **All available**: it comes back.
+7. Sign in as a cashier: Today's menu works; the food service settings button is not shown.
+8. On a phone (narrow screen), check Sell's Dine-in/Take-out buttons and the add-on picker fit.
