@@ -173,6 +173,23 @@ reported as services income only. X/Z-readings print "Services cash in/out" line
 3. Does acting as a payment centre (bills, cash-in/out) need any BIR or BSP registration (e.g. as a cash agent of the
    e-wallet) or a separate document for the customer beyond our "service acknowledgement" slip?
 
+### Food service (planned in Sprint 08e)
+
+Restaurants and carinderias: SC (RA 9994) and PWD (RA 10754) get 20 % + VAT exemption on food for their exclusive
+consumption; group meals by pro-rata share or picked items (setting); take-out/delivery limited to one single-serving
+meal with drink (RMC 71-2022, setting); service charge (RA 11360) shown as its own line and 100 % distributable to
+covered staff; bills, order slips and kitchen tickets print "THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX".
+
+### Questions for the tax practitioner (added in Sprint 08e)
+
+1. Is a service charge part of VATable sales when it is fully distributed to staff (RA 11360), and is it computed
+   before or after the SC/PWD discount? Does the SC/PWD diner's share of the service charge get any discount?
+2. For group dining, is pro-rata (bill ÷ diners × SC/PWD diners) acceptable to the BIR, or must the restaurant
+   identify the items each beneficiary ate?
+3. Does the RMC 71-2022 single-meal cap also apply to walk-in take-out, or only to phone/online/delivery orders?
+4. Are order type (dine-in/take-out), table and service charge lines on the invoice a "minor" change for an
+   accredited POS?
+
 ## 4. Electronic invoicing (EIS) — design-ready, not yet built
 
 - RR 11-2025 as amended by RR 26-2025 and RMC 98-2026: covered taxpayers must issue e-invoices by

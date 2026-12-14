@@ -1,0 +1,176 @@
+# Sprint 08e — Carinderia and restaurant (food service) POS
+
+Goal: TindahanMate POS can run a **carinderia / turo-turo**, a **canteen or eatery**, and a **small restaurant or
+restobar**, fully offline, on the same app and the same device: today's ulam with servings that sell out, half orders
+and extra rice, set meals, dine-in / take-out / delivery, tables with open orders, kitchen tickets, bill-out, split
+bills, service charge, and SC/PWD discounts the way they work for food.
+
+Asked for by the owner on Dec 14, 2026 ("Carenderia or Restaurant POS … gather all possible data online … guided
+process"). Planned as app **0.13.0 (13)**, migration `S8e_FoodService`, permissions catalogue **v10**. Built in
+**four guided steps**; each step is built, then tested on the PC by the owner, before the next one starts.
+Sprint 09 (backup/restore) follows.
+
+## 1. What we found (research, Dec 14, 2026)
+
+**How a carinderia sells.** The day's ulam is cooked in the morning in batches and sold per serving (full order,
+half order), with rice sold separately (plain, extra, half rice, garlic rice) or bundled in a set meal ("ulam + rice
++ drink"). Popular dishes run out ("ubos na"); what's left at closing is carried over, eaten by staff, repurposed
+(e.g. fried fish into sarciado) or thrown away. Take-out adds a container/plastic charge. Customers often pay as they
+take the food (turo-turo) or after eating; regulars run a tab (already covered by utang, Sprint 05b). Cost per serving
+and waste decide the profit.
+
+**What restaurant POS apps in the Philippines offer** (Loyverse, UTAK, StoreHub, Mosaic, TouchBistro, Waiterio, eZee,
+Poster and others): open tickets per table, table map with status, dine-in / take-out / delivery as an order type,
+modifiers and add-ons (spice level, with/without bagoong, sizes), set meals, notes per item, kitchen order tickets
+routed per station (kitchen, bar), kitchen display screens, split and merge bills, transfer table, service charge,
+tips, SC/PWD handling, GrabFood/foodpanda order recording or integration, recipe/ingredient costing, waste tracking,
+offline selling that syncs later. Kitchen screens on separate devices and QR table ordering need a network between
+devices or the internet; printed kitchen tickets work fully offline.
+
+**BIR and discount rules that apply to food** (research, not legal advice; the questions are added to COMPLIANCE-PH.md):
+
+- **SC (RA 9994) and PWD (RA 10754)**: 20 % discount and VAT exemption on food in restaurants, for the beneficiary's
+  **exclusive** consumption. Computation: price ÷ 1.12 removes VAT, then 20 % off the VAT-exempt price
+  (₱500 → ₱446.43 → discount ₱89.29 → ₱357.14). No double discount with promos.
+- **Group meals**: only the beneficiary's share gets the discount. Common practice is **pro-rata**: shared food ÷
+  number of diners × number of SC/PWD diners; individual dishes the beneficiary ordered get the full discount.
+  DOJ Opinion No. 45, s. 2024: a meal clearly for one PWD's exclusive use gets the discount on the whole amount.
+- **Take-out / delivery / phone orders (RMC 71-2022)**: the discount is limited to about one single-serving meal with a
+  beverage for the beneficiary (the most expensive, biggest single-serving meal); not on the delivery fee.
+- **Records**: SC sales book and PWD sales book (name, ID number, TIN if any, invoice number, gross sale, discount,
+  VAT exemption), the beneficiary's **signature**; we already keep beneficiary records (Sprint 06).
+- **Service charge (RA 11360)**: if charged, **100 % goes to covered staff** (not managers), paid out at least twice
+  a month. Whether it is part of VATable sales and whether it is computed before or after the SC/PWD discount differs
+  between sources, so both are **settings** with a question for the tax practitioner. Show it as its own line.
+- **Order slips, bills and kitchen tickets are not invoices**: they must say so in bold at the bottom
+  ("THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX"). The invoice is issued only at payment, from the terminal's
+  invoice series, as today. Cancelled kitchen items must be traceable (audit trail).
+
+Sources: respicio.ph commentaries on restaurant SC computation and service charges; PNA/Inquirer/Philstar on DOJ
+Opinion 45-2024 (PWD group meals); RMC 71-2022 summaries; Loyverse restaurant page; HashMicro, klikit and StoreHub
+Philippine POS reviews; Dineplan BIR compliance checklist.
+
+## 2. What we will build (4 guided steps)
+
+### Step 1 — Carinderia counter (turo-turo) · app 0.13.0
+
+- **Food service mode** (Settings › Business type, per store): turns on the food screens below; off = sari-sari store
+  as today. Both can be on (a store with a small eatery).
+- **Order type** on every sale: **Dine-in / Take-out / Delivery** (buttons on Sell; default per store). Printed on the
+  receipt and counted in reports and X/Z.
+- **Menu items**: a product kind "Menu item" with selling units **ORDER, HALF ORDER, CUP, PLATE, BOWL, SLICE, STICK,
+  PIECE** (new built-in units, each with its own price, using the existing units and prices). SC/PWD 20 % qualified is
+  on by default for menu items.
+- **Add-ons** (modifiers): groups attached to menu items, e.g. *Rice* (Plain ₱15, Half ₱8, Garlic ₱20, Extra), *Sauce*,
+  *Spice level* (free), *Sabaw* (free). Required or optional, one or many. Priced add-ons become their own receipt
+  lines under the item; free ones print as notes. Free-text item notes too ("walang sibuyas").
+- **Set meals / combos**: a fixed price for ulam + rice + drink, with choices (e.g. *any ₱60 ulam*). Each component is
+  kept on the sale for stock and reports.
+- **Today's menu board**: in the morning, **Cook / Add batch** ("Adobo 30 orders", optional cost of the batch) adds
+  servings to stock (a new stock movement kind *Production*). Tiles show servings left; at zero the tile shows
+  **SOLD OUT** and can't be sold (manager can override). The Sell tile grid gets a **Today** chip.
+- **Closing leftovers**: one screen lists every dish with servings left: **carry over to tomorrow**, **staff meal**,
+  **spoiled/thrown** (existing damage/spoilage adjustment) or **repurposed**. Waste shows in reports.
+- **Take-out container charge**: an add-on product suggested automatically on take-out (configurable, can be off).
+
+### Step 2 — Tables, open orders and kitchen tickets · app 0.13.1
+
+- **Areas and tables** (Settings › Tables): areas (Indoor, Al fresco, 2nd floor), tables with names and seats.
+  A **Tables** screen shows a map/grid with colours: free, ordering, served, bill printed; minutes open; guest count.
+- **Open orders**: open an order on a table, or a take-out/counter order by **name or number** ("#23 Juan"), with guest
+  count and server name. Add items at any time; orders stay open across app restarts. An open order is not a sale and
+  never uses an invoice number until it is paid.
+- **Kitchen tickets**: **Send to kitchen** prints only the items not yet sent, with notes and add-ons, big text, table
+  and server, time. **Stations**: each category goes to a station (Kitchen, Grill, Drinks/Bar) and each station to a
+  printer (the existing LAN/Wi-Fi or Bluetooth printer settings, several printers allowed); no kitchen printer = the
+  tickets print on the receipt printer. Ticket footer: "KITCHEN ORDER — NOT AN INVOICE".
+- **Cancel a sent item**: needs a reason and a manager (approval as today); prints a **CANCEL** ticket to the station;
+  kept in the audit trail and a kitchen-void report.
+- **Move / merge**: transfer an order to another table, merge two tables, move items between orders.
+
+### Step 3 — Bill-out, split bill, service charge, SC/PWD for groups · app 0.13.2
+
+- **Print bill**: a bill (order slip) with items, add-ons, service charge, totals and the footer
+  "THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX". Marks the table "bill printed". Reprints marked BILL REPRINT.
+- **Pay**: opens the normal payment screen (cash, GCash, card, charge to account…); the invoice/receipt is the usual
+  sales document from the terminal's series, with the order type and table on it.
+- **Split bill**: by item (drag items to Bill 1 / Bill 2 …), **equally by N**, or by amount; each part is its own
+  sale with its own number. Partial payments on one table are allowed.
+- **Service charge**: setting, **off by default**. When on: percent (default 10 %), which order types (default dine-in
+  only), VAT treatment and SC/PWD order are settings. Printed as its own line; reports show service charge collected
+  and the amount to distribute to staff (RA 11360), per pay period.
+- **SC/PWD for groups**: several beneficiaries on one bill (Sprint 06 allows one; this raises it, each with name, ID,
+  signature line). Two ways, chosen at the till: **pro-rata** (diners count and SC/PWD count: bill ÷ diners ×
+  beneficiaries, VAT removed then 20 %) or **pick items** (tick what each beneficiary ate). Take-out/delivery orders
+  follow the configurable **single-meal cap** (RMC 71-2022). SC and PWD sales books get the food lines.
+- **Tips** (optional): recorded as a separate non-sale line in the drawer and shown in the shift report, so the cash
+  count still balances. Off by default.
+
+### Step 4 — Delivery apps and food reports · app 0.13.3
+
+- **Delivery channels** (GrabFood, foodpanda, own rider, Facebook/Messenger orders): each with an optional **own price
+  list** (delivery-app prices are usually higher), a **commission %**, and its payment method (paid by the app, the
+  order ID as reference). Orders are typed in by hand: **no connection to Grab or foodpanda** (their APIs need partner
+  contracts; free tools only).
+- **Reports**: sales by order type, channel, table, server and hour; average bill and guests (covers); best and worst
+  dishes; servings cooked vs sold vs leftover vs wasted per dish; sold-out times; service charge to distribute;
+  kitchen cancels; delivery commissions. X/Z-readings get the order-type and service-charge lines.
+
+### Not in this sprint (later, if wanted)
+
+- **Recipes / ingredient costing** (deduct pork, soy sauce, vinegar per serving of adobo). Step 1 tracks servings and
+  batch cost, which is enough to see cost per serving; ingredient-level costing can be its own sprint.
+- **Kitchen display screen on another device, waiters' phones, QR ordering at the table**: these need devices to talk
+  to each other. With no internet that needs **store-local Wi-Fi sync**, which is still an open decision in CLAUDE.md
+  §6. Until then one device (the till) takes the orders and the kitchen gets printed tickets.
+- **Customer display** on the Z108's 2.6" screen: after the ZCS SDK arrives.
+- **Reservations, loyalty, online ordering page**: server track (Phase 6+).
+
+## 3. Rules and design
+
+- New tables: `menu_modifier_groups`, `menu_modifiers`, `product_modifier_groups`, `combo_components`,
+  `dining_areas`, `dining_tables`, `open_orders`, `open_order_lines` (with add-ons, notes, sent/cancelled state,
+  station), `kitchen_tickets`, `delivery_channels`; sales get `order_type`, `table_name`, `guest_count`,
+  `server_user_id`, `channel_id`, `service_charge_amount`; sale lines get `parent_line_number` (add-ons and combo
+  parts). Multiple beneficiaries per sale: `sale_beneficiaries` rows. UUIDv7, tenant/branch/terminal/user on every
+  row, written with the `sync_outbox` row in one transaction.
+- Open orders are **mutable working documents** (like held carts) until paid; every change to a **sent** item is an
+  append-only event (sent, cancelled with reason and approver). Paying turns them into an immutable sale, as now.
+- Servings: menu items keep stock in their base unit (ORDER); *Production* movements add servings; leftovers use the
+  existing adjustment kinds plus *Carry over* (no movement) and *Staff meal*.
+- Prices, add-on prices, service charge, container charge, delivery commissions, single-meal cap and SC/PWD group
+  method are **versioned settings**, never constants.
+- Permissions v10: `food.orders` (open/add/send, cashiers and servers), `food.cancel_sent` (manager, approval),
+  `food.split_merge`, `food.production` (cook batches and leftovers), `food.settings` (tables, stations, modifiers,
+  channels, service charge). New role **Server** (waiter): orders only, no payment.
+- Printed bill/kitchen wording comes from the Application layer (the App must not contain the word for BIR invoices;
+  see the compliance guard test).
+- Changelog: **minor** (new business features; the invoice series, grand total and e-journal are unchanged except for
+  the new service-charge and order-type fields on the document, which the tax practitioner should confirm).
+
+## 4. Tasks
+
+- [ ] 1. Step 1 — carinderia counter: food mode, order type, menu units, add-ons, set meals, production batches,
+  sold-out, leftovers, container charge; tests; PC test by the owner.
+- [ ] 2. Step 2 — tables, open orders, kitchen stations and tickets, cancel with approval, move/merge; PC test.
+- [ ] 3. Step 3 — bill-out, payment, split bill, service charge, SC/PWD for groups, tips; PC test.
+- [ ] 4. Step 4 — delivery channels and food reports, X/Z lines; PC test.
+- [ ] 5. Docs (DATABASE, COMPLIANCE-PH questions, CHANGELOG 0.13.x minor), CI green after each step.
+- [ ] 6. Android phone / Z108 run (printer and kitchen ticket on the device).
+
+## 5. Questions for the owner
+
+Defaults are used if you approve without answering.
+
+1. **Which business first?** Default: **Step 1 carinderia counter first**, then tables and kitchen (Steps 2–4).
+   If you only need the carinderia, we can stop after Step 1 (and 4's reports).
+2. **Service charge.** Default: **off**; when switched on, 10 % on dine-in only, counted as VATable and computed
+   before the SC/PWD discount (both settings; tax practitioner to confirm).
+3. **SC/PWD for a group.** Default: **pro-rata** by number of diners, with **pick items** as the other choice;
+   take-out/delivery limited to one single-serving meal + drink per beneficiary.
+4. **Kitchen.** Default: **printed kitchen tickets**, one printer per station if you have them, otherwise on the receipt
+   printer. Do you have (or plan) a separate kitchen printer? A kitchen screen on another device waits for store-local
+   Wi-Fi sync.
+5. **Leftovers and cost.** Default: track **servings per batch with batch cost** (cost per serving, waste report);
+   ingredient recipes later.
+6. **Delivery apps.** Default: **record GrabFood/foodpanda orders by hand** with their own price list and commission %.

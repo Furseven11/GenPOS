@@ -177,6 +177,7 @@ its acceptance criteria. Standing rule: **no paid tools or subscriptions**. Biga
 | 7 | 4b | **BIR controls**: per-terminal invoice series, void and return series referencing the original, reprints marked `REPRINT`, non-resettable grand total, e-journal, special discounts (SC/PWD/solo parent/NAAC/MOV) rules engine, customers | 06 (accepted on PC, Z108 open) |
 | 8 | 4c | Cash and day close: cash sessions, cash in/out, no-sale opens with approval, X- and Z-readings, Z-counter | 07 (accepted on PC, Z108 open) |
 | 9 | 9a | Suppliers, purchase orders, receiving into stock, expenses; on-device reports (sales, stock, cash; owner dashboard: COGS, gross/net profit, inventory value, receivables, top products, top debtors, by payment method, top expenses, period filter) | 08 (first PC test passed Dec 13); 08b product setup, labels, Bluetooth printers (built Dec 13) |
+| 9e | 4d | **Carinderia and restaurant (food service)**: order type, menu units, add-ons, set meals, cooked batches and sold-out, leftovers; tables, open orders, kitchen tickets by station; bill-out, split bill, service charge, SC/PWD for groups; delivery channels and food reports (owner asked Dec 14, 2026) | 08e (plan, waiting for approval) |
 | 10 | 5 | Offline hardening: backup/restore to USB stick, integrity checks, crash safety, upgrade tests for the APK and Windows installer | 09 |
 
 **Server track (after the offline app)**
