@@ -74,7 +74,7 @@ Built-in provider list is seeded once (like the Sprint 08b brands); unused ones 
 - [x] 3. App: Sell › Services panel, slip printing, Wallets, Fees, History; Home low-float warning.
 - [x] 4. Reports and X/Z lines; CSV export of services.
 - [x] 5. Docs (DATABASE, SECURITY, COMPLIANCE-PH tax question), CHANGELOG 0.12.0 (minor), CI green.
-- [ ] 6. PC run (owner); 7. Android phone/Z108 run.
+- [x] 6. PC run (owner): **passed Dec 14** ("e wallet also tested"). 7. Android phone/Z108 run: open.
 
 ## Status
 
