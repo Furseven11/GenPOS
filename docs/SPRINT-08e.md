@@ -6,7 +6,7 @@ and extra rice, set meals, dine-in / take-out / delivery, tables with open order
 bills, service charge, and SC/PWD discounts the way they work for food.
 
 Asked for by the owner on Dec 14, 2026 ("Carenderia or Restaurant POS … gather all possible data online … guided
-process"). Planned as app **0.13.0 (13)**, migration `S8e_FoodService`, permissions catalogue **v10**. Built in
+process"). **Approved Dec 14, 2026 with the owner's answers (§5).** Planned as app **0.13.0 (13)**, migration `S8e_FoodService`, permissions catalogue **v10**. Built in
 **four guided steps**; each step is built, then tested on the PC by the owner, before the next one starts.
 Sprint 09 (backup/restore) follows.
 
@@ -54,26 +54,30 @@ Philippine POS reviews; Dineplan BIR compliance checklist.
 
 ### Step 1 — Carinderia counter (turo-turo) · app 0.13.0
 
+A carinderia has **no table numbers**: the customer points at the ulam they want, says **dine-in or take-out
+(pack)**, and pays right away. Step 1 is built for exactly that.
+
 - **Food service mode** (Settings › Business type, per store): turns on the food screens below; off = sari-sari store
   as today. Both can be on (a store with a small eatery).
-- **Order type** on every sale: **Dine-in / Take-out / Delivery** (buttons on Sell; default per store). Printed on the
-  receipt and counted in reports and X/Z.
+- **Order type** on every sale: **Dine-in / Take-out** (and Delivery from Step 4), two big buttons on Sell; default
+  per store. Printed on the receipt and counted in reports and X/Z. Pay right away, as a normal sale.
 - **Menu items**: a product kind "Menu item" with selling units **ORDER, HALF ORDER, CUP, PLATE, BOWL, SLICE, STICK,
-  PIECE** (new built-in units, each with its own price, using the existing units and prices). SC/PWD 20 % qualified is
-  on by default for menu items.
+  PIECE** (new built-in units, each with its own price, using the existing units and prices). Menu items **don't track
+  stock** (no cooking batches or recipes, owner's choice). SC/PWD 20 % qualified is on by default for menu items.
+- **Available / sold out**: the owner adds the menu once, then ticks each item **available** or **sold out** (a quick
+  "Today's menu" list, and a long-press on a Sell tile). Sold-out tiles are greyed with **SOLD OUT** and can't be
+  sold. The Sell tile grid gets a **Menu** chip that shows only available items.
 - **Add-ons** (modifiers): groups attached to menu items, e.g. *Rice* (Plain ₱15, Half ₱8, Garlic ₱20, Extra), *Sauce*,
   *Spice level* (free), *Sabaw* (free). Required or optional, one or many. Priced add-ons become their own receipt
   lines under the item; free ones print as notes. Free-text item notes too ("walang sibuyas").
 - **Set meals / combos**: a fixed price for ulam + rice + drink, with choices (e.g. *any ₱60 ulam*). Each component is
-  kept on the sale for stock and reports.
-- **Today's menu board**: in the morning, **Cook / Add batch** ("Adobo 30 orders", optional cost of the batch) adds
-  servings to stock (a new stock movement kind *Production*). Tiles show servings left; at zero the tile shows
-  **SOLD OUT** and can't be sold (manager can override). The Sell tile grid gets a **Today** chip.
-- **Closing leftovers**: one screen lists every dish with servings left: **carry over to tomorrow**, **staff meal**,
-  **spoiled/thrown** (existing damage/spoilage adjustment) or **repurposed**. Waste shows in reports.
-- **Take-out container charge**: an add-on product suggested automatically on take-out (configurable, can be off).
+  kept on the sale for reports.
+- **Take-out container charge**: an add-on product suggested automatically on take-out (configurable, off by default).
 
-### Step 2 — Tables, open orders and kitchen tickets · app 0.13.1
+### Step 2 — Open orders, optional tables, kitchen tickets · app 0.13.1
+
+For eateries and restaurants that serve first and bill later. **Tables are optional** (off by default); an order can
+be opened by name or number instead.
 
 - **Areas and tables** (Settings › Tables): areas (Indoor, Al fresco, 2nd floor), tables with names and seats.
   A **Tables** screen shows a map/grid with colours: free, ordering, served, bill printed; minutes open; guest count.
@@ -82,8 +86,8 @@ Philippine POS reviews; Dineplan BIR compliance checklist.
   never uses an invoice number until it is paid.
 - **Kitchen tickets**: **Send to kitchen** prints only the items not yet sent, with notes and add-ons, big text, table
   and server, time. **Stations**: each category goes to a station (Kitchen, Grill, Drinks/Bar) and each station to a
-  printer (the existing LAN/Wi-Fi or Bluetooth printer settings, several printers allowed); no kitchen printer = the
-  tickets print on the receipt printer. Ticket footer: "KITCHEN ORDER — NOT AN INVOICE".
+  printer (the existing LAN/Wi-Fi or Bluetooth printer settings, several printers allowed). **Kitchen tickets are
+  optional** (off by default); with no kitchen printer they print on the receipt printer. Ticket footer: "KITCHEN ORDER — NOT AN INVOICE".
 - **Cancel a sent item**: needs a reason and a manager (approval as today); prints a **CANCEL** ticket to the station;
   kept in the audit trail and a kitchen-void report.
 - **Move / merge**: transfer an order to another table, merge two tables, move items between orders.
@@ -96,7 +100,7 @@ Philippine POS reviews; Dineplan BIR compliance checklist.
   sales document from the terminal's series, with the order type and table on it.
 - **Split bill**: by item (drag items to Bill 1 / Bill 2 …), **equally by N**, or by amount; each part is its own
   sale with its own number. Partial payments on one table are allowed.
-- **Service charge**: setting, **off by default**. When on: percent (default 10 %), which order types (default dine-in
+- **Service charge**: setting, **off by default**. When on: the **owner sets the percent**, which order types (default dine-in
   only), VAT treatment and SC/PWD order are settings. Printed as its own line; reports show service charge collected
   and the amount to distribute to staff (RA 11360), per pay period.
 - **SC/PWD for groups**: several beneficiaries on one bill (Sprint 06 allows one; this raises it, each with name, ID,
@@ -113,13 +117,13 @@ Philippine POS reviews; Dineplan BIR compliance checklist.
   order ID as reference). Orders are typed in by hand: **no connection to Grab or foodpanda** (their APIs need partner
   contracts; free tools only).
 - **Reports**: sales by order type, channel, table, server and hour; average bill and guests (covers); best and worst
-  dishes; servings cooked vs sold vs leftover vs wasted per dish; sold-out times; service charge to distribute;
+  dishes; sold-out times; service charge to distribute;
   kitchen cancels; delivery commissions. X/Z-readings get the order-type and service-charge lines.
 
 ### Not in this sprint (later, if wanted)
 
-- **Recipes / ingredient costing** (deduct pork, soy sauce, vinegar per serving of adobo). Step 1 tracks servings and
-  batch cost, which is enough to see cost per serving; ingredient-level costing can be its own sprint.
+- **Recipes / ingredient costing** (deduct pork, soy sauce, vinegar per serving of adobo). Step 1 has no recipes:
+  menu prices are entered by the owner; ingredient-level costing can be its own sprint.
 - **Kitchen display screen on another device, waiters' phones, QR ordering at the table**: these need devices to talk
   to each other. With no internet that needs **store-local Wi-Fi sync**, which is still an open decision in CLAUDE.md
   §6. Until then one device (the till) takes the orders and the kitchen gets printed tickets.
@@ -136,12 +140,12 @@ Philippine POS reviews; Dineplan BIR compliance checklist.
   row, written with the `sync_outbox` row in one transaction.
 - Open orders are **mutable working documents** (like held carts) until paid; every change to a **sent** item is an
   append-only event (sent, cancelled with reason and approver). Paying turns them into an immutable sale, as now.
-- Servings: menu items keep stock in their base unit (ORDER); *Production* movements add servings; leftovers use the
-  existing adjustment kinds plus *Carry over* (no movement) and *Staff meal*.
+- Menu items have stock tracking off; availability is a per-store flag (`menu_availability`: product, branch,
+  available, changed by/at), not a stock movement.
 - Prices, add-on prices, service charge, container charge, delivery commissions, single-meal cap and SC/PWD group
   method are **versioned settings**, never constants.
 - Permissions v10: `food.orders` (open/add/send, cashiers and servers), `food.cancel_sent` (manager, approval),
-  `food.split_merge`, `food.production` (cook batches and leftovers), `food.settings` (tables, stations, modifiers,
+  `food.split_merge`, `food.menu_availability` (tick available / sold out), `food.settings` (tables, stations, modifiers,
   channels, service charge). New role **Server** (waiter): orders only, no payment.
 - Printed bill/kitchen wording comes from the Application layer (the App must not contain the word for BIR invoices;
   see the compliance guard test).
@@ -150,17 +154,25 @@ Philippine POS reviews; Dineplan BIR compliance checklist.
 
 ## 4. Tasks
 
-- [ ] 1. Step 1 — carinderia counter: food mode, order type, menu units, add-ons, set meals, production batches,
-  sold-out, leftovers, container charge; tests; PC test by the owner.
+- [ ] 1. Step 1 — carinderia counter: food mode, order type, menu units, available/sold out, add-ons, set meals,
+  container charge; tests; PC test by the owner.
 - [ ] 2. Step 2 — tables, open orders, kitchen stations and tickets, cancel with approval, move/merge; PC test.
 - [ ] 3. Step 3 — bill-out, payment, split bill, service charge, SC/PWD for groups, tips; PC test.
 - [ ] 4. Step 4 — delivery channels and food reports, X/Z lines; PC test.
 - [ ] 5. Docs (DATABASE, COMPLIANCE-PH questions, CHANGELOG 0.13.x minor), CI green after each step.
 - [ ] 6. Android phone / Z108 run (printer and kitchen ticket on the device).
 
-## 5. Questions for the owner
+## 5. Owner's answers (Dec 14, 2026)
 
-Defaults are used if you approve without answering.
+1. **Carinderia first.** Carinderias don't use table numbers: customers point at the food, dine in or take out
+   (pack), then pay. Step 1 is built that way; tables are optional in Step 2.
+2. **Service charge off by default**; when on, the owner sets the percent.
+3. **SC/PWD for groups: default** (pro-rata, pick items as the other choice; single-meal cap for take-out).
+4. **Kitchen tickets: include, but optional.**
+5. **Keep it simple:** no recipes or cooking batches. The owner adds the menu and ticks items available or sold out.
+6. **Delivery apps: default** (typed in by hand, own price list and commission).
+
+### The questions as asked
 
 1. **Which business first?** Default: **Step 1 carinderia counter first**, then tables and kitchen (Steps 2–4).
    If you only need the carinderia, we can stop after Step 1 (and 4's reports).
