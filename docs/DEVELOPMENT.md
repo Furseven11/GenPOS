@@ -170,6 +170,64 @@ the `Data` folder to another PC or user does not make it readable there, by desi
 Release builds ignore `appsettings.local.json` and point at `https://pos.fourseventechnology.com/`, which is not live
 yet, so Home shows the API as unreachable. Selling offline is unaffected.
 
+## 6c. App updates ("Update available" on every device)
+
+From the first build that contains it, the app checks for updates by itself. Devices that run an older build (0.13.0
+and earlier) need that one build installed by hand; after that, they get the notice.
+
+**How it works on a device**
+
+- When the device is online, the app reads `https://pos.fourseventechnology.com/updates/manifest.json` about 20 seconds
+  after it starts, then every 6 hours, and again when the internet comes back. Offline, it does nothing.
+- If the manifest has a **newer** version for that platform, Home shows *Update available: version X* with **Install
+  update** and **Later**. *Settings › App updates* shows the status and has **Check for updates now**.
+- **Install update** downloads the file, checks its SHA-256 and size against the manifest (a mismatch is deleted, never
+  opened), and then:
+  - **Windows**: runs the setup silently. The app closes, the setup installs over it (same folder, data untouched) and
+    opens the app again.
+  - **Android**: opens Android's installer and the user taps **Install**. The first time, Android asks to allow
+    *Install unknown apps* for TindahanMate POS (the app opens that setting). Android only accepts an APK signed with
+    the same release key, so **always build releases with the one keystore** (§6).
+- Never a downgrade, https only in release builds, and selling is never blocked. `minVersion` in the manifest turns
+  the banner into *Update required* (it cannot be dismissed with Later), but the app keeps working.
+
+**Publishing a release (office PC)**
+
+```powershell
+cd "C:\TindaMate POS"
+Set-ExecutionPolicy -Scope Process Bypass
+git pull
+# 1. Bump ApplicationDisplayVersion (X.Y.Z) and ApplicationVersion (+1) in src\Clients\UniversalPOS.App\UniversalPOS.App.csproj
+# 2. Build what you want to release (one or both):
+.\build\android\Build-AndroidApk.ps1
+.\build\windows\Build-WindowsInstaller.ps1
+# 3. Prepare the update folder (reads the live manifest so the platform you did not build keeps its entry):
+.\build\updates\New-UpdateManifest.ps1 -Notes "What changed, in one line"
+```
+
+This fills `artifacts\updates\` with the installer(s), `manifest.json` and `.htaccess`. Upload them to the `updates`
+folder on the server: **installer files first, `manifest.json` last**, so a device never sees a manifest that points at
+a file that is not there yet. Then open `https://pos.fourseventechnology.com/updates/manifest.json` in a browser and check
+the version. Delete old installer files from the server when you like; only the ones in the manifest are used.
+
+**Hosting until the VPS exists: Hostinger shared hosting (owner's choice, Dec 15, 2026)**
+
+One time, in Hostinger hPanel:
+
+1. *Domains › Subdomains*: create `pos` on `fourseventechnology.com` (document root e.g. `public_html/pos`).
+2. *Security › SSL*: make sure `pos.fourseventechnology.com` has an active SSL certificate (Hostinger's free one) and
+   that `https://pos.fourseventechnology.com/` opens without a warning. The app refuses plain http.
+3. *Files › File Manager*: inside the subdomain's folder create `updates`, and upload the contents of
+   `artifacts\updates\` (turn on "show hidden files" to see `.htaccess`). If a large file fails in the browser, use
+   FileZilla (free) with the FTP account from *Files › FTP Accounts*.
+
+When the VPS takes over in the cloud phase, `pos` points to the VPS and the same `/updates/` folder is served there
+(docs/DEPLOYMENT.md), so the app needs no change.
+
+**Testing before a real release:** in a Debug build, put `"UpdateManifestUrl": "http://<PC LAN IP>:8080/manifest.json"`
+in `appsettings.local.json`, run `python -m http.server 8080` in `artifacts\updates`, and use *Check for updates now*.
+Debug builds allow http for this; release builds never do. (On Android, the Debug network config must allow that host.)
+
 ## 7. Tests and migrations
 
 ```powershell

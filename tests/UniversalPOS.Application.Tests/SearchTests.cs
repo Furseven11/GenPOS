@@ -32,6 +32,7 @@ public sealed class SearchTests : IDisposable
         SearchPlaces.Match("PRI", Everything).First().Title.ShouldBe("Price check");
         SearchPlaces.Match("ewallet", Everything).ShouldContain(p => p.Destination == "services");
         SearchPlaces.Match("todays menu", Everything).First().Destination.ShouldBe("todaysmenu");
+        SearchPlaces.Match("update", Everything).First().Title.ShouldBe("App updates");
         SearchPlaces.Match("zzzz", Everything).ShouldBeEmpty();
         SearchPlaces.Match("   ", Everything).ShouldBeEmpty();
     }

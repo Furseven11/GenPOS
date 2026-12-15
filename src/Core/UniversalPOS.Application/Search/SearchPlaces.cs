@@ -91,6 +91,7 @@ public static class SearchPlaces
         Setting("BIR records (e-journal, totals, discount register)", "bir records e-journal ejournal grand total discount register audit", "records", Everyone),
         Setting("Audit log", "audit log history activity who changed", "auditlog", [Permissions.AuditView]),
         Setting("Cloud account", "cloud account link sync online backup", "cloudaccount", [Permissions.BusinessLink]),
+        Setting("App updates", "app update updates new version upgrade install download check for updates", "settings", Everyone),
         Setting("Change my PIN or password", "change pin password my account credentials", "changecredentials", Everyone),
     ];
 

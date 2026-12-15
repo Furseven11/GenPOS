@@ -15,6 +15,16 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
   store, clock and user chips from 1360 dp so the box has room.
 - No database change, no new package, no receipt or BIR change.
 
+## Unreleased — app updates — minor
+
+- **Update available** on Android and Windows: when online, the app reads `https://pos.fourseventechnology.com/updates/manifest.json`
+  (on start, every 6 hours and when the internet returns), shows a banner on Home and an *App updates* card in Settings.
+  Downloads are checked against the manifest's SHA-256 and size; no downgrades; https only in release builds; selling
+  is never blocked. Windows runs the setup silently and reopens the app; Android opens the system installer
+  (new permission `REQUEST_INSTALL_PACKAGES`).
+- `build/updates/New-UpdateManifest.ps1` prepares the upload folder (installers, `manifest.json`, `.htaccess`).
+  Hosted on Hostinger shared hosting until the VPS (docs/DEVELOPMENT.md §6c).
+
 ## 0.13.0 — Sprint 08e step 1: carinderia counter (unreleased) — minor
 
 - **Carinderia and restaurant** settings (Settings › Carinderia and restaurant › Food settings): turn food service on,

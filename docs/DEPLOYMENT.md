@@ -32,7 +32,9 @@ is configuration).
 - Cleartext HTTP is allowed **only in Debug builds and only to the configured dev host** via Android
   network security config. Release builds are HTTPS-only.
 - The update checker reads `https://pos.fourseventechnology.com/updates/manifest.json` (stable/beta
-  channels as separate files).
+  channels as separate files). **Until the VPS exists** (owner's choice, Dec 15, 2026) the `pos` subdomain and its
+  `updates` folder live on the Hostinger shared plan as static files, uploaded by hand (docs/DEVELOPMENT.md §6c).
+  When the VPS takes over, move the `pos` record to the VPS and serve the same folder; the app does not change.
 
 ## DNS (owner does this in Hostinger hPanel when the VPS exists)
 
