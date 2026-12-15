@@ -3,7 +3,7 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
-## Unreleased — header search — minor
+## 0.15.0 — header search (unreleased) — minor
 
 - **Search box in the top bar of every signed-in screen** (owner asked Dec 15, 2026). One search finds screens and
   settings ("printer", "utang", "z reading", "gcash", "users"), products (name or SKU), customers, suppliers and the
@@ -13,7 +13,8 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
   open, and customers/suppliers only appear for users who may view them. Every screen still checks its own permission.
 - Phones (below 600 dp wide): a search button in the top bar opens the box in a row under it. Wide screens show the
   store, clock and user chips from 1360 dp so the box has room.
-- No database change, no new package, no receipt or BIR change.
+- No database change, no new package, no receipt or BIR change. `com.universalpos.app` 0.15.0 (15); the owner built a
+  local 0.14.0 with the update check, so this is the next number up.
 
 ## Unreleased — app updates — minor
 
