@@ -1,7 +1,10 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using UniversalPOS.Application;
+using UniversalPOS.Application.Identity;
+using UniversalPOS.Infrastructure;
 using UniversalPOS.Application.Organization;
 using UniversalPOS.Domain.Devices;
 using UniversalPOS.Infrastructure.Sqlite;
@@ -19,6 +22,10 @@ internal sealed class LocalDatabase : IAsyncDisposable
         Services = services;
         Keys = keys;
     }
+
+    public const string OwnerUsername = "owner";
+    public const string OwnerPin = "135790";
+    public const string OwnerPassword = "owner-password-1";
 
     public string Directory { get; }
 
@@ -40,6 +47,10 @@ internal sealed class LocalDatabase : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
         services.AddUniversalPosApplication();
+        services.AddUniversalPosSecurity();
+        services.AddUniversalPosCloudClient(null);
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.IDeviceKeyStore, UniversalPOS.Infrastructure.Security.SoftwareDeviceKeyStore>();
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.IDeviceCredentialVault, UniversalPOS.Infrastructure.Security.InMemoryDeviceCredentialVault>();
         services.AddUniversalPosSqlite(new SqliteDatabaseOptions { DatabasePath = Path.Combine(directory, "universalpos.db") });
         services.AddSingleton<ILocalKeyStore>(keys);
         configure?.Invoke(services);
@@ -54,8 +65,25 @@ internal sealed class LocalDatabase : IAsyncDisposable
         await using var scope = Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<CreateLocalBusinessHandler>().HandleAsync(
             new CreateLocalBusinessCommand("ACME", "Acme Trading Inc.", "Acme Mart", "MAIN", "Main Store", null,
-                "Counter 1", DevicePlatform.Android, "0.1.0"));
+                "Counter 1", DevicePlatform.Android, "0.1.0",
+                new FirstUserInput(OwnerUsername, "Olivia Owner", OwnerPin, OwnerPassword)));
     }
+
+    /// <summary>Outbox rows a new business writes: identity rows, catalog configuration and the built-in lists (S8b).</summary>
+    public static int NewBusinessOutboxCount { get; } = 30 + Domain.Catalog.BuiltInCatalog.ExtraUnits.Count
+        + Domain.Catalog.BuiltInCatalog.Brands.Count + Domain.Catalog.BuiltInCatalog.Categories.Sum(c => 1 + c.Children.Length);
+
+    public static int SeededUnitCount { get; } = Domain.Catalog.DefaultUnits.All.Count + Domain.Catalog.BuiltInCatalog.ExtraUnits.Count;
+
+    /// <summary>
+    /// Removes the built-in brands and categories (S8b) so a test can roll the schema back to a version from before
+    /// they existed, as on a device that ran that version.
+    /// </summary>
+    public Task ClearBuiltInListsAsync() => WithDbAsync(async db =>
+    {
+        await db.Database.ExecuteSqlRawAsync("DELETE FROM categories WHERE depth = 3; DELETE FROM categories WHERE depth = 2; DELETE FROM categories; DELETE FROM brands; DELETE FROM app_settings WHERE key = 'catalog.builtin_lists_version';");
+        return 0;
+    });
 
     public async Task<T> WithDbAsync<T>(Func<LocalDbContext, Task<T>> action)
     {

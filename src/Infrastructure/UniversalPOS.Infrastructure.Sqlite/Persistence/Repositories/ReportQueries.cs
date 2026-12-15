@@ -1,0 +1,338 @@
+using System.Data.Common;
+using System.Globalization;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Infrastructure.Sqlite.Persistence.Converters;
+
+namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Repositories;
+
+/// <summary>
+/// Read-only report SQL over the store's local records. Money and quantities are scaled longs (×10,000), timestamps fixed-width
+/// UTC text, GUIDs upper-case text, enums their names. Every query filters on indexed columns (branch + occurred_at).
+/// </summary>
+internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
+{
+    private const decimal Scale = 10_000m;
+
+    public async Task<SalesAggregate> SalesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default)
+    {
+        SalesAggregate? result = null;
+        await RunAsync(async connection =>
+        {
+            var p = Period(branchId, fromUtc, toUtc);
+            long[] s;
+            await using (var cmd = Command(connection, p,
+                             "SELECT COUNT(*), COALESCE(SUM(gross_total),0), COALESCE(SUM(line_discounts + sale_discount),0), COALESCE(SUM(special_discounts),0), " +
+                             "COALESCE(SUM(vat_exemptions),0), COALESCE(SUM(total),0), COALESCE(SUM(vat_amount),0), COALESCE(SUM(vatable_sales),0), " +
+                             "COALESCE(SUM(vat_exempt_sales),0), COALESCE(SUM(zero_rated_sales),0), COALESCE(SUM(cost_total),0) " +
+                             "FROM sales WHERE branch_id = $branch AND status = 'Completed' AND occurred_at >= $from AND occurred_at < $to"))
+            {
+                s = await LongsAsync(cmd, 11, cancellationToken);
+            }
+
+            long[] r;
+            await using (var cmd = Command(connection, p,
+                             "SELECT COUNT(*), COALESCE(SUM(total),0), COALESCE(SUM(vat_amount),0), " +
+                             "COALESCE((SELECT SUM(l.cost_amount) FROM sale_return_lines l JOIN sale_returns x ON x.id = l.sale_return_id " +
+                             "WHERE x.branch_id = $branch AND x.occurred_at >= $from AND x.occurred_at < $to),0) " +
+                             "FROM sale_returns WHERE branch_id = $branch AND occurred_at >= $from AND occurred_at < $to"))
+            {
+                r = await LongsAsync(cmd, 4, cancellationToken);
+            }
+
+            long[] v;
+            await using (var cmd = Command(connection, p,
+                             "SELECT COUNT(*), COALESCE(SUM(s.total),0) FROM sale_voids v JOIN sales s ON s.id = v.sale_id " +
+                             "WHERE v.branch_id = $branch AND v.occurred_at >= $from AND v.occurred_at < $to"))
+            {
+                v = await LongsAsync(cmd, 2, cancellationToken);
+            }
+
+            result = new SalesAggregate((int)s[0], M(s[1]), M(s[2]), M(s[3]), M(s[4]), M(s[5]), M(s[6]), M(s[7]), M(s[8]), M(s[9]), M(s[10]),
+                (int)r[0], M(r[1]), M(r[2]), M(r[3]), (int)v[0], M(v[1]));
+        }, cancellationToken);
+        return result!;
+    }
+
+    public async Task<IReadOnlyList<HourAggregate>> SalesByHourAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = new List<HourAggregate>();
+        await RunAsync(async connection =>
+        {
+            await using var cmd = Command(connection, Period(branchId, fromUtc, toUtc),
+                "SELECT substr(s.occurred_at, 1, 13) AS h, COUNT(*), SUM(s.total), SUM(s.vat_amount), " +
+                "SUM(s.cost_total), SUM(s.vatable_sales), SUM(s.vat_exempt_sales), " +
+                "SUM(s.zero_rated_sales), SUM(s.line_discounts + s.sale_discount), SUM(s.special_discounts), SUM(s.gross_total) " +
+                "FROM sales s WHERE s.branch_id = $branch AND s.status = 'Completed' AND s.occurred_at >= $from AND s.occurred_at < $to GROUP BY h ORDER BY h");
+            await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await r.ReadAsync(cancellationToken))
+            {
+                var hour = DateTimeOffset.ParseExact(r.GetString(0) + ":00:00Z", "yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
+                rows.Add(new HourAggregate(hour, r.GetInt32(1), M(r.GetInt64(2)), M(r.GetInt64(3)), M(r.GetInt64(4)), M(r.GetInt64(5)), M(r.GetInt64(6)),
+                    M(r.GetInt64(7)), M(r.GetInt64(8)), M(r.GetInt64(9)), M(r.GetInt64(10))));
+            }
+        }, cancellationToken);
+        return rows;
+    }
+
+    public Task<IReadOnlyList<GroupAggregate>> SalesByProductAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        GroupAsync(branchId, fromUtc, toUtc,
+            "SELECT l.product_id AS k, MAX(l.name) AS n, MAX(l.sku) AS d, SUM(l.quantity_in_base) AS q, SUM(l.net) AS a, SUM(l.vat_amount) AS v, " +
+            "SUM(l.cost_amount) AS c, COUNT(DISTINCT s.id) AS cnt FROM sale_lines l JOIN sales s ON s.id = l.sale_id " +
+            "WHERE s.branch_id = $branch AND s.status = 'Completed' AND s.occurred_at >= $from AND s.occurred_at < $to GROUP BY l.product_id",
+            "SELECT l.product_id AS k, MAX(l.name) AS n, MAX(l.sku) AS d, SUM(l.quantity_in_base) AS q, SUM(l.amount) AS a, SUM(l.vat) AS v, " +
+            "SUM(l.cost_amount) AS c, 0 AS cnt FROM sale_return_lines l JOIN sale_returns x ON x.id = l.sale_return_id " +
+            "WHERE x.branch_id = $branch AND x.occurred_at >= $from AND x.occurred_at < $to GROUP BY l.product_id",
+            cancellationToken);
+
+    public Task<IReadOnlyList<GroupAggregate>> SalesByCategoryAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        GroupAsync(branchId, fromUtc, toUtc,
+            "SELECT COALESCE(p.category_id, '') AS k, COALESCE(MAX(c.name), 'No category') AS n, NULL AS d, 0 AS q, SUM(l.net) AS a, " +
+            "SUM(l.vat_amount) AS v, SUM(l.cost_amount) AS c, COUNT(DISTINCT s.id) AS cnt FROM sale_lines l JOIN sales s ON s.id = l.sale_id " +
+            "LEFT JOIN products p ON p.id = l.product_id LEFT JOIN categories c ON c.id = p.category_id " +
+            "WHERE s.branch_id = $branch AND s.status = 'Completed' AND s.occurred_at >= $from AND s.occurred_at < $to GROUP BY k",
+            "SELECT COALESCE(p.category_id, '') AS k, COALESCE(MAX(c.name), 'No category') AS n, NULL AS d, 0 AS q, SUM(l.amount) AS a, " +
+            "SUM(l.vat) AS v, SUM(l.cost_amount) AS c, 0 AS cnt FROM sale_return_lines l JOIN sale_returns x ON x.id = l.sale_return_id " +
+            "LEFT JOIN products p ON p.id = l.product_id LEFT JOIN categories c ON c.id = p.category_id " +
+            "WHERE x.branch_id = $branch AND x.occurred_at >= $from AND x.occurred_at < $to GROUP BY k",
+            cancellationToken);
+
+    public Task<IReadOnlyList<GroupAggregate>> SalesByCashierAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        GroupAsync(branchId, fromUtc, toUtc,
+            "SELECT s.user_id AS k, COALESCE(MAX(u.display_name), 'Unknown') AS n, NULL AS d, 0 AS q, SUM(s.total) AS a, SUM(s.vat_amount) AS v, " +
+            "SUM(s.cost_total) AS c, COUNT(*) AS cnt FROM sales s " +
+            "LEFT JOIN users u ON u.id = s.user_id " +
+            "WHERE s.branch_id = $branch AND s.status = 'Completed' AND s.occurred_at >= $from AND s.occurred_at < $to GROUP BY s.user_id",
+            "SELECT x.user_id AS k, COALESCE(MAX(u.display_name), 'Unknown') AS n, NULL AS d, 0 AS q, SUM(x.total) AS a, SUM(x.vat_amount) AS v, " +
+            "SUM((SELECT COALESCE(SUM(l.cost_amount),0) FROM sale_return_lines l WHERE l.sale_return_id = x.id)) AS c, 0 AS cnt FROM sale_returns x " +
+            "LEFT JOIN users u ON u.id = x.user_id WHERE x.branch_id = $branch AND x.occurred_at >= $from AND x.occurred_at < $to GROUP BY x.user_id",
+            cancellationToken);
+
+    public async Task<IReadOnlyList<MethodAggregate>> SalesByMethodAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = new List<MethodAggregate>();
+        await RunAsync(async connection =>
+        {
+            await using var cmd = Command(connection, Period(branchId, fromUtc, toUtc),
+                "SELECT p.method_code, MAX(p.method_name), COUNT(*), SUM(p.amount) FROM sale_payments p JOIN sales s ON s.id = p.sale_id " +
+                "WHERE s.branch_id = $branch AND s.status = 'Completed' AND s.occurred_at >= $from AND s.occurred_at < $to " +
+                "GROUP BY p.method_code ORDER BY SUM(p.amount) DESC");
+            await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await r.ReadAsync(cancellationToken))
+            {
+                rows.Add(new MethodAggregate(r.GetString(0), r.GetString(1), r.GetInt32(2), M(r.GetInt64(3))));
+            }
+        }, cancellationToken);
+        return rows;
+    }
+
+    public async Task<IReadOnlyList<StockAggregate>> StockAsync(Guid tenantId, Guid branchId, bool withLastSold,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = new List<StockAggregate>();
+        await RunAsync(async connection =>
+        {
+            // The last sale of each product reads every sale line of the store, so only the reports that show it ask for it.
+            var last = withLastSold
+                ? "SELECT l.product_id, MAX(s.occurred_at) AS at FROM sale_lines l JOIN sales s ON s.id = l.sale_id " +
+                  "WHERE s.branch_id = $branch AND s.status = 'Completed' GROUP BY l.product_id"
+                : "SELECT NULL AS product_id, NULL AS at WHERE 0";
+            await using var cmd = Command(connection, [new("$tenant", Key(tenantId)), new("$branch", Key(branchId))],
+                $"WITH last AS ({last}) " +
+                "SELECT p.id, p.sku, p.name, c.name, u.code, COALESCE(b.on_hand,0), COALESCE(b.average_cost,0), COALESCE(b.value,0), " +
+                "COALESCE(b.reorder_level,0), last.at FROM products p JOIN units u ON u.id = p.base_unit_id " +
+                "LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN stock_balances b ON b.product_id = p.id AND b.branch_id = $branch " +
+                "LEFT JOIN last ON last.product_id = p.id WHERE p.tenant_id = $tenant AND p.is_active = 1 AND p.type = 'Stock'");
+            await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await r.ReadAsync(cancellationToken))
+            {
+                rows.Add(new StockAggregate(Guid.Parse(r.GetString(0)), r.GetString(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3),
+                    r.GetString(4), M(r.GetInt64(5)), M(r.GetInt64(6)), M(r.GetInt64(7)), M(r.GetInt64(8)), r.IsDBNull(9) ? null : Time(r.GetString(9))));
+            }
+        }, cancellationToken);
+        return rows;
+    }
+
+    public async Task<IReadOnlyList<MovementAggregate>> MovementsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = new List<MovementAggregate>();
+        await RunAsync(async connection =>
+        {
+            await using var cmd = Command(connection, Period(branchId, fromUtc, toUtc),
+                "SELECT m.product_id, MAX(p.sku), MAX(p.name), m.type, m.reason, SUM(m.quantity_delta), SUM(m.cost_amount), COUNT(*) " +
+                "FROM stock_movements m JOIN products p ON p.id = m.product_id " +
+                "WHERE m.branch_id = $branch AND m.occurred_at >= $from AND m.occurred_at < $to GROUP BY m.product_id, m.type, m.reason");
+            await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await r.ReadAsync(cancellationToken))
+            {
+                rows.Add(new MovementAggregate(Guid.Parse(r.GetString(0)), r.GetString(1), r.GetString(2), r.GetString(3),
+                    r.IsDBNull(4) ? null : r.GetString(4), M(r.GetInt64(5)), M(r.GetInt64(6)), r.GetInt32(7)));
+            }
+        }, cancellationToken);
+        return rows;
+    }
+
+    public async Task<IReadOnlyList<PurchaseAggregate>> PurchasesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, bool byProduct,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = new List<PurchaseAggregate>();
+        await RunAsync(async connection =>
+        {
+            // Posted deliveries that were not reversed (a reversed delivery and its reversal both drop out).
+            var group = byProduct ? "supplier, l.product_id" : "supplier";
+            await using var cmd = Command(connection, Period(branchId, fromUtc, toUtc),
+                "SELECT COALESCE(NULLIF(d.supplier, ''), '(no supplier)') AS supplier, " + (byProduct ? "l.product_id, MAX(p.name), " : "NULL, NULL, ") +
+                "SUM(l.quantity_in_base), SUM(ROUND((l.quantity / 10000.0) * (COALESCE(l.unit_cost, 0) / 10000.0), 2) * 10000), COUNT(DISTINCT d.id) " +
+                "FROM stock_documents d JOIN stock_document_lines l ON l.document_id = d.id LEFT JOIN products p ON p.id = l.product_id " +
+                "WHERE d.branch_id = $branch AND d.type = 'Delivery' AND d.status = 'Posted' AND d.reversal_of_id IS NULL " +
+                $"AND d.posted_at >= $from AND d.posted_at < $to GROUP BY {group}");
+            await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await r.ReadAsync(cancellationToken))
+            {
+                rows.Add(new PurchaseAggregate(r.GetString(0), r.IsDBNull(1) ? null : Guid.Parse(r.GetString(1)), r.IsDBNull(2) ? null : r.GetString(2),
+                    M(r.GetInt64(3)), decimal.Round(Convert.ToDecimal(r.GetDouble(4), CultureInfo.InvariantCulture) / Scale, 2), r.GetInt32(5)));
+            }
+        }, cancellationToken);
+        return rows;
+    }
+
+    public async Task<IReadOnlyList<VoidRow>> VoidsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = new List<VoidRow>();
+        await RunAsync(async connection =>
+        {
+            await using var cmd = Command(connection, Period(branchId, fromUtc, toUtc),
+                "SELECT v.occurred_at, v.number, v.series_number, v.sale_number, s.invoice_number, s.total, v.reason, COALESCE(u.display_name, '') " +
+                "FROM sale_voids v JOIN sales s ON s.id = v.sale_id LEFT JOIN users u ON u.id = v.user_id " +
+                "WHERE v.branch_id = $branch AND v.occurred_at >= $from AND v.occurred_at < $to ORDER BY v.occurred_at");
+            await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await r.ReadAsync(cancellationToken))
+            {
+                rows.Add(new VoidRow(Time(r.GetString(0)), r.GetString(1), Text(r, 2), r.GetString(3), Text(r, 4), M(r.GetInt64(5)), r.GetString(6),
+                    r.GetString(7)));
+            }
+        }, cancellationToken);
+        return rows;
+    }
+
+    public async Task<IReadOnlyList<ReturnRow>> ReturnsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = new List<ReturnRow>();
+        await RunAsync(async connection =>
+        {
+            await using var cmd = Command(connection, Period(branchId, fromUtc, toUtc),
+                "SELECT x.occurred_at, x.number, x.series_number, x.sale_number, x.original_invoice_number, x.total, x.vat_amount, x.refund_method_name, " +
+                "x.reason, COALESCE(u.display_name, '') FROM sale_returns x LEFT JOIN users u ON u.id = x.user_id " +
+                "WHERE x.branch_id = $branch AND x.occurred_at >= $from AND x.occurred_at < $to ORDER BY x.occurred_at");
+            await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await r.ReadAsync(cancellationToken))
+            {
+                rows.Add(new ReturnRow(Time(r.GetString(0)), r.GetString(1), Text(r, 2), r.GetString(3), Text(r, 4), M(r.GetInt64(5)), M(r.GetInt64(6)),
+                    r.GetString(7), r.GetString(8), r.GetString(9)));
+            }
+        }, cancellationToken);
+        return rows;
+    }
+
+    public async Task<IReadOnlyList<JournalDocRow>> JournalDocumentsAsync(Guid deviceId, string documentType, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = new List<JournalDocRow>();
+        await RunAsync(async connection =>
+        {
+            await using var cmd = Command(connection,
+                [new("$device", Key(deviceId)), new("$type", documentType), new("$from", Stamp(fromUtc)), new("$to", Stamp(toUtc))],
+                "SELECT e.occurred_at, e.document_type, e.document_number, u.display_name FROM ejournal_entries e LEFT JOIN users u ON u.id = e.user_id " +
+                "WHERE e.device_id = $device AND e.document_type = $type AND e.occurred_at >= $from AND e.occurred_at < $to ORDER BY e.sequence");
+            await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await r.ReadAsync(cancellationToken))
+            {
+                rows.Add(new JournalDocRow(Time(r.GetString(0)), r.GetString(1), r.GetString(2), Text(r, 3)));
+            }
+        }, cancellationToken);
+        return rows;
+    }
+
+    /// <summary>Sale groups minus return groups with the same key (k, n, d, q, a, v, c, cnt columns).</summary>
+    private async Task<IReadOnlyList<GroupAggregate>> GroupAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, string salesSql,
+        string returnsSql, CancellationToken ct)
+    {
+        var rows = new List<GroupAggregate>();
+        await RunAsync(async connection =>
+        {
+            await using var cmd = Command(connection, Period(branchId, fromUtc, toUtc),
+                $"SELECT k, MAX(n), MAX(d), SUM(q), SUM(a), SUM(v), SUM(c), SUM(cnt) FROM (SELECT k, n, d, q, a, v, c, cnt FROM ({salesSql}) " +
+                $"UNION ALL SELECT k, n, d, -q, -a, -v, -c, cnt FROM ({returnsSql})) GROUP BY k");
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct))
+            {
+                rows.Add(new GroupAggregate(r.GetString(0), r.IsDBNull(1) ? string.Empty : r.GetString(1), Text(r, 2), M(r.GetInt64(3)), M(r.GetInt64(4)),
+                    M(r.GetInt64(5)), M(r.GetInt64(6)), r.GetInt32(7)));
+            }
+        }, ct);
+        return rows;
+    }
+
+    private async Task RunAsync(Func<DbConnection, Task> work, CancellationToken ct)
+    {
+        var connection = db.Database.GetDbConnection();
+        await db.Database.OpenConnectionAsync(ct);
+        try
+        {
+            await work(connection);
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
+    private static List<SqliteParameter> Period(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc) =>
+        [new("$branch", Key(branchId)), new("$from", Stamp(fromUtc)), new("$to", Stamp(toUtc))];
+
+    private static DbCommand Command(DbConnection connection, List<SqliteParameter> parameters, string sql)
+    {
+        var cmd = connection.CreateCommand();
+        cmd.CommandText = sql;
+        foreach (var p in parameters)
+        {
+            cmd.Parameters.Add(new SqliteParameter(p.ParameterName, p.Value));
+        }
+
+        return cmd;
+    }
+
+    private static async Task<long[]> LongsAsync(DbCommand cmd, int count, CancellationToken ct)
+    {
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        await r.ReadAsync(ct);
+        var values = new long[count];
+        for (var i = 0; i < count; i++)
+        {
+            values[i] = r.IsDBNull(i) ? 0 : r.GetInt64(i);
+        }
+
+        return values;
+    }
+
+    private static decimal M(long scaled) => scaled / Scale;
+
+    private static string? Text(DbDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
+
+    private static string Key(Guid id) => id.ToString("D").ToUpperInvariant();
+
+    private static string Stamp(DateTimeOffset t) => t.UtcDateTime.ToString(UtcDateTimeOffsetToStringConverter.Format, CultureInfo.InvariantCulture);
+
+    private static DateTimeOffset Time(string text) =>
+        new(DateTime.SpecifyKind(DateTime.ParseExact(text, UtcDateTimeOffsetToStringConverter.Format, CultureInfo.InvariantCulture), DateTimeKind.Utc));
+}

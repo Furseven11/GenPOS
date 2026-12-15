@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.FirstUserPage"
+             x:DataType="vm:FirstUserViewModel"
+             Title="First user">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
+            <controls:BrandHeader />
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <Label Text="{Binding Explanation}" Style="{StaticResource Caption}" />
+
+            <Label Text="Your name" />
+            <Entry Text="{Binding DisplayName}" />
+            <Label Text="Username" />
+            <Entry Text="{Binding Username}" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+            <Label Text="PIN (6 or more digits)" />
+            <Entry Text="{Binding Pin}" IsPassword="True" Keyboard="Numeric" MaxLength="12" />
+            <Label Text="PIN again" />
+            <Entry Text="{Binding PinConfirm}" IsPassword="True" Keyboard="Numeric" MaxLength="12" />
+            <Label Text="Password (10 or more characters)" />
+            <Entry Text="{Binding Password}" IsPassword="True" />
+            <Label Text="Password again" />
+            <Entry Text="{Binding PasswordConfirm}" IsPassword="True" />
+
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Button Text="Create account" Command="{Binding CreateCommand}" IsEnabled="{Binding IsNotBusy}" Margin="0,12,0,0" />
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -10,10 +10,13 @@
     <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
 
     <!-- Identity. ApplicationId must NEVER change: a different id installs a second, empty app (CLAUDE.md §4). -->
-    <ApplicationTitle>UniversalPOS</ApplicationTitle>
+    <ApplicationTitle>TindahanMate POS</ApplicationTitle>
     <ApplicationId>com.universalpos.app</ApplicationId>
-    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.13.0</ApplicationDisplayVersion>
+    <ApplicationVersion>13</ApplicationVersion>
+    <!-- One version for every target framework. Without this the Android SDK derives the package version from
+         ApplicationDisplayVersion while the Windows target keeps 1.0.0, and Visual Studio's restore fails with NU1105. -->
+    <Version>$(ApplicationDisplayVersion)</Version>
 
     <!-- Unpackaged Windows app: bundle the Windows App SDK runtime so it starts without a separate
          Windows App Runtime install (otherwise the exe exits with code 3 at bootstrap). -->
@@ -27,9 +30,7 @@
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
     <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
 
-    <!-- Sprint 01 only: the MAUI head is built in CI (no local workload in the cloud), so trimming/platform
-         analyzer warnings don't fail the build yet. Restore TreatWarningsAsErrors before Sprint 02 ends. -->
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- Warnings are errors here too (restored in Sprint 02; see Directory.Build.props). -->
   </PropertyGroup>
 
   <!-- Release: not debuggable. Android is trimmed (EF Core needs partial trimming, it uses reflection).
@@ -57,8 +58,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#1F4E79" />
-    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#1F4E79" BaseSize="128,128" />
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#155EEF" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0B1F3A" BaseSize="160,160" />
+    <MauiFont Include="Resources\Fonts\*.ttf" />
   </ItemGroup>
 
   <!-- Configuration: appsettings.json always; appsettings.local.json (git-ignored, dev PC LAN address) only in Debug. -->
@@ -72,6 +74,8 @@
     <PackageReference Include="Microsoft.Maui.Controls" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="CommunityToolkit.Maui" />
+    <PackageReference Include="ZXing.Net" />
+    <PackageReference Include="ZXing.Net.Maui.Controls" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
   </ItemGroup>

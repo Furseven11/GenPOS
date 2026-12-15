@@ -1,0 +1,132 @@
+using DevicePlatform = UniversalPOS.Domain.Devices.DevicePlatform;
+
+namespace UniversalPOS.App.Services.Ui;
+
+/// <summary>
+/// Navigation and dialogs for view models. Keeps view models free of MAUI types so they stay simple to test.
+/// Routes are the constants on <see cref="Routes"/>.
+/// </summary>
+public interface INavigator
+{
+    Task GoToAsync(string route, IDictionary<string, object>? parameters = null);
+
+    Task BackAsync();
+
+    Task<bool> ConfirmAsync(string title, string message, string accept = "Yes", string cancel = "No");
+
+    Task AlertAsync(string title, string message);
+
+    /// <summary>Asks for a line of text; null when cancelled.</summary>
+    Task<string?> PromptAsync(string title, string message, string accept = "OK", int maxLength = 200);
+
+    /// <summary>Lets the user pick one of the options; null when cancelled.</summary>
+    Task<string?> ChooseAsync(string title, IReadOnlyList<string> options);
+}
+
+/// <summary>Runs work on the UI thread.</summary>
+public interface IUiDispatcher
+{
+    void Post(Action action);
+}
+
+/// <summary>Facts about the device the app runs on.</summary>
+public interface IAppEnvironment
+{
+    string DeviceName { get; }
+
+    DevicePlatform Platform { get; }
+
+    string AppVersion { get; }
+}
+
+/// <summary>
+/// Asks a manager for their username and PIN on this screen. Returns the approval id, or null when cancelled.
+/// </summary>
+public interface IApprovalPrompt
+{
+    Task<Guid?> RequestAsync(string permission, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Lets the user pick a text file to read, or choose where to save one (CSV import/export).</summary>
+public interface IFileExchange
+{
+    /// <summary>Returns the file name and its text, or null when cancelled.</summary>
+    Task<(string FileName, string Text)?> PickTextFileAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Returns where the file was saved, or null when cancelled.</summary>
+    Task<string?> SaveTextFileAsync(string suggestedName, string text, CancellationToken cancellationToken = default);
+
+    /// <summary>Saves bytes (e.g. a label picture); returns where, or null when cancelled.</summary>
+    Task<string?> SaveFileAsync(string suggestedName, Stream content, CancellationToken cancellationToken = default);
+}
+
+public static class Routes
+{
+    // Top-level screens (absolute routes; navigating to them clears the back stack).
+    public const string Startup = "//startup";
+    public const string FirstRun = "//firstrun";
+    public const string FirstUser = "//firstuser";
+    public const string SignIn = "//signin";
+    public const string Home = "//home";
+
+    // Pushed screens.
+    public const string JoinAccount = "joinaccount";
+    public const string Users = "users";
+    public const string LockedUsers = "lockedusers";
+    public const string UserEdit = "useredit";
+    public const string Roles = "roles";
+    public const string RoleEdit = "roleedit";
+    public const string Business = "business";
+    public const string SecuritySettings = "securitysettings";
+    public const string AuditLog = "auditlog";
+    public const string CloudAccount = "cloudaccount";
+    public const string ChangeCredentials = "changecredentials";
+    public const string Products = "products";
+    public const string ProductEdit = "productedit";
+    public const string CatalogSetup = "catalogsetup";
+    public const string CatalogCsv = "catalogcsv";
+    public const string PriceCheck = "pricecheck";
+    public const string Stock = "stock";
+    public const string StockItem = "stockitem";
+    public const string StockDocuments = "stockdocuments";
+    public const string StockDocument = "stockdocument";
+    public const string StockCount = "stockcount";
+    public const string OpenSack = "opensack";
+    public const string Till = "till";
+    public const string Sales = "sales";
+    public const string SaleDetails = "sale";
+    public const string PrinterSettings = "printersettings";
+    public const string Customers = "customers";
+    public const string Customer = "customer";
+    public const string CustomerEdit = "customeredit";
+    public const string SaleReturn = "salereturn";
+    public const string BirRegistration = "birregistration";
+    public const string Records = "records";
+    public const string CashDrawer = "cashdrawer";
+    public const string Readings = "readings";
+    public const string Suppliers = "suppliers";
+    public const string Supplier = "supplier";
+    public const string SupplierEdit = "supplieredit";
+    public const string PurchaseOrders = "purchaseorders";
+    public const string PurchaseOrder = "purchaseorder";
+    public const string Expenses = "expenses";
+    public const string Dashboard = "dashboard";
+    public const string Services = "services";
+    public const string ServiceWallets = "servicewallets";
+    public const string Reports = "reports";
+    public const string Settings = "settings";
+    public const string TodaysMenu = "todaysmenu";
+    public const string FoodSettings = "foodsettings";
+
+    /// <summary>Query parameter that carries the supplier of a new purchase order.</summary>
+    public const string SupplierParameter = "supplier";
+
+    /// <summary>Query parameter that carries a scanned barcode to the product screen ("Add product" from price check).</summary>
+    public const string BarcodeParameter = "barcode";
+
+    /// <summary>Query parameter that carries the type of a new stock document.</summary>
+    public const string TypeParameter = "type";
+
+    /// <summary>Query parameter that carries an entity id (user, role) to an edit screen.</summary>
+    public const string IdParameter = "id";
+}

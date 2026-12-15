@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-  Builds the UniversalPOS Windows installer: self-contained unpackaged publish + Inno Setup 6.
+  Builds the TindahanMate POS Windows installer: self-contained unpackaged publish + Inno Setup 6.
 
 .DESCRIPTION
   1. dotnet publish the MAUI app for win-x64 (Release, self-contained .NET + Windows App SDK, unpackaged).
-  2. Compile build/windows/UniversalPOS.iss with ISCC.exe.
-  Output: artifacts/windows/UniversalPOS-Setup-<version>-win-x64.exe
+  2. Compile build/windows/TindahanMatePOS.iss with ISCC.exe.
+  Output: artifacts/windows/TindahanMatePOS-Setup-<version>-win-x64.exe
 
   No certificate or password is needed or stored. The installer is unsigned for now, so Windows SmartScreen
   shows "Windows protected your PC" on first run: click "More info" -> "Run anyway".
@@ -25,7 +25,7 @@ Set-StrictMode -Version Latest
 
 $repoRoot   = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $appProject = Join-Path $repoRoot 'src\Clients\UniversalPOS.App\UniversalPOS.App.csproj'
-$issFile    = Join-Path $PSScriptRoot 'UniversalPOS.iss'
+$issFile    = Join-Path $PSScriptRoot 'TindahanMatePOS.iss'
 $publishDir = Join-Path $repoRoot 'artifacts\windows\publish'
 $outputDir  = Join-Path $repoRoot 'artifacts\windows'
 $tfm        = 'net10.0-windows10.0.19041.0'
@@ -35,7 +35,7 @@ $tfm        = 'net10.0-windows10.0.19041.0'
 $versionNode = $csproj.SelectSingleNode('//ApplicationDisplayVersion')
 if (-not $versionNode) { throw "ApplicationDisplayVersion not found in $appProject" }
 $version = $versionNode.InnerText.Trim()
-Write-Host "UniversalPOS $version ($Configuration)" -ForegroundColor Cyan
+Write-Host "TindahanMate POS $version ($Configuration)" -ForegroundColor Cyan
 
 # Find ISCC.exe (Inno Setup 6): parameter, PATH, machine install, per-user (winget) install.
 if (-not $IsccPath) {
@@ -70,7 +70,7 @@ if (-not (Test-Path $exe)) { throw "Publish output has no UniversalPOS.App.exe: 
 & $IsccPath "/DAppVersion=$version" "/DSourceDir=$publishDir" "/DOutputDir=$outputDir" $issFile
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
 
-$setup = Join-Path $outputDir "UniversalPOS-Setup-$version-win-x64.exe"
+$setup = Join-Path $outputDir "TindahanMatePOS-Setup-$version-win-x64.exe"
 $hash  = (Get-FileHash $setup -Algorithm SHA256).Hash
 Write-Host ""
 Write-Host "Installer: $setup" -ForegroundColor Green

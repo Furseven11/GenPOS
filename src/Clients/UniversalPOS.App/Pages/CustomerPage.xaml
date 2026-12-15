@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.CustomerPage"
+             x:DataType="vm:CustomerViewModel"
+             Title="Customer">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="800">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+            <Label Text="{Binding BalanceText}" FontSize="30" FontAttributes="Bold" />
+            <Label Text="{Binding CreditText}" />
+            <Label Text="{Binding AgingText}" Style="{StaticResource Caption}" />
+            <FlexLayout Wrap="Wrap">
+                <Button Text="Take payment" Margin="0,0,8,8" BackgroundColor="{StaticResource Success}" Command="{Binding ShowPaymentPanelCommand}" />
+                <Button Text="History" Margin="0,0,8,8" Style="{StaticResource SecondaryButton}" Command="{Binding ShowLedgerPanelCommand}" />
+                <Button Text="Statement of account" Margin="0,0,8,8" Style="{StaticResource SecondaryButton}" Command="{Binding ShowStatementPanelCommand}" />
+                <Button Text="Edit" Margin="0,0,8,8" Style="{StaticResource SecondaryButton}" Command="{Binding EditCommand}" />
+                <Button Text="Adjust balance" Margin="0,0,8,8" Style="{StaticResource SecondaryButton}" Command="{Binding AdjustCommand}" />
+            </FlexLayout>
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" FontAttributes="Bold" />
+
+            <!-- History -->
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" Spacing="6" IsVisible="{Binding ShowLedger}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LedgerLineRow">
+                        <Border Padding="12,8" StrokeShape="RoundRectangle 6">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <VerticalStackLayout>
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="1" Text="Void" Style="{StaticResource SecondaryButton}" IsVisible="{Binding CanVoid}"
+                                        Command="{Binding VoidPaymentCommand, Source={RelativeSource AncestorType={x:Type vm:CustomerViewModel}}, x:DataType=vm:CustomerViewModel}"
+                                        CommandParameter="{Binding .}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <!-- Payment -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding ShowPayment}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Take payment" FontAttributes="Bold" />
+                    <Picker Title="Paid with" ItemsSource="{Binding MethodNames}" SelectedItem="{Binding SelectedMethodName, Mode=TwoWay}" />
+                    <Entry Text="{Binding PayAmount}" Placeholder="Amount paid ₱ (full or partial)" Keyboard="Numeric" FontSize="22" />
+                    <Entry Text="{Binding PayTendered}" Placeholder="Cash received ₱ (optional, for change)" Keyboard="Numeric" IsVisible="{Binding IsCash}" />
+                    <Entry Text="{Binding PayReference}" Placeholder="Reference number" IsVisible="{Binding NeedsReference}" />
+                    <Entry Text="{Binding PayRemarks}" Placeholder="Remarks (optional)" MaxLength="200" />
+                    <Label Text="Paying more than the utang leaves an advance that the next charge uses." Style="{StaticResource Caption}" />
+                    <Button Text="Save payment and print slip" Command="{Binding TakePaymentCommand}" IsEnabled="{Binding IsNotBusy}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Statement -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding ShowStatement}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Statement of account" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8">
+                        <Label Text="From" VerticalOptions="Center" />
+                        <DatePicker Grid.Column="1" Date="{Binding StatementFrom}" />
+                        <Label Grid.Column="2" Text="to" VerticalOptions="Center" />
+                        <DatePicker Grid.Column="3" Date="{Binding StatementTo}" />
+                    </Grid>
+                    <Picker Title="Show" ItemsSource="{Binding Filters}" SelectedItem="{Binding StatementFilterText, Mode=TwoWay}" />
+                    <FlexLayout Wrap="Wrap">
+                        <Button Text="Show" Margin="0,0,8,8" Command="{Binding ShowStatementCommand}" />
+                        <Button Text="Print" Margin="0,0,8,8" Style="{StaticResource SecondaryButton}" Command="{Binding PrintPreviewCommand}" />
+                        <Button Text="Save as CSV" Margin="0,0,8,8" Style="{StaticResource SecondaryButton}" Command="{Binding ExportStatementCommand}" />
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="12" StrokeShape="RoundRectangle 6" BackgroundColor="#FFFDF5" HorizontalOptions="Start"
+                    IsVisible="{Binding PreviewText, Converter={StaticResource IsNotNullOrEmptyConverter}}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding PreviewText}" FontFamily="Courier New" FontSize="13" TextColor="Black" />
+                    <Button Text="Print again" Style="{StaticResource SecondaryButton}" Command="{Binding PrintPreviewCommand}" IsVisible="{Binding ShowPayment}" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

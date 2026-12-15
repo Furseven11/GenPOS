@@ -1,6 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Catalog;
+using UniversalPOS.Application.Devices;
+using UniversalPOS.Application.Identity;
+using UniversalPOS.Application.Inventory;
+using UniversalPOS.Application.Sales;
 using UniversalPOS.Application.Organization;
 using UniversalPOS.Application.Sync;
 
@@ -15,6 +20,76 @@ public static class DependencyInjection
         services.TryAddSingleton<IIdGenerator, GuidV7Generator>();
         services.AddScoped<CreateLocalBusinessHandler>();
         services.AddScoped<GetCurrentBusinessHandler>();
+
+        // Identity and access control (docs/SPRINT-02.md)
+        services.TryAddSingleton<ICurrentSession, CurrentSession>();
+        services.TryAddSingleton<IApprovalStore, InMemoryApprovalStore>();
+        services.AddScoped<DeviceContextReader>();
+        services.AddScoped<DeviceAccessState>();
+        services.AddScoped<PermissionResolver>();
+        services.AddScoped<IAuthorizationService, AuthorizationService>();
+        services.AddScoped<ApprovalService>();
+        services.AddScoped<SignInHandler>();
+        services.AddScoped<IdentitySeeder>();
+        services.AddScoped<FirstUserHandler>();
+        services.AddScoped<UserManagementHandler>();
+        services.AddScoped<RoleManagementHandler>();
+        services.AddScoped<BusinessAdministrationHandler>();
+        services.AddScoped<SecuritySettingsHandler>();
+        services.AddScoped<AuditLogViewer>();
+
+        // Product catalog (docs/SPRINT-03.md)
+        services.AddScoped<CatalogSeeder>();
+        services.AddScoped<StartupUpgradeHandler>();
+        services.AddScoped<CatalogSetupHandler>();
+        services.AddScoped<ProductLookup>();
+        services.AddScoped<ProductManagementHandler>();
+        services.AddScoped<PriceManagementHandler>();
+        services.AddScoped<CatalogCsvHandler>();
+
+        // Inventory (docs/SPRINT-04.md)
+        services.AddScoped<InventoryHandler>();
+        services.AddScoped<CartPricer>();
+        services.AddScoped<TillService>();
+        services.AddScoped<CheckoutHandler>();
+        services.AddScoped<SalesQueries>();
+        services.AddScoped<ProductSalesSetupHandler>();
+        services.AddScoped<InventoryQueries>();
+        services.AddScoped<StockCsvImporter>();
+        services.AddScoped<Customers.CustomerLedgerService>();
+        services.AddScoped<Customers.CustomerHandler>();
+        services.AddScoped<Customers.CustomerPaymentHandler>();
+        services.AddScoped<Customers.CustomerCsvImporter>();
+
+        // BIR controls (docs/SPRINT-06.md)
+        services.AddScoped<Compliance.ComplianceService>();
+        services.AddScoped<Compliance.SpecialDiscountResolver>();
+        services.AddScoped<Compliance.BirRegistrationHandler>();
+        services.AddScoped<Compliance.ComplianceSettingsHandler>();
+        services.AddScoped<Compliance.EJournalHandler>();
+        services.AddScoped<Compliance.DiscountRegisterHandler>();
+        services.AddScoped<ReturnHandler>();
+        services.AddScoped<Cash.CashDrawer>();
+        services.AddScoped<Cash.CashSupport>();
+        services.AddScoped<Cash.ShiftHandler>();
+        services.AddScoped<Cash.ReadingHandler>();
+
+        // Suppliers, purchases, expenses and reports (docs/SPRINT-08.md)
+        services.AddScoped<Purchasing.SupplierLedgerService>();
+        services.AddScoped<Purchasing.SupplierHandler>();
+        services.AddScoped<Purchasing.PurchasingPoster>();
+        services.AddScoped<Purchasing.PurchaseOrderHandler>();
+        services.AddScoped<Expenses.ExpenseHandler>();
+        services.AddScoped<Reports.ReportsHandler>();
+        services.AddScoped<Reports.BirReportsHandler>();
+
+        // E-wallet, load and bills services (docs/SPRINT-08d.md)
+        services.AddScoped<EServices.ServiceHandler>();
+        services.AddScoped<Food.FoodHandler>();
+
+        // Cloud link (device side). The host registers ICloudDeviceApi, IDeviceKeyStore and IDeviceCredentialVault.
+        services.TryAddSingleton<DeviceTokenProvider>();
+        services.AddScoped<DeviceCloudLinkHandler>();
         return services;
     }
 
@@ -24,6 +99,11 @@ public static class DependencyInjection
         services.TryAddSingleton<IClock, SystemClock>();
         services.TryAddSingleton<IIdGenerator, GuidV7Generator>();
         services.AddScoped<ReceivePushBatchHandler>();
+        services.AddScoped<CreateActivationCodeHandler>();
+        services.AddScoped<EnrolDeviceHandler>();
+        services.AddScoped<DeviceTokenIssuer>();
+        services.AddScoped<RefreshDeviceTokenHandler>();
+        services.AddScoped<RevokeDeviceHandler>();
         return services;
     }
 }

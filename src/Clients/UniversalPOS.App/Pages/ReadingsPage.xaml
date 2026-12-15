@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.ReadingsPage"
+             x:DataType="vm:ReadingsViewModel"
+             Title="X- and Z-readings">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="760">
+            <Label Text="End of day (Z-reading)" Style="{StaticResource Title}" />
+            <Label Text="{Binding ZStatus}" FontAttributes="Bold" />
+            <Button Text="Take Z-reading" Command="{Binding TakeZCommand}" IsEnabled="{Binding CanTakeZ}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Past readings" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="Auto,*,Auto,*,Auto" ColumnSpacing="8">
+                        <Label Text="From" VerticalOptions="Center" />
+                        <DatePicker Grid.Column="1" Date="{Binding From, Mode=TwoWay}" />
+                        <Label Grid.Column="2" Text="To" VerticalOptions="Center" />
+                        <DatePicker Grid.Column="3" Date="{Binding To, Mode=TwoWay}" />
+                        <Button Grid.Column="4" Text="Show" Command="{Binding ListCommand}" />
+                    </Grid>
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ReadingListRow">
+                                <Border Padding="10,6" StrokeShape="RoundRectangle 6">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:ReadingsViewModel}}, x:DataType=vm:ReadingsViewModel}"
+                                                              CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Button Text="Reprint selected" Style="{StaticResource SecondaryButton}" Command="{Binding ReprintCommand}" IsVisible="{Binding HasSelection}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="{Binding PrintError}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasPrintError}" />
+            <Button Text="Print again" Style="{StaticResource SecondaryButton}" Command="{Binding PrintAgainCommand}" IsVisible="{Binding HasPrintError}" />
+            <Border Padding="12" StrokeShape="RoundRectangle 6" BackgroundColor="#FFFDF5" HorizontalOptions="Start"
+                    IsVisible="{Binding DocumentText, Converter={StaticResource IsNotNullOrEmptyConverter}}">
+                <Label Text="{Binding DocumentText}" FontFamily="Courier New" FontSize="13" TextColor="Black" />
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

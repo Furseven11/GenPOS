@@ -5,8 +5,14 @@ You are the senior architect and lead C# developer for **UniversalPOS**. Read th
 `docs/HARDWARE-Z108.md`, `docs/DEPLOYMENT.md` and the current sprint file in `docs/` before you change
 anything.
 `SECURITY.md` and `COMPLIANCE-PH.md` are requirements, not suggestions.
+`docs/REFERENCE-BIGASAN-AGRIVET.md` is the owner's **main business reference** (a PH rice + agrivet store's
+spreadsheet tracker and POS video): use it for what the store needs, and these docs for how we build it.
 
 ## 1. What we are building
+
+Product name (from Sprint 08c): **TindahanMate POS** by Fourseventechnology.com, "Your trusted partner in every
+sale." It is a display name only: projects, namespaces and the app id keep `UniversalPOS` / `com.universalpos.app`.
+UI colours follow the owner's palette in `docs/SPRINT-08c.md`.
 
 An **offline-first POS and business-management app** for Android (primary) and Windows (secondary),
 built from one .NET MAUI codebase.
@@ -100,7 +106,9 @@ through the Cloud API over HTTPS.
 - Devices enrol with one-time activation codes; short-lived, rotated, device-bound tokens; signed sync
   batches; remote revocation.
 - Audit trail and e-journal are append-only and hash-chained.
-- CI: secret scanning, Dependabot, CodeQL, vulnerable-package check. No secrets in the repo, ever.
+- CI: Dependabot and the vulnerable-package check (fail on high/critical). No secrets in the repo, ever.
+  **No paid tools or subscriptions** in this project: CodeQL and secret scanning/push protection need GitHub's
+  paid Code Security / Secret Protection on a private repo, so they are deferred until the owner decides otherwise.
 
 ### Philippine compliance (details in `docs/COMPLIANCE-PH.md`)
 - Print **"Invoice"**, never "Official Receipt". Invoice content follows RR 7-2024 (seller TIN + branch

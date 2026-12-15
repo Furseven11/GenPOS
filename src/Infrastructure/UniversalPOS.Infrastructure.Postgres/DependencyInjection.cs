@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Abstractions.Sync;
+using UniversalPOS.Infrastructure.Postgres.Devices;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 using UniversalPOS.Infrastructure.Postgres.Sync;
 
@@ -15,6 +17,7 @@ public static class DependencyInjection
             .UseNpgsql(connectionString, npg => npg.MigrationsHistoryTable("__ef_migrations_history", CloudDbContext.PlatformSchema))
             .UseSnakeCaseNamingConvention());
         services.AddScoped<ISyncInboxStore, SyncInboxStore>();
+        services.AddScoped<ICloudDeviceStore, CloudDeviceStore>();
         return services;
     }
 }

@@ -128,7 +128,11 @@ Two stores that are both offline cannot exchange data; they converge when each r
   `sync_inbox` keyed by `event_id`, processes idempotently, returns per-event ack/reject.
 - Cloud → device: `GET /api/sync/pull?stream=<name>&after=<cursor>` returns changes for the device's
   tenant and branch with the new cursor.
-- `GET /api/sync/status`, `POST /api/devices/register`, `POST /api/devices/revoke`,
+- Device identity (Sprint 02): `POST /api/devices/enrol` (activation code + public key → device id and
+  tokens), `POST /api/devices/token/nonce` and `POST /api/devices/token` (rotating refresh with a signed
+  nonce), `GET /api/devices/me` (status). Revocation is a server-side admin command until the portal exists.
+  `POST /api/sync/push` needs a device access token.
+- Planned: `GET /api/sync/status`,
   `GET /api/monitoring/{dashboard|sales|inventory}`, `GET /api/updates/latest`.
 - Transport-agnostic core: the same push/pull contract can later run against a store-host device on
   local Wi-Fi.
@@ -154,23 +158,43 @@ synced to the cloud; a terminal that lost its database restores them before issu
 
 ## 8. Roadmap
 
-| Phase | Deliverable |
-|---|---|
-| 1 | Solution, SQLite + outbox foundation, Cloud API + PostgreSQL shell (Sprint 01) |
-| 2 | First-run setup (offline/link), login, business, branches, users, roles, devices |
-| 3 | Products, barcodes, units, prices, stock ledger |
-| 4 | POS checkout, payments, invoice printing, scanner, cash sessions, voids/returns, **BIR controls**: invoice series, grand total, X/Z readings, e-journal, special discounts, reprints, audit chain |
-| 5 | Full offline hardening (crash safety, backup, integrity checks) |
-| 6 | Cloud API sync endpoints + PostgreSQL persistence |
-| 7 | Automatic sync, multi-device and multi-store replication, transfers |
-| 8 | Blazor monitoring portal |
-| 9 | Purchasing, expenses, accounting (double-entry), payroll (versioned, configurable rules) |
-| 10 | GitHub Actions releases + in-app updates |
-| 11 | SaaS readiness: subscriptions, tenant admin, RLS, security and restore testing |
-| 12 | **BIR accreditation package** (pseudo-supplier): demo script, backend reports, e-journal/audit exports, documentation; PTU per terminal; then go-live |
+**Order decided by the owner (Dec 12, 2026): the complete offline app on Android and Windows first, then the
+server** (sync processing, monitoring portal, central management). Phase numbers are kept so references
+elsewhere stay valid; the table is in build order. A sprint starts only after the sprint before it passes
+its acceptance criteria. Standing rule: **no paid tools or subscriptions**. Bigasan/agrivet features from
+`docs/REFERENCE-BIGASAN-AGRIVET.md` §6 were added to Sprints 04, 05 and the new 05b (owner, Dec 12, 2026).
 
-Invoice issuance to real customers starts only after Phase 12. Phases 9–11 can run in parallel with the
-accreditation process if the accredited scope is frozen first.
+**Offline app track**
+
+| Order | Phase | Deliverable | Sprint |
+|---|---|---|---|
+| 1 | 1 | Solution, SQLite + outbox foundation, Cloud API + PostgreSQL shell | 01 (done) |
+| 2 | 2 | First-run setup (offline/link), sign-in, business, branches, users, roles, devices, device enrolment and tokens | 02 (done, Z108 check open) |
+| 3 | 3a | Catalog: products, categories, brands, units and conversions, barcodes, prices and price lists, tax categories, CSV import/export, price check by scan | 03 (done, Z108 check open) |
+| 4 | 3b | Inventory: append-only stock ledger, balances, opening stock, receiving with a cost lot per delivery, adjustments (incl. damage/spoilage), **open-sack / repack conversion**, stock counts, low-stock list; seed units SACK, TRAY, DOZEN, BUNDLE, BOTTLE, CAN | 04 (done, Z108 check open) |
+| 5 | 4a | POS checkout: cart by scan/search **and product tile grid with photos and category chips**, quantities and units (**kilo/decimal entry** from a sack), **quantity price breaks (auto-wholesale) and Wholesale-all mode**, discounts with approval, payments (cash, e-wallet/card reference) with quick tender buttons, receipt printing (`NOT AN INVOICE` until BIR registration), stock out on sale | 05 (accepted on PC, Z108 open) |
+| 6 | 4a+ | **Customers and credit (utang)**: customers with credit limit, charge to account with downpayment, limit override by manager, partial payments, append-only customer ledger, statement of account, balances/aging, top debtors, balance on receipts | 05b (accepted on PC, Z108 open) |
+| 7 | 4b | **BIR controls**: per-terminal invoice series, void and return series referencing the original, reprints marked `REPRINT`, non-resettable grand total, e-journal, special discounts (SC/PWD/solo parent/NAAC/MOV) rules engine, customers | 06 (accepted on PC, Z108 open) |
+| 8 | 4c | Cash and day close: cash sessions, cash in/out, no-sale opens with approval, X- and Z-readings, Z-counter | 07 (accepted on PC, Z108 open) |
+| 9 | 9a | Suppliers, purchase orders, receiving into stock, expenses; on-device reports (sales, stock, cash; owner dashboard: COGS, gross/net profit, inventory value, receivables, top products, top debtors, by payment method, top expenses, period filter) | 08 (first PC test passed Dec 13); 08b product setup, labels, Bluetooth printers (built Dec 13) |
+| 9e | 4d | **Carinderia and restaurant (food service)**: order type, menu units, available/sold-out, add-ons, set meals; open orders, optional tables, kitchen tickets by station; bill-out, split bill, service charge, SC/PWD for groups; delivery channels and food reports (owner asked Dec 14, 2026) | 08e (approved Dec 14; Step 1 built, app 0.13.0) |
+| 10 | 5 | Offline hardening: backup/restore to USB stick, integrity checks, crash safety, upgrade tests for the APK and Windows installer | 09 |
+
+**Server track (after the offline app)**
+
+| Order | Phase | Deliverable |
+|---|---|---|
+| 11 | 6 | Cloud API sync endpoints + PostgreSQL persistence (push processing, pull) |
+| 12 | 7 | Automatic sync, multi-device and multi-store replication, stock transfers |
+| 13 | 8 | Blazor monitoring portal and central management (products, prices, users across stores) |
+| 14 | 10 | GitHub Actions releases + in-app updates |
+| 15 | 9b | Accounting (double-entry) and payroll (versioned, configurable rules) |
+| 16 | 11 | SaaS readiness: tenant admin, RLS, security and restore testing (billing only if the owner later wants it) |
+| 17 | 12 | **BIR accreditation package** (pseudo-supplier): demo script, backend reports, e-journal/audit exports, documentation; PTU per terminal; then go-live |
+
+Until Phase 6–7, each device keeps its own catalog and data. Several devices in one store share products by
+CSV export/import (Sprint 03); everything they record is kept in the outbox and uploads once sync exists.
+Invoice issuance to real customers starts only after Phase 12.
 
 ## 9. Acceptance tests before any real business uses it
 

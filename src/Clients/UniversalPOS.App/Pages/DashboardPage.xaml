@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.DashboardPage"
+             x:DataType="vm:DashboardViewModel"
+             Title="Dashboard">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="800">
+            <Label Text="Dashboard" Style="{StaticResource Title}" />
+            <Picker Title="Period" ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod, Mode=TwoWay}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="{Binding SalesText}" FontSize="20" FontAttributes="Bold" />
+                    <Label Text="{Binding ProfitText}" FontAttributes="Bold" TextColor="{StaticResource Success}" IsVisible="{Binding HasProfit}" />
+                    <Label Text="{Binding ExpensesText}" />
+                    <Label Text="{Binding MethodsText}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="{Binding MoneyText}" />
+                    <Label Text="{Binding DebtorsText}" Style="{StaticResource Caption}" />
+                    <Label Text="{Binding StockText}" />
+                    <Label Text="{Binding TopExpensesText}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Border>
+            <Label Text="Best sellers" FontAttributes="Bold" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding TopProducts}" Spacing="4">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <Label Text="{Binding .}" />
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Days}" Spacing="4">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <Label Text="{Binding .}" Style="{StaticResource Caption}" />
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Button Text="All reports" Command="{Binding ReportsCommand}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

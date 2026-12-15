@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.SettingsPage"
+             x:DataType="vm:HomeViewModel"
+             Title="Settings">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="760">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <VerticalStackLayout>
+                    <Label Text="{Binding BusinessName}" Style="{StaticResource Title}" />
+                    <Label Text="{Binding BranchName, StringFormat='Store: {0}'}" Style="{StaticResource Caption}" />
+                    <Label Text="{Binding UserName, StringFormat='Signed in: {0}'}" Style="{StaticResource Caption}" />
+                    <Label Text="{Binding VersionText}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <Button Grid.Column="1" Text="Sign out" Style="{StaticResource SecondaryButton}"
+                        Command="{Binding SignOutCommand}" VerticalOptions="Start" />
+            </Grid>
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasBusinessCard}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Business" Style="{StaticResource SectionTitle}" />
+                    <Button Text="Dashboard" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="dashboard" IsVisible="{Binding CanViewReports}" />
+                    <Button Text="Reports" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="reports" IsVisible="{Binding CanViewReports}" />
+                    <Button Text="Suppliers, purchase orders and payables" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="suppliers"
+                            IsVisible="{Binding CanViewSuppliers}" />
+                    <Button Text="Expenses" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="expenses" IsVisible="{Binding CanRecordExpenses}" />
+                    <Button Text="BIR backend reports and monthly sales export" Style="{StaticResource SecondaryButton}" Command="{Binding GoBirReportsCommand}"
+                            IsVisible="{Binding CanViewBirReports}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Products" Style="{StaticResource SectionTitle}" />
+                    <Button Text="Price check (scan a barcode)" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="pricecheck" />
+                    <Button Text="Products and prices" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="products" />
+                    <Button Text="Categories, brands and units" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="catalogsetup" IsVisible="{Binding CanManageCatalog}" />
+                    <Button Text="Import or export products (CSV)" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="catalogcsv" IsVisible="{Binding CanManageCatalog}" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Style="{StaticResource Card}" IsVisible="{Binding CanSetMenu}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Carinderia and restaurant" Style="{StaticResource SectionTitle}" />
+                    <Button Text="Today's menu (available / sold out)" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="todaysmenu"
+                            IsVisible="{Binding CanSetMenu}" />
+                    <Button Text="Food service, add-ons and set meals" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="foodsettings"
+                            IsVisible="{Binding CanEditFood}" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Style="{StaticResource Card}" IsVisible="{Binding CanViewStock}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Inventory" Style="{StaticResource SectionTitle}" />
+                    <Button Text="Stock on hand" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="stock" />
+                    <Button Text="Deliveries, adjustments and counts" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="stockdocuments"
+                            IsVisible="{Binding CanUseStockDocuments}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Manage" Style="{StaticResource SectionTitle}" />
+                    <Button Text="Users" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="users" IsVisible="{Binding CanManageUsers}" />
+                    <Button Text="Unlock users" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="lockedusers" IsVisible="{Binding CanOnlyUnlockUsers}" />
+                    <Button Text="Roles and permissions" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="roles" IsVisible="{Binding CanManageRoles}" />
+                    <Button Text="Business and stores" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="business" IsVisible="{Binding CanManageBusiness}" />
+                    <Button Text="Security settings" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="securitysettings" IsVisible="{Binding CanEditSettings}" />
+                    <Button Text="Receipt printer" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="printersettings" IsVisible="{Binding CanEditSettings}" />
+                    <Button Text="BIR registration and SC/PWD discounts" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="birregistration"
+                            IsVisible="{Binding CanEditSettings}" />
+                    <Button Text="BIR records (e-journal, totals, discount register)" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="records" />
+                    <Button Text="Audit log" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="auditlog" IsVisible="{Binding CanViewAudit}" />
+                    <Button Text="Cloud account" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="cloudaccount" IsVisible="{Binding CanLinkAccount}" />
+                    <Button Text="Change my PIN or password" Style="{StaticResource SecondaryButton}"
+                            Command="{Binding GoCommand}" CommandParameter="changecredentials" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Sync" Style="{StaticResource SectionTitle}" />
+                    <Label Text="{Binding PendingOutboxCount, StringFormat='Pending changes to upload: {0}'}" />
+                    <Label Text="{Binding ApiStatus}">
+                        <Label.Triggers>
+                            <DataTrigger TargetType="Label" Binding="{Binding IsApiReachable}" Value="True">
+                                <Setter Property="TextColor" Value="{StaticResource Success}" />
+                            </DataTrigger>
+                        </Label.Triggers>
+                    </Label>
+                    <Button Text="Refresh" Command="{Binding RefreshCommand}" Style="{StaticResource SecondaryButton}" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.BirRegistrationPage"
+             x:DataType="vm:BirRegistrationViewModel"
+             Title="BIR and discounts">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
+            <Label Text="BIR registration of this terminal" Style="{StaticResource Title}" />
+            <Label Text="{Binding StatusText}" FontAttributes="Bold" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="6">
+                    <HorizontalStackLayout Spacing="8">
+                        <Switch IsToggled="{Binding VatRegistered}" VerticalOptions="Center" />
+                        <Label Text="VAT-registered" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Label Text="Seller (registered name)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding SellerName}" />
+                    <Label Text="Seller address" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding SellerAddress}" />
+                    <Label Text="Seller TIN with branch code" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding Tin}" Placeholder="e.g. 123-456-789-00000" />
+                    <Label Text="Business style (optional)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding BusinessStyle}" />
+                    <Label Text="Software supplier name" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding SupplierName}" />
+                    <Label Text="Supplier address" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding SupplierAddress}" />
+                    <Label Text="Supplier TIN" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding SupplierTin}" />
+                    <Label Text="Accreditation number" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding AccreditationNumber}" />
+                    <Label Text="Accreditation valid from (yyyy-mm-dd)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding AccreditationValidFrom}" />
+                    <Label Text="Accreditation valid until (yyyy-mm-dd)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding AccreditationValidUntil}" />
+                    <Label Text="PTU number" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding PtuNumber}" />
+                    <Label Text="PTU date (yyyy-mm-dd)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding PtuDate}" />
+                    <Label Text="MIN (machine identification number)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding Min}" />
+                    <Label Text="Serial number" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding SerialNumber}" />
+                    <Label Text="Footer text (optional, e.g. validity statement)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding FooterText}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Save registration" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        <Button Grid.Column="1" Text="Clear registration" Style="{StaticResource SecondaryButton}" Command="{Binding ClearCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="Special discounts" Style="{StaticResource Title}" />
+            <Label Text="Rates and dates follow the law; change them only on your tax practitioner's advice. BNPC = basic necessities 5% with the weekly cap."
+                   Style="{StaticResource Caption}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rules}" Spacing="8">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DiscountRuleRow">
+                        <Border Padding="12" StrokeShape="RoundRectangle 8">
+                            <VerticalStackLayout Spacing="6">
+                                <HorizontalStackLayout Spacing="8">
+                                    <Switch IsToggled="{Binding Enabled}" VerticalOptions="Center" />
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" VerticalOptions="Center" />
+                                </HorizontalStackLayout>
+                                <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                                    <VerticalStackLayout>
+                                        <Label Text="Discount %" Style="{StaticResource Caption}" />
+                                        <Entry Text="{Binding QualifiedPercent}" Keyboard="Numeric" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1">
+                                        <Label Text="BNPC %" Style="{StaticResource Caption}" />
+                                        <Entry Text="{Binding BnpcPercent}" Keyboard="Numeric" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="2">
+                                        <Label Text="BNPC weekly cap" Style="{StaticResource Caption}" />
+                                        <Entry Text="{Binding BnpcWeeklyCap}" Keyboard="Numeric" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="3">
+                                        <Label Text="From (yyyy-mm-dd)" Style="{StaticResource Caption}" />
+                                        <Entry Text="{Binding EffectiveFrom}" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Label Text="Ask for buyer details from this amount (₱)" Style="{StaticResource Caption}" />
+            <Entry Text="{Binding BuyerThreshold}" Keyboard="Numeric" />
+            <Label Text="Returns are taken within this many days" Style="{StaticResource Caption}" />
+            <Entry Text="{Binding ReturnWindowDays}" Keyboard="Numeric" />
+            <Button Text="Save discount settings" Command="{Binding SaveDiscountsCommand}" IsEnabled="{Binding IsNotBusy}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

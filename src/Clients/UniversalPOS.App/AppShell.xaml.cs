@@ -1,13 +1,61 @@
+using UniversalPOS.App.Pages;
+using UniversalPOS.App.Services.Ui;
+
 namespace UniversalPOS.App;
 
 public partial class AppShell : Shell
 {
-    public const string StartupRoute = "//startup";
-    public const string FirstRunRoute = "//firstrun";
-    public const string HomeRoute = "//home";
-
     public AppShell()
     {
         InitializeComponent();
+
+        // Screens pushed on top of Home or First run (back button returns).
+        Routing.RegisterRoute(Routes.JoinAccount, typeof(JoinAccountPage));
+        Routing.RegisterRoute(Routes.Users, typeof(UsersPage));
+        Routing.RegisterRoute(Routes.Products, typeof(ProductsPage));
+        Routing.RegisterRoute(Routes.ProductEdit, typeof(ProductEditPage));
+        Routing.RegisterRoute(Routes.CatalogSetup, typeof(CatalogSetupPage));
+        Routing.RegisterRoute(Routes.CatalogCsv, typeof(CatalogCsvPage));
+        Routing.RegisterRoute(Routes.PriceCheck, typeof(PriceCheckPage));
+        Routing.RegisterRoute(Routes.Stock, typeof(StockPage));
+        Routing.RegisterRoute(Routes.StockItem, typeof(StockItemPage));
+        Routing.RegisterRoute(Routes.StockDocuments, typeof(StockDocumentsPage));
+        Routing.RegisterRoute(Routes.StockDocument, typeof(StockDocumentPage));
+        Routing.RegisterRoute(Routes.StockCount, typeof(StockCountPage));
+        Routing.RegisterRoute(Routes.OpenSack, typeof(OpenSackPage));
+        Routing.RegisterRoute(Routes.Till, typeof(TillPage));
+        Routing.RegisterRoute(Routes.Sales, typeof(SalesPage));
+        Routing.RegisterRoute(Routes.SaleDetails, typeof(SaleDetailsPage));
+        Routing.RegisterRoute(Routes.PrinterSettings, typeof(PrinterSettingsPage));
+        Routing.RegisterRoute(Routes.Customers, typeof(CustomersPage));
+        Routing.RegisterRoute(Routes.Customer, typeof(CustomerPage));
+        Routing.RegisterRoute(Routes.CustomerEdit, typeof(CustomerEditPage));
+        Routing.RegisterRoute(Routes.SaleReturn, typeof(SaleReturnPage));
+        Routing.RegisterRoute(Routes.BirRegistration, typeof(BirRegistrationPage));
+        Routing.RegisterRoute(Routes.Records, typeof(RecordsPage));
+        Routing.RegisterRoute(Routes.CashDrawer, typeof(CashDrawerPage));
+        Routing.RegisterRoute(Routes.Readings, typeof(ReadingsPage));
+        Routing.RegisterRoute(Routes.Suppliers, typeof(SuppliersPage));
+        Routing.RegisterRoute(Routes.Supplier, typeof(SupplierPage));
+        Routing.RegisterRoute(Routes.SupplierEdit, typeof(SupplierEditPage));
+        Routing.RegisterRoute(Routes.PurchaseOrders, typeof(PurchaseOrdersPage));
+        Routing.RegisterRoute(Routes.PurchaseOrder, typeof(PurchaseOrderPage));
+        Routing.RegisterRoute(Routes.Expenses, typeof(ExpensesPage));
+        Routing.RegisterRoute(Routes.Dashboard, typeof(DashboardPage));
+        Routing.RegisterRoute(Routes.Reports, typeof(ReportsPage));
+        Routing.RegisterRoute(Routes.Services, typeof(ServicesPage));
+        Routing.RegisterRoute(Routes.ServiceWallets, typeof(ServiceWalletsPage));
+        Routing.RegisterRoute(Routes.TodaysMenu, typeof(TodaysMenuPage));
+        Routing.RegisterRoute(Routes.FoodSettings, typeof(FoodSettingsPage));
+        Routing.RegisterRoute(Routes.Settings, typeof(SettingsPage));
+        Routing.RegisterRoute(Routes.LockedUsers, typeof(LockedUsersPage));
+        Routing.RegisterRoute(Routes.UserEdit, typeof(UserEditPage));
+        Routing.RegisterRoute(Routes.Roles, typeof(RolesPage));
+        Routing.RegisterRoute(Routes.RoleEdit, typeof(RoleEditPage));
+        Routing.RegisterRoute(Routes.Business, typeof(BusinessPage));
+        Routing.RegisterRoute(Routes.SecuritySettings, typeof(SecuritySettingsPage));
+        Routing.RegisterRoute(Routes.AuditLog, typeof(AuditLogPage));
+        Routing.RegisterRoute(Routes.CloudAccount, typeof(CloudAccountPage));
+        Routing.RegisterRoute(Routes.ChangeCredentials, typeof(ChangeCredentialsPage));
     }
 }

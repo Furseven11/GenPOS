@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.UserEditPage"
+             x:DataType="vm:UserEditViewModel"
+             Title="User">
+    <ScrollView>
+        <VerticalStackLayout Spacing="10" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <Label Text="{Binding Status}" Style="{StaticResource Caption}" IsVisible="{Binding IsExisting}" />
+
+            <Label Text="Username" />
+            <Entry Text="{Binding Username}" IsEnabled="{Binding IsNew}" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+            <Label Text="Name" />
+            <Entry Text="{Binding DisplayName}" />
+
+            <Label Text="Stores" FontAttributes="Bold" Margin="0,8,0,0" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Branches}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SelectableItem">
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}" />
+                            <Label Text="{Binding Title}" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <Label Text="Roles" FontAttributes="Bold" Margin="0,8,0,0" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Roles}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SelectableItem">
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}" />
+                            <VerticalStackLayout VerticalOptions="Center">
+                                <Label Text="{Binding Title}" />
+                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" IsVisible="{Binding HasDetail}" />
+                            </VerticalStackLayout>
+                        </HorizontalStackLayout>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <Label Text="PIN (6 or more digits)" Margin="0,8,0,0" />
+            <Entry Text="{Binding Pin}" IsPassword="True" Keyboard="Numeric" MaxLength="12" />
+            <Button Text="Set new PIN" Style="{StaticResource SecondaryButton}" Command="{Binding ResetPinCommand}" IsVisible="{Binding IsExisting}" />
+
+            <Label Text="Password (needed for Owner and Admin; optional for others)" />
+            <Entry Text="{Binding Password}" IsPassword="True" />
+            <Button Text="Set password (leave empty to remove)" Style="{StaticResource SecondaryButton}"
+                    Command="{Binding SetPasswordCommand}" IsVisible="{Binding IsExisting}" />
+
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+
+            <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" Margin="0,8,0,0" />
+            <Button Text="Unlock user" Style="{StaticResource SecondaryButton}" Command="{Binding UnlockCommand}" IsVisible="{Binding IsLocked}" />
+            <Button Text="Disable or enable user" Style="{StaticResource SecondaryButton}" Command="{Binding ToggleActiveCommand}"
+                    IsVisible="{Binding IsExisting}" />
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

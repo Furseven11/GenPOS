@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.TodaysMenuPage"
+             x:DataType="vm:TodaysMenuViewModel"
+             Title="Today's menu">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="760">
+        <Label Text="Today's menu" Style="{StaticResource Title}" />
+        <Label Grid.Row="1" Style="{StaticResource Caption}"
+               Text="Switch a dish off when it runs out (ubos na). Sold-out dishes leave the Menu tiles on Sell and can't be sold until you switch them on again." />
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <Entry Text="{Binding SearchText}" Placeholder="Search the menu" ReturnCommand="{Binding LoadCommand}" />
+            <Button Grid.Column="1" Text="All available" Style="{StaticResource SecondaryButton}" Command="{Binding AllAvailableCommand}" LineBreakMode="NoWrap" />
+            <Button Grid.Column="2" Text="Add dish" Style="{StaticResource SecondaryButton}" Command="{Binding AddMenuItemCommand}" LineBreakMode="NoWrap" />
+        </Grid>
+        <VerticalStackLayout Grid.Row="3" Spacing="4">
+            <Label Text="{Binding SummaryText}" FontAttributes="Bold" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+            <Label Text="No menu items yet. Add your dishes as products with the type &quot;Menu item&quot; (Add dish), then tick them here."
+                   Style="{StaticResource Caption}" IsVisible="{Binding IsEmpty}" />
+        </VerticalStackLayout>
+        <CollectionView Grid.Row="4" ItemsSource="{Binding Items}" SelectionMode="None">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:MenuItemToggle">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Padding="8,10">
+                        <VerticalStackLayout VerticalOptions="Center">
+                            <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="17" />
+                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="1" Text="{Binding StatusText}" VerticalOptions="Center" FontAttributes="Bold" TextColor="{StaticResource SuccessText}">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding Available}" Value="False">
+                                    <Setter Property="TextColor" Value="{StaticResource Danger}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                        <Switch Grid.Column="2" IsToggled="{Binding Available}" VerticalOptions="Center" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

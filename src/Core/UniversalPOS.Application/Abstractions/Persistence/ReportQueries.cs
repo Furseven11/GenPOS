@@ -1,0 +1,85 @@
+namespace UniversalPOS.Application.Abstractions.Persistence;
+
+/// <summary>Totals of completed (not voided) sales, and of returns, in a period. Amounts as stored (VAT-inclusive totals).</summary>
+public sealed record SalesAggregate(
+    int Sales,
+    decimal Gross,
+    decimal RegularDiscounts,
+    decimal SpecialDiscounts,
+    decimal VatExemptions,
+    decimal Total,
+    decimal Vat,
+    decimal VatableSales,
+    decimal VatExemptSales,
+    decimal ZeroRatedSales,
+    decimal Cost,
+    int Returns,
+    decimal ReturnTotal,
+    decimal ReturnVat,
+    decimal ReturnCost,
+    int Voids,
+    decimal VoidTotal);
+
+/// <summary>Sales of one UTC hour (the caller turns hours into store-local days).</summary>
+public sealed record HourAggregate(DateTimeOffset HourUtc, int Sales, decimal Total, decimal Vat, decimal Cost, decimal VatableSales, decimal VatExemptSales,
+    decimal ZeroRatedSales, decimal RegularDiscounts, decimal SpecialDiscounts, decimal Gross);
+
+/// <summary>A group of sale lines (product, category, cashier): quantities in base units, net amounts, VAT, cost; returns netted.</summary>
+public sealed record GroupAggregate(string Key, string Name, string? Detail, decimal Quantity, decimal Net, decimal Vat, decimal Cost, int Sales);
+
+public sealed record MethodAggregate(string Code, string Name, int Payments, decimal Amount);
+
+public sealed record StockAggregate(Guid ProductId, string Sku, string Name, string? Category, string BaseUnit, decimal OnHand, decimal AverageCost,
+    decimal Value, decimal ReorderLevel, DateTimeOffset? LastSoldAt);
+
+public sealed record MovementAggregate(Guid ProductId, string Sku, string Name, string Type, string? Reason, decimal Quantity, decimal Cost, int Count);
+
+public sealed record PurchaseAggregate(string Supplier, Guid? ProductId, string? Product, decimal Quantity, decimal Cost, int Deliveries);
+
+public sealed record VoidRow(DateTimeOffset OccurredAt, string Number, string? SeriesNumber, string SaleNumber, string? SaleSeriesNumber, decimal Total,
+    string Reason, string UserName);
+
+public sealed record ReturnRow(DateTimeOffset OccurredAt, string Number, string? SeriesNumber, string SaleNumber, string? OriginalSeriesNumber, decimal Total,
+    decimal Vat, string RefundMethod, string Reason, string UserName);
+
+public sealed record JournalDocRow(DateTimeOffset OccurredAt, string DocumentType, string DocumentNumber, string? UserName);
+
+/// <summary>Read-only report queries over the store's local records (SQL over indexed columns).</summary>
+public interface IReportQueries
+{
+    Task<SalesAggregate> SalesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<HourAggregate>> SalesByHourAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<GroupAggregate>> SalesByProductAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<GroupAggregate>> SalesByCategoryAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<GroupAggregate>> SalesByCashierAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Money received per payment method on completed sales (tendered minus change).</summary>
+    Task<IReadOnlyList<MethodAggregate>> SalesByMethodAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Stock items of the store with balance and, when asked (it reads all sale lines), the last time each was sold.</summary>
+    Task<IReadOnlyList<StockAggregate>> StockAsync(Guid tenantId, Guid branchId, bool withLastSold, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<MovementAggregate>> MovementsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Posted deliveries (reversals netted) by supplier and product.</summary>
+    Task<IReadOnlyList<PurchaseAggregate>> PurchasesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, bool byProduct,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<VoidRow>> VoidsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ReturnRow>> ReturnsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
+
+    /// <summary>E-journal entries of a document type on a terminal (e.g. REPRINT).</summary>
+    Task<IReadOnlyList<JournalDocRow>> JournalDocumentsAsync(Guid deviceId, string documentType, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
+}

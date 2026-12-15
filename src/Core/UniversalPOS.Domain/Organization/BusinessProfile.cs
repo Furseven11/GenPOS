@@ -48,6 +48,14 @@ public sealed class BusinessProfile : AuditableEntity, ITenantOwned
     /// <summary>Name shown to customers: trade name if set, else legal name.</summary>
     public string DisplayName => TradeName ?? LegalName;
 
+    public void Update(string legalName, string? tradeName, string? businessType, DateTimeOffset now)
+    {
+        LegalName = Guard.Required(legalName, "Business name", 200);
+        TradeName = Guard.Optional(tradeName, nameof(tradeName), 200);
+        BusinessType = Guard.Optional(businessType, nameof(businessType), 100);
+        Touch(now);
+    }
+
     private static string ValidCurrency(string? code)
     {
         var c = Guard.Required(code, "currencyCode", 3).ToUpperInvariant();

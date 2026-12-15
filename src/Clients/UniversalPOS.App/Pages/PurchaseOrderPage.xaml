@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.PurchaseOrderPage"
+             x:DataType="vm:PurchaseOrderViewModel"
+             Title="Purchase order">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <Label Text="{Binding SupplierName, StringFormat='Supplier: {0}'}" FontAttributes="Bold" />
+            <Label Text="{Binding StatusText}" Style="{StaticResource Caption}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Entry Text="{Binding ExpectedOn}" Placeholder="Expected on (YYYY-MM-DD, optional)" IsEnabled="{Binding IsDraft}" />
+                    <Entry Text="{Binding Notes}" Placeholder="Notes for the supplier (optional)" MaxLength="300" IsEnabled="{Binding IsDraft}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsDraft}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Add an item" FontAttributes="Bold" />
+                    <SearchBar Text="{Binding Picker.SearchText}" Placeholder="Scan a barcode, or type a name or SKU" SearchCommand="{Binding FindProductCommand}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Picker.Results}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ListRow">
+                                <Button Text="{Binding Title}" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
+                                        Command="{Binding ChooseResultCommand, Source={RelativeSource AncestorType={x:Type vm:PurchaseOrderViewModel}}, x:DataType=vm:PurchaseOrderViewModel}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding Picker.HasProduct}">
+                        <Label Text="{Binding Picker.ProductTitle}" FontAttributes="Bold" />
+                        <Picker Title="Unit" ItemsSource="{Binding Picker.Units}" SelectedItem="{Binding Picker.SelectedUnit, Mode=TwoWay}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Entry Text="{Binding LineQuantity}" Placeholder="Quantity" Keyboard="Numeric" />
+                            <Entry Grid.Column="1" Text="{Binding LineCost}" Placeholder="Expected cost per unit" Keyboard="Numeric" />
+                        </Grid>
+                        <Button Text="Add line" Command="{Binding AddLineCommand}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Lines" FontAttributes="Bold" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PurchaseOrderLineRow">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Text="Remove" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
+                                            IsVisible="{Binding IsDraft, Source={RelativeSource AncestorType={x:Type vm:PurchaseOrderViewModel}}, x:DataType=vm:PurchaseOrderViewModel}"
+                                            Command="{Binding RemoveLineCommand, Source={RelativeSource AncestorType={x:Type vm:PurchaseOrderViewModel}}, x:DataType=vm:PurchaseOrderViewModel}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label Text="{Binding TotalLine}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsDraft}">
+                <Button Text="Save and mark ordered" Command="{Binding OrderCommand}" IsEnabled="{Binding IsNotBusy}" />
+                <Button Text="Save draft" Style="{StaticResource SecondaryButton}" Command="{Binding SaveDraftCommand}" IsEnabled="{Binding IsNotBusy}" />
+            </VerticalStackLayout>
+            <Button Text="Receive delivery" Command="{Binding ReceiveCommand}" IsVisible="{Binding IsOpen}" />
+            <Button Text="Share with the supplier (text file)" Style="{StaticResource SecondaryButton}" Command="{Binding ShareCommand}" IsVisible="{Binding IsOpen}" />
+            <Button Text="Cancel order" Style="{StaticResource SecondaryButton}" Command="{Binding CancelOrderCommand}" IsVisible="{Binding CanCancel}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

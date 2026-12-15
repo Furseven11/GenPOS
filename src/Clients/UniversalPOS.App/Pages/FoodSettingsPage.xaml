@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.FoodSettingsPage"
+             x:DataType="vm:FoodSettingsViewModel"
+             Title="Carinderia and restaurant">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="860">
+            <Label Text="Carinderia and restaurant" Style="{StaticResource Title}" />
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <VerticalStackLayout>
+                            <Label Text="Use the food screens" FontAttributes="Bold" />
+                            <Label Text="Sell shows Dine-in / Take-out, the Menu tiles and the add-on choices." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Switch Grid.Column="1" IsToggled="{Binding Enabled}" VerticalOptions="Center" />
+                    </Grid>
+                    <Label Text="New sales start as" Style="{StaticResource Caption}" />
+                    <Picker ItemsSource="{Binding OrderTypes}" SelectedItem="{Binding SelectedOrderType}" />
+                    <Label Text="Take-out container charge (SKU of the container product; empty = none)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding ContainerText}" Placeholder="e.g. the SKU of &quot;Food container&quot;" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Add-ons and set meals" Style="{StaticResource SectionTitle}" />
+                    <Label Style="{StaticResource Caption}"
+                           Text="A group is offered when a dish is tapped, e.g. Rice (plain, half, garlic) or the drink of a set meal. A choice with a product adds that product to the sale: leave the price empty for the product's own price, put 0 when it is included in a set meal. A choice without a product is a free note, e.g. Spicy or Walang sibuyas." />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Groups}" Spacing="12">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AddOnGroupEditor">
+                                <Border Style="{StaticResource SoftPanel}">
+                                    <VerticalStackLayout Spacing="8">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <Entry Text="{Binding Name}" Placeholder="Group name, e.g. Rice" FontAttributes="Bold" />
+                                            <Button Grid.Column="1" Text="Remove group" Style="{StaticResource SecondaryButton}"
+                                                    Command="{Binding RemoveGroupCommand, Source={RelativeSource AncestorType={x:Type vm:FoodSettingsViewModel}}, x:DataType=vm:FoodSettingsViewModel}"
+                                                    CommandParameter="{Binding .}" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                            <VerticalStackLayout>
+                                                <Label Text="Pick at least (0 = optional)" Style="{StaticResource Caption}" />
+                                                <Entry Text="{Binding MinText}" Keyboard="Numeric" />
+                                            </VerticalStackLayout>
+                                            <VerticalStackLayout Grid.Column="1">
+                                                <Label Text="Pick at most" Style="{StaticResource Caption}" />
+                                                <Entry Text="{Binding MaxText}" Keyboard="Numeric" />
+                                            </VerticalStackLayout>
+                                        </Grid>
+                                        <Label Text="Choices: name · product SKU (empty for a note) · price (empty = product price, 0 = included)" Style="{StaticResource Caption}" />
+                                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Choices}" Spacing="6">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:AddOnChoiceEditor">
+                                                    <Grid ColumnDefinitions="2*,*,*,Auto" ColumnSpacing="6">
+                                                        <Entry Text="{Binding Name}" Placeholder="Plain rice" />
+                                                        <Entry Grid.Column="1" Text="{Binding ProductText}" Placeholder="SKU" />
+                                                        <Entry Grid.Column="2" Text="{Binding PriceText}" Placeholder="Price" Keyboard="Numeric" />
+                                                        <Button Grid.Column="3" Text="✕" Style="{StaticResource SecondaryButton}" Padding="12,0"
+                                                                Command="{Binding RemoveChoiceCommand, Source={RelativeSource AncestorType={x:Type vm:FoodSettingsViewModel}}, x:DataType=vm:FoodSettingsViewModel}"
+                                                                CommandParameter="{Binding .}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </VerticalStackLayout>
+                                        <Button Text="Add a choice" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start"
+                                                Command="{Binding AddChoiceCommand, Source={RelativeSource AncestorType={x:Type vm:FoodSettingsViewModel}}, x:DataType=vm:FoodSettingsViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                        <Label Text="Offered with these categories" Style="{StaticResource Caption}" />
+                                        <FlexLayout BindableLayout.ItemsSource="{Binding Categories}" Wrap="Wrap">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:SelectableItem">
+                                                    <HorizontalStackLayout Margin="0,0,12,4" Spacing="2">
+                                                        <CheckBox IsChecked="{Binding IsSelected}" VerticalOptions="Center" />
+                                                        <Label Text="{Binding Title}" VerticalOptions="Center" />
+                                                    </HorizontalStackLayout>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </FlexLayout>
+                                        <Label Text="and these dishes (SKUs, separated by commas)" Style="{StaticResource Caption}" />
+                                        <Entry Text="{Binding ItemsText}" Placeholder="e.g. 000101, 000102" />
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Button Text="Add an add-on group" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Command="{Binding AddGroupCommand}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+            <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

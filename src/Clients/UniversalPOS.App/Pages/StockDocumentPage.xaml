@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.StockDocumentPage"
+             x:DataType="vm:StockDocumentViewModel"
+             Title="Stock document">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+
+            <!-- Header -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding IsDelivery}">
+                        <Label Text="Supplier" Style="{StaticResource Caption}" />
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <Entry Text="{Binding Supplier}" MaxLength="100" Placeholder="e.g. NFA Trading" IsEnabled="{Binding IsDraft}" />
+                            <Button Grid.Column="1" Text="Choose" Style="{StaticResource SecondaryButton}" Command="{Binding ChooseSupplierCommand}"
+                                    IsVisible="{Binding IsDraft}" />
+                            <Button Grid.Column="2" Text="Not listed" Style="{StaticResource SecondaryButton}" Command="{Binding ClearSupplierCommand}"
+                                    IsVisible="{Binding HasListedSupplier}" />
+                        </Grid>
+                        <Label Text="{Binding SupplierHint}" Style="{StaticResource Caption}" />
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowPayment}">
+                            <HorizontalStackLayout Spacing="6">
+                                <Switch IsToggled="{Binding PaidNow}" VerticalOptions="Center" />
+                                <Label Text="Paid now (otherwise on the supplier's terms)" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <VerticalStackLayout Spacing="8" IsVisible="{Binding PaidNow}">
+                                <Picker Title="Paid with" ItemsSource="{Binding MethodNames}" SelectedItem="{Binding SelectedMethodName, Mode=TwoWay}" />
+                                <HorizontalStackLayout Spacing="6" IsVisible="{Binding CanUseDrawer}">
+                                    <Switch IsToggled="{Binding FromDrawer}" VerticalOptions="Center" />
+                                    <Label Text="Cash from the drawer (needs an open shift)" VerticalOptions="Center" />
+                                </HorizontalStackLayout>
+                                <Entry Text="{Binding PaymentReference}" Placeholder="Payment reference (optional)" MaxLength="60" />
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                        <Label Text="Supplier's delivery receipt or reference no." Style="{StaticResource Caption}" />
+                        <Entry Text="{Binding Reference}" MaxLength="50" IsEnabled="{Binding IsDraft}" />
+                    </VerticalStackLayout>
+                    <Picker Title="Reason" ItemsSource="{Binding Reasons}" SelectedItem="{Binding SelectedReason, Mode=TwoWay}"
+                            IsVisible="{Binding IsAdjustment}" IsEnabled="{Binding IsDraft}" />
+                    <Label Text="Notes" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding Notes}" MaxLength="300" IsEnabled="{Binding IsDraft}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Add a line -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsDraft}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Add an item" FontAttributes="Bold" />
+                    <SearchBar Text="{Binding Picker.SearchText}" Placeholder="Scan a barcode, or type a name or SKU"
+                               SearchCommand="{Binding FindProductCommand}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Picker.Results}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ListRow">
+                                <Button Text="{Binding Title}" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
+                                        Command="{Binding ChooseResultCommand, Source={RelativeSource AncestorType={x:Type vm:StockDocumentViewModel}}, x:DataType=vm:StockDocumentViewModel}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding Picker.HasProduct}">
+                        <Label Text="{Binding Picker.ProductTitle}" FontAttributes="Bold" />
+                        <Picker Title="Unit" ItemsSource="{Binding Picker.Units}" SelectedItem="{Binding Picker.SelectedUnit, Mode=TwoWay}" />
+                        <Picker Title="In or out" ItemsSource="{Binding Directions}" SelectedItem="{Binding SelectedDirection, Mode=TwoWay}"
+                                IsVisible="{Binding IsAdjustment}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Entry Text="{Binding LineQuantity}" Placeholder="Quantity" Keyboard="Numeric" />
+                            <Entry Grid.Column="1" Text="{Binding LineCost}" Placeholder="Cost per unit" Keyboard="Numeric" IsVisible="{Binding HasCost}" />
+                        </Grid>
+                        <Button Text="Add line" Command="{Binding AddLineCommand}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Lines -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Lines" FontAttributes="Bold" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:StockLineRow">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Text="Remove" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
+                                            IsVisible="{Binding IsDraft, Source={RelativeSource AncestorType={x:Type vm:StockDocumentViewModel}}, x:DataType=vm:StockDocumentViewModel}"
+                                            Command="{Binding RemoveLineCommand, Source={RelativeSource AncestorType={x:Type vm:StockDocumentViewModel}}, x:DataType=vm:StockDocumentViewModel}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label Text="{Binding TotalLine}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsDraft}">
+                <Button Text="Post (update stock)" Command="{Binding PostCommand}" IsEnabled="{Binding IsNotBusy}" />
+                <Button Text="Save draft" Style="{StaticResource SecondaryButton}" Command="{Binding SaveDraftCommand}" IsEnabled="{Binding IsNotBusy}" />
+                <Button Text="Delete draft" Style="{StaticResource SecondaryButton}" Command="{Binding DeleteCommand}" />
+            </VerticalStackLayout>
+            <Label Text="{Binding SlipText}" FontFamily="monospace" IsVisible="{Binding HasSlip}" />
+            <Button Text="Print the cash slip again" Style="{StaticResource SecondaryButton}" Command="{Binding PrintSlipAgainCommand}" IsVisible="{Binding HasSlip}" />
+            <Button Text="Reverse this document" Style="{StaticResource SecondaryButton}" Command="{Binding ReverseCommand}" IsVisible="{Binding CanReverse}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
