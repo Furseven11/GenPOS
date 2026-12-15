@@ -87,6 +87,9 @@ public static class DependencyInjection
         services.AddScoped<EServices.ServiceHandler>();
         services.AddScoped<Food.FoodHandler>();
 
+        // Header search over screens, settings and records
+        services.AddScoped<Search.AppSearchHandler>();
+
         // Cloud link (device side). The host registers ICloudDeviceApi, IDeviceKeyStore and IDeviceCredentialVault.
         services.TryAddSingleton<DeviceTokenProvider>();
         services.AddScoped<DeviceCloudLinkHandler>();

@@ -3,6 +3,18 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Unreleased — header search — minor
+
+- **Search box in the top bar of every signed-in screen** (owner asked Dec 15, 2026). One search finds screens and
+  settings ("printer", "utang", "z reading", "gcash", "users"), products (name or SKU), customers, suppliers and the
+  store's e-wallet, load and bills services. English and everyday Tagalog words both work ("presyo", "gastos",
+  "imbentaryo"). Tap a result to open it; Enter opens the first result, and a scanned barcode opens that product.
+- Results follow the user's permissions: a cashier does not see Users, Receipt printer or other screens they cannot
+  open, and customers/suppliers only appear for users who may view them. Every screen still checks its own permission.
+- Phones (below 600 dp wide): a search button in the top bar opens the box in a row under it. Wide screens show the
+  store, clock and user chips from 1360 dp so the box has room.
+- No database change, no new package, no receipt or BIR change.
+
 ## 0.13.0 — Sprint 08e step 1: carinderia counter (unreleased) — minor
 
 - **Carinderia and restaurant** settings (Settings › Carinderia and restaurant › Food settings): turn food service on,
