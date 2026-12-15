@@ -69,5 +69,7 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; In-app update (silent setup started by the app, docs/DEVELOPMENT.md §6c): open the app again when done.
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: WizardSilent
 
 ; No [UninstallDelete] section on purpose: uninstalling removes program files only, never the data in %LOCALAPPDATA%.

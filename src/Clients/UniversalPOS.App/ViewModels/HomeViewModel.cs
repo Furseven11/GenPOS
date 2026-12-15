@@ -18,9 +18,10 @@ public sealed partial class HomeViewModel : PageViewModel
     private readonly INavigator _navigator;
 
     public HomeViewModel(CommandRunner runner, ICloudHealthProbe health, ICurrentSession session, INavigator navigator,
-        IAppEnvironment environment)
+        IAppEnvironment environment, UniversalPOS.App.Services.Updates.UpdateCenter updates)
         : base(runner)
     {
+        Updates = updates;
         _health = health;
         _session = session;
         _navigator = navigator;
@@ -31,6 +32,9 @@ public sealed partial class HomeViewModel : PageViewModel
     }
 
     public string VersionText { get; }
+
+    /// <summary>App updates: Home banner and the Settings "App updates" card.</summary>
+    public UniversalPOS.App.Services.Updates.UpdateCenter Updates { get; }
 
     /// <summary>Local date and time on the header, e.g. "Sat, Dec 12, 2026 · 7:12 PM"; the page ticks it.</summary>
     [ObservableProperty]
