@@ -410,3 +410,36 @@ Rules that avoid trouble:
 5. Optional: Docker, `upos-pg`, user-secrets, Cloud API (10.5).
 6. Release key left at home, or copied (never re-created) if release APKs are built here (10.6).
 7. `git pull` at the start and `git push` at the end of each session (10.7).
+
+### 10.9 Making the office PC the main PC
+
+When the office PC becomes the main development PC, move the few things that exist **only on the home PC**.
+Everything else is in GitHub or can be created again.
+
+**Must move (by USB stick, never by email, chat, cloud drive or git):**
+
+1. **Android release key**: `%USERPROFILE%\TindahanMate-keys\universalpos-release.keystore` from the home PC to the
+   same folder on the office PC, plus its password (from your password manager or wherever you keep it). Check it
+   builds: `powershell -ExecutionPolicy Bypass -File build\android\Build-AndroidApk.ps1`. The script prints the
+   certificate SHA-256; it must match the one the home PC printed. Keep the key's backups up to date (two safe places).
+   Never run `New-AndroidKeystore.ps1` again.
+2. **Android debug key** (only if a phone or the Z108 has a *debug* build from the home PC):
+   `%LOCALAPPDATA%\Xamarin\Mono for Android\debug.keystore`, to the same folder on the office PC. Without it those
+   devices refuse office debug builds and would have to be wiped.
+3. **Unpushed work**: on the home PC run `git status` and `git log --branches --not --remotes --oneline`. If either
+   shows anything, commit and `git push` it, then `git pull` on the office PC.
+
+**Set up again on the office PC (nothing to copy):**
+
+- Android SDK at `C:\Android\sdk`, JDK 21, `ANDROID_HOME` / `JAVA_HOME` (10.1), and `adb devices` showing the
+  phone or Z108 over USB.
+- Inno Setup, if you build the Windows installer here (§6b).
+- Docker Desktop, a new `upos-pg` container, user-secrets and a new device-token signing key (10.5, §2). The dev
+  cloud database starts empty; that is fine.
+- `appsettings.local.json` with the office PC's LAN IP (§4), if you test *Link to account* from a device.
+
+**Not moved on purpose:** the home PC's app database (test data). The office PC starts fresh. Devices that already
+have the **release** APK keep working and keep updating, because the release key is the same file.
+
+**After the switch:** the home PC can stay as the second PC (just `git pull` before using it), or you can remove the
+release key from it once the office copy and two backups are confirmed.
