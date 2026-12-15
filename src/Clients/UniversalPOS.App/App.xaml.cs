@@ -1,5 +1,6 @@
 using UniversalPOS.App.Services;
 using UniversalPOS.App.Services.Ui;
+using UniversalPOS.App.Services.Updates;
 
 namespace UniversalPOS.App;
 
@@ -8,8 +9,9 @@ public partial class App : Microsoft.Maui.Controls.Application
     private readonly AppShell _shell;
     private readonly SessionScreens _sessionScreens;
     private readonly InactivityMonitor _inactivity;
+    private readonly UpdateCenter _updates;
 
-    public App(AppShell shell, SessionScreens sessionScreens, InactivityMonitor inactivity, AppChrome chrome)
+    public App(AppShell shell, SessionScreens sessionScreens, InactivityMonitor inactivity, AppChrome chrome, UpdateCenter updates)
     {
         InitializeComponent();
         // Always light: easier to read in a bright store (owner's choice, Sprint 08c). The frame state must exist
@@ -19,12 +21,14 @@ public partial class App : Microsoft.Maui.Controls.Application
         _shell = shell;
         _sessionScreens = sessionScreens;
         _inactivity = inactivity;
+        _updates = updates;
     }
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
         _sessionScreens.Attach();
         _inactivity.Start(Dispatcher);
+        _updates.Start(Dispatcher);
 
         var window = new Window(_shell) { Title = AppChrome.ProductName };
 

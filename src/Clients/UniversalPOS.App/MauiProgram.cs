@@ -69,6 +69,23 @@ public static class MauiProgram
         var apiBase = builder.Configuration["ApiBaseUrl"];
         services.AddUniversalPosCloudClient(Uri.TryCreate(apiBase, UriKind.Absolute, out var uri) ? uri : null);
 
+        // App updates: manifest on the update server, installers verified by SHA-256 (docs/DEVELOPMENT.md §6c).
+        var manifestUrl = builder.Configuration["UpdateManifestUrl"];
+        services.AddUniversalPosUpdates(new UniversalPOS.Application.Updates.UpdateFeedOptions
+        {
+            ManifestUrl = Uri.TryCreate(manifestUrl, UriKind.Absolute, out var manifest) ? manifest : null,
+#if DEBUG
+            AllowHttp = true,
+#endif
+            DownloadFolder = Path.Combine(FileSystem.CacheDirectory, "updates"),
+        });
+#if ANDROID
+        services.AddSingleton<UniversalPOS.App.Services.Updates.IUpdateInstaller, UniversalPOS.App.Platforms.AndroidUpdateInstaller>();
+#elif WINDOWS
+        services.AddSingleton<UniversalPOS.App.Services.Updates.IUpdateInstaller, UniversalPOS.App.Platforms.WindowsUpdateInstaller>();
+#endif
+        services.AddSingleton<UniversalPOS.App.Services.Updates.UpdateCenter>();
+
         // Device cloud identity: key in the platform keystore, refresh token in SecureStorage.
 #if ANDROID
         services.AddSingleton<IDeviceKeyStore, UniversalPOS.App.Platforms.AndroidKeystoreDeviceKeyStore>();

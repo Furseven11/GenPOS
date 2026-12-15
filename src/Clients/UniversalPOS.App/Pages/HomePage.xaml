@@ -36,6 +36,23 @@
         <VerticalStackLayout Spacing="{OnIdiom Phone=14, Default=20}" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="1280">
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
 
+            <!-- App update waiting (docs/DEVELOPMENT.md §6c). Later hides it until a newer version; a required update stays. -->
+            <Border Style="{StaticResource Card}" BackgroundColor="{StaticResource InfoSoft}" Stroke="{StaticResource Info}"
+                    IsVisible="{Binding Updates.ShowBanner}">
+                <FlexLayout Wrap="Wrap" AlignItems="Center">
+                    <VerticalStackLayout FlexLayout.Grow="1" FlexLayout.Basis="300" Spacing="2" Margin="0,0,12,8">
+                        <Label Text="{Binding Updates.OfferTitle}" FontFamily="InterSemiBold" FontSize="16" TextColor="{StaticResource InfoText}" />
+                        <Label Text="{Binding Updates.OfferNotes}" Style="{StaticResource Caption}" IsVisible="{Binding Updates.HasNotes}" />
+                        <Label Text="{Binding Updates.Status}" Style="{StaticResource Caption}" IsVisible="{Binding Updates.IsBusy}" />
+                        <ProgressBar Progress="{Binding Updates.DownloadProgress}" IsVisible="{Binding Updates.IsBusy}" />
+                    </VerticalStackLayout>
+                    <HorizontalStackLayout Spacing="8">
+                        <Button Text="Install update" Command="{Binding Updates.InstallCommand}" />
+                        <Button Text="Later" Style="{StaticResource SecondaryButton}" Command="{Binding Updates.LaterCommand}" />
+                    </HorizontalStackLayout>
+                </FlexLayout>
+            </Border>
+
             <!-- Greeting with a blue accent edge and the main action. -->
             <Border Style="{StaticResource Card}" Padding="0">
                 <Grid ColumnDefinitions="4,*" ColumnSpacing="0">
