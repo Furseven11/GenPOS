@@ -16,6 +16,14 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - No database change, no new package, no receipt or BIR change. `com.universalpos.app` 0.15.0 (15); the owner built a
   local 0.14.0 with the update check, so this is the next number up.
 
+## Unreleased — one-command release upload — minor
+
+- `build/release/Publish-Release.ps1`: version bump, Android + Windows builds, manifest, encrypted upload (FTPS with a
+  pinned certificate, or SFTP with a pinned host key; never plain FTP) to the updates folder, then an https check of the
+  manifest and installer hashes. Password asked or kept with Windows DPAPI, never in the repo. Build and hosting
+  tooling only; the app itself is unchanged. See DEVELOPMENT.md §6c–6d.
+- `New-UpdateManifest.ps1`: new `-Platforms` parameter.
+
 ## Unreleased — app updates — minor
 
 - **Update available** on Android and Windows: when online, the app reads `https://pos.fourseventechnology.com/updates/manifest.json`

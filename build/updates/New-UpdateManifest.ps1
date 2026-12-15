@@ -17,6 +17,9 @@
 .PARAMETER MinVersion
   Optional. Devices older than this are told the update is required (they can still sell).
 
+.PARAMETER Platforms
+  Which built installers to include (default both). A platform left out keeps its live entry.
+
 .EXAMPLE
   .\build\updates\New-UpdateManifest.ps1 -Notes "E-wallet fixes"
 #>
@@ -25,6 +28,8 @@ param(
     [string] $Notes = '',
     [string] $MinVersion = '',
     [string] $BaseUrl = 'https://pos.fourseventechnology.com/updates/',
+    [ValidateSet('android', 'windows')]
+    [string[]] $Platforms = @('android', 'windows'),
     [switch] $Offline
 )
 
@@ -48,6 +53,7 @@ $candidates = [ordered]@{
 $releases = [ordered]@{}
 if (-not $Offline) {
     try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $live = Invoke-WebRequest -Uri ($BaseUrl + 'manifest.json') -UseBasicParsing -Headers @{ 'Cache-Control' = 'no-cache' } -TimeoutSec 20
         $current = $live.Content | ConvertFrom-Json
         if ($current.schema -eq 1 -and $current.releases) {
@@ -64,6 +70,7 @@ New-Item -ItemType Directory -Path $outDir | Out-Null
 
 $built = @()
 foreach ($platform in $candidates.Keys) {
+    if ($Platforms -notcontains $platform) { continue }
     $file = $candidates[$platform]
     if (-not (Test-Path $file)) { continue }
     $name = Split-Path $file -Leaf
