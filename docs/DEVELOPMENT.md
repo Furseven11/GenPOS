@@ -54,6 +54,8 @@ Windows Firewall must allow inbound TCP 5080 on the private network for the Z108
 ## 5. Run the app
 
 - Windows: pick *Windows Machine*, F5 (or `dotnet build src/Clients/UniversalPOS.App -t:Run -f net10.0-windows10.0.19041.0`).
+  If the repo path has a space (e.g. `C:\TindaMate POS`), `-t:Run` fails with MSB3073 / exit code 9009. Build, then start
+  the exe directly: `& ".\src\Clients\UniversalPOS.App\bin\Debug\net10.0-windows10.0.19041.0\win-x64\UniversalPOS.App.exe"`.
 - Z108: `adb devices` shows it as `device`; pick it under *Android Local Devices*, F5
   (or `dotnet build src/Clients/UniversalPOS.App -t:Run -f net10.0-android`).
 
