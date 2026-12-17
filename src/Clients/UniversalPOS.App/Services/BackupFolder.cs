@@ -122,7 +122,7 @@ public static class BackupTexts
               + "numbers; it has none of the other device's sales or stock. Sign in with the same username and PIN as on the other device."
             : $"Everything from {m.DeviceName} ({m.BusinessName}, saved {m.CreatedAt.ToLocalTime():MMM d, yyyy h:mm tt}) is on this device now, "
               + "and it continues the same numbers. Sign in with the same username and PIN as before.";
-        if (outcome.SkippedInvoiceNumbers is { } skipped)
+        if (outcome.SkippedSalesNumbers is { } skipped)
         {
             text += $" Receipt numbers {skipped.First:0000000000} to {skipped.Last:0000000000} were issued on the old device after the backup; "
                     + "this device continues after them, and the skip is recorded in the e-journal.";

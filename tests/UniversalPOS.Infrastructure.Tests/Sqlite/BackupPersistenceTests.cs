@@ -198,7 +198,7 @@ public sealed class BackupPersistenceTests : IAsyncLifetime
 
         var outcome = await RestoreAsync(two, file, new StageRestoreCommand(RestoreMode.Everything, 5, ConfirmOldDeviceRetired: true));
 
-        outcome.ShouldNotBeNull().SkippedInvoiceNumbers.ShouldBe((3L, 5L));
+        outcome.ShouldNotBeNull().SkippedSalesNumbers.ShouldBe((3L, 5L));
         (await InvoiceNumberAsync(two, created.DeviceId)).ShouldBe(5);
         (await two.WithDbAsync(d => d.EJournal.AnyAsync(e => e.DocumentType == "GAP"))).ShouldBeTrue();
         await SignInAsync(two);

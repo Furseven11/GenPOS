@@ -249,7 +249,7 @@ public sealed partial class BackupViewModel(
         FileInfo = $"{BackupTexts.Kind(m.Kind)} of {m.BusinessName} · store {m.BranchName} · device {m.DeviceName}\n"
                    + $"Saved {m.CreatedAt.ToLocalTime():MMM d, yyyy h:mm tt} · app {m.AppVersion}\n"
                    + $"{m.Products:N0} products · {m.Customers:N0} customers · {m.Sales:N0} sales · {m.Photos:N0} photos · "
-                   + $"last receipt no. {m.Series.Invoice:0000000000}";
+                   + $"last receipt no. {m.Series.SalesNumber:0000000000}";
         CanRestoreEverything = options.EverythingBlockedReason is null;
         EverythingNote = options.EverythingBlockedReason
                          ?? "Everything comes back and this device continues as the same terminal (same numbers, sales, stock, utang, users).";
@@ -261,8 +261,8 @@ public sealed partial class BackupViewModel(
         ImportNote = options.ImportBlockedReason
                      ?? "Adds the file's products (with photos) to this business. Products already here (same barcode, SKU or name) are left as they are.";
         AsksForLastNumbers = options.AsksForLastNumbers;
-        LastNumber = m.Series.Invoice.ToString(CultureInfo.InvariantCulture);
-        LastZNumber = m.Series.ZReading.ToString(CultureInfo.InvariantCulture);
+        LastNumber = m.Series.SalesNumber.ToString(CultureInfo.InvariantCulture);
+        LastZNumber = m.Series.ZNumber.ToString(CultureInfo.InvariantCulture);
         ConfirmOldDeviceRetired = false;
     }
 
