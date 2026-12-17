@@ -194,6 +194,36 @@ internal sealed class FakeHasher : ICredentialHasher
         hash == Hash(secret) ? CredentialCheck.Success : CredentialCheck.Failed;
 }
 
+/// <summary>Backup files are tested on real databases (Infrastructure.Tests); here they only need to resolve.</summary>
+internal sealed class FakeBackup : UniversalPOS.Application.Backup.IBackupArchive, UniversalPOS.Application.Backup.IRestoreState,
+    UniversalPOS.Application.Backup.IBackupSecretStore
+{
+    public string? Passphrase { get; set; }
+
+    public Task<UniversalPOS.Application.Backup.BackupManifest> WriteAsync(Stream output, string passphrase,
+        UniversalPOS.Application.Backup.BackupSource source, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    public Task<UniversalPOS.Application.Backup.IOpenedBackup> OpenAsync(Stream input, string passphrase, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    public Task<UniversalPOS.Application.Backup.PendingRestore?> GetAppliedAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<UniversalPOS.Application.Backup.PendingRestore?>(null);
+
+    public Task MarkFinishedAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public Task ClearTerminalRecordsAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public Task<string> SavePhotoAsync(byte[] content, CancellationToken cancellationToken = default) => Task.FromResult("photo.jpg");
+
+    public Task<string?> GetPassphraseAsync(CancellationToken cancellationToken = default) => Task.FromResult(Passphrase);
+
+    public Task SetPassphraseAsync(string? passphrase, CancellationToken cancellationToken = default)
+    {
+        Passphrase = passphrase;
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>DI container wired like the app, with the fake store behind every repository.</summary>
 internal sealed class TestApp : IDisposable
 {
@@ -215,12 +245,19 @@ internal sealed class TestApp : IDisposable
             services.AddSingleton(type, Cloud);
         }
 
+        foreach (var type in typeof(FakeBackup).GetInterfaces())
+        {
+            services.AddSingleton(type, Backup);
+        }
+
         Services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }
 
     public FakeStore Store { get; } = new();
 
     public FakeCloud Cloud { get; } = new();
+
+    public FakeBackup Backup { get; } = new();
 
     public FixedClock Clock { get; } = new(new DateTimeOffset(2026, 12, 12, 1, 0, 0, TimeSpan.Zero));
 
