@@ -71,6 +71,8 @@
                             IsVisible="{Binding CanEditSettings}" />
                     <Button Text="BIR records (e-journal, totals, discount register)" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="records" />
                     <Button Text="Audit log" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="auditlog" IsVisible="{Binding CanViewAudit}" />
+                    <Button Text="Backup, restore and move to another device" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="backup"
+                            IsVisible="{Binding CanBackup}" />
                     <Button Text="Cloud account" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="cloudaccount" IsVisible="{Binding CanLinkAccount}" />
                     <Button Text="Change my PIN or password" Style="{StaticResource SecondaryButton}"
                             Command="{Binding GoCommand}" CommandParameter="changecredentials" />

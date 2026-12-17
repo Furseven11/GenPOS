@@ -60,6 +60,8 @@ public static class MauiProgram
         services.AddUniversalPosSqlite(new SqliteDatabaseOptions
         {
             DatabasePath = Path.Combine(FileSystem.AppDataDirectory, DatabaseFileName),
+            PhotosDirectory = Path.Combine(FileSystem.AppDataDirectory, "photos"),
+            BackupWorkDirectory = Path.Combine(FileSystem.CacheDirectory, "backup-work"),
         });
 
         // PIN/password hashing (PBKDF2) and device-signature support.
@@ -108,6 +110,10 @@ public static class MauiProgram
 #endif
         services.AddSingleton<IProductPhotoStore, ProductPhotoStore>();
         services.AddSingleton<ICameraScanner, CameraScanner>();
+
+        // Backup files: the device's backup folder and the daily automatic backup (docs/SPRINT-09.md).
+        services.AddSingleton<BackupFolder>();
+        services.AddSingleton<AutoBackupService>();
 
         // UI services
         services.AddSingleton<INavigator, ShellNavigator>();
@@ -177,6 +183,7 @@ public static class MauiProgram
         AddScreen<ServiceWalletsPage, ServiceWalletsViewModel>(services);
         AddScreen<TodaysMenuPage, TodaysMenuViewModel>(services);
         AddScreen<FoodSettingsPage, FoodSettingsViewModel>(services);
+        AddScreen<BackupPage, BackupViewModel>(services);
 
         return builder.Build();
     }

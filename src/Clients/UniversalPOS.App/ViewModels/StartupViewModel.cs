@@ -12,8 +12,12 @@ namespace UniversalPOS.App.ViewModels;
 public sealed partial class StartupViewModel(
     DatabaseInitializer initializer,
     IServiceScopeFactory scopes,
+    IAppEnvironment environment,
     ILogger<StartupViewModel> logger) : ObservableObject
 {
+    /// <summary>Set when this start finished restoring a backup file; the start page shows it once.</summary>
+    public string? RestoreMessage { get; private set; }
+
     [ObservableProperty]
     public partial string Status { get; set; } = "Opening local database…";
 
@@ -27,6 +31,11 @@ public sealed partial class StartupViewModel(
             await initializer.InitializeAsync();
 
             await using var scope = scopes.CreateAsyncScope();
+
+            // A backup file restored on the Backup screen: finish it before anything else reads the data (docs/SPRINT-09.md).
+            var restored = await scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Backup.PostRestoreHandler>()
+                .RunAsync(environment.DeviceName, environment.Platform, environment.AppVersion);
+            RestoreMessage = restored is null ? null : UniversalPOS.App.Services.BackupTexts.Restored(restored);
 
             // Bring data from an older app version up to date (catalog seed, new permissions). No-op when current.
             await scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Catalog.StartupUpgradeHandler>().RunAsync();

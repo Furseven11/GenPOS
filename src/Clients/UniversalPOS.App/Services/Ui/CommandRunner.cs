@@ -59,7 +59,8 @@ public sealed class CommandRunner(
                 await sessionScreens.ShowForCurrentStateAsync();
                 return (default, ex.Message);
             }
-            catch (Exception ex) when (ex is ValidationException or SignInFailedException or CloudRequestException)
+            catch (Exception ex) when (ex is ValidationException or SignInFailedException or CloudRequestException
+                                       or UniversalPOS.Application.Backup.BackupPassphraseException)
             {
                 return (default, ex.Message);
             }

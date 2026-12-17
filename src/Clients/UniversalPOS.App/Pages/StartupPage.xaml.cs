@@ -33,7 +33,14 @@ public partial class StartupPage : ContentPage
             if (route is not null)
             {
                 // Queue the navigation after the current layout/navigation pass has finished.
-                Dispatcher.Dispatch(async () => await Shell.Current.GoToAsync(route));
+                Dispatcher.Dispatch(async () =>
+                {
+                    await Shell.Current.GoToAsync(route);
+                    if (_viewModel.RestoreMessage is { } message)
+                    {
+                        await Shell.Current.DisplayAlertAsync("Backup restored", message, "OK");
+                    }
+                });
             }
         }
         catch (Exception ex)
