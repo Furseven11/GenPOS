@@ -71,12 +71,14 @@ public static class Permissions
     public const string ServicesManage = "services.manage";
     public const string FoodMenuAvailability = "food.menu_availability";
     public const string FoodSettingsEdit = "food.settings";
+    public const string BackupExport = "backup.export";
+    public const string BackupRestore = "backup.restore";
 
     /// <summary>Highest <see cref="PermissionDefinition.Since"/>. 1 = Sprint 02, 2 = Sprint 03 (catalog), 3 = Sprint 04 (inventory),
     /// 4 = Sprint 05 (selling), 5 = Sprint 05b (customers and utang), 6 = Sprint 06 (BIR controls), 7 = Sprint 07 (shifts, cash and readings),
     /// 8 = Sprint 08 (suppliers, expenses, reports), 9 = Sprint 08d (e-wallet, load and bills services),
-    /// 10 = Sprint 08e (carinderia and restaurant).</summary>
-    public const int CatalogVersion = 10;
+    /// 10 = Sprint 08e (carinderia and restaurant), 11 = Sprint 09 (backup, restore and transfer).</summary>
+    public const int CatalogVersion = 11;
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -138,6 +140,9 @@ public static class Permissions
         new(ServicesManage, "Manage service wallets (top up, withdraw, reconcile), providers and fees", Approvable: true, Since: 9),
         new(FoodMenuAvailability, "Tick menu items available or sold out (Today's menu)", Approvable: true, Since: 10),
         new(FoodSettingsEdit, "Change food service settings: order types, add-ons and set meals, container charge", Approvable: true, Since: 10),
+        new(BackupExport, "Save a backup file of this device and set up automatic backups", Approvable: true, ReadOnly: true, Since: 11),
+        new(BackupRestore, "Restore a backup, move this device's data to another device, import products from a backup file", Approvable: false,
+            ReadOnly: true, Since: 11),
     ];
 
     public static PermissionDefinition? Find(string key) => All.FirstOrDefault(p => p.Key == key);
@@ -179,6 +184,7 @@ public static class SystemRoles
             Identity.Permissions.ReportsView, Identity.Permissions.ReportsExport, Identity.Permissions.BirReports,
             Identity.Permissions.ServicesSell, Identity.Permissions.ServicesVoid, Identity.Permissions.ServicesManage,
             Identity.Permissions.FoodMenuAvailability, Identity.Permissions.FoodSettingsEdit,
+            Identity.Permissions.BackupExport,
         ]),
         (Cashier, "Cashier",
         [

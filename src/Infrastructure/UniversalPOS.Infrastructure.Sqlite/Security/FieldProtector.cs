@@ -61,6 +61,9 @@ public sealed class FieldProtector(ILocalKeyStore keyStore) : IFieldProtector, I
         return Convert.ToHexStringLower(HMACSHA256.HashData(mac, Encoding.UTF8.GetBytes(purpose + "\u001f" + value)));
     }
 
+    /// <summary>Drops the cached keys so the next use reads the key store again (after a restore replaced the key).</summary>
+    internal void ForgetKeys() => _keys = null;
+
     public void Dispose() => _gate.Dispose();
 
     private async Task<(byte[] Enc, byte[] Mac)> KeysAsync(CancellationToken ct)

@@ -54,5 +54,23 @@ public sealed class DocumentSeries : Entity, ITenantOwned
         return Format(LastNumber);
     }
 
+    /// <summary>
+    /// After a restore from an older backup: the numbers up to <paramref name="lastIssued"/> were already issued on the lost
+    /// device, so the series continues after them instead of issuing them twice. Never moves back.
+    /// </summary>
+    /// <returns>The skipped range (first, last), or null when nothing was skipped.</returns>
+    public (long First, long Last)? SkipTo(long lastIssued)
+    {
+        if (lastIssued <= LastNumber)
+        {
+            return null;
+        }
+
+        var first = LastNumber + 1;
+        LastNumber = lastIssued;
+        RowVersion++;
+        return (first, lastIssued);
+    }
+
     public static string Format(long number) => number.ToString(new string('0', Width), CultureInfo.InvariantCulture);
 }

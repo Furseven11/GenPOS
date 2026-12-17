@@ -9,6 +9,33 @@ public sealed class SqliteDatabaseOptions
 
     /// <summary>How many pre-migration backups to keep next to the database.</summary>
     public int BackupsToKeep { get; init; } = 5;
+
+    /// <summary>Product photos folder (the app's <c>photos/</c>); included in backup files. Default: next to the database.</summary>
+    public string? PhotosDirectory { get; init; }
+
+    /// <summary>Private folder for backup files being written or opened; emptied after use. Default: next to the database.</summary>
+    public string? BackupWorkDirectory { get; init; }
+
+    /// <summary>PBKDF2 iterations for new backup files (tests use fewer).</summary>
+    public int BackupKdfIterations { get; init; } = 310_000;
+
+    internal string DatabaseDirectory => Path.GetDirectoryName(Path.GetFullPath(DatabasePath))!;
+
+    internal string Photos => PhotosDirectory ?? Path.Combine(DatabaseDirectory, "photos");
+
+    internal string BackupWork => BackupWorkDirectory ?? Path.Combine(DatabaseDirectory, "backup-work");
+
+    /// <summary>A restore waiting to be applied: the re-keyed database file.</summary>
+    internal string RestoreDatabasePath => DatabasePath + ".restore";
+
+    /// <summary>A restore waiting to be applied: what to do (<c>PendingRestore</c> as JSON). Written last.</summary>
+    internal string RestoreMarkerPath => DatabasePath + ".restore.json";
+
+    /// <summary>Photos of a restore waiting to be applied.</summary>
+    internal string RestorePhotosDirectory => Path.Combine(DatabaseDirectory, "restore-photos");
+
+    /// <summary>A restore that was applied and still needs its last step.</summary>
+    internal string RestoredMarkerPath => DatabasePath + ".restored.json";
 }
 
 /// <summary>

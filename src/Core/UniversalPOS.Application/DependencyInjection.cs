@@ -47,6 +47,10 @@ public static class DependencyInjection
         services.AddScoped<PriceManagementHandler>();
         services.AddScoped<CatalogCsvHandler>();
 
+        // Backup, restore and transfer (docs/SPRINT-09.md)
+        services.AddScoped<Backup.BackupHandler>();
+        services.AddScoped<Backup.PostRestoreHandler>();
+
         // Inventory (docs/SPRINT-04.md)
         services.AddScoped<InventoryHandler>();
         services.AddScoped<CartPricer>();

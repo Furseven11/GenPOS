@@ -16,6 +16,7 @@ public sealed partial class DatabaseInitializer(
     SqliteDatabaseOptions options,
     LocalDatabaseKeyProvider keyProvider,
     LocalConnectionStringProvider connectionStrings,
+    ILocalKeyStore keyStore,
     IServiceProvider services,
     IClock clock,
     ILogger<DatabaseInitializer> logger)
@@ -32,6 +33,15 @@ public sealed partial class DatabaseInitializer(
         var exists = File.Exists(path);
         var key = await keyProvider.GetOrCreateAsync(exists, cancellationToken);
         connectionStrings.Set(path, key);
+
+        // A restore chosen on the Backup screen (docs/SPRINT-09.md) is applied before anything opens the database.
+        Backup.RestoreFiles.CleanWorkFolder(options);
+        if (await Backup.RestoreFiles.ApplyAsync(options, connectionStrings.ConnectionString, keyStore, clock.UtcNow, cancellationToken))
+        {
+            LogRestoreApplied(logger);
+            (services.GetService<Application.Abstractions.Security.IFieldProtector>() as FieldProtector)?.ForgetKeys();
+            exists = true;
+        }
 
         // Resolved only now: the context options read the keyed connection string, which exists only after Set.
         var contextFactory = services.GetRequiredService<IDbContextFactory<LocalDbContext>>();
@@ -85,6 +95,9 @@ public sealed partial class DatabaseInitializer(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Local database backed up to {BackupPath} before migration")]
     private static partial void LogBackedUp(ILogger logger, string backupPath);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A backup file was restored into the local database (safety copy kept)")]
+    private static partial void LogRestoreApplied(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "Local database integrity check failed: {Result}")]
     private static partial void LogIntegrityFailed(ILogger logger, string result);
