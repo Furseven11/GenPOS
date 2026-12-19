@@ -161,7 +161,7 @@ public sealed partial class ExpensesViewModel(
 
         if (!DateOnly.TryParseExact(SpentOn.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
         {
-            ErrorMessage = "Type the date as YYYY-MM-DD.";
+            ErrorMessage = "Pick the date from the calendar.";
             return;
         }
 

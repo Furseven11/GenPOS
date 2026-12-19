@@ -20,6 +20,15 @@ public sealed partial class StockProductPicker : ObservableObject
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
 
+    /// <summary>"Searching…" / "No item matches" under the box while suggestions are typed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSuggestionNote))]
+    public partial string SuggestionNote { get; set; } = string.Empty;
+
+    public bool HasSuggestionNote => SuggestionNote.Length > 0;
+
+    public bool HasResults => Results.Count > 0;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProduct), nameof(ProductTitle))]
     public partial ProductDetails? Product { get; set; }
@@ -41,6 +50,8 @@ public sealed partial class StockProductPicker : ObservableObject
         {
             Results.Add(new ListRow(p.Id, p.Name, $"{p.Sku} · {p.UnitCode}"));
         }
+
+        OnPropertyChanged(nameof(HasResults));
     }
 
     /// <summary>Shows the product's units; picks <paramref name="unitId"/> (a scanned pack barcode) or the largest pack first.</summary>
@@ -48,6 +59,8 @@ public sealed partial class StockProductPicker : ObservableObject
     {
         Product = product;
         Results.Clear();
+        OnPropertyChanged(nameof(HasResults));
+        SuggestionNote = string.Empty;
         SearchText = string.Empty;
         Units.Clear();
         var baseCode = product.Units.FirstOrDefault(u => u.IsBase)?.UnitCode ?? "?";
@@ -65,6 +78,8 @@ public sealed partial class StockProductPicker : ObservableObject
         Units.Clear();
         SelectedUnit = null;
         Results.Clear();
+        OnPropertyChanged(nameof(HasResults));
+        SuggestionNote = string.Empty;
         SearchText = string.Empty;
     }
 
@@ -108,6 +123,54 @@ public abstract class StockPickerViewModel(CommandRunner runner) : PageViewModel
         {
             ErrorMessage = "No item matches.";
         }
+    }
+
+    /// <summary>Shortest text that starts suggestions while typing.</summary>
+    public const int SuggestFrom = 2;
+
+    /// <summary>
+    /// Suggestions while typing: matches by name, SKU or barcode, without choosing anything (a half-typed barcode could
+    /// match another item). Enter or a scan still runs <see cref="FindAsync"/>, which picks an exact barcode at once.
+    /// Does not set the screen's busy flag, so buttons stay usable while suggestions load.
+    /// </summary>
+    protected async Task SuggestAsync(StockProductPicker picker, string text, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(picker);
+        text = text.Trim();
+        if (text.Length < SuggestFrom)
+        {
+            picker.ShowResults([]);
+            picker.SuggestionNote = string.Empty;
+            return;
+        }
+
+        picker.SuggestionNote = "Searching…";
+        var (list, error) = await Runner.RunAsync(async (sp, _) =>
+        {
+            var lookup = sp.GetRequiredService<ProductLookup>();
+            var results = (await lookup.SearchAsync(text, null, false, 20)).ToList();
+            if (text.Length >= 6 && !text.Contains(' ', StringComparison.Ordinal)
+                && await lookup.FindByBarcodeAsync(text) is { } hit && results.All(r => r.Id != hit.ProductId))
+            {
+                // Name/SKU search does not look at barcodes; put the exact barcode match first.
+                results.Insert(0, new ProductListItem(hit.ProductId, hit.Sku, hit.Name, hit.UnitCode, hit.Price, hit.IsActive));
+            }
+
+            return (IReadOnlyList<ProductListItem>)results;
+        });
+        if (cancellationToken.IsCancellationRequested || picker.SearchText.Trim() != text)
+        {
+            return;
+        }
+
+        if (error is not null)
+        {
+            picker.SuggestionNote = error;
+            return;
+        }
+
+        picker.ShowResults(list ?? []);
+        picker.SuggestionNote = picker.HasResults ? string.Empty : "No item matches. Check the spelling, or press Enter to search again.";
     }
 
     protected async Task ChooseAsync(StockProductPicker picker, ListRow row)

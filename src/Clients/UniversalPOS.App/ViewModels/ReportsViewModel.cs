@@ -223,7 +223,7 @@ public sealed partial class ReportsViewModel(
             if (!DateOnly.TryParseExact(FromDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var f)
                 || !DateOnly.TryParseExact(ToDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
             {
-                ErrorMessage = "Type the dates as YYYY-MM-DD.";
+                ErrorMessage = "Pick both dates from the calendar.";
                 return null;
             }
 
@@ -244,7 +244,7 @@ public sealed partial class ReportsViewModel(
             return true;
         }
 
-        ErrorMessage = "Type the month as YYYY-MM.";
+        ErrorMessage = "Pick the month from the calendar.";
         return false;
     }
 

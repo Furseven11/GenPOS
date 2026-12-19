@@ -172,7 +172,7 @@ public sealed partial class BirRegistrationViewModel(CommandRunner runner, INavi
             return true;
         }
 
-        ErrorMessage = $"{label}: enter the date as year-month-day, e.g. 2027-01-31.";
+        ErrorMessage = $"{label}: pick the date from the calendar.";
         return false;
     }
 
