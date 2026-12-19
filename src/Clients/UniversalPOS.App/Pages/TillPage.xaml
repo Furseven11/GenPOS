@@ -252,12 +252,13 @@
                 <FlexLayout Wrap="Wrap" AlignItems="Center" Margin="0,0,-8,-8">
                     <Border FlexLayout.Grow="1" FlexLayout.Basis="300" Margin="0,0,8,8" Stroke="{StaticResource Primary}" StrokeThickness="2" StrokeShape="RoundRectangle 6" Padding="10,0" BackgroundColor="White">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                            <Label Style="{StaticResource Icon}" Text="{x:Static icons:Icons.BarcodeScanner}" TextColor="{StaticResource Primary}" />
-                            <!-- Phones and tablets: tap to scan with the camera. -->
-                            <Button Grid.Column="2" Text="{x:Static icons:Icons.PhotoCamera}" FontFamily="Icons" FontSize="24" Padding="10,0"
-                                    MinimumHeightRequest="44" HeightRequest="44" VerticalOptions="Center" LineBreakMode="NoWrap"
-                                    Command="{Binding CameraScanCommand}" IsVisible="{Binding CanScanWithCamera}"
-                                    SemanticProperties.Description="Scan with camera" />
+                            <!-- The one scan button: opens the camera on phones and tablets. USB, Bluetooth and built-in
+                                 scanners type into the box beside it and need no tap. -->
+                            <Button Text="{x:Static icons:Icons.BarcodeScanner}" FontFamily="Icons" FontSize="26" Padding="8,0"
+                                    BackgroundColor="Transparent" TextColor="{StaticResource Primary}"
+                                    MinimumHeightRequest="44" HeightRequest="44" MinimumWidthRequest="44" VerticalOptions="Center" LineBreakMode="NoWrap"
+                                    Command="{Binding CameraScanCommand}"
+                                    SemanticProperties.Description="Scan a barcode" SemanticProperties.Hint="Opens the camera scanner on phones and tablets" />
                             <Entry Grid.Column="1" x:Name="ScanEntry" Text="{Binding ScanInput}" Placeholder="Scan, or type a name and press Enter"
                                    ReturnCommand="{Binding SubmitCommand}" BackgroundColor="Transparent" />
                         </Grid>

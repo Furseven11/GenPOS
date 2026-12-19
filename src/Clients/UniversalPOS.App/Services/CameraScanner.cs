@@ -15,6 +15,9 @@ public interface ICameraScanner
 
 public sealed class CameraScanner : ICameraScanner
 {
+    /// <summary>1 while a camera screen is open, so a double tap cannot open two cameras (or add an item twice).</summary>
+    private int _open;
+
     public bool IsSupported =>
         DeviceInfo.Current.Platform == Microsoft.Maui.Devices.DevicePlatform.Android && BarcodeScanning.IsSupported;
 
@@ -25,21 +28,37 @@ public sealed class CameraScanner : ICameraScanner
             throw new UniversalPOS.Application.Common.ValidationException("This device cannot scan with its camera. Use a scanner or type the code.");
         }
 
-        var status = await MainThread.InvokeOnMainThreadAsync(
-            Microsoft.Maui.ApplicationModel.Permissions.RequestAsync<Microsoft.Maui.ApplicationModel.Permissions.Camera>);
-        if (status != PermissionStatus.Granted)
+        if (Interlocked.Exchange(ref _open, 1) == 1)
         {
-            throw new UniversalPOS.Application.Common.ValidationException(
-                "Camera permission was not given. Allow it in the device settings, or use a scanner or type the code.");
+            return null;
         }
 
-        var page = new CameraScanPage(title);
-        await MainThread.InvokeOnMainThreadAsync(() => Shell.Current.Navigation.PushModalAsync(page, animated: false));
-        return await page.Result;
+        try
+        {
+            var status = await MainThread.InvokeOnMainThreadAsync(
+                Microsoft.Maui.ApplicationModel.Permissions.RequestAsync<Microsoft.Maui.ApplicationModel.Permissions.Camera>);
+            if (status != PermissionStatus.Granted)
+            {
+                throw new UniversalPOS.Application.Common.ValidationException(
+                    "The app may not use the camera. To scan with it, allow Camera for TindahanMate in the phone's Settings › Apps. "
+                    + "You can still scan with a barcode scanner or type the code.");
+            }
+
+            var page = new CameraScanPage(title);
+            await MainThread.InvokeOnMainThreadAsync(() => Shell.Current.Navigation.PushModalAsync(page, animated: false));
+            return await page.Result;
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _open, 0);
+        }
     }
 }
 
-/// <summary>Full-screen camera view with an aiming frame, a torch switch and Cancel; closes on the first code read.</summary>
+/// <summary>
+/// Full-screen camera view with an aiming frame, a torch switch and Cancel; closes on the first code read, so one scan
+/// gives one code. The camera stops when the screen closes, on Back, and when the app goes to the background.
+/// </summary>
 internal sealed class CameraScanPage : ContentPage
 {
     private readonly TaskCompletionSource<string?> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -78,7 +97,7 @@ internal sealed class CameraScanPage : ContentPage
 
         var hint = new Label
         {
-            Text = title + "\nHold the barcode inside the frame.",
+            Text = title + "\nHold the barcode inside the frame. It scans by itself.",
             TextColor = Colors.White,
             FontFamily = "InterSemiBold",
             FontSize = 17,
@@ -94,6 +113,8 @@ internal sealed class CameraScanPage : ContentPage
         };
         torch.Clicked += (_, _) => _reader.IsTorchOn = !_reader.IsTorchOn;
         var cancel = new Button { Text = "Cancel" };
+        SemanticProperties.SetDescription(torch, "Turn the light on or off");
+        SemanticProperties.SetDescription(cancel, "Close the camera without scanning");
         cancel.Clicked += (_, _) => Close(null);
         var buttons = new Grid
         {
@@ -110,6 +131,18 @@ internal sealed class CameraScanPage : ContentPage
 
     public Task<string?> Result => _result.Task;
 
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (Window is { } window)
+        {
+            window.Stopped += OnWindowStopped;
+        }
+    }
+
+    /// <summary>The app went to the background: close the camera instead of keeping it on.</summary>
+    private void OnWindowStopped(object? sender, EventArgs e) => Close(null);
+
     protected override bool OnBackButtonPressed()
     {
         Close(null);
@@ -118,6 +151,11 @@ internal sealed class CameraScanPage : ContentPage
 
     protected override void OnDisappearing()
     {
+        if (Window is { } window)
+        {
+            window.Stopped -= OnWindowStopped;
+        }
+
         _reader.IsDetecting = false;
         _reader.BarcodesDetected -= OnDetected;
         _result.TrySetResult(null);

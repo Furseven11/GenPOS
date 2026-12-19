@@ -372,11 +372,12 @@ public sealed partial class TillViewModel : PageViewModel
     /// <summary>Phones and tablets: scan with the camera (same path as a hardware scan).</summary>
     public bool CanScanWithCamera => _camera.IsSupported;
 
+    /// <summary>The barcode button beside the scan box. A camera code goes through the same path as a hardware scan.</summary>
     [RelayCommand]
     private async Task CameraScanAsync()
     {
-        var code = await RunAsync((_, _) => _camera.ScanAsync("Scan an item"));
-        if (!string.IsNullOrWhiteSpace(code))
+        var code = await ScanWithCameraAsync(_camera, "Scan an item");
+        if (code is not null)
         {
             _scanner.Submit(code);
         }

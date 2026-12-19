@@ -67,6 +67,31 @@ public abstract partial class PageViewModel(CommandRunner runner) : ObservableOb
         return value;
     }
 
+    /// <summary>
+    /// The barcode button: opens the camera scanner where the device has one. Hardware scanners (USB, Bluetooth, the
+    /// built-in scan key) keep typing into the scan box as before, so they need no button. Camera problems (no
+    /// permission, no camera) show as a warning toast; the screen and the scan box keep working.
+    /// </summary>
+    protected async Task<string?> ScanWithCameraAsync(UniversalPOS.App.Services.ICameraScanner camera, string title)
+    {
+        ArgumentNullException.ThrowIfNull(camera);
+        if (!camera.IsSupported)
+        {
+            Notify.Show(NoticeKind.Info, "This device scans with a barcode scanner. Scan the item, or type the code in the box and press Enter.",
+                "No camera scanner here");
+            return null;
+        }
+
+        var (code, error) = await Runner.RunAsync((_, _) => camera.ScanAsync(title));
+        if (error is not null)
+        {
+            Notify.Show(NoticeKind.Warning, error, "Camera not available");
+            return null;
+        }
+
+        return string.IsNullOrWhiteSpace(code) ? null : code.Trim();
+    }
+
     /// <summary>Sets the busy flag until disposed, and <see cref="IsSlow"/> once the work passes <see cref="SlowAfter"/>.</summary>
     protected IDisposable BeginBusy() => new BusyScope(this);
 

@@ -749,8 +749,8 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     [RelayCommand]
     private async Task CameraScanBarcodeAsync()
     {
-        var code = await RunAsync((_, _) => camera.ScanAsync("Scan the product's barcode"));
-        if (string.IsNullOrWhiteSpace(code))
+        var code = await ScanWithCameraAsync(camera, "Scan the product's barcode");
+        if (code is null)
         {
             return;
         }
