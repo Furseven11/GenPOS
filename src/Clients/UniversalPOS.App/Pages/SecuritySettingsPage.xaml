@@ -36,6 +36,10 @@
             </Grid>
             <Label Text="Sign-in screen" />
             <Picker ItemsSource="{Binding SignInStyles}" SelectedIndex="{Binding SignInStyleIndex, Mode=TwoWay}" />
+            <Label Text="Sign in by itself when the PIN is typed (this device)" />
+            <Picker ItemsSource="{Binding AutoSignInChoices}" SelectedIndex="{Binding AutoSignInIndex, Mode=TwoWay}" />
+            <Label Text="Only starts once the PIN has the minimum length (or a password has 10 characters). Wrong attempts still count towards the lockout above, so pick a longer pause or Off if people type their PIN slowly."
+                   Style="{StaticResource Caption}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
             <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />

@@ -24,6 +24,7 @@ public sealed partial class AppChrome : ObservableObject
     private readonly CommandRunner _runner;
     private readonly INavigator _navigator;
     private IDispatcherTimer? _clock;
+    private TimeZoneInfo _zone = TimeZoneInfo.Local;
 
     public AppChrome(ICurrentSession session, CommandRunner runner, IAppEnvironment environment, INavigator navigator)
     {
@@ -70,10 +71,31 @@ public sealed partial class AppChrome : ObservableObject
     [ObservableProperty]
     public partial string UserName { get; set; } = string.Empty;
 
+    /// <summary>Role names at this store ("Manager"); shown in the profile menu.</summary>
+    [ObservableProperty]
+    public partial string RoleText { get; set; } = string.Empty;
+
+    /// <summary>One or two letters for the round profile button ("MM" for Mara Manager).</summary>
+    [ObservableProperty]
+    public partial string Initials { get; set; } = string.Empty;
+
+    /// <summary>Date and time in the store's time zone: "Sat, Dec 19, 2026 · 10:21 PM".</summary>
     [ObservableProperty]
     public partial string Clock { get; set; } = string.Empty;
 
-    /// <summary>Starts the clock that ticks every 15 seconds (header date and time).</summary>
+    /// <summary>Time only ("10:21 PM") for narrow top bars.</summary>
+    [ObservableProperty]
+    public partial string ClockTime { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Set by the sign-in screen once Home is ready to show; the frame of the first screen fades in once, then clears it.
+    /// </summary>
+    public bool PlayEntrance { get; set; }
+
+    /// <summary>
+    /// Starts the one header clock for the whole app (later calls do nothing, so switching screens never adds timers).
+    /// It wakes at the start of each minute, so the time is never more than a moment behind.
+    /// </summary>
     public void StartClock(IDispatcher dispatcher)
     {
         if (_clock is not null)
@@ -82,18 +104,49 @@ public sealed partial class AppChrome : ObservableObject
         }
 
         _clock = dispatcher.CreateTimer();
-        _clock.Interval = TimeSpan.FromSeconds(15);
+        _clock.IsRepeating = true;
         _clock.Tick += (_, _) => Tick();
+        Tick();
         _clock.Start();
     }
 
-    private void Tick() => Clock = DateTime.Now.ToString("ddd, MMM d · h:mm tt", System.Globalization.CultureInfo.CurrentCulture);
+    private void Tick()
+    {
+        var now = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, _zone);
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        Clock = now.ToString("ddd, MMM d, yyyy · h:mm tt", culture);
+        ClockTime = now.ToString("h:mm tt", culture);
+        if (_clock is not null)
+        {
+            // Next tick just after the minute changes.
+            _clock.Interval = TimeSpan.FromSeconds(60 - now.Second) + TimeSpan.FromMilliseconds(200);
+        }
+    }
+
+    /// <summary>The store's time zone ("Asia/Manila"); falls back to the device's zone when unknown.</summary>
+    private void UseTimeZone(string? id)
+    {
+        _zone = !string.IsNullOrWhiteSpace(id) && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ? zone : TimeZoneInfo.Local;
+        Tick();
+    }
+
+    private static string InitialsOf(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => string.Empty,
+            1 => parts[0][..1].ToUpperInvariant(),
+            _ => string.Concat(parts[0][..1], parts[^1][..1]).ToUpperInvariant(),
+        };
+    }
 
     /// <summary>Re-reads the user, store and which menu items they may see.</summary>
     public async Task RefreshAsync()
     {
         var current = _session.Current;
         UserName = current is null ? string.Empty : current.DisplayName;
+        Initials = InitialsOf(UserName);
         foreach (var item in Items)
         {
             item.IsVisible = current is not null && item.Visible(current);
@@ -102,14 +155,22 @@ public sealed partial class AppChrome : ObservableObject
         if (current is null)
         {
             StoreName = string.Empty;
+            RoleText = string.Empty;
             return;
         }
 
-        var (summary, _) = await _runner.RunAsync((sp, _) => sp.GetRequiredService<GetCurrentBusinessHandler>().HandleAsync());
-        if (summary is not null)
+        var (loaded, _) = await _runner.RunAsync(async (sp, _) =>
+            (await sp.GetRequiredService<GetCurrentBusinessHandler>().HandleAsync(),
+             await sp.GetRequiredService<CurrentUserProfileHandler>().GetAsync()));
+        if (loaded.Item1 is { } summary)
         {
             StoreName = summary.BranchName;
+            UseTimeZone(summary.TimeZone);
         }
+
+        RoleText = loaded.Item2 is { } profile
+            ? (profile.RoleText.Length > 0 ? profile.RoleText : current.IsOwner ? "Owner" : string.Empty)
+            : string.Empty;
     }
 
     /// <summary>Marks the menu item of the screen on show (by its route's last segment).</summary>
@@ -208,6 +269,31 @@ public sealed partial class AppChrome : ObservableObject
     /// <summary>The session screens show the lock screen when the session locks.</summary>
     [RelayCommand]
     private Task LockAsync() => _runner.RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().LockAsync());
+
+    /// <summary>Own PIN or password (needs no permission; the screen checks the current PIN).</summary>
+    [RelayCommand]
+    private Task ChangeCredentialsAsync() => OpenAsync(Routes.ChangeCredentials, null);
+
+    /// <summary>
+    /// Signs out after a confirmation. Uses the same <see cref="SignInHandler.SignOutAsync"/> as "Switch user": it ends
+    /// the session and writes the audit entry; the session screens then go to Sign in with a fresh back stack, so Back
+    /// cannot return to a signed-in screen.
+    /// </summary>
+    [RelayCommand]
+    private async Task SignOutAsync()
+    {
+        if (!await _runner.Notifier.ConfirmAsync("Sign out?", "You will need your PIN to sign in again. Held carts stay on this device.",
+                "Sign out", "Stay signed in"))
+        {
+            return;
+        }
+
+        var error = await _runner.RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().SignOutAsync());
+        if (error is not null)
+        {
+            _runner.Notifier.Show(NoticeKind.Error, error, "Could not sign out");
+        }
+    }
 }
 
 /// <summary>One row of the sidebar menu.</summary>

@@ -10,6 +10,9 @@ public partial class PinPad : ContentView
         InitializeComponent();
     }
 
+    /// <summary>Puts the keyboard focus in the PIN box.</summary>
+    public void FocusPin() => PinBox.Focus();
+
     /// <summary>Runs when Enter is pressed in the PIN box (hardware keyboard).</summary>
     public ICommand? SubmitCommand
     {

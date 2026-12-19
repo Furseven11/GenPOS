@@ -3,12 +3,36 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Identity;
+using SecuritySettings = UniversalPOS.Domain.Identity.SecuritySettings;
 
 namespace UniversalPOS.App.ViewModels;
 
-/// <summary>Shown over the current screen when the session locks (button or inactivity).</summary>
-public sealed partial class LockViewModel(CommandRunner runner, ICurrentSession session) : PageViewModel(runner)
+/// <summary>
+/// Shown over the current screen when the session locks (button or inactivity). Unlocks by itself after a short pause
+/// once the PIN is long enough, like the sign-in screen (see <see cref="SignInViewModel"/>); wrong attempts still count.
+/// </summary>
+public sealed partial class LockViewModel : PageViewModel
 {
+    private readonly ICurrentSession _session;
+    private readonly IAutoSignInSettings _autoSettings;
+    private readonly AutoSubmit _auto;
+    private int _minPinLength = SecuritySettings.AbsoluteMinPinLength;
+
+    public LockViewModel(CommandRunner runner, ICurrentSession session, IAutoSignInSettings autoSettings)
+        : base(runner)
+    {
+        _session = session;
+        _autoSettings = autoSettings;
+        _auto = new AutoSubmit(() => UnlockCommand.CanExecute(null) ? UnlockCommand.ExecuteAsync(null) : Task.CompletedTask);
+        Pin.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PinEntry.Value))
+            {
+                OnSecretTyped(Pin.Value, _minPinLength);
+            }
+        };
+    }
+
     public PinEntry Pin { get; } = new();
 
     [ObservableProperty]
@@ -18,22 +42,61 @@ public sealed partial class LockViewModel(CommandRunner runner, ICurrentSession 
     [ObservableProperty]
     public partial string Password { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial string AutoHint { get; set; } = string.Empty;
+
+    public bool HasAutoHint => AutoHint.Length > 0;
+
     public bool UsePin => !UsePassword;
 
-    public string UserName => session.Current?.DisplayName ?? string.Empty;
+    public string UserName => _session.Current?.DisplayName ?? string.Empty;
+
+    partial void OnAutoHintChanged(string value) => OnPropertyChanged(nameof(HasAutoHint));
+
+    partial void OnPasswordChanged(string value) => OnSecretTyped(value, SecuritySettings.MinPasswordLength);
 
     public void Refresh()
     {
+        _auto.Cancel();
         Pin.Clear();
         Password = string.Empty;
         UsePassword = false;
         ErrorMessage = null;
+        AutoHint = _autoSettings.Delay > TimeSpan.Zero ? "Unlocks by itself when you stop typing." : string.Empty;
         OnPropertyChanged(nameof(UserName));
+        _ = LoadPinRuleAsync();
+    }
+
+    private async Task LoadPinRuleAsync()
+    {
+        var (settings, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<SecuritySettingsHandler>().GetAsync());
+        if (settings is not null)
+        {
+            _minPinLength = Math.Max(settings.MinPinLength, SecuritySettings.AbsoluteMinPinLength);
+        }
+    }
+
+    private void OnSecretTyped(string secret, int minimumLength)
+    {
+        if (secret.Length > 0 && HasError)
+        {
+            ErrorMessage = null;
+        }
+
+        if (secret.Length >= minimumLength && !IsBusy)
+        {
+            _auto.Restart(_autoSettings.Delay);
+        }
+        else
+        {
+            _auto.Cancel();
+        }
     }
 
     [RelayCommand]
     private void TogglePassword()
     {
+        _auto.Cancel();
         UsePassword = !UsePassword;
         Pin.Clear();
         Password = string.Empty;
@@ -43,13 +106,38 @@ public sealed partial class LockViewModel(CommandRunner runner, ICurrentSession 
     [RelayCommand]
     private async Task UnlockAsync()
     {
+        _auto.Cancel();
+        if (IsBusy)
+        {
+            return;
+        }
+
         var secret = UsePassword ? Password : Pin.Value;
-        await RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().ResumeAsync(secret, UsePassword));
+        if (secret.Length == 0)
+        {
+            ErrorMessage = UsePassword ? "Type your password." : "Enter your PIN.";
+            return;
+        }
+
+        if (!UsePassword && secret.Length < SecuritySettings.AbsoluteMinPinLength)
+        {
+            ErrorMessage = $"Your PIN has at least {SecuritySettings.AbsoluteMinPinLength} digits.";
+            return;
+        }
+
+        var usePassword = UsePassword;
+        var ok = await RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().ResumeAsync(secret, usePassword));
+        var message = ErrorMessage;
         Pin.Clear();
         Password = string.Empty;
+        ErrorMessage = ok ? null : message;
     }
 
     /// <summary>Signs the locked user out so someone else can sign in.</summary>
     [RelayCommand]
-    private Task SwitchUserAsync() => RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().SignOutAsync());
+    private Task SwitchUserAsync()
+    {
+        _auto.Cancel();
+        return RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().SignOutAsync());
+    }
 }

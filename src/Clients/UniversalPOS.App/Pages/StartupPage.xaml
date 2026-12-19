@@ -7,7 +7,7 @@
              x:DataType="vm:StartupViewModel"
              Title="TindahanMate POS">
     <VerticalStackLayout VerticalOptions="Center" Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
-        <controls:BrandHeader HorizontalOptions="Center" />
+        <controls:BrandHeader HorizontalOptions="Center" ShowVersion="True" />
         <ActivityIndicator IsRunning="True" IsVisible="{Binding HasError, Converter={StaticResource InvertedBoolConverter}}" />
         <Label Text="{Binding Status}" HorizontalTextAlignment="Center" />
     </VerticalStackLayout>
