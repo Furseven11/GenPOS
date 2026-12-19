@@ -475,7 +475,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
                 new SetPriceBreaksCommand(id, unit.Id, list, approvalId))))
         {
             await LoadBreaksAsync();
-            InfoMessage = list.Count == 0 ? $"Wholesale prices for {unit.Title} removed." : $"Wholesale prices for {unit.Title} saved.";
+            Notify.Show(NoticeKind.Success, list.Count == 0 ? $"Wholesale prices for {unit.Title} removed." : $"Wholesale prices for {unit.Title} saved.");
         }
     }
 
@@ -643,7 +643,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<ProductManagementHandler>().SetComplianceFlagsAsync(
                 command with { ApprovalId = approvalId })))
         {
-            InfoMessage = "Discount and return settings saved.";
+            Notify.Show(NoticeKind.Success, "Discount and return settings saved.");
         }
     }
 
@@ -692,7 +692,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         var error = await DocumentOutput.PrintAsync(printer, logger, ProductLabels.ToReceipt([label], settings.PaperWidth, CurrentLabelStyle), false);
         if (error is null)
         {
-            InfoMessage = "Label sent to the printer.";
+            Notify.Show(NoticeKind.Success, "Label sent to the printer.");
         }
         else
         {
@@ -855,7 +855,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
                 new SetPriceCommand(id, unit.Id, amount, from, forStore, approvalId))) != Guid.Empty)
         {
             await ReloadAsync();
-            InfoMessage = from is null ? "Price saved." : $"Price scheduled from {PriceDate:MMM d, yyyy}.";
+            Notify.Show(NoticeKind.Success, from is null ? "Price saved." : $"Price scheduled from {PriceDate:MMM d, yyyy}.");
         }
     }
 

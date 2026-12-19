@@ -103,7 +103,7 @@ public sealed partial class StockItemViewModel(CommandRunner runner, INavigator 
                 sp.GetRequiredService<InventoryHandler>().SetReorderLevelAsync(new SetReorderLevelCommand(_productId, level, approvalId))))
         {
             await RefreshAsync();
-            InfoMessage = "Reorder level saved.";
+            Notify.Show(NoticeKind.Success, "Reorder level saved.");
         }
     }
 

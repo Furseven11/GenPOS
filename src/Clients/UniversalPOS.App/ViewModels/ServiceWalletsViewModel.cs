@@ -149,7 +149,7 @@ public sealed partial class ServiceWalletsViewModel(
             return;
         }
 
-        InfoMessage = topUp ? $"{row.Title} topped up {Numbers.Money(amount)}." : $"Withdrew {Numbers.Money(amount)} from {row.Title}.";
+        Notify.Show(NoticeKind.Success, topUp ? $"{row.Title} topped up {Numbers.Money(amount)}." : $"Withdrew {Numbers.Money(amount)} from {row.Title}.");
         if (result.Slip is { } slip)
         {
             ErrorMessage = await DocumentOutput.PrintAsync(printer, logger, slip.Slip, openDrawer: true);
@@ -183,7 +183,7 @@ public sealed partial class ServiceWalletsViewModel(
             (Done: true, Value: await sp.GetRequiredService<ServiceHandler>().ReconcileAsync(new ReconcileWalletCommand(code, appBalance, reason, approvalId))));
         if (difference.Done)
         {
-            InfoMessage = $"{row.Title} reconciled ({(difference.Value > 0 ? "+" : string.Empty)}{Numbers.Money(difference.Value)}).";
+            Notify.Show(NoticeKind.Success, $"{row.Title} reconciled ({(difference.Value > 0 ? "+" : string.Empty)}{Numbers.Money(difference.Value)}).");
             await LoadAsync();
         }
     }

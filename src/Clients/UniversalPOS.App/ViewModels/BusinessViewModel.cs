@@ -102,7 +102,7 @@ public sealed partial class BusinessViewModel(CommandRunner runner, INavigator n
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<BusinessAdministrationHandler>().UpdateProfileAsync(
                 new UpdateBusinessProfileCommand(LegalName, NullIfEmpty(TradeName), NullIfEmpty(BusinessType), approvalId))))
         {
-            InfoMessage = "Business details saved.";
+            Notify.Show(NoticeKind.Success, "Business details saved.");
         }
     }
 
@@ -125,7 +125,7 @@ public sealed partial class BusinessViewModel(CommandRunner runner, INavigator n
         if (ok)
         {
             await LoadAsync();
-            InfoMessage = "Store saved.";
+            Notify.Show(NoticeKind.Success, "Store saved.");
         }
     }
 
@@ -142,7 +142,7 @@ public sealed partial class BusinessViewModel(CommandRunner runner, INavigator n
                 sp.GetRequiredService<BusinessAdministrationHandler>().CloseBranchAsync(new CloseBranchCommand(id, approvalId))))
         {
             await LoadAsync();
-            InfoMessage = "Store closed.";
+            Notify.Show(NoticeKind.Success, "Store closed.");
         }
     }
 

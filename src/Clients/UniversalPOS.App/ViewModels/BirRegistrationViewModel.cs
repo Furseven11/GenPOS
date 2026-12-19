@@ -196,7 +196,7 @@ public sealed partial class BirRegistrationViewModel(CommandRunner runner, INavi
         if (view is not null)
         {
             Show(view);
-            InfoMessage = view.IsComplete ? "Saved. New receipts use the registered layout." : "Saved. Fill in the missing fields to register.";
+            Notify.Show(NoticeKind.Success, view.IsComplete ? "Saved. New receipts use the registered layout." : "Saved. Fill in the missing fields to register.");
         }
     }
 
@@ -213,7 +213,7 @@ public sealed partial class BirRegistrationViewModel(CommandRunner runner, INavi
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<BirRegistrationHandler>().ClearAsync(approvalId)))
         {
             await LoadAsync();
-            InfoMessage = "Registration cleared.";
+            Notify.Show(NoticeKind.Success, "Registration cleared.");
         }
     }
 
@@ -249,7 +249,7 @@ public sealed partial class BirRegistrationViewModel(CommandRunner runner, INavi
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<ComplianceSettingsHandler>().SaveAsync(
                 new SaveComplianceSettingsCommand(settings, approvalId))))
         {
-            InfoMessage = "Discount settings saved.";
+            Notify.Show(NoticeKind.Success, "Discount settings saved.");
         }
     }
 }

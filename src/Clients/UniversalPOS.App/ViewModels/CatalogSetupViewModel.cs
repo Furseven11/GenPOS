@@ -177,7 +177,7 @@ public sealed partial class CatalogSetupViewModel(CommandRunner runner, INavigat
         {
             New();
             await RefreshAsync();
-            InfoMessage = "Saved.";
+            Notify.Show(NoticeKind.Success, "Saved.");
         }
     }
 

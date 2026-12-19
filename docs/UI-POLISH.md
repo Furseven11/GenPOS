@@ -51,9 +51,11 @@ database migration, no new package, no receipt or BIR change.
 
 ## Not done (known limits)
 
-- Skeleton rows only on the sign-in name tiles; product, stock and report lists still show the loading strip instead.
-- Toasts are used in sign-in, Security settings, Products, Expenses, Sell (held cart) and Purchase orders; other screens
-  keep their existing inline green/red messages and can move to `Notify` screen by screen.
+- Skeleton rows (`controls:SkeletonList`, shown only while a list's first load takes over 300 ms) are on Products, Stock,
+  Sales, Customers, Suppliers, Purchase orders and Reports. Other lists show the loading strip.
+- Action results ("saved", "voided", "PIN changed", stock posted…) are toasts on every screen. These stay inline on
+  purpose because the user needs them after the toast is gone: empty-list notes, search counts, saved-file paths,
+  backup results, shift close and Z-reading summaries, and e-wallet "Give ₱…" amounts.
 - Confirm dialogs use the system dialog (accessible on both platforms) rather than a custom-styled modal.
 - No automated UI tests exist for the MAUI app; the cloud check compiles the app's C# and XAML, and CI builds Android
   and Windows.

@@ -222,7 +222,7 @@ public sealed partial class FoodSettingsViewModel(CommandRunner runner, INavigat
                 await food.SaveSettingsAsync(new SaveFoodSettingsCommand(new FoodSettings(enabled, orderType, container, result), approvalId));
             }))
         {
-            InfoMessage = "Saved. Sell shows the food buttons when food service is on.";
+            Notify.Show(NoticeKind.Success, "Saved. Sell shows the food buttons when food service is on.");
         }
     }
 }

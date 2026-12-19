@@ -97,7 +97,7 @@ public sealed partial class TodaysMenuViewModel(CommandRunner runner, INavigator
         }
         else
         {
-            InfoMessage = available ? $"{item.Title} is available." : $"{item.Title} is sold out.";
+            Notify.Show(NoticeKind.Success, available ? $"{item.Title} is available." : $"{item.Title} is sold out.");
         }
 
         Summarise();
@@ -123,7 +123,7 @@ public sealed partial class TodaysMenuViewModel(CommandRunner runner, INavigator
                 sp.GetRequiredService<FoodHandler>().SetAvailabilityAsync(new SetMenuAvailabilityCommand(ids, true, approvalId))) > 0)
         {
             await LoadAsync();
-            InfoMessage = "Everything is available.";
+            Notify.Show(NoticeKind.Success, "Everything is available.");
         }
     }
 

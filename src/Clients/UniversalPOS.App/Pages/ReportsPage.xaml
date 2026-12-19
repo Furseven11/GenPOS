@@ -32,6 +32,7 @@
             </Grid>
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" Style="{StaticResource Caption}" />
+            <controls:SkeletonList IsLoading="{Binding IsBusy}" ItemCount="{Binding Rows.Count}" Rows="5" />
             <VerticalStackLayout Spacing="6" IsVisible="{Binding HasTable}">
                 <Label Text="{Binding TableTitle}" FontAttributes="Bold" />
                 <Label Text="{Binding Note}" Style="{StaticResource Caption}" />

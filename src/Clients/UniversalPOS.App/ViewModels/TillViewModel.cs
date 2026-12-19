@@ -1303,6 +1303,6 @@ public sealed partial class TillViewModel : PageViewModel
         CustomerSearch = name;
         await FindCustomerAsync();
         PickCustomer(CustomerResults.FirstOrDefault(c => c.Id == id));
-        InfoMessage = "Customer added with no credit limit. A manager can set the limit in Customers.";
+        Notify.Show(NoticeKind.Success, "Customer added with no credit limit. A manager can set the limit in Customers.");
     }
 }

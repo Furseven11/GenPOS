@@ -138,7 +138,7 @@ public sealed partial class UserEditViewModel(CommandRunner runner, INavigator n
                 sp.GetRequiredService<UserManagementHandler>().ResetPinAsync(new ResetUserPinCommand(id, pin, approvalId))))
         {
             Pin = string.Empty;
-            InfoMessage = "PIN changed. The user can sign in with the new PIN.";
+            Notify.Show(NoticeKind.Success, "PIN changed. The user can sign in with the new PIN.");
         }
     }
 
@@ -156,7 +156,7 @@ public sealed partial class UserEditViewModel(CommandRunner runner, INavigator n
         {
             Password = string.Empty;
             HasPassword = password is not null;
-            InfoMessage = password is null ? "Password removed." : "Password set.";
+            Notify.Show(NoticeKind.Success, password is null ? "Password removed." : "Password set.");
         }
     }
 
@@ -173,7 +173,7 @@ public sealed partial class UserEditViewModel(CommandRunner runner, INavigator n
         {
             IsLocked = false;
             Status = IsActive ? "Active" : "Disabled";
-            InfoMessage = "User unlocked.";
+            Notify.Show(NoticeKind.Success, "User unlocked.");
         }
     }
 

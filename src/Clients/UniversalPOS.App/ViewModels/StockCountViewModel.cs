@@ -180,7 +180,7 @@ public sealed partial class StockCountViewModel(CommandRunner runner, INavigator
         if (number is not null)
         {
             await LoadAsync(id);
-            InfoMessage = $"Posted as {number}. Stock is updated.";
+            Notify.Show(NoticeKind.Success, $"Posted as {number}. Stock is updated.");
         }
     }
 
