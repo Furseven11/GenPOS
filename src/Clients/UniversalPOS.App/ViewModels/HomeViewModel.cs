@@ -28,8 +28,7 @@ public sealed partial class HomeViewModel : PageViewModel
         _session = session;
         _navigator = navigator;
         // Windows reports four parts (0.4.0.0); show the X.Y.Z display version.
-        var parts = environment.AppVersion.Split('.');
-        VersionText = $"Version {(parts.Length == 4 && parts[3] == "0" ? string.Join('.', parts[..3]) : environment.AppVersion)}";
+        VersionText = $"Version {environment.DisplayVersion}";
         Tick();
     }
 

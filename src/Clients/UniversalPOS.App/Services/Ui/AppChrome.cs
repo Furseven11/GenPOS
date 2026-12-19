@@ -30,9 +30,7 @@ public sealed partial class AppChrome : ObservableObject
         _session = session;
         _runner = runner;
         _navigator = navigator;
-        // Windows reports four parts (0.11.0.0); show the X.Y.Z display version.
-        var parts = environment.AppVersion.Split('.');
-        Version = $"v{(parts.Length == 4 && parts[3] == "0" ? string.Join('.', parts[..3]) : environment.AppVersion)}";
+        Version = $"v{environment.DisplayVersion}";
         Items =
         [
             new NavItem(Icons.Home, "Home", "home", _ => true),

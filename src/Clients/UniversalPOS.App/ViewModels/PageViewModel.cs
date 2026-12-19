@@ -6,7 +6,17 @@ namespace UniversalPOS.App.ViewModels;
 /// <summary>Busy flag, error/info messages and a command helper shared by the screens.</summary>
 public abstract partial class PageViewModel(CommandRunner runner) : ObservableObject
 {
+    /// <summary>After this long a running command shows "This is taking longer than usual".</summary>
+    public static readonly TimeSpan SlowAfter = TimeSpan.FromSeconds(5);
+
     protected CommandRunner Runner { get; } = runner;
+
+    /// <summary>Toasts for results and dialogs for decisions (one look on every screen).</summary>
+    protected INotifier Notify => Runner.Notifier;
+
+    /// <summary>True when the running command has passed <see cref="SlowAfter"/>; the app frame then says so.</summary>
+    [ObservableProperty]
+    public partial bool IsSlow { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
@@ -36,16 +46,9 @@ public abstract partial class PageViewModel(CommandRunner runner) : ObservableOb
 
         ErrorMessage = null;
         InfoMessage = null;
-        IsBusy = true;
-        try
-        {
-            ErrorMessage = await Runner.RunAsync(command);
-            return ErrorMessage is null;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        using var slow = BeginBusy();
+        ErrorMessage = await Runner.RunAsync(command);
+        return ErrorMessage is null;
     }
 
     /// <summary>Runs a command that returns a value. Returns default on failure and shows the message.</summary>
@@ -58,16 +61,55 @@ public abstract partial class PageViewModel(CommandRunner runner) : ObservableOb
 
         ErrorMessage = null;
         InfoMessage = null;
-        IsBusy = true;
-        try
+        using var slow = BeginBusy();
+        var (value, error) = await Runner.RunAsync(command);
+        ErrorMessage = error;
+        return value;
+    }
+
+    /// <summary>Sets the busy flag until disposed, and <see cref="IsSlow"/> once the work passes <see cref="SlowAfter"/>.</summary>
+    protected IDisposable BeginBusy() => new BusyScope(this);
+
+    private sealed class BusyScope : IDisposable
+    {
+        private readonly PageViewModel _owner;
+        private readonly CancellationTokenSource _done = new();
+
+        public BusyScope(PageViewModel owner)
         {
-            var (value, error) = await Runner.RunAsync(command);
-            ErrorMessage = error;
-            return value;
+            _owner = owner;
+            owner.IsBusy = true;
+            owner.IsSlow = false;
+            _ = WatchAsync(SynchronizationContext.Current);
         }
-        finally
+
+        public void Dispose()
         {
-            IsBusy = false;
+            _done.Cancel();
+            _done.Dispose();
+            _owner.IsSlow = false;
+            _owner.IsBusy = false;
+        }
+
+        private async Task WatchAsync(SynchronizationContext? context)
+        {
+            try
+            {
+                await Task.Delay(SlowAfter, _done.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (context is null)
+            {
+                _owner.IsSlow = _owner.IsBusy;
+            }
+            else
+            {
+                context.Post(_ => _owner.IsSlow = _owner.IsBusy, null);
+            }
         }
     }
 }
