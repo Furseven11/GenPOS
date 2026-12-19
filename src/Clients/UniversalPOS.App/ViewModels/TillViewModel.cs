@@ -790,7 +790,7 @@ public sealed partial class TillViewModel : PageViewModel
         if (await RunAsync((sp, _) => sp.GetRequiredService<CheckoutHandler>().HoldAsync(new HoldCartCommand(cart))) != Guid.Empty)
         {
             ResetCart();
-            InfoMessage = "Cart held. Find it under Held carts.";
+            Notify.Show(NoticeKind.Info, "Find it under Held carts.", "Cart held");
         }
     }
 

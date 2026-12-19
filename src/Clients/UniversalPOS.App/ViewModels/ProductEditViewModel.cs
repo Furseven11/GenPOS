@@ -537,7 +537,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
                     new UpdateProductCommand(id, Name, receipt, type, tax, category, brand, AllowPriceOverride, approvalId))))
             {
                 await ReloadAsync();
-                InfoMessage = "Saved.";
+                Notify.Show(NoticeKind.Success, $"{Name} was updated.", "Product saved");
             }
 
             return;
@@ -563,7 +563,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         {
             ProductId = newId;
             await ReloadAsync();
-            InfoMessage = "Product added. You can now add pack sizes, more barcodes and prices.";
+            Notify.Show(NoticeKind.Success, "You can now add pack sizes, more barcodes and prices.", "Product added");
         }
     }
 
