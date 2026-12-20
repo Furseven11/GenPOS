@@ -91,7 +91,8 @@ public sealed class CartPricer(
                 throw new ValidationException($"{product.Name}: this unit is not set up for the product.");
             }
 
-            if (product.Type == ProductType.Menu && soldOut.Contains(product.Id))
+            // A dish already on an open order stays on it when it runs out later; new items can't be added.
+            if (product.Type == ProductType.Menu && soldOut.Contains(product.Id) && input.OrderLineId is null)
             {
                 throw new ValidationException($"{product.Name} is sold out. Tick it available on Today's menu to sell it.");
             }

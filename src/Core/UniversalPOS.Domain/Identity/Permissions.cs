@@ -71,14 +71,18 @@ public static class Permissions
     public const string ServicesManage = "services.manage";
     public const string FoodMenuAvailability = "food.menu_availability";
     public const string FoodSettingsEdit = "food.settings";
+    public const string FoodOrders = "food.orders";
+    public const string FoodCancelSent = "food.cancel_sent";
+    public const string FoodSplitMerge = "food.split_merge";
     public const string BackupExport = "backup.export";
     public const string BackupRestore = "backup.restore";
 
     /// <summary>Highest <see cref="PermissionDefinition.Since"/>. 1 = Sprint 02, 2 = Sprint 03 (catalog), 3 = Sprint 04 (inventory),
     /// 4 = Sprint 05 (selling), 5 = Sprint 05b (customers and utang), 6 = Sprint 06 (BIR controls), 7 = Sprint 07 (shifts, cash and readings),
     /// 8 = Sprint 08 (suppliers, expenses, reports), 9 = Sprint 08d (e-wallet, load and bills services),
-    /// 10 = Sprint 08e (carinderia and restaurant), 11 = Sprint 09 (backup, restore and transfer).</summary>
-    public const int CatalogVersion = 11;
+    /// 10 = Sprint 08e (carinderia and restaurant), 11 = Sprint 09 (backup, restore and transfer),
+    /// 12 = Sprint 08e Step 2 (open orders and kitchen tickets).</summary>
+    public const int CatalogVersion = 12;
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -143,6 +147,9 @@ public static class Permissions
         new(BackupExport, "Save a backup file of this device and set up automatic backups", Approvable: true, ReadOnly: true, Since: 11),
         new(BackupRestore, "Restore a backup, move this device's data to another device, import products from a backup file", Approvable: false,
             ReadOnly: true, Since: 11),
+        new(FoodOrders, "Open orders, add items and send them to the kitchen", Approvable: true, Since: 12),
+        new(FoodCancelSent, "Cancel items already sent to the kitchen, cancel an order with sent items", Approvable: true, Since: 12),
+        new(FoodSplitMerge, "Move items between open orders and merge orders", Approvable: true, Since: 12),
     ];
 
     public static PermissionDefinition? Find(string key) => All.FirstOrDefault(p => p.Key == key);
@@ -184,6 +191,7 @@ public static class SystemRoles
             Identity.Permissions.ReportsView, Identity.Permissions.ReportsExport, Identity.Permissions.BirReports,
             Identity.Permissions.ServicesSell, Identity.Permissions.ServicesVoid, Identity.Permissions.ServicesManage,
             Identity.Permissions.FoodMenuAvailability, Identity.Permissions.FoodSettingsEdit,
+            Identity.Permissions.FoodOrders, Identity.Permissions.FoodCancelSent, Identity.Permissions.FoodSplitMerge,
             Identity.Permissions.BackupExport,
         ]),
         (Cashier, "Cashier",
@@ -193,6 +201,7 @@ public static class SystemRoles
             Identity.Permissions.CustomersPayment, Identity.Permissions.SalesSpecialDiscount,
             Identity.Permissions.CashShift, Identity.Permissions.CashIn, Identity.Permissions.ReadingsX,
             Identity.Permissions.SuppliersView, Identity.Permissions.ServicesSell, Identity.Permissions.FoodMenuAvailability,
+            Identity.Permissions.FoodOrders, Identity.Permissions.FoodSplitMerge,
         ]),
     ];
 }

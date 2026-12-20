@@ -77,7 +77,8 @@ public sealed class CheckoutHandler(
     ICustomerLedgerRepository customerLedgerRepository,
     ComplianceService compliance,
     IDiscountBeneficiaryRepository beneficiaries,
-    Cash.CashDrawer drawer)
+    Cash.CashDrawer drawer,
+    Food.OpenOrderHandler openOrders)
 {
     public const string SalePrefix = "SAL";
     public const string VoidPrefix = "VOD";
@@ -103,6 +104,16 @@ public sealed class CheckoutHandler(
         if (priced.Drafts.Count == 0)
         {
             throw new ValidationException("The cart is empty.");
+        }
+
+        Domain.Food.OpenOrder? openOrder = null;
+        if (command.OpenOrderId is { } openOrderId)
+        {
+            openOrder = await openOrders.CheckPaymentAsync(actor, openOrderId, command.Cart, cancellationToken);
+        }
+        else if (command.Cart.Lines.Any(l => l.OrderLineId is not null))
+        {
+            throw new ValidationException("These items belong to an open order. Open the order to pay it.");
         }
 
         var tenders = Tenders(priced.Settings, command.Tenders);
@@ -173,6 +184,11 @@ public sealed class CheckoutHandler(
             sale = Rule(() => new Sale(saleId, actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, number, command.Cart.PriceMode,
                 customerName, priced.Drafts, priced.SaleDiscount, tenders, now, actor.ApprovedBy, customer?.Id, extras));
             sales.Add(sale);
+            if (openOrder is not null)
+            {
+                await openOrders.ClosePaidAsync(actor, openOrder, sale.Id, number, ct);
+            }
+
             await compliance.AddTotalsAsync(actor, DocumentTypes.Sale, sale.Id, invoiceNumber, TotalsDelta.ForSale(sale), ct);
             drawer.Record(actor, shift, Domain.Cash.CashMovementKind.Sale, sale.Id, invoiceNumber,
                 sale.Payments.Select(p => new Cash.DrawerLine(p.MethodCode, p.MethodName, priced.Settings.Method(p.MethodCode)?.IsCash == true,

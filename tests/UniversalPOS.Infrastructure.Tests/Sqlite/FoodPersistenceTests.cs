@@ -72,4 +72,45 @@ public sealed class FoodPersistenceTests : IAsyncLifetime
         sale.Lines[1].ParentLineNumber.ShouldBe(1);
         (await _db.WithDbAsync(db => db.StockMovements.CountAsync(m => m.DocumentId == sale.Id))).ShouldBe(0);
     }
+
+    [Fact]
+    public async Task An_open_order_is_saved_sent_to_the_kitchen_and_paid_on_the_real_database()
+    {
+        await _db.CreateBusinessAsync();
+        await InScopeAsync(async sp => await sp.GetRequiredService<SignInHandler>().SignInWithPinAsync(LocalDatabase.OwnerUsername, LocalDatabase.OwnerPin));
+        await InScopeAsync(async sp => { await TestShift.EnsureOpenAsync(sp); return 0; });
+        var unit = await _db.WithDbAsync(db => db.Units.Where(u => u.Code == "ORDER").Select(u => u.Id).SingleAsync());
+        var vat = await _db.WithDbAsync(db => db.TaxCategories.Where(t => t.Code == DefaultTaxCategories.Vat).Select(t => t.Id).SingleAsync());
+        var adobo = await InScopeAsync(sp => sp.GetRequiredService<ProductManagementHandler>()
+            .CreateAsync(new CreateProductCommand("ADOBO", "Pork adobo", null, ProductType.Menu, unit, vat, null, null, false, null, 60m)));
+        await InScopeAsync(async sp =>
+        {
+            await sp.GetRequiredService<FoodHandler>().SaveSettingsAsync(new SaveFoodSettingsCommand(
+                new FoodSettings(true, OrderType.DineIn, null, [], KitchenTickets: true)));
+            return 0;
+        });
+        var cart = new CartInput(PriceMode.Auto, [new CartLineInput(adobo, unit, 2)], OrderType: OrderType.DineIn);
+
+        var opened = await InScopeAsync(sp => sp.GetRequiredService<OpenOrderHandler>()
+            .SaveAsync(new SaveOpenOrderCommand(null, "Juan", OrderType.DineIn, 2, cart)));
+        var second = await InScopeAsync(sp => sp.GetRequiredService<OpenOrderHandler>()
+            .SaveAsync(new SaveOpenOrderCommand(null, null, OrderType.TakeOut, 0, cart)));
+        var sent = await InScopeAsync(sp => sp.GetRequiredService<OpenOrderHandler>()
+            .SendToKitchenAsync(opened.Id, Application.Abstractions.Hardware.PaperWidth.Mm80));
+
+        second.Label.ShouldBe("#2");
+        sent.Tickets.Single().StationName.ShouldBe("Kitchen");
+        (await _db.WithDbAsync(db => db.KitchenTickets.SingleAsync())).Number.ShouldBe(1);
+        var list = await InScopeAsync(sp => sp.GetRequiredService<OpenOrderHandler>().ListAsync());
+        list.Select(r => r.Label).ShouldBe(["#1 Juan", "#2"]);
+        list[0].Total.ShouldBe(120m);
+
+        await InScopeAsync(sp => sp.GetRequiredService<CheckoutHandler>()
+            .CompleteAsync(new CompleteSaleCommand(sent.Order!.Cart, [new TenderInput("CASH", 120m)], OpenOrderId: opened.Id)));
+
+        var row = await _db.WithDbAsync(db => db.OpenOrders.SingleAsync(o => o.Id == opened.Id));
+        row.Status.ShouldBe(OpenOrderStatus.Paid);
+        row.SaleId.ShouldBe(await _db.WithDbAsync(db => db.Sales.Select(s => s.Id).SingleAsync()));
+        (await InScopeAsync(sp => sp.GetRequiredService<OpenOrderHandler>().ListAsync())).Single().Label.ShouldBe("#2");
+    }
 }

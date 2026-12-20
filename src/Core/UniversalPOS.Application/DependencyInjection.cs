@@ -91,6 +91,7 @@ public static class DependencyInjection
         // E-wallet, load and bills services (docs/SPRINT-08d.md)
         services.AddScoped<EServices.ServiceHandler>();
         services.AddScoped<Food.FoodHandler>();
+        services.AddScoped<Food.OpenOrderHandler>();
 
         // Header search over screens, settings and records
         services.AddScoped<Search.AppSearchHandler>();

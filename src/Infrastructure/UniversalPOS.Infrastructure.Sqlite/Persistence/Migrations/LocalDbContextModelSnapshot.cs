@@ -2248,6 +2248,87 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.ToTable("expenses", (string)null);
                 });
 
+            modelBuilder.Entity("UniversalPOS.Domain.Food.KitchenTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("approved_by");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("device_id");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("LinesJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lines_json");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("StationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("station_id");
+
+                    b.Property<string>("StationName")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("station_name");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_kitchen_tickets");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_kitchen_tickets_branch_id");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_kitchen_tickets_order_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_kitchen_tickets_tenant_id");
+
+                    b.HasIndex("DeviceId", "CreatedAt")
+                        .HasDatabaseName("ix_kitchen_tickets_device_id_created_at");
+
+                    b.ToTable("kitchen_tickets", (string)null);
+                });
+
             modelBuilder.Entity("UniversalPOS.Domain.Food.MenuAvailability", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2298,6 +2379,113 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasDatabaseName("ix_menu_availability_branch_id_product_id");
 
                     b.ToTable("menu_availability", (string)null);
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Food.OpenOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("CloseReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("close_reason");
+
+                    b.Property<string>("ClosedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid?>("ClosedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("closed_by");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("device_id");
+
+                    b.Property<int>("GuestCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("guest_count");
+
+                    b.Property<string>("LinesJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lines_json");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("number");
+
+                    b.Property<string>("OpenedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("opened_at");
+
+                    b.Property<Guid>("OpenedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("opened_by");
+
+                    b.Property<int>("OrderType")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("order_type");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("row_version");
+
+                    b.Property<Guid?>("SaleId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sale_id");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_open_orders");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_open_orders_branch_id");
+
+                    b.HasIndex("SaleId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_open_orders_sale_id")
+                        .HasFilter("sale_id IS NOT NULL");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_open_orders_tenant_id");
+
+                    b.HasIndex("DeviceId", "OpenedAt")
+                        .HasDatabaseName("ix_open_orders_device_id_opened_at");
+
+                    b.HasIndex("DeviceId", "Status")
+                        .HasDatabaseName("ix_open_orders_device_id_status");
+
+                    b.ToTable("open_orders", (string)null);
                 });
 
             modelBuilder.Entity("UniversalPOS.Domain.Identity.Role", b =>
@@ -4892,6 +5080,30 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasConstraintName("fk_expenses_tenants_tenant_id");
                 });
 
+            modelBuilder.Entity("UniversalPOS.Domain.Food.KitchenTicket", b =>
+                {
+                    b.HasOne("UniversalPOS.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_kitchen_tickets_branches_branch_id");
+
+                    b.HasOne("UniversalPOS.Domain.Food.OpenOrder", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_kitchen_tickets_open_orders_order_id");
+
+                    b.HasOne("UniversalPOS.Domain.Organization.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_kitchen_tickets_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("UniversalPOS.Domain.Food.MenuAvailability", b =>
                 {
                     b.HasOne("UniversalPOS.Domain.Organization.Branch", null)
@@ -4914,6 +5126,23 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_menu_availability_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Food.OpenOrder", b =>
+                {
+                    b.HasOne("UniversalPOS.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_open_orders_branches_branch_id");
+
+                    b.HasOne("UniversalPOS.Domain.Organization.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_open_orders_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("UniversalPOS.Domain.Identity.Role", b =>

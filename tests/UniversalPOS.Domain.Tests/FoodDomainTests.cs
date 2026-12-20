@@ -76,4 +76,56 @@ public sealed class FoodDomainTests
         row.Available.ShouldBeTrue();
         row.RowVersion.ShouldBe(2);
     }
+
+    private static OpenOrder NewOrder(string? name = "Juan") =>
+        new(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), 7, name,
+            OrderType.DineIn, 2, "{}", Now);
+
+    [Fact]
+    public void An_open_order_is_labelled_by_number_and_name_and_closes_once()
+    {
+        var order = NewOrder();
+        order.Label.ShouldBe("#7 Juan");
+        NewOrder(null).Label.ShouldBe("#7");
+        order.IsOpen.ShouldBeTrue();
+
+        var sale = Guid.CreateVersion7();
+        order.MarkPaid(sale, Guid.CreateVersion7(), Now.AddMinutes(30));
+
+        order.Status.ShouldBe(OpenOrderStatus.Paid);
+        order.SaleId.ShouldBe(sale);
+        Should.Throw<DomainException>(() => order.Cancel("Left", Guid.CreateVersion7(), Now.AddHours(1)));
+        Should.Throw<DomainException>(() => order.SetLines("{}", Guid.CreateVersion7(), Now.AddHours(1)));
+    }
+
+    [Fact]
+    public void An_open_order_needs_an_order_type_sensible_guests_and_a_short_name()
+    {
+        var order = NewOrder();
+        Should.Throw<DomainException>(() => order.Update("Juan", OrderType.None, 2, "{}", Guid.CreateVersion7(), Now));
+        Should.Throw<DomainException>(() => order.Update("Juan", OrderType.DineIn, -1, "{}", Guid.CreateVersion7(), Now));
+        Should.Throw<DomainException>(() => order.Update(new string('x', OpenOrder.NameMaxLength + 1), OrderType.DineIn, 1, "{}", Guid.CreateVersion7(), Now));
+    }
+
+    [Fact]
+    public void A_cancel_ticket_needs_a_reason_and_an_order_ticket_keeps_none()
+    {
+        KitchenTicket Ticket(KitchenTicketKind kind, string? reason) => new(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(),
+            Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), 1, kind, null, "Kitchen", "[]", reason, null, Now);
+
+        Should.Throw<DomainException>(() => Ticket(KitchenTicketKind.Cancel, null));
+        Ticket(KitchenTicketKind.Cancel, "Wrong order").Reason.ShouldBe("Wrong order");
+        Ticket(KitchenTicketKind.Order, "ignored").Reason.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Kitchen_stations_need_their_own_names()
+    {
+        var dupes = FoodSettings.Default with
+        {
+            Stations = [new KitchenStation(Guid.CreateVersion7(), "Bar", []), new KitchenStation(Guid.CreateVersion7(), "bar ", [])],
+        };
+        Should.Throw<DomainException>(dupes.Validate);
+        (FoodSettings.Default with { Stations = [new KitchenStation(Guid.CreateVersion7(), "Grill", [])] }).Validate();
+    }
 }

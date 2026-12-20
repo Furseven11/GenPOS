@@ -83,6 +83,8 @@ public static class DependencyInjection
         services.AddScoped<IServiceSettingsRepository, ServiceSettingsRepository>();
         services.AddScoped<IFoodSettingsRepository, FoodSettingsRepository>();
         services.AddScoped<IMenuAvailabilityRepository, MenuAvailabilityRepository>();
+        services.AddScoped<IOpenOrderRepository, OpenOrderRepository>();
+        services.AddScoped<IKitchenTicketRepository, KitchenTicketRepository>();
         services.AddScoped<IReportQueries, ReportQueries>();
 
         // Backup, restore and transfer (docs/SPRINT-09.md)

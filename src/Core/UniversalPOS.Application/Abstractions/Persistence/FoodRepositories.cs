@@ -19,3 +19,27 @@ public interface IMenuAvailabilityRepository
 
     void Add(MenuAvailability availability);
 }
+
+public interface IOpenOrderRepository
+{
+    /// <summary>Tracked; also one staged in the current unit of work.</summary>
+    Task<OpenOrder?> GetAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>The device's open orders, oldest first.</summary>
+    Task<IReadOnlyList<OpenOrder>> ListOpenAsync(Guid deviceId, CancellationToken cancellationToken = default);
+
+    /// <summary>Highest order number the device used at or after <paramref name="fromUtc"/> (0 = none).</summary>
+    Task<int> LastNumberAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken = default);
+
+    void Add(OpenOrder order);
+}
+
+public interface IKitchenTicketRepository
+{
+    /// <summary>Highest ticket number the device used at or after <paramref name="fromUtc"/> (0 = none), staged ones included.</summary>
+    Task<int> LastNumberAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<KitchenTicket>> ListForOrderAsync(Guid orderId, CancellationToken cancellationToken = default);
+
+    void Add(KitchenTicket ticket);
+}

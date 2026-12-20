@@ -17,6 +17,8 @@ public static class SalesEvents
 /// <param name="Note">Note on the item ("walang sibuyas"), and the free add-on choices ("Spicy") (Sprint 08e).</param>
 /// <param name="AddOnOf">For an add-on or set-meal choice: the index of the item line it belongs to (an earlier line).</param>
 /// <param name="AddOnGroupId">The add-on group the choice comes from; its price comes from the group, never from the till.</param>
+/// <param name="OrderLineId">The open-order line this cart line shows (Sprint 08e Step 2); null for a new item.</param>
+/// <param name="SentAt">When the line was sent to the kitchen; a sent line can't be changed, only cancelled.</param>
 public sealed record CartLineInput(
     Guid ProductId,
     Guid UnitId,
@@ -27,7 +29,9 @@ public sealed record CartLineInput(
     decimal? Amount = null,
     string? Note = null,
     int? AddOnOf = null,
-    Guid? AddOnGroupId = null);
+    Guid? AddOnGroupId = null,
+    Guid? OrderLineId = null,
+    DateTimeOffset? SentAt = null);
 
 public sealed record CartInput(
     PriceMode PriceMode,
@@ -99,8 +103,10 @@ public sealed record PricedCart(
 public sealed record TenderInput(string MethodCode, decimal Amount, string? Reference = null);
 
 /// <param name="Buyer">Buyer's registered name, address and TIN for the document (asked at or above the configured amount).</param>
+/// <param name="OpenOrderId">Pays this open order (Sprint 08e Step 2): the cart must be exactly the order's items, and the
+/// order is closed in the same transaction as the sale.</param>
 public sealed record CompleteSaleCommand(CartInput Cart, IReadOnlyList<TenderInput> Tenders, Guid? ApprovalId = null,
-    Compliance.BuyerInput? Buyer = null, DiscountRecipientInput? DiscountRecipient = null);
+    Compliance.BuyerInput? Buyer = null, DiscountRecipientInput? DiscountRecipient = null, Guid? OpenOrderId = null);
 
 /// <summary>Optional name and ID number of the customer who got a cashier or manager discount (internal record).</summary>
 public sealed record DiscountRecipientInput(string? Name, string? IdNumber);

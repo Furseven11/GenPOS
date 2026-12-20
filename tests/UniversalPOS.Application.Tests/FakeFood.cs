@@ -4,8 +4,42 @@ using UniversalPOS.Domain.Food;
 namespace UniversalPOS.Application.Tests;
 
 /// <summary>Carinderia and restaurant parts of the fake store (Sprint 08e).</summary>
-internal sealed partial class FakeStore : IFoodSettingsRepository, IMenuAvailabilityRepository
+internal sealed partial class FakeStore : IFoodSettingsRepository, IMenuAvailabilityRepository, IOpenOrderRepository, IKitchenTicketRepository
 {
+    public List<OpenOrder> OpenOrders { get; } = [];
+
+    public List<KitchenTicket> KitchenTickets { get; } = [];
+
+    Task<OpenOrder?> IOpenOrderRepository.GetAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(OpenOrders.FirstOrDefault(o => o.Id == id));
+
+    Task<IReadOnlyList<OpenOrder>> IOpenOrderRepository.ListOpenAsync(Guid deviceId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<OpenOrder>>(OpenOrders.Where(o => o.DeviceId == deviceId && o.IsOpen).OrderBy(o => o.OpenedAt).ThenBy(o => o.Number).ToList());
+
+    Task<int> IOpenOrderRepository.LastNumberAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken) =>
+        Task.FromResult(OpenOrders.Where(o => o.DeviceId == deviceId && o.OpenedAt >= fromUtc).Select(o => o.Number).DefaultIfEmpty(0).Max());
+
+    public void Add(OpenOrder order) => Stage(() => OpenOrders.Add(order));
+
+    private readonly List<KitchenTicket> _stagedTickets = [];
+
+    Task<int> IKitchenTicketRepository.LastNumberAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken) =>
+        Task.FromResult(KitchenTickets.Concat(_stagedTickets).Where(t => t.DeviceId == deviceId && t.CreatedAt >= fromUtc).Select(t => t.Number)
+            .DefaultIfEmpty(0).Max());
+
+    Task<IReadOnlyList<KitchenTicket>> IKitchenTicketRepository.ListForOrderAsync(Guid orderId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<KitchenTicket>>(KitchenTickets.Where(t => t.OrderId == orderId).ToList());
+
+    public void Add(KitchenTicket ticket)
+    {
+        _stagedTickets.Add(ticket);
+        Stage(() =>
+        {
+            KitchenTickets.Add(ticket);
+            _stagedTickets.Remove(ticket);
+        });
+    }
+
     public FoodSettings FoodSettingsValue { get; set; } = FoodSettings.Default;
 
     public List<MenuAvailability> MenuAvailability { get; } = [];

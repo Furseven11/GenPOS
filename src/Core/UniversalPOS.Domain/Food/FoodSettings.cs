@@ -83,18 +83,43 @@ public sealed record AddOnGroup(
 }
 
 /// <summary>
+/// A kitchen station (Sprint 08e Step 2): Kitchen, Grill, Drinks/Bar. Items in the listed categories (sub-categories
+/// included by the caller) print on this station's kitchen ticket. Which printer a station uses is a device setting.
+/// </summary>
+public sealed record KitchenStation(Guid Id, string Name, IReadOnlyList<Guid> CategoryIds)
+{
+    public const int NameMaxLength = 40;
+    public const int MaxStations = 10;
+
+    public void Validate()
+    {
+        Guard.NotEmpty(Id, "Kitchen station");
+        Guard.Required(Name, "Station name", NameMaxLength);
+    }
+}
+
+/// <summary>
 /// Food service settings (business_settings key "food", Sprint 08e): the carinderia/restaurant screens, the default
 /// order type, the take-out container charge and the add-on groups (rice, sauces, set-meal choices). Versioned
 /// configuration, never constants in code.
 /// </summary>
 /// <param name="Enabled">Shows the food screens (order type, Menu chip, add-ons, Today's menu).</param>
 /// <param name="ContainerProductId">Product added once to a take-out sale (the "lalagyan"/packaging charge); null = none.</param>
+/// <param name="KitchenTickets">Open orders print kitchen tickets ("Send to kitchen"); off by default (Step 2).</param>
+/// <param name="Stations">Kitchen stations; items not in any station's categories go to the first station, or to
+/// "Kitchen" when there are none.</param>
 public sealed record FoodSettings(
     bool Enabled,
     OrderType DefaultOrderType,
     Guid? ContainerProductId,
-    IReadOnlyList<AddOnGroup> AddOnGroups)
+    IReadOnlyList<AddOnGroup> AddOnGroups,
+    bool KitchenTickets = false,
+    IReadOnlyList<KitchenStation>? Stations = null)
 {
+    public const string DefaultStationName = "Kitchen";
+
+    public IReadOnlyList<KitchenStation> StationList => Stations ?? [];
+
     public const int MaxGroups = 50;
 
     public static FoodSettings Default { get; } = new(false, OrderType.DineIn, null, []);
@@ -127,6 +152,22 @@ public sealed record FoodSettings(
         foreach (var g in AddOnGroups)
         {
             g.Validate();
+        }
+
+        if (StationList.Count > KitchenStation.MaxStations)
+        {
+            throw new DomainException($"At most {KitchenStation.MaxStations} kitchen stations.");
+        }
+
+        foreach (var st in StationList)
+        {
+            st.Validate();
+        }
+
+        if (StationList.Select(st => st.Id).Distinct().Count() != StationList.Count
+            || StationList.Select(st => st.Name.Trim().ToUpperInvariant()).Distinct().Count() != StationList.Count)
+        {
+            throw new DomainException("Each kitchen station needs its own name.");
         }
     }
 }
