@@ -1,51 +1,256 @@
 <?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  TindahanMate POS theme (Sprint 08c). The palette is the owner's (Dec 13, 2026):
+  one primary blue, teal for support/active, orange only for actions that need attention,
+  green for success. Always light (dark mode can come later as a setting).
+  Keep the old keys (Primary, Danger, Success, Muted, Title, Caption, SecondaryButton) — every page uses them.
+-->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
-    <Color x:Key="Primary">#1F4E79</Color>
-    <Color x:Key="Danger">#B00020</Color>
-    <Color x:Key="Success">#1B7F3B</Color>
-    <Color x:Key="Muted">#5F6B76</Color>
+    <!-- Brand -->
+    <Color x:Key="Primary">#155EEF</Color>
+    <Color x:Key="PrimaryHover">#1047B8</Color>
+    <Color x:Key="PrimarySoft">#EFF4FF</Color>
+    <Color x:Key="Teal">#0E9384</Color>
+    <Color x:Key="TealSoft">#F0FDF9</Color>
+    <Color x:Key="Accent">#F79009</Color>
+    <Color x:Key="AccentSoft">#FEF6EE</Color>
 
+    <!-- Status -->
+    <Color x:Key="Success">#12B76A</Color>
+    <Color x:Key="SuccessText">#027A48</Color>
+    <Color x:Key="SuccessSoft">#ECFDF3</Color>
+    <Color x:Key="Warning">#F79009</Color>
+    <Color x:Key="WarningText">#B54708</Color>
+    <Color x:Key="WarningSoft">#FFFAEB</Color>
+    <Color x:Key="Danger">#D92D20</Color>
+    <Color x:Key="DangerSoft">#FEF3F2</Color>
+    <Color x:Key="Info">#2E90FA</Color>
+    <Color x:Key="InfoText">#175CD3</Color>
+    <Color x:Key="InfoSoft">#EFF8FF</Color>
+
+    <!-- Neutrals -->
+    <Color x:Key="PageBackground">#F8FAFC</Color>
+    <Color x:Key="CardBackground">#FFFFFF</Color>
+    <Color x:Key="SoftBackground">#F1F5F9</Color>
+    <Color x:Key="Border">#D0D5DD</Color>
+    <Color x:Key="CardBorder">#E4E7EC</Color>
+    <Color x:Key="Muted">#667085</Color>
+    <Color x:Key="TextMain">#101828</Color>
+    <Color x:Key="Heading">#0B1F3A</Color>
+    <Color x:Key="Sidebar">#0B1F3A</Color>
+    <Color x:Key="SidebarText">#C9D3E3</Color>
+    <Color x:Key="SidebarMuted">#8FA0BA</Color>
+
+    <!-- ===== Pages and text ===== -->
     <Style TargetType="ContentPage" ApplyToDerivedTypes="True">
-        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark=#121212}" />
-        <Setter Property="Padding" Value="24" />
+        <Setter Property="BackgroundColor" Value="{StaticResource PageBackground}" />
+        <Setter Property="Padding" Value="0" />
     </Style>
 
-    <Style TargetType="Label">
-        <Setter Property="FontSize" Value="18" />
-        <Setter Property="TextColor" Value="{AppThemeBinding Light=#1A1A1A, Dark=#EDEDED}" />
+    <Style x:Key="BaseLabel" TargetType="Label">
+        <Setter Property="FontFamily" Value="Inter" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="TextColor" Value="{StaticResource TextMain}" />
+    </Style>
+    <Style TargetType="Label" BasedOn="{StaticResource BaseLabel}" />
+
+    <Style x:Key="Title" TargetType="Label" BasedOn="{StaticResource BaseLabel}">
+        <Setter Property="FontFamily" Value="InterBold" />
+        <Setter Property="FontSize" Value="{OnIdiom Phone=22, Default=26}" />
+        <Setter Property="TextColor" Value="{StaticResource Heading}" />
     </Style>
 
-    <Style x:Key="Title" TargetType="Label">
-        <Setter Property="FontSize" Value="30" />
-        <Setter Property="FontAttributes" Value="Bold" />
-    </Style>
-
-    <Style x:Key="Caption" TargetType="Label">
-        <Setter Property="FontSize" Value="15" />
+    <Style x:Key="SectionTitle" TargetType="Label" BasedOn="{StaticResource BaseLabel}">
+        <Setter Property="FontFamily" Value="InterSemiBold" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="CharacterSpacing" Value="0.6" />
+        <Setter Property="TextTransform" Value="Uppercase" />
         <Setter Property="TextColor" Value="{StaticResource Muted}" />
     </Style>
 
-    <!-- Touch targets sized for an 8" 800 x 1280 POS screen. -->
-    <Style TargetType="Button">
-        <Setter Property="FontSize" Value="20" />
-        <Setter Property="MinimumHeightRequest" Value="64" />
-        <Setter Property="CornerRadius" Value="8" />
+    <Style x:Key="Caption" TargetType="Label" BasedOn="{StaticResource BaseLabel}">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="TextColor" Value="{StaticResource Muted}" />
+    </Style>
+
+    <Style x:Key="BigNumber" TargetType="Label" BasedOn="{StaticResource BaseLabel}">
+        <Setter Property="FontFamily" Value="InterExtraBold" />
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="TextColor" Value="{StaticResource Heading}" />
+    </Style>
+
+    <!-- Icon glyph from Material Symbols Rounded; set Text to an Icons.* constant. -->
+    <Style x:Key="Icon" TargetType="Label" BasedOn="{StaticResource BaseLabel}">
+        <Setter Property="FontFamily" Value="Icons" />
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="VerticalTextAlignment" Value="Center" />
+        <Setter Property="HorizontalTextAlignment" Value="Center" />
+        <Setter Property="TextColor" Value="{StaticResource Muted}" />
+    </Style>
+
+    <!-- ===== Buttons (touch targets sized for the Z108's 8" screen) ===== -->
+    <Style x:Key="BaseButton" TargetType="Button">
+        <Setter Property="FontFamily" Value="InterSemiBold" />
+        <Setter Property="FontSize" Value="{OnIdiom Phone=16, Default=17}" />
+        <Setter Property="MinimumHeightRequest" Value="56" />
+        <!-- Phones: tighter padding, and long labels wrap onto two lines instead of being cut off. -->
+        <Setter Property="Padding">
+            <Setter.Value>
+                <OnIdiom x:TypeArguments="Thickness" Phone="10,6" Default="18,8" />
+            </Setter.Value>
+        </Setter>
+        <Setter Property="LineBreakMode" Value="WordWrap" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="BorderWidth" Value="0" />
         <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+        <Setter Property="TextColor" Value="White" />
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="PointerOver">
+                        <VisualState.Setters>
+                            <Setter Property="Opacity" Value="0.92" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="Opacity" Value="0.45" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+    <Style TargetType="Button" BasedOn="{StaticResource BaseButton}" />
+
+    <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+        <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+        <Setter Property="TextColor" Value="#344054" />
+        <Setter Property="BorderColor" Value="{StaticResource Border}" />
+        <Setter Property="BorderWidth" Value="1" />
+    </Style>
+
+    <!-- Orange: only for actions that need attention (add to cart, add product). -->
+    <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+        <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
         <Setter Property="TextColor" Value="White" />
     </Style>
 
-    <Style x:Key="SecondaryButton" TargetType="Button">
-        <Setter Property="BackgroundColor" Value="Transparent" />
-        <Setter Property="TextColor" Value="{StaticResource Primary}" />
-        <Setter Property="BorderColor" Value="{StaticResource Primary}" />
-        <Setter Property="BorderWidth" Value="2" />
+    <!-- Green: completing a payment or sale. -->
+    <Style x:Key="SuccessButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+        <Setter Property="BackgroundColor" Value="{StaticResource Success}" />
+        <Setter Property="TextColor" Value="White" />
     </Style>
 
+    <Style x:Key="TealButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+        <Setter Property="BackgroundColor" Value="{StaticResource Teal}" />
+        <Setter Property="TextColor" Value="White" />
+    </Style>
+
+    <!-- Sidebar menu row. -->
+    <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="TextColor" Value="{StaticResource SidebarText}" />
+        <Setter Property="FontFamily" Value="InterMedium" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="MinimumHeightRequest" Value="44" />
+        <Setter Property="Padding" Value="44,6,8,6" />
+        <Setter Property="CornerRadius" Value="6" />
+    </Style>
+
+    <!-- ===== Inputs ===== -->
     <Style TargetType="Entry">
-        <Setter Property="FontSize" Value="20" />
-        <Setter Property="MinimumHeightRequest" Value="56" />
+        <Setter Property="FontFamily" Value="Inter" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="MinimumHeightRequest" Value="52" />
+        <Setter Property="TextColor" Value="{StaticResource TextMain}" />
+        <Setter Property="PlaceholderColor" Value="#98A2B3" />
+        <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+    </Style>
+
+    <Style TargetType="Editor">
+        <Setter Property="FontFamily" Value="Inter" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="TextColor" Value="{StaticResource TextMain}" />
+        <Setter Property="PlaceholderColor" Value="#98A2B3" />
+        <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+    </Style>
+
+    <Style TargetType="Picker">
+        <Setter Property="FontFamily" Value="Inter" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="MinimumHeightRequest" Value="52" />
+        <Setter Property="TextColor" Value="{StaticResource TextMain}" />
+        <Setter Property="TitleColor" Value="{StaticResource Muted}" />
+        <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+    </Style>
+
+    <Style TargetType="DatePicker">
+        <Setter Property="FontFamily" Value="Inter" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="MinimumHeightRequest" Value="52" />
+        <Setter Property="TextColor" Value="{StaticResource TextMain}" />
+        <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+    </Style>
+
+    <Style TargetType="SearchBar">
+        <Setter Property="FontFamily" Value="Inter" />
+        <Setter Property="TextColor" Value="{StaticResource TextMain}" />
+        <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+    </Style>
+
+    <Style TargetType="CheckBox">
+        <Setter Property="Color" Value="{StaticResource Primary}" />
+    </Style>
+
+    <Style TargetType="Switch">
+        <Setter Property="OnColor" Value="{StaticResource Teal}" />
+    </Style>
+
+    <Style TargetType="ActivityIndicator">
+        <Setter Property="Color" Value="{StaticResource Primary}" />
+    </Style>
+
+    <!-- ===== Cards ===== -->
+    <!-- Every Border is a white card with a subtle border unless the page sets its own colours. -->
+    <Style x:Key="BaseBorder" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+        <Setter Property="Stroke" Value="{StaticResource CardBorder}" />
+        <Setter Property="StrokeThickness" Value="1" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 8" />
+    </Style>
+    <Style TargetType="Border" BasedOn="{StaticResource BaseBorder}" />
+
+    <Style x:Key="Card" TargetType="Border" BasedOn="{StaticResource BaseBorder}">
+        <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+        <Setter Property="Stroke" Value="{StaticResource CardBorder}" />
+        <Setter Property="StrokeThickness" Value="1" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 8" />
+        <Setter Property="Padding" Value="16" />
+    </Style>
+
+    <Style x:Key="SoftPanel" TargetType="Border" BasedOn="{StaticResource BaseBorder}">
+        <Setter Property="BackgroundColor" Value="{StaticResource SoftBackground}" />
+        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 6" />
+        <Setter Property="Padding" Value="14,12" />
+    </Style>
+
+    <!-- Small status badges: colour always comes with words. -->
+    <Style x:Key="Badge" TargetType="Border" BasedOn="{StaticResource BaseBorder}">
+        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 4" />
+        <Setter Property="Padding" Value="8,3" />
+        <Setter Property="HorizontalOptions" Value="Start" />
+        <Setter Property="VerticalOptions" Value="Start" />
+    </Style>
+
+    <Style x:Key="BadgeText" TargetType="Label" BasedOn="{StaticResource BaseLabel}">
+        <Setter Property="FontFamily" Value="InterSemiBold" />
+        <Setter Property="FontSize" Value="12" />
     </Style>
 
 </ResourceDictionary>

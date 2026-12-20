@@ -21,6 +21,18 @@ dotnet user-secrets set "ConnectionStrings:Cloud" "Host=localhost;Database=unive
 The password lives only in user-secrets (`%APPDATA%\Microsoft\UserSecrets\universalpos-cloud-api`), never in the repo.
 In Development the API applies migrations at startup (`Database:ApplyMigrationsOnStartup`).
 
+**Device-token signing key (Sprint 02).** The API signs device access tokens with an ES256 key and refuses to
+start without one. Generate a dev key once and keep it in user-secrets (never in the repo):
+
+```powershell
+cd src/Servers/UniversalPOS.Cloud.Api
+$pem = (dotnet run -- admin signing-key generate | Out-String).Trim()
+dotnet user-secrets set "Auth:DeviceTokens:SigningKeyPem" "$pem"
+```
+
+On the VPS the same value goes in an environment variable (`Auth__DeviceTokens__SigningKeyPem`). Changing the
+key signs everyone out of the cloud for up to 10 minutes (devices refresh automatically); it does not unlink them.
+
 ## 3. Run the Cloud API
 
 ```powershell
@@ -45,25 +57,118 @@ Windows Firewall must allow inbound TCP 5080 on the private network for the Z108
 - Z108: `adb devices` shows it as `device`; pick it under *Android Local Devices*, F5
   (or `dotnet build src/Clients/UniversalPOS.App -t:Run -f net10.0-android`).
 
-First launch shows **Welcome** → *Start offline* creates the business, store and device locally; Home then shows
-"Pending changes to upload: 4" and the API status.
+First launch shows **Welcome** → *Start offline* creates the business, store, device and the **owner account**
+(username, PIN, password) locally, then shows **Sign in**. An install from Sprint 01 opens on **Create the owner
+account** instead; its business data is kept.
+
+## 5a. Users, sign-in and approvals (Sprint 02)
+
+- Sign in by tapping your name and entering your PIN (or typing your username: Security settings → Sign-in screen).
+  "Use password instead" works for accounts that have a password; a locked-out Owner can always get back in with it.
+- **Lock** on Home, or idle for the auto-lock minutes (default 5), shows the lock screen over the current screen.
+  "Switch user" signs out.
+- A cashier who tries something they may not do sees **Manager approval needed**: a manager types their username
+  and PIN on the same screen. Each approval is used once and expires (default 120 seconds).
+- Users, Roles, Business and stores, Security settings, Audit log and Cloud account are on Home for users who
+  have the permission. Roles chosen on the user screen apply in all of that user's stores.
+
+## 5b. Link the app to your local Cloud API
+
+1. Run the API (section 3) with the signing key set, and point the app at your PC (section 4).
+2. Create a one-time code (valid 24 hours by default):
+
+   ```powershell
+   cd src/Servers/UniversalPOS.Cloud.Api
+   dotnet run -- admin activation-code create --kind link-business --note "owner PC"
+   ```
+
+3. In the app, sign in as the owner → **Cloud account** → enter the code and the owner password → **Link business**.
+   The screen then shows "Linked". **Check connection with the cloud** refreshes the token and asks the API.
+4. A second device joins the same store with a join-branch code:
+   `dotnet run -- admin activation-code create --kind join-branch --tenant <BUSINESS-CODE> --branch <STORE-CODE>`,
+   then on the new device's first run choose **Link to account**. It then asks for a store admin account.
+5. `dotnet run -- admin device list` shows enrolled devices; `dotnet run -- admin device revoke <device-id> --reason lost`
+   removes one. The device keeps its data, shows a warning, and becomes read-only after the grace period
+   (Security settings, default 24 hours).
+
+The device's private key stays in the Android Keystore or, on Windows, the current user's CNG key store; the refresh
+token is in SecureStorage. Neither is in the SQLite file or the logs.
 
 ## 6. Release APK (sideload)
 
-The release keystore stays **outside the repo**. Back it up offline; losing it means installed devices can never be updated.
+The release keystore stays **outside the repo**. Back it up to two safe places; losing the file or its password means
+installed devices can never be updated again (Android only updates an app signed with the same key).
 
 ```powershell
-keytool -genkeypair -v -keystore D:\secure\universalpos-release.keystore -alias universalpos -keyalg RSA -keysize 4096 -validity 10000
-$env:UPOS_ANDROID_KEYSTORE   = "D:\secure\universalpos-release.keystore"
-$env:UPOS_ANDROID_KEY_ALIAS  = "universalpos"
-$env:UPOS_ANDROID_STORE_PASS = "<store password>"
-$env:UPOS_ANDROID_KEY_PASS   = "<key password>"
-dotnet publish src/Clients/UniversalPOS.App -f net10.0-android -c Release -p:AndroidPackageFormat=apk
+cd C:\dev\GenPOS; git pull
+# Once only: creates %USERPROFILE%\TindahanMate-keys\universalpos-release.keystore (keytool asks for a password twice)
+powershell -ExecutionPolicy Bypass -File build\android\New-AndroidKeystore.ps1
+# Every release: asks for the password, builds and signs
+powershell -ExecutionPolicy Bypass -File build\android\Build-AndroidApk.ps1
 ```
 
-Passwords are read by the Android build from the environment (`env:` prefix in the csproj), never written to files.
-Install over an existing install with `adb install -r <apk>` or from a USB stick. Never `adb uninstall` or clear data on
-a device with real data without the owner's approval. Bump `ApplicationVersion` for every release.
+Output: `artifacts\android\TindahanMatePOS-<version>-android.apk` (git-ignored) and its SHA-256. The script keeps the
+password only in its own PowerShell process; the csproj reads it with the `env:` prefix, so it never reaches a file
+or a build log. CI builds the Release APK only as a check and never uploads it (it is signed with a throwaway key).
+
+Install from a USB stick (open the APK in the file manager, allow *Install unknown apps*) or with
+`adb install -r <apk>` (`-r` keeps app data). A device that already has a **Debug** build (signed with the PC's debug
+key) refuses the release APK as an update: it must be uninstalled first, which deletes its data. Only do that on a
+test device with test data, and never `adb uninstall` or clear data on a device with real data without the owner's
+approval. Bump `ApplicationVersion` (and `ApplicationDisplayVersion`) for every release.
+
+## 6b. Windows installer (test installs, no paid certificate)
+
+**Approach:** a self-contained, *unpackaged* Release publish (bundles .NET 10 and the Windows App SDK runtime, so
+nothing else needs installing) wrapped in an **Inno Setup 6** installer (free). Files: `build/windows/TindahanMatePOS.iss`
+and `build/windows/Build-WindowsInstaller.ps1`.
+
+Why not MSIX yet: an MSIX keeps the app's data in its package folder, and Windows **deletes that folder when the app
+is uninstalled**, so a reinstall would lose the local database. MSIX also needs a trusted signing certificate even
+for test installs. The unpackaged app keeps its data in `%LOCALAPPDATA%`, outside the install folder, and the
+installer never touches it. Signed MSIX (or an Authenticode-signed installer) stays the Phase 10 plan
+(docs/DEPLOYMENT.md); moving to MSIX will then need a one-time copy of the data into the package folder.
+
+### Build the installer (once per version)
+
+```powershell
+winget install --id JRSoftware.InnoSetup -e          # one time; then open a NEW PowerShell window
+cd C:\dev\GenPOS
+git pull
+powershell -ExecutionPolicy Bypass -File build\windows\Build-WindowsInstaller.ps1
+```
+
+Output: `artifacts\windows\TindahanMatePOS-Setup-<version>-win-x64.exe` (git-ignored) and its SHA-256. The version is
+`ApplicationDisplayVersion` from the app's csproj; bump it (and `ApplicationVersion`) for each release.
+
+### Install, update, uninstall
+
+- Run the setup exe. It is not signed yet, so SmartScreen shows *Windows protected your PC*: click **More info →
+  Run anyway**. No admin rights needed: it installs for the current user in `%LOCALAPPDATA%\Programs\TindahanMate POS`
+  (choose *Install for all users* in the first dialog to use `C:\Program Files\TindahanMate POS` instead).
+- Start menu entry **TindahanMate POS**, optional desktop icon. CI also uploads the installer as a build artifact
+  (*TindahanMatePOS-Setup-win-x64*, kept 14 days) on every push.
+- **Update:** run the newer setup exe over the old one. It closes TindahanMate POS if it is running, replaces the program
+  files and keeps all data. The app backs up the database itself before applying migrations (§8).
+- **Uninstall** (Settings → Apps) removes only the program files. The data stays, and reinstalling picks it up again.
+- To copy the installer to another PC, use a USB stick; the data on that PC starts empty (each PC is its own device).
+
+### Where the data lives
+
+`%LOCALAPPDATA%\<publisher>\<package name>\Data\universalpos.db` (plus `.bak` copies), with the DPAPI-protected
+SecureStorage file in the sibling `Settings` folder. Find it with:
+
+```powershell
+Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter universalpos.db -ErrorAction SilentlyContinue | Select-Object FullName
+```
+
+The folder name comes from the app project's identity, so the Visual Studio Debug build and the installed app use
+**the same database**; don't run both at the same time. Don't rename the app assembly or set `<Company>` in the
+csproj, or the app would look in a new, empty folder. The key is tied to the Windows user account (DPAPI): copying
+the `Data` folder to another PC or user does not make it readable there, by design.
+
+Release builds ignore `appsettings.local.json` and point at `https://pos.fourseventechnology.com/`, which is not live
+yet, so Home shows the API as unreachable. Selling offline is unaffected.
 
 ## 7. Tests and migrations
 

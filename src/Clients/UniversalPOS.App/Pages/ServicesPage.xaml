@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.ServicesPage"
+             x:DataType="vm:ServicesViewModel"
+             Title="E-wallet &amp; bills">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="900">
+            <FlexLayout Wrap="Wrap" AlignItems="Center" JustifyContent="SpaceBetween">
+                <Label Text="E-wallet, load &amp; bills" Style="{StaticResource Title}" Margin="0,0,12,8" />
+                <Button Text="Wallets &amp; fees" Style="{StaticResource SecondaryButton}" Command="{Binding OpenWalletsCommand}" Margin="0,0,0,8" />
+            </FlexLayout>
+            <Label Text="Do the transfer, load or bill payment in the store's own app first, then record it here with the reference number."
+                   Style="{StaticResource Caption}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource SuccessText}" IsVisible="{Binding HasInfo}" FontAttributes="Bold" />
+
+            <!-- Kind tiles: wrap on phones -->
+            <FlexLayout BindableLayout.ItemsSource="{Binding Kinds}" Wrap="Wrap">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ServiceKindTile">
+                        <Border FlexLayout.Basis="{OnIdiom Phone=48%, Default=19%}" FlexLayout.Grow="1" Margin="0,0,8,8" Padding="10,12"
+                                StrokeShape="RoundRectangle 8" Stroke="{StaticResource CardBorder}" BackgroundColor="{StaticResource CardBackground}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer CommandParameter="{Binding .}"
+                                                      Command="{Binding SelectKindCommand, Source={RelativeSource AncestorType={x:Type vm:ServicesViewModel}}, x:DataType=vm:ServicesViewModel}" />
+                            </Border.GestureRecognizers>
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource PrimarySoft}" />
+                                    <Setter Property="Stroke" Value="{StaticResource Primary}" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <VerticalStackLayout Spacing="4" HorizontalOptions="Center">
+                                <Label Text="{Binding Icon}" FontFamily="Icons" FontSize="28" TextColor="{StaticResource Primary}" HorizontalOptions="Center" />
+                                <Label Text="{Binding Title}" FontAttributes="Bold" HorizontalOptions="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </FlexLayout>
+
+            <Border Style="{StaticResource Card}" Padding="16">
+                <VerticalStackLayout Spacing="8">
+                    <Picker Title="Service" ItemsSource="{Binding ProviderNames}" SelectedItem="{Binding SelectedProvider, Mode=TwoWay}" />
+                    <Label Text="{Binding AccountLabel}" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding Account}" Placeholder="e.g. 0917 123 4567" Keyboard="Telephone" MaxLength="40" />
+                    <Entry Text="{Binding CustomerName}" Placeholder="Customer name (optional)" MaxLength="100" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Entry Text="{Binding Amount}" Placeholder="Amount ₱" Keyboard="Numeric" />
+                        <Entry Grid.Column="1" Text="{Binding Fee}" Placeholder="Fee ₱" Keyboard="Numeric" />
+                    </Grid>
+                    <Entry Text="{Binding Reference}" Placeholder="{Binding ReferencePlaceholder}" MaxLength="40" />
+                    <HorizontalStackLayout Spacing="8" IsVisible="{Binding IsCashOut}">
+                        <CheckBox IsChecked="{Binding WalletReceived}" VerticalOptions="Center" />
+                        <Label Text="Money received in our wallet" VerticalOptions="Center" FontAttributes="Bold" />
+                    </HorizontalStackLayout>
+                    <Border Style="{StaticResource SoftPanel}" Padding="12">
+                        <VerticalStackLayout>
+                            <Label Text="{Binding CashLine}" Style="{StaticResource BigNumber}" />
+                            <Label Text="{Binding QuoteNote}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Button Text="Done and print slip" Style="{StaticResource SuccessButton}" Command="{Binding DoneCommand}" IsEnabled="{Binding IsNotBusy}"
+                            HeightRequest="56" FontSize="18" />
+                    <Label Text="{Binding SlipText}" FontFamily="monospace" FontSize="12" IsVisible="{Binding HasSlip}" />
+                    <Button Text="Print again" Style="{StaticResource SecondaryButton}" Command="{Binding PrintAgainCommand}" IsVisible="{Binding HasSlip}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="History" Style="{StaticResource SectionTitle}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Picker Title="Period" ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod, Mode=TwoWay}" />
+                <Entry Grid.Column="1" Text="{Binding Search}" Placeholder="Search ref, last 4, name" ReturnCommand="{Binding LoadListCommand}" />
+            </Grid>
+            <Label Text="{Binding Summary}" FontAttributes="Bold" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="6">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ServiceListRow">
+                        <Border Style="{StaticResource Card}" Padding="12">
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                <FlexLayout Wrap="Wrap">
+                                    <Button Text="Print slip" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" CommandParameter="{Binding .}"
+                                            Command="{Binding ReprintCommand, Source={RelativeSource AncestorType={x:Type vm:ServicesViewModel}}, x:DataType=vm:ServicesViewModel}" />
+                                    <Button Text="Full number" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" CommandParameter="{Binding .}"
+                                            Command="{Binding ShowNumberCommand, Source={RelativeSource AncestorType={x:Type vm:ServicesViewModel}}, x:DataType=vm:ServicesViewModel}" />
+                                    <Button Text="Void" Style="{StaticResource SecondaryButton}" IsVisible="{Binding CanVoid}" CommandParameter="{Binding .}"
+                                            Command="{Binding VoidCommand, Source={RelativeSource AncestorType={x:Type vm:ServicesViewModel}}, x:DataType=vm:ServicesViewModel}" />
+                                </FlexLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

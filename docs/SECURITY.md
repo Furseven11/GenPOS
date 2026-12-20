@@ -25,6 +25,13 @@ marked *later*.
   from a constant in code.
 - **Field-level encryption** (AES-GCM, key in Keystore) on top for sensitive personal data: beneficiary
   ID numbers, buyer/employee TINs, government ID numbers, salaries, bank details.
+  *As built (Sprint 06):* `FieldProtector` keeps a random 256-bit master key in `SecureStorage`
+  (`universalpos.field.key.v1`), derives separate encryption and lookup keys with HKDF-SHA256, stores values as
+  `v1:` + base64(12-byte nonce | ciphertext | 16-byte tag) (AES-256-GCM), and finds a beneficiary by an
+  HMAC-SHA256 lookup of the normalised ID (letters and digits only) so the plain ID is never stored or indexed.
+  Only the last 4 digits are kept in clear for masked display. Applies to SC/PWD beneficiary ID numbers and TINs and
+  to buyer TINs on sales. The e-journal stores the printed text (which, once registered, includes the full ID) inside
+  the SQLCipher database. To check on the Z108: AES-GCM support on its Android build.
 - **No OS backups**: `android:allowBackup="false"` and data-extraction rules excluding the database
   (prevents copying data off the device with `adb backup`/cloud backup). Our own backups are encrypted
   before they leave the app (cloud sync over TLS; USB export as an AES-GCM-encrypted file with a
@@ -58,6 +65,22 @@ marked *later*.
   signature, device status, tenant/branch scope and schema version before accepting.
 - TLS 1.2+ only (HTTPS everywhere, HSTS on the portal).
 - "Start offline" businesses have no cloud credentials until linked; linking requires an activation code.
+
+**As built in Sprint 02:**
+
+| Item | Implementation |
+|---|---|
+| Activation codes | `XXXX-XXXX-XXXX` from a 31-character alphabet, stored only as SHA-256, single use, default 24 h. Kinds: `link-business` (owner links an offline business) and `join-branch` (new device joins a store). Created with the server-side `admin` CLI until the portal exists (Phase 8). |
+| Device key | ECDSA P-256. Android Keystore (`SHA256withECDSA`, non-exportable); Windows CNG software KSP, non-exportable, current user. Public key sent as SPKI; enrolment request signed (DER) over a canonical JSON payload. |
+| Access token | ES256 JWT, 10 min, issuer `universalpos-cloud`, audience `universalpos-device`, claims `device_id`, `tenant_id`, `branch_id`. Device status checked on every request, so revocation is immediate. |
+| Refresh token | 256-bit random, stored as SHA-256 on the server, 30 days, rotated on every use. Refresh needs a server nonce signed by the device key (proof of possession). Reusing a spent token revokes the whole token family. |
+| Revocation | `admin device revoke` → 401 `device_revoked` on the next call; the device records it, audits it, and becomes read-only after the grace period. No remote wipe. |
+| Rate limits | per IP: enrol 10/min, token 60/min; per device: sync 300/min (configurable `RateLimits:*`). |
+| Sync scope | `POST /api/sync/push` takes tenant, branch and device from the token, never the body; a batch for another device gets 403. Batch signing comes with Phase 6. |
+
+Local access control (Sprint 02): PINs and passwords hashed with ASP.NET Core Identity `PasswordHasher` (PBKDF2);
+failed-attempt counts and lockouts stored in the database; manager approvals single-use and short-lived (in memory);
+permission checks in the Application layer for every command; denials and approvals written to the audit chain.
 
 ## 4. Cloud API and Admin portal
 
@@ -127,6 +150,9 @@ device/token revocation tools.
 - **Phase 2**: users, PIN/lockout/auto-lock, permissions, manager approval, device enrolment, tokens.
 - **Phase 4**: invoice series, grand total, X/Z readings, e-journal, reprint controls (with
   `docs/COMPLIANCE-PH.md`).
+- **Sprint 08d**: e-wallet/bills customer numbers are AES-GCM field-encrypted, shown masked (•••• 1234); the full
+  number needs `services.manage` (or approval) and is audited. Service voids need `services.void`; a fee below the
+  fee table, wallet top-up/withdraw/reconcile and fee changes need `services.manage`.
 - **Phase 6–7**: signed sync, RLS, rate limiting, revocation.
 - **Phase 8**: portal MFA, security headers. **Phase 10**: signed releases, accredited channel.
 - **Before any real business use**: run the MASVS/ASVS checklists, a dependency audit, a restore test,

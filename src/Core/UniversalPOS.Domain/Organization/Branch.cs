@@ -51,6 +51,13 @@ public sealed class Branch : AuditableEntity, ITenantOwned
         Touch(now);
     }
 
+    public void Update(string name, string? address, DateTimeOffset now)
+    {
+        Name = Guard.Required(name, "Store name", 200);
+        Address = Guard.Optional(address, nameof(address), 500);
+        Touch(now);
+    }
+
     public void Deactivate(DateTimeOffset now)
     {
         Status = BranchStatus.Inactive;

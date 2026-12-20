@@ -37,11 +37,11 @@ public sealed class LocalDatabaseTests : IAsyncLifetime
         tenants.ShouldBe(1);
         branches.ShouldBe(1);
         devices.ShouldBe(1);
-        settings.ShouldBe(3);
-        outbox.Count.ShouldBe(4);
+        settings.ShouldBe(4); // + catalog.builtin_lists_version
+        outbox.Count.ShouldBe(LocalDatabase.NewBusinessOutboxCount); // tenant, profile, branch, device, roles, owner, catalog seed rows, built-in lists
         outbox.ShouldAllBe(o => o.SyncStatus == OutboxStatus.Pending);
         outbox.ShouldContain(o => o.EventType == SyncEventTypes.TenantCreated && o.AggregateId == result.TenantId);
-        outbox.Select(o => o.EventId).Distinct().Count().ShouldBe(4);
+        outbox.Select(o => o.EventId).Distinct().Count().ShouldBe(LocalDatabase.NewBusinessOutboxCount);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class LocalDatabaseTests : IAsyncLifetime
         summary.ShouldNotBeNull();
         summary.BusinessName.ShouldBe("Acme Mart");
         summary.BranchName.ShouldBe("Main Store");
-        summary.PendingOutboxCount.ShouldBe(4);
+        summary.PendingOutboxCount.ShouldBe(LocalDatabase.NewBusinessOutboxCount);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class LocalDatabaseTests : IAsyncLifetime
         await _db.DisposeAsync();
 
         await using var reopened = await LocalDatabase.CreateAsync(dir, keys);
-        (await reopened.WithDbAsync(db => db.SyncOutbox.CountAsync())).ShouldBe(4);
+        (await reopened.WithDbAsync(db => db.SyncOutbox.CountAsync())).ShouldBe(LocalDatabase.NewBusinessOutboxCount);
         (await reopened.WithDbAsync(db => db.Tenants.Select(t => t.Name).SingleAsync())).ShouldBe("Acme Mart");
 
         _db = reopened; // disposed again by DisposeAsync; harmless

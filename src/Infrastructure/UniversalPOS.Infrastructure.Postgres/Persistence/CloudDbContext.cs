@@ -19,6 +19,10 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<CloudInboxRecord> SyncInbox => Set<CloudInboxRecord>();
+    public DbSet<ActivationCode> ActivationCodes => Set<ActivationCode>();
+    public DbSet<DeviceCredential> DeviceCredentials => Set<DeviceCredential>();
+    public DbSet<DeviceRefreshToken> DeviceRefreshTokens => Set<DeviceRefreshToken>();
+    public DbSet<DeviceNonce> DeviceNonces => Set<DeviceNonce>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

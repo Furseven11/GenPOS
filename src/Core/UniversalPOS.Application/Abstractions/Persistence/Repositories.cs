@@ -23,12 +23,16 @@ public interface IBranchRepository
 {
     Task<Branch?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Branch>> ListAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
     void Add(Branch branch);
 }
 
 public interface IDeviceRepository
 {
     Task<Device?> GetAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<bool> AnyInBranchAsync(Guid branchId, CancellationToken cancellationToken = default);
 
     void Add(Device device);
 }
@@ -46,4 +50,10 @@ public static class AppSettingKeys
     public const string CurrentTenantId = "current.tenant_id";
     public const string CurrentBranchId = "current.branch_id";
     public const string CurrentDeviceId = "current.device_id";
+
+    /// <summary>"true" when this device joined an existing cloud account instead of creating the business.</summary>
+    public const string JoinedExistingAccount = "cloud.joined_existing_account";
+    public const string CloudLinkedAt = "cloud.linked_at";
+    public const string CloudRevokedAt = "cloud.revoked_at";
+    public const string CloudLastTokenRefreshAt = "cloud.last_token_refresh_at";
 }

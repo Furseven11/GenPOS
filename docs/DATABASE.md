@@ -24,36 +24,69 @@ not hardcoded) · `branches` **S1** (code, name, address, timezone, status; uniq
 `warehouses` · `terminals` (branch_id, device_id, terminal_code) · `business_settings` ·
 `subscription_plans`, `subscriptions` (SaaS, Phase 11).
 
-**Identity & devices** — `users` (username, email, password_hash, pin_hash, status) · `roles` ·
-`permissions` · `role_permissions` · `user_roles` · `user_branches` · `devices` **S1** (branch_id,
-device_name, platform, app_version, last_seen_at) · `device_credentials` (credential_hash, revoked_at) ·
+**Identity & devices** — `users` **S2** (username, display_name, password_hash, pin_hash, status,
+failed_attempts, locked_at, last_sign_in_at) · `roles` **S2** · permissions are a fixed catalogue in code (keys
+stored in `role_permissions` **S2**) · `user_roles` **S2** (role_id, branch_id nullable = all the user's stores) ·
+`user_branches` **S2** · `business_settings` **S2** (versioned JSON, e.g. security settings) · `devices` **S1** (branch_id,
+device_name, platform, app_version, last_seen_at) · cloud only, schema `identity` **S2**: `activation_codes`
+(code_hash, kind, expires_at, used_at), `device_credentials` (public_key, status, revoked_at),
+`device_refresh_tokens` (token_hash, family_id, used_at), `device_nonces` ·
 `audit_logs` (user, branch, action, entity_type, entity_id, old_values, new_values).
 
-**Catalog & pricing** — `categories` (parent_id) · `brands` · `units_of_measure` (decimal_precision) ·
-`products` (sku, name, product_type, category_id, brand_id, is_active) · `product_variants`
-(variant_sku, attributes_json) · `product_barcodes` (barcode, variant_id, unit_id; unique per tenant) ·
-`product_unit_conversions` · `price_lists` (branch_id nullable) · `product_prices` (selling_price,
-effective_from) · `tax_categories` · `tax_rates` (rate, effective_from/to).
+**Catalog & pricing** — `categories` **S3** (parent_id, depth ≤ 3) · `brands` **S3** · `units` **S3** (code,
+decimal_places 0–3) · `products` **S3** (sku unique per tenant, name, receipt_name ≤ 32, type, base_unit_id,
+tax_category_id, category_id, brand_id, allow_price_override, is_active, search_key) · `product_units` **S3**
+(pack sizes: unit_id, quantity_in_base) · `product_barcodes` **S3** (code, unit_id; unique — the device database
+holds one business, PostgreSQL will use tenant+code) · `price_lists` **S3** (branch_id null = all stores) ·
+`product_prices` **S3** (append-only: list, product, unit, amount — null on a store list = back to the default —
+effective_from, created_at, created_by) · `tax_categories` **S3** (VAT, VAT-EXEMPT, ZERO-RATED) · `tax_rates` **S3**
+(rate as scaled integer, effective_from) · tax settings live in `business_settings` (key `tax`) **S3**.
+Later: `product_variants` (variant_sku, attributes_json) if the owner needs variants (Sprint 03 question 1).
 
-**Sales** — `sales` (branch_id, terminal_id, invoice_number, cashier_id, customer_id, status
-Draft→Completed→Voided/PartiallyReturned/Returned, subtotal, discount_total, tax_total, grand_total,
-occurred_at, received_at; unique terminal+invoice_number) · `sale_items` (product_id, variant_id,
-name/sku/unit snapshots, quantity > 0, unit_price ≥ 0, discount_amount, tax_amount, line_total) ·
-`sale_item_taxes` · `sale_payments` (payment_method_id, amount, reference) · `payment_methods` ·
-`sale_discounts` · `sale_returns` + `sale_return_items` · `sale_voids` (reason, approved_by) ·
-`held_sales` · `receipt_templates`.
+**Sales** — `sales` **S5** (branch, device, user, number per device e.g. `SAL-1A2B3C4D-000123` from
+`document_sequences` — not the BIR series, which comes in Sprint 06 —, status Completed→Voided, price_mode
+Auto/WholesaleAll, customer_name text, gross, line_discounts, sale_discount, total, vatable_sales, vat_amount,
+vat_exempt_sales, zero_rated_sales, tendered, change, approved_by, void_id, occurred_at; index branch+occurred_at,
+unique number) + `sale_lines` **S5** (snapshots: product, sku, receipt name, unit and unit code, quantity,
+quantity_in_base, unit_price, list_price, price_source Retail/Break/WholesaleAll/Override, tax category, tax kind and
+rate, gross, line_discount, sale_discount_share, net, vat_amount, unit_cost and cost_amount for COGS) +
+`sale_payments` **S5** (method code and name, amount applied, tendered, change, reference) · `sale_voids` **S5**
+(number `VOD-…`, sale, sale number, reason, approved_by; unique per sale; the sale's stock comes back as reversing
+`Sale` movements) · `held_carts` **S5** (device-local drafts: label, cart JSON, user; never synced) ·
+`product_price_breaks` **S5** (append-only like prices: list, product, unit, min_quantity, price — null removes the
+break — effective_from) · `products.image_file` **S5** (photo file name in the app data folder) · sales settings
+(payment methods, discount limit, receipt footer) live in `business_settings` (key `sales`) **S5**.
+**S6** additions: `sales.invoice_number` (BIR series, unique per device), `special_discount_type`, `beneficiary_id`,
+`beneficiary_name`, `buyer_name`, `buyer_address`, `buyer_tin_encrypted`, `special_discounts`, `vat_exemptions`;
+`sale_lines.special_kind` (Qualified / Bnpc), `special_discount`, `vat_exemption`, `returnable`;
+`sale_voids.series_number` (void series, unique per device); `sale_returns` **S6** (`RET-…` number, series_number,
+sale, refund method code and name, reason, totals, approved_by) + `sale_return_lines` **S6** (sale line number,
+quantity, restock, gross, net, vat, cost). Refunds to a customer account are `ChargeReversal` lines in
+`customer_transactions`. Later: `receipt_templates`.
 
-**Inventory** — `stock_movements` (warehouse_id, product_id, variant_id, movement_type, quantity_delta,
-reference_type, reference_id, occurred_at) = source of truth · `stock_balances` (on_hand, reserved) =
-projection · `stock_adjustments` + items · `stock_transfers` (source_branch_id, destination_branch_id,
-status Draft→Dispatched→Received) + items · `stock_counts` + items · `inventory_cost_layers`
-(weighted average first, FIFO later).
+**Inventory** — `stock_movements` **S4** (append-only source of truth: branch, product, type, quantity_delta in base
+units, unit and quantity as entered, unit_cost, cost_amount, document_id, reason, reversal_of_id, user, device,
+approved_by, occurred_at) · `stock_balances` **S4** (projection updated in the same transaction: on_hand,
+average_cost, value, movement_count, reorder_level; unique branch+product) · `stock_documents` **S4** (opening,
+delivery, adjustment, conversion, count; Draft→Posted→Reversed; number per device e.g. `DLV-1A2B3C4D-000012`
+from `document_sequences`; supplier text, reference, reason, notes, blind count, category scope,
+reversal_of_id) + `stock_document_lines` **S4** (product, unit, quantity, quantity_in_base, unit_cost,
+direction, expected and counted for counts) · `cost_lots` **S4** (one per delivered or opening line: quantity,
+unit cost per base unit, supplier, received_at, is_reversed; for FIFO reports later) · `stock_transfers`
+(source_branch_id, destination_branch_id, status Draft→Dispatched→Received) + items (Phase 7).
 
 **Purchasing** — `suppliers` · `purchase_orders` + items · `goods_receipts` + items ·
 `purchase_invoices` · `purchase_returns`.
 
-**Customers & cash** — `customers` · `customer_addresses` · `customer_accounts` (credit_limit, balance) ·
-`customer_transactions` · `cash_sessions` (terminal, cashier, opening/closing amount, status) ·
+**Customers & cash** — `customers` **S5b** (code unique per tenant e.g. `C0001`, name, phone, address, notes,
+credit_limit, terms_days, status Active/Blocked/Inactive; versioned master data; no ID numbers) ·
+`customer_addresses` · `customer_accounts` **S5b** (per customer and store: balance — negative = advance —,
+last charge/payment, transaction_count; projection updated in the same transaction as the ledger line) ·
+`customer_transactions` **S5b** (append-only ledger: type Charge / Payment / ChargeReversal / PaymentReversal /
+Adjustment, signed amount, balance_after, reference type/id/number, reason, reversal_of_id, due_date, approved_by,
+occurred_at) · `customer_payments` **S5b** (`PAY-…` number per device, method, amount, tendered, change, reference,
+remarks, status) · `customer_payment_voids` **S5b** (`PVD-…`, payment, reason, approved_by) · `sales.customer_id`
+**S5b** (the sale's customer; `customer_name` stays as the snapshot) · `cash_sessions` (terminal, cashier, opening/closing amount, status) ·
 `cash_movements` · `cash_reconciliations` (per payment type: expected, actual, variance).
 
 **Accounting** — `chart_of_accounts` · `accounting_periods` · `journal_entries` (source_type,
@@ -69,6 +102,50 @@ enforced in Domain and by a DB check/trigger on PostgreSQL; posted = immutable �
 `payroll_items` · `payroll_item_details` · `payroll_adjustments` · `payslips`. Statutory rules
 (BIR, SSS, PhilHealth, Pag-IBIG) are versioned, effective-dated configuration, never hardcoded; each run
 stores the rule version and inputs used.
+
+**BIR compliance as built in Sprint 06 (SQLite)** — `terminal_registrations` **S6** (append-only, effective-dated BIR
+details per device; a cleared row turns the registered layout off) · `document_series` **S6** (device, type
+Invoice/Void/Return, last number; unique device+type, row-version concurrency; numbers are taken inside the
+document's transaction) · `terminal_totals` **S6** (append-only increments per document) + `terminal_total_balances`
+**S6** (projection: grand total = accumulated net sales, gross, regular and special discounts, VAT exemptions, vatable,
+VAT, exempt, zero-rated, voids, returns and counters) · `ejournal_entries` **S6** (device, sequence, document type and
+number, exact text, occurred_at, previous hash, SHA-256 hash) · `discount_beneficiaries` **S6** (type, name,
+`id_number_encrypted` and `tin_encrypted` (AES-256-GCM), `id_lookup` (HMAC for search), last 4, customer) · product
+flags `products.sc_pwd_qualified`, `bnpc`, `returnable` **S6** · discount rules in `business_settings` (key
+`discounts`) **S6**. Not yet: customer TIN/registered address (buyer details are typed per sale), z-readings (S07).
+
+**Cash and readings as built in Sprint 07 (SQLite)** — `cash_sessions` **S7** (device, number, opened by/at, starting
+fund, status, closed by/at, expected, counted, over/short, reason, approved by, z_reading_id; one open per device via
+a filtered unique index on device + status) + `cash_count_lines` **S7** (denomination,
+quantity, amount) · `cash_movements` **S7** (append-only; session, kind, reason, signed amount, is_cash, payment
+method code and name, document id and number, note, user, approved by) · `readings` **S7** (X or Z, number, z_counter unique per
+device, session, business date, period, from/to totals sequence, previous and present grand total, gross, net,
+totals JSON, exact text) · `terminal_totals.sequence` **S7** (per device, backfilled in order) · cash settings in
+`business_settings` (key `cash`) **S7**.
+
+**Suppliers, purchases and expenses as built in Sprint 08 (SQLite)** — `suppliers` **S8** (code unique, name, contact,
+phone, address, `tin_protected` (AES-256-GCM), terms days, notes, status) · `supplier_accounts` **S8** (balance, last
+activity) + `supplier_transactions` **S8** (append-only; kind delivery/payment/adjustment/reversal, number, signed
+amount, balance after, method, from drawer, cash movement id, stock document id, reverses id, user, approved by) ·
+`purchase_orders` **S8** (number, supplier, status, expected date, note, ordered/received/cancelled at) +
+`purchase_order_lines` **S8** (product, unit, quantity, expected cost, received quantity) · `expenses` **S8** (number,
+category, amount, method, from drawer, `cash_movement_id` unique when set, supplier, note, voided at/by/reason) ·
+`stock_documents.supplier_id`, `purchase_order_id` **S8** · `sales.cost_total` **S8** (sum of line costs, backfilled) ·
+expense categories in `business_settings` (key `expenses`) **S8**.
+
+**Sprint 08b (SQLite)** — `sales.discount_recipient_name`, `discount_recipient_id_encrypted` (AES-256-GCM),
+`discount_recipient_id_last4` **S8b** (optional record of who got a cashier/manager discount; never printed) ·
+built-in brands, categories and units seeded with fixed ids (`SeedIds`) once per `catalog.builtin_lists_version`
+(app setting) **S8b**.
+
+**Sprint 08d (SQLite, migration `S8d_EServices`)** — `service_transactions` **S8d** (number `SVC-…`, kind,
+provider code/name snapshot, wallet, `account_protected` AES-256-GCM + `account_last4`, customer name, amount
+(principal, never a sale), fee, fee_deducted, commission, reference, `fee_sale_id` → the "Service fee" sale, status,
+voided at/by/reason) · `service_wallets` **S8d** (store float per branch and wallet code; balance projection,
+entry_count) · `service_wallet_ledger` **S8d** (append-only, signed amount, `balance_after`, type, reference, reason)
+· `cash_movements.kind` gains `ServiceIn`/`ServiceOut`, reason `ServiceFloat` (text enums, no schema change) ·
+wallets, providers, fee table and load commissions in `business_settings` (key `services`, versioned and
+effective-dated) **S8d** · built-in product `SVCFEE` "Service fee" (seed id, ₱0 price, price set per sale).
 
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,

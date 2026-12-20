@@ -22,6 +22,69 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("UniversalPOS.Domain.Devices.ActivationCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid?>("UsedByDeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("used_by_device_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_activation_codes");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_activation_codes_branch_id");
+
+                    b.HasIndex("CodeHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_activation_codes_code_hash");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_activation_codes_tenant_id");
+
+                    b.ToTable("activation_codes", "identity");
+                });
+
             modelBuilder.Entity("UniversalPOS.Domain.Devices.Device", b =>
                 {
                     b.Property<Guid>("Id")
@@ -85,6 +148,151 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasDatabaseName("ix_devices_tenant_id_branch_id");
 
                     b.ToTable("devices", "identity");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Devices.DeviceCredential", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Algorithm")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("algorithm");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<DateTimeOffset>("EnrolledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enrolled_at");
+
+                    b.Property<string>("PublicKeySpki")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("public_key_spki");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("RevokedReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("revoked_reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_device_credentials");
+
+                    b.HasIndex("DeviceId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_device_credentials_device_id");
+
+                    b.HasIndex("TenantId", "DeviceId")
+                        .HasDatabaseName("ix_device_credentials_tenant_id_device_id");
+
+                    b.ToTable("device_credentials", "identity");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Devices.DeviceNonce", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("NonceHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("nonce_hash");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_device_nonces");
+
+                    b.HasIndex("DeviceId", "NonceHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_device_nonces_device_id_nonce_hash");
+
+                    b.ToTable("device_nonces", "identity");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Devices.DeviceRefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("family_id");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_device_refresh_tokens");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_device_refresh_tokens_token_hash");
+
+                    b.HasIndex("DeviceId", "FamilyId")
+                        .HasDatabaseName("ix_device_refresh_tokens_device_id_family_id");
+
+                    b.ToTable("device_refresh_tokens", "identity");
                 });
 
             modelBuilder.Entity("UniversalPOS.Domain.Organization.Branch", b =>
@@ -366,6 +574,21 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                     b.ToTable("sync_inbox", "sync");
                 });
 
+            modelBuilder.Entity("UniversalPOS.Domain.Devices.ActivationCode", b =>
+                {
+                    b.HasOne("UniversalPOS.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_activation_codes_branches_branch_id");
+
+                    b.HasOne("UniversalPOS.Domain.Organization.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_activation_codes_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("UniversalPOS.Domain.Devices.Device", b =>
                 {
                     b.HasOne("UniversalPOS.Domain.Organization.Tenant", null)
@@ -382,6 +605,37 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_devices_branches_tenant_id_branch_id");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Devices.DeviceCredential", b =>
+                {
+                    b.HasOne("UniversalPOS.Domain.Devices.Device", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DeviceId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_device_credentials_devices_tenant_id_device_id");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Devices.DeviceNonce", b =>
+                {
+                    b.HasOne("UniversalPOS.Domain.Devices.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_device_nonces_devices_device_id");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Devices.DeviceRefreshToken", b =>
+                {
+                    b.HasOne("UniversalPOS.Domain.Devices.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_device_refresh_tokens_devices_device_id");
                 });
 
             modelBuilder.Entity("UniversalPOS.Domain.Organization.Branch", b =>

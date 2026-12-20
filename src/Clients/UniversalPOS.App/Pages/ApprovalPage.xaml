@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             x:Class="UniversalPOS.App.Pages.ApprovalPage"
+             x:DataType="vm:ApprovalViewModel"
+             Title="Manager approval">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
+            <controls:BrandHeader />
+            <Label Text="Manager approval needed" Style="{StaticResource Title}" />
+            <Label Text="{Binding ActionDescription}" FontAttributes="Bold" />
+            <Label Text="A manager enters their username and PIN to approve this once." Style="{StaticResource Caption}" />
+
+            <Label Text="Manager username" />
+            <Entry Text="{Binding Username}" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+            <controls:PinPad x:Name="PinPad" BindingContext="{Binding Pin}" />
+
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Button Text="Approve" Command="{Binding ApproveCommand}" />
+            <Button Text="Cancel" Style="{StaticResource SecondaryButton}" Command="{Binding CancelCommand}" />
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

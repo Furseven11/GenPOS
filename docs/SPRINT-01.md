@@ -15,7 +15,23 @@ smoke test), task 1 (prerequisites), task 13 (run on the Z108, release-signed AP
 keeps data). See `docs/DEVELOPMENT.md` for the local setup.
 
 **Windows verified on the owner's PC (Dec 12, 2026):** app opens, "Start offline" completes, Home shows 4 pending
-changes and "Online — cloud API reachable" against the local Cloud API + Docker PostgreSQL.
+changes and "Online — cloud API reachable" against the local Cloud API + Docker PostgreSQL. The keyboard-wedge
+scanner path was checked on the PC by typing a code (the app read it as a scan).
+
+**Closed by the owner (Dec 12, 2026):** Sprint 01 is accepted on the Windows PC and work moves to Sprint 02.
+The Z108 is at another branch, so the device checks below are **deferred** to the next branch visit and are
+repeated as Sprint 02 task 20. CodeQL was dropped: the owner chose no paid tools (see `docs/SECURITY.md` §7).
+
+### Deferred / open
+
+| Item | From | Status |
+|---|---|---|
+| Z108 smoke test: `adb devices`, Android version, RAM/storage | task 0 | deferred to next branch visit |
+| Z108 scanner hardware: does the scan button type into a field (keyboard mode)? | task 0 | deferred (keyboard-wedge path verified on PC only) |
+| Printer paper width (58/80 mm), cash drawer on RJ12 | task 0 | deferred |
+| Android app runs on the Z108, layout at 800 × 1280 | task 13 | deferred (debug APK already built) |
+| Release-signed APK installs from USB stick; newer build over it keeps data | task 13, acceptance | deferred |
+| CodeQL workflow (needs paid code scanning on the private repo) | task 12 | removed: no paid tools (owner, Dec 12) |
 
 ## Prerequisites (owner's machine — verify, don't assume)
 
@@ -26,14 +42,14 @@ changes and "Online — cloud API reachable" against the local Cloud API + Docke
 
 ## Tasks
 
-- [ ] 0. **Device smoke test (before any UniversalPOS code).** With the owner: confirm USB debugging is
+- [ ] 0. *(deferred — see above)* **Device smoke test (before any UniversalPOS code).** With the owner: confirm USB debugging is
         on and `adb devices` shows the Z108 as `device`; create a throwaway default .NET MAUI app outside
         the repo, run it on the Z108, and confirm it opens. Then help the owner run the scanner test
         (focus a text field, press the scan button on a barcode) and record in `docs/HARDWARE-Z108.md`:
         Android version, RAM/storage (`adb shell getprop ro.build.version.release`,
         `adb shell cat /proc/meminfo`), whether sideloading works, whether the scanner types into the
         field (keyboard mode), and printer paper width. Delete the throwaway app afterwards.
-- [ ] 1. Verify prerequisites above; report versions. Stop and tell the owner if anything is missing.
+- [x] 1. Verify prerequisites above; report versions. Stop and tell the owner if anything is missing.
 - [x] 2. Root files: `global.json` (pin installed 10.0.x SDK, `rollForward: latestFeature`),
         `Directory.Build.props` (Nullable, ImplicitUsings, LangVersion latest, AnalysisLevel latest,
         TreatWarningsAsErrors — may be false during this sprint only), `Directory.Packages.props`
@@ -81,11 +97,11 @@ changes and "Online — cloud API reachable" against the local Cloud API + Docke
         SHAs, minimal `permissions:`. Add `.github/dependabot.yml` (nuget + github-actions). ~~CodeQL workflow~~
         deferred: no paid tools (CodeQL/secret scanning are paid on private repos). Remind the owner to
         enable branch protection on `main` in the repo settings.
-- [ ] 13. Build and run: Windows app opens; Android app opens **on the owner's ZCS Z108 over USB
+- [ ] 13. *(Windows done; Z108 deferred)* Build and run: Windows app opens; Android app opens **on the owner's ZCS Z108 over USB
         debugging** (emulator only if the device isn't connected); layout usable at 800 × 1280 portrait; both can "Start offline"
         and show pending outbox count > 0; Cloud API health returns OK against local PostgreSQL.
 - [x] 14. Update `docs/` with anything that changed; list all files created.
-- [ ] 15. Commit the working foundation in logical commits. Ask the owner before pushing.
+- [x] 15. Commit the working foundation in logical commits. Ask the owner before pushing.
 
 ## Commands (PowerShell, from repo root)
 

@@ -1,0 +1,182 @@
+using UniversalPOS.Domain.Sales;
+
+namespace UniversalPOS.Application.Sales;
+
+public static class SalesEvents
+{
+    public const string SaleCompleted = "sales.sale.completed";
+    public const string SaleVoided = "sales.sale.voided";
+    public const string PriceBreaksSet = "catalog.price_breaks.set";
+}
+
+/// <summary>One cart line as the till keeps it. Prices are always looked up again; only an override price is taken from here.</summary>
+/// <param name="Quantity">Quantity of <paramref name="UnitId"/> (e.g. 2.5 KG or 3 SACK).</param>
+/// <param name="OverridePrice">A changed unit price (products that allow it; needs sales.price_override).</param>
+/// <param name="Discount">Line discount as ₱ or, with <paramref name="DiscountPercent"/>, as % of the line.</param>
+/// <param name="Amount">Set when the line was entered as "₱ amount" (shown on the line; the quantity is what is sold).</param>
+public sealed record CartLineInput(
+    Guid ProductId,
+    Guid UnitId,
+    decimal Quantity,
+    decimal? OverridePrice = null,
+    decimal Discount = 0,
+    bool DiscountPercent = false,
+    decimal? Amount = null);
+
+public sealed record CartInput(
+    PriceMode PriceMode,
+    IReadOnlyList<CartLineInput> Lines,
+    decimal SaleDiscount = 0,
+    bool SaleDiscountPercent = false,
+    string? CustomerName = null,
+    Guid? CustomerId = null,
+    Compliance.SpecialDiscountInput? Special = null)
+{
+    public static CartInput Empty { get; } = new(PriceMode.Auto, []);
+}
+
+public sealed record UnitChoice(Guid UnitId, string Code, decimal QuantityInBase, int DecimalPlaces);
+
+/// <param name="StockWarning">Set when the cart takes more than the store shows on hand (the sale is still allowed).</param>
+/// <param name="BreakHint">The product unit's price breaks, e.g. "10+ ₱1,150 · 50+ ₱1,120".</param>
+public sealed record PricedLine(
+    int Index,
+    Guid ProductId,
+    string Sku,
+    string Name,
+    Guid UnitId,
+    string UnitCode,
+    int DecimalPlaces,
+    decimal Quantity,
+    decimal QuantityInBase,
+    decimal UnitPrice,
+    decimal ListPrice,
+    LinePriceSource PriceSource,
+    decimal Gross,
+    decimal Discount,
+    decimal Net,
+    decimal? Amount,
+    bool AllowPriceOverride,
+    string? StockWarning,
+    string? BreakHint,
+    IReadOnlyList<UnitChoice> Units,
+    decimal SpecialDiscount = 0,
+    decimal VatExemption = 0,
+    bool HasSpecial = false);
+
+/// <param name="MaxDiscountPercent">Largest line or sale discount in the cart, as % (compared with the cashier limit).</param>
+public sealed record PricedCart(
+    IReadOnlyList<PricedLine> Lines,
+    decimal Gross,
+    decimal LineDiscounts,
+    decimal SaleDiscount,
+    decimal Total,
+    decimal VatableSales,
+    decimal Vat,
+    decimal VatExemptSales,
+    decimal ZeroRatedSales,
+    decimal ItemCount,
+    decimal MaxDiscountPercent,
+    decimal DiscountLimitPercent,
+    bool HasOverride,
+    decimal SpecialDiscounts = 0,
+    decimal VatExemptions = 0,
+    string? SpecialType = null,
+    string? SpecialNote = null,
+    bool AskBuyerDetails = false);
+
+/// <summary>Money handed over in one way of paying.</summary>
+public sealed record TenderInput(string MethodCode, decimal Amount, string? Reference = null);
+
+/// <param name="Buyer">Buyer's registered name, address and TIN for the document (asked at or above the configured amount).</param>
+public sealed record CompleteSaleCommand(CartInput Cart, IReadOnlyList<TenderInput> Tenders, Guid? ApprovalId = null,
+    Compliance.BuyerInput? Buyer = null, DiscountRecipientInput? DiscountRecipient = null);
+
+/// <summary>Optional name and ID number of the customer who got a cashier or manager discount (internal record).</summary>
+public sealed record DiscountRecipientInput(string? Name, string? IdNumber);
+
+/// <param name="Charged">Part charged to the customer's account (utang).</param>
+/// <param name="CustomerBalance">The customer's balance after the sale, when a customer was chosen.</param>
+/// <param name="SeriesNumber">The terminal's series number of the sale (BIR series).</param>
+public sealed record CompleteSaleResult(Guid SaleId, string Number, decimal Total, decimal Tendered, decimal Change, bool PaidWithCash,
+    decimal Charged = 0, decimal? CustomerBalance = null, string? SeriesNumber = null);
+
+public sealed record VoidSaleCommand(Guid SaleId, string Reason, Guid? ApprovalId = null);
+
+public sealed record HoldCartCommand(CartInput Cart, string? Label = null);
+
+public sealed record HeldCartRow(Guid Id, string Label, DateTimeOffset CreatedAt, int LineCount, string CashierName);
+
+/// <summary>A product tile on the till.</summary>
+/// <param name="OnHandText">Stock in the base unit, e.g. "120 KG", or null for non-stock items.</param>
+public sealed record TillTile(
+    Guid ProductId,
+    string Sku,
+    string Name,
+    Guid UnitId,
+    string UnitCode,
+    decimal? Price,
+    string? OnHandText,
+    bool IsLow,
+    string? ImageFile,
+    string? BreakHint,
+    bool AllowsDecimals);
+
+public sealed record TillCategory(Guid Id, string Name);
+
+public sealed record SaleListRow(
+    Guid Id,
+    string Number,
+    DateTimeOffset OccurredAt,
+    decimal Total,
+    string Payment,
+    string CashierName,
+    int LineCount,
+    bool IsVoided,
+    string? SeriesNumber = null);
+
+public sealed record PaymentTotal(string MethodCode, string MethodName, decimal Amount, int Count);
+
+/// <param name="Total">Completed (not voided) sales.</param>
+public sealed record SalesDay(DateOnly Day, IReadOnlyList<SaleListRow> Rows, int Count, decimal Total, decimal Voided,
+    IReadOnlyList<PaymentTotal> ByMethod, bool AllUsers);
+
+public sealed record SaleLineView(int LineNumber, string Name, string Sku, string UnitCode, decimal Quantity, decimal UnitPrice,
+    decimal ListPrice, LinePriceSource PriceSource, decimal Discount, decimal Net);
+
+public sealed record SalePaymentView(string MethodName, decimal Amount, decimal Tendered, decimal Change, string? Reference);
+
+public sealed record SaleDetails(
+    Guid Id,
+    string Number,
+    DateTimeOffset OccurredAt,
+    string CashierName,
+    string? CustomerName,
+    PriceMode PriceMode,
+    IReadOnlyList<SaleLineView> Lines,
+    IReadOnlyList<SalePaymentView> Payments,
+    decimal Gross,
+    decimal Discounts,
+    decimal Total,
+    decimal Vat,
+    decimal Change,
+    bool IsVoided,
+    string? VoidNumber,
+    string? VoidReason,
+    bool CanVoidToday,
+    string? SeriesNumber = null,
+    string? SpecialType = null,
+    decimal SpecialDiscounts = 0,
+    decimal VatExemptions = 0,
+    decimal Returned = 0,
+    bool HasReturns = false,
+    string? BuyerName = null,
+    string? DiscountRecipient = null);
+
+public sealed record PriceBreakInput(decimal MinQuantity, decimal Price);
+
+public sealed record SetPriceBreaksCommand(Guid ProductId, Guid UnitId, IReadOnlyList<PriceBreakInput> Breaks, Guid? ApprovalId = null);
+
+public sealed record UnitPriceBreaks(Guid UnitId, string UnitCode, IReadOnlyList<PriceBreakInput> Breaks);
+
+public sealed record SetProductImageCommand(Guid ProductId, string? FileName, Guid? ApprovalId = null);

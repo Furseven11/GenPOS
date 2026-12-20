@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:identity="clr-namespace:UniversalPOS.Application.Identity;assembly=UniversalPOS.Application"
+             x:Class="UniversalPOS.App.Pages.SignInPage"
+             x:DataType="vm:SignInViewModel"
+             Title="Sign in">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
+            <controls:BrandHeader />
+            <Label Text="Sign in" Style="{StaticResource Title}" />
+            <Label Text="{Binding StoreName}" Style="{StaticResource Caption}" />
+
+            <!-- Step 1 (tiles style): pick your name -->
+            <VerticalStackLayout IsVisible="{Binding ShowTiles}" Spacing="8">
+                <Label Text="Tap your name" />
+                <CollectionView ItemsSource="{Binding Users}" SelectionMode="Single"
+                                SelectedItem="{Binding SelectedUser, Mode=TwoWay}">
+                    <CollectionView.ItemsLayout>
+                        <GridItemsLayout Orientation="Vertical" Span="3" HorizontalItemSpacing="8" VerticalItemSpacing="8" />
+                    </CollectionView.ItemsLayout>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="identity:SignInUser">
+                            <Border Padding="12" StrokeShape="RoundRectangle 8" HeightRequest="80">
+                                <VerticalStackLayout VerticalOptions="Center">
+                                    <Label Text="{Binding DisplayName}" FontAttributes="Bold" HorizontalTextAlignment="Center"
+                                           LineBreakMode="TailTruncation" />
+                                    <Label Text="Locked" TextColor="{StaticResource Danger}" HorizontalTextAlignment="Center"
+                                           IsVisible="{Binding IsLocked}" FontSize="12" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </VerticalStackLayout>
+
+            <!-- Step 2: PIN (or password) -->
+            <VerticalStackLayout IsVisible="{Binding ShowCredentials}" Spacing="10">
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding UseTiles}">
+                    <Label Text="{Binding SelectedName}" FontSize="20" FontAttributes="Bold" VerticalOptions="Center" />
+                    <Button Grid.Column="1" Text="Not you?" Style="{StaticResource SecondaryButton}"
+                            Command="{Binding ChooseOtherUserCommand}" />
+                </Grid>
+
+                <VerticalStackLayout IsVisible="{Binding ShowUsernameBox}" Spacing="6">
+                    <Label Text="Username" />
+                    <Entry Text="{Binding Username}" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                </VerticalStackLayout>
+
+                <ContentView IsVisible="{Binding UsePin}">
+                    <controls:PinPad x:Name="PinPad" BindingContext="{Binding Pin}" />
+                </ContentView>
+
+                <VerticalStackLayout IsVisible="{Binding UsePassword}" Spacing="6">
+                    <Label Text="Password" />
+                    <Entry x:Name="PasswordBox" Text="{Binding Password}" IsPassword="True" />
+                </VerticalStackLayout>
+
+                <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+                <Button Text="Sign in" Command="{Binding SignInCommand}" IsEnabled="{Binding IsNotBusy}" />
+                <Button Text="Use password instead" Style="{StaticResource SecondaryButton}" IsVisible="{Binding UsePin}"
+                        Command="{Binding TogglePasswordCommand}" />
+                <Button Text="Use PIN instead" Style="{StaticResource SecondaryButton}" IsVisible="{Binding UsePassword}"
+                        Command="{Binding TogglePasswordCommand}" />
+            </VerticalStackLayout>
+
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

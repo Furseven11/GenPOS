@@ -1,4 +1,7 @@
-# UniversalPOS
+# TindahanMate POS (code name UniversalPOS)
+
+**TindahanMate POS** by Fourseventechnology.com — *Your trusted partner in every sale.* The code, projects and
+namespaces keep the internal name `UniversalPOS`; the Android app id stays `com.universalpos.app`.
 
 Offline-first POS and business management for Android (ZCS Z108) and Windows, built with .NET 10 MAUI,
 with an ASP.NET Core Cloud API on PostgreSQL for sync and monitoring.

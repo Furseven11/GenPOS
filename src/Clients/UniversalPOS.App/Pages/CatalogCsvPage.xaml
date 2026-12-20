@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.CatalogCsvPage"
+             x:DataType="vm:CatalogCsvViewModel"
+             Title="Import or export">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
+            <Label Text="Import or export products" Style="{StaticResource Title}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" />
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Export" FontAttributes="Bold" />
+                    <Label Text="Saves every product, pack size, barcode and all-stores price to a CSV file you can open in a spreadsheet."
+                           Style="{StaticResource Caption}" />
+                    <Button Text="Export to CSV" Command="{Binding ExportCommand}" IsEnabled="{Binding IsNotBusy}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Import" FontAttributes="Bold" />
+                    <Label Text="Adds new products and updates existing ones by SKU. Nothing is deleted. The file is checked first; if any row is wrong, nothing is imported."
+                           Style="{StaticResource Caption}" />
+                    <Button Text="Choose CSV file" Style="{StaticResource SecondaryButton}" Command="{Binding ChooseFileCommand}" IsEnabled="{Binding IsNotBusy}" />
+                    <Label Text="{Binding FileName, StringFormat='File: {0}'}" IsVisible="{Binding FileName, Converter={StaticResource IsNotNullConverter}}" />
+                    <Label Text="{Binding Summary}" />
+                    <CollectionView ItemsSource="{Binding Problems}" IsVisible="{Binding HasProblems}" MaximumHeightRequest="320">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Label Text="{Binding .}" TextColor="{StaticResource Danger}" Padding="0,4" />
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                    <Button Text="Import now" Command="{Binding ImportCommand}" IsVisible="{Binding CanImport}" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

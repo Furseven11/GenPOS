@@ -31,6 +31,12 @@ internal sealed class BranchRepository(LocalDbContext db) : IBranchRepository
     public Task<Branch?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
         db.Branches.FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
 
+    public async Task<IReadOnlyList<Branch>> ListAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        var saved = await db.Branches.Where(b => b.TenantId == tenantId).ToListAsync(cancellationToken);
+        return [.. saved, .. db.Branches.Local.Where(b => b.TenantId == tenantId && saved.All(s => s.Id != b.Id))];
+    }
+
     public void Add(Branch branch) => db.Branches.Add(branch);
 }
 
@@ -38,6 +44,9 @@ internal sealed class DeviceRepository(LocalDbContext db) : IDeviceRepository
 {
     public Task<Device?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
         db.Devices.FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+
+    public Task<bool> AnyInBranchAsync(Guid branchId, CancellationToken cancellationToken = default) =>
+        db.Devices.AnyAsync(d => d.BranchId == branchId, cancellationToken);
 
     public void Add(Device device) => db.Devices.Add(device);
 }

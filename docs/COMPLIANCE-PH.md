@@ -45,6 +45,13 @@ thresholds that are marked *configurable*.
   original invoice number. Originals are never altered or deleted.
 - **Reprints** print `REPRINT` with the reprint date/time, create no new sale, change no data, require
   permission and are logged.
+- **Credit sales and collections (utang, Sprint 05b).** A sale charged to a customer's account is still a
+  sale at that moment: the receipt marks "Charged to account" and the balance after the sale. A later payment on
+  account gets a separate `PAY-…` payment slip, which until registration is headed `PAYMENT SLIP` plus the
+  `NOT AN INVOICE` line. **Question for the tax practitioner:** under RR 7-2024, should a credit sale print a
+  "Charge Invoice" (and a cash sale a "Cash Invoice") in their own series, and what document, if any, the store
+  issues when it collects utang (no "Official Receipt" any more). The wording and series are configuration, so the
+  answer can be applied in Sprint 06 without a redesign.
 - Offline sales sync later without duplicate or skipped numbers (already guaranteed by per-terminal
   sequences). **If the local database is lost**, the terminal must not issue invoices until the last
   invoice number, grand total and Z-counter are restored from the cloud copy; it must never restart at 1.
@@ -91,6 +98,80 @@ categories, caps, required beneficiary fields), reviewed by the owner's accounta
   discount, VAT exemption; print space for the beneficiary's **signature** on in-store transactions.
 - The invoice shows the detailed breakdown (20% discount and 12% VAT exemption separately).
 - Keep the separate discount records needed for the establishment's tax deduction claims.
+
+### Status in the app (Sprint 06, app 0.7.0)
+
+Built: per-terminal gap-free series for sales, voids and returns (10 digits, taken in the document's transaction);
+non-resettable accumulated grand total and running totals; hash-chained e-journal of every printed document (sale,
+void, return, reprint, payment slip, payment void) with TXT/CSV export and a chain check; BIR registration screen
+(effective-dated; the registered layout is used only when every field is filled in, and old documents keep the
+layout of their own time); SC/PWD 20 % + VAT exemption on items flagged "SC/PWD 20 %", SC/PWD 5 % on items flagged
+"BNPC" up to ₱2,500 of purchases per beneficiary per Monday–Sunday week (JAO 24-02), one beneficiary per sale, ID
+numbers and TINs encrypted (AES-256-GCM); discount register with CSV; buyer details asked from ₱1,000 (optional);
+returns within 30 days with refund in cash, the original method or to the customer's account. Solo Parent, NAAC and
+MOV are configured but off. Deferred: the "restore first" lock after data
+loss (Sprint 09), BNPC cap across terminals (needs sync), customer TIN on the customer record.
+
+How the app computes SC/PWD on a VAT item (to confirm): price ₱112 → VAT-exclusive base ₱100 → VAT exemption ₱12 →
+20 % discount ₱20 → customer pays ₱80, recorded as a VAT-exempt sale of ₱80. BNPC 5 % is taken on the price with VAT,
+and VAT is computed on what the customer pays.
+
+### Questions for the tax practitioner (added in Sprint 06)
+
+1. On an SC/PWD sale, should the invoice show the VAT-exempt sale as the amount after the 20 % (₱80 in the example
+   above) or before it (₱100)?
+2. Titles: "CASH INVOICE" for cash sales and "CHARGE INVOICE" for credit sales, one series for both — correct, or
+   two series?
+3. May the beneficiary's full OSCA/PWD ID number print on the invoice (the app does once registered), or should it
+   be masked like on the unregistered slip?
+4. Which of the store's items count as basic necessities and prime commodities (rice, sugar, cooking oil …), and do
+   agrivet medicines qualify for the SC/PWD 20 %?
+5. The exact footer phrase and validity statement required on the registered invoice.
+
+### Status in the app (Sprint 07, app 0.8.0)
+
+Built: shifts per terminal with a starting cash fund and a blind closing count; cash in/out and no-sale drawer opens
+recorded with slips and manager approval; X-reading per shift (and "so far"); Z-reading once per business day after
+all shifts close, with a gap-free, never-reset Z-counter, previous and present grand total (present = previous + net
+sales of the period), totals since the previous Z and a breakdown by payment method; reprints marked `REPRINT`; all
+in the e-journal. No Z is taken on a day with no sales (the next Z covers everything since the last one).
+
+### Questions for the tax practitioner (added in Sprint 07)
+
+1. Must a Z-reading be produced for a business day with no sales (a zero Z), or is it enough that the next Z covers
+   the period?
+2. Is a Z-reading taken after midnight for the previous business day acceptable, and should it carry that day's date
+   or the date it was printed?
+3. Must the X-reading list cash in/out and no-sale opens, or only the sales totals?
+
+### Status in the app (Sprint 08, app 0.9.0)
+
+Built: backend reports on the device (sales summary by tax per day with voids and returns, special discounts by
+type, voids, returns, reprints), exportable to CSV and audited; monthly sales export per terminal with one row per
+day from the Z-readings (zero days included, MIN shown as `NOT REGISTERED` until registration).
+
+### Questions for the tax practitioner (added in Sprint 08)
+
+1. The exact column layout, file format and submission channel for the monthly sales report per machine (is our CSV
+   with daily Z rows acceptable, or is a BIR template required?).
+2. Must supplier purchases and expenses be kept in a BIR-format purchase book on the device, or is that part of the
+   later accounting phase (books of accounts)?
+
+### Status in the app (Sprint 08d, app 0.12.0)
+
+Built: e-wallet cash-in/cash-out, bank transfer, load and bills payments recorded as services. The principal is the
+customer's money passing through: it is drawer cash (`ServiceIn`/`ServiceOut`) and a store-wallet ledger line,
+**never** a sale, never in the grand total or VAT. The store's fee is sold as the built-in "Service fee" item (VATable
+by default) on its own sales document, so it is in the series, grand total and Z-reading. Load commissions are
+reported as services income only. X/Z-readings print "Services cash in/out" lines so the cash count balances.
+
+### Questions for the tax practitioner (added in Sprint 08d)
+
+1. Is selling the service fee as a VATable "Service fee" item on the sales series right, or should fees be
+   VAT-exempt or kept off the sales series as other income?
+2. How should load/e-wallet commissions (dealer discounts) be reported: as income when earned, and on which document?
+3. Does acting as a payment centre (bills, cash-in/out) need any BIR or BSP registration (e.g. as a cash agent of the
+   e-wallet) or a separate document for the customer beyond our "service acknowledgement" slip?
 
 ## 4. Electronic invoicing (EIS) — design-ready, not yet built
 

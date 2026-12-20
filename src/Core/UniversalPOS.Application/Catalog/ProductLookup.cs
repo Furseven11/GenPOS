@@ -1,0 +1,210 @@
+using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.Common;
+using UniversalPOS.Application.Identity;
+using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Common;
+
+namespace UniversalPOS.Application.Catalog;
+
+/// <summary>A scanned barcode resolved to what the till needs.</summary>
+public sealed record PriceCheckResult(
+    Guid ProductId,
+    string Sku,
+    string Name,
+    string ReceiptName,
+    Guid UnitId,
+    string UnitCode,
+    decimal QuantityInBase,
+    decimal? Price,
+    PriceSource? PriceSource,
+    TaxKind TaxKind,
+    decimal TaxRate,
+    bool IsActive);
+
+public sealed record ProductListItem(Guid Id, string Sku, string Name, string UnitCode, decimal? Price, bool IsActive);
+
+public sealed record ScheduledPrice(decimal? Amount, DateTimeOffset EffectiveFrom, bool StoreList);
+
+/// <param name="Price">Price in force at this store now.</param>
+/// <param name="DefaultPrice">Price in force in the default list now.</param>
+/// <param name="StorePrice">This store's own price in force now, if any.</param>
+public sealed record ProductUnitDetails(
+    Guid UnitId,
+    string UnitCode,
+    string UnitName,
+    decimal QuantityInBase,
+    bool IsBase,
+    decimal? Price,
+    decimal? DefaultPrice,
+    decimal? StorePrice,
+    IReadOnlyList<ScheduledPrice> Scheduled);
+
+public sealed record ProductBarcodeDetails(string Code, Guid UnitId, string UnitCode);
+
+public sealed record ProductDetails(
+    Guid Id,
+    string Sku,
+    string Name,
+    string ReceiptName,
+    ProductType Type,
+    Guid BaseUnitId,
+    Guid TaxCategoryId,
+    Guid? CategoryId,
+    Guid? BrandId,
+    bool AllowPriceOverride,
+    bool IsActive,
+    IReadOnlyList<ProductUnitDetails> Units,
+    IReadOnlyList<ProductBarcodeDetails> Barcodes,
+    string? ImageFile = null,
+    bool ScPwdQualified = false,
+    bool Bnpc = false,
+    bool Returnable = true);
+
+/// <summary>Reads for the product screens and the till: scan lookup, search, details. Any signed-in user.</summary>
+public sealed class ProductLookup(
+    IAuthorizationService authorization,
+    IProductRepository products,
+    IUnitRepository units,
+    ITaxRepository taxes,
+    IPriceListRepository priceLists,
+    IPriceRepository prices,
+    IClock clock)
+{
+    public async Task<PriceCheckResult?> FindByBarcodeAsync(string barcode, CancellationToken cancellationToken = default)
+    {
+        var actor = authorization.RequireSignedIn();
+        if (string.IsNullOrWhiteSpace(barcode))
+        {
+            return null;
+        }
+
+        var code = barcode.Trim().ToUpperInvariant();
+        var product = await products.FindByBarcodeAsync(actor.TenantId, code, cancellationToken);
+        if (product is null)
+        {
+            return null;
+        }
+
+        var unitId = product.Barcodes.First(b => b.Code == code).UnitId;
+        var unitList = await units.ListAsync(actor.TenantId, cancellationToken);
+        var (defaultList, storeList) = await ListsAsync(actor, cancellationToken);
+        var productPrices = await prices.ListForProductsAsync([product.Id], cancellationToken);
+        var now = clock.UtcNow;
+        var resolved = defaultList is null
+            ? null
+            : PriceResolver.Resolve(productPrices.Where(p => p.UnitId == unitId), defaultList.Id, storeList?.Id, now);
+        var (kind, rate) = await TaxOfAsync(actor.TenantId, product.TaxCategoryId, now, cancellationToken);
+        return new PriceCheckResult(product.Id, product.Sku, product.Name, product.ReceiptName, unitId,
+            unitList.FirstOrDefault(u => u.Id == unitId)?.Code ?? "?", product.QuantityInBase(unitId).Value,
+            resolved?.Amount.Amount, resolved?.Source, kind, rate, product.IsActive);
+    }
+
+    public async Task<IReadOnlyList<ProductListItem>> SearchAsync(string? text, Guid? categoryId = null, bool includeInactive = false,
+        int take = 50, CancellationToken cancellationToken = default)
+    {
+        var actor = authorization.RequireSignedIn();
+        var found = await products.SearchAsync(new ProductSearch(actor.TenantId, text, categoryId, includeInactive, Math.Clamp(take, 1, 500)),
+            cancellationToken);
+        if (found.Count == 0)
+        {
+            return [];
+        }
+
+        var unitList = await units.ListAsync(actor.TenantId, cancellationToken);
+        var (defaultList, storeList) = await ListsAsync(actor, cancellationToken);
+        var productPrices = (await prices.ListForProductsAsync(found.Select(p => p.Id).ToList(), cancellationToken))
+            .ToLookup(p => (p.ProductId, p.UnitId));
+        var now = clock.UtcNow;
+        return found.Select(p => new ProductListItem(p.Id, p.Sku, p.Name,
+                unitList.FirstOrDefault(u => u.Id == p.BaseUnitId)?.Code ?? "?",
+                defaultList is null ? null : PriceResolver.Resolve(productPrices[(p.Id, p.BaseUnitId)], defaultList.Id, storeList?.Id, now)?.Amount.Amount,
+                p.IsActive))
+            .ToList();
+    }
+
+    /// <summary>Labels for several products (product list "Print labels"); unknown ids are skipped.</summary>
+    public async Task<IReadOnlyList<ProductLabel>> LabelsAsync(IReadOnlyList<Guid> productIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(productIds);
+        var result = new List<ProductLabel>();
+        foreach (var id in productIds.Distinct())
+        {
+            try
+            {
+                result.Add(ProductLabels.From(await GetDetailsAsync(id, cancellationToken)));
+            }
+            catch (ValidationException)
+            {
+                // Removed or from another business: nothing to print.
+            }
+        }
+
+        return result;
+    }
+
+    public async Task<ProductDetails> GetDetailsAsync(Guid productId, CancellationToken cancellationToken = default)
+    {
+        var actor = authorization.RequireSignedIn();
+        var product = await products.GetAsync(productId, cancellationToken);
+        if (product is null || product.TenantId != actor.TenantId)
+        {
+            throw new ValidationException("Product not found.");
+        }
+
+        var unitList = await units.ListAsync(actor.TenantId, cancellationToken);
+        var (defaultList, storeList) = await ListsAsync(actor, cancellationToken);
+        var productPrices = await prices.ListForProductsAsync([product.Id], cancellationToken);
+        var now = clock.UtcNow;
+
+        var unitDetails = product.Units
+            .OrderBy(u => u.QuantityInBase)
+            .Select(u =>
+            {
+                var unit = unitList.FirstOrDefault(x => x.Id == u.UnitId);
+                var forUnit = productPrices.Where(p => p.UnitId == u.UnitId).ToList();
+                var resolved = defaultList is null ? null : PriceResolver.Resolve(forUnit, defaultList.Id, storeList?.Id, now);
+                var defaultNow = defaultList is null ? null : PriceResolver.InForce(forUnit, defaultList.Id, now)?.Amount?.Amount;
+                var storeNow = storeList is null ? null : PriceResolver.InForce(forUnit, storeList.Id, now)?.Amount?.Amount;
+                var scheduled = new List<ScheduledPrice>();
+                if (defaultList is not null)
+                {
+                    scheduled.AddRange(PriceResolver.Scheduled(forUnit, defaultList.Id, now)
+                        .Select(p => new ScheduledPrice(p.Amount?.Amount, p.EffectiveFrom, StoreList: false)));
+                }
+
+                if (storeList is not null)
+                {
+                    scheduled.AddRange(PriceResolver.Scheduled(forUnit, storeList.Id, now)
+                        .Select(p => new ScheduledPrice(p.Amount?.Amount, p.EffectiveFrom, StoreList: true)));
+                }
+
+                return new ProductUnitDetails(u.UnitId, unit?.Code ?? "?", unit?.Name ?? "?", u.QuantityInBase.Value,
+                    u.UnitId == product.BaseUnitId, resolved?.Amount.Amount, defaultNow, storeNow,
+                    scheduled.OrderBy(s => s.EffectiveFrom).ToList());
+            })
+            .ToList();
+
+        var barcodes = product.Barcodes
+            .Select(b => new ProductBarcodeDetails(b.Code, b.UnitId, unitList.FirstOrDefault(u => u.Id == b.UnitId)?.Code ?? "?"))
+            .OrderBy(b => b.Code, StringComparer.Ordinal)
+            .ToList();
+
+        return new ProductDetails(product.Id, product.Sku, product.Name, product.ReceiptName, product.Type, product.BaseUnitId,
+            product.TaxCategoryId, product.CategoryId, product.BrandId, product.AllowPriceOverride, product.IsActive, unitDetails, barcodes,
+            product.ImageFile, product.ScPwdQualified, product.Bnpc, product.Returnable);
+    }
+
+    internal async Task<(PriceList? Default, PriceList? Store)> ListsAsync(Actor actor, CancellationToken ct)
+    {
+        var lists = await priceLists.ListAsync(actor.TenantId, ct);
+        return (lists.FirstOrDefault(l => l.IsDefault), lists.FirstOrDefault(l => l.BranchId == actor.BranchId));
+    }
+
+    private async Task<(TaxKind Kind, decimal Rate)> TaxOfAsync(Guid tenantId, Guid taxCategoryId, DateTimeOffset now, CancellationToken ct)
+    {
+        var category = (await taxes.ListCategoriesAsync(tenantId, ct)).FirstOrDefault(t => t.Id == taxCategoryId);
+        var rate = TaxRate.InForce((await taxes.ListRatesAsync(tenantId, ct)).Where(r => r.TaxCategoryId == taxCategoryId), now);
+        return (category?.Kind ?? TaxKind.Vat, rate?.Rate ?? 0m);
+    }
+}

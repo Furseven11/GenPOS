@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:sales="clr-namespace:UniversalPOS.Application.Sales;assembly=UniversalPOS.Application"
+             x:Class="UniversalPOS.App.Pages.SaleReturnPage"
+             x:DataType="vm:SaleReturnViewModel"
+             Title="Return items">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+            <Label Text="{Binding Blocked}" TextColor="{StaticResource Danger}" FontAttributes="Bold"
+                   IsVisible="{Binding Blocked, Converter={StaticResource IsNotNullConverter}}" />
+
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding CanTake}">
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding LineRows}" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ReturnLineRow">
+                            <Border Padding="10,6" StrokeShape="RoundRectangle 6">
+                                <Grid ColumnDefinitions="*,110" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <Entry Grid.Column="1" Text="{Binding QuantityText}" Placeholder="Qty" Keyboard="Numeric"
+                                           IsVisible="{Binding CanReturn}" />
+                                    <HorizontalStackLayout Grid.Row="1" Spacing="8" IsVisible="{Binding ShowsRestock}">
+                                        <Switch IsToggled="{Binding Restock}" VerticalOptions="Center" />
+                                        <Label Text="Back on the shelf (off = damaged)" VerticalOptions="Center" Style="{StaticResource Caption}" />
+                                    </HorizontalStackLayout>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+                <Button Text="Return everything left" Style="{StaticResource SecondaryButton}" Command="{Binding ReturnAllCommand}" />
+                <Picker Title="Refund by" ItemsSource="{Binding Methods}" ItemDisplayBinding="{Binding Name, x:DataType=sales:RefundMethodChoice}"
+                        SelectedItem="{Binding SelectedMethod, Mode=TwoWay}" />
+                <Entry Text="{Binding Reason}" Placeholder="Reason (e.g. wrong item, spoiled)" MaxLength="200" />
+                <Button Text="Take the return" Command="{Binding TakeReturnCommand}" IsEnabled="{Binding IsNotBusy}" />
+            </VerticalStackLayout>
+
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsDone}">
+                <Label Text="{Binding ResultText}" FontAttributes="Bold" TextColor="{StaticResource Success}" />
+                <Button Text="Done" Command="{Binding DoneCommand}" />
+            </VerticalStackLayout>
+            <Border Padding="12" StrokeShape="RoundRectangle 6" BackgroundColor="#FFFDF5" HorizontalOptions="Start"
+                    IsVisible="{Binding ReceiptText, Converter={StaticResource IsNotNullOrEmptyConverter}}">
+                <Label Text="{Binding ReceiptText}" FontFamily="Courier New" FontSize="13" TextColor="Black" />
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

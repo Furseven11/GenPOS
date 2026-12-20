@@ -1,33 +1,51 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
-using UniversalPOS.App.Hardware;
-using UniversalPOS.Application.Abstractions.Hardware;
+using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Abstractions.Sync;
+using UniversalPOS.Application.Devices;
+using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Organization;
+using Permissions = UniversalPOS.Domain.Identity.Permissions;
 
 namespace UniversalPOS.App.ViewModels;
 
-/// <summary>Home: business/branch, pending outbox count, API reachability, scanner test.</summary>
-public sealed partial class HomeViewModel : ObservableObject, IDisposable
+/// <summary>Home: who is signed in, the menu they may use and sync status.</summary>
+public sealed partial class HomeViewModel : PageViewModel
 {
-    private readonly IServiceScopeFactory _scopes;
     private readonly ICloudHealthProbe _health;
-    private readonly KeyboardWedgeScanner _scanner;
+    private readonly ICurrentSession _session;
+    private readonly INavigator _navigator;
 
-    public HomeViewModel(IServiceScopeFactory scopes, ICloudHealthProbe health, KeyboardWedgeScanner scanner)
+    public HomeViewModel(CommandRunner runner, ICloudHealthProbe health, ICurrentSession session, INavigator navigator,
+        IAppEnvironment environment)
+        : base(runner)
     {
-        _scopes = scopes;
         _health = health;
-        _scanner = scanner;
-        _scanner.BarcodeScanned += OnBarcodeScanned;
+        _session = session;
+        _navigator = navigator;
+        // Windows reports four parts (0.4.0.0); show the X.Y.Z display version.
+        var parts = environment.AppVersion.Split('.');
+        VersionText = $"Version {(parts.Length == 4 && parts[3] == "0" ? string.Join('.', parts[..3]) : environment.AppVersion)}";
+        Tick();
     }
+
+    public string VersionText { get; }
+
+    /// <summary>Local date and time on the header, e.g. "Sat, Dec 12, 2026 · 7:12 PM"; the page ticks it.</summary>
+    [ObservableProperty]
+    public partial string Clock { get; set; } = string.Empty;
+
+    public void Tick() => Clock = DateTime.Now.ToString("ddd, MMM d, yyyy · h:mm tt", System.Globalization.CultureInfo.CurrentCulture);
 
     [ObservableProperty]
     public partial string BusinessName { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string BranchName { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string UserName { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial int PendingOutboxCount { get; set; }
@@ -39,24 +57,251 @@ public sealed partial class HomeViewModel : ObservableObject, IDisposable
     public partial bool IsApiReachable { get; set; }
 
     [ObservableProperty]
-    public partial string ScanInput { get; set; } = string.Empty;
+    public partial string? CloudWarning { get; set; }
+
+    // Menu visibility only; every command re-checks the permission in the Application layer.
+    [ObservableProperty]
+    public partial bool CanManageUsers { get; set; }
+
+    /// <summary>May unlock users but not manage them (Manager): gets the "Unlock users" screen.</summary>
+    [ObservableProperty]
+    public partial bool CanOnlyUnlockUsers { get; set; }
 
     [ObservableProperty]
-    public partial string LastScan { get; set; } = "—";
+    public partial bool CanManageRoles { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanManageBusiness { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanEditSettings { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanViewAudit { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanLinkAccount { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanManageCatalog { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanViewStock { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanUseStockDocuments { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanSell { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanViewCustomers { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanViewSuppliers { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanRecordExpenses { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanViewReports { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanViewBirReports { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBusinessCard))]
+    public partial bool CanSeeProfit { get; set; }
+
+    public bool HasBusinessCard => CanViewSuppliers || CanRecordExpenses || CanViewReports || CanViewBirReports;
+
+    /// <summary>Owner tile: today's sales and gross profit (reports.profit only); null hides it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTodayTile))]
+    public partial string? TodayTile { get; set; }
+
+    public bool HasTodayTile => TodayTile is not null;
+
+    /// <summary>Managers' card: total utang and the top debtors; null hides the card.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUtangSummary))]
+    public partial string? UtangSummary { get; set; }
+
+    public bool HasUtangSummary => UtangSummary is not null;
+
+    /// <summary>"Shift 3 open since 8:02 AM (Ana)" or "No shift open".</summary>
+    [ObservableProperty]
+    public partial string ShiftSummary { get; set; } = string.Empty;
+
+    /// <summary>Reminder when an earlier business day has no Z-reading.</summary>
+    [ObservableProperty]
+    public partial string? MissedZ { get; set; }
+
+    /// <summary>"Magandang umaga, Ana" by local time of day.</summary>
+    [ObservableProperty]
+    public partial string Greeting { get; set; } = string.Empty;
+
+    // Home KPI cards (reports.view); profit only with reports.profit.
+    [ObservableProperty]
+    public partial bool HasKpis { get; set; }
+
+    [ObservableProperty]
+    public partial string KpiSales { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string KpiSalesNote { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string KpiProfit { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string KpiProfitNote { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string KpiUtang { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string KpiUtangNote { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string KpiStock { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string KpiStockNote { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool HasTopProducts { get; set; }
+
+    public System.Collections.ObjectModel.ObservableCollection<HomeTopProduct> TopProducts { get; } = [];
+
+    public System.Collections.ObjectModel.ObservableCollection<HomeAttention> Attention { get; } = [];
+
+    private static string GreetingFor(DateTime now, string name)
+    {
+        var part = now.Hour switch
+        {
+            < 12 => "Magandang umaga",
+            < 18 => "Magandang hapon",
+            _ => "Magandang gabi",
+        };
+        var first = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return first is null ? part + "!" : $"{part}, {first}!";
+    }
 
     [RelayCommand]
     public async Task RefreshAsync()
     {
-        await using (var scope = _scopes.CreateAsyncScope())
+        var current = _session.Current;
+        UserName = current?.DisplayName ?? string.Empty;
+        Greeting = GreetingFor(DateTime.Now, UserName);
+        CanManageUsers = current?.Has(Permissions.UsersManage) == true;
+        CanOnlyUnlockUsers = !CanManageUsers && current?.Has(Permissions.SecurityUnlockUser) == true;
+        CanManageRoles = current?.Has(Permissions.RolesManage) == true;
+        CanManageBusiness = current?.Has(Permissions.BusinessEdit) == true || current?.Has(Permissions.BranchesManage) == true;
+        CanEditSettings = current?.Has(Permissions.SettingsEdit) == true;
+        CanViewAudit = current?.Has(Permissions.AuditView) == true;
+        CanLinkAccount = current?.Has(Permissions.BusinessLink) == true;
+        CanManageCatalog = current?.Has(Permissions.CatalogManage) == true;
+        CanViewStock = current?.Has(Permissions.InventoryView) == true;
+        CanSell = current?.Has(Permissions.SalesSell) == true;
+        CanViewCustomers = current?.Has(Permissions.CustomersView) == true;
+        CanViewSuppliers = current?.Has(Permissions.SuppliersView) == true;
+        CanRecordExpenses = current?.Has(Permissions.ExpensesRecord) == true;
+        CanViewReports = current?.Has(Permissions.ReportsView) == true;
+        CanViewBirReports = current?.Has(Permissions.BirReports) == true;
+        CanSeeProfit = current?.Has(Permissions.ReportsProfit) == true;
+        OnPropertyChanged(nameof(HasBusinessCard));
+        var showUtang = current?.Has(Permissions.CustomersManage) == true;
+        CanUseStockDocuments = current?.Has(Permissions.InventoryReceive) == true || current?.Has(Permissions.InventoryAdjust) == true
+                               || current?.Has(Permissions.InventoryCount) == true;
+
+        var loaded = await RunAsync(async (sp, _) =>
         {
-            var summary = await scope.ServiceProvider.GetRequiredService<GetCurrentBusinessHandler>().HandleAsync();
-            if (summary is not null)
+            var summary = await sp.GetRequiredService<GetCurrentBusinessHandler>().HandleAsync();
+            var link = await sp.GetRequiredService<DeviceCloudLinkHandler>().GetStatusAsync();
+            return (summary, link);
+        });
+        if (loaded.summary is not null)
+        {
+            BusinessName = loaded.summary.BusinessName;
+            BranchName = loaded.summary.BranchName;
+            PendingOutboxCount = loaded.summary.PendingOutboxCount;
+        }
+
+        ShiftSummary = string.Empty;
+        MissedZ = null;
+        if (CanSell)
+        {
+            var (shift, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Cash.ShiftHandler>().GetStatusAsync());
+            if (shift is not null)
             {
-                BusinessName = summary.BusinessName;
-                BranchName = summary.BranchName;
-                PendingOutboxCount = summary.PendingOutboxCount;
+                ShiftSummary = shift.Open is { } open
+                    ? $"Shift {open.Number} open since {open.OpenedAtLocal:h:mm tt} ({open.OpenedByName})"
+                    : shift.Settings.ShiftRequired ? "No shift open: open one in Cash drawer before selling." : "No shift open.";
+                MissedZ = shift.MissedZ;
             }
         }
+
+        UtangSummary = null;
+        if (showUtang)
+        {
+            var (utang, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Customers.CustomerHandler>().SummaryAsync(3));
+            if (utang is { CustomersOwing: > 0 })
+            {
+                UtangSummary = $"Utang: {Numbers.Money(utang.TotalOwed)} from {utang.CustomersOwing} customers"
+                               + (utang.Aging.Days31To60 + utang.Aging.Days61To90 + utang.Aging.Over90 > 0
+                                   ? $" · over 30 days {Numbers.Money(utang.Aging.Days31To60 + utang.Aging.Days61To90 + utang.Aging.Over90)}"
+                                   : string.Empty)
+                               + "\nTop: " + string.Join(", ", utang.TopDebtors.Select(d => $"{d.Name} {Numbers.Money(d.Balance)}"));
+            }
+        }
+
+        TodayTile = null;
+        HasKpis = false;
+        TopProducts.Clear();
+        UniversalPOS.Application.Reports.DashboardView? today = null;
+        if (CanViewReports)
+        {
+            (today, _) = await Runner.RunAsync(async (sp, _) =>
+            {
+                var reports = sp.GetRequiredService<UniversalPOS.Application.Reports.ReportsHandler>();
+                var (from, to) = await reports.ResolveAsync(UniversalPOS.Application.Reports.ReportPeriod.Today);
+                return await reports.DashboardAsync(from, to);
+            });
+        }
+
+        if (today is not null)
+        {
+            HasKpis = true;
+            KpiSales = Numbers.Money(today.SalesWithVat);
+            KpiSalesNote = today.SalesCount == 1 ? "1 sale today" : $"{today.SalesCount} sales today";
+            KpiProfit = today.GrossProfit is { } profit ? Numbers.Money(profit) : "Hidden";
+            KpiProfitNote = today.GrossMarginPercent is { } margin ? $"{margin:0.#}% margin" : "Owner and admin only";
+            KpiUtang = Numbers.Money(today.Receivables);
+            KpiUtangNote = "Customers owe";
+            KpiStock = (today.LowStock + today.OutOfStock).ToString(System.Globalization.CultureInfo.CurrentCulture);
+            KpiStockNote = $"{today.LowStock} low · {today.OutOfStock} out";
+            var rank = 0;
+            foreach (var top in today.TopProducts.Take(5))
+            {
+                TopProducts.Add(new HomeTopProduct(++rank, top.Name, Numbers.Quantity(top.Quantity) + " sold", Numbers.Money(top.Sales)));
+            }
+
+            if (CanSeeProfit)
+            {
+                TodayTile = $"Today: sales {Numbers.Money(today.SalesWithVat)} ({today.SalesCount}) · gross profit {Numbers.Money(today.GrossProfit ?? 0m)}"
+                            + $" · expenses {Numbers.Money(today.Expenses)}";
+            }
+        }
+
+        HasTopProducts = TopProducts.Count > 0;
+
+        CloudWarning = loaded.link switch
+        {
+            { IsReadOnly: true } => "This device was removed from the cloud account. It is now read-only. Contact the owner.",
+            { RevokedAt: not null } => "This device was removed from the cloud account. It becomes read-only soon. Contact the owner.",
+            _ => null,
+        };
 
         ApiStatus = "Checking…";
         var result = await _health.CheckAsync();
@@ -68,18 +313,102 @@ public sealed partial class HomeViewModel : ObservableObject, IDisposable
             CloudReachabilityState.NotConfigured => "Cloud API address not configured",
             _ => "Offline — working locally",
         };
+
+        var (wallets, _) = await Runner.RunAsync(async (sp, _) =>
+            await sp.GetRequiredService<UniversalPOS.Application.EServices.ServiceHandler>().ListWalletsAsync());
+        var lowWallets = wallets?.Where(w => w.IsLow).ToList() ?? [];
+
+        Attention.Clear();
+        if (CloudWarning is not null)
+        {
+            Attention.Add(HomeAttention.Error("Cloud account", CloudWarning, Routes.CloudAccount));
+        }
+
+        if (MissedZ is not null)
+        {
+            Attention.Add(HomeAttention.Error("Z-reading missing", MissedZ, Routes.Readings));
+        }
+
+        if (today is { OutOfStock: > 0 })
+        {
+            Attention.Add(HomeAttention.Error("Out of stock", $"{today.OutOfStock} products have none left", Routes.Stock));
+        }
+
+        if (today is { LowStock: > 0 })
+        {
+            Attention.Add(HomeAttention.Warning("Low stock", $"{today.LowStock} products are at or below their reorder level", Routes.Stock));
+        }
+
+        if (today is { PayablesOverdue: > 0 } && CanViewSuppliers)
+        {
+            Attention.Add(HomeAttention.Warning("Supplier bills overdue", Numbers.Money(today.PayablesOverdue) + " past due", Routes.Suppliers));
+        }
+
+        if (lowWallets.Count > 0)
+        {
+            Attention.Add(HomeAttention.Warning("Low wallet balance",
+                string.Join(" · ", lowWallets.Select(w => $"{w.Name} {Numbers.Money(w.Balance)}")) + ". Top up before the next cash-in or load.",
+                Routes.ServiceWallets));
+        }
+
+                if (CanSell && ShiftSummary.StartsWith("No shift", StringComparison.Ordinal))
+        {
+            Attention.Add(HomeAttention.Info("No shift open", "Open a shift in Cash drawer before selling", Routes.CashDrawer));
+        }
+
+        if (PendingOutboxCount > 0 && !IsApiReachable)
+        {
+            Attention.Add(HomeAttention.Info("Waiting to upload", $"{PendingOutboxCount} changes are saved on this device", null));
+        }
+
+        if (Attention.Count == 0)
+        {
+            Attention.Add(HomeAttention.Good("All good", "Nothing needs your attention right now", null));
+        }
     }
 
-    /// <summary>Keyboard-wedge scanners "type" the code and press Enter in the focused field.</summary>
     [RelayCommand]
-    private void SubmitScan()
+    private Task OpenAttentionAsync(HomeAttention item) =>
+        item.Route is { } route ? _navigator.GoToAsync(route) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task GoAsync(string route) => _navigator.GoToAsync(route);
+
+    [RelayCommand]
+    private Task GoBirReportsAsync() =>
+        _navigator.GoToAsync(Routes.Reports, new Dictionary<string, object> { [Routes.TypeParameter] = ReportsViewModel.BirMode });
+
+    /// <summary>The session screens show the lock screen when the session locks.</summary>
+    [RelayCommand]
+    private Task LockAsync() => RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().LockAsync());
+
+    [RelayCommand]
+    private async Task SignOutAsync()
     {
-        _scanner.Submit(ScanInput);
-        ScanInput = string.Empty;
+        if (await _navigator.ConfirmAsync("Sign out", "Sign out of this device?"))
+        {
+            await RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().SignOutAsync());
+        }
     }
+}
 
-    private void OnBarcodeScanned(object? sender, BarcodeScannedEventArgs e) =>
-        MainThread.BeginInvokeOnMainThread(() => LastScan = $"{e.Code}  ({e.Source})");
+/// <summary>One row of Home's "Top products today".</summary>
+public sealed record HomeTopProduct(int Rank, string Name, string QuantityText, string SalesText);
 
-    public void Dispose() => _scanner.BarcodeScanned -= OnBarcodeScanned;
+/// <summary>One row of Home's "Needs attention": colour always comes with an icon and text.</summary>
+public sealed record HomeAttention(string Icon, Color Tint, Color Soft, string Title, string Detail, string? Route)
+{
+    public bool HasRoute => Route is not null;
+
+    public static HomeAttention Error(string title, string detail, string? route) =>
+        new(Resources.Styles.Icons.Error, Color.FromArgb("#D92D20"), Color.FromArgb("#FEE4E2"), title, detail, route);
+
+    public static HomeAttention Warning(string title, string detail, string? route) =>
+        new(Resources.Styles.Icons.Warning, Color.FromArgb("#B54708"), Color.FromArgb("#FEF0C7"), title, detail, route);
+
+    public static HomeAttention Info(string title, string detail, string? route) =>
+        new(Resources.Styles.Icons.Info, Color.FromArgb("#175CD3"), Color.FromArgb("#D1E9FF"), title, detail, route);
+
+    public static HomeAttention Good(string title, string detail, string? route) =>
+        new(Resources.Styles.Icons.CheckCircle, Color.FromArgb("#067647"), Color.FromArgb("#D1FADF"), title, detail, route);
 }

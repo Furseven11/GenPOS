@@ -3,6 +3,214 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.12.0 — Sprint 08d e-wallet, load and bills services (unreleased) — minor
+
+- New **E-wallet & bills** screen (menu, and a button on Sell): GCash/Maya cash-in and cash-out, bank transfer
+  (InstaPay/PESONet), mobile and GSAT/Cignal load, electric cooperative, water and other bills. Record-only: the store
+  does the transfer in its own app and records it with the reference number; no paid agent connection.
+- Shows "Collect ₱…" or "Give ₱…", prints a SERVICE ACKNOWLEDGEMENT slip (number masked •••• 1234) and the fee's
+  sales document. The principal is never a sale; the fee is sold as the built-in "Service fee" item.
+- Fee table (default ₱10 per ₱500 or part for cash-in/out and bank, bills ₱10 up to ₱1,000 then ₱5 per ₱500, load no
+  fee) and load commission %, editable under Wallets & fees; cash-out fee taken from the cash given by default.
+- Store wallets with running balance, top up / withdraw (through the drawer with a cash slip, or outside), reconcile
+  to the app's balance, history; low-balance warning on Home.
+- Same-day void with manager approval puts back the drawer and wallet and voids the fee sale. History with search;
+  full number for managers only (audited).
+- Cash drawer, X- and Z-readings show service cash in/out; new reports: services income, services list, wallet
+  balances (CSV export and print).
+- Permissions catalogue v9: `services.sell` (cashiers), `services.void`, `services.manage` (managers).
+- SQLite migration `S8d_EServices` (three new tables). No new packages. `com.universalpos.app` 0.12.0 (12).
+
+## 0.11.0 — Sprint 08c TindahanMate POS: new name and look (unreleased) — minor
+
+- The app is now called **TindahanMate POS** by Fourseventechnology.com, "Your trusted partner in every sale." App
+  id `com.universalpos.app`, data folder and keystore unchanged, so updates keep all data.
+- New look in the owner's palette (blue primary, teal, orange for attention, green for payments), Inter font and
+  Material Symbols icons bundled; sharper 6–8 px corners; always light.
+- Navy sidebar menu and white top bar on every signed-in screen (menu button on narrow screens).
+- Home is a dashboard (greeting, today's numbers, quick actions, needs attention, top products); the old Home menu
+  moved to a new Settings screen.
+- Till: products left, sale right; photo tiles with stock badges; larger Pay and Complete sale buttons.
+- Product photo can be taken with the camera (Android permission CAMERA) or chosen from a file.
+- Receipts and slips end with a small "TindahanMate POS / by Fourseventechnology.com" software line, after the BIR
+  footer. No database change. `com.universalpos.app` 0.11.0 (11).
+- Camera barcode scanning on Android phones and tablets: camera button in the Sell scan box, Price check and the
+  product barcode boxes; reads 1D barcodes and QR codes and goes through the same path as a hardware scan. New package
+  ZXing.Net.Maui.Controls 0.10.4 (MIT, free). Windows keeps using USB/keyboard scanners.
+- Deployment testing: Windows installer (Inno Setup, self-contained, unsigned; data in `%LOCALAPPDATA%` survives
+  update and uninstall; Windows Release builds no longer trimmed; CI uploads the installer) and signed Android
+  release APK scripts (`build/android`, keystore kept outside the repo; CI checks the Release build).
+
+## 0.10.0 — Sprint 08b product setup, labels, Bluetooth printers, discount records (unreleased) — minor
+
+- New products get the next 6-digit SKU and an in-store barcode filled in; the receipt name copies the name until
+  edited. All stay editable.
+- Barcode label on the product screen (bars, QR code, name, price, SKU): save as a PNG or print on the receipt
+  printer; print labels for a whole product list.
+- Built-in Philippine brands (291), categories (24 with sub-categories) and 23 extra units, added once; users hide
+  what they don't sell.
+- Bluetooth thermal printers (Android and Windows), alongside network (LAN/Wi-Fi) printers; printers now print
+  barcodes and QR codes with their own commands.
+- Optional customer name and ID number for cashier/manager discounts, kept encrypted for internal records only.
+- Price check by barcode, SKU or name.
+- Labels show the barcode by default (QR code or both on request); product screen and list show stock on hand.
+- SQLite migration `S8b_ProductSetup` (additive: three nullable sale columns). New package ZXing.Net (app only).
+  Android permission BLUETOOTH_CONNECT. `com.universalpos.app` 0.10.0 (10).
+
+## 0.9.0 — Sprint 08 suppliers, purchases, expenses and reports (unreleased) — minor
+
+- Suppliers (code, contact, terms, TIN encrypted) with CSV import/export and a payables ledger: deliveries on terms,
+  payments (from the drawer or by other methods, with a slip), adjustments and reversals; balance always equals the
+  ledger. Overpayment shows as a credit.
+- Purchase orders: draft, ordered, partly received, received, cancelled; receiving opens a pre-filled delivery; share
+  as text. Deliveries pick a supplier and can be paid now or on terms.
+- Expenses by category (managers), from the drawer (cash out in the same transaction) or other methods; void within
+  the shift; old Sprint 07 expense cash outs can be categorised.
+- Owner dashboard (Today, Yesterday, 7 days, 30 days, custom): sales, VAT, discounts, cost of goods, gross and net
+  profit, expenses, inventory value, receivables, payables, top products, debtors, payment methods and expenses.
+  Reports with CSV export and print. Profit and cost for `reports.profit` only.
+- BIR backend reports (sales summary by tax, special discounts, voids, returns, reprints) and the monthly sales
+  export per terminal from the Z-readings, zero days included; exports audited.
+- Permissions catalogue 8: `suppliers.view`, `suppliers.manage`, `purchases.manage`, `suppliers.pay`,
+  `expenses.record`, `expenses.void`, `reports.view`, `reports.profit`, `reports.export`, `bir.reports`.
+- SQLite migration `S8_SuppliersExpenses` (additive; backfills `sales.cost_total`). SQLite cache 16 MB.
+  `com.universalpos.app` 0.9.0 (9).
+
+## 0.8.0 — Sprint 07 shifts, cash and X/Z readings (unreleased) — minor
+
+- Shifts per terminal: open with the starting cash; selling, voids, returns and utang payments need an open shift
+  (setting, on by default). One shared drawer per terminal; the X-reading shows sales per cashier.
+- Cash in (change fund) and cash out (pickup, expense, other; manager) with a slip; opening the drawer without a sale
+  is a recorded, approved event (manager) that never creates a sale.
+- Close the shift with a blind count by bills and coins (or a total); over/short always needs a reason and over
+  ₱100 a manager. The X-reading prints on close and can be printed "so far".
+- Z-reading (manager) once per business day after all shifts close: gap-free, never-reset Z-counter, previous and
+  present grand total, totals since the last Z, breakdown by payment method; reprints marked `REPRINT`; reminder when
+  an earlier day has no Z. All slips and readings are in the e-journal.
+- Permissions catalogue 7: `cash.shift`, `cash.in`, `cash.out`, `cash.no_sale`, `cash.close_other`,
+  `cash.variance_over_limit`, `readings.x`, `readings.z`; upgraded installs get them once.
+- SQLite migration `S7_CashSessions` (additive; numbers existing terminal totals). `com.universalpos.app` 0.8.0 (8).
+
+## 0.7.0 — Sprint 06 BIR controls (unreleased) — minor
+
+- Per-terminal, gap-free series numbers (`0000000001` …) for sales, voids and returns, taken in the same
+  transaction as the document; a failed sale uses no number. Internal `SAL-`/`VOD-`/`RET-` numbers stay.
+- Non-resettable grand total (accumulated net sales) and running totals per terminal: gross, regular and special
+  discounts, VAT exemptions, vatable, VAT, exempt and zero-rated sales, voids, returns and counters.
+- Hash-chained e-journal of every printed document (sale, void slip, return slip, reprint, payment slip, payment
+  void); BIR records screen with search, TXT/CSV export, chain check and the totals.
+- Special discounts: SC and PWD 20 % + VAT exemption on items flagged "SC/PWD 20 %", 5 % on basic necessities
+  (BNPC) up to ₱2,500 of purchases per week per beneficiary; Solo Parent, NAAC, MOV configured but off. Beneficiary
+  ID numbers and TINs encrypted (AES-256-GCM). Discount register with CSV export.
+- Buyer name, address and TIN asked (optional) for sales of ₱1,000 or more.
+- Returns from the sale screen within 30 days: partial quantities, back on the shelf or damaged, refund in cash,
+  the original method or to the customer's account; return slip; manager approval (`sales.return`). A sale with
+  returns can't be voided.
+- BIR registration screen per terminal (seller, supplier, accreditation, PTU, MIN, serial, footer). Only when every
+  field is filled in does the registered layout print; until then the "not yet registered with BIR" header stays.
+- Product switches "SC/PWD 20 %", "Basic necessity (BNPC)", "Can be returned", also as CSV columns
+  `sc_pwd`, `bnpc`, `returnable`.
+- Permissions catalogue 6: `sales.return`, `sales.special_discount`, `bir.settings`, `ejournal.view`,
+  `ejournal.export`; upgraded installs get them once.
+- SQLite migration `S6_BirControls` (additive). `com.universalpos.app` 0.7.0 (7).
+
+## 0.6.0 — Sprint 05b customers and credit (utang) (unreleased) — minor
+
+- Customers: code (`C0001` …), name, phone, address, notes, credit limit (₱0 = cash only), terms in days, status
+  Active / Blocked / Inactive. Cashiers can add a cash-only customer at the till; limits, terms and status need a
+  manager. Customer list with balances, available credit, total utang by age, top debtors; CSV import with opening
+  balances (all or nothing).
+- Charge to account at the till: pick the customer, take an optional downpayment (cash, GCash …) and charge the
+  rest. The sale, its stock movements, the ledger line, the customer balance, outbox events and audit are written in
+  one transaction. Over the credit limit, a blocked customer or utang past its due date needs a manager
+  (`customers.credit_over_limit`); the approver and reason are kept on the charge.
+- Append-only customer ledger: charges, payments, sale-void reversals, payment-void reversals and manager
+  adjustments; the balance always equals the sum of the ledger. Paying more than the utang leaves an advance
+  (never a negative utang).
+- Payments on account (full or partial, any method) with a `PAY-…` payment slip; same-day payment void with a
+  reason and manager approval (`PVD-…`). Voiding a credit sale reverses its charge.
+- Receipts of credit sales show "Charged to account", the customer and the balance after the sale, with a signature
+  line. Statement of account for a date range (all / charges only / payments only), printable and saved as CSV.
+  Aging: current, 1–30, 31–60, 61–90, over 90 days (from the due date when the customer has terms).
+- Home: Customers and utang; managers see a card with total utang and the top debtors.
+- New permissions `customers.view`, `customers.add`, `customers.manage`, `customers.charge`,
+  `customers.credit_over_limit`, `customers.payment`, `customers.payment_void`, `customers.adjust` (Cashier: view,
+  add, charge within the limit, take payments; Manager and Admin: all); upgraded installs get them once.
+- SQLite migration `S5b_Customers` (additive).
+- `com.universalpos.app` 0.6.0 (6). Still no invoice printing.
+
+## 0.5.0 — Sprint 05 selling (unreleased) — minor
+
+- Till: scan or type (barcode, SKU or name), category chips and product tiles with photo, price, stock and the
+  wholesale rule; cart with + / −, units (KG / SACK …), kilo quantities and "₱ amount" entry (₱100 of rice gives the
+  kilos, rounded to the unit's decimals), line and sale discounts in ₱ or %, changed prices on products that allow
+  it, customer name, hold and resume carts on the device. Stacks the cart above the tiles on narrow screens.
+- Quantity price breaks per product unit (append-only, effective-dated, set on the product screen): AUTO uses the
+  best break the quantity reaches; WHOLESALE ALL uses each item's first break. Price source kept on every line.
+- Payment: cash, GCash, Maya, card, bank transfer, other (configuration), reference number required for non-cash
+  except Other, split payments, quick tender +50 / +100 / +500 / +1000 / Exact, change shown big.
+- Completing a sale writes the sale, line snapshots (incl. VAT and average cost), payments, one `Sale` stock
+  movement per stock line, the outbox event and the audit entry in one transaction; a failure writes nothing.
+  Selling below zero is allowed with a warning on the line.
+- Discounts above the cashier limit (10 %, configuration), changed prices, voids and reprints need the permission or
+  a manager's approval. Same-day void with a reason writes a `VOD-…` document and puts the stock back; the sale
+  itself is only marked voided.
+- Receipt for 58 mm (32 columns) or 80 mm (48 columns) with `NOT AN INVOICE — SYSTEM NOT YET REGISTERED WITH BIR`
+  at the top and bottom, VAT breakdown, payments and change; `REPRINT` with the time on reprints. On-screen
+  preview always; network ESC/POS printer (TCP 9100) with optional cash drawer; Printer settings screen.
+- Sales list for the day (own sales, or all with `sales.view_all`) with totals by payment method; sale details with
+  reprint and void. Home gets a big Sell button and Today's sales.
+- New permissions `sales.sell`, `sales.discount`, `sales.discount.over_limit`, `sales.price_override`, `sales.void`,
+  `sales.reprint`, `sales.view_all` (Cashier: sell and discounts within the limit; Manager and Admin: all);
+  upgraded installs get them once.
+- SQLite migration `S5_Sales` (additive).
+- `com.universalpos.app` 0.5.0 (5). Still no invoice printing.
+
+## 0.4.0 — Sprint 04 inventory (unreleased) — minor
+
+- Append-only stock ledger per store with balances (on hand, weighted-average cost, value) updated in the same
+  transaction; only products of type Stock have stock.
+- Stock documents numbered per device: opening stock (only before any movement), deliveries with supplier,
+  reference and a cost lot per line, adjustments with a reason (found, damage, spoilage, expired, theft/loss,
+  own use, other), open sack / repack (cost moves with the stock), stock counts (all or one category, blind
+  option, only differences are posted). Posted documents are corrected by reversal, never edited.
+- Adjustments, conversions and counts can't take stock below zero. Reorder level per item with In stock / Low /
+  Out status.
+- Screens: Stock on hand (search, category, low/out filter, value), item history with reorder level, stock
+  documents, document editor, open sack, count sheet. Home gets an Inventory section.
+- Catalog CSV gains optional `opening_qty`, `opening_cost` and `reorder_level` columns.
+- New units SACK, TRAY, DOZEN, BUNDLE, BOTTLE, CAN. New permissions `inventory.view`, `inventory.receive`,
+  `inventory.adjust`, `inventory.count`, `inventory.costs.view` (Admin and Manager all; Cashier view only);
+  upgraded installs get them once.
+- SQLite migration `S4_Inventory` (additive).
+- `com.universalpos.app` 0.4.0 (4). Still no invoice printing.
+
+## 0.3.0 — Sprint 03 product catalog (unreleased) — minor
+
+- Products with SKU, receipt name, type, base unit, tax category, category (3 levels) and brand; pack sizes
+  (e.g. 1 BOX = 24 PC); several barcodes per product, unique in the business, GS1 check digits validated,
+  in-store EAN-13 generator (prefix 20).
+- Prices: VAT-inclusive, append-only and effective-dated, one all-stores list plus per-store overrides,
+  scheduled price changes. Tax categories and the 12 % VAT rate are seeded configuration, not code.
+- Screens: Products, Product edit, Categories/brands/units, CSV import (checked first, all-or-nothing) and
+  export, Price check (replaces the scanner test on Home).
+- New permissions `catalog.manage` and `prices.manage` (Admin and Manager); upgraded installs get them once.
+- SQLite migration `S3_Catalog` (additive); catalog seeded on first run and on upgrade.
+- `com.universalpos.app` 0.3.0 (3). Still no invoice printing.
+
+## 0.2.0 — Sprint 02 identity, access control and device enrolment (unreleased) — minor
+
+- Users, roles and permissions (Owner, Admin, Manager, Cashier, plus custom roles); stores per user.
+- Offline sign-in with name tiles or username and PIN; password option; lockout after failed PINs; auto-lock;
+  manager approval (single use, expiring) for protected actions; own PIN/password change.
+- Business and stores editing, security settings (versioned), read-only audit log viewer.
+- First run creates the owner account; Sprint 01 installs are asked for one (data kept).
+- Cloud: one-time activation codes, device enrolment with a device key (Android Keystore / Windows CNG),
+  10-minute ES256 access tokens, rotating refresh tokens with reuse detection, revocation with read-only grace,
+  rate limits, authenticated sync push, server `admin` CLI. "Link to account" on first run and Cloud account screen.
+- SQLite migration `S2_Identity`, PostgreSQL migration `S2_DeviceIdentity` (both additive).
+- `com.universalpos.app` 0.2.0 (2). Still no invoice printing.
+
 ## 0.1.0 — Sprint 01 foundation (unreleased) — minor
 
 - Solution scaffold (.NET 10, central package management, warnings as errors).

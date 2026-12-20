@@ -1,7 +1,22 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- TindahanMate POS mark: a small store (tindahan) with an orange-and-white awning. -->
 <svg width="456" height="456" viewBox="0 0 456 456" version="1.1" xmlns="http://www.w3.org/2000/svg">
-    <rect x="148" y="128" width="160" height="200" rx="16" fill="none" stroke="#FFFFFF" stroke-width="20" />
-    <line x1="178" y1="188" x2="278" y2="188" stroke="#FFFFFF" stroke-width="16" />
-    <line x1="178" y1="228" x2="278" y2="228" stroke="#FFFFFF" stroke-width="16" />
-    <line x1="178" y1="268" x2="238" y2="268" stroke="#FFFFFF" stroke-width="16" />
+    <!-- store body -->
+    <rect x="146" y="226" width="164" height="104" rx="6" fill="#FFFFFF" />
+    <!-- door and window -->
+    <rect x="166" y="250" width="44" height="80" rx="4" fill="#1047B8" />
+    <rect x="226" y="250" width="64" height="40" rx="4" fill="#0E9384" />
+    <!-- awning stripes -->
+    <rect x="128" y="140" width="40" height="56" fill="#F79009" />
+    <rect x="168" y="140" width="40" height="56" fill="#FFFFFF" />
+    <rect x="208" y="140" width="40" height="56" fill="#F79009" />
+    <rect x="248" y="140" width="40" height="56" fill="#FFFFFF" />
+    <rect x="288" y="140" width="40" height="56" fill="#F79009" />
+    <!-- scalloped edge -->
+    <circle cx="148" cy="196" r="20" fill="#F79009" />
+    <circle cx="188" cy="196" r="20" fill="#FFFFFF" />
+    <circle cx="228" cy="196" r="20" fill="#F79009" />
+    <circle cx="268" cy="196" r="20" fill="#FFFFFF" />
+    <circle cx="308" cy="196" r="20" fill="#F79009" />
+    <rect x="128" y="128" width="200" height="16" rx="8" fill="#FFFFFF" />
 </svg>

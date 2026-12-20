@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Controls.PinPad"
+             x:DataType="vm:PinEntry">
+    <VerticalStackLayout Spacing="8" WidthRequest="300" HorizontalOptions="Center">
+        <Entry x:Name="PinBox" Text="{Binding Value}" IsPassword="True" Keyboard="Numeric"
+               MaxLength="12" Placeholder="PIN" HorizontalTextAlignment="Center" FontSize="24" />
+        <Grid ColumnDefinitions="*,*,*" RowDefinitions="56,56,56,56" ColumnSpacing="8" RowSpacing="8">
+            <Button Grid.Row="0" Grid.Column="0" Text="1" FontSize="22" Command="{Binding DigitCommand}" CommandParameter="1" />
+            <Button Grid.Row="0" Grid.Column="1" Text="2" FontSize="22" Command="{Binding DigitCommand}" CommandParameter="2" />
+            <Button Grid.Row="0" Grid.Column="2" Text="3" FontSize="22" Command="{Binding DigitCommand}" CommandParameter="3" />
+            <Button Grid.Row="1" Grid.Column="0" Text="4" FontSize="22" Command="{Binding DigitCommand}" CommandParameter="4" />
+            <Button Grid.Row="1" Grid.Column="1" Text="5" FontSize="22" Command="{Binding DigitCommand}" CommandParameter="5" />
+            <Button Grid.Row="1" Grid.Column="2" Text="6" FontSize="22" Command="{Binding DigitCommand}" CommandParameter="6" />
+            <Button Grid.Row="2" Grid.Column="0" Text="7" FontSize="22" Command="{Binding DigitCommand}" CommandParameter="7" />
+            <Button Grid.Row="2" Grid.Column="1" Text="8" FontSize="22" Command="{Binding DigitCommand}" CommandParameter="8" />
+            <Button Grid.Row="2" Grid.Column="2" Text="9" FontSize="22" Command="{Binding DigitCommand}" CommandParameter="9" />
+            <Button Grid.Row="3" Grid.Column="0" Text="Clear" Style="{StaticResource SecondaryButton}" Command="{Binding ClearCommand}" />
+            <Button Grid.Row="3" Grid.Column="1" Text="0" FontSize="22" Command="{Binding DigitCommand}" CommandParameter="0" />
+            <Button Grid.Row="3" Grid.Column="2" Text="⌫" FontSize="22" Style="{StaticResource SecondaryButton}" Command="{Binding BackspaceCommand}" />
+        </Grid>
+    </VerticalStackLayout>
+</ContentView>

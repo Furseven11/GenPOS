@@ -1,0 +1,70 @@
+using UniversalPOS.Domain.Devices;
+using UniversalPOS.Domain.Organization;
+
+namespace UniversalPOS.Application.Abstractions.Devices;
+
+/// <summary>Server side: persistence for enrolment and device tokens (PostgreSQL).</summary>
+public interface ICloudDeviceStore
+{
+    /// <summary>Runs <paramref name="work"/> in one database transaction and saves all staged changes.</summary>
+    Task ExecuteAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken = default);
+
+    Task<ActivationCode?> FindActivationCodeAsync(string codeHash, CancellationToken cancellationToken = default);
+
+    void Add(ActivationCode code);
+
+    Task<Tenant?> GetTenantAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<Tenant?> GetTenantByCodeAsync(string code, CancellationToken cancellationToken = default);
+
+    Task<BusinessProfile?> GetProfileAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    Task<Branch?> GetBranchAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<Branch?> GetBranchByCodeAsync(Guid tenantId, string code, CancellationToken cancellationToken = default);
+
+    Task<Device?> GetDeviceAsync(Guid id, CancellationToken cancellationToken = default);
+
+    void Add(Tenant tenant);
+
+    void Add(BusinessProfile profile);
+
+    void Add(Branch branch);
+
+    void Add(Device device);
+
+    Task<DeviceCredential?> GetCredentialAsync(Guid deviceId, CancellationToken cancellationToken = default);
+
+    void Add(DeviceCredential credential);
+
+    Task<DeviceRefreshToken?> FindRefreshTokenAsync(string tokenHash, CancellationToken cancellationToken = default);
+
+    void Add(DeviceRefreshToken token);
+
+    /// <summary>Revokes every unrevoked token of the family, or of the device when <paramref name="familyId"/> is null.</summary>
+    Task RevokeRefreshTokensAsync(Guid deviceId, Guid? familyId, DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    Task<DeviceNonce?> FindNonceAsync(Guid deviceId, string nonceHash, CancellationToken cancellationToken = default);
+
+    void Add(DeviceNonce nonce);
+
+    Task<IReadOnlyList<DeviceListItem>> ListDevicesAsync(CancellationToken cancellationToken = default);
+}
+
+public sealed record DeviceListItem(Guid DeviceId, string DeviceName, string TenantCode, string BranchCode, string Platform,
+    string? CredentialStatus, DateTimeOffset? EnrolledAt, DateTimeOffset? RevokedAt);
+
+/// <summary>Issues short-lived device access tokens (JWT, ES256) in the Cloud API.</summary>
+public interface IAccessTokenIssuer
+{
+    (string Token, DateTimeOffset ExpiresAt) Issue(Guid deviceId, Guid tenantId, Guid branchId);
+}
+
+/// <summary>Verifies ECDSA P-256 / SHA-256 signatures (DER) made by device keys.</summary>
+public interface IDeviceSignatureVerifier
+{
+    /// <summary>False if the key is not a valid P-256 SubjectPublicKeyInfo.</summary>
+    bool IsSupportedPublicKey(string publicKeySpkiBase64);
+
+    bool Verify(string publicKeySpkiBase64, byte[] data, string signatureBase64);
+}
