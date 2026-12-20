@@ -61,4 +61,8 @@ public static class Icons
     public const string AccountBalance = "\uE84F";
     public const string Bolt = "\uEA0B";
     public const string Wallet = "\uF8FF";
+    public const string CalendarMonth = "\uEBCC";
+    public const string ExpandMore = "\uE5CF";
+    public const string AccountCircle = "\uF20B";
+    public const string Password = "\uF042";
 }

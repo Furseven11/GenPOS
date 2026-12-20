@@ -169,6 +169,24 @@
         <Setter Property="TextColor" Value="{StaticResource TextMain}" />
         <Setter Property="PlaceholderColor" Value="#98A2B3" />
         <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
+        <!-- Visible keyboard focus everywhere: the box turns light blue while typing. -->
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Focused">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource PrimarySoft}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="Opacity" Value="0.55" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
     </Style>
 
     <Style TargetType="Editor">
@@ -246,6 +264,21 @@
         <Setter Property="Padding" Value="8,3" />
         <Setter Property="HorizontalOptions" Value="Start" />
         <Setter Property="VerticalOptions" Value="Start" />
+    </Style>
+
+    <!-- A mistake shown under the field it belongs to. -->
+    <Style x:Key="FieldError" TargetType="Label" BasedOn="{StaticResource BaseLabel}">
+        <Setter Property="FontFamily" Value="InterMedium" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="TextColor" Value="{StaticResource Danger}" />
+    </Style>
+
+    <!-- Error box at the top of a form (icon + words, never colour alone). -->
+    <Style x:Key="ErrorPanel" TargetType="Border" BasedOn="{StaticResource BaseBorder}">
+        <Setter Property="BackgroundColor" Value="{StaticResource DangerSoft}" />
+        <Setter Property="Stroke" Value="{StaticResource Danger}" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 6" />
+        <Setter Property="Padding" Value="12,10" />
     </Style>
 
     <Style x:Key="BadgeText" TargetType="Label" BasedOn="{StaticResource BaseLabel}">

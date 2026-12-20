@@ -9,7 +9,8 @@ public sealed record CurrentBusinessSummary(
     Guid BranchId,
     string BranchName,
     Guid DeviceId,
-    int PendingOutboxCount);
+    int PendingOutboxCount,
+    string TimeZone = UniversalPOS.Domain.Organization.BusinessProfile.DefaultTimeZone);
 
 /// <summary>What the Home page shows: business, branch, device and pending sync count.</summary>
 public sealed class GetCurrentBusinessHandler(
@@ -40,7 +41,7 @@ public sealed class GetCurrentBusinessHandler(
         var pending = await outbox.CountPendingAsync(cancellationToken);
 
         return new CurrentBusinessSummary(
-            tenant.Id, profile?.DisplayName ?? tenant.Name, branch.Id, branch.Name, deviceId.Value, pending);
+            tenant.Id, profile?.DisplayName ?? tenant.Name, branch.Id, branch.Name, deviceId.Value, pending, branch.TimeZone);
     }
 
     private async Task<Guid?> ReadIdAsync(string key, CancellationToken ct) =>

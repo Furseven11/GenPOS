@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.ProductsPage"
              x:DataType="vm:ProductsViewModel"
@@ -28,6 +29,8 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
+        <controls:SkeletonList Grid.Row="4" BackgroundColor="{StaticResource PageBackground}" VerticalOptions="Start"
+                               IsLoading="{Binding IsBusy}" ItemCount="{Binding Products.Count}" />
         <Grid Grid.Row="5" ColumnDefinitions="*,*" ColumnSpacing="8">
             <Button Text="Add product" Command="{Binding AddCommand}" IsVisible="{Binding CanManage}" />
             <Button Grid.Column="1" Text="Print labels for this list" Style="{StaticResource SecondaryButton}" Command="{Binding PrintLabelsCommand}" />

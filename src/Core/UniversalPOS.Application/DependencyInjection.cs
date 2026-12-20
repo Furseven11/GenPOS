@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthorizationService, AuthorizationService>();
         services.AddScoped<ApprovalService>();
         services.AddScoped<SignInHandler>();
+        services.AddScoped<CurrentUserProfileHandler>();
         services.AddScoped<IdentitySeeder>();
         services.AddScoped<FirstUserHandler>();
         services.AddScoped<UserManagementHandler>();

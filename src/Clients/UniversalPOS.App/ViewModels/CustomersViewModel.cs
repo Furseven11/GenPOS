@@ -129,7 +129,7 @@ public sealed partial class CustomersViewModel(CommandRunner runner, INavigator 
         if (done is { HasErrors: false })
         {
             await LoadAsync();
-            InfoMessage = $"Imported: {done.Added} new, {done.Updated} updated, {done.OpeningBalances} opening balances.";
+            Notify.Show(NoticeKind.Success, $"Imported: {done.Added} new, {done.Updated} updated, {done.OpeningBalances} opening balances.");
         }
         else if (done is not null)
         {

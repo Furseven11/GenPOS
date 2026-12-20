@@ -15,11 +15,33 @@ public sealed record PurchaseOrderLineRow(Guid ProductId, Guid UnitId, decimal Q
 /// A purchase order: lines entered like a delivery, save as draft, mark ordered, share the text with the supplier,
 /// receive (opens a delivery with the open quantities), cancel.
 /// </summary>
-public sealed partial class PurchaseOrderViewModel(CommandRunner runner, INavigator navigator, IFileExchange files) : StockPickerViewModel(runner)
+public sealed partial class PurchaseOrderViewModel : StockPickerViewModel
 {
+    /// <summary>Pause after the last key before suggestions load (short enough to feel instant, long enough not to search every key).</summary>
+    private static readonly TimeSpan SuggestDelay = TimeSpan.FromMilliseconds(250);
+
+    private readonly INavigator _navigator;
+    private readonly IFileExchange _files;
+    private readonly UniversalPOS.App.Services.ICameraScanner _camera;
+    private CancellationTokenSource? _suggest;
     private Guid? _orderId;
     private Guid _supplierId;
     private string _text = string.Empty;
+
+    public PurchaseOrderViewModel(CommandRunner runner, INavigator navigator, IFileExchange files, UniversalPOS.App.Services.ICameraScanner camera)
+        : base(runner)
+    {
+        _navigator = navigator;
+        _files = files;
+        _camera = camera;
+        Picker.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(StockProductPicker.SearchText))
+            {
+                _ = SuggestSoonAsync(Picker.SearchText);
+            }
+        };
+    }
 
     public StockProductPicker Picker { get; } = new();
 
@@ -94,8 +116,45 @@ public sealed partial class PurchaseOrderViewModel(CommandRunner runner, INaviga
         UpdateTotal();
     }
 
+    /// <summary>Suggestions as the user types a name, SKU or barcode; each key restarts the short wait.</summary>
+    private async Task SuggestSoonAsync(string text)
+    {
+        _suggest?.Cancel();
+        var pending = _suggest = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(SuggestDelay, pending.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        await SuggestAsync(Picker, text, pending.Token);
+    }
+
     [RelayCommand]
-    private Task FindProductAsync() => FindAsync(Picker);
+    private Task FindProductAsync()
+    {
+        _suggest?.Cancel();
+        return FindAsync(Picker);
+    }
+
+    /// <summary>The barcode button in the add-item box: camera on phones and tablets; a scanner types into the box.</summary>
+    [RelayCommand]
+    private async Task ScanItemAsync()
+    {
+        var code = await ScanWithCameraAsync(_camera, "Scan the item to order");
+        if (code is null)
+        {
+            return;
+        }
+
+        _suggest?.Cancel();
+        Picker.SearchText = code;
+        _suggest?.Cancel();
+        await FindAsync(Picker);
+    }
 
     [RelayCommand]
     private Task ChooseResultAsync(ListRow row) => ChooseAsync(Picker, row);
@@ -152,7 +211,7 @@ public sealed partial class PurchaseOrderViewModel(CommandRunner runner, INaviga
         {
             if (!DateOnly.TryParseExact(ExpectedOn.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var e))
             {
-                ErrorMessage = "Type the expected date as YYYY-MM-DD, or leave it empty.";
+                ErrorMessage = "Pick the expected date from the calendar, or clear it.";
                 return;
             }
 
@@ -167,8 +226,11 @@ public sealed partial class PurchaseOrderViewModel(CommandRunner runner, INaviga
             return;
         }
 
+        // Shown only after the order is saved in the database.
         await LoadAsync(id, null);
-        InfoMessage = markOrdered ? "Ordered. Share it with the supplier, then tap Receive delivery when it arrives." : "Draft saved.";
+        Notify.Show(NoticeKind.Success,
+            markOrdered ? "Share it with the supplier, then tap Receive delivery when it arrives." : "You can finish it later from Purchase orders.",
+            markOrdered ? "Purchase order saved and ordered" : "Draft saved");
     }
 
     [RelayCommand]
@@ -182,14 +244,14 @@ public sealed partial class PurchaseOrderViewModel(CommandRunner runner, INaviga
         var draft = await RunAsync((sp, approvalId) => sp.GetRequiredService<PurchaseOrderHandler>().StartDeliveryAsync(id, approvalId));
         if (draft != Guid.Empty)
         {
-            await navigator.GoToAsync(Routes.StockDocument, new Dictionary<string, object> { [Routes.IdParameter] = draft });
+            await _navigator.GoToAsync(Routes.StockDocument, new Dictionary<string, object> { [Routes.IdParameter] = draft });
         }
     }
 
     [RelayCommand]
     private async Task CancelOrderAsync()
     {
-        if (_orderId is not { } id || !await navigator.ConfirmAsync("Cancel order", "Cancel this purchase order?", "Cancel order", "Keep"))
+        if (_orderId is not { } id || !await Notify.ConfirmAsync("Cancel this purchase order?", "The supplier order is closed. Items already received stay in stock.", "Cancel order", "Keep order"))
         {
             return;
         }
@@ -197,7 +259,7 @@ public sealed partial class PurchaseOrderViewModel(CommandRunner runner, INaviga
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<PurchaseOrderHandler>().CancelAsync(id, approvalId)))
         {
             await LoadAsync(id, null);
-            InfoMessage = "Order cancelled.";
+            Notify.Show(NoticeKind.Info, "The order was cancelled. Nothing was received.", "Order cancelled");
         }
     }
 
@@ -209,7 +271,7 @@ public sealed partial class PurchaseOrderViewModel(CommandRunner runner, INaviga
             return;
         }
 
-        var saved = await RunAsync((_, _) => files.SaveTextFileAsync($"{Heading.Replace(' ', '-')}.txt", _text));
+        var saved = await RunAsync((_, _) => _files.SaveTextFileAsync($"{Heading.Replace(' ', '-')}.txt", _text));
         if (saved is not null)
         {
             InfoMessage = $"Saved to {saved}. Send it to the supplier by message or email.";

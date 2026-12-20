@@ -219,7 +219,7 @@ public sealed partial class CashDrawerViewModel(CommandRunner runner, INavigator
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<ShiftHandler>().OpenAsync(new OpenShiftCommand(fund, approvalId))) is not null)
         {
             await LoadAsync();
-            InfoMessage = "Shift opened. You can sell now.";
+            Notify.Show(NoticeKind.Success, "Shift opened. You can sell now.");
         }
     }
 
@@ -264,7 +264,7 @@ public sealed partial class CashDrawerViewModel(CommandRunner runner, INavigator
         MoveNote = string.Empty;
         await PrintAsync(slip.Slip, openDrawer: true);
         await LoadAsync();
-        InfoMessage = $"{(cashIn ? "Cash in" : "Cash out")} {Numbers.Money(amount)} recorded ({slip.Number}).";
+        Notify.Show(NoticeKind.Success, $"{(cashIn ? "Cash in" : "Cash out")} {Numbers.Money(amount)} recorded ({slip.Number}).");
     }
 
     [RelayCommand]
@@ -285,7 +285,7 @@ public sealed partial class CashDrawerViewModel(CommandRunner runner, INavigator
 
         await PrintAsync(slip.Slip, openDrawer: true);
         await LoadAsync();
-        InfoMessage = $"Drawer opened ({slip.Number}).";
+        Notify.Show(NoticeKind.Success, $"Drawer opened ({slip.Number}).");
     }
 
     [RelayCommand]
@@ -391,7 +391,7 @@ public sealed partial class CashDrawerViewModel(CommandRunner runner, INavigator
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<ShiftHandler>().SaveSettingsAsync(new SaveCashSettingsCommand(settings, approvalId))))
         {
             await LoadAsync();
-            InfoMessage = "Cash settings saved.";
+            Notify.Show(NoticeKind.Success, "Cash settings saved.");
         }
     }
 

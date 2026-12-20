@@ -37,6 +37,35 @@ public interface IAppEnvironment
     DevicePlatform Platform { get; }
 
     string AppVersion { get; }
+
+    /// <summary>
+    /// The X.Y.Z version people see ("0.16.0"). The one source is ApplicationDisplayVersion in the app project;
+    /// Windows reports it with a fourth part (0.16.0.0), which is dropped here.
+    /// </summary>
+    string DisplayVersion { get; }
+}
+
+/// <summary>Kinds of short messages (toasts). Colour, icon and how long they stay follow the kind.</summary>
+public enum NoticeKind
+{
+    Success,
+    Info,
+    Warning,
+    Error,
+}
+
+/// <summary>
+/// One way for every screen to give feedback: brief toasts for results, dialogs for decisions.
+/// Messages must be plain words for a cashier: never SQL, stack traces, file paths or secrets.
+/// Field mistakes stay next to the field on the screen; toasts are for the result of an action.
+/// </summary>
+public interface INotifier
+{
+    /// <summary>Shows a toast. The same message shown again while it is still on screen is not repeated.</summary>
+    void Show(NoticeKind kind, string message, string? title = null);
+
+    /// <summary>Asks before a consequential action (delete, void, sign out). True when the user accepts.</summary>
+    Task<bool> ConfirmAsync(string title, string message, string accept, string cancel = "Cancel");
 }
 
 /// <summary>

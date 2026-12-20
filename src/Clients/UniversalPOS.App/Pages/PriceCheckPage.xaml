@@ -14,8 +14,8 @@
                    Style="{StaticResource Caption}" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Entry x:Name="ScanEntry" Text="{Binding ScanInput}" Placeholder="Scan, or type a barcode, SKU or name" ReturnCommand="{Binding SubmitCommand}" />
-                <Button Grid.Column="1" Text="{x:Static icons:Icons.PhotoCamera}" FontFamily="Icons" FontSize="24" Style="{StaticResource SecondaryButton}" Padding="12,4" LineBreakMode="NoWrap"
-                        Command="{Binding CameraScanCommand}" IsVisible="{Binding CanScanWithCamera}" SemanticProperties.Description="Scan with camera" />
+                <Button Grid.Column="1" Text="{x:Static icons:Icons.BarcodeScanner}" FontFamily="Icons" FontSize="24" Style="{StaticResource SecondaryButton}" Padding="12,4" LineBreakMode="NoWrap"
+                        Command="{Binding CameraScanCommand}" SemanticProperties.Description="Scan a barcode" SemanticProperties.Hint="Opens the camera scanner on phones and tablets" />
             </Grid>
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" />

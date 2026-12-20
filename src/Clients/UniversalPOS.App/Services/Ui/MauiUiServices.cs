@@ -45,6 +45,14 @@ public sealed class MauiAppEnvironment : IAppEnvironment
         : DevicePlatform.Android;
 
     public string AppVersion => AppInfo.Current.VersionString;
+
+    public string DisplayVersion => Display(AppVersion);
+
+    internal static string Display(string version)
+    {
+        var parts = version.Split('.');
+        return parts.Length == 4 && parts[3] == "0" ? string.Join('.', parts[..3]) : version;
+    }
 }
 
 /// <summary>CSV files through the system file picker and the toolkit's file saver.</summary>

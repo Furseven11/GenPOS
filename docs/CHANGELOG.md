@@ -3,6 +3,22 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.17.0 — UI polish: sign-in, header, scanning, messages, loading and dates (unreleased) — minor
+
+- **Sign-in and lock screens** redesigned in the same palette, with the app version in the header (one source:
+  `ApplicationDisplayVersion`). **Auto sign-in** after a short pause once the PIN is long enough (Security settings,
+  per device, Off/1/1.5/2 s); same sign-in check, lockout and audit as the button.
+- Short fade from sign-in into Home after the store and permissions are loaded; skipped when animations are off.
+- **Header**: live date and time in the store's time zone; **profile menu** with name, role, store, change PIN, lock
+  and sign out (asks first).
+- **One barcode button** for scanning (camera on phones/tablets; hardware scanners unchanged); separate camera icons
+  removed; clear messages when camera permission is denied or there is no camera.
+- **Toasts and confirm dialogs** from one shared service; loading spinners on buttons, a loading strip under the
+  header and a "taking longer than usual" note.
+- **Calendar** on every date field; **purchase order** add item suggests items as you type and has a barcode button.
+- No database migration, no new package, no receipt or BIR change. Details and test steps: docs/UI-POLISH.md.
+  `com.universalpos.app` 0.17.0 (17).
+
 ## 0.16.0 — Sprint 09 backup, restore and move to another device (unreleased) — minor
 
 - **One-file backup** (Settings › Backup, restore and move to another device): everything on the device in one

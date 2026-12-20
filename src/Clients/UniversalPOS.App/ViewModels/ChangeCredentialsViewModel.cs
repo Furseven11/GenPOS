@@ -41,7 +41,7 @@ public sealed partial class ChangeCredentialsViewModel(CommandRunner runner) : P
         CurrentPin = NewPin = NewPinConfirm = string.Empty;
         if (ok)
         {
-            InfoMessage = "PIN changed.";
+            Notify.Show(NoticeKind.Success, "PIN changed.");
         }
     }
 
@@ -59,7 +59,7 @@ public sealed partial class ChangeCredentialsViewModel(CommandRunner runner) : P
         CurrentPassword = NewPassword = NewPasswordConfirm = string.Empty;
         if (ok)
         {
-            InfoMessage = "Password changed.";
+            Notify.Show(NoticeKind.Success, "Password changed.");
         }
     }
 }

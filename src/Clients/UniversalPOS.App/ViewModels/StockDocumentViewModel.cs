@@ -361,7 +361,7 @@ public sealed partial class StockDocumentViewModel(
         }
         else
         {
-            InfoMessage = "Draft saved on this device.";
+            Notify.Show(NoticeKind.Success, "Draft saved on this device.");
         }
     }
 
@@ -401,7 +401,7 @@ public sealed partial class StockDocumentViewModel(
         if (number is not null)
         {
             Status = StockDocumentStatus.Reversed;
-            InfoMessage = $"Reversed by {number}.";
+            Notify.Show(NoticeKind.Success, $"Reversed by {number}.");
         }
     }
 

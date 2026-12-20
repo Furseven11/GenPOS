@@ -475,7 +475,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
                 new SetPriceBreaksCommand(id, unit.Id, list, approvalId))))
         {
             await LoadBreaksAsync();
-            InfoMessage = list.Count == 0 ? $"Wholesale prices for {unit.Title} removed." : $"Wholesale prices for {unit.Title} saved.";
+            Notify.Show(NoticeKind.Success, list.Count == 0 ? $"Wholesale prices for {unit.Title} removed." : $"Wholesale prices for {unit.Title} saved.");
         }
     }
 
@@ -537,7 +537,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
                     new UpdateProductCommand(id, Name, receipt, type, tax, category, brand, AllowPriceOverride, approvalId))))
             {
                 await ReloadAsync();
-                InfoMessage = "Saved.";
+                Notify.Show(NoticeKind.Success, $"{Name} was updated.", "Product saved");
             }
 
             return;
@@ -563,7 +563,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         {
             ProductId = newId;
             await ReloadAsync();
-            InfoMessage = "Product added. You can now add pack sizes, more barcodes and prices.";
+            Notify.Show(NoticeKind.Success, "You can now add pack sizes, more barcodes and prices.", "Product added");
         }
     }
 
@@ -643,7 +643,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<ProductManagementHandler>().SetComplianceFlagsAsync(
                 command with { ApprovalId = approvalId })))
         {
-            InfoMessage = "Discount and return settings saved.";
+            Notify.Show(NoticeKind.Success, "Discount and return settings saved.");
         }
     }
 
@@ -692,7 +692,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         var error = await DocumentOutput.PrintAsync(printer, logger, ProductLabels.ToReceipt([label], settings.PaperWidth, CurrentLabelStyle), false);
         if (error is null)
         {
-            InfoMessage = "Label sent to the printer.";
+            Notify.Show(NoticeKind.Success, "Label sent to the printer.");
         }
         else
         {
@@ -749,8 +749,8 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     [RelayCommand]
     private async Task CameraScanBarcodeAsync()
     {
-        var code = await RunAsync((_, _) => camera.ScanAsync("Scan the product's barcode"));
-        if (string.IsNullOrWhiteSpace(code))
+        var code = await ScanWithCameraAsync(camera, "Scan the product's barcode");
+        if (code is null)
         {
             return;
         }
@@ -855,7 +855,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
                 new SetPriceCommand(id, unit.Id, amount, from, forStore, approvalId))) != Guid.Empty)
         {
             await ReloadAsync();
-            InfoMessage = from is null ? "Price saved." : $"Price scheduled from {PriceDate:MMM d, yyyy}.";
+            Notify.Show(NoticeKind.Success, from is null ? "Price saved." : $"Price scheduled from {PriceDate:MMM d, yyyy}.");
         }
     }
 

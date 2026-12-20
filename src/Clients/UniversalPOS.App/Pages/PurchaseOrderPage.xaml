@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
              x:Class="UniversalPOS.App.Pages.PurchaseOrderPage"
              x:DataType="vm:PurchaseOrderViewModel"
              Title="Purchase order">
@@ -15,7 +17,8 @@
 
             <Border Padding="16" StrokeShape="RoundRectangle 8">
                 <VerticalStackLayout Spacing="8">
-                    <Entry Text="{Binding ExpectedOn}" Placeholder="Expected on (YYYY-MM-DD, optional)" IsEnabled="{Binding IsDraft}" />
+                    <Label Text="Expected delivery (optional)" Style="{StaticResource Caption}" />
+                    <controls:DateField Value="{Binding ExpectedOn}" IsOptional="True" IsEnabled="{Binding IsDraft}" />
                     <Entry Text="{Binding Notes}" Placeholder="Notes for the supplier (optional)" MaxLength="300" IsEnabled="{Binding IsDraft}" />
                 </VerticalStackLayout>
             </Border>
@@ -23,15 +26,53 @@
             <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsDraft}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Add an item" FontAttributes="Bold" />
-                    <SearchBar Text="{Binding Picker.SearchText}" Placeholder="Scan a barcode, or type a name or SKU" SearchCommand="{Binding FindProductCommand}" />
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Picker.Results}" Spacing="4">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ListRow">
-                                <Button Text="{Binding Title}" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
-                                        Command="{Binding ChooseResultCommand, Source={RelativeSource AncestorType={x:Type vm:PurchaseOrderViewModel}}, x:DataType=vm:PurchaseOrderViewModel}" />
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
+                    <!-- Type a name, SKU or barcode: suggestions appear below. Enter or a scanner picks an exact barcode at once.
+                         The barcode button opens the camera on phones and tablets. -->
+                    <Border Stroke="{StaticResource Primary}" StrokeThickness="1.5" StrokeShape="RoundRectangle 6" Padding="4,0,8,0" BackgroundColor="White">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                            <Button Text="{x:Static icons:Icons.BarcodeScanner}" FontFamily="Icons" FontSize="26" Padding="8,0"
+                                    BackgroundColor="Transparent" TextColor="{StaticResource Primary}"
+                                    MinimumHeightRequest="44" HeightRequest="44" MinimumWidthRequest="44" VerticalOptions="Center" LineBreakMode="NoWrap"
+                                    Command="{Binding ScanItemCommand}"
+                                    SemanticProperties.Description="Scan the item's barcode" SemanticProperties.Hint="Opens the camera scanner on phones and tablets" />
+                            <Entry Grid.Column="1" Text="{Binding Picker.SearchText}" Placeholder="Type a name, SKU or barcode, or scan"
+                                   ReturnType="Search" ReturnCommand="{Binding FindProductCommand}" BackgroundColor="Transparent"
+                                   IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" ClearButtonVisibility="WhileEditing"
+                                   SemanticProperties.Description="Find an item to order" />
+                        </Grid>
+                    </Border>
+                    <Label Text="{Binding Picker.SuggestionNote}" Style="{StaticResource Caption}" IsVisible="{Binding Picker.HasSuggestionNote}" />
+                    <Border Padding="4" StrokeShape="RoundRectangle 6" IsVisible="{Binding Picker.HasResults}">
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Picker.Results}" Spacing="0">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ListRow">
+                                    <Border StrokeThickness="0" BackgroundColor="Transparent" Padding="10,8" StrokeShape="RoundRectangle 6"
+                                            SemanticProperties.Description="{Binding Title}">
+                                        <VisualStateManager.VisualStateGroups>
+                                            <VisualStateGroupList>
+                                                <VisualStateGroup x:Name="CommonStates">
+                                                    <VisualState x:Name="Normal" />
+                                                    <VisualState x:Name="PointerOver">
+                                                        <VisualState.Setters>
+                                                            <Setter Property="BackgroundColor" Value="{StaticResource SoftBackground}" />
+                                                        </VisualState.Setters>
+                                                    </VisualState>
+                                                </VisualStateGroup>
+                                            </VisualStateGroupList>
+                                        </VisualStateManager.VisualStateGroups>
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer CommandParameter="{Binding .}"
+                                                                  Command="{Binding ChooseResultCommand, Source={RelativeSource AncestorType={x:Type vm:PurchaseOrderViewModel}}, x:DataType=vm:PurchaseOrderViewModel}" />
+                                        </Border.GestureRecognizers>
+                                        <VerticalStackLayout Spacing="0">
+                                            <Label Text="{Binding Title}" FontFamily="InterSemiBold" />
+                                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </Border>
                     <VerticalStackLayout Spacing="8" IsVisible="{Binding Picker.HasProduct}">
                         <Label Text="{Binding Picker.ProductTitle}" FontAttributes="Bold" />
                         <Picker Title="Unit" ItemsSource="{Binding Picker.Units}" SelectedItem="{Binding Picker.SelectedUnit, Mode=TwoWay}" />
@@ -39,7 +80,7 @@
                             <Entry Text="{Binding LineQuantity}" Placeholder="Quantity" Keyboard="Numeric" />
                             <Entry Grid.Column="1" Text="{Binding LineCost}" Placeholder="Expected cost per unit" Keyboard="Numeric" />
                         </Grid>
-                        <Button Text="Add line" Command="{Binding AddLineCommand}" />
+                        <Button Text="Add line" Style="{StaticResource AccentButton}" Command="{Binding AddLineCommand}" />
                     </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>
@@ -67,7 +108,7 @@
             </Border>
 
             <VerticalStackLayout Spacing="8" IsVisible="{Binding IsDraft}">
-                <Button Text="Save and mark ordered" Command="{Binding OrderCommand}" IsEnabled="{Binding IsNotBusy}" />
+                <controls:LoadingButton Text="Save and mark ordered" LoadingText="Saving…" Command="{Binding OrderCommand}" IsLoading="{Binding IsBusy}" />
                 <Button Text="Save draft" Style="{StaticResource SecondaryButton}" Command="{Binding SaveDraftCommand}" IsEnabled="{Binding IsNotBusy}" />
             </VerticalStackLayout>
             <Button Text="Receive delivery" Command="{Binding ReceiveCommand}" IsVisible="{Binding IsOpen}" />

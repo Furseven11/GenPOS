@@ -15,8 +15,12 @@ public sealed class CommandRunner(
     IServiceScopeFactory scopes,
     IApprovalPrompt approvals,
     ISessionScreens sessionScreens,
+    INotifier notifier,
     ILogger<CommandRunner> logger)
 {
+    /// <summary>Toasts and confirmations, shared by every screen (see <see cref="INotifier"/>).</summary>
+    public INotifier Notifier { get; } = notifier;
+
     public const string UnexpectedErrorMessage = "Something went wrong and the change was not saved. Please try again.";
 
     /// <summary>Runs the command. Returns null on success, otherwise a message to show.</summary>

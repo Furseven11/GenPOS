@@ -54,7 +54,7 @@ public sealed partial class LockedUsersViewModel(CommandRunner runner, INavigato
                 sp.GetRequiredService<UserManagementHandler>().UnlockAsync(new UnlockUserCommand(row.Id, approvalId))))
         {
             Users.Remove(row);
-            InfoMessage = $"{row.Title} can sign in again.";
+            Notify.Show(NoticeKind.Success, $"{row.Title} can sign in again.");
         }
     }
 }

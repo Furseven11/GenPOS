@@ -115,7 +115,7 @@ public sealed partial class SuppliersViewModel(CommandRunner runner, INavigator 
         if (count > 0)
         {
             await LoadAsync();
-            InfoMessage = $"Imported {count} suppliers.";
+            Notify.Show(NoticeKind.Success, $"Imported {count} suppliers.");
         }
     }
 }

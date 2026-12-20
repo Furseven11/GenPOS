@@ -161,7 +161,7 @@ public sealed partial class ExpensesViewModel(
 
         if (!DateOnly.TryParseExact(SpentOn.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
         {
-            ErrorMessage = "Type the date as YYYY-MM-DD.";
+            ErrorMessage = "Pick the date from the calendar.";
             return;
         }
 
@@ -177,7 +177,7 @@ public sealed partial class ExpensesViewModel(
         }
 
         Description = Amount = Reference = string.Empty;
-        InfoMessage = $"Recorded {result.Number}.";
+        Notify.Show(NoticeKind.Success, $"Expense {result.Number} was recorded.", "Expense saved");
         if (result.CashSlip is { } slip)
         {
             _slip = slip;
@@ -214,7 +214,7 @@ public sealed partial class ExpensesViewModel(
         var id = row.Expense.Id;
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<ExpenseHandler>().VoidAsync(new VoidExpenseCommand(id, reason, approvalId))))
         {
-            InfoMessage = "Expense voided.";
+            Notify.Show(NoticeKind.Info, "The expense was voided. It stays in the records, marked void.", "Expense voided");
             await LoadAsync();
         }
     }

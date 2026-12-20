@@ -110,7 +110,7 @@ public sealed partial class PrinterSettingsViewModel(CommandRunner runner, IPrin
             }))
         {
             store.Save(settings);
-            InfoMessage = "Saved.";
+            Notify.Show(NoticeKind.Success, "Saved.");
         }
     }
 
@@ -138,7 +138,7 @@ public sealed partial class PrinterSettingsViewModel(CommandRunner runner, IPrin
         try
         {
             await printer.PrintTestPageAsync();
-            InfoMessage = "Test page sent.";
+            Notify.Show(NoticeKind.Success, "Test page sent.");
         }
         catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException)
         {

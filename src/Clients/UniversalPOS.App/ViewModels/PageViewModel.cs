@@ -6,7 +6,17 @@ namespace UniversalPOS.App.ViewModels;
 /// <summary>Busy flag, error/info messages and a command helper shared by the screens.</summary>
 public abstract partial class PageViewModel(CommandRunner runner) : ObservableObject
 {
+    /// <summary>After this long a running command shows "This is taking longer than usual".</summary>
+    public static readonly TimeSpan SlowAfter = TimeSpan.FromSeconds(5);
+
     protected CommandRunner Runner { get; } = runner;
+
+    /// <summary>Toasts for results and dialogs for decisions (one look on every screen).</summary>
+    protected INotifier Notify => Runner.Notifier;
+
+    /// <summary>True when the running command has passed <see cref="SlowAfter"/>; the app frame then says so.</summary>
+    [ObservableProperty]
+    public partial bool IsSlow { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
@@ -36,16 +46,9 @@ public abstract partial class PageViewModel(CommandRunner runner) : ObservableOb
 
         ErrorMessage = null;
         InfoMessage = null;
-        IsBusy = true;
-        try
-        {
-            ErrorMessage = await Runner.RunAsync(command);
-            return ErrorMessage is null;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        using var slow = BeginBusy();
+        ErrorMessage = await Runner.RunAsync(command);
+        return ErrorMessage is null;
     }
 
     /// <summary>Runs a command that returns a value. Returns default on failure and shows the message.</summary>
@@ -58,16 +61,80 @@ public abstract partial class PageViewModel(CommandRunner runner) : ObservableOb
 
         ErrorMessage = null;
         InfoMessage = null;
-        IsBusy = true;
-        try
+        using var slow = BeginBusy();
+        var (value, error) = await Runner.RunAsync(command);
+        ErrorMessage = error;
+        return value;
+    }
+
+    /// <summary>
+    /// The barcode button: opens the camera scanner where the device has one. Hardware scanners (USB, Bluetooth, the
+    /// built-in scan key) keep typing into the scan box as before, so they need no button. Camera problems (no
+    /// permission, no camera) show as a warning toast; the screen and the scan box keep working.
+    /// </summary>
+    protected async Task<string?> ScanWithCameraAsync(UniversalPOS.App.Services.ICameraScanner camera, string title)
+    {
+        ArgumentNullException.ThrowIfNull(camera);
+        if (!camera.IsSupported)
         {
-            var (value, error) = await Runner.RunAsync(command);
-            ErrorMessage = error;
-            return value;
+            Notify.Show(NoticeKind.Info, "This device scans with a barcode scanner. Scan the item, or type the code in the box and press Enter.",
+                "No camera scanner here");
+            return null;
         }
-        finally
+
+        var (code, error) = await Runner.RunAsync((_, _) => camera.ScanAsync(title));
+        if (error is not null)
         {
-            IsBusy = false;
+            Notify.Show(NoticeKind.Warning, error, "Camera not available");
+            return null;
+        }
+
+        return string.IsNullOrWhiteSpace(code) ? null : code.Trim();
+    }
+
+    /// <summary>Sets the busy flag until disposed, and <see cref="IsSlow"/> once the work passes <see cref="SlowAfter"/>.</summary>
+    protected IDisposable BeginBusy() => new BusyScope(this);
+
+    private sealed class BusyScope : IDisposable
+    {
+        private readonly PageViewModel _owner;
+        private readonly CancellationTokenSource _done = new();
+
+        public BusyScope(PageViewModel owner)
+        {
+            _owner = owner;
+            owner.IsBusy = true;
+            owner.IsSlow = false;
+            _ = WatchAsync(SynchronizationContext.Current);
+        }
+
+        public void Dispose()
+        {
+            _done.Cancel();
+            _done.Dispose();
+            _owner.IsSlow = false;
+            _owner.IsBusy = false;
+        }
+
+        private async Task WatchAsync(SynchronizationContext? context)
+        {
+            try
+            {
+                await Task.Delay(SlowAfter, _done.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (context is null)
+            {
+                _owner.IsSlow = _owner.IsBusy;
+            }
+            else
+            {
+                context.Post(_ => _owner.IsSlow = _owner.IsBusy, null);
+            }
         }
     }
 }

@@ -59,7 +59,7 @@ public sealed partial class CloudAccountViewModel(CommandRunner runner) : PageVi
         {
             ActivationCode = string.Empty;
             await LoadAsync();
-            InfoMessage = "Linked. Changes will upload when the device is online.";
+            Notify.Show(NoticeKind.Success, "Linked. Changes will upload when the device is online.");
         }
     }
 

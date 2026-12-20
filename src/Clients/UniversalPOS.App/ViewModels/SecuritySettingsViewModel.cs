@@ -8,9 +8,17 @@ using UniversalPOS.Domain.Identity;
 namespace UniversalPOS.App.ViewModels;
 
 /// <summary>Steppers bind to double, so the values are whole numbers held as double. Lockout, auto-lock, PIN length, approval lifetime and sign-in screen style.</summary>
-public sealed partial class SecuritySettingsViewModel(CommandRunner runner) : PageViewModel(runner)
+public sealed partial class SecuritySettingsViewModel(CommandRunner runner, IAutoSignInSettings autoSignIn) : PageViewModel(runner)
 {
     public IReadOnlyList<string> SignInStyles { get; } = ["Tiles with names", "Type username"];
+
+    /// <summary>Same order as <see cref="PreferencesAutoSignInSettings.Choices"/>.</summary>
+    public IReadOnlyList<string> AutoSignInChoices { get; } =
+        ["Off (press Enter or Sign in)", "After 1 second", "After 1.5 seconds (recommended)", "After 2 seconds"];
+
+    /// <summary>This device only: pause after the last key before the sign-in and lock screens sign in by themselves.</summary>
+    [ObservableProperty]
+    public partial int AutoSignInIndex { get; set; } = 2;
 
     [ObservableProperty]
     public partial double MaxFailedAttempts { get; set; } = 5;
@@ -44,6 +52,8 @@ public sealed partial class SecuritySettingsViewModel(CommandRunner runner) : Pa
         ApprovalValidSeconds = s.ApprovalValidSeconds;
         RevokedGraceHours = s.RevokedGraceHours;
         SignInStyleIndex = s.SignInStyle == SignInStyle.Username ? 1 : 0;
+        var index = PreferencesAutoSignInSettings.Choices.ToList().IndexOf((int)autoSignIn.Delay.TotalMilliseconds);
+        AutoSignInIndex = index < 0 ? 2 : index;
     }
 
     [RelayCommand]
@@ -54,7 +64,10 @@ public sealed partial class SecuritySettingsViewModel(CommandRunner runner) : Pa
                 new UpdateSecuritySettingsCommand((int)MaxFailedAttempts, (int)AutoLockMinutes, (int)MinPinLength,
                     (int)ApprovalValidSeconds, (int)RevokedGraceHours, style, approvalId))))
         {
-            InfoMessage = "Settings saved.";
+            // Saved only after the business settings pass their permission check above.
+            var choice = AutoSignInIndex is >= 0 and < 4 ? PreferencesAutoSignInSettings.Choices[AutoSignInIndex] : PreferencesAutoSignInSettings.DefaultMilliseconds;
+            autoSignIn.Delay = TimeSpan.FromMilliseconds(choice);
+            Notify.Show(NoticeKind.Success, "Security settings saved.");
         }
     }
 }

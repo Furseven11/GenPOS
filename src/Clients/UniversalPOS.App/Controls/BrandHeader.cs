@@ -4,9 +4,24 @@ using UniversalPOS.App.Services.Ui;
 
 namespace UniversalPOS.App.Controls;
 
-/// <summary>Product name, maker and tagline for the screens shown before sign-in (start, setup, sign-in, lock).</summary>
+/// <summary>
+/// Product name, maker and tagline for the screens shown before sign-in (start, setup, sign-in, lock). With
+/// <see cref="ShowVersion"/> it also shows the app version (one source: ApplicationDisplayVersion, via AppChrome).
+/// </summary>
 public sealed class BrandHeader : ContentView
 {
+    public static readonly BindableProperty ShowVersionProperty =
+        BindableProperty.Create(nameof(ShowVersion), typeof(bool), typeof(BrandHeader), false,
+            propertyChanged: (b, _, n) => ((BrandHeader)b)._version.IsVisible = (bool)n);
+
+    private readonly Label _version;
+
+    public bool ShowVersion
+    {
+        get => (bool)GetValue(ShowVersionProperty);
+        set => SetValue(ShowVersionProperty, value);
+    }
+
     public BrandHeader()
     {
         var resources = Microsoft.Maui.Controls.Application.Current!.Resources;
@@ -39,11 +54,25 @@ public sealed class BrandHeader : ContentView
                 new Label { Text = AppChrome.Tagline, FontFamily = "InterMedium", FontSize = 14, TextColor = (Color)resources["Teal"] },
             },
         };
+        _version = new Label
+        {
+            Text = AppChrome.Current?.Version ?? $"v{AppInfo.Current.VersionString}",
+            FontFamily = "InterSemiBold",
+            FontSize = 12,
+            TextColor = (Color)resources["Primary"],
+            BackgroundColor = (Color)resources["PrimarySoft"],
+            Padding = new Thickness(8, 3),
+            VerticalOptions = LayoutOptions.Start,
+            IsVisible = false,
+        };
+        SemanticProperties.SetDescription(_version, $"Version {_version.Text.TrimStart('v')}");
         var grid = new Grid { ColumnSpacing = 14, Margin = new Thickness(0, 0, 0, 12) };
         grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
         grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
         grid.Add(mark, 0);
         grid.Add(text, 1);
+        grid.Add(_version, 2);
         Content = grid;
     }
 }

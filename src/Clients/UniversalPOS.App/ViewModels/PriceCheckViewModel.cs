@@ -27,8 +27,8 @@ public sealed partial class PriceCheckViewModel : PageViewModel
     [RelayCommand]
     private async Task CameraScanAsync()
     {
-        var code = await RunAsync((_, _) => _camera.ScanAsync("Price check"));
-        if (!string.IsNullOrWhiteSpace(code))
+        var code = await ScanWithCameraAsync(_camera, "Price check");
+        if (code is not null)
         {
             _scanner.Submit(code);
         }

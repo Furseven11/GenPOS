@@ -243,7 +243,7 @@ public sealed partial class CustomerViewModel(
         if (number is not null)
         {
             await LoadAsync(_id);
-            InfoMessage = $"Payment voided ({number}).";
+            Notify.Show(NoticeKind.Success, $"Payment voided ({number}).");
         }
     }
 
@@ -275,7 +275,7 @@ public sealed partial class CustomerViewModel(
         if (!HasError)
         {
             await LoadAsync(id);
-            InfoMessage = $"Balance adjusted. New balance {Numbers.Money(balance)}.";
+            Notify.Show(NoticeKind.Success, $"Balance adjusted. New balance {Numbers.Money(balance)}.");
         }
     }
 

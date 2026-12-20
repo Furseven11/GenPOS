@@ -50,6 +50,30 @@ public sealed class IdentityTests : IDisposable
     }
 
     [Fact]
+    public async Task Profile_menu_shows_the_signed_in_users_name_and_role()
+    {
+        await SetUpAsync();
+        await SignIn.SignInWithPinAsync("mara", ManagerPin);
+
+        var profile = await _app.Get<CurrentUserProfileHandler>().GetAsync();
+
+        profile.ShouldNotBeNull();
+        profile.DisplayName.ShouldBe("Mara Manager");
+        profile.Username.ShouldBe("mara");
+        profile.RoleText.ShouldBe(Store.Roles.Single(r => r.Code == SystemRoles.Manager).Name);
+    }
+
+    [Fact]
+    public async Task Profile_is_empty_after_sign_out()
+    {
+        await SetUpAsync();
+        await SignIn.SignInWithPinAsync("carl", CashierPin);
+        await SignIn.SignOutAsync();
+
+        (await _app.Get<CurrentUserProfileHandler>().GetAsync()).ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Unknown_user_and_wrong_pin_give_the_same_message()
     {
         await SetUpAsync();

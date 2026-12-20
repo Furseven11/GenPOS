@@ -131,7 +131,7 @@ public sealed partial class SaleDetailsViewModel(
         try
         {
             await printer.PrintReceiptAsync(receipt);
-            InfoMessage = "Reprinted.";
+            Notify.Show(NoticeKind.Success, "Reprinted.");
         }
         catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException or InvalidOperationException)
         {

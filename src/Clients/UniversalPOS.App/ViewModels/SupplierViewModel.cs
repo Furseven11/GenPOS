@@ -142,7 +142,7 @@ public sealed partial class SupplierViewModel(
         }
 
         Amount = Reference = Note = string.Empty;
-        InfoMessage = $"Recorded {result.Result.Number}. We now owe {Numbers.Money(result.Result.Balance)}.";
+        Notify.Show(NoticeKind.Success, $"Recorded {result.Result.Number}. We now owe {Numbers.Money(result.Result.Balance)}.");
         if (result.Slip is { } slip)
         {
             _slip = slip;
@@ -186,7 +186,7 @@ public sealed partial class SupplierViewModel(
         var id = _id;
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<SupplierHandler>().AdjustAsync(new AdjustSupplierCommand(id, amount, reason, approvalId))))
         {
-            InfoMessage = "Balance adjusted.";
+            Notify.Show(NoticeKind.Success, "Balance adjusted.");
             await LoadAsync(_id);
         }
     }
@@ -209,7 +209,7 @@ public sealed partial class SupplierViewModel(
         if (await RunAsync((sp, approvalId) =>
                 sp.GetRequiredService<SupplierHandler>().VoidPaymentAsync(new VoidSupplierPaymentCommand(tx, reason, approvalId))))
         {
-            InfoMessage = "Payment voided.";
+            Notify.Show(NoticeKind.Success, "Payment voided.");
             await LoadAsync(_id);
         }
     }
