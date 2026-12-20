@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.BackupPage"
+             x:DataType="vm:BackupViewModel"
+             Title="Backup and restore">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="760">
+            <Label Text="Backup, restore and move" Style="{StaticResource Title}" />
+            <Label Text="One file holds everything on this device, locked with a passphrase you choose. Copy it to a USB stick or another device; no internet is needed."
+                   Style="{StaticResource Caption}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource SuccessText}" IsVisible="{Binding HasInfo}" />
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+
+            <Border Style="{StaticResource Card}" IsVisible="{Binding IsMoved}">
+                <Label Text="{Binding MovedText}" TextColor="{StaticResource Danger}" />
+            </Border>
+
+            <!-- Save -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding CanExport}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Save a backup file" Style="{StaticResource SectionTitle}" />
+                    <Label Text="{Binding StatusText}" Style="{StaticResource Caption}" />
+                    <Label Text="Passphrase (8 or more characters). Write it down: without it the file can't be opened, not even by support." />
+                    <Entry Text="{Binding Passphrase}" IsPassword="True" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                    <Label Text="Passphrase again" />
+                    <Entry Text="{Binding PassphraseConfirm}" IsPassword="True" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                    <Button Text="Save backup file" Command="{Binding SaveBackupCommand}" IsEnabled="{Binding IsNotBusy}" />
+                    <Label Text="{Binding FolderPath, StringFormat='Copies are also kept on this device in: {0}'}" Style="{StaticResource Caption}" />
+
+                    <BoxView HeightRequest="1" Color="{StaticResource Border}" Margin="0,8" />
+                    <Label Text="Move everything to another device" FontAttributes="Bold" IsVisible="{Binding CanMove}" />
+                    <Label Text="For a new or replacement device. The new device continues this device's numbers, sales, stock and utang. This device becomes read-only as soon as the file is made, so both can never sell with the same numbers. Close the shift first."
+                           Style="{StaticResource Caption}" IsVisible="{Binding CanMove}" />
+                    <Button Text="Make move file" Style="{StaticResource SecondaryButton}" Command="{Binding SaveMoveFileCommand}"
+                            IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanMove}" />
+                    <Button Text="Save the move file again" Style="{StaticResource SecondaryButton}" Command="{Binding SaveMoveFileAgainCommand}"
+                            IsVisible="{Binding HasUnsavedMoveFile}" />
+
+                    <BoxView HeightRequest="1" Color="{StaticResource Border}" Margin="0,8" />
+                    <Label Text="Automatic daily backup" FontAttributes="Bold" />
+                    <Label Text="Saves a backup file once a day while the app is in use, with the passphrase above, and keeps the last 7 on this device. It protects against a damaged database or a bad update; copy a file to a USB stick now and then in case the device is lost."
+                           Style="{StaticResource Caption}" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Switch IsToggled="{Binding AutomaticEnabled}" />
+                        <Label Text="Back up automatically every day" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Button Text="Save automatic backup setting" Style="{StaticResource SecondaryButton}" Command="{Binding SaveAutomaticCommand}"
+                            IsEnabled="{Binding IsNotBusy}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Restore / import -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Restore or import from a backup file" Style="{StaticResource SectionTitle}" />
+                    <Label Text="Choose a .tmbak file (from a USB stick, Downloads or another device) and type its passphrase."
+                           Style="{StaticResource Caption}" />
+                    <Button Text="Choose backup file" Style="{StaticResource SecondaryButton}" Command="{Binding ChooseFileCommand}" IsEnabled="{Binding IsNotBusy}" />
+                    <Label Text="{Binding FileName, StringFormat='File: {0}'}" IsVisible="{Binding HasPickedFile}" />
+                    <Label Text="File passphrase" IsVisible="{Binding HasPickedFile}" />
+                    <Entry Text="{Binding FilePassphrase}" IsPassword="True" IsVisible="{Binding HasPickedFile}"
+                           IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                    <Button Text="Open file" Command="{Binding OpenFileCommand}" IsVisible="{Binding HasPickedFile}" IsEnabled="{Binding IsNotBusy}" />
+
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding HasFileInfo}">
+                        <Label Text="{Binding FileInfo}" FontFamily="InterMedium" />
+
+                        <Label Text="1. Restore everything (same terminal)" FontAttributes="Bold" Margin="0,8,0,0" />
+                        <Label Text="{Binding EverythingNote}" Style="{StaticResource Caption}" />
+                        <VerticalStackLayout Spacing="6" IsVisible="{Binding AsksForLastNumbers}">
+                            <Label Text="This is not a move file, so the old device may have printed receipts after it was saved. Look at the last receipt and the last Z-reading the old device printed, and enter their numbers. This device continues after them so no number is used twice."
+                                   TextColor="{StaticResource WarningText}" />
+                            <Label Text="Last receipt number printed by the old device" />
+                            <Entry Text="{Binding LastNumber}" Keyboard="Numeric" />
+                            <Label Text="Last Z-reading number printed by the old device" />
+                            <Entry Text="{Binding LastZNumber}" Keyboard="Numeric" />
+                            <HorizontalStackLayout Spacing="8">
+                                <CheckBox IsChecked="{Binding ConfirmOldDeviceRetired}" />
+                                <Label Text="The old device is broken, lost, or will never be used to sell again." VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
+                        <Button Text="Restore everything" Command="{Binding RestoreEverythingCommand}" IsEnabled="{Binding CanRestoreEverything}" />
+
+                        <Label Text="2. Copy products, customers and users (new terminal)" FontAttributes="Bold" Margin="0,8,0,0" />
+                        <Label Text="{Binding CopyNote}" Style="{StaticResource Caption}" />
+                        <Button Text="Copy to this device" Style="{StaticResource SecondaryButton}" Command="{Binding CopyMasterDataCommand}"
+                                IsEnabled="{Binding CanCopy}" />
+
+                        <Label Text="3. Import products into this business" FontAttributes="Bold" Margin="0,8,0,0" />
+                        <Label Text="{Binding ImportNote}" Style="{StaticResource Caption}" />
+                        <Button Text="Import products" Style="{StaticResource SecondaryButton}" Command="{Binding ImportProductsCommand}"
+                                IsEnabled="{Binding CanImport}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -44,6 +44,8 @@
             <Button Text="Start offline" Command="{Binding StartOfflineCommand}" IsEnabled="{Binding IsNotBusy}" Margin="0,12,0,0" />
             <Label Text="Or join a business that already has a cloud account:" Style="{StaticResource Caption}" Margin="0,8,0,0" />
             <Button Text="Link to account" Command="{Binding LinkToAccountCommand}" Style="{StaticResource SecondaryButton}" />
+            <Label Text="Moving from another device, or replacing one? Use its backup or move file (no internet needed):" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+            <Button Text="Restore from a backup file" Command="{Binding RestoreFromFileCommand}" Style="{StaticResource SecondaryButton}" />
 
             <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
         </VerticalStackLayout>

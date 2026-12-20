@@ -84,6 +84,11 @@ public static class DependencyInjection
         services.AddScoped<IFoodSettingsRepository, FoodSettingsRepository>();
         services.AddScoped<IMenuAvailabilityRepository, MenuAvailabilityRepository>();
         services.AddScoped<IReportQueries, ReportQueries>();
+
+        // Backup, restore and transfer (docs/SPRINT-09.md)
+        services.AddSingleton<Application.Backup.IBackupArchive, Backup.BackupArchive>();
+        services.AddSingleton<Application.Backup.IRestoreState, Backup.RestoreState>();
+        services.AddSingleton<Application.Backup.IBackupSecretStore, Backup.BackupSecretStore>();
         return services;
 
         static void Configure(IServiceProvider sp, DbContextOptionsBuilder o) =>

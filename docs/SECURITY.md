@@ -153,6 +153,13 @@ device/token revocation tools.
 - **Sprint 08d**: e-wallet/bills customer numbers are AES-GCM field-encrypted, shown masked (•••• 1234); the full
   number needs `services.manage` (or approval) and is audited. Service voids need `services.void`; a fee below the
   fee table, wallet top-up/withdraw/reconcile and fee changes need `services.manage`.
+- **Sprint 09**: backup files (`.tmbak`) are encrypted end to end with the owner's passphrase: PBKDF2-SHA256 (310,000
+  iterations, random salt) → AES-256-GCM in 1 MiB chunks whose tags cover the header, chunk index and last-chunk flag
+  (tamper, swap and truncation are detected). Inside: a SQLCipher copy under a random key, photos, and the field key;
+  no business data in clear. Opened files go only to the private cache folder (zip only; keys in memory) and are
+  deleted after use. The automatic-backup passphrase is kept in SecureStorage. A restore keeps a safety copy of the
+  replaced database and field key; the old device's cloud token is never restored. A moved device is read-only.
+  Restore/move need `backup.restore` (Owner/Admin); on a device not yet set up, the passphrase is the gate.
 - **Phase 6–7**: signed sync, RLS, rate limiting, revocation.
 - **Phase 8**: portal MFA, security headers. **Phase 10**: signed releases, accredited channel.
 - **Before any real business use**: run the MASVS/ASVS checklists, a dependency audit, a restore test,

@@ -99,8 +99,9 @@ public sealed class AuthorizationService(
         if (!definition.ReadOnly && await access.IsReadOnlyAsync(actor.TenantId, cancellationToken))
         {
             await AuditDeniedAsync(actor, permission, "device_read_only", cancellationToken);
-            throw new ForbiddenException(permission,
-                "This device was revoked and is now read-only. Re-link it with a new activation code.");
+            throw new ForbiddenException(permission, await access.GetMovedAtAsync(cancellationToken) is not null
+                ? "This device's data was moved to another device, so it is now read-only. You can still view and export records."
+                : "This device was revoked and is now read-only. Re-link it with a new activation code.");
         }
 
         var effective = await resolver.ResolveAsync(actor.UserId, actor.BranchId, cancellationToken);
@@ -146,8 +147,21 @@ public sealed class DeviceAccessState(IAppSettingsRepository settings, ISecurity
             ? at.ToUniversalTime()
             : null;
 
+    /// <summary>When this device's data was moved to another device (Sprint 09); it stays read-only from then on.</summary>
+    public async Task<DateTimeOffset?> GetMovedAtAsync(CancellationToken cancellationToken = default) =>
+        DateTimeOffset.TryParse(await settings.GetAsync(AppSettingKeys.DeviceMovedAt, cancellationToken),
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal, out var at)
+            ? at.ToUniversalTime()
+            : null;
+
     public async Task<bool> IsReadOnlyAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
+        if (await GetMovedAtAsync(cancellationToken) is not null)
+        {
+            return true;
+        }
+
         var revokedAt = await GetRevokedAtAsync(cancellationToken);
         if (revokedAt is null)
         {

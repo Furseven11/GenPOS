@@ -56,4 +56,17 @@ public static class AppSettingKeys
     public const string CloudLinkedAt = "cloud.linked_at";
     public const string CloudRevokedAt = "cloud.revoked_at";
     public const string CloudLastTokenRefreshAt = "cloud.last_token_refresh_at";
+
+    /// <summary>Set (UTC, ISO 8601) when this device's data was moved to another device with a move file (Sprint 09).
+    /// The device is read-only from then on.</summary>
+    public const string DeviceMovedAt = "device.moved_at";
+
+    /// <summary>When the last backup file (manual or automatic) was made on this device.</summary>
+    public const string BackupLastAt = "backup.last_at";
+
+    /// <summary>When the last automatic backup was made.</summary>
+    public const string BackupLastAutomaticAt = "backup.last_automatic_at";
+
+    /// <summary>"true" when daily automatic backups are on.</summary>
+    public const string BackupAutomaticEnabled = "backup.automatic_enabled";
 }

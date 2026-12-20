@@ -90,6 +90,8 @@ public static class SearchPlaces
             "birregistration", [Permissions.SettingsEdit]),
         Setting("BIR records (e-journal, totals, discount register)", "bir records e-journal ejournal grand total discount register audit", "records", Everyone),
         Setting("Audit log", "audit log history activity who changed", "auditlog", [Permissions.AuditView]),
+        Setting("Backup, restore and move to another device", "backup back up restore move transfer copy usb file another device new phone recover import",
+            "backup", [Permissions.BackupExport, Permissions.BackupRestore]),
         Setting("Cloud account", "cloud account link sync online backup", "cloudaccount", [Permissions.BusinessLink]),
         Setting("App updates", "app update updates new version upgrade install download check for updates", "settings", Everyone),
         Setting("Change my PIN or password", "change pin password my account credentials", "changecredentials", Everyone),

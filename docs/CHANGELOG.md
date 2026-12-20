@@ -3,6 +3,26 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.16.0 — Sprint 09 backup, restore and move to another device (unreleased) — minor
+
+- **One-file backup** (Settings › Backup, restore and move to another device): everything on the device in one
+  `.tmbak` file, encrypted with a passphrase (PBKDF2-SHA256 + AES-256-GCM chunks). Saved to the device's backup folder
+  and wherever the user chooses (USB stick, Downloads, Drive, Bluetooth). No internet needed.
+- **Move file**: for a new or replacement device; the old device becomes read-only when the file is made (shift must
+  be closed), so two devices never sell under the same series.
+- **Restore** (also from the first-run screen): *Restore everything* continues the same terminal (series, grand total,
+  Z-counter, sales, stock, utang, users, photos); *Copy products, customers and users* makes a new terminal with its own
+  series and none of the source's transactions; *Import products* adds a file's products to any business (also another
+  account), matching by barcode, SKU then name and never overwriting existing products.
+- Restoring an ordinary backup on another device asks for the last receipt and Z-reading numbers the old device
+  printed and continues after them; the skipped range is recorded in the e-journal and audit trail. Older backups can
+  never go back over numbers a device already issued. A safety copy of the replaced database is kept.
+- **Automatic daily backup** (optional, passphrase kept in secure storage, last 7 kept). Home reminds when there is no
+  recent backup and shows when a device's data was moved.
+- Permissions catalogue v11: `backup.export`, `backup.restore`. No database migration, no new package. Receipts are
+  unchanged except the e-journal "NUMBERS SKIPPED AFTER RESTORE" entry after a catch-up (question for the tax
+  practitioner in COMPLIANCE-PH.md). `com.universalpos.app` 0.16.0 (16).
+
 ## 0.15.0 — header search (unreleased) — minor
 
 - **Search box in the top bar of every signed-in screen** (owner asked Dec 15, 2026). One search finds screens and

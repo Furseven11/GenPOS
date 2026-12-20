@@ -78,6 +78,12 @@ public sealed class MauiFileExchange : IFileExchange
         return (file.FileName, await reader.ReadToEndAsync(cancellationToken));
     }
 
+    public async Task<PickedFile?> PickFileAsync(string title, CancellationToken cancellationToken = default)
+    {
+        var file = await MainThread.InvokeOnMainThreadAsync(() => FilePicker.Default.PickAsync(new PickOptions { PickerTitle = title }));
+        return file is null ? null : new PickedFile(file.FileName, file.OpenReadAsync);
+    }
+
     public async Task<string?> SaveTextFileAsync(string suggestedName, string text, CancellationToken cancellationToken = default)
     {
         using var stream = new MemoryStream(new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text));

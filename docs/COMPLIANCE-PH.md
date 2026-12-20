@@ -109,8 +109,10 @@ layout of their own time); SC/PWD 20 % + VAT exemption on items flagged "SC/PWD 
 "BNPC" up to ₱2,500 of purchases per beneficiary per Monday–Sunday week (JAO 24-02), one beneficiary per sale, ID
 numbers and TINs encrypted (AES-256-GCM); discount register with CSV; buyer details asked from ₱1,000 (optional);
 returns within 30 days with refund in cash, the original method or to the customer's account. Solo Parent, NAAC and
-MOV are configured but off. Deferred: the "restore first" lock after data
-loss (Sprint 09), BNPC cap across terminals (needs sync), customer TIN on the customer record.
+MOV are configured but off. Deferred: BNPC cap across terminals (needs sync), customer TIN on the customer record.
+The offline "restore first" rule is built in Sprint 09 (docs/SPRINT-09.md): a terminal's series continues on one device
+only (move file locks the old device), an older backup can't go back over issued numbers, and a restore on a
+replacement device continues after the last numbers printed on paper, with the skipped range in the e-journal.
 
 How the app computes SC/PWD on a VAT item (to confirm): price ₱112 → VAT-exclusive base ₱100 → VAT exemption ₱12 →
 20 % discount ₱20 → customer pays ₱80, recorded as a VAT-exempt sale of ₱80. BNPC 5 % is taken on the price with VAT,
@@ -189,6 +191,15 @@ covered staff; bills, order slips and kitchen tickets print "THIS DOCUMENT IS NO
 3. Does the RMC 71-2022 single-meal cap also apply to walk-in take-out, or only to phone/online/delivery orders?
 4. Are order type (dine-in/take-out), table and service charge lines on the invoice a "minor" change for an
    accredited POS?
+
+### Questions for the tax practitioner (added in Sprint 09)
+
+1. After a device is lost and restored from a backup older than its last sale, the app continues the series after the
+   last invoice and Z-reading numbers the owner reads from paper, and records "numbers skipped after restore" in the
+   e-journal. The sales between the backup and the loss are not in the e-journal or grand total. Is this acceptable, and
+   must the RDO be notified (and how)?
+2. When a terminal's data moves to a replacement device (same MIN/PTU, same series), does the replacement need a new
+   PTU or a notice to the RDO? (Hardware serial number changes.)
 
 ## 4. Electronic invoicing (EIS) — design-ready, not yet built
 

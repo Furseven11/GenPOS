@@ -59,18 +59,32 @@ public sealed class CatalogCsvHandler(
     public async Task<string> ExportAsync(CancellationToken cancellationToken = default)
     {
         var actor = await authorization.EnsureAsync(Permissions.CatalogManage, null, cancellationToken);
-        var all = await products.ListAllAsync(actor.TenantId, cancellationToken);
-        var unitById = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id);
-        var paths = CatalogSetupHandler.ToItems(await categories.ListAsync(actor.TenantId, cancellationToken))
+        return await BuildCsvAsync(actor.TenantId, products, units, categories, brands, taxes, priceLists, prices, clock.UtcNow, cancellationToken);
+    }
+
+    /// <summary>The catalog of <paramref name="tenantId"/> as CSV, read through the given repositories (also used on a backup file's database).</summary>
+    public static async Task<string> BuildCsvAsync(Guid tenantId, IProductRepository products, IUnitRepository units, ICategoryRepository categories,
+        IBrandRepository brands, ITaxRepository taxes, IPriceListRepository priceLists, IPriceRepository prices, DateTimeOffset now,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(products);
+        ArgumentNullException.ThrowIfNull(units);
+        ArgumentNullException.ThrowIfNull(categories);
+        ArgumentNullException.ThrowIfNull(brands);
+        ArgumentNullException.ThrowIfNull(taxes);
+        ArgumentNullException.ThrowIfNull(priceLists);
+        ArgumentNullException.ThrowIfNull(prices);
+        var all = await products.ListAllAsync(tenantId, cancellationToken);
+        var unitById = (await units.ListAsync(tenantId, cancellationToken)).ToDictionary(u => u.Id);
+        var paths = CatalogSetupHandler.ToItems(await categories.ListAsync(tenantId, cancellationToken))
             .ToDictionary(c => c.Id, c => c.Path.Replace(" › ", " > ", StringComparison.Ordinal));
-        var brandById = (await brands.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(b => b.Id, b => b.Name);
-        var taxById = (await taxes.ListCategoriesAsync(actor.TenantId, cancellationToken)).ToDictionary(t => t.Id, t => t.Code);
-        var defaultList = (await priceLists.ListAsync(actor.TenantId, cancellationToken)).FirstOrDefault(l => l.IsDefault);
+        var brandById = (await brands.ListAsync(tenantId, cancellationToken)).ToDictionary(b => b.Id, b => b.Name);
+        var taxById = (await taxes.ListCategoriesAsync(tenantId, cancellationToken)).ToDictionary(t => t.Id, t => t.Code);
+        var defaultList = (await priceLists.ListAsync(tenantId, cancellationToken)).FirstOrDefault(l => l.IsDefault);
         var priceRows = all.Count == 0 || defaultList is null
             ? []
             : await prices.ListForPriceListAsync(defaultList.Id, cancellationToken);
         var pricesBy = priceRows.ToLookup(p => (p.ProductId, p.UnitId));
-        var now = clock.UtcNow;
 
         var sb = new StringBuilder("﻿");
         Csv.AppendRecord(sb, Columns);

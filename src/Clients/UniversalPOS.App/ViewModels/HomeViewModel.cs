@@ -16,11 +16,13 @@ public sealed partial class HomeViewModel : PageViewModel
     private readonly ICloudHealthProbe _health;
     private readonly ICurrentSession _session;
     private readonly INavigator _navigator;
+    private readonly UniversalPOS.App.Services.AutoBackupService _autoBackup;
 
     public HomeViewModel(CommandRunner runner, ICloudHealthProbe health, ICurrentSession session, INavigator navigator,
-        IAppEnvironment environment, UniversalPOS.App.Services.Updates.UpdateCenter updates)
+        IAppEnvironment environment, UniversalPOS.App.Services.Updates.UpdateCenter updates, UniversalPOS.App.Services.AutoBackupService autoBackup)
         : base(runner)
     {
+        _autoBackup = autoBackup;
         Updates = updates;
         _health = health;
         _session = session;
@@ -85,6 +87,9 @@ public sealed partial class HomeViewModel : PageViewModel
 
     [ObservableProperty]
     public partial bool CanLinkAccount { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanBackup { get; set; }
 
     [ObservableProperty]
     public partial bool CanManageCatalog { get; set; }
@@ -213,6 +218,7 @@ public sealed partial class HomeViewModel : PageViewModel
         CanEditSettings = current?.Has(Permissions.SettingsEdit) == true;
         CanViewAudit = current?.Has(Permissions.AuditView) == true;
         CanLinkAccount = current?.Has(Permissions.BusinessLink) == true;
+        CanBackup = current?.Has(Permissions.BackupExport) == true || current?.Has(Permissions.BackupRestore) == true;
         CanManageCatalog = current?.Has(Permissions.CatalogManage) == true;
         CanEditFood = current?.Has(Permissions.FoodSettingsEdit) == true;
         CanSetMenu = current?.Has(Permissions.FoodMenuAvailability) == true;
@@ -332,7 +338,23 @@ public sealed partial class HomeViewModel : PageViewModel
             await sp.GetRequiredService<UniversalPOS.Application.EServices.ServiceHandler>().ListWalletsAsync());
         var lowWallets = wallets?.Where(w => w.IsLow).ToList() ?? [];
 
+        // The daily automatic backup runs in the background when it is due (docs/SPRINT-09.md).
+        _ = _autoBackup.RunIfDueAsync();
+        var (backup, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Backup.BackupHandler>().GetStatusAsync());
+
         Attention.Clear();
+        if (backup?.MovedAt is { } movedAt)
+        {
+            Attention.Add(HomeAttention.Error("Data moved to another device",
+                $"Moved on {movedAt.ToLocalTime():MMM d, yyyy}. This device is read-only: view and export records only.", Routes.Backup));
+        }
+        else if (CanBackup && backup is { AutomaticEnabled: false } && (backup.LastBackupAt is not { } lastBackup || DateTimeOffset.UtcNow - lastBackup > TimeSpan.FromDays(7)))
+        {
+            Attention.Add(HomeAttention.Warning("No recent backup",
+                backup.LastBackupAt is { } at ? $"Last backup {at.ToLocalTime():MMM d}. Turn on the automatic daily backup." : "Save a backup file or turn on the automatic daily backup.",
+                Routes.Backup));
+        }
+
         if (CloudWarning is not null)
         {
             Attention.Add(HomeAttention.Error("Cloud account", CloudWarning, Routes.CloudAccount));

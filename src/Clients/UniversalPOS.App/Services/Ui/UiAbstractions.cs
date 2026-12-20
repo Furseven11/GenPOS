@@ -58,7 +58,13 @@ public interface IFileExchange
 
     /// <summary>Saves bytes (e.g. a label picture); returns where, or null when cancelled.</summary>
     Task<string?> SaveFileAsync(string suggestedName, Stream content, CancellationToken cancellationToken = default);
+
+    /// <summary>Lets the user pick any file (a backup file); null when cancelled.</summary>
+    Task<PickedFile?> PickFileAsync(string title, CancellationToken cancellationToken = default);
 }
+
+/// <summary>A file the user picked; opened only when needed.</summary>
+public sealed record PickedFile(string FileName, Func<Task<Stream>> OpenReadAsync);
 
 public static class Routes
 {
@@ -117,6 +123,7 @@ public static class Routes
     public const string Settings = "settings";
     public const string TodaysMenu = "todaysmenu";
     public const string FoodSettings = "foodsettings";
+    public const string Backup = "backup";
 
     /// <summary>Query parameter that carries the supplier of a new purchase order.</summary>
     public const string SupplierParameter = "supplier";
