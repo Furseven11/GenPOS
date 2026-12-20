@@ -7,7 +7,9 @@ namespace UniversalPOS.App.Controls;
 /// <summary>
 /// The app frame used as the ControlTemplate of every signed-in screen (resource "AppChrome"): a navy sidebar menu,
 /// a white top bar (back, title, store, date and time, user, Lock) and the page content. On narrow screens (the
-/// Z108 in portrait) the sidebar hides behind a menu button. Layout only; the state lives in <see cref="AppChrome"/>.
+/// Z108 in portrait) the sidebar hides behind a menu button. The header search box sits in the top bar; on phones it
+/// opens as a row under the top bar from a search button. Layout only; the state lives in <see cref="AppChrome"/> and
+/// <see cref="HeaderSearch"/>.
 /// </summary>
 public sealed class ChromeLayout : Grid
 {
@@ -15,6 +17,12 @@ public sealed class ChromeLayout : Grid
     public const double WideWidth = 1000;
 
     private const double SidebarWidth = 228;
+
+    /// <summary>Below this width the search box moves out of the top bar into its own row (phones).</summary>
+    private const double InlineSearchWidth = 600;
+
+    /// <summary>Wide screens show the store, clock and user chips from this width (room for the search box).</summary>
+    private const double ChipsWidth = 1360;
 
     private static readonly NotEmptyConverter NotEmpty = new();
 
@@ -25,6 +33,16 @@ public sealed class ChromeLayout : Grid
     private readonly Label _backButton;
     private readonly Label _title;
     private readonly HorizontalStackLayout _chips;
+    private readonly Grid _topBar;
+    private readonly HeaderSearch _search;
+    private readonly Border _searchBox;
+    private readonly Entry _searchEntry;
+    private readonly Label _searchButton;
+    private readonly Grid _searchRow;
+    private readonly Border _results;
+    private readonly BoxView _resultsShade;
+    private bool? _inlineSearch;
+    private bool _searchRowOpen;
     private bool? _wide;
 
     /// <summary>Layout of the last screen, so a new screen opens already arranged instead of jumping into place.</summary>
@@ -70,7 +88,22 @@ public sealed class ChromeLayout : Grid
         };
         lockButton.Command = chrome.LockCommand;
 
-        var topBar = new Grid
+        _search = chrome.CreateSearch();
+        _search.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(HeaderSearch.IsOpen))
+            {
+                ShowResults();
+            }
+        };
+        (_searchBox, _searchEntry) = BuildSearchBox(_search);
+        _searchButton = IconButton(Icons.Search, () => SetSearchRow(!_searchRowOpen));
+        _searchRow = new Grid { Padding = new Thickness(12, 0, 12, 10), BackgroundColor = Colors.White, IsVisible = false };
+        _results = BuildResults(_search);
+        _resultsShade = new BoxView { Color = Colors.Transparent, IsVisible = false };
+        _resultsShade.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => _search.Close()) });
+
+        _topBar = new Grid
         {
             HeightRequest = 64,
             Padding = new Thickness(12, 0, 16, 0),
@@ -80,24 +113,37 @@ public sealed class ChromeLayout : Grid
             {
                 new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Auto),
             },
         };
-        topBar.Add(_menuButton, 0);
-        topBar.Add(_backButton, 1);
-        topBar.Add(_title, 2);
-        topBar.Add(_chips, 3);
-        topBar.Add(lockButton, 4);
+        _topBar.Add(_menuButton, 0);
+        _topBar.Add(_backButton, 1);
+        _topBar.Add(_title, 2);
+        _topBar.Add(_chips, 4);
+        _topBar.Add(_searchButton, 5);
+        _topBar.Add(lockButton, 6);
 
         _main = new Grid
         {
-            RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) },
+            RowDefinitions =
+            {
+                new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Star),
+            },
         };
-        _main.Add(topBar, 0, 0);
-        _main.Add(new BoxView { HeightRequest = 1, Color = Res("CardBorder") }, 0, 1);
-        _main.Add(new ContentPresenter(), 0, 2);
+        _main.Add(_topBar, 0, 0);
+        _main.Add(_searchRow, 0, 1);
+        _main.Add(new BoxView { HeightRequest = 1, Color = Res("CardBorder") }, 0, 2);
+        _main.Add(new ContentPresenter(), 0, 3);
+        _main.Add(_resultsShade, 0, 3);
+        _main.Add(_results, 0, 3);
+        _searchBox.SizeChanged += (_, _) => PlaceResults();
 
         Add(_main);
         Add(_shade);
@@ -107,6 +153,9 @@ public sealed class ChromeLayout : Grid
         {
             ApplyLayout(lastWide);
         }
+
+        var startWidth = Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Width ?? 0;
+        ApplySearchLayout(startWidth <= 0 || startWidth >= InlineSearchWidth);
 
         SizeChanged += (_, _) => Arrange();
         Loaded += OnLoaded;
@@ -155,7 +204,197 @@ public sealed class ChromeLayout : Grid
             ApplyLayout(wide);
         }
 
-        _chips.IsVisible = Width >= 1200 || !wide && Width >= 760;
+        _chips.IsVisible = wide && Width >= ChipsWidth;
+        var inline = Width >= InlineSearchWidth;
+        if (_inlineSearch != inline)
+        {
+            ApplySearchLayout(inline);
+        }
+
+        // Leave the title room for the buttons on a phone; on wider screens the search box takes the spare space.
+        _title.MaximumWidthRequest = inline ? 280 : Math.Max(80, Width - 300);
+        PlaceResults();
+    }
+
+    /// <summary>Puts the one search box in the top bar (inline) or in the row under it that the search button opens.</summary>
+    private void ApplySearchLayout(bool inline)
+    {
+        _inlineSearch = inline;
+        if (_searchBox.Parent is Layout parent)
+        {
+            parent.Remove(_searchBox);
+        }
+
+        if (inline)
+        {
+            _topBar.Add(_searchBox, 3);
+            _searchRowOpen = false;
+            _searchRow.IsVisible = false;
+        }
+        else
+        {
+            _searchRow.Add(_searchBox);
+        }
+
+        _searchButton.IsVisible = !inline;
+    }
+
+    private void SetSearchRow(bool open)
+    {
+        _searchRowOpen = open && _inlineSearch == false;
+        _searchRow.IsVisible = _searchRowOpen;
+        if (_searchRowOpen)
+        {
+            _searchEntry.Focus();
+        }
+        else
+        {
+            _search.Close();
+        }
+    }
+
+    private void ShowResults()
+    {
+        var open = _search.IsOpen;
+        _results.IsVisible = open;
+        _resultsShade.IsVisible = open;
+        if (open)
+        {
+            PlaceResults();
+        }
+        else if (_inlineSearch == false && !_search.HasQuery && !_searchEntry.IsFocused)
+        {
+            _searchRowOpen = false;
+            _searchRow.IsVisible = false;
+        }
+    }
+
+    /// <summary>The results panel hangs under the search box (wide) or spans the screen (phone).</summary>
+    private void PlaceResults()
+    {
+        if (_inlineSearch == true && _searchBox.Width > 0 && _main.Width > 0)
+        {
+            var width = Math.Min(Math.Max(_searchBox.Width, 420), _main.Width - 16);
+            var left = Math.Clamp(_searchBox.X, 8, Math.Max(8, _main.Width - width - 8));
+            _results.WidthRequest = width;
+            _results.HorizontalOptions = LayoutOptions.Start;
+            _results.Margin = new Thickness(left, 4, 0, 0);
+        }
+        else
+        {
+            _results.WidthRequest = -1;
+            _results.HorizontalOptions = LayoutOptions.Fill;
+            _results.Margin = new Thickness(8, 4, 8, 0);
+        }
+    }
+
+    private static (Border Box, Entry Entry) BuildSearchBox(HeaderSearch search)
+    {
+        var icon = new Label { Text = Icons.Search, FontFamily = Icons.FontFamily, FontSize = 20, TextColor = Res("Muted"),
+                               VerticalTextAlignment = TextAlignment.Center };
+        var entry = new Entry
+        {
+            Placeholder = "Search products, customers, settings…",
+            ReturnType = ReturnType.Search,
+            FontSize = 15,
+            BackgroundColor = Colors.Transparent,
+            ClearButtonVisibility = ClearButtonVisibility.Never,
+            VerticalOptions = LayoutOptions.Center,
+            IsSpellCheckEnabled = false,
+            IsTextPredictionEnabled = false,
+        };
+        entry.SetBinding(Entry.TextProperty, static (HeaderSearch s) => s.Query, BindingMode.TwoWay, source: search);
+        entry.ReturnCommand = search.SubmitCommand;
+        AutomationProperties.SetName(entry, "Search the app");
+
+        var clear = new Label { Text = Icons.Close, FontFamily = Icons.FontFamily, FontSize = 18, TextColor = Res("Muted"), WidthRequest = 32,
+                                HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center };
+        clear.SetBinding(IsVisibleProperty, static (HeaderSearch s) => s.HasQuery, source: search);
+        clear.GestureRecognizers.Add(new TapGestureRecognizer { Command = search.ClearCommand });
+
+        var grid = new Grid
+        {
+            ColumnSpacing = 6,
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+        };
+        grid.Add(icon, 0);
+        grid.Add(entry, 1);
+        grid.Add(clear, 2);
+        var box = new Border
+        {
+            BackgroundColor = Res("SoftBackground"),
+            Stroke = Res("CardBorder"),
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = 6 },
+            Padding = new Thickness(10, 0, 4, 0),
+            HeightRequest = 42,
+            MaximumWidthRequest = 520,
+            VerticalOptions = LayoutOptions.Center,
+            Content = grid,
+        };
+        return (box, entry);
+    }
+
+    private static Border BuildResults(HeaderSearch search)
+    {
+        var list = new VerticalStackLayout { Spacing = 0 };
+        BindableLayout.SetItemsSource(list, search.Results);
+        BindableLayout.SetItemTemplate(list, new DataTemplate(() => ResultRow(search)));
+
+        var message = new Label { FontSize = 14, TextColor = Res("Muted"), Padding = new Thickness(12, 10) };
+        message.SetBinding(Label.TextProperty, static (HeaderSearch s) => s.Message, source: search);
+        message.SetBinding(IsVisibleProperty, static (HeaderSearch s) => s.HasMessage, source: search);
+
+        return new Border
+        {
+            BackgroundColor = Colors.White,
+            Stroke = Res("CardBorder"),
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = 8 },
+            Padding = new Thickness(4),
+            VerticalOptions = LayoutOptions.Start,
+            IsVisible = false,
+            ZIndex = 10,
+            Shadow = new Shadow { Brush = new SolidColorBrush(Microsoft.Maui.Graphics.Color.FromArgb("#330B1F3A")), Offset = new Point(0, 6), Radius = 18,
+                                  Opacity = 0.5f },
+            Content = new ScrollView
+            {
+                MaximumHeightRequest = 460,
+                Content = new VerticalStackLayout { Children = { list, message } },
+            },
+        };
+    }
+
+    private static View ResultRow(HeaderSearch search)
+    {
+        var icon = new Label { FontFamily = Icons.FontFamily, FontSize = 20, TextColor = Res("Primary"), WidthRequest = 28,
+                               HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center };
+        icon.SetBinding(Label.TextProperty, static (HeaderSearchRow r) => r.Icon);
+        var title = new Label { FontFamily = "InterSemiBold", FontSize = 15, TextColor = Res("Heading"), LineBreakMode = LineBreakMode.TailTruncation };
+        title.SetBinding(Label.TextProperty, static (HeaderSearchRow r) => r.Title);
+        var detail = new Label { FontSize = 12, TextColor = Res("Muted"), LineBreakMode = LineBreakMode.TailTruncation };
+        detail.SetBinding(Label.TextProperty, static (HeaderSearchRow r) => r.Detail);
+
+        var grid = new Grid { ColumnSpacing = 10, ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) } };
+        grid.Add(icon, 0);
+        grid.Add(new VerticalStackLayout { Spacing = 0, VerticalOptions = LayoutOptions.Center, Children = { title, detail } }, 1);
+        var row = new Border
+        {
+            StrokeThickness = 0,
+            BackgroundColor = Colors.Transparent,
+            StrokeShape = new RoundRectangle { CornerRadius = 6 },
+            Padding = new Thickness(8, 6),
+            MinimumHeightRequest = 48,
+            Content = grid,
+        };
+        var tap = new TapGestureRecognizer { Command = search.OpenCommand };
+        tap.SetBinding(TapGestureRecognizer.CommandParameterProperty, static (HeaderSearchRow r) => r);
+        row.GestureRecognizers.Add(tap);
+        var hover = new PointerGestureRecognizer();
+        hover.PointerEntered += (_, _) => row.BackgroundColor = Res("SoftBackground");
+        hover.PointerExited += (_, _) => row.BackgroundColor = Colors.Transparent;
+        row.GestureRecognizers.Add(hover);
+        return row;
     }
 
     private void ApplyLayout(bool wide)
@@ -164,7 +403,7 @@ public sealed class ChromeLayout : Grid
         s_lastWide = wide;
         _menuButton.IsVisible = !wide;
         var width = Width > 0 ? Width : Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Width ?? 0;
-        _chips.IsVisible = width >= 1200 || !wide && width >= 760;
+        _chips.IsVisible = wide && width >= ChipsWidth;
         _main.Margin = new Thickness(wide ? SidebarWidth : 0, 0, 0, 0);
         SetMenu(false);
     }

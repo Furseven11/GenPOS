@@ -22,12 +22,14 @@ public sealed partial class AppChrome : ObservableObject
 
     private readonly ICurrentSession _session;
     private readonly CommandRunner _runner;
+    private readonly INavigator _navigator;
     private IDispatcherTimer? _clock;
 
-    public AppChrome(ICurrentSession session, CommandRunner runner, IAppEnvironment environment)
+    public AppChrome(ICurrentSession session, CommandRunner runner, IAppEnvironment environment, INavigator navigator)
     {
         _session = session;
         _runner = runner;
+        _navigator = navigator;
         // Windows reports four parts (0.11.0.0); show the X.Y.Z display version.
         var parts = environment.AppVersion.Split('.');
         Version = $"v{(parts.Length == 4 && parts[3] == "0" ? string.Join('.', parts[..3]) : environment.AppVersion)}";
@@ -151,7 +153,16 @@ public sealed partial class AppChrome : ObservableObject
     };
 
     [RelayCommand]
-    private async Task GoAsync(NavItem item)
+    private Task GoAsync(NavItem item) => OpenAsync(item.Route, null);
+
+    /// <summary>A new header search box for one screen.</summary>
+    public HeaderSearch CreateSearch() => new(_runner, OpenAsync);
+
+    /// <summary>
+    /// Opens a screen by route. Menu screens open the way the sidebar opens them (straight on Home); other screens and
+    /// record screens (with parameters) are pushed on top of the current one, so Back returns to it.
+    /// </summary>
+    public async Task OpenAsync(string route, IDictionary<string, object>? parameters)
     {
         var shell = Shell.Current;
         if (shell is null)
@@ -161,23 +172,31 @@ public sealed partial class AppChrome : ObservableObject
 
         var location = shell.CurrentState?.Location?.OriginalString ?? string.Empty;
         var last = location.TrimEnd('/').Split('/').LastOrDefault() ?? string.Empty;
-        if (string.Equals(last, item.Route, StringComparison.OrdinalIgnoreCase))
+        if (parameters is null && string.Equals(last, route, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
-        // Light the menu row at once, before the screen changes.
-        SetActive(item.Route);
         var nav = shell.Navigation;
-        if (item.Route == "home")
+        if (route == "home")
         {
+            SetActive(route);
             await nav.PopToRootAsync(false);
             return;
         }
 
+        if (parameters is not null || !Items.Any(i => string.Equals(i.Route, route, StringComparison.OrdinalIgnoreCase)))
+        {
+            await _navigator.GoToAsync(route, parameters);
+            return;
+        }
+
+        // Light the menu row at once, before the screen changes.
+        SetActive(route);
+
         // Every menu screen sits directly on Home, so Back always returns to Home. Push the new screen first and then
         // drop the screens between Home and it: going through Home first made Home flash between two screens.
-        await shell.GoToAsync(item.Route, false);
+        await shell.GoToAsync(route, false);
         var stack = nav.NavigationStack;
         for (var i = stack.Count - 2; i >= 1; i--)
         {

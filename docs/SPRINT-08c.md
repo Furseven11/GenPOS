@@ -49,6 +49,12 @@ colour always comes with words or an icon; strong contrast.
    `AppChrome` on every signed-in screen: navy sidebar with logo, name, by-line, menu (only what the user may open),
    tagline and version; white top bar with back, screen title, store, date and time, user and Lock. Below 1000 px
    wide (Z108 portrait) the sidebar hides behind a menu button.
+   **Header search** (added Dec 15, 2026): a search box in the top bar finds screens, settings, products, customers,
+   suppliers and e-wallet services in one list. Logic in `Application/Search` (`SearchPlaces` = the screens and
+   settings with English/Tagalog keywords and the permissions that show them; `AppSearchHandler` adds records from the
+   existing lookups). UI state per screen in `Services/Ui/HeaderSearch.cs`; results open through
+   `AppChrome.OpenAsync`. Below 600 dp the box moves to a row under the top bar, opened by a search button. Add a new
+   screen or setting to `SearchPlaces.All` so search can find it.
 2. **Home** is a dashboard: greeting ("Magandang umaga/hapon/gabi, Ana!"), shift line and **Start selling**; today's
    sales, gross profit (owner/admin only), utang and stock alerts (reports.view); quick actions (Add product in
    orange); **Needs attention** (missed Z, out of / low stock, overdue supplier bills, no shift, cloud warnings, or
