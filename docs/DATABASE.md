@@ -155,6 +155,14 @@ stock movement) · products gain type `Menu` (no stock count, SC/PWD qualified b
 default order type, take-out container product, add-on groups with choices, min/max picks, items and categories)
 in `business_settings` (key `food`, versioned) **S8e** · built-in units ORDER, HALF, PLATE, BOWL, GLASS.
 
+**Sprint 08e step 2 (SQLite, migration `S8e2_OpenOrders`)** — `open_orders` **S8e2** (tenant, branch, device, number
+per device and day, optional name max 40, order_type, guest_count, opened/updated by and at, status
+`Open`/`Paid`/`Cancelled`/`Merged`, sale_id (unique when set), closed at/by, close_reason, `lines_json` = the order's
+items with sent time, ticket number and cancelled quantity, row version; a working document until paid) ·
+`kitchen_tickets` **S8e2** (append-only: tenant, branch, device, user, order, number per device and day, kind
+`Order`/`Cancel`, station id and name, `lines_json` snapshot, reason and approver for cancels, created at) · food
+settings gain `kitchenTickets` and `stations` (name + categories). Station printers are device Preferences, not data.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

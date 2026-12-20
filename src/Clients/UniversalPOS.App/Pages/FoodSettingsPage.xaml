@@ -91,6 +91,54 @@
                 </VerticalStackLayout>
             </Border>
 
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Open orders and kitchen tickets" Style="{StaticResource SectionTitle}" />
+                    <Label Style="{StaticResource Caption}"
+                           Text="On Sell, Save order keeps a cart as an open order by number and name (e.g. #3 Juan) so the customer can eat first and pay later. With kitchen tickets on, Send to kitchen prints only the new items, one ticket per station. A sent item can only be cancelled by a manager, with a reason." />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <VerticalStackLayout>
+                            <Label Text="Print kitchen tickets" FontAttributes="Bold" />
+                            <Label Text="Off: open orders work without tickets." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Switch Grid.Column="1" IsToggled="{Binding KitchenTickets}" VerticalOptions="Center" />
+                    </Grid>
+                    <Label Text="Kitchen printer on this device when there are no stations (empty = the receipt printer; or the LAN printer's IP)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding DefaultPrinterText}" Placeholder="e.g. 192.168.1.60" />
+                    <Label Text="Stations (optional): each station gets its own ticket for the categories ticked. Items in no station go to the first one." Style="{StaticResource Caption}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Stations}" Spacing="12">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:StationEditor">
+                                <Border Style="{StaticResource SoftPanel}">
+                                    <VerticalStackLayout Spacing="8">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <Entry Text="{Binding Name}" Placeholder="Station name, e.g. Kitchen, Grill, Drinks" FontAttributes="Bold" />
+                                            <Button Grid.Column="1" Text="Remove" Style="{StaticResource SecondaryButton}"
+                                                    Command="{Binding RemoveStationCommand, Source={RelativeSource AncestorType={x:Type vm:FoodSettingsViewModel}}, x:DataType=vm:FoodSettingsViewModel}"
+                                                    CommandParameter="{Binding .}" />
+                                        </Grid>
+                                        <Label Text="Printer on this device (empty = the receipt printer; or the LAN printer's IP)" Style="{StaticResource Caption}" />
+                                        <Entry Text="{Binding PrinterText}" Placeholder="e.g. 192.168.1.61" />
+                                        <Label Text="Categories it makes" Style="{StaticResource Caption}" />
+                                        <FlexLayout BindableLayout.ItemsSource="{Binding Categories}" Wrap="Wrap">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:SelectableItem">
+                                                    <HorizontalStackLayout Margin="0,0,12,4" Spacing="2">
+                                                        <CheckBox IsChecked="{Binding IsSelected}" VerticalOptions="Center" />
+                                                        <Label Text="{Binding Title}" VerticalOptions="Center" />
+                                                    </HorizontalStackLayout>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </FlexLayout>
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Button Text="Add a station" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Command="{Binding AddStationCommand}" />
+                </VerticalStackLayout>
+            </Border>
+
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
             <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />

@@ -73,6 +73,13 @@
                 <VerticalStackLayout Spacing="4">
                     <Label Text="{Binding ShiftWarning}" TextColor="{StaticResource Danger}" FontAttributes="Bold" Padding="4,8"
                            IsVisible="{Binding HasShiftWarning}" />
+                    <!-- Open order (Sprint 08e Step 2) -->
+                    <Border Style="{StaticResource SoftPanel}" IsVisible="{Binding HasOrder}" Padding="10,8">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="{Binding OrderTitle}" FontFamily="InterBold" FontSize="18" TextColor="{StaticResource Primary}" />
+                            <Label Text="{Binding OrderDetail}" Style="{StaticResource Caption}" FontSize="14" />
+                        </VerticalStackLayout>
+                    </Border>
                     <Label Text="Scan an item or tap a tile to start." Style="{StaticResource Caption}" Padding="4,12"
                            IsVisible="{Binding HasLines, Converter={StaticResource InvertedBoolConverter}}" />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" Spacing="4">
@@ -101,6 +108,8 @@
                                             <Label Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="14" />
                                             <Label Text="{Binding Line.StockWarning}" TextColor="{StaticResource Danger}" FontSize="14"
                                                    IsVisible="{Binding HasWarning}" />
+                                            <Label Text="{Binding KitchenText}" TextColor="{StaticResource Teal}" FontSize="13"
+                                                   IsVisible="{Binding HasKitchenText}" />
                                         </VerticalStackLayout>
                                         <Button Grid.Column="2" Text="−" Style="{StaticResource Square}" VerticalOptions="Center"
                                                 Command="{Binding MinusCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
@@ -166,8 +175,13 @@
                             </VerticalStackLayout>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                                 <Button Text="Apply" Command="{Binding ApplyLineCommand}" />
-                                <Button Grid.Column="1" Text="Remove" Style="{StaticResource SecondaryButton}" Command="{Binding RemoveLineCommand}" />
+                                <Button Grid.Column="1" Text="Remove" Style="{StaticResource SecondaryButton}" Command="{Binding RemoveLineCommand}"
+                                        IsVisible="{Binding SelectedNotSent}" />
+                                <Button Grid.Column="1" Text="Cancel item" Style="{StaticResource SecondaryButton}" Command="{Binding CancelSentItemCommand}"
+                                        IsVisible="{Binding SelectedIsSent}" TextColor="{StaticResource Danger}" />
                             </Grid>
+                            <Button Text="Move to another order" Style="{StaticResource SecondaryButton}" Command="{Binding MoveSelectedCommand}"
+                                    IsVisible="{Binding CanMoveSelected}" />
                         </VerticalStackLayout>
                     </Border>
                 </VerticalStackLayout>
@@ -220,6 +234,17 @@
                                 IsEnabled="{Binding CanEditCart}" />
                     </Grid>
                 </VerticalStackLayout>
+                <!-- Open orders: eat first, pay later (Sprint 08e Step 2). -->
+                <FlexLayout Wrap="Wrap" Margin="0,0,-8,-8" IsVisible="{Binding FoodEnabled}">
+                    <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Save order" Style="{StaticResource Small}" LineBreakMode="NoWrap"
+                            Command="{Binding SaveOrderCommand}" IsEnabled="{Binding HasLines}" IsVisible="{Binding CanEditCart}" />
+                    <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Send to kitchen" Style="{StaticResource Small}" LineBreakMode="NoWrap"
+                            Command="{Binding SendToKitchenCommand}" IsEnabled="{Binding HasLines}" IsVisible="{Binding KitchenTicketsOn}" />
+                    <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Put away" Style="{StaticResource Small}" LineBreakMode="NoWrap"
+                            Command="{Binding PutAwayOrderCommand}" IsVisible="{Binding HasOrder}" />
+                    <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="More…" Style="{StaticResource Small}" LineBreakMode="NoWrap"
+                            Command="{Binding OrderMoreCommand}" IsVisible="{Binding HasOrder}" />
+                </FlexLayout>
                 <Border Style="{StaticResource SoftPanel}">
                     <Grid ColumnDefinitions="*,Auto">
                         <VerticalStackLayout VerticalOptions="Center">
@@ -236,7 +261,7 @@
                 <Button Text="Pay" FontSize="24" MinimumHeightRequest="64" Style="{StaticResource SuccessButton}" Command="{Binding PayCommand}"
                         IsEnabled="{Binding HasLines}" />
                 <Button Grid.Column="1" Text="Hold" Style="{StaticResource SecondaryButton}" Command="{Binding HoldCommand}" IsEnabled="{Binding HasLines}"
-                        LineBreakMode="NoWrap" MinimumWidthRequest="80" />
+                        LineBreakMode="NoWrap" MinimumWidthRequest="80" IsVisible="{Binding CanHold}" />
                 <Button Grid.Column="2" Text="Clear" Style="{StaticResource SecondaryButton}" Command="{Binding ClearCommand}" IsEnabled="{Binding HasLines}"
                         LineBreakMode="NoWrap" MinimumWidthRequest="80" />
             </Grid>
@@ -263,6 +288,8 @@
                                    ReturnCommand="{Binding SubmitCommand}" BackgroundColor="Transparent" />
                         </Grid>
                     </Border>
+                    <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Orders" Style="{StaticResource Small}" LineBreakMode="NoWrap"
+                            Command="{Binding ShowOrdersCommand}" IsVisible="{Binding FoodEnabled}" />
                     <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Held carts" Style="{StaticResource Small}" LineBreakMode="NoWrap"
                             Command="{Binding ShowHeldCommand}" />
                     <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Sales" Style="{StaticResource Small}" LineBreakMode="NoWrap"
@@ -459,6 +486,52 @@
             </ScrollView>
 
             <!-- Held carts -->
+            <!-- Open orders (Sprint 08e Step 2) -->
+            <ScrollView IsVisible="{Binding ShowOrders}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Open orders" Style="{StaticResource Title}" FontSize="24" />
+                        <Button Grid.Column="1" Text="Back" Style="{StaticResource Small}" Command="{Binding BackToTilesCommand}" />
+                    </Grid>
+                    <Label Text="No open orders on this device. Add items, then tap Save order." Style="{StaticResource Caption}"
+                           IsVisible="{Binding NoOpenOrders}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding OpenOrders}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:OpenOrderListRow">
+                                <Border Style="{StaticResource Card}" Padding="12,10">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding OpenOrderCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                                              CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <VerticalStackLayout VerticalOptions="Center">
+                                            <Label Text="{Binding Title}" FontFamily="InterBold" FontSize="18" TextColor="{StaticResource Heading}" />
+                                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="14" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="1" Text="{Binding TotalText}" FontFamily="InterBold" FontSize="18" VerticalOptions="Center"
+                                               TextColor="{StaticResource Heading}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <!-- Kitchen ticket shown on screen (no kitchen printer on this device, or it did not respond) -->
+            <ScrollView IsVisible="{Binding ShowTicket}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Kitchen ticket" Style="{StaticResource Title}" FontSize="24" />
+                        <Button Grid.Column="1" Text="Back" Style="{StaticResource Small}" Command="{Binding BackToTilesCommand}" />
+                    </Grid>
+                    <Label Text="No kitchen printer is set up on this device, so the ticket is shown here." Style="{StaticResource Caption}" />
+                    <Border Style="{StaticResource SoftPanel}">
+                        <Label Text="{Binding TicketText}" FontFamily="Courier New" FontSize="13" TextColor="Black" />
+                    </Border>
+                </VerticalStackLayout>
+            </ScrollView>
+
             <ScrollView IsVisible="{Binding ShowHeld}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Held carts" Style="{StaticResource Title}" FontSize="24" />

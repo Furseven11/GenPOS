@@ -83,6 +83,7 @@ public sealed partial class TillViewModel
         var wasEnabled = FoodEnabled;
         _food = food ?? FoodSettings.Default;
         FoodEnabled = _food.Enabled;
+        KitchenTicketsOn = _food.KitchenTickets;
         if (FoodEnabled && (!wasEnabled || _lines.Count == 0))
         {
             CurrentOrderType = _food.DefaultOrderType;
@@ -117,6 +118,7 @@ public sealed partial class TillViewModel
 
     private void ResetFood()
     {
+        ResetOrderLink();
         _containerRemoved = false;
         CurrentOrderType = _food.Enabled ? _food.DefaultOrderType : OrderType.DineIn;
         EditNote = string.Empty;

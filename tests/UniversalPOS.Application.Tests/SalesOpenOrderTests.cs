@@ -124,6 +124,7 @@ public sealed class SalesOpenOrderTests : IDisposable
         kitchen.ShouldContain("* walang sibuyas");
         kitchen.ShouldContain("DINE-IN");
         kitchen.ShouldContain(KitchenTicketBuilder.Footer);
+        kitchen.ShouldContain("NOT VALID FOR CLAIM");
         kitchen.ShouldNotContain("Iced tea");
         Text(sent.Tickets.Single(t => t.StationName == "Bar").Document).ShouldContain("1 x Iced tea");
         Store.KitchenTickets.Count.ShouldBe(2);

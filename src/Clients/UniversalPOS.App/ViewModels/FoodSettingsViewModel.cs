@@ -49,12 +49,64 @@ public sealed partial class AddOnGroupEditor : ObservableObject
     public ObservableCollection<SelectableItem> Categories { get; } = [];
 }
 
+/// <summary>A kitchen station being edited: name, the categories it cooks, and this device's printer for it.</summary>
+public sealed partial class StationEditor : ObservableObject
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+
+    [ObservableProperty]
+    public partial string Name { get; set; } = string.Empty;
+
+    /// <summary>Empty = the receipt printer; or a LAN printer address, e.g. 192.168.1.60 (device setting).</summary>
+    [ObservableProperty]
+    public partial string PrinterText { get; set; } = string.Empty;
+
+    public ObservableCollection<SelectableItem> Categories { get; } = [];
+}
+
 /// <summary>
 /// Food service settings (Sprint 08e): turns on the carinderia/restaurant screens, sets the default order type, the
 /// take-out container charge and the add-on groups (rice, sauces, set-meal choices).
 /// </summary>
-public sealed partial class FoodSettingsViewModel(CommandRunner runner, INavigator navigator) : PageViewModel(runner)
+public sealed partial class FoodSettingsViewModel(CommandRunner runner, INavigator navigator, Hardware.IKitchenPrinterStore kitchenPrinters)
+    : PageViewModel(runner)
 {
+    public ObservableCollection<StationEditor> Stations { get; } = [];
+
+    /// <summary>Open orders print kitchen tickets ("Send to kitchen").</summary>
+    [ObservableProperty]
+    public partial bool KitchenTickets { get; set; }
+
+    /// <summary>With no stations: this device's printer for the single "Kitchen" ticket.</summary>
+    [ObservableProperty]
+    public partial string DefaultPrinterText { get; set; } = string.Empty;
+
+    [RelayCommand]
+    private void AddStation()
+    {
+        var editor = new StationEditor { Name = Stations.Count == 0 ? "Kitchen" : Stations.Count == 1 ? "Drinks" : string.Empty };
+        FillStationCategories(editor, []);
+        Stations.Add(editor);
+    }
+
+    [RelayCommand]
+    private async Task RemoveStationAsync(StationEditor? station)
+    {
+        if (station is not null && await navigator.ConfirmAsync("Kitchen stations", $"Remove the station \"{station.Name}\"? Save to keep the change."))
+        {
+            Stations.Remove(station);
+        }
+    }
+
+    private void FillStationCategories(StationEditor editor, IReadOnlyCollection<Guid> selected)
+    {
+        editor.Categories.Clear();
+        foreach (var c in _categories)
+        {
+            editor.Categories.Add(new SelectableItem(c.Id, c.Id.ToString(), c.Name, null, selected.Contains(c.Id)));
+        }
+    }
+
     private static readonly string[] OrderTypeNames = ["Dine-in", "Take-out"];
 
     public ObservableCollection<string> OrderTypes { get; } = new(OrderTypeNames);
@@ -120,6 +172,16 @@ public sealed partial class FoodSettingsViewModel(CommandRunner runner, INavigat
             FillCategories(editor, g.CategoryIds);
             Groups.Add(editor);
         }
+
+        KitchenTickets = s.KitchenTickets;
+        DefaultPrinterText = kitchenPrinters.Get(null) ?? string.Empty;
+        Stations.Clear();
+        foreach (var st in s.StationList)
+        {
+            var editor = new StationEditor { Id = st.Id, Name = st.Name, PrinterText = kitchenPrinters.Get(st.Id) ?? string.Empty };
+            FillStationCategories(editor, st.CategoryIds);
+            Stations.Add(editor);
+        }
     }
 
     private void FillCategories(AddOnGroupEditor editor, IReadOnlyCollection<Guid> selected)
@@ -171,6 +233,20 @@ public sealed partial class FoodSettingsViewModel(CommandRunner runner, INavigat
         var enabled = Enabled;
         var orderType = SelectedOrderType == OrderTypeNames[1] ? OrderType.TakeOut : OrderType.DineIn;
         var containerText = ContainerText.Trim();
+        var kitchen = KitchenTickets;
+        var stationEditors = Stations.ToList();
+        foreach (var address in stationEditors.Select(st => st.PrinterText).Append(DefaultPrinterText).Where(a => !string.IsNullOrWhiteSpace(a)))
+        {
+            if (!Hardware.PreferencesKitchenPrinterStore.TryParse(address, out _, out _))
+            {
+                ErrorMessage = $"\"{address}\" is not a printer address. Type the printer's IP, e.g. 192.168.1.60 or 192.168.1.60:9100, or leave it empty.";
+                return;
+            }
+        }
+
+        var stations = stationEditors
+            .Select(st => new KitchenStation(st.Id, st.Name.Trim(), st.Categories.Where(c => c.IsSelected).Select(c => c.Id).ToList()))
+            .ToList();
         if (await RunAsync(async (sp, approvalId) =>
             {
                 var food = sp.GetRequiredService<FoodHandler>();
@@ -219,9 +295,15 @@ public sealed partial class FoodSettingsViewModel(CommandRunner runner, INavigat
                     result.Add(new AddOnGroup(g.Id, name, min, max, options, items, g.Categories.Where(x => x.IsSelected).Select(x => x.Id).ToList()));
                 }
 
-                await food.SaveSettingsAsync(new SaveFoodSettingsCommand(new FoodSettings(enabled, orderType, container, result), approvalId));
+                await food.SaveSettingsAsync(new SaveFoodSettingsCommand(new FoodSettings(enabled, orderType, container, result, kitchen, stations), approvalId));
             }))
         {
+            kitchenPrinters.Set(null, DefaultPrinterText);
+            foreach (var st in stationEditors)
+            {
+                kitchenPrinters.Set(st.Id, st.PrinterText);
+            }
+
             Notify.Show(NoticeKind.Success, "Saved. Sell shows the food buttons when food service is on.");
         }
     }

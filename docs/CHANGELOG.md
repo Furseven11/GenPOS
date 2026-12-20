@@ -3,6 +3,20 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.18.0 — Carinderia Step 2: open orders and kitchen tickets (unreleased) — minor
+
+- **Open orders** (food service): Save order keeps the cart by number and optional name ("#3 Juan", no tables) so
+  customers eat first and pay later. Orders list with time open, items, not-sent count and total; open an order to
+  add items; Put away clears the till. Paying closes the order with the sale in one transaction.
+- **Kitchen tickets** (optional, off by default): Send to kitchen prints only new items, one ticket per station
+  (stations by category; printer per station is a device setting: receipt printer or a LAN printer's IP; shown on
+  screen when there is no printer). Footer "KITCHEN ORDER - NOT AN INVOICE" / "NOT VALID FOR CLAIM OF INPUT TAX".
+- **Cancel a sent item** needs a reason and a manager, prints a CANCEL ticket and is audited; **move** an item to
+  another order and **merge** orders.
+- Migration `S8e2_OpenOrders` (`open_orders`, `kitchen_tickets`); permissions catalogue v12 (`food.orders`,
+  `food.cancel_sent`, `food.split_merge`). Receipts, invoice series, grand total and e-journal unchanged.
+  `com.universalpos.app` 0.18.0 (18).
+
 ## 0.17.0 — UI polish: sign-in, header, scanning, messages, loading and dates (unreleased) — minor
 
 - **Sign-in and lock screens** redesigned in the same palette, with the app version in the header (one source:

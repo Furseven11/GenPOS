@@ -13,6 +13,7 @@ public static class KitchenTicketBuilder
 {
     public const string Footer = "KITCHEN ORDER - NOT AN INVOICE";
     public const string CancelTitle = "*** CANCEL ***";
+    public const string InputTaxNote = "THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX";
 
     public static ReceiptDocument Build(KitchenTicketData data, PaperWidth width)
     {
@@ -65,6 +66,7 @@ public static class KitchenTicketBuilder
         }
 
         lines.Add(new ReceiptTextLine(Footer, ReceiptAlignment.Center, Bold: true));
+        lines.Add(new ReceiptTextLine(InputTaxNote, ReceiptAlignment.Center, Bold: true));
         lines.Add(new ReceiptFeedLine(3));
         return new ReceiptDocument(width, lines);
     }

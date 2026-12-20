@@ -156,7 +156,8 @@ be opened by name or number instead.
 
 - [x] 1. Step 1 — carinderia counter (built Dec 14, app 0.13.0; PC test pending): food mode, order type, menu units, available/sold out, add-ons, set meals,
   container charge; tests; PC test by the owner.
-- [ ] 2. Step 2 — tables, open orders, kitchen stations and tickets, cancel with approval, move/merge; PC test.
+- [x] 2. Step 2 — open orders (no tables), kitchen stations and tickets, cancel with approval, move/merge (built Dec 20,
+  app 0.18.0; PC test pending); PC test.
 - [ ] 3. Step 3 — bill-out, payment, split bill, service charge, SC/PWD for groups, tips; PC test.
 - [ ] 4. Step 4 — delivery channels and food reports, X/Z lines; PC test.
 - [ ] 5. Docs (DATABASE, COMPLIANCE-PH questions, CHANGELOG 0.13.x minor), CI green after each step.
@@ -217,3 +218,58 @@ Changes from the plan, all small:
    it. Tap **All available**: it comes back.
 7. Sign in as a cashier: Today's menu works; the food service settings button is not shown.
 8. On a phone (narrow screen), check Sell's Dine-in/Take-out buttons and the add-on picker fit.
+
+## 7. Step 2 as built (Dec 20, 2026, app 0.18.0 (18))
+
+App versions now follow the app's own numbering: Step 2 = **0.18.0**, Step 3 = 0.19.0, Step 4 = 0.20.0. Migration
+**`S8e2_OpenOrders`**, permissions catalogue **v12**.
+
+Changes from the plan:
+- **No tables, areas or table map** (owner, Dec 14: carinderias don't use table numbers). An open order is kept by
+  **number and an optional name** ("#3 Juan"); the name box can hold "Table 3" for a store that wants it. Numbers count
+  per device and day. Tables can be added later if asked.
+- **Open orders** live in `open_orders` with their lines as JSON (a working document like a held cart, written with
+  its `sync_outbox` row). Every send and cancel is an append-only row in `kitchen_tickets`. An order uses no sales or
+  invoice number until it is paid; paying goes through the normal checkout, which closes the order (status Paid, sale
+  id) **in the same transaction** as the sale. The checkout refuses a cart that differs from the saved order.
+- **Kitchen tickets are optional** (off by default). Stations (Kitchen, Grill, Drinks…) are optional too: each has
+  categories; items in no station go to the first one; with no stations everything prints one "Kitchen" ticket.
+  Which printer a station uses is a **device setting**: empty = the receipt printer, or a LAN/Wi-Fi printer's IP.
+  (A second Bluetooth printer per station is not offered yet.) With no printer the ticket is shown on screen.
+- Ticket footer: "KITCHEN ORDER - NOT AN INVOICE" and "THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX".
+- A **sent item can't be changed or removed**: Cancel item asks how many and why, needs `food.cancel_sent`
+  (managers; cashiers get a manager approval) and prints a CANCEL ticket with the reason and approver. Its add-ons are
+  cancelled in the same share. Price and discount of a sent item may still change.
+- A dish ticked sold out **after** it was ordered stays on the order and can be paid.
+- No new **Server** role yet: an owner can make one in Roles with `food.orders` (and without `sales.sell` it can't
+  take payment). New keys: `food.orders` (Manager, Cashier), `food.cancel_sent` (Manager), `food.split_merge`
+  (Manager, Cashier). Upgraded devices grant them to the built-in roles once.
+- SC/PWD details are not stored on an open order (personal data); they are entered at payment as today.
+
+### PC test for the owner (Step 2)
+
+1. Install or run 0.18.0. Sign in as the owner. Settings › **Carinderia and restaurant**: food service on. Under
+   **Open orders and kitchen tickets**, switch **Print kitchen tickets** on. Tap **Add a station** twice: "Kitchen"
+   ticking your ulam category, "Drinks" ticking your drinks category. Leave the printer boxes empty. Save.
+2. Sell: tap Adobo (pick rice), add an Iced tea. Tap **Save order**, type "Juan", guests 2. The cart shows
+   "Order #1 Juan" and each line says "Not sent yet".
+3. Tap **Send to kitchen**. With only a preview printer, the **Kitchen ticket** panel shows two tickets: KITCHEN
+   (adobo with "+ Plain rice" and the note) and DRINKS (iced tea), each with ORDER #1 Juan, DINE-IN, the time and the
+   NOT AN INVOICE footer. The lines now say "Sent to kitchen HH:mm".
+4. Tap the adobo line: **−** and **+** are refused with a message, and Remove is replaced by **Cancel item**. Add
+   another Iced tea and tap Send to kitchen: only the new tea prints, as ticket 2.
+5. Tap **Put away**: the till clears. Start a take-out sale for another customer and Save order without a name: it is
+   #2. Tap **Orders**: both are listed with time open, items, "not sent" count and total. Open #1 Juan again.
+6. Sign in as a cashier, open #1, tap the adobo, **Cancel item**, reason "changed mind": a manager PIN is asked;
+   then a CANCEL ticket shows with the reason and the manager's name, and the adobo and its rice leave the cart.
+7. On #1, select the iced tea › **Move to another order** › #2: it moves. Then **More… › Merge another order into this
+   one** › #2: #2 disappears from Orders and its items join #1.
+8. **Pay** #1 as usual (cash): the receipt shows DINE-IN and the items; Orders no longer lists it. Sales shows one
+   sale. In Settings › Today's menu, tick Adobo sold out, open another order with adobo saved earlier: it can still
+   be paid.
+9. **More… › Cancel this order** on an order with sent items asks for a reason and a manager, and prints CANCEL tickets.
+10. Optional with a LAN kitchen printer: type its IP in the station's printer box and Send again: the ticket prints
+    there; turn the printer off and Send: the ticket shows on screen with a "did not respond" message.
+11. On a phone (narrow screen), check the Save order / Send to kitchen / Put away / More buttons wrap and the Orders list
+    fits.
+

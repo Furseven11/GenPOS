@@ -24,6 +24,12 @@ public enum TillPanel
 
     /// <summary>Add-ons and set-meal choices of a tapped dish (Sprint 08e).</summary>
     AddOns = 4,
+
+    /// <summary>Open orders on this device (Sprint 08e Step 2).</summary>
+    Orders = 5,
+
+    /// <summary>A kitchen ticket shown on screen (no kitchen printer, or it failed).</summary>
+    Ticket = 6,
 }
 
 /// <summary>A product tile on the till.</summary>
@@ -59,9 +65,14 @@ public sealed partial class ChipRow(Guid? id, string title, bool isSelected) : O
 }
 
 /// <summary>One cart line as shown.</summary>
-public sealed partial class CartLineRow(PricedLine line, bool isSelected) : ObservableObject
+public sealed partial class CartLineRow(PricedLine line, bool isSelected, string? kitchenText = null) : ObservableObject
 {
     public PricedLine Line { get; } = line;
+
+    /// <summary>"Sent to kitchen 10:42" or "Not sent yet" on an open order (Sprint 08e Step 2).</summary>
+    public string? KitchenText { get; } = kitchenText;
+
+    public bool HasKitchenText => KitchenText is not null;
 
     public int Index => Line.Index;
 
@@ -140,6 +151,7 @@ public sealed partial class TillViewModel : PageViewModel
     private readonly IReceiptPrinterService _printer;
     private readonly ILogger<TillViewModel> _logger;
     private readonly ICameraScanner _camera;
+    private readonly IKitchenPrinter _kitchenPrinter;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private List<CartLineInput> _lines = [];
     private Guid? _categoryId;
@@ -148,9 +160,10 @@ public sealed partial class TillViewModel : PageViewModel
 
     public TillViewModel(CommandRunner runner, KeyboardWedgeScanner scanner, INavigator navigator, IUiDispatcher dispatcher,
         IProductPhotoStore photos, IPrinterSettingsStore printerSettings, IReceiptPrinterService printer, ILogger<TillViewModel> logger,
-        ICameraScanner camera)
+        ICameraScanner camera, IKitchenPrinter kitchenPrinter)
         : base(runner)
     {
+        _kitchenPrinter = kitchenPrinter;
         _camera = camera;
         _scanner = scanner;
         _navigator = navigator;
@@ -181,7 +194,7 @@ public sealed partial class TillViewModel : PageViewModel
     public partial bool NoHeldCarts { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowTiles), nameof(ShowPayment), nameof(ShowDone), nameof(ShowHeld), nameof(CanEditCart), nameof(ShowAddOns))]
+    [NotifyPropertyChangedFor(nameof(ShowTiles), nameof(ShowPayment), nameof(ShowDone), nameof(ShowHeld), nameof(CanEditCart), nameof(ShowAddOns), nameof(ShowOrders), nameof(ShowTicket))]
     public partial TillPanel Panel { get; set; }
 
     public bool ShowTiles => Panel == TillPanel.Tiles;
@@ -192,7 +205,7 @@ public sealed partial class TillViewModel : PageViewModel
 
     public bool ShowHeld => Panel == TillPanel.Held;
 
-    public bool CanEditCart => Panel is TillPanel.Tiles or TillPanel.Held;
+    public bool CanEditCart => Panel is TillPanel.Tiles or TillPanel.Held or TillPanel.Orders or TillPanel.Ticket;
 
     [ObservableProperty]
     public partial string ScanInput { get; set; } = string.Empty;
@@ -513,6 +526,7 @@ public sealed partial class TillViewModel : PageViewModel
     private void FillEditor()
     {
         EditUnits.Clear();
+        OnSelectionChanged();
         if (Selected is not { } row)
         {
             return;
@@ -592,6 +606,12 @@ public sealed partial class TillViewModel : PageViewModel
 
         var percent = EditDiscountPercent;
         var note = string.IsNullOrWhiteSpace(EditNote) ? null : EditNote.Trim();
+        if (IsSent(index) && (qty != input.Quantity || note != input.Note?.Trim()))
+        {
+            ErrorMessage = SentBlock(index);
+            return;
+        }
+
         await ChangeAsync(lines =>
         {
             ScaleAddOns(lines, index, qty);
@@ -609,6 +629,12 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         var index = row.Index;
+        if (SentBlock(index) is { } blocked)
+        {
+            ErrorMessage = blocked;
+            return Task.CompletedTask;
+        }
+
         return ChangeAsync(lines =>
         {
             lines[index] = lines[index] with { UnitId = choice.Unit.UnitId, Quantity = 1, Amount = null, OverridePrice = null };
@@ -625,6 +651,12 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         var index = row.Index;
+        if (SentBlock(index) is { } blocked)
+        {
+            ErrorMessage = blocked;
+            return Task.CompletedTask;
+        }
+
         return ChangeAsync(lines =>
         {
             RemoveLine(lines, index);
@@ -638,7 +670,18 @@ public sealed partial class TillViewModel : PageViewModel
     [RelayCommand]
     private Task MinusAsync(CartLineRow? row) => row is null ? Task.CompletedTask : StepAsync(row.Index, -1);
 
-    private Task StepAsync(int index, decimal by) => ChangeAsync(lines =>
+    private Task StepAsync(int index, decimal by)
+    {
+        if (SentBlock(index) is { } blocked)
+        {
+            ErrorMessage = blocked;
+            return Task.CompletedTask;
+        }
+
+        return StepCoreAsync(index, by);
+    }
+
+    private Task StepCoreAsync(int index, decimal by) => ChangeAsync(lines =>
     {
         var q = lines[index].Quantity + by;
         if (q <= 0)
@@ -660,6 +703,18 @@ public sealed partial class TillViewModel : PageViewModel
     [RelayCommand]
     private async Task ClearAsync()
     {
+        if (HasOrder)
+        {
+            if (await _navigator.ConfirmAsync("Put the order away", _orderDirty
+                    ? "Clear the till without saving the changes? The order stays under Orders as it was last saved."
+                    : "Clear the till? The order stays under Orders."))
+            {
+                ResetCart();
+            }
+
+            return;
+        }
+
         if (_lines.Count > 0 && !await _navigator.ConfirmAsync("Clear the cart", "Remove all items from this sale?"))
         {
             return;
@@ -727,6 +782,7 @@ public sealed partial class TillViewModel : PageViewModel
 
             _lines = lines;
             Show(priced, select);
+            OnLinesChanged();
         }
         finally
         {
@@ -740,7 +796,7 @@ public sealed partial class TillViewModel : PageViewModel
         Lines.Clear();
         foreach (var l in priced.Lines)
         {
-            Lines.Add(new CartLineRow(l, l.Index == select));
+            Lines.Add(new CartLineRow(l, l.Index == select, KitchenText(l.Index)));
         }
 
         Selected = select is { } s && s < Lines.Count ? Lines[s] : null;
@@ -781,6 +837,12 @@ public sealed partial class TillViewModel : PageViewModel
     [RelayCommand]
     private async Task HoldAsync()
     {
+        if (HasOrder)
+        {
+            ErrorMessage = "This is an open order: tap Save order or Put away instead.";
+            return;
+        }
+
         var cart = BuildCart(_lines);
         if (cart is null || _lines.Count == 0)
         {
@@ -864,6 +926,11 @@ public sealed partial class TillViewModel : PageViewModel
     [RelayCommand]
     private async Task PayAsync()
     {
+        if (HasOrder && _orderDirty && await SaveOrderCoreAsync() is null)
+        {
+            return;
+        }
+
         if (Priced is not { Lines.Count: > 0 } priced)
         {
             return;
@@ -1050,11 +1117,12 @@ public sealed partial class TillViewModel : PageViewModel
         var buyer = _buyer is { } b && (b.Name ?? b.Address ?? b.Tin) is not null ? b : null;
         var recipient = _discountRecipient is { } r && (r.Name ?? r.IdNumber) is not null ? r : null;
         var width = _printerSettings.Get().PaperWidth;
+        var orderId = _order?.Id;
         var outcome = await RunAsync(async (sp, approvalId) =>
         {
             var checkout = sp.GetRequiredService<CheckoutHandler>();
             var result = await checkout.CompleteAsync(new CompleteSaleCommand(cart,
-                tenders.Select(t => new TenderInput(t.Method.Code, t.Amount, t.Reference)).ToList(), approvalId, buyer, recipient));
+                tenders.Select(t => new TenderInput(t.Method.Code, t.Amount, t.Reference)).ToList(), approvalId, buyer, recipient, orderId));
             var receipt = await checkout.GetReceiptAsync(result.SaleId, width);
             return (result, receipt);
         });
