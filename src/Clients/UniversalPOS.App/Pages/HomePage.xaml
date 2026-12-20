@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.HomePage"
+             x:DataType="vm:HomeViewModel"
+             Title="Home">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" MaximumWidthRequest="600">
+            <Label Text="{Binding BusinessName}" Style="{StaticResource Title}" />
+            <Label Text="{Binding BranchName, StringFormat='Store: {0}'}" />
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Sync" FontAttributes="Bold" />
+                    <Label Text="{Binding PendingOutboxCount, StringFormat='Pending changes to upload: {0}'}" />
+                    <Label Text="{Binding ApiStatus}">
+                        <Label.Triggers>
+                            <DataTrigger TargetType="Label" Binding="{Binding IsApiReachable}" Value="True">
+                                <Setter Property="TextColor" Value="{StaticResource Success}" />
+                            </DataTrigger>
+                        </Label.Triggers>
+                    </Label>
+                    <Button Text="Refresh" Command="{Binding RefreshCommand}" Style="{StaticResource SecondaryButton}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Scanner test" FontAttributes="Bold" />
+                    <Label Text="Tap the box, then press the scan button and scan a barcode." Style="{StaticResource Caption}" />
+                    <Entry x:Name="ScanEntry" Text="{Binding ScanInput}" Placeholder="Scan here"
+                           ReturnCommand="{Binding SubmitScanCommand}" />
+                    <Label Text="{Binding LastScan, StringFormat='Last scan: {0}'}" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

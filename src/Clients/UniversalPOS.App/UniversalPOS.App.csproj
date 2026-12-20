@@ -1,0 +1,82 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>UniversalPOS.App</RootNamespace>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
+
+    <!-- Identity. ApplicationId must NEVER change: a different id installs a second, empty app (CLAUDE.md §4). -->
+    <ApplicationTitle>UniversalPOS</ApplicationTitle>
+    <ApplicationId>com.universalpos.app</ApplicationId>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+
+    <!-- Unpackaged Windows app: bundle the Windows App SDK runtime so it starts without a separate
+         Windows App Runtime install (otherwise the exe exits with code 3 at bootstrap). -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">true</WindowsAppSDKSelfContained>
+
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">26.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+    <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+
+    <!-- Sprint 01 only: the MAUI head is built in CI (no local workload in the cloud), so trimming/platform
+         analyzer warnings don't fail the build yet. Restore TreatWarningsAsErrors before Sprint 02 ends. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- Release: not debuggable, trimmed. EF Core needs partial trimming (it uses reflection). -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugSymbols>false</DebugSymbols>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AndroidLinkTool>r8</AndroidLinkTool>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <AndroidUseDebugRuntime>false</AndroidUseDebugRuntime>
+  </PropertyGroup>
+
+  <!-- Release signing: keystore lives OUTSIDE the repo. Path/alias from env vars; passwords read by the
+       Android build directly from env vars via the "env:" prefix, so they never appear in files or logs. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And '$(UPOS_ANDROID_KEYSTORE)' != ''">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(UPOS_ANDROID_KEYSTORE)</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>$(UPOS_ANDROID_KEY_ALIAS)</AndroidSigningKeyAlias>
+    <AndroidSigningStorePass>env:UPOS_ANDROID_STORE_PASS</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>env:UPOS_ANDROID_KEY_PASS</AndroidSigningKeyPass>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#1F4E79" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#1F4E79" BaseSize="128,128" />
+  </ItemGroup>
+
+  <!-- Configuration: appsettings.json always; appsettings.local.json (git-ignored, dev PC LAN address) only in Debug. -->
+  <ItemGroup>
+    <EmbeddedResource Include="appsettings.json" LogicalName="appsettings.json" />
+    <EmbeddedResource Include="appsettings.local.json" LogicalName="appsettings.local.json"
+                      Condition="'$(Configuration)' == 'Debug' And Exists('appsettings.local.json')" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="CommunityToolkit.Maui" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Core/UniversalPOS.Application/UniversalPOS.Application.csproj" />
+    <ProjectReference Include="../../Core/UniversalPOS.Contracts/UniversalPOS.Contracts.csproj" />
+    <ProjectReference Include="../../Infrastructure/UniversalPOS.Infrastructure/UniversalPOS.Infrastructure.csproj" />
+    <ProjectReference Include="../../Infrastructure/UniversalPOS.Infrastructure.Sqlite/UniversalPOS.Infrastructure.Sqlite.csproj" />
+  </ItemGroup>
+
+</Project>

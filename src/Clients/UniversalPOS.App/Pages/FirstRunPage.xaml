@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.FirstRunPage"
+             x:DataType="vm:FirstRunViewModel"
+             Title="Welcome">
+    <ScrollView>
+        <VerticalStackLayout Spacing="14" MaximumWidthRequest="600">
+            <Label Text="Welcome to UniversalPOS" Style="{StaticResource Title}" />
+            <Label Text="Set up this device. You can start selling offline right away and link a cloud account later."
+                   Style="{StaticResource Caption}" />
+
+            <Label Text="Business name" />
+            <Entry Text="{Binding BusinessName}" Placeholder="e.g. Dela Cruz Trading" ReturnType="Next" />
+
+            <Label Text="Business code (optional)" />
+            <Entry Text="{Binding BusinessCode}" Placeholder="Letters, digits, hyphens" MaxLength="20" />
+
+            <Label Text="Store (branch) name" />
+            <Entry Text="{Binding BranchName}" />
+
+            <Label Text="Store code" />
+            <Entry Text="{Binding BranchCode}" MaxLength="20" />
+
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}"
+                   IsVisible="{Binding ErrorMessage, Converter={StaticResource IsNotNullConverter}}" />
+
+            <Button Text="Start offline" Command="{Binding StartOfflineCommand}" Margin="0,12,0,0" />
+            <Button Text="Link to account" Command="{Binding LinkToAccountCommand}" Style="{StaticResource SecondaryButton}" />
+
+            <Label Text="{Binding InfoMessage}" Style="{StaticResource Caption}"
+                   IsVisible="{Binding InfoMessage, Converter={StaticResource IsNotNullConverter}}" />
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

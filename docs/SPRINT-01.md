@@ -4,6 +4,19 @@ Goal: a buildable solution where the MAUI app opens on Windows and an Android em
 SQLite (including the outbox), and the Cloud API talks to PostgreSQL. **No sales, inventory, accounting
 or payroll features yet.**
 
+## Status (Dec 12, 2026)
+
+Tasks 2–12 and 14 were built in a Claude Code cloud session and pushed as a draft PR. Verified there:
+`dotnet build UniversalPOS.CI.slnf` 0 warnings / 0 errors, 65 tests passing (domain, application, SQLite
+integration incl. encryption + audit-chain tamper tests, PostgreSQL via Testcontainers, API idempotency).
+The MAUI app (task 10) could not be compiled in the cloud (no MAUI workload); the CI `app` job on
+windows-latest builds it for Android and Windows. **Still to do on the owner's PC + Z108:** task 0 (device
+smoke test), task 1 (prerequisites), task 13 (run on the Z108, release-signed APK from USB stick, upgrade
+keeps data). See `docs/DEVELOPMENT.md` for the local setup.
+
+**Windows verified on the owner's PC (Dec 12, 2026):** app opens, "Start offline" completes, Home shows 4 pending
+changes and "Online — cloud API reachable" against the local Cloud API + Docker PostgreSQL.
+
 ## Prerequisites (owner's machine — verify, don't assume)
 
 - Visual Studio 2026 with workloads: .NET MAUI, ASP.NET and web, .NET desktop; Android SDK + emulator.
@@ -21,35 +34,35 @@ or payroll features yet.**
         `adb shell cat /proc/meminfo`), whether sideloading works, whether the scanner types into the
         field (keyboard mode), and printer paper width. Delete the throwaway app afterwards.
 - [ ] 1. Verify prerequisites above; report versions. Stop and tell the owner if anything is missing.
-- [ ] 2. Root files: `global.json` (pin installed 10.0.x SDK, `rollForward: latestFeature`),
+- [x] 2. Root files: `global.json` (pin installed 10.0.x SDK, `rollForward: latestFeature`),
         `Directory.Build.props` (Nullable, ImplicitUsings, LangVersion latest, AnalysisLevel latest,
         TreatWarningsAsErrors — may be false during this sprint only), `Directory.Packages.props`
         (CPM on), `.editorconfig`, `.gitignore` (VisualStudio template + `*.db`, `appsettings.*.local.json`).
-- [ ] 3. Create the solution and projects (commands below), add to solution, set references per
+- [x] 3. Create the solution and projects (commands below), add to solution, set references per
         `docs/ARCHITECTURE.md` §2.
-- [ ] 4. Domain: base `Entity` (Guid v7 id), `ITenantOwned`, `IBranchOwned`, value objects `Money`
+- [x] 4. Domain: base `Entity` (Guid v7 id), `ITenantOwned`, `IBranchOwned`, value objects `Money`
         and `Quantity` (decimal, 4 dp), entities `Tenant`, `BusinessProfile`, `Branch`, `Device`.
         Unit tests for invariants (codes required, branch belongs to one tenant, Money rounding).
-- [ ] 5. Application: abstractions `IClock`, `IIdGenerator`, `IUnitOfWork`, repository interfaces,
+- [x] 5. Application: abstractions `IClock`, `IIdGenerator`, `IUnitOfWork`, repository interfaces,
         `IOutboxWriter`, `ISyncService` (stub), `IBarcodeScannerService`, `IReceiptPrinterService`;
         one use case `CreateLocalBusiness` (tenant + profile + first branch + device + outbox events in one
         unit of work). Tests with fakes.
-- [ ] 6. Contracts: `SyncEventDto`, `PushBatchRequest/Response`, `PullResponse`, `HealthResponse`.
-- [ ] 7. Infrastructure.Sqlite: `LocalDbContext` (snake_case, Money/Quantity → scaled long converters,
+- [x] 6. Contracts: `SyncEventDto`, `PushBatchRequest/Response`, `PullResponse`, `HealthResponse`.
+- [x] 7. Infrastructure.Sqlite: `LocalDbContext` (snake_case, Money/Quantity → scaled long converters,
         foreign keys + WAL pragmas), **SQLCipher encryption** with a random per-device key from an
         `ILocalKeyStore` abstraction (MAUI `SecureStorage` in the app, in-memory in tests), an
         `audit_logs` table with `prev_hash`/`hash` and an `IAuditLog` writer that chains entries, entity configs for S1 tables in `docs/DATABASE.md`, `OutboxWriter`
         that enlists in the same transaction, initial migration, `DatabaseInitializer` (backup file then
         `Migrate()`). Integration test: creating a local business writes business rows **and** outbox rows
         atomically; a forced failure writes neither.
-- [ ] 8. Infrastructure.Postgres: `CloudDbContext` (schemas `platform`, `organization`, `identity`,
+- [x] 8. Infrastructure.Postgres: `CloudDbContext` (schemas `platform`, `organization`, `identity`,
         `sync`), configs for tenants, business_profiles, branches, devices, sync_inbox, composite tenant
         keys, initial migration. Testcontainers integration test applies migrations.
-- [ ] 9. Cloud.Api: DI, Serilog, OpenAPI, ProblemDetails, health endpoint `GET /api/health` checking
+- [x] 9. Cloud.Api: DI, Serilog, OpenAPI, ProblemDetails, health endpoint `GET /api/health` checking
         PostgreSQL, connection string from user-secrets/env (`ConnectionStrings__Cloud`), stub
         `POST /api/sync/push` that stores events idempotently in `sync_inbox` (no processing yet).
         API test: same batch twice → one inbox row per event.
-- [ ] 10. App (MAUI): `ApplicationId` = `com.universalpos.app`, `ApplicationTitle` = UniversalPOS,
+- [x] 10. App (MAUI): `ApplicationId` = `com.universalpos.app`, `ApplicationTitle` = UniversalPOS,
         `ApplicationDisplayVersion` 0.1.0, `ApplicationVersion` 1; `android:allowBackup="false"` plus
         data-extraction rules excluding the database; release config non-debuggable with trimming; release signing reads keystore path and
         passwords from environment variables/user-secrets (see CLAUDE.md §4), never from the repo;
@@ -61,17 +74,17 @@ or payroll features yet.**
         owner's PC on the LAN (git-ignored local settings), Release = `https://pos.fourseventechnology.com/`.
         Android network security config allows cleartext only in Debug and only to the dev host. Stub hardware services
         registered per platform (keyboard-wedge scanner, no-op printer that logs).
-- [ ] 11. Admin (Blazor): empty shell page that calls `/api/health`. Nothing more.
-- [ ] 12. `.github/workflows/ci.yml`: on push/PR — ubuntu job builds and tests non-MAUI projects and runs
+- [x] 11. Admin (Blazor): empty shell page that calls `/api/health`. Nothing more.
+- [x] 12. `.github/workflows/ci.yml`: on push/PR — ubuntu job builds and tests non-MAUI projects and runs
         `dotnet list package --vulnerable --include-transitive` (fail on high/critical); windows job
         installs the `maui` workload and builds the App for Android and Windows. Actions pinned to commit
-        SHAs, minimal `permissions:`. Add `.github/dependabot.yml` (nuget + github-actions) and a CodeQL
-        workflow for C#. Remind the owner to enable secret scanning with push protection and branch
-        protection on `main` in the repo settings.
+        SHAs, minimal `permissions:`. Add `.github/dependabot.yml` (nuget + github-actions). ~~CodeQL workflow~~
+        deferred: no paid tools (CodeQL/secret scanning are paid on private repos). Remind the owner to
+        enable branch protection on `main` in the repo settings.
 - [ ] 13. Build and run: Windows app opens; Android app opens **on the owner's ZCS Z108 over USB
         debugging** (emulator only if the device isn't connected); layout usable at 800 × 1280 portrait; both can "Start offline"
         and show pending outbox count > 0; Cloud API health returns OK against local PostgreSQL.
-- [ ] 14. Update `docs/` with anything that changed; list all files created.
+- [x] 14. Update `docs/` with anything that changed; list all files created.
 - [ ] 15. Commit the working foundation in logical commits. Ask the owner before pushing.
 
 ## Commands (PowerShell, from repo root)

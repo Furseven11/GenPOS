@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <Color x:Key="Primary">#1F4E79</Color>
+    <Color x:Key="Danger">#B00020</Color>
+    <Color x:Key="Success">#1B7F3B</Color>
+    <Color x:Key="Muted">#5F6B76</Color>
+
+    <Style TargetType="ContentPage" ApplyToDerivedTypes="True">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark=#121212}" />
+        <Setter Property="Padding" Value="24" />
+    </Style>
+
+    <Style TargetType="Label">
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=#1A1A1A, Dark=#EDEDED}" />
+    </Style>
+
+    <Style x:Key="Title" TargetType="Label">
+        <Setter Property="FontSize" Value="30" />
+        <Setter Property="FontAttributes" Value="Bold" />
+    </Style>
+
+    <Style x:Key="Caption" TargetType="Label">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="TextColor" Value="{StaticResource Muted}" />
+    </Style>
+
+    <!-- Touch targets sized for an 8" 800 x 1280 POS screen. -->
+    <Style TargetType="Button">
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="MinimumHeightRequest" Value="64" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+        <Setter Property="TextColor" Value="White" />
+    </Style>
+
+    <Style x:Key="SecondaryButton" TargetType="Button">
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="TextColor" Value="{StaticResource Primary}" />
+        <Setter Property="BorderColor" Value="{StaticResource Primary}" />
+        <Setter Property="BorderWidth" Value="2" />
+    </Style>
+
+    <Style TargetType="Entry">
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="MinimumHeightRequest" Value="56" />
+    </Style>
+
+</ResourceDictionary>

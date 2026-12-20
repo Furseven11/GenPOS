@@ -1,0 +1,50 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.Abstractions.Sync;
+using UniversalPOS.Infrastructure.Sqlite.Audit;
+using UniversalPOS.Infrastructure.Sqlite.Persistence;
+using UniversalPOS.Infrastructure.Sqlite.Persistence.Repositories;
+using UniversalPOS.Infrastructure.Sqlite.Security;
+using UniversalPOS.Infrastructure.Sqlite.Sync;
+
+namespace UniversalPOS.Infrastructure.Sqlite;
+
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Registers the encrypted local database. The host must register an <see cref="ILocalKeyStore"/>
+    /// and call <see cref="DatabaseInitializer.InitializeAsync"/> once at startup before using it.
+    /// </summary>
+    public static IServiceCollection AddUniversalPosSqlite(this IServiceCollection services, SqliteDatabaseOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        SQLitePCL.Batteries_V2.Init();
+
+        services.AddSingleton(options);
+        services.AddSingleton<LocalConnectionStringProvider>();
+        services.AddSingleton<LocalDatabaseKeyProvider>();
+        services.AddSingleton<SqlitePragmaInterceptor>();
+
+        services.AddDbContext<LocalDbContext>(Configure, ServiceLifetime.Scoped, ServiceLifetime.Singleton);
+        services.AddDbContextFactory<LocalDbContext>(Configure);
+
+        services.AddSingleton<DatabaseInitializer>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<ITenantRepository, TenantRepository>();
+        services.AddScoped<IBusinessProfileRepository, BusinessProfileRepository>();
+        services.AddScoped<IBranchRepository, BranchRepository>();
+        services.AddScoped<IDeviceRepository, DeviceRepository>();
+        services.AddScoped<IAppSettingsRepository, AppSettingsRepository>();
+        services.AddScoped<IOutboxWriter, OutboxWriter>();
+        services.AddScoped<IOutboxQueries, OutboxQueries>();
+        services.AddScoped<IAuditLog, AuditLog>();
+        services.AddScoped<IAuditChainVerifier, AuditChainVerifier>();
+        return services;
+
+        static void Configure(IServiceProvider sp, DbContextOptionsBuilder o) =>
+            o.UseSqlite(sp.GetRequiredService<LocalConnectionStringProvider>().ConnectionString)
+                .UseSnakeCaseNamingConvention()
+                .AddInterceptors(sp.GetRequiredService<SqlitePragmaInterceptor>());
+    }
+}

@@ -1,0 +1,36 @@
+using Microsoft.EntityFrameworkCore;
+using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Devices;
+using UniversalPOS.Domain.Organization;
+using UniversalPOS.Infrastructure.Sqlite.Persistence.Converters;
+using UniversalPOS.Infrastructure.Sqlite.Persistence.Records;
+
+namespace UniversalPOS.Infrastructure.Sqlite.Persistence;
+
+/// <summary>The device's operating database (SQLCipher-encrypted SQLite).</summary>
+public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : DbContext(options)
+{
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<BusinessProfile> BusinessProfiles => Set<BusinessProfile>();
+    public DbSet<Branch> Branches => Set<Branch>();
+    public DbSet<Device> Devices => Set<Device>();
+    public DbSet<OutboxMessage> SyncOutbox => Set<OutboxMessage>();
+    public DbSet<InboxRecord> SyncInbox => Set<InboxRecord>();
+    public DbSet<SyncCursor> SyncCursors => Set<SyncCursor>();
+    public DbSet<SyncConflict> SyncConflicts => Set<SyncConflict>();
+    public DbSet<DocumentSequence> DocumentSequences => Set<DocumentSequence>();
+    public DbSet<AppSetting> AppSettings => Set<AppSetting>();
+    public DbSet<AuditLogRecord> AuditLogs => Set<AuditLogRecord>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<Money>().HaveConversion<MoneyToScaledLongConverter>();
+        configurationBuilder.Properties<Quantity>().HaveConversion<QuantityToScaledLongConverter>();
+        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetToStringConverter>();
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(LocalDbContext).Assembly);
+    }
+}
