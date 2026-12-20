@@ -1,6 +1,7 @@
 # UniversalPOS — Local development (owner's Windows PC)
 
 Everything below runs on the PC and the Z108. Nothing touches the VPS or DNS.
+To set up **another PC** (for example the office PC) as a second development machine, see §10.
 
 ## 1. Prerequisites
 
@@ -312,3 +313,246 @@ commercial distribution, review its licence and consider Zetetic's commercial SQ
 See `docs/ARCHITECTURE.md` §2. `UniversalPOS.CI.slnf` is the solution minus the MAUI head, used by the Linux CI job.
 Server-only use cases are registered with `AddUniversalPosServerApplication()`, device use cases with
 `AddUniversalPosApplication()`.
+
+## 10. A second development PC (office PC)
+
+The home PC (`C:\dev\GenPOS`) stays the main machine: it holds the Android **release key** and the real test data.
+The office PC gets its own copy of the code from GitHub and starts with a **fresh, empty database**. Nothing from
+the home PC's database is copied. GitHub is the only link between the two PCs.
+
+Every tool below is free. Visual Studio Community is free for individuals and small teams. Docker Desktop is free for
+personal use and small businesses (fewer than 250 employees and under USD 10 million a year).
+
+### 10.1 Install the tools (once, about 1 to 2 hours, mostly downloads)
+
+Open **PowerShell** (normal user, not admin) and run these one at a time. Windows may ask for admin approval
+(UAC); click *Yes*. If `winget` is missing, install *App Installer* from the Microsoft Store first.
+
+```powershell
+winget install --id Git.Git -e                                  # Git for Windows (includes Git Credential Manager)
+winget install --id Microsoft.DotNet.SDK.10 -e                  # .NET 10 SDK
+winget install --id Microsoft.OpenJDK.21 -e                     # Java 21, needed to build Android
+winget install --id Microsoft.VisualStudio.Community -e         # Visual Studio 2026 Community
+winget install --id JRSoftware.InnoSetup -e                     # only if you will build the Windows installer here
+winget install --id Docker.DockerDesktop -e                     # optional, see 10.5
+```
+
+Then:
+
+1. Open **Visual Studio Installer** → *Modify* Visual Studio 2026 Community → tick the workloads
+   **.NET Multi-platform App UI development**, **ASP.NET and web development** and **.NET desktop development** →
+   *Modify*. On the *Individual components* tab make sure **Android SDK setup** is ticked (it usually is with MAUI).
+2. **Close every PowerShell window and open a new one**, so the new `PATH` is picked up. Then check:
+
+   ```powershell
+   git --version
+   dotnet --list-sdks          # must show a 10.0.1xx line
+   dotnet workload list        # must show maui (if not: dotnet workload install maui)
+   java -version               # must show 21
+   ```
+
+3. **Android SDK.** Use the same folder as on the home PC so the scripts find it: `C:\Android\sdk`.
+   In Visual Studio: *Tools → Options → Xamarin / .NET MAUI → Android Settings*: set *Android SDK Location* to
+   `C:\Android\sdk` and *Java Development Kit Location* to the Microsoft JDK 21 folder
+   (`C:\Program Files\Microsoft\jdk-21...`). Then *Tools → Android → Android SDK Manager* installs the missing parts.
+   From the command line the repo can do it for you after cloning (10.2):
+
+   ```powershell
+   dotnet build src/Clients/UniversalPOS.App -t:InstallAndroidDependencies -f net10.0-android `
+     -p:AndroidSdkDirectory=C:\Android\sdk -p:AcceptAndroidSDKLicenses=True
+   ```
+
+   Set the environment variables once so every tool agrees (new PowerShell window afterwards):
+
+   ```powershell
+   [Environment]::SetEnvironmentVariable('ANDROID_HOME', 'C:\Android\sdk', 'User')
+   [Environment]::SetEnvironmentVariable('JAVA_HOME', (Get-ChildItem 'C:\Program Files\Microsoft' -Directory -Filter 'jdk-21*' | Select-Object -First 1).FullName, 'User')
+   ```
+
+4. Tell Git who you are (same name and email as on the home PC):
+
+   ```powershell
+   git config --global user.name  "Your Name"
+   git config --global user.email "you@example.com"
+   ```
+
+### 10.2 Get the code
+
+```powershell
+mkdir C:\dev -Force; cd C:\dev
+git clone https://github.com/Furseven11/GenPOS.git
+cd GenPOS
+git checkout claude/project-thread-tv2ygc     # the current working branch (pull request 3, Sprint 02 to 08d)
+dotnet tool restore                            # installs dotnet-ef for migrations
+```
+
+The repo is private, so the first `git clone` opens a browser window: **sign in to GitHub** as `Furseven11` and allow
+*Git Credential Manager*. It remembers the sign-in, so later pulls and pushes don't ask again. Do not put a password or
+token in a file or in the clone URL.
+
+The working branch changes when a pull request is merged. If unsure which one is current, ask Claude, or run
+`git fetch` and `git branch -r` to list them, then `git checkout <branch>`.
+
+### 10.3 Build and run on Windows
+
+Open `C:\dev\GenPOS\UniversalPOS.slnx` in Visual Studio, pick **UniversalPOS.App** as the startup project and
+**Windows Machine** as the target, press **F5**. Or from PowerShell:
+
+```powershell
+cd C:\dev\GenPOS
+dotnet build src/Clients/UniversalPOS.App -f net10.0-windows10.0.19041.0
+dotnet build src/Clients/UniversalPOS.App -t:Run -f net10.0-windows10.0.19041.0
+```
+
+(Build first, then Run: `-t:Run` on its own only starts the previous build.)
+
+The first launch shows **Welcome**. Choose **Start offline** and create a test business, store and owner account.
+This is a separate device with its own empty database in `%LOCALAPPDATA%` on the office PC (§6b *Where the data
+lives*). It never mixes with the home PC's data. Use made-up test data here.
+
+If the app closes on start, read `%LOCALAPPDATA%\UniversalPOS\crash.log`.
+
+Tests (need Docker running for the PostgreSQL ones, see 10.5):
+
+```powershell
+dotnet test UniversalPOS.CI.slnf
+```
+
+### 10.4 Debug APK for a phone or the Z108
+
+A **debug** APK needs no release key. Visual Studio signs it with a debug key that it creates by itself on each PC.
+
+- Phone or Z108 on USB with USB debugging on: `adb devices` must list it as `device`. In Visual Studio pick it under
+  *Android Local Devices* and press **F5**. Or:
+  `dotnet build src/Clients/UniversalPOS.App -t:Run -f net10.0-android`
+- APK file to copy by USB stick:
+
+  ```powershell
+  dotnet build src/Clients/UniversalPOS.App -f net10.0-android -c Debug
+  Get-ChildItem src\Clients\UniversalPOS.App\bin\Debug\net10.0-android -Filter *-Signed.apk
+  ```
+
+**Watch out: each PC has a different debug key.** A phone that has a debug build from the home PC refuses a debug build
+from the office PC as an update ("App not installed" / `INSTALL_FAILED_UPDATE_INCOMPATIBLE`). The only way round it
+is to uninstall, which deletes that phone's data. Two safe choices:
+
+- Use a different test phone at the office, or
+- Copy the home PC's debug key so both PCs sign debug builds the same way. It is the file
+  `%LOCALAPPDATA%\Xamarin\Mono for Android\debug.keystore` on the home PC. Copy it by USB stick to the same folder on
+  the office PC (create the folder if needed) **before** the first Android build there. The debug key is not secret,
+  but still keep it out of the repo.
+
+Never use a debug build on a device with real business data.
+
+### 10.5 Docker and the Cloud API (optional at the office)
+
+The app itself (selling, products, stock, reports) runs fully **without Docker**. Docker is only needed to run the local
+Cloud API (to test *Link to account*) and the PostgreSQL integration tests.
+
+If you want them on the office PC: install Docker Desktop (it turns on WSL 2; restart when asked), then follow §2 and
+§3 on this PC. Create a **new** container and choose a new dev-only password; the office database starts empty:
+
+```powershell
+docker run -d --name upos-pg -e POSTGRES_PASSWORD=<choose-one> -e POSTGRES_DB=universalpos_dev -p 5432:5432 postgres:17-alpine
+```
+
+User-secrets (the PostgreSQL connection string and the device-token signing key) are stored per PC in
+`%APPDATA%\Microsoft\UserSecrets`, outside the repo, so set them again here as in §2. A fresh signing key is fine
+for a fresh dev database. `appsettings.local.json` (§4) is also per PC: put the **office PC's** LAN IP in it.
+
+If the office PC is managed by an IT department, Docker Desktop and WSL 2 may be blocked. Skip them; everything else
+still works.
+
+### 10.6 Release key: only for signed release APKs
+
+The release key (`%USERPROFILE%\TindahanMate-keys\universalpos-release.keystore` on the home PC, alias
+`universalpos`) is needed **only** to build the signed release APK with `build\android\Build-AndroidApk.ps1` (§6),
+the APK that goes onto devices with real business data. Building, running, testing and debug APKs do **not** need it.
+
+- If you never build release APKs at the office, leave the key at home. That is the safest choice.
+- If you do want to build release APKs at the office, **copy the same file** from the home PC by USB stick to
+  `%USERPROFILE%\TindahanMate-keys\` on the office PC, then run `Build-AndroidApk.ps1` as usual (same password).
+  Don't send it by email, chat, or cloud drive, and never put it in the repo.
+- **Never run `New-AndroidKeystore.ps1` on the office PC.** It would make a *different* key, and devices that have the
+  real app could not install updates signed with it without being wiped. (The script refuses to overwrite an existing
+  key, but on a new PC there is nothing to stop it.) There is only ever **one** release key.
+- Keep the backups of the key and its password in at least two safe places, as in §6. Losing it means installed
+  devices can never be updated again.
+
+### 10.7 Keep both PCs in sync with Git
+
+GitHub holds the code; each PC pulls from it and pushes to it. The database never syncs between PCs.
+
+**When you start work on either PC:**
+
+```powershell
+cd C:\dev\GenPOS
+git status          # should say "nothing to commit, working tree clean"
+git pull            # get the latest changes (from Claude or from the other PC)
+```
+
+After a pull that changed packages, Visual Studio restores them on the next build. If a build fails strangely after
+a pull, run `dotnet clean` and build again.
+
+**Before you leave that PC (only if you changed files yourself):**
+
+```powershell
+git status                          # see what changed
+git add -A
+git commit -m "Short description of the change"
+git push
+```
+
+Rules that avoid trouble:
+
+- Pull before you start, push before you leave. Then the other PC is always up to date.
+- If `git push` says *rejected* / *fetch first*, the other side has newer commits: run `git pull`, then `git push`
+  again. If `git pull` reports a **conflict**, stop and ask Claude rather than guessing.
+- Don't commit `appsettings.local.json`, keystores, `.env` files or anything with passwords. `.gitignore` already
+  keeps the usual ones out; check `git status` before every commit.
+- Claude also pushes to the working branch from the cloud. A `git pull` brings those changes in, so always pull first.
+- When a pull request is merged and Claude says the working branch changed, run `git fetch` and
+  `git checkout <new branch>` on **both** PCs.
+
+### 10.8 Checklist for the office PC
+
+1. Tools installed and checked (10.1).
+2. Repo cloned to `C:\dev\GenPOS`, working branch checked out, `dotnet tool restore` done (10.2).
+3. Windows app starts, *Start offline* with test data (10.3).
+4. Optional: debug APK on a test phone, debug key copied if the phone was used with the home PC (10.4).
+5. Optional: Docker, `upos-pg`, user-secrets, Cloud API (10.5).
+6. Release key left at home, or copied (never re-created) if release APKs are built here (10.6).
+7. `git pull` at the start and `git push` at the end of each session (10.7).
+
+### 10.9 Making the office PC the main PC
+
+When the office PC becomes the main development PC, move the few things that exist **only on the home PC**.
+Everything else is in GitHub or can be created again.
+
+**Must move (by USB stick, never by email, chat, cloud drive or git):**
+
+1. **Android release key**: `%USERPROFILE%\TindahanMate-keys\universalpos-release.keystore` from the home PC to the
+   same folder on the office PC, plus its password (from your password manager or wherever you keep it). Check it
+   builds: `powershell -ExecutionPolicy Bypass -File build\android\Build-AndroidApk.ps1`. The script prints the
+   certificate SHA-256; it must match the one the home PC printed. Keep the key's backups up to date (two safe places).
+   Never run `New-AndroidKeystore.ps1` again.
+2. **Android debug key** (only if a phone or the Z108 has a *debug* build from the home PC):
+   `%LOCALAPPDATA%\Xamarin\Mono for Android\debug.keystore`, to the same folder on the office PC. Without it those
+   devices refuse office debug builds and would have to be wiped.
+3. **Unpushed work**: on the home PC run `git status` and `git log --branches --not --remotes --oneline`. If either
+   shows anything, commit and `git push` it, then `git pull` on the office PC.
+
+**Set up again on the office PC (nothing to copy):**
+
+- Android SDK at `C:\Android\sdk`, JDK 21, `ANDROID_HOME` / `JAVA_HOME` (10.1), and `adb devices` showing the
+  phone or Z108 over USB.
+- Inno Setup, if you build the Windows installer here (§6b).
+- Docker Desktop, a new `upos-pg` container, user-secrets and a new device-token signing key (10.5, §2). The dev
+  cloud database starts empty; that is fine.
+- `appsettings.local.json` with the office PC's LAN IP (§4), if you test *Link to account* from a device.
+
+**Not moved on purpose:** the home PC's app database (test data). The office PC starts fresh. Devices that already
+have the **release** APK keep working and keep updating, because the release key is the same file.
+
+**After the switch:** the home PC can stay as the second PC (just `git pull` before using it), or you can remove the
+release key from it once the office copy and two backups are confirmed.
