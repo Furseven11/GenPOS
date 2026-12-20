@@ -678,6 +678,7 @@ public sealed class CatalogCsvHandler(
     {
         ProductType.NonStock => "nonstock",
         ProductType.Service => "service",
+        ProductType.Menu => "menu",
         _ => "stock",
     };
 
@@ -693,6 +694,10 @@ public sealed class CatalogCsvHandler(
                 return true;
             case "service":
                 type = ProductType.Service;
+                return true;
+            case "menu":
+            case "menuitem":
+                type = ProductType.Menu;
                 return true;
             default:
                 type = ProductType.Stock;

@@ -3,6 +3,43 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Unreleased — one-command release upload — minor
+
+- `build/release/Publish-Release.ps1`: version bump, Android + Windows builds, manifest, encrypted upload (FTPS with a
+  pinned certificate, or SFTP with a pinned host key; never plain FTP) to the updates folder, then an https check of the
+  manifest and installer hashes. Password asked or kept with Windows DPAPI, never in the repo. Build and hosting
+  tooling only; the app itself is unchanged. See DEVELOPMENT.md §6c–6d.
+- `New-UpdateManifest.ps1`: new `-Platforms` parameter.
+
+## Unreleased — app updates — minor
+
+- **Update available** on Android and Windows: when online, the app reads `https://pos.fourseventechnology.com/updates/manifest.json`
+  (on start, every 6 hours and when the internet returns), shows a banner on Home and an *App updates* card in Settings.
+  Downloads are checked against the manifest's SHA-256 and size; no downgrades; https only in release builds; selling
+  is never blocked. Windows runs the setup silently and reopens the app; Android opens the system installer
+  (new permission `REQUEST_INSTALL_PACKAGES`).
+- `build/updates/New-UpdateManifest.ps1` prepares the upload folder (installers, `manifest.json`, `.htaccess`).
+  Hosted on Hostinger shared hosting until the VPS (docs/DEVELOPMENT.md §6c).
+
+## 0.13.0 — Sprint 08e step 1: carinderia counter (unreleased) — minor
+
+- **Carinderia and restaurant** settings (Settings › Carinderia and restaurant › Food settings): turn food service on,
+  default order type (dine-in or take-out), optional take-out container charge, and **add-on groups** (e.g. Rice:
+  plain, half, garlic; Spice level; Drink included) with min/max picks, attached to menu items or whole categories.
+- New product type **Menu item** (no stock count, SC/PWD 20 % qualified by default) and built-in units ORDER (serving),
+  HALF (half order), PLATE, BOWL and GLASS. CSV import accepts type `menu`.
+- **Today's menu**: tick each dish available or sold out (one switch per dish, "All available" for the morning).
+  Sold-out dishes show SOLD OUT on Sell and cannot be sold.
+- **Sell**: Dine-in / Take-out buttons, a **Menu** chip with only available dishes, an add-on picker when a dish has
+  add-ons, and a note per line. Priced add-ons are their own lines under the dish ("+ Plain rice"); free choices
+  and notes print under the dish ("* walang sibuyas"). Set meals are a menu item with a required add-on group whose
+  choices cost ₱0 or extra. Take-out adds the container charge once (can be removed).
+- The receipt shows DINE-IN or TAKE-OUT at the top. The series, grand total and e-journal are unchanged; the order
+  type and notes are new fields on the document (question for the tax practitioner in COMPLIANCE-PH.md).
+- Permissions catalogue v10: `food.menu_availability` (cashiers, managers), `food.settings` (managers).
+- SQLite migration `S8e_FoodService` (one new table, three new columns). No new packages. `com.universalpos.app`
+  0.13.0 (13).
+
 ## 0.12.0 — Sprint 08d e-wallet, load and bills services (unreleased) — minor
 
 - New **E-wallet & bills** screen (menu, and a button on Sell): GCash/Maya cash-in and cash-out, bank transfer

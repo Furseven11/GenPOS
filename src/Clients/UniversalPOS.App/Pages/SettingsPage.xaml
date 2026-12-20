@@ -40,6 +40,15 @@
                     <Button Text="Import or export products (CSV)" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="catalogcsv" IsVisible="{Binding CanManageCatalog}" />
                 </VerticalStackLayout>
             </Border>
+            <Border Style="{StaticResource Card}" IsVisible="{Binding CanSetMenu}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Carinderia and restaurant" Style="{StaticResource SectionTitle}" />
+                    <Button Text="Today's menu (available / sold out)" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="todaysmenu"
+                            IsVisible="{Binding CanSetMenu}" />
+                    <Button Text="Food service, add-ons and set meals" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="foodsettings"
+                            IsVisible="{Binding CanEditFood}" />
+                </VerticalStackLayout>
+            </Border>
             <Border Style="{StaticResource Card}" IsVisible="{Binding CanViewStock}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Inventory" Style="{StaticResource SectionTitle}" />
@@ -80,6 +89,19 @@
                         </Label.Triggers>
                     </Label>
                     <Button Text="Refresh" Command="{Binding RefreshCommand}" Style="{StaticResource SecondaryButton}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="App updates" Style="{StaticResource SectionTitle}" />
+                    <Label Text="{Binding VersionText, StringFormat='This device: {0}'}" />
+                    <Label Text="{Binding Updates.Status}" Style="{StaticResource Caption}" />
+                    <Label Text="{Binding Updates.OfferTitle}" FontFamily="InterSemiBold" IsVisible="{Binding Updates.IsAvailable}" />
+                    <Label Text="{Binding Updates.OfferNotes}" Style="{StaticResource Caption}" IsVisible="{Binding Updates.HasNotes}" />
+                    <ProgressBar Progress="{Binding Updates.DownloadProgress}" IsVisible="{Binding Updates.IsBusy}" />
+                    <Button Text="Install update" Command="{Binding Updates.InstallCommand}" IsVisible="{Binding Updates.IsAvailable}" />
+                    <Button Text="Check for updates now" Style="{StaticResource SecondaryButton}" Command="{Binding Updates.CheckNowCommand}" />
                 </VerticalStackLayout>
             </Border>
         </VerticalStackLayout>

@@ -441,3 +441,6 @@ src/Clients/UniversalPOS.App/appsettings.local.json
 *.pfx
 *.p12
 .env
+
+# Release tooling (the Visual Studio rules above ignore every "release" folder)
+!/build/release/

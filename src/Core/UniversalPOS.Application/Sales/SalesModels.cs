@@ -14,6 +14,9 @@ public static class SalesEvents
 /// <param name="OverridePrice">A changed unit price (products that allow it; needs sales.price_override).</param>
 /// <param name="Discount">Line discount as ₱ or, with <paramref name="DiscountPercent"/>, as % of the line.</param>
 /// <param name="Amount">Set when the line was entered as "₱ amount" (shown on the line; the quantity is what is sold).</param>
+/// <param name="Note">Note on the item ("walang sibuyas"), and the free add-on choices ("Spicy") (Sprint 08e).</param>
+/// <param name="AddOnOf">For an add-on or set-meal choice: the index of the item line it belongs to (an earlier line).</param>
+/// <param name="AddOnGroupId">The add-on group the choice comes from; its price comes from the group, never from the till.</param>
 public sealed record CartLineInput(
     Guid ProductId,
     Guid UnitId,
@@ -21,7 +24,10 @@ public sealed record CartLineInput(
     decimal? OverridePrice = null,
     decimal Discount = 0,
     bool DiscountPercent = false,
-    decimal? Amount = null);
+    decimal? Amount = null,
+    string? Note = null,
+    int? AddOnOf = null,
+    Guid? AddOnGroupId = null);
 
 public sealed record CartInput(
     PriceMode PriceMode,
@@ -30,7 +36,8 @@ public sealed record CartInput(
     bool SaleDiscountPercent = false,
     string? CustomerName = null,
     Guid? CustomerId = null,
-    Compliance.SpecialDiscountInput? Special = null)
+    Compliance.SpecialDiscountInput? Special = null,
+    OrderType OrderType = OrderType.None)
 {
     public static CartInput Empty { get; } = new(PriceMode.Auto, []);
 }
@@ -62,7 +69,10 @@ public sealed record PricedLine(
     IReadOnlyList<UnitChoice> Units,
     decimal SpecialDiscount = 0,
     decimal VatExemption = 0,
-    bool HasSpecial = false);
+    bool HasSpecial = false,
+    string? Note = null,
+    int? AddOnOf = null,
+    bool IsMenuItem = false);
 
 /// <param name="MaxDiscountPercent">Largest line or sale discount in the cart, as % (compared with the cashier limit).</param>
 public sealed record PricedCart(
@@ -120,7 +130,10 @@ public sealed record TillTile(
     bool IsLow,
     string? ImageFile,
     string? BreakHint,
-    bool AllowsDecimals);
+    bool AllowsDecimals,
+    bool IsMenuItem = false,
+    bool SoldOut = false,
+    bool HasAddOns = false);
 
 public sealed record TillCategory(Guid Id, string Name);
 
@@ -142,7 +155,7 @@ public sealed record SalesDay(DateOnly Day, IReadOnlyList<SaleListRow> Rows, int
     IReadOnlyList<PaymentTotal> ByMethod, bool AllUsers);
 
 public sealed record SaleLineView(int LineNumber, string Name, string Sku, string UnitCode, decimal Quantity, decimal UnitPrice,
-    decimal ListPrice, LinePriceSource PriceSource, decimal Discount, decimal Net);
+    decimal ListPrice, LinePriceSource PriceSource, decimal Discount, decimal Net, string? Note = null, int? ParentLineNumber = null);
 
 public sealed record SalePaymentView(string MethodName, decimal Amount, decimal Tendered, decimal Change, string? Reference);
 
@@ -171,7 +184,8 @@ public sealed record SaleDetails(
     decimal Returned = 0,
     bool HasReturns = false,
     string? BuyerName = null,
-    string? DiscountRecipient = null);
+    string? DiscountRecipient = null,
+    OrderType OrderType = OrderType.None);
 
 public sealed record PriceBreakInput(decimal MinQuantity, decimal Price);
 

@@ -12,6 +12,9 @@ public enum ProductType
 
     /// <summary>A service (e.g. delivery, repair labour).</summary>
     Service = 3,
+
+    /// <summary>A dish or drink on a carinderia/restaurant menu (Sprint 08e): not counted in stock; ticked available or sold out.</summary>
+    Menu = 4,
 }
 
 /// <summary>
@@ -38,6 +41,9 @@ public sealed class Product : AuditableEntity, ITenantOwned
         _units.Add(new ProductUnit(baseUnitId, Quantity.One));
         IsActive = true;
         SetDetails(name, receiptName, type, taxCategoryId, categoryId, brandId, allowPriceOverride);
+
+        // Food in a carinderia or restaurant gets the SC/PWD 20 % by default (RA 9994, RA 10754); the owner can switch it off.
+        ScPwdQualified = type == ProductType.Menu;
     }
 
     private Product() { }

@@ -59,7 +59,8 @@ public interface IPriceRepository
 }
 
 /// <param name="Text">SKU prefix or words contained in the name (accent- and case-insensitive).</param>
-public sealed record ProductSearch(Guid TenantId, string? Text, Guid? CategoryId, bool IncludeInactive, int Take = 50);
+/// <param name="Type">Only products of this type (e.g. menu items, Sprint 08e); null = all.</param>
+public sealed record ProductSearch(Guid TenantId, string? Text, Guid? CategoryId, bool IncludeInactive, int Take = 50, ProductType? Type = null);
 
 public interface IProductRepository
 {

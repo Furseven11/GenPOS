@@ -10,6 +10,15 @@ public enum SaleStatus
     Voided = 2,
 }
 
+/// <summary>How the customer takes the food (Sprint 08e). <see cref="None"/> = an ordinary store sale.</summary>
+public enum OrderType
+{
+    None = 0,
+    DineIn = 1,
+    TakeOut = 2,
+    Delivery = 3,
+}
+
 /// <summary>A line as the till built it, before the sale computes totals, discounts shares and VAT.</summary>
 /// <param name="UnitPrice">VAT-inclusive price of one <paramref name="UnitId"/>.</param>
 /// <param name="ListPrice">The retail price before a break, wholesale or override.</param>
@@ -17,6 +26,8 @@ public enum SaleStatus
 /// <param name="ScPwdQualified">Product flag (Sprint 06): the item gets the SC/PWD main rate.</param>
 /// <param name="Bnpc">Product flag (Sprint 06): basic necessity / prime commodity.</param>
 /// <param name="Returnable">Product flag (Sprint 06): the item can be taken back.</param>
+/// <param name="Note">Kitchen/customer note on the item, e.g. "walang sibuyas" or "Spicy" (Sprint 08e).</param>
+/// <param name="ParentLineNumber">For an add-on or set-meal choice: the line number of the item it belongs to.</param>
 public sealed record SaleLineDraft(
     Guid ProductId,
     string Sku,
@@ -36,7 +47,9 @@ public sealed record SaleLineDraft(
     Money UnitCost,
     bool ScPwdQualified = false,
     bool Bnpc = false,
-    bool Returnable = true);
+    bool Returnable = true,
+    string? Note = null,
+    int? ParentLineNumber = null);
 
 /// <summary>Money handed over in one way of paying. Cash may be more than due (change); other methods may not.</summary>
 public sealed record TenderDraft(string MethodCode, string MethodName, bool IsCash, Money Given, string? Reference);
@@ -210,7 +223,8 @@ public sealed record SaleExtras(
     string? BuyerName = null,
     string? BuyerAddress = null,
     string? BuyerTinProtected = null,
-    DiscountRecipient? DiscountRecipient = null);
+    DiscountRecipient? DiscountRecipient = null,
+    OrderType OrderType = OrderType.None);
 
 /// <summary>
 /// Who received a cashier or manager discount (Sprint 08b): for the store's own records only, never printed. Both parts
@@ -262,6 +276,21 @@ public sealed class Sale : Entity, ITenantOwned
         {
             throw new DomainException($"{l.Name}: the quantity must be more than zero and the price can't be negative.");
         }
+
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (lines[i].ParentLineNumber is { } parent && (parent < 1 || parent > i || lines[parent - 1].ParentLineNumber is not null))
+            {
+                throw new DomainException($"{lines[i].Name}: an add-on must come after the item it belongs to.");
+            }
+        }
+
+        if (!Enum.IsDefined(extras.OrderType))
+        {
+            throw new DomainException("Unknown order type.");
+        }
+
+        OrderType = extras.OrderType;
 
         InvoiceNumber = Guard.Optional(extras.InvoiceNumber, "Invoice number", 20);
         var (computed, totals) = SaleMath.Compute(lines, saleDiscount, extras.Special);
@@ -355,6 +384,9 @@ public sealed class Sale : Entity, ITenantOwned
     public Money VatExemptions { get; private set; }
 
     public PriceMode PriceMode { get; private set; }
+
+    /// <summary>Dine-in, take-out or delivery (Sprint 08e); None for an ordinary store sale.</summary>
+    public OrderType OrderType { get; private set; }
 
     public string? CustomerName { get; private set; }
 
@@ -477,7 +509,11 @@ public sealed class SaleLine
         SpecialDiscount = c.SpecialDiscount;
         VatExemption = c.VatExemption;
         Returnable = d.Returnable;
+        Note = Guard.Optional(d.Note, "Note", NoteMaxLength);
+        ParentLineNumber = d.ParentLineNumber;
     }
+
+    public const int NoteMaxLength = 100;
 
     private SaleLine() { }
 
@@ -533,6 +569,12 @@ public sealed class SaleLine
     public Money VatExemption { get; private set; }
 
     public bool Returnable { get; private set; } = true;
+
+    /// <summary>Note on the item ("walang sibuyas", "Spicy"), printed under it (Sprint 08e).</summary>
+    public string? Note { get; private set; }
+
+    /// <summary>Line number of the item this add-on or set-meal choice belongs to; null for an ordinary line.</summary>
+    public int? ParentLineNumber { get; private set; }
 }
 
 public sealed class SalePayment

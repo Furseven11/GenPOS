@@ -170,6 +170,117 @@ the `Data` folder to another PC or user does not make it readable there, by desi
 Release builds ignore `appsettings.local.json` and point at `https://pos.fourseventechnology.com/`, which is not live
 yet, so Home shows the API as unreachable. Selling offline is unaffected.
 
+## 6c. App updates ("Update available" on every device)
+
+From the first build that contains it, the app checks for updates by itself. Devices that run an older build (0.13.0
+and earlier) need that one build installed by hand; after that, they get the notice.
+
+**How it works on a device**
+
+- When the device is online, the app reads `https://pos.fourseventechnology.com/updates/manifest.json` about 20 seconds
+  after it starts, then every 6 hours, and again when the internet comes back. Offline, it does nothing.
+- If the manifest has a **newer** version for that platform, Home shows *Update available: version X* with **Install
+  update** and **Later**. *Settings › App updates* shows the status and has **Check for updates now**.
+- **Install update** downloads the file, checks its SHA-256 and size against the manifest (a mismatch is deleted, never
+  opened), and then:
+  - **Windows**: runs the setup silently. The app closes, the setup installs over it (same folder, data untouched) and
+    opens the app again.
+  - **Android**: opens Android's installer and the user taps **Install**. The first time, Android asks to allow
+    *Install unknown apps* for TindahanMate POS (the app opens that setting). Android only accepts an APK signed with
+    the same release key, so **always build releases with the one keystore** (§6).
+- Never a downgrade, https only in release builds, and selling is never blocked. `minVersion` in the manifest turns
+  the banner into *Update required* (it cannot be dismissed with Later), but the app keeps working.
+
+**Publishing a release (office PC): one command**
+
+```powershell
+cd "C:\TindaMate POS"
+Set-ExecutionPolicy -Scope Process Bypass
+git pull
+.\build\release\Publish-Release.ps1 -Version 0.16.0 -Notes "What changed, in one line"
+```
+
+It bumps the version (ApplicationDisplayVersion = 0.16.0, ApplicationVersion + 1), builds the APK (asks the keystore
+password once, at the start) and the Windows setup, writes `manifest.json`, uploads to the server over an encrypted
+connection (installers first, `manifest.json` last, each file renamed into place only when complete), then downloads
+the manifest and the installers back over https and checks their SHA-256. Commit and push the version bump afterwards.
+The first time, run `-Setup` once (§6d).
+
+| Option | Use |
+|---|---|
+| `-Platform android` / `-Platform windows` | Release one platform; the other keeps its entry on the server |
+| `-SkipBuild` | Upload installers you already built for the current version |
+| `-NoUpload` | Build and prepare `artifacts\updates` only (upload by hand as before) |
+| `-MinVersion 0.15.0` | Older devices see *Update required* |
+| `-RemoveOld` | After upload, list old installers on the server and delete them after you confirm |
+| `-SkipDownloadCheck` | Skip downloading the installers back (the manifest is still checked) |
+| `-AllowDirty` / `-Force` | Release with uncommitted changes / re-upload a version the server already has (avoid both) |
+
+The script stops if there are uncommitted changes (other than the version bump), or if the version is not newer than
+the one on the server. The manual steps still work: the three build scripts, then
+`.\build\updates\New-UpdateManifest.ps1 -Notes "..."`, then upload `artifacts\updates\` by hand (installers first,
+`manifest.json` last).
+
+**Hosting until the VPS exists: Hostinger shared hosting (owner's choice, Dec 15, 2026)**
+
+One time, in Hostinger hPanel:
+
+1. *Domains › Subdomains*: create `pos` on `fourseventechnology.com` (document root e.g. `public_html/pos`).
+2. *Security › SSL*: make sure `pos.fourseventechnology.com` has an active SSL certificate (Hostinger's free one) and
+   that `https://pos.fourseventechnology.com/` opens without a warning. The app refuses plain http.
+3. *Files › File Manager*: inside the subdomain's folder create `updates`, and upload the contents of
+   `artifacts\updates\` (turn on "show hidden files" to see `.htaccess`). If a large file fails in the browser, use
+   FileZilla (free) with the FTP account from *Files › FTP Accounts*.
+
+When the VPS takes over in the cloud phase, `pos` points to the VPS and the same `/updates/` folder is served there
+(docs/DEPLOYMENT.md), so the app needs no change.
+
+**Testing before a real release:** in a Debug build, put `"UpdateManifestUrl": "http://<PC LAN IP>:8080/manifest.json"`
+in `appsettings.local.json`, run `python -m http.server 8080` in `artifacts\updates`, and use *Check for updates now*.
+Debug builds allow http for this; release builds never do. (On Android, the Debug network config must allow that host.)
+
+## 6d. Secure upload to Hostinger (one-time setup)
+
+`Publish-Release.ps1` never uses plain FTP. It needs the free WinSCP: `winget install --id WinSCP.WinSCP -e`, then
+open a new PowerShell.
+
+**1. A separate FTP account that can only reach the updates folder** (hPanel, website `fourseventechnology.com`):
+
+1. *Files › FTP Accounts*, section *Create a new FTP account*.
+2. **Directory**: the updates folder of the subdomain, `public_html/pos/updates` (the folder you see in File Manager as
+   `public_html/pos/updates`; use the folder picker if hPanel shows one).
+3. **Username**: e.g. `tmupdates`. **Password**: *Generate password* (long and random), copy it once.
+4. *Create*. Note the **FTP IP (hostname)** and the full username hPanel shows for the new account (it may add a
+   prefix, e.g. `u123456789.tmupdates`).
+
+If that password ever leaks, the worst case is the updates folder, not the website or e-mail, and devices still refuse
+any file whose SHA-256 does not match the manifest. (Someone who can change the manifest could still publish a bad
+file, so keep the password private; signing the manifest itself is planned with device licensing.)
+
+**2. Save the connection on the office PC**
+
+```powershell
+.\build\release\Publish-Release.ps1 -Setup
+```
+
+Answer `ftps`, the FTP IP, port `21`, the new username and folder `/`. The script shows the server's TLS certificate
+fingerprint: do this on the office network (not public Wi-Fi) and type `y`. It then asks the password, offers to save
+it encrypted for your Windows user (Windows DPAPI, `%APPDATA%\TindahanMate\release\upload.secret`), connects and lists
+the folder; you should see `manifest.json` and the 0.14.0 installers. The settings file (`upload.json`, no password
+inside) is in the same folder, outside the repo.
+
+- **If FTPS is refused** (the script says the server did not accept TLS): do not use plain FTP. Use SFTP instead:
+  *Advanced › SSH Access* › Enable (Premium plan or higher), then `-Setup` with `sftp`, the SSH IP, port `65002` and the
+  SSH username/password shown there. Compare the fingerprint with hPanel's host key fingerprint before typing `y`.
+  Note that SFTP logs in with the main hosting account (not limited to one folder), so keep that password saved only on
+  the office PC.
+- **"Server's identity does not match"**: the certificate or host key changed. That is normal after Hostinger renews
+  its certificate, but it is also what an interception looks like. Check from a trusted network (or ask Hostinger
+  support), then run `-Setup` again.
+- **Forget the saved password**: `.\build\release\Publish-Release.ps1 -ForgetPassword`. Change it in hPanel any time;
+  the script then asks for the new one.
+- Nothing secret goes into the repo, the command line, a log or the console. Never paste the password into a chat.
+
 ## 7. Tests and migrations
 
 ```powershell

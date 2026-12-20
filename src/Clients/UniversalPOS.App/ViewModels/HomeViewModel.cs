@@ -18,9 +18,10 @@ public sealed partial class HomeViewModel : PageViewModel
     private readonly INavigator _navigator;
 
     public HomeViewModel(CommandRunner runner, ICloudHealthProbe health, ICurrentSession session, INavigator navigator,
-        IAppEnvironment environment)
+        IAppEnvironment environment, UniversalPOS.App.Services.Updates.UpdateCenter updates)
         : base(runner)
     {
+        Updates = updates;
         _health = health;
         _session = session;
         _navigator = navigator;
@@ -31,6 +32,9 @@ public sealed partial class HomeViewModel : PageViewModel
     }
 
     public string VersionText { get; }
+
+    /// <summary>App updates: Home banner and the Settings "App updates" card.</summary>
+    public UniversalPOS.App.Services.Updates.UpdateCenter Updates { get; }
 
     /// <summary>Local date and time on the header, e.g. "Sat, Dec 12, 2026 · 7:12 PM"; the page ticks it.</summary>
     [ObservableProperty]
@@ -84,6 +88,14 @@ public sealed partial class HomeViewModel : PageViewModel
 
     [ObservableProperty]
     public partial bool CanManageCatalog { get; set; }
+
+    /// <summary>Food service settings: add-ons, set meals, container charge (Sprint 08e).</summary>
+    [ObservableProperty]
+    public partial bool CanEditFood { get; set; }
+
+    /// <summary>Tick dishes available or sold out (Sprint 08e).</summary>
+    [ObservableProperty]
+    public partial bool CanSetMenu { get; set; }
 
     [ObservableProperty]
     public partial bool CanViewStock { get; set; }
@@ -202,6 +214,8 @@ public sealed partial class HomeViewModel : PageViewModel
         CanViewAudit = current?.Has(Permissions.AuditView) == true;
         CanLinkAccount = current?.Has(Permissions.BusinessLink) == true;
         CanManageCatalog = current?.Has(Permissions.CatalogManage) == true;
+        CanEditFood = current?.Has(Permissions.FoodSettingsEdit) == true;
+        CanSetMenu = current?.Has(Permissions.FoodMenuAvailability) == true;
         CanViewStock = current?.Has(Permissions.InventoryView) == true;
         CanSell = current?.Has(Permissions.SalesSell) == true;
         CanViewCustomers = current?.Has(Permissions.CustomersView) == true;

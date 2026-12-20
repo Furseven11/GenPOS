@@ -72,6 +72,9 @@ public enum LinePriceSource
     Break = 2,
     WholesaleAll = 3,
     Override = 4,
+
+    /// <summary>An add-on or set-meal choice priced by the add-on group (Sprint 08e), e.g. ₱0 when included.</summary>
+    AddOn = 5,
 }
 
 public sealed record ActiveBreak(Quantity MinQuantity, Money Price);

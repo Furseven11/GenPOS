@@ -167,7 +167,8 @@ public sealed class CheckoutHandler(
                 }
             }
 
-            var extras = new SaleExtras(invoiceNumber, special?.Request, beneficiary?.Id, special?.Name, buyer.Name, buyer.Address, buyer.TinProtected, recipient);
+            var extras = new SaleExtras(invoiceNumber, special?.Request, beneficiary?.Id, special?.Name, buyer.Name, buyer.Address, buyer.TinProtected, recipient,
+                command.Cart.OrderType);
             var saleId = ids.NewId();
             sale = Rule(() => new Sale(saleId, actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, number, command.Cart.PriceMode,
                 customerName, priced.Drafts, priced.SaleDiscount, tenders, now, actor.ApprovedBy, customer?.Id, extras));
@@ -656,6 +657,7 @@ public sealed class CheckoutHandler(
         s.DiscountRecipientName,
         s.DiscountRecipientIdLast4,
         PriceMode = s.PriceMode.ToString(),
+        OrderType = s.OrderType.ToString(),
         s.CustomerName,
         s.CustomerId,
         Charged = s.ChargedAmount.Amount,
@@ -697,6 +699,8 @@ public sealed class CheckoutHandler(
             SpecialKind = l.SpecialKind?.ToString(),
             SpecialDiscount = l.SpecialDiscount.Amount,
             VatExemption = l.VatExemption.Amount,
+            l.Note,
+            l.ParentLineNumber,
         }),
         Payments = s.Payments.Select(p => new
         {

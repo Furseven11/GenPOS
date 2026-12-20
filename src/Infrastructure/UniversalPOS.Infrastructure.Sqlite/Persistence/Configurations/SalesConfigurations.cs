@@ -17,6 +17,7 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Number).HasMaxLength(40).IsRequired();
         b.Property(x => x.PriceMode).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.OrderType).HasConversion<string>().HasMaxLength(20).HasDefaultValue(OrderType.None);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.CustomerName).HasMaxLength(100);
         b.Property(x => x.RowVersion).IsConcurrencyToken();
@@ -57,6 +58,7 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
             o.Property(x => x.TaxKind).HasConversion<string>().HasMaxLength(20);
             o.Property(x => x.TaxRate).HasConversion<DecimalToScaledLongConverter>();
             o.Property(x => x.SpecialKind).HasConversion<string>().HasMaxLength(20);
+            o.Property(x => x.Note).HasMaxLength(SaleLine.NoteMaxLength);
             o.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
             o.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
             o.HasIndex(x => x.ProductId);

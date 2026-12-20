@@ -21,6 +21,9 @@ public enum TillPanel
     Payment = 1,
     Done = 2,
     Held = 3,
+
+    /// <summary>Add-ons and set-meal choices of a tapped dish (Sprint 08e).</summary>
+    AddOns = 4,
 }
 
 /// <summary>A product tile on the till.</summary>
@@ -39,6 +42,10 @@ public sealed record TileRow(TillTile Tile, string? ImagePath)
     public bool IsOk => HasStock && !Tile.IsLow;
 
     public bool IsLow => HasStock && Tile.IsLow;
+
+    public bool SoldOut => Tile.SoldOut;
+
+    public double TileOpacity => Tile.SoldOut ? 0.45 : 1.0;
 }
 
 public sealed partial class ChipRow(Guid? id, string title, bool isSelected) : ObservableObject
@@ -58,7 +65,10 @@ public sealed partial class CartLineRow(PricedLine line, bool isSelected) : Obse
 
     public int Index => Line.Index;
 
-    public string Title => Line.Name;
+    /// <summary>Add-ons and set-meal choices show indented under their dish.</summary>
+    public string Title => Line.AddOnOf is null ? Line.Name : "   + " + Line.Name;
+
+    public bool IsAddOn => Line.AddOnOf is not null;
 
     public string Initials => string.Concat(Line.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
 
@@ -80,7 +90,8 @@ public sealed partial class CartLineRow(PricedLine line, bool isSelected) : Obse
                 ? $" · special discount {Numbers.Money(Line.SpecialDiscount)}"
                   + (Line.VatExemption > 0 ? $" + VAT {Numbers.Money(Line.VatExemption)}" : string.Empty)
                 : string.Empty;
-            return price + source + amount + discount + special;
+            var note = Line.Note is null ? string.Empty : $" · {Line.Note}";
+            return price + source + amount + discount + special + note;
         }
     }
 
@@ -170,7 +181,7 @@ public sealed partial class TillViewModel : PageViewModel
     public partial bool NoHeldCarts { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowTiles), nameof(ShowPayment), nameof(ShowDone), nameof(ShowHeld), nameof(CanEditCart))]
+    [NotifyPropertyChangedFor(nameof(ShowTiles), nameof(ShowPayment), nameof(ShowDone), nameof(ShowHeld), nameof(CanEditCart), nameof(ShowAddOns))]
     public partial TillPanel Panel { get; set; }
 
     public bool ShowTiles => Panel == TillPanel.Tiles;
@@ -314,8 +325,10 @@ public sealed partial class TillViewModel : PageViewModel
         _scanner.BarcodeScanned -= OnBarcodeScanned;
         _scanner.BarcodeScanned += OnBarcodeScanned;
         await RefreshShiftAsync();
+        await LoadFoodAsync();
         if (_loaded)
         {
+            SyncMenuChip();
             return;
         }
 
@@ -328,6 +341,8 @@ public sealed partial class TillViewModel : PageViewModel
         {
             Categories.Add(new ChipRow(c.Id, c.Name, false));
         }
+
+        SyncMenuChip();
 
         await LoadTilesAsync();
     }
@@ -424,7 +439,8 @@ public sealed partial class TillViewModel : PageViewModel
             c.IsSelected = c == chip;
         }
 
-        _categoryId = chip.Id;
+        _menuOnly = chip.Id == MenuChipId;
+        _categoryId = _menuOnly ? null : chip.Id;
         await LoadTilesAsync();
     }
 
@@ -432,7 +448,9 @@ public sealed partial class TillViewModel : PageViewModel
     {
         var text = SearchText;
         var category = _categoryId;
-        var (tiles, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<TillService>().ListTilesAsync(text, category));
+        var menuOnly = _menuOnly && FoodEnabled;
+        var (tiles, error) = await Runner.RunAsync((sp, _) =>
+            sp.GetRequiredService<TillService>().ListTilesAsync(text, category, TillService.DefaultTileCount, default, menuOnly));
         if (error is not null)
         {
             ErrorMessage = error;
@@ -447,12 +465,27 @@ public sealed partial class TillViewModel : PageViewModel
     }
 
     [RelayCommand]
-    private Task AddTileAsync(TileRow? tile) => tile is null ? Task.CompletedTask : AddAsync(tile.Tile.ProductId, tile.Tile.UnitId);
+    private Task AddTileAsync(TileRow? tile)
+    {
+        if (tile is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (tile.Tile.SoldOut)
+        {
+            ErrorMessage = $"{tile.Tile.Name} is sold out today. Tick it available on Today's menu to sell it.";
+            return Task.CompletedTask;
+        }
+
+        return tile.Tile.HasAddOns ? OpenAddOnsAsync(tile.Tile) : AddAsync(tile.Tile.ProductId, tile.Tile.UnitId);
+    }
 
     /// <summary>Adds one of the unit, or one more to a plain line of the same product and unit.</summary>
     private Task AddAsync(Guid productId, Guid unitId) => ChangeAsync(lines =>
     {
-        var i = lines.FindIndex(l => l.ProductId == productId && l.UnitId == unitId && l.OverridePrice is null && l.Discount == 0);
+        var i = lines.FindIndex(l => l.ProductId == productId && l.UnitId == unitId && l.OverridePrice is null && l.Discount == 0
+                                     && l.AddOnOf is null && l.Note is null && !HasAddOnsAt(lines, lines.IndexOf(l)));
         if (i >= 0)
         {
             lines[i] = lines[i] with { Quantity = lines[i].Quantity + 1, Amount = null };
@@ -460,6 +493,7 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         lines.Add(new CartLineInput(productId, unitId, 1));
+        EnsureContainer(lines);
         return lines.Count - 1;
     });
 
@@ -489,6 +523,7 @@ public sealed partial class TillViewModel : PageViewModel
         EditDiscount = input.Discount == 0 ? string.Empty : input.Discount.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
         EditDiscountPercent = input.DiscountPercent;
         EditPrice = input.OverridePrice is { } p ? p.ToString("0.00", System.Globalization.CultureInfo.CurrentCulture) : string.Empty;
+        EditNote = input.Note ?? string.Empty;
         CanEditAmount = row.Line.DecimalPlaces > 0;
         CanEditPrice = row.Line.AllowPriceOverride;
         foreach (var u in row.Line.Units)
@@ -555,9 +590,11 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         var percent = EditDiscountPercent;
+        var note = string.IsNullOrWhiteSpace(EditNote) ? null : EditNote.Trim();
         await ChangeAsync(lines =>
         {
-            lines[index] = input with { Quantity = qty, Amount = amount, Discount = discount, DiscountPercent = percent, OverridePrice = price };
+            ScaleAddOns(lines, index, qty);
+            lines[index] = input with { Quantity = qty, Amount = amount, Discount = discount, DiscountPercent = percent, OverridePrice = price, Note = note };
             return index;
         });
     }
@@ -589,7 +626,7 @@ public sealed partial class TillViewModel : PageViewModel
         var index = row.Index;
         return ChangeAsync(lines =>
         {
-            lines.RemoveAt(index);
+            RemoveLine(lines, index);
             return null;
         });
     }
@@ -605,10 +642,11 @@ public sealed partial class TillViewModel : PageViewModel
         var q = lines[index].Quantity + by;
         if (q <= 0)
         {
-            lines.RemoveAt(index);
+            RemoveLine(lines, index);
             return null;
         }
 
+        ScaleAddOns(lines, index, q);
         lines[index] = lines[index] with { Quantity = q, Amount = null };
         return index;
     });
@@ -647,6 +685,7 @@ public sealed partial class TillViewModel : PageViewModel
         WholesaleAll = false;
         TotalText = Numbers.Money(0);
         SummaryText = string.Empty;
+        ResetFood();
         OnPropertyChanged(nameof(HasLines));
     }
 
@@ -660,7 +699,7 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         return new CartInput(WholesaleAll ? PriceMode.WholesaleAll : PriceMode.Auto, lines, saleDiscount, SaleDiscountPercent,
-            string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim(), _customerId, _special);
+            string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim(), _customerId, _special, FoodEnabled ? CurrentOrderType : OrderType.None);
     }
 
     /// <summary>Changes a copy of the lines, prices it, and keeps the change only if pricing accepts it.</summary>
@@ -804,6 +843,11 @@ public sealed partial class TillViewModel : PageViewModel
         SaleDiscountPercent = cart.SaleDiscountPercent;
         SaleDiscountText = cart.SaleDiscount == 0 ? string.Empty : cart.SaleDiscount.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
         WholesaleAll = cart.PriceMode == PriceMode.WholesaleAll;
+        if (cart.OrderType != OrderType.None)
+        {
+            CurrentOrderType = cart.OrderType;
+        }
+
         Panel = TillPanel.Tiles;
         await ChangeAsync(lines =>
         {

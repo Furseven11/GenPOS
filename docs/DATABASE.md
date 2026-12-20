@@ -147,6 +147,14 @@ entry_count) · `service_wallet_ledger` **S8d** (append-only, signed amount, `ba
 wallets, providers, fee table and load commissions in `business_settings` (key `services`, versioned and
 effective-dated) **S8d** · built-in product `SVCFEE` "Service fee" (seed id, ₱0 price, price set per sale).
 
+**Sprint 08e step 1 (SQLite, migration `S8e_FoodService`)** — `sales.order_type` **S8e** (text `None`/`DineIn`/
+`TakeOut`/`Delivery`, default `None`) · `sale_lines.note` (max 100, kitchen note such as "walang sibuyas") and
+`sale_lines.parent_line_number` (an add-on or set-meal part points at its item's line) **S8e** · `menu_availability`
+**S8e** (branch, product, available, changed at/by, row version; unique branch + product; no row = available; not a
+stock movement) · products gain type `Menu` (no stock count, SC/PWD qualified by default) · food settings (on/off,
+default order type, take-out container product, add-on groups with choices, min/max picks, items and categories)
+in `business_settings` (key `food`, versioned) **S8e** · built-in units ORDER, HALF, PLATE, BOWL, GLASS.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

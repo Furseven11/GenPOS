@@ -29,6 +29,9 @@ public sealed class CartPricer(
     ISalesSettingsRepository salesSettings,
     Compliance.SpecialDiscountResolver specialResolver,
     Compliance.ComplianceService compliance,
+    IFoodSettingsRepository foodSettings,
+    IMenuAvailabilityRepository menuAvailability,
+    ICategoryRepository categories,
     IClock clock)
 {
     internal async Task<PricingResult> PriceAsync(Actor actor, CartInput cart, CancellationToken ct)
@@ -60,6 +63,10 @@ public sealed class CartPricer(
         var taxCategories = (await taxes.ListCategoriesAsync(actor.TenantId, ct)).ToDictionary(t => t.Id);
         var taxRates = await taxes.ListRatesAsync(actor.TenantId, ct);
         var balances = (await stock.ListBalancesAsync(actor.BranchId, ids, ct)).ToDictionary(b => b.ProductId);
+        var soldOut = productMap.Values.Any(p => p.Type == ProductType.Menu)
+            ? await menuAvailability.ListSoldOutAsync(actor.BranchId, ct)
+            : new HashSet<Guid>();
+        var addOns = cart.Lines.Any(l => l.AddOnOf is not null) ? await AddOnContextAsync(actor.TenantId, ct) : null;
 
         var drafts = new List<SaleLineDraft>();
         var sharable = new List<bool>();
@@ -84,19 +91,39 @@ public sealed class CartPricer(
                 throw new ValidationException($"{product.Name}: this unit is not set up for the product.");
             }
 
+            if (product.Type == ProductType.Menu && soldOut.Contains(product.Id))
+            {
+                throw new ValidationException($"{product.Name} is sold out. Tick it available on Today's menu to sell it.");
+            }
+
+            var lineNote = input.Note?.Trim();
+            if (lineNote is { Length: > SaleLine.NoteMaxLength })
+            {
+                throw new ValidationException($"{product.Name}: a note is at most {SaleLine.NoteMaxLength} characters.");
+            }
+
             var qty = Validate(product, unit, input.Quantity);
+            var addOnPrice = input.AddOnOf is null ? null : AddOnPrice(cart, i, product, productMap, addOns!);
             var retail = defaultList is null
                 ? null
                 : PriceResolver.Resolve(priceRows[(product.Id, unit.Id)], defaultList.Id, storeList?.Id, now);
-            if (retail is null)
+            if (retail is null && addOnPrice is null)
             {
                 throw new ValidationException($"{product.Name} has no price for {unit.Code}. Set one on the product screen.");
             }
 
-            var active = defaultList is null
+            var active = defaultList is null || addOnPrice is not null
                 ? []
                 : PriceBreaks.InForce(breakRows[(product.Id, unit.Id)].Where(b => b.PriceListId == defaultList.Id), now);
-            var (price, source) = PriceBreaks.Apply(retail.Amount, active, qty, cart.PriceMode);
+            var listPrice = retail?.Amount ?? new Money(SaleMath.Centavos(addOnPrice!.Value));
+            var (price, source) = addOnPrice is { } fixedPrice
+                ? (new Money(SaleMath.Centavos(fixedPrice)), LinePriceSource.AddOn)
+                : PriceBreaks.Apply(retail!.Amount, active, qty, cart.PriceMode);
+            if (addOnPrice is not null && input.OverridePrice is not null)
+            {
+                throw new ValidationException($"{product.Name}: the add-on price comes from the add-on group and can't be changed here.");
+            }
+
             if (input.OverridePrice is { } overridePrice)
             {
                 if (!product.AllowPriceOverride)
@@ -135,8 +162,9 @@ public sealed class CartPricer(
             var tracks = product.Type == ProductType.Stock;
             var unitCost = tracks && balances.TryGetValue(product.Id, out var b) ? b.AverageCost : Money.Zero;
             drafts.Add(new SaleLineDraft(product.Id, product.Sku, product.ReceiptName, unit.Id, unit.Code, qty,
-                new Quantity(qty.Value * product.QuantityInBase(unit.Id).Value), price, retail.Amount, source, discount, product.TaxCategoryId,
-                category?.Kind ?? TaxKind.Vat, rate, tracks, unitCost, product.ScPwdQualified, product.Bnpc, product.Returnable));
+                new Quantity(qty.Value * product.QuantityInBase(unit.Id).Value), price, listPrice, source, discount, product.TaxCategoryId,
+                category?.Kind ?? TaxKind.Vat, rate, tracks, unitCost, product.ScPwdQualified, product.Bnpc, product.Returnable,
+                string.IsNullOrEmpty(lineNote) ? null : lineNote, input.AddOnOf + 1));
             sharable.Add(!getsSpecial);
             var choices = product.Units
                 .OrderBy(u => u.QuantityInBase)
@@ -176,7 +204,7 @@ public sealed class CartPricer(
             lines.Add(new PricedLine(i, d.ProductId, d.Sku, d.Name, d.UnitId, d.UnitCode, unit.DecimalPlaces, d.Quantity.Value, d.QuantityInBase.Value,
                 d.UnitPrice.Amount, d.ListPrice.Amount, d.PriceSource, computed[i].Gross.Amount, computed[i].LineDiscount.Amount, computed[i].Net.Amount,
                 input.Amount, product.AllowPriceOverride, warning, hint, choices, computed[i].SpecialDiscount.Amount,
-                computed[i].VatExemption.Amount, computed[i].SpecialKind is not null));
+                computed[i].VatExemption.Amount, computed[i].SpecialKind is not null, d.Note, input.AddOnOf, product.Type == ProductType.Menu));
         }
 
         var complianceSettings = await compliance.SettingsAsync(actor.TenantId, ct);
@@ -197,6 +225,55 @@ public sealed class CartPricer(
             totals.SpecialDiscounts.Amount, totals.VatExemptions.Amount, special?.Rule.Code, note,
             totals.Total.Amount >= complianceSettings.BuyerDetailsThreshold);
         return new PricingResult(priced, drafts, saleDiscount, settings, special);
+    }
+
+    /// <summary>The food settings and each category's parent, for add-on checks.</summary>
+    private sealed record AddOnContext(Domain.Food.FoodSettings Settings, IReadOnlyDictionary<Guid, Guid?> CategoryParents);
+
+    private async Task<AddOnContext> AddOnContextAsync(Guid tenantId, CancellationToken ct) =>
+        new(await foodSettings.GetAsync(tenantId, ct), (await categories.ListAsync(tenantId, ct)).ToDictionary(c => c.Id, c => c.ParentId));
+
+    /// <summary>A category and its parents (an add-on group on "Ulam" also covers "Ulam › Pork").</summary>
+    internal static IReadOnlyCollection<Guid> CategoryChain(Guid? categoryId, IReadOnlyDictionary<Guid, Guid?> parents)
+    {
+        var chain = new List<Guid>();
+        for (var c = categoryId; c is { } id && !chain.Contains(id) && chain.Count < 10; c = parents.GetValueOrDefault(id))
+        {
+            chain.Add(id);
+        }
+
+        return chain;
+    }
+
+    /// <summary>
+    /// Checks an add-on line (its item, its group and that the group still offers this product) and returns the group's
+    /// price for it, or null when the product's own price applies.
+    /// </summary>
+    private static decimal? AddOnPrice(CartInput cart, int index, Product product, IReadOnlyDictionary<Guid, Product> productMap, AddOnContext context)
+    {
+        var input = cart.Lines[index];
+        if (input.AddOnOf is not { } parentIndex || parentIndex < 0 || parentIndex >= index || cart.Lines[parentIndex].AddOnOf is not null)
+        {
+            throw new ValidationException($"{product.Name}: an add-on must follow the item it belongs to.");
+        }
+
+        var group = context.Settings.AddOnGroups.FirstOrDefault(g => g.Id == input.AddOnGroupId)
+            ?? throw new ValidationException($"{product.Name}: this add-on is no longer offered. Remove it and add it again.");
+        var parent = productMap[cart.Lines[parentIndex].ProductId];
+        if (!group.AppliesTo(parent.Id, CategoryChain(parent.CategoryId, context.CategoryParents)))
+        {
+            throw new ValidationException($"{group.Name} is not offered with {parent.Name}.");
+        }
+
+        var option = group.Options.FirstOrDefault(o => o.ProductId == product.Id)
+            ?? throw new ValidationException($"{product.Name} is not a choice in {group.Name}.");
+        var picks = cart.Lines.Count(l => l.AddOnOf == parentIndex && l.AddOnGroupId == group.Id);
+        if (picks > group.MaxChoices)
+        {
+            throw new ValidationException($"{parent.Name}: pick at most {group.MaxChoices} in {group.Name}.");
+        }
+
+        return option.Price;
     }
 
     internal Task<SalesSettings> SettingsAsync(Guid tenantId, CancellationToken ct) => salesSettings.GetAsync(tenantId, ct);

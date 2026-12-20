@@ -113,5 +113,12 @@ public static class BuiltInCatalog
         ("SHEET", "Sheet", 0),
         ("SLICE", "Slice", 0),
         ("GANTA", "Ganta", 2),
+
+        // Food service (Sprint 08e)
+        ("ORDER", "Order (serving)", 0),
+        ("HALF", "Half order", 0),
+        ("PLATE", "Plate", 0),
+        ("BOWL", "Bowl", 0),
+        ("GLASS", "Glass", 0),
     ];
 }

@@ -3,7 +3,9 @@ using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Abstractions.Security;
 using UniversalPOS.Infrastructure.Cloud;
+using UniversalPOS.Application.Updates;
 using UniversalPOS.Infrastructure.Security;
+using UniversalPOS.Infrastructure.Updates;
 
 namespace UniversalPOS.Infrastructure;
 
@@ -32,6 +34,19 @@ public static class DependencyInjection
         });
         services.AddTransient<DeviceAuthHandler>();
         services.AddSingleton<ISyncService, NotConfiguredSyncService>();
+        return services;
+    }
+
+    /// <summary>
+    /// App update check: reads the manifest and downloads installers (docs/DEVELOPMENT.md §6c).
+    /// No retries here: the app checks again on its own schedule.
+    /// </summary>
+    public static IServiceCollection AddUniversalPosUpdates(this IServiceCollection services, UpdateFeedOptions options)
+    {
+        services.AddSingleton(options);
+        services.AddTransient<UpdateChecker>();
+        services.AddHttpClient<IUpdateFeed, HttpUpdateFeed>(c => c.Timeout = TimeSpan.FromSeconds(15));
+        services.AddHttpClient<IUpdatePackageDownloader, HttpUpdatePackageDownloader>(c => c.Timeout = TimeSpan.FromMinutes(15));
         return services;
     }
 }

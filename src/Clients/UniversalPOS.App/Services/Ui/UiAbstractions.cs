@@ -115,6 +115,8 @@ public static class Routes
     public const string ServiceWallets = "servicewallets";
     public const string Reports = "reports";
     public const string Settings = "settings";
+    public const string TodaysMenu = "todaysmenu";
+    public const string FoodSettings = "foodsettings";
 
     /// <summary>Query parameter that carries the supplier of a new purchase order.</summary>
     public const string SupplierParameter = "supplier";

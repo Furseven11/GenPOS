@@ -12,8 +12,11 @@
     <!-- Identity. ApplicationId must NEVER change: a different id installs a second, empty app (CLAUDE.md §4). -->
     <ApplicationTitle>TindahanMate POS</ApplicationTitle>
     <ApplicationId>com.universalpos.app</ApplicationId>
-    <ApplicationDisplayVersion>0.12.0</ApplicationDisplayVersion>
-    <ApplicationVersion>12</ApplicationVersion>
+    <ApplicationDisplayVersion>0.13.0</ApplicationDisplayVersion>
+    <ApplicationVersion>13</ApplicationVersion>
+    <!-- One version for every target framework. Without this the Android SDK derives the package version from
+         ApplicationDisplayVersion while the Windows target keeps 1.0.0, and Visual Studio's restore fails with NU1105. -->
+    <Version>$(ApplicationDisplayVersion)</Version>
 
     <!-- Unpackaged Windows app: bundle the Windows App SDK runtime so it starts without a separate
          Windows App Runtime install (otherwise the exe exits with code 3 at bootstrap). -->

@@ -21,6 +21,8 @@ public sealed class TillService(
     IPriceBreakRepository priceBreaks,
     IStockRepository stock,
     ISalesSettingsRepository salesSettings,
+    IFoodSettingsRepository foodSettings,
+    IMenuAvailabilityRepository menuAvailability,
     IClock clock)
 {
     public const int DefaultTileCount = 60;
@@ -74,12 +76,61 @@ public sealed class TillService(
         return (await salesSettings.GetAsync(actor.TenantId, cancellationToken)).PaymentMethods.Where(m => m.Active).ToList();
     }
 
-    /// <summary>Tiles for the search text and category (subcategories included), active products only, by name.</summary>
+    /// <summary>
+    /// The add-on groups offered with a menu item (rice, sauces, set-meal choices), with each choice's price: the group's
+    /// price, or the product's own price when the group gives none. Empty when food service is off.
+    /// </summary>
+    public async Task<IReadOnlyList<Food.AddOnGroupView>> AddOnsForAsync(Guid productId, CancellationToken cancellationToken = default)
+    {
+        var actor = authorization.RequireSignedIn();
+        var food = await foodSettings.GetAsync(actor.TenantId, cancellationToken);
+        var product = await products.GetAsync(productId, cancellationToken);
+        if (!food.Enabled || product is null || product.TenantId != actor.TenantId || food.AddOnGroups.Count == 0)
+        {
+            return [];
+        }
+
+        var parents = (await categories.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(c => c.Id, c => c.ParentId);
+        var groups = food.GroupsFor(product.Id, CartPricer.CategoryChain(product.CategoryId, parents)).ToList();
+        var ids = groups.SelectMany(g => g.Options).Where(o => o.ProductId is not null).Select(o => o.ProductId!.Value).Distinct().ToList();
+        var optionProducts = (await products.ListByIdsAsync(ids, cancellationToken)).Where(p => p.TenantId == actor.TenantId).ToDictionary(p => p.Id);
+        var now = clock.UtcNow;
+        var lists = await priceLists.ListAsync(actor.TenantId, cancellationToken);
+        var defaultList = lists.FirstOrDefault(l => l.IsDefault);
+        var storeList = lists.FirstOrDefault(l => l.BranchId == actor.BranchId);
+        var priceRows = (await prices.ListForProductsAsync(ids, cancellationToken)).ToLookup(p => (p.ProductId, p.UnitId));
+        var soldOut = await menuAvailability.ListSoldOutAsync(actor.BranchId, cancellationToken);
+        return groups.Select(g => new Food.AddOnGroupView(g.Id, g.Name, g.MinChoices, g.MaxChoices, g.Options.Select(o =>
+            {
+                if (o.ProductId is not { } pid)
+                {
+                    return new Food.AddOnChoiceView(o.Name, null, null, 0m, false);
+                }
+
+                if (!optionProducts.TryGetValue(pid, out var p) || !p.IsActive)
+                {
+                    return new Food.AddOnChoiceView(o.Name, pid, null, o.Price ?? 0m, true);
+                }
+
+                var own = defaultList is null ? null : PriceResolver.Resolve(priceRows[(p.Id, p.BaseUnitId)], defaultList.Id, storeList?.Id, now);
+                var price = o.Price ?? own?.Amount.Amount;
+                var unavailable = price is null || (p.Type == ProductType.Menu && soldOut.Contains(p.Id));
+                return new Food.AddOnChoiceView(o.Name, pid, p.BaseUnitId, price ?? 0m, unavailable);
+            }).ToList()))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Tiles for the search text and category (subcategories included), active products only, by name.
+    /// <paramref name="menuOnly"/> lists only menu items that are not sold out (the "Menu" chip, Sprint 08e).
+    /// </summary>
     public async Task<IReadOnlyList<TillTile>> ListTilesAsync(string? text, Guid? categoryId, int take = DefaultTileCount,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, bool menuOnly = false)
     {
         var actor = authorization.RequireSignedIn();
         take = Math.Clamp(take, 1, 200);
+        ProductType? type = menuOnly ? ProductType.Menu : null;
+
         IReadOnlyList<Product> found;
         if (categoryId is { } catId)
         {
@@ -97,14 +148,20 @@ public sealed class TillService(
             var list = new List<Product>();
             foreach (var id in ids)
             {
-                list.AddRange(await products.SearchAsync(new ProductSearch(actor.TenantId, text, id, false, take), cancellationToken));
+                list.AddRange(await products.SearchAsync(new ProductSearch(actor.TenantId, text, id, false, take, type), cancellationToken));
             }
 
             found = list.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).Take(take).ToList();
         }
         else
         {
-            found = await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, false, take), cancellationToken);
+            found = await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, false, take, type), cancellationToken);
+        }
+
+        var soldOut = await menuAvailability.ListSoldOutAsync(actor.BranchId, cancellationToken);
+        if (menuOnly)
+        {
+            found = found.Where(p => !soldOut.Contains(p.Id)).ToList();
         }
 
         if (found.Count == 0)
@@ -112,6 +169,10 @@ public sealed class TillService(
             return [];
         }
 
+        var food = await foodSettings.GetAsync(actor.TenantId, cancellationToken);
+        var parents = food.AddOnGroups.Count == 0
+            ? new Dictionary<Guid, Guid?>()
+            : (await categories.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(c => c.Id, c => c.ParentId);
         var now = clock.UtcNow;
         var productIds = found.Select(p => p.Id).ToList();
         var unitMap = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id);
@@ -152,8 +213,11 @@ public sealed class TillService(
                     low = StockBalance.StatusOf(qty, b?.ReorderLevel.Value ?? 0m) != StockStatus.InStock;
                 }
 
+                var isMenu = p.Type == ProductType.Menu;
+                var hasAddOns = food.Enabled && food.AddOnGroups.Count > 0
+                                && food.GroupsFor(p.Id, CartPricer.CategoryChain(p.CategoryId, parents)).Any();
                 return new TillTile(p.Id, p.Sku, p.Name, p.BaseUnitId, unit?.Code ?? "?", price?.Amount.Amount, onHand, low, p.ImageFile, hint,
-                    (unit?.DecimalPlaces ?? 0) > 0);
+                    (unit?.DecimalPlaces ?? 0) > 0, isMenu, isMenu && soldOut.Contains(p.Id), hasAddOns);
             })
             .ToList();
     }
