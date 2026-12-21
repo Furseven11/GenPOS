@@ -363,12 +363,24 @@ permission (channels are part of the food settings, `food.settings`). Changes fr
   panel), Today's menu, Menu items (Products), Food reports (opens Reports on the first food report) and Carinderia
   settings, with today's open orders, sold-out count and the main settings at a glance. Settings › Food service still
   opens the same settings, so food service can be switched on from there.
+- **Two tills, one set of tables** (owner's choice A, Dec 21; 0.20.1): **Sell** stays a plain sari-sari till. While food
+  service is on it leaves menu items out (tiles, search and category chips) and shows no food buttons, and its sales
+  carry no order type. **Carinderia › Take orders** opens the **Carinderia till**: the same screen showing only menu
+  items (not sold out) and the food controls (Dine-in / Take-out / Delivery, Orders, Save order, Today's menu, add-ons,
+  container charge). Scanning a barcode still works in both tills (e.g. a bottled drink at the carinderia). Sales stay
+  in the same `sales` tables, so one invoice series, one grand total and one X/Z per terminal (BIR). Separate tables
+  were considered and turned down: no speed gain at store sizes, two sets of reports to keep in sync.
+- **Safeguards**: the app refuses a dine-in, take-out or delivery sale while food service is off (checked in the
+  Application layer, not only on screen); new index `products (tenant_id, type, category_id)` (migration
+  `S8e5_TillTypeIndex`) keeps the menu-only tile list and the till's category chips on an index.
 - **X- and Z-readings** get a "BY ORDER TYPE (NO VOIDS)" block: each order type with count and amount, each delivery
   channel with its commission, guests and the service charge. Older readings print as before.
 
 ### PC test for the owner (Step 4)
 
-1. Run 0.20.0. The sidebar shows **Carinderia** between E-wallet & bills and Products (only while food service is on).
+1. Run 0.20.1. The sidebar shows **Carinderia** between E-wallet & bills and Products (only while food service is on).
+   **Sell** shows only store items, no Dine-in/Take-out, Orders, Save order or Today's menu. **Carinderia › Take orders**
+   opens a till titled Carinderia with only menu items and the food buttons; the sidebar keeps Carinderia highlighted.
    Open it: the tiles show open orders, today's menu and the settings summary; each tile opens its screen (Open orders
    opens Sell on the Orders list, Food reports opens Reports on a food report). **Carinderia settings** › **Delivery channels** › Add a delivery channel: GrabFood,
    commission **30**, markup **20**, round up to **5**, payment method GCash (or the e-wallet method you use), and an

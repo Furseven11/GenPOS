@@ -155,6 +155,14 @@ public sealed record TillTile(
 
 public sealed record TillCategory(Guid Id, string Name);
 
+/// <summary>Which items a till lists: everything, menu items only (Carinderia till) or everything but menu items (Sell till).</summary>
+public enum TillProducts
+{
+    All = 0,
+    MenuOnly = 1,
+    ExceptMenu = 2,
+}
+
 public sealed record SaleListRow(
     Guid Id,
     string Number,

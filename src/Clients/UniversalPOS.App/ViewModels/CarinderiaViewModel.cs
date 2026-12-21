@@ -66,10 +66,11 @@ public sealed partial class CarinderiaViewModel(CommandRunner runner, INavigator
     }
 
     [RelayCommand]
-    private Task SellAsync() => navigator.GoToAsync(Routes.Till);
+    private Task SellAsync() => navigator.GoToAsync(Routes.FoodTill, new Dictionary<string, object> { [Routes.ModeParameter] = Routes.FoodMode });
 
     [RelayCommand]
-    private Task OrdersAsync() => navigator.GoToAsync(Routes.Till, new Dictionary<string, object> { [Routes.PanelParameter] = Routes.OrdersPanel });
+    private Task OrdersAsync() => navigator.GoToAsync(Routes.FoodTill,
+        new Dictionary<string, object> { [Routes.ModeParameter] = Routes.FoodMode, [Routes.PanelParameter] = Routes.OrdersPanel });
 
     [RelayCommand]
     private Task TodaysMenuAsync() => navigator.GoToAsync(Routes.TodaysMenu);

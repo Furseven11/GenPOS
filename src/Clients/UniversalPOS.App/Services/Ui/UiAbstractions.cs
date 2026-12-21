@@ -128,6 +128,13 @@ public static class Routes
     public const string StockCount = "stockcount";
     public const string OpenSack = "opensack";
     public const string Till = "till";
+
+    /// <summary>The Carinderia till: the same Sell screen with menu items and the food controls only (opened with <see cref="ModeParameter"/>).</summary>
+    public const string FoodTill = "foodtill";
+
+    public const string ModeParameter = "mode";
+
+    public const string FoodMode = "food";
     public const string Sales = "sales";
     public const string SaleDetails = "sale";
     public const string PrinterSettings = "printersettings";

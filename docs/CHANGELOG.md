@@ -3,6 +3,15 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.20.1 — Carinderia till apart from Sell (unreleased) — minor
+
+- **Sell** is a plain store till again while food service is on: no menu items, no food buttons, no order type.
+- **Carinderia › Take orders / Open orders** open the **Carinderia till**: menu items only, with Dine-in / Take-out /
+  Delivery, Orders, Save order, Today's menu and add-ons. Same sales tables, same invoice series and readings.
+- The app refuses a dine-in, take-out or delivery sale while food service is off.
+- Migration `S8e5_TillTypeIndex` (index on products by type and category). No change to printed documents.
+  `com.universalpos.app` 0.20.1 (21).
+
 ## 0.20.0 — Carinderia Step 4: delivery channels and food reports (unreleased) — minor
 
 - **Delivery channels** (GrabFood, foodpanda, own rider…), typed in by hand: own item prices, or store price + markup

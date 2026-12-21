@@ -60,13 +60,18 @@ public interface IPriceRepository
 
 /// <param name="Text">SKU prefix or words contained in the name (accent- and case-insensitive).</param>
 /// <param name="Type">Only products of this type (e.g. menu items, Sprint 08e); null = all.</param>
-public sealed record ProductSearch(Guid TenantId, string? Text, Guid? CategoryId, bool IncludeInactive, int Take = 50, ProductType? Type = null);
+/// <summary>Product search. <paramref name="ExceptType"/> leaves one type out (the Sell till leaves menu items to the Carinderia till).</summary>
+public sealed record ProductSearch(Guid TenantId, string? Text, Guid? CategoryId, bool IncludeInactive, int Take = 50, ProductType? Type = null,
+    ProductType? ExceptType = null);
 
 public interface IProductRepository
 {
     Task<Product?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<Product?> GetBySkuAsync(Guid tenantId, string sku, CancellationToken cancellationToken = default);
+
+    /// <summary>Categories that hold at least one active product of <paramref name="type"/> (any type when null), leaving out <paramref name="exceptType"/>.</summary>
+    Task<IReadOnlyList<Guid>> ListCategoryIdsAsync(Guid tenantId, ProductType? type, ProductType? exceptType, CancellationToken cancellationToken = default);
 
     /// <summary>The product that owns <paramref name="barcode"/> (exact, normalised code), if any.</summary>
     Task<Product?> FindByBarcodeAsync(Guid tenantId, string barcode, CancellationToken cancellationToken = default);

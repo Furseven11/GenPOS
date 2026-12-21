@@ -232,6 +232,7 @@ public sealed partial class AppChrome : ObservableObject
         [Routes.PurchaseOrder] = Routes.Suppliers,
         [Routes.Reports] = Routes.Dashboard,
         [Routes.TodaysMenu] = Routes.Carinderia,
+        [Routes.FoodTill] = Routes.Carinderia,
         [Routes.FoodSettings] = Routes.Carinderia,
     };
 

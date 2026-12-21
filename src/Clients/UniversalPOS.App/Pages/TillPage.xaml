@@ -7,7 +7,7 @@
              x:Class="UniversalPOS.App.Pages.TillPage"
              xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
              x:DataType="vm:TillViewModel"
-             Title="Sell">
+             Title="{Binding PageTitle}">
     <ContentPage.Resources>
         <Style x:Key="Small" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="FontSize" Value="16" />

@@ -20,10 +20,11 @@ public partial class TillPage : ContentPage, IQueryAttributable
         Root.SizeChanged += (_, _) => Arrange();
     }
 
-    /// <summary>The Carinderia screen opens Sell on the Orders panel.</summary>
+    /// <summary>The Carinderia screen opens this page as the Carinderia till, optionally on the Orders panel.</summary>
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
         ArgumentNullException.ThrowIfNull(query);
+        _viewModel.SetMode(query.TryGetValue(Routes.ModeParameter, out var mode) && mode is string m && m == Routes.FoodMode);
         _openOrders = query.TryGetValue(Routes.PanelParameter, out var panel) && panel is string p && p == Routes.OrdersPanel;
     }
 

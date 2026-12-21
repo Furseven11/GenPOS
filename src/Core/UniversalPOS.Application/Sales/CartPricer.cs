@@ -68,6 +68,12 @@ public sealed class CartPricer(
             : new HashSet<Guid>();
         var addOns = cart.Lines.Any(l => l.AddOnOf is not null) ? await AddOnContextAsync(actor.TenantId, ct) : null;
         var food = addOns?.Settings ?? (cart.OrderType != OrderType.None ? await foodSettings.GetAsync(actor.TenantId, ct) : null);
+        if (cart.OrderType != OrderType.None && food is not { Enabled: true })
+        {
+            // Dine-in, take-out and delivery belong to the Carinderia till; a store sale never carries them.
+            throw new ValidationException("Dine-in, take-out and delivery need food service switched on (Settings › Carinderia and restaurant).");
+        }
+
         var channel = Channel(food, cart);
         var pickMode = special?.Request.Split == Domain.Compliance.GroupSplit.PickItems;
         if (!pickMode && cart.Lines.Any(l => l.Picks is { Count: > 0 }))

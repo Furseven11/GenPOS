@@ -346,12 +346,11 @@ public sealed partial class TillViewModel : PageViewModel
         await LoadFoodAsync();
         if (_loaded)
         {
-            SyncMenuChip();
             return;
         }
 
         _loaded = true;
-        var (cats, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<TillService>().ListCategoriesAsync());
+        var (cats, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<TillService>().ListCategoriesAsync(TileFilter));
         ErrorMessage = error;
         Categories.Clear();
         Categories.Add(new ChipRow(null, "All", true));
@@ -360,10 +359,11 @@ public sealed partial class TillViewModel : PageViewModel
             Categories.Add(new ChipRow(c.Id, c.Name, false));
         }
 
-        SyncMenuChip();
-
         await LoadTilesAsync();
     }
+
+    /// <summary>The Carinderia till lists menu items only; the Sell till leaves them out while food service is on.</summary>
+    private TillProducts TileFilter => !_food.Enabled ? TillProducts.All : _foodMode ? TillProducts.MenuOnly : TillProducts.ExceptMenu;
 
     public void Unload() => _scanner.BarcodeScanned -= OnBarcodeScanned;
 
@@ -458,8 +458,7 @@ public sealed partial class TillViewModel : PageViewModel
             c.IsSelected = c == chip;
         }
 
-        _menuOnly = chip.Id == MenuChipId;
-        _categoryId = _menuOnly ? null : chip.Id;
+        _categoryId = chip.Id;
         await LoadTilesAsync();
     }
 
@@ -467,9 +466,9 @@ public sealed partial class TillViewModel : PageViewModel
     {
         var text = SearchText;
         var category = _categoryId;
-        var menuOnly = _menuOnly && FoodEnabled;
-        var (tiles, error) = await Runner.RunAsync((sp, _) =>
-            sp.GetRequiredService<TillService>().ListTilesAsync(text, category, TillService.DefaultTileCount, default, menuOnly));
+        var which = TileFilter;
+        var (tiles, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<TillService>().ListTilesAsync(text, category,
+            TillService.DefaultTileCount, default, which == TillProducts.MenuOnly, which == TillProducts.ExceptMenu));
         if (error is not null)
         {
             ErrorMessage = error;
@@ -497,7 +496,7 @@ public sealed partial class TillViewModel : PageViewModel
             return Task.CompletedTask;
         }
 
-        return tile.Tile.HasAddOns ? OpenAddOnsAsync(tile.Tile) : AddAsync(tile.Tile.ProductId, tile.Tile.UnitId);
+        return tile.Tile.HasAddOns && FoodEnabled ? OpenAddOnsAsync(tile.Tile) : AddAsync(tile.Tile.ProductId, tile.Tile.UnitId);
     }
 
     /// <summary>Adds one of the unit, or one more to a plain line of the same product and unit.</summary>

@@ -59,6 +59,9 @@ public sealed class FoodPersistenceTests : IAsyncLifetime
 
         await InScopeAsync(sp => sp.GetRequiredService<FoodHandler>().SetAvailabilityAsync(new SetMenuAvailabilityCommand([adobo], false)));
         (await InScopeAsync(sp => sp.GetRequiredService<TillService>().ListTilesAsync(null, null, menuOnly: true))).Select(t => t.ProductId).ShouldBe([rice]);
+        (await InScopeAsync(sp => sp.GetRequiredService<TillService>().ListTilesAsync(null, null, exceptMenu: true)))
+            .ShouldNotContain(t => t.ProductId == adobo || t.ProductId == rice);
+        (await InScopeAsync(sp => sp.GetRequiredService<TillService>().ListCategoriesAsync(TillProducts.MenuOnly))).ShouldBeEmpty();
         await InScopeAsync(sp => sp.GetRequiredService<FoodHandler>().SetAvailabilityAsync(new SetMenuAvailabilityCommand([adobo], true)));
         (await _db.WithDbAsync(db => db.MenuAvailability.SingleAsync())).Available.ShouldBeTrue();
 

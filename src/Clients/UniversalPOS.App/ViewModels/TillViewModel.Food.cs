@@ -43,17 +43,30 @@ public sealed class AddOnGroupRow(AddOnGroupView group)
 /// </summary>
 public sealed partial class TillViewModel
 {
-    /// <summary>Chip id that stands for "Menu: available dishes only".</summary>
-    private static readonly Guid MenuChipId = new("00000000-0000-0000-0000-0000000000ed");
-
     private FoodSettings _food = FoodSettings.Default;
-    private bool _menuOnly;
+
+    /// <summary>
+    /// This till was opened from the Carinderia screen: it lists menu items only and shows the food controls. The Sell
+    /// till stays a plain store till and leaves menu items out while food service is on.
+    /// </summary>
+    private bool _foodMode;
+
+    /// <summary>Opens this till as the Carinderia till (food) or the Sell till (store). Called by the page before loading.</summary>
+    public void SetMode(bool food)
+    {
+        _foodMode = food;
+        PageTitle = food ? "Carinderia" : "Sell";
+    }
+
+    [ObservableProperty]
+    public partial string PageTitle { get; set; } = "Sell";
+
     private bool _containerRemoved;
     private TillTile? _addOnTile;
 
     public ObservableCollection<AddOnGroupRow> AddOnGroups { get; } = [];
 
-    /// <summary>The food screens are on (Settings › Carinderia and restaurant).</summary>
+    /// <summary>The food controls show: food service is on (Settings › Carinderia and restaurant) and this is the Carinderia till.</summary>
     [ObservableProperty]
     public partial bool FoodEnabled { get; set; }
 
@@ -132,7 +145,7 @@ public sealed partial class TillViewModel
         var (food, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<FoodHandler>().GetSettingsAsync());
         var wasEnabled = FoodEnabled;
         _food = food ?? FoodSettings.Default;
-        FoodEnabled = _food.Enabled;
+        FoodEnabled = _food.Enabled && _foodMode;
         OnPropertyChanged(nameof(TipsOn));
         OnPropertyChanged(nameof(HasChannels));
         KitchenTicketsOn = _food.KitchenTickets;
@@ -141,31 +154,7 @@ public sealed partial class TillViewModel
             CurrentOrderType = _food.DefaultOrderType;
         }
 
-        if (!FoodEnabled && _menuOnly)
-        {
-            _menuOnly = false;
-        }
-
         await LoadContainerUnitAsync();
-    }
-
-    /// <summary>Adds or removes the "Menu" chip (second, after "All") as food service is switched on or off.</summary>
-    private void SyncMenuChip()
-    {
-        var chip = Categories.FirstOrDefault(c => c.Id == MenuChipId);
-        if (FoodEnabled && chip is null && Categories.Count > 0)
-        {
-            Categories.Insert(1, new ChipRow(MenuChipId, "Menu", false));
-        }
-        else if (!FoodEnabled && chip is not null)
-        {
-            Categories.Remove(chip);
-            if (chip.IsSelected)
-            {
-                Categories[0].IsSelected = true;
-                _ = LoadTilesAsync();
-            }
-        }
     }
 
     private void ResetFood()

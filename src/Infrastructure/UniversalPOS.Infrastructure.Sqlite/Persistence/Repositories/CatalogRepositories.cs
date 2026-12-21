@@ -102,6 +102,23 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
         db.Products.Local.FirstOrDefault(p => p.TenantId == tenantId && p.Barcodes.Any(b => b.Code == barcode))
         ?? await db.Products.FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Barcodes.Any(b => b.Code == barcode), cancellationToken);
 
+    public async Task<IReadOnlyList<Guid>> ListCategoryIdsAsync(Guid tenantId, ProductType? type, ProductType? exceptType,
+        CancellationToken cancellationToken = default)
+    {
+        var q = db.Products.AsNoTracking().Where(p => p.TenantId == tenantId && p.IsActive && p.CategoryId != null);
+        if (type is { } t)
+        {
+            q = q.Where(p => p.Type == t);
+        }
+
+        if (exceptType is { } x)
+        {
+            q = q.Where(p => p.Type != x);
+        }
+
+        return await q.Select(p => p.CategoryId!.Value).Distinct().ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Product>> SearchAsync(ProductSearch search, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(search);
@@ -119,6 +136,11 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
         if (search.Type is { } type)
         {
             q = q.Where(p => p.Type == type);
+        }
+
+        if (search.ExceptType is { } except)
+        {
+            q = q.Where(p => p.Type != except);
         }
 
         var text = CatalogText.SearchKey(search.Text);

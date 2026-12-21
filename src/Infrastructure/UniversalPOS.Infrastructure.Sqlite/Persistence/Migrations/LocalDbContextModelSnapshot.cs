@@ -635,6 +635,9 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.HasIndex("TenantId", "IsActive", "Name")
                         .HasDatabaseName("ix_products_tenant_id_is_active_name");
 
+                    b.HasIndex("TenantId", "Type", "CategoryId")
+                        .HasDatabaseName("ix_products_tenant_id_type_category_id");
+
                     b.ToTable("products", (string)null);
                 });
 

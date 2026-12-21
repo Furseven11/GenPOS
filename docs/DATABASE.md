@@ -180,6 +180,10 @@ food settings gain the delivery channels (name, commission %, markup %, round-to
 on/off) · open orders' `lines_json` gains the channel id and order number (no column change) · `sale_lines.price_source`
 gains `Channel`.
 
+**Sprint 08e Carinderia till (SQLite, migration `S8e5_TillTypeIndex`)** — index `products (tenant_id, type, category_id)`
+for the Carinderia till (menu items only) and the till category chips. No new tables: the Sell and Carinderia tills
+share `products` and `sales` (one invoice series, grand total and X/Z per terminal).
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

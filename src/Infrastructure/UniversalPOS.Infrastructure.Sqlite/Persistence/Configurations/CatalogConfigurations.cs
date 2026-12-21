@@ -136,6 +136,8 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.HasIndex(x => new { x.TenantId, x.Sku }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.IsActive, x.Name });
         b.HasIndex(x => x.CategoryId);
+        // Carinderia till (menu items only) and the till category chips (Sprint 08e).
+        b.HasIndex(x => new { x.TenantId, x.Type, x.CategoryId });
 
         b.OwnsMany(x => x.Units, o =>
         {
