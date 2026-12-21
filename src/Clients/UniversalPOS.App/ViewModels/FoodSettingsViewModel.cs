@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Food;
 using UniversalPOS.Application.Sales;
+using UniversalPOS.Domain.Compliance;
 using UniversalPOS.Domain.Food;
 using UniversalPOS.Domain.Sales;
 
@@ -76,6 +77,37 @@ public sealed partial class FoodSettingsViewModel(CommandRunner runner, INavigat
     /// <summary>Open orders print kitchen tickets ("Send to kitchen").</summary>
     [ObservableProperty]
     public partial bool KitchenTickets { get; set; }
+
+    // ---- Bill-out (Sprint 08e Step 3) ----
+    public static readonly IReadOnlyList<string> GroupSplitNames = ["Share by number of diners (pro-rata)", "Tick what each one ate"];
+
+    public IReadOnlyList<string> GroupSplits => GroupSplitNames;
+
+    /// <summary>Service charge percent; empty or 0 = off.</summary>
+    [ObservableProperty]
+    public partial string ServiceChargeText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool ServiceChargeDineIn { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ServiceChargeTakeOut { get; set; }
+
+    [ObservableProperty]
+    public partial bool ServiceChargeDelivery { get; set; }
+
+    /// <summary>Work the service charge out after the SC/PWD discount (default: before).</summary>
+    [ObservableProperty]
+    public partial bool ServiceChargeAfterSpecial { get; set; }
+
+    [ObservableProperty]
+    public partial bool Tips { get; set; }
+
+    [ObservableProperty]
+    public partial string TakeOutItemsText { get; set; } = "3";
+
+    [ObservableProperty]
+    public partial string? SelectedGroupSplit { get; set; } = GroupSplitNames[0];
 
     /// <summary>With no stations: this device's printer for the single "Kitchen" ticket.</summary>
     [ObservableProperty]
@@ -174,6 +206,14 @@ public sealed partial class FoodSettingsViewModel(CommandRunner runner, INavigat
         }
 
         KitchenTickets = s.KitchenTickets;
+        ServiceChargeText = s.ServiceChargePercent == 0 ? string.Empty : s.ServiceChargePercent.ToString("0.##", CultureInfo.CurrentCulture);
+        ServiceChargeDineIn = s.ServiceChargeTypes.Contains(OrderType.DineIn);
+        ServiceChargeTakeOut = s.ServiceChargeTypes.Contains(OrderType.TakeOut);
+        ServiceChargeDelivery = s.ServiceChargeTypes.Contains(OrderType.Delivery);
+        ServiceChargeAfterSpecial = s.ServiceChargeAfterSpecial;
+        Tips = s.Tips;
+        TakeOutItemsText = s.TakeOutItemsPerBeneficiary.ToString(CultureInfo.CurrentCulture);
+        SelectedGroupSplit = s.DefaultGroupSplit == GroupSplit.PickItems ? GroupSplitNames[1] : GroupSplitNames[0];
         DefaultPrinterText = kitchenPrinters.Get(null) ?? string.Empty;
         Stations.Clear();
         foreach (var st in s.StationList)
@@ -247,6 +287,43 @@ public sealed partial class FoodSettingsViewModel(CommandRunner runner, INavigat
         var stations = stationEditors
             .Select(st => new KitchenStation(st.Id, st.Name.Trim(), st.Categories.Where(c => c.IsSelected).Select(c => c.Id).ToList()))
             .ToList();
+        decimal serviceCharge = 0;
+        if (!string.IsNullOrWhiteSpace(ServiceChargeText) && !Numbers.TryParse(ServiceChargeText, out serviceCharge))
+        {
+            ErrorMessage = "Enter the service charge as a percent, e.g. 10, or leave it empty for none.";
+            return;
+        }
+
+        if (!int.TryParse(TakeOutItemsText.Trim(), NumberStyles.None, CultureInfo.CurrentCulture, out var takeOutItems))
+        {
+            ErrorMessage = "Take-out SC/PWD items per person is a whole number (0 = no limit).";
+            return;
+        }
+
+        var serviceTypes = new List<OrderType>();
+        if (ServiceChargeDineIn)
+        {
+            serviceTypes.Add(OrderType.DineIn);
+        }
+
+        if (ServiceChargeTakeOut)
+        {
+            serviceTypes.Add(OrderType.TakeOut);
+        }
+
+        if (ServiceChargeDelivery)
+        {
+            serviceTypes.Add(OrderType.Delivery);
+        }
+
+        if (serviceTypes.Count == 0)
+        {
+            serviceTypes.Add(OrderType.DineIn);
+        }
+
+        var afterSpecial = ServiceChargeAfterSpecial;
+        var tips = Tips;
+        var groupSplit = SelectedGroupSplit == GroupSplitNames[1] ? GroupSplit.PickItems : GroupSplit.ProRata;
         if (await RunAsync(async (sp, approvalId) =>
             {
                 var food = sp.GetRequiredService<FoodHandler>();
@@ -295,7 +372,8 @@ public sealed partial class FoodSettingsViewModel(CommandRunner runner, INavigat
                     result.Add(new AddOnGroup(g.Id, name, min, max, options, items, g.Categories.Where(x => x.IsSelected).Select(x => x.Id).ToList()));
                 }
 
-                await food.SaveSettingsAsync(new SaveFoodSettingsCommand(new FoodSettings(enabled, orderType, container, result, kitchen, stations), approvalId));
+                await food.SaveSettingsAsync(new SaveFoodSettingsCommand(new FoodSettings(enabled, orderType, container, result, kitchen, stations,
+                    serviceCharge, serviceTypes, afterSpecial, null, tips, takeOutItems, groupSplit), approvalId));
             }))
         {
             kitchenPrinters.Set(null, DefaultPrinterText);

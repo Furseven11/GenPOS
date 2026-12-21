@@ -158,7 +158,8 @@ be opened by name or number instead.
   container charge; tests; PC test by the owner.
 - [x] 2. Step 2 — open orders (no tables), kitchen stations and tickets, cancel with approval, move/merge (built Dec 20,
   app 0.18.0; PC test pending); PC test.
-- [ ] 3. Step 3 — bill-out, payment, split bill, service charge, SC/PWD for groups, tips; PC test.
+- [x] 3. Step 3 — bill-out, payment, split bill, service charge, SC/PWD for groups, tips (built Dec 21, app 0.19.0;
+  PC test pending); PC test.
 - [ ] 4. Step 4 — delivery channels and food reports, X/Z lines; PC test.
 - [ ] 5. Docs (DATABASE, COMPLIANCE-PH questions, CHANGELOG 0.13.x minor), CI green after each step.
 - [ ] 6. Android phone / Z108 run (printer and kitchen ticket on the device).
@@ -272,4 +273,65 @@ Changes from the plan:
     there; turn the printer off and Send: the ticket shows on screen with a "did not respond" message.
 11. On a phone (narrow screen), check the Save order / Send to kitchen / Put away / More buttons wrap and the Orders list
     fits.
+
+## 8. Step 3 as built (Dec 21, 2026, app 0.19.0 (19))
+
+Migration **`S8e3_BillSplitGroups`** (`sale_beneficiaries` table; `sales.special_split`, `sales.special_diners`;
+`sale_lines.special_share`). No new permission. Changes from the plan:
+
+- **Bill**: on an open order, **Bill** (or More… › Print bill) saves the order and prints a bill with the items,
+  add-ons, notes, discounts, SC/PWD (when entered), service charge and AMOUNT DUE. The first print says **BILL**,
+  later ones **BILL REPRINT**; the order shows "bill printed". The footer says "BILL - NOT AN INVOICE" and "THIS
+  DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX". A bill uses no series number. With no receipt printer it is shown on
+  screen.
+- **Split bill by item**: **Split bill** lists the order's items; tap + (or All) on what this person pays, then **Pay
+  this bill**. Each bill is its own sale with its own number. Add-ons go with their item in the same share. The rest
+  stays on the order (Orders shows "₱… paid") until the last bill closes it. A ₱ sale discount or a ₱ line discount
+  can't be split (use % or pay it on one bill); items with a part paid can't be moved or merged.
+- **Equal / by amount**: **changed from the plan**. Splitting one dish into thirds would need fractional servings on
+  the sales document, so "split equally" is a helper on the payment screen: it shows each person's share and puts it in
+  the amount box; each person's payment is added with *Add payment* (one sale, several payments). To give each person
+  their own receipt, split by item instead.
+- **Service charge** (off by default): the owner sets the %, which order types pay it (default dine-in) and whether
+  it is worked out before (default) or after the SC/PWD discount. It is a line on the sale from the built-in
+  **SVCCHG "Service charge"** product (created when switched on; not SC/PWD-qualified, not returnable, VATable by
+  default: its tax category on the Products screen is the VAT treatment). It takes no sale or special discount. The
+  report of service charge to distribute (RA 11360) comes in Step 4.
+- **SC/PWD for groups** (food service only): after the first beneficiary the till asks **Eating alone** (whole bill,
+  as before), **Group: share by number of diners (pro-rata)** (asks the diners; qualified items get the discount on
+  beneficiaries ÷ diners of their amount, the rest stays VATable), or **Group: tick what each one ate** (select a line ›
+  *SC/PWD item*, pick the person and how many). **+ Person** adds more seniors/PWDs (same discount type on one bill;
+  a bill with SC and PWD together: split it by item). Each beneficiary gets a row in `sale_beneficiaries` with their
+  part, the SC/PWD register lists one row per person, and the receipt prints each name, ID, discount and signature
+  line. Group bills take no BNPC discount.
+- **Take-out and delivery SC/PWD**: the items must be ticked, at most **3 per person** by default (setting; 0 = no
+  limit), the single-meal rule (RMC 71-2022).
+- **Cash tips** (off by default): a tip box on the payment screen; the tip comes out of the cash handed over, so the
+  sale's change is right, and goes in the drawer as a **Cash in · Tip** line (not a sale), so the count balances and
+  the shift report shows it. Card/e-wallet tips are not recorded.
+
+### PC test for the owner (Step 3)
+
+1. Run 0.19.0. Settings › **Carinderia and restaurant** › **Bill-out**: service charge **10**, dine-in ticked, tips
+   on. Save. Products: a new **SVCCHG Service charge** product is listed.
+2. Sell (dine-in): 2 Adobo with rice and 1 Iced tea. The total line says "service charge 10% ₱…". Switch to take-out:
+   the service charge goes. Back to dine-in, **Save order** "Barkada", guests 3.
+3. Tap **Bill**: the bill prints (or shows on screen) with the items, service charge and AMOUNT DUE and the input-tax
+   footer. Tap **Bill** again: it says **BILL REPRINT**. Orders shows "bill printed".
+4. Tap **Split bill**: + on one Adobo (its rice follows), **Pay this bill**: the payment screen shows that bill's amount
+   "(this bill)". Pay cash; the screen says **Next bill**. Tap it: the order comes back with the rest. Split again with
+   the iced tea, pay, then pay the rest with **Pay**. Sales shows three sales, each with its own number; Orders no
+   longer lists the order.
+5. New dine-in order (₱175 or so): **SC / PWD discount**, Lola, an OSCA ID, choose **Group: share by number of diners**,
+   type 4. The line shows "SC group: 1 of 4 diners". **+ Person** adds Lolo with another ID: it becomes 2 of 4. Pay:
+   the receipt shows "Pro-rata: 2 of 4 diners", both names, IDs, their discount and two signature lines.
+6. Another dine-in sale: SC discount, **Group: tick what each one ate**, + Person. Select the adobo › **SC/PWD item** ›
+   Lola, 1; the line shows "SC: Lola × 1". Tick the tea for Lolo. Pay: only the ticked items get the discount.
+   **BIR records** › SC/PWD register lists one row per person with their own discount.
+7. Take-out sale with SC: without ticks it says to tick the items; tick 4 items for one person: refused (limit 3).
+8. Payment with tips on: total ₱175, tip **20**, cash 300: change **₱105**. Cash drawer shows a "Cash in · Tip ₱20"
+   line and the expected cash includes it. With GCash only, a tip is refused (cash only).
+9. On the payment screen tap **Split equally…**, 3: it shows each person's share and fills the amount box; add each
+   payment with Add payment.
+10. On a phone, check the Bill / Split bill buttons wrap, the split list fits and the tip box shows.
 

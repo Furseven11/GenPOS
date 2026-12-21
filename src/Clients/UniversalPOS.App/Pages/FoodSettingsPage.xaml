@@ -91,6 +91,50 @@
                 </VerticalStackLayout>
             </Border>
 
+            <!-- Bill-out (Sprint 08e Step 3) -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Bill-out: service charge, tips, SC/PWD for groups" Style="{StaticResource SectionTitle}" />
+                    <Label Style="{StaticResource Caption}"
+                           Text="Service charge is off when empty. When on, it prints as its own line on the bill and the receipt. Its VAT follows the tax category of the SVCCHG product (Products screen); ask your tax practitioner." />
+                    <Label Text="Service charge %" FontAttributes="Bold" />
+                    <Entry Text="{Binding ServiceChargeText}" Keyboard="Numeric" Placeholder="e.g. 10 (empty = no service charge)" />
+                    <Label Text="Charged on" Style="{StaticResource Caption}" />
+                    <FlexLayout Wrap="Wrap">
+                        <HorizontalStackLayout Margin="0,0,16,6" Spacing="4">
+                            <CheckBox IsChecked="{Binding ServiceChargeDineIn}" />
+                            <Label Text="Dine-in" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                        <HorizontalStackLayout Margin="0,0,16,6" Spacing="4">
+                            <CheckBox IsChecked="{Binding ServiceChargeTakeOut}" />
+                            <Label Text="Take-out" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                        <HorizontalStackLayout Margin="0,0,16,6" Spacing="4">
+                            <CheckBox IsChecked="{Binding ServiceChargeDelivery}" />
+                            <Label Text="Delivery" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </FlexLayout>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <VerticalStackLayout>
+                            <Label Text="Work it out after the SC/PWD discount" FontAttributes="Bold" />
+                            <Label Text="Off: on the bill before the SC/PWD discount." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Switch Grid.Column="1" IsToggled="{Binding ServiceChargeAfterSpecial}" VerticalOptions="Center" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <VerticalStackLayout>
+                            <Label Text="Take cash tips at payment" FontAttributes="Bold" />
+                            <Label Text="The tip goes in the drawer as its own line (not a sale) and shows on the shift report." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Switch Grid.Column="1" IsToggled="{Binding Tips}" VerticalOptions="Center" />
+                    </Grid>
+                    <Label Text="SC/PWD in a group (dine-in): first choice at the till" Style="{StaticResource Caption}" />
+                    <Picker ItemsSource="{Binding GroupSplits}" SelectedItem="{Binding SelectedGroupSplit}" />
+                    <Label Text="Take-out and delivery SC/PWD: most items per person (a single meal: viand, rice, drink; 0 = no limit)" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding TakeOutItemsText}" Keyboard="Numeric" Placeholder="3" />
+                </VerticalStackLayout>
+            </Border>
+
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="10">
                     <Label Text="Open orders and kitchen tickets" Style="{StaticResource SectionTitle}" />

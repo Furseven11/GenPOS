@@ -83,6 +83,7 @@ public sealed partial class TillViewModel
         var wasEnabled = FoodEnabled;
         _food = food ?? FoodSettings.Default;
         FoodEnabled = _food.Enabled;
+        OnPropertyChanged(nameof(TipsOn));
         KitchenTicketsOn = _food.KitchenTickets;
         if (FoodEnabled && (!wasEnabled || _lines.Count == 0))
         {

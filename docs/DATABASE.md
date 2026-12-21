@@ -163,6 +163,14 @@ items with sent time, ticket number and cancelled quantity, row version; a worki
 `Order`/`Cancel`, station id and name, `lines_json` snapshot, reason and approver for cancels, created at) · food
 settings gain `kitchenTickets` and `stations` (name + categories). Station printers are device Preferences, not data.
 
+**Sprint 08e step 3 (SQLite, migration `S8e3_BillSplitGroups`)** — `sale_beneficiaries` **S8e3** (owned by the sale:
+sale_id + position, beneficiary_id, name snapshot, gross, special_discount, vat_exemption, net; one row per beneficiary of
+a group SC/PWD bill, written with the sale) · `sales.special_split` (`None`/`ProRata`/`PickItems`) and
+`sales.special_diners` · `sale_lines.special_share` (part of the line that got the special discount, 1 = all; existing
+rows default to 1) · open orders' `lines_json` gains paid quantities, the split bills paid and bill print count (no
+column change) · food settings gain service charge %, order types, before/after SC/PWD, the SVCCHG product id, tips,
+take-out items per beneficiary and the default group method · `cash_movements.reason` gains `Tip`.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

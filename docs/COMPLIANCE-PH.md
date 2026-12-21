@@ -192,6 +192,22 @@ covered staff; bills, order slips and kitchen tickets print "THIS DOCUMENT IS NO
 4. Are order type (dine-in/take-out), table and service charge lines on the invoice a "minor" change for an
    accredited POS?
 
+### Status in the app (Sprint 08e Step 3, app 0.19.0)
+
+Built as settings, defaults pending the practitioner: service charge as a VATable line (SVCCHG product; its tax category
+can be changed), computed before the SC/PWD discount on VAT-inclusive amounts, no discount on it; group SC/PWD by
+pro-rata (beneficiaries ÷ diners of each qualified item, VAT removed then 20 %) or ticked items, one register row per
+beneficiary; take-out/delivery items ticked, at most 3 per beneficiary; bills print "BILL - NOT AN INVOICE" and the
+input-tax note with no series number; cash tips are drawer lines, not sales. One SC/PWD type per bill.
+
+### Questions for the tax practitioner (added in Sprint 08e Step 3)
+
+1. Is the service charge worked out on VAT-inclusive menu prices, or on the VAT-exclusive amount?
+2. Is "split equally" as one invoice with several payments acceptable, or must each payer get their own invoice?
+3. May a senior and a PWD share one bill (one invoice with both discounts), or should they be separate invoices?
+4. Is the take-out limit better expressed as items per beneficiary (our setting) or as a peso amount?
+5. Are cash tips recorded only in the drawer (not sales) correct when they are passed in full to staff?
+
 ### Questions for the tax practitioner (added in Sprint 09)
 
 1. After a device is lost and restored from a backup older than its last sale, the app continues the series after the

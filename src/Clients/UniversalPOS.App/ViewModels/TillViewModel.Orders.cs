@@ -38,6 +38,16 @@ public sealed record OpenOrderListRow(OpenOrderRow Row, DateTimeOffset Now)
                 parts.Add($"{Row.UnsentCount} not sent");
             }
 
+            if (Row.BillPrinted)
+            {
+                parts.Add("bill printed");
+            }
+
+            if (Row.Paid > 0)
+            {
+                parts.Add($"{Numbers.Money(Row.Paid)} paid");
+            }
+
             return string.Join(" · ", parts) + $" · {Row.OpenedByName}";
         }
     }
@@ -98,6 +108,12 @@ public sealed partial class TillViewModel
     [ObservableProperty]
     public partial string TicketText { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial string TicketTitle { get; set; } = "Kitchen ticket";
+
+    [ObservableProperty]
+    public partial string TicketNote { get; set; } = "No kitchen printer is set up on this device, so the ticket is shown here.";
+
     private void ResetOrderLink()
     {
         _order = null;
@@ -155,6 +171,16 @@ public sealed partial class TillViewModel
             parts.Add(unsent == 0 ? "all sent to kitchen" : $"{unsent} not sent");
         }
 
+        if (_order.BillPrints > 0)
+        {
+            parts.Add(_order.BillPrints == 1 ? "bill printed" : $"bill printed {_order.BillPrints}×");
+        }
+
+        if (_order.Payments is { Count: > 0 } paid)
+        {
+            parts.Add($"{paid.Count} bill(s) paid {Numbers.Money(paid.Sum(p => p.Total))}");
+        }
+
         if (_orderDirty)
         {
             parts.Add("changes not saved");
@@ -182,10 +208,18 @@ public sealed partial class TillViewModel
         WholesaleAll = view.Cart.PriceMode == PriceMode.WholesaleAll;
         CurrentOrderType = view.OrderType;
         _containerRemoved = true; // the order already has the container line, or it was removed on purpose
+        // SC/PWD ticks are not kept on the order: carry them over to the same lines (saving keeps the line order).
+        var before = _lines;
+        var incoming = view.Cart.Lines.Select((l, i) =>
+        {
+            var old = before.FirstOrDefault(b => b.OrderLineId is not null && b.OrderLineId == l.OrderLineId)
+                      ?? (before.Count == view.Cart.Lines.Count && before[i].ProductId == l.ProductId ? before[i] : null);
+            return old?.Picks is { Count: > 0 } picks && picks.Sum(p => p.Quantity) <= l.Quantity ? l with { Picks = picks } : l;
+        }).ToList();
         await ChangeAsync(lines =>
         {
             lines.Clear();
-            lines.AddRange(view.Cart.Lines);
+            lines.AddRange(incoming);
             return null;
         });
         _orderDirty = false;
@@ -375,6 +409,8 @@ public sealed partial class TillViewModel
 
         if (shown.Count > 0)
         {
+            TicketTitle = "Kitchen ticket";
+            TicketNote = "No kitchen printer is set up on this device, so the ticket is shown here.";
             TicketText = string.Join("\n\n", shown);
             Panel = TillPanel.Ticket;
         }
@@ -408,12 +444,20 @@ public sealed partial class TillViewModel
             return;
         }
 
+        const string bill = "Print bill";
+        const string split = "Split bill";
         const string rename = "Change name and guests";
         const string merge = "Merge another order into this one";
         const string cancel = "Cancel this order";
-        var choice = await _navigator.ChooseAsync($"Order {_order.Label}", [rename, merge, cancel]);
+        var choice = await _navigator.ChooseAsync($"Order {_order.Label}", [bill, split, rename, merge, cancel]);
         switch (choice)
         {
+            case bill:
+                await PrintBillAsync();
+                break;
+            case split:
+                await ShowSplitAsync();
+                break;
             case rename:
                 await RenameOrderAsync();
                 break;

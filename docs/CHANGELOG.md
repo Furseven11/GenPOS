@@ -3,6 +3,21 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.19.0 — Carinderia Step 3: bill, split bill, service charge, SC/PWD for groups, tips (unreleased) — minor
+
+- **Bill** for open orders (BILL, then BILL REPRINT; "BILL - NOT AN INVOICE" and the input-tax note; no series
+  number); the order shows "bill printed".
+- **Split bill by item**: pay part of an order; each bill is its own sale and number; the last bill closes the order.
+  "Split equally" is a payment-screen helper (one sale, several payments).
+- **Service charge** (off by default; owner sets %, order types, before/after SC/PWD): its own line from the built-in
+  SVCCHG product.
+- **SC/PWD for groups**: several beneficiaries on one bill, pro-rata by diners or by ticked items; one register row and
+  one signature line per person; take-out/delivery single-meal limit (setting, default 3 items).
+- **Cash tips** (off by default): kept in the drawer as a Cash in · Tip line, not a sale.
+- Migration `S8e3_BillSplitGroups` (`sale_beneficiaries`; `sales.special_split`, `special_diners`;
+  `sale_lines.special_share`). The sales document gains the service charge line and group beneficiary block: ask the
+  tax practitioner to confirm this is a minor change. `com.universalpos.app` 0.19.0 (19).
+
 ## 0.18.0 — Carinderia Step 2: open orders and kitchen tickets (unreleased) — minor
 
 - **Open orders** (food service): Save order keeps the cart by number and optional name ("#3 Juan", no tables) so
