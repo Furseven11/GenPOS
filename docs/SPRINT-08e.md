@@ -378,6 +378,8 @@ permission (channels are part of the food settings, `food.settings`). Changes fr
 
 ### PC test for the owner (Step 4)
 
+**Passed** on the owner's PC Dec 21, 2026 with 0.20.1 ("tested and done"), Carinderia till included.
+
 1. Run 0.20.1. The sidebar shows **Carinderia** between E-wallet & bills and Products (only while food service is on).
    **Sell** shows only store items, no Dine-in/Take-out, Orders, Save order or Today's menu. **Carinderia › Take orders**
    opens a till titled Carinderia with only menu items and the food buttons; the sidebar keeps Carinderia highlighted.
