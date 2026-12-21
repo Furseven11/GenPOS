@@ -533,6 +533,10 @@ public sealed partial class FoodSettingsViewModel(CommandRunner runner, INavigat
             }
 
             Notify.Show(NoticeKind.Success, "Saved. Sell shows the food buttons when food service is on.");
+            if (AppChrome.Current is { } chrome)
+            {
+                await chrome.RefreshFoodAsync();
+            }
         }
     }
 }

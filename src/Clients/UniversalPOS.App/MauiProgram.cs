@@ -187,6 +187,7 @@ public static class MauiProgram
         AddScreen<ServiceWalletsPage, ServiceWalletsViewModel>(services);
         AddScreen<TodaysMenuPage, TodaysMenuViewModel>(services);
         AddScreen<FoodSettingsPage, FoodSettingsViewModel>(services);
+        AddScreen<CarinderiaPage, CarinderiaViewModel>(services);
         AddScreen<BackupPage, BackupViewModel>(services);
 
         return builder.Build();

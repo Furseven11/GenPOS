@@ -152,6 +152,12 @@ public static class Routes
     public const string Settings = "settings";
     public const string TodaysMenu = "todaysmenu";
     public const string FoodSettings = "foodsettings";
+    public const string Carinderia = "carinderia";
+
+    /// <summary>Query parameter that opens Sell on one of its panels (<see cref="OrdersPanel"/>).</summary>
+    public const string PanelParameter = "panel";
+
+    public const string OrdersPanel = "orders";
     public const string Backup = "backup";
 
     /// <summary>Query parameter that carries the supplier of a new purchase order.</summary>

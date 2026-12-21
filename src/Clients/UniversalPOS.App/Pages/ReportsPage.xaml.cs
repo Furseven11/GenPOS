@@ -7,6 +7,7 @@ public partial class ReportsPage : ContentPage, IQueryAttributable
 {
     private readonly ReportsViewModel _viewModel;
     private bool _bir;
+    private bool _food;
     private bool _loaded;
 
     public ReportsPage(ReportsViewModel viewModel)
@@ -19,6 +20,7 @@ public partial class ReportsPage : ContentPage, IQueryAttributable
     {
         ArgumentNullException.ThrowIfNull(query);
         _bir = query.TryGetValue(Routes.TypeParameter, out var value) && value is string s && s == ReportsViewModel.BirMode;
+        _food = value is string f && f == ReportsViewModel.FoodMode;
     }
 
     protected override async void OnAppearing()
@@ -27,7 +29,7 @@ public partial class ReportsPage : ContentPage, IQueryAttributable
         if (!_loaded)
         {
             _loaded = true;
-            await _viewModel.LoadAsync(_bir);
+            await _viewModel.LoadAsync(_bir, _food);
         }
     }
 }

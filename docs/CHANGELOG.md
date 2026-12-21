@@ -11,6 +11,8 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Sales keep the **channel, order number and commission**, and the open order's **guests and server**.
 - **Food reports**: order type, delivery channels and commissions, server, hour, best and slowest dishes, service charge
   to distribute, kitchen cancels, sold-out times.
+- **Carinderia** sidebar item (between E-wallet & bills and Products, only when food service is on): orders, today's
+  menu, menu items, food reports and settings in one place.
 - **X/Z-readings**: "BY ORDER TYPE" block with channels, commission, guests and service charge.
 - Migration `S8e4_DeliveryFoodReports` (`menu_availability_changes`; sales channel, guests and server columns). The
   sales document gains a "Channel" line on delivery sales and the readings a new block: ask the tax practitioner to

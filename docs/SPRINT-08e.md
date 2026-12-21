@@ -358,12 +358,19 @@ permission (channels are part of the food settings, `food.settings`). Changes fr
   sales by hour; best and slowest dishes (menu items with no sale at the bottom; service and container charges left
   out); service charge to distribute by day (RA 11360 note); kitchen cancels (CANCEL tickets with reason and approver);
   sold-out times (from the Today's menu ticks, kept from 0.20.0 on). Tables are not reported (no tables, owner's choice).
+- **Carinderia menu item** (owner's request, Dec 21): the sidebar has **Carinderia** between E-wallet & bills and
+  Products, shown only when food service is on. It gathers Take orders (Sell), Open orders (opens Sell on the Orders
+  panel), Today's menu, Menu items (Products), Food reports (opens Reports on the first food report) and Carinderia
+  settings, with today's open orders, sold-out count and the main settings at a glance. Settings › Food service still
+  opens the same settings, so food service can be switched on from there.
 - **X- and Z-readings** get a "BY ORDER TYPE (NO VOIDS)" block: each order type with count and amount, each delivery
   channel with its commission, guests and the service charge. Older readings print as before.
 
 ### PC test for the owner (Step 4)
 
-1. Run 0.20.0. Settings › **Carinderia and restaurant** › **Delivery channels** › Add a delivery channel: GrabFood,
+1. Run 0.20.0. The sidebar shows **Carinderia** between E-wallet & bills and Products (only while food service is on).
+   Open it: the tiles show open orders, today's menu and the settings summary; each tile opens its screen (Open orders
+   opens Sell on the Orders list, Food reports opens Reports on a food report). **Carinderia settings** › **Delivery channels** › Add a delivery channel: GrabFood,
    commission **30**, markup **20**, round up to **5**, payment method GCash (or the e-wallet method you use), and an
    item price for Adobo (e.g. **80**). Save.
 2. Sell: **Delivery** now shows. Tap it, pick GrabFood, type order number **GF-123**. The label shows "GrabFood
@@ -379,5 +386,6 @@ permission (channels are part of the food settings, `food.settings`). Changes fr
    sold-out times (sold out and available again). Export one to CSV.
 8. Cash drawer › X-reading (so far): the "BY ORDER TYPE (NO VOIDS)" block shows dine-in/take-out/delivery, GrabFood with
    its commission, guests and the service charge. Close the shift and take the Z-reading: the same block is there.
-9. Settings: switch GrabFood **off**, Save: Delivery disappears from Sell when no channel is on.
+9. Settings: switch GrabFood **off**, Save: Delivery disappears from Sell when no channel is on. Switch food service
+   off and Save: the Carinderia menu item disappears; switch it back on from Settings › Food service.
 10. On a phone, check the Delivery button and channel label wrap on Sell, and the channel card fits in Settings.

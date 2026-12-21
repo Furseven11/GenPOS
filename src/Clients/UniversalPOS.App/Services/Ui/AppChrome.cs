@@ -25,6 +25,7 @@ public sealed partial class AppChrome : ObservableObject
     private readonly INavigator _navigator;
     private IDispatcherTimer? _clock;
     private TimeZoneInfo _zone = TimeZoneInfo.Local;
+    private bool _foodEnabled;
 
     public AppChrome(ICurrentSession session, CommandRunner runner, IAppEnvironment environment, INavigator navigator)
     {
@@ -38,6 +39,9 @@ public sealed partial class AppChrome : ObservableObject
             new NavItem(Icons.PointOfSale, "Sell", Routes.Till, s => s.Has(Permissions.SalesSell)),
             new NavItem(Icons.ReceiptLong, "Sales", Routes.Sales, s => s.Has(Permissions.SalesSell)),
             new NavItem(Icons.CurrencyExchange, "E-wallet & bills", Routes.Services, s => s.Has(Permissions.ServicesSell)),
+
+            // Carinderia (Sprint 08e): all the food service screens, shown only when food service is on.
+            new NavItem(Icons.Restaurant, "Carinderia", Routes.Carinderia, _ => _foodEnabled),
             new NavItem(Icons.Inventory2, "Products", Routes.Products, _ => true),
             new NavItem(Icons.StackedBarChart, "Stock", Routes.Stock, s => s.Has(Permissions.InventoryView)),
             new NavItem(Icons.Group, "Customers & utang", Routes.Customers, s => s.Has(Permissions.CustomersView)),
@@ -141,6 +145,23 @@ public sealed partial class AppChrome : ObservableObject
         };
     }
 
+    /// <summary>Shows or hides the Carinderia menu item as food service is on or off (also called after the food settings are saved).</summary>
+    public async Task RefreshFoodAsync()
+    {
+        var current = _session.Current;
+        if (current is null)
+        {
+            return;
+        }
+
+        var (food, _) = await _runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Food.FoodHandler>().GetSettingsAsync());
+        _foodEnabled = food?.Enabled == true;
+        foreach (var item in Items.Where(i => i.Route == Routes.Carinderia))
+        {
+            item.IsVisible = item.Visible(current);
+        }
+    }
+
     /// <summary>Re-reads the user, store and which menu items they may see.</summary>
     public async Task RefreshAsync()
     {
@@ -162,6 +183,7 @@ public sealed partial class AppChrome : ObservableObject
         var (loaded, _) = await _runner.RunAsync(async (sp, _) =>
             (await sp.GetRequiredService<GetCurrentBusinessHandler>().HandleAsync(),
              await sp.GetRequiredService<CurrentUserProfileHandler>().GetAsync()));
+        await RefreshFoodAsync();
         if (loaded.Item1 is { } summary)
         {
             StoreName = summary.BranchName;
@@ -209,6 +231,8 @@ public sealed partial class AppChrome : ObservableObject
         [Routes.PurchaseOrders] = Routes.Suppliers,
         [Routes.PurchaseOrder] = Routes.Suppliers,
         [Routes.Reports] = Routes.Dashboard,
+        [Routes.TodaysMenu] = Routes.Carinderia,
+        [Routes.FoodSettings] = Routes.Carinderia,
     };
 
     [RelayCommand]
