@@ -3,6 +3,19 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.20.0 — Carinderia Step 4: delivery channels and food reports (unreleased) — minor
+
+- **Delivery channels** (GrabFood, foodpanda, own rider…), typed in by hand: own item prices, or store price + markup
+  rounded up; commission %; the payment method the till picks. Delivery on Sell asks the channel and the app's order
+  number, which prints on the bill and receipt. Container charge also on delivery.
+- Sales keep the **channel, order number and commission**, and the open order's **guests and server**.
+- **Food reports**: order type, delivery channels and commissions, server, hour, best and slowest dishes, service charge
+  to distribute, kitchen cancels, sold-out times.
+- **X/Z-readings**: "BY ORDER TYPE" block with channels, commission, guests and service charge.
+- Migration `S8e4_DeliveryFoodReports` (`menu_availability_changes`; sales channel, guests and server columns). The
+  sales document gains a "Channel" line on delivery sales and the readings a new block: ask the tax practitioner to
+  confirm this is a minor change. `com.universalpos.app` 0.20.0 (20).
+
 ## 0.19.0 — Carinderia Step 3: bill, split bill, service charge, SC/PWD for groups, tips (unreleased) — minor
 
 - **Bill** for open orders (BILL, then BILL REPRINT; "BILL - NOT AN INVOICE" and the input-tax note; no series

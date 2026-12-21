@@ -58,8 +58,58 @@ public sealed partial class TillViewModel
     public partial bool FoodEnabled { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDineIn), nameof(IsTakeOut))]
+    [NotifyPropertyChangedFor(nameof(IsDineIn), nameof(IsTakeOut), nameof(IsDelivery))]
     public partial OrderType CurrentOrderType { get; set; } = OrderType.DineIn;
+
+    public bool IsDelivery => CurrentOrderType == OrderType.Delivery;
+
+    // ---- Delivery channels (Sprint 08e Step 4) ----
+    private Guid? _channelId;
+    private string? _channelOrderId;
+
+    /// <summary>Delivery shows when at least one delivery channel is switched on in the food settings.</summary>
+    public bool HasChannels => FoodEnabled && _food.ChannelList.Any(c => c.Active);
+
+    /// <summary>"GrabFood #GF-123" on a delivery sale; empty otherwise.</summary>
+    [ObservableProperty]
+    public partial string ChannelText { get; set; } = string.Empty;
+
+    private DeliveryChannel? CurrentChannel =>
+        CurrentOrderType == OrderType.Delivery && _channelId is { } id ? _food.ChannelList.FirstOrDefault(c => c.Id == id) : null;
+
+    private void SetChannel(Guid? channelId, string? orderId)
+    {
+        _channelId = channelId;
+        _channelOrderId = string.IsNullOrWhiteSpace(orderId) ? null : orderId.Trim();
+        var name = channelId is { } id ? _food.ChannelList.FirstOrDefault(c => c.Id == id)?.Name : null;
+        ChannelText = CurrentOrderType != OrderType.Delivery ? string.Empty
+            : name is null ? "Delivery, no channel"
+            : _channelOrderId is null ? name : $"{name} #{_channelOrderId}";
+    }
+
+    /// <summary>Asks for the delivery channel and the app's order number. False when the cashier cancels.</summary>
+    private async Task<bool> AskChannelAsync()
+    {
+        const string none = "No channel (own delivery, store prices)";
+        var channels = _food.ChannelList.Where(c => c.Active).ToList();
+        var pick = await _navigator.ChooseAsync("Delivery channel", [.. channels.Select(c => c.Name), none]);
+        if (pick is null)
+        {
+            return false;
+        }
+
+        var channel = channels.FirstOrDefault(c => c.Name == pick);
+        string? orderId = null;
+        if (channel is not null)
+        {
+            orderId = await _navigator.PromptAsync(channel.Name, $"Order number from {channel.Name} (optional; it prints on the receipt).", "OK",
+                Sale.ChannelOrderIdMaxLength);
+        }
+
+        CurrentOrderType = OrderType.Delivery;
+        SetChannel(channel?.Id, orderId);
+        return true;
+    }
 
     public bool IsDineIn => CurrentOrderType == OrderType.DineIn;
 
@@ -84,6 +134,7 @@ public sealed partial class TillViewModel
         _food = food ?? FoodSettings.Default;
         FoodEnabled = _food.Enabled;
         OnPropertyChanged(nameof(TipsOn));
+        OnPropertyChanged(nameof(HasChannels));
         KitchenTicketsOn = _food.KitchenTickets;
         if (FoodEnabled && (!wasEnabled || _lines.Count == 0))
         {
@@ -122,14 +173,32 @@ public sealed partial class TillViewModel
         ResetOrderLink();
         _containerRemoved = false;
         CurrentOrderType = _food.Enabled ? _food.DefaultOrderType : OrderType.DineIn;
+        SetChannel(null, null);
         EditNote = string.Empty;
     }
 
     [RelayCommand]
-    private Task SetOrderTypeAsync(string? type)
+    private async Task SetOrderTypeAsync(string? type)
     {
-        CurrentOrderType = type == "TakeOut" ? OrderType.TakeOut : OrderType.DineIn;
-        return _lines.Count == 0 ? Task.CompletedTask : ChangeAsync(lines =>
+        if (type == "Delivery")
+        {
+            if (!await AskChannelAsync())
+            {
+                return;
+            }
+        }
+        else
+        {
+            CurrentOrderType = type == "TakeOut" ? OrderType.TakeOut : OrderType.DineIn;
+            SetChannel(null, null);
+        }
+
+        if (_lines.Count == 0)
+        {
+            return;
+        }
+
+        await ChangeAsync(lines =>
         {
             EnsureContainer(lines);
             return Selected?.Index;
@@ -333,7 +402,7 @@ public sealed partial class TillViewModel
     /// <summary>Take-out: adds the container charge once when the cart has a dish (unless the cashier removed it).</summary>
     private void EnsureContainer(List<CartLineInput> lines)
     {
-        if (!FoodEnabled || CurrentOrderType != OrderType.TakeOut || _containerRemoved || _food.ContainerProductId is not { } container
+        if (!FoodEnabled || CurrentOrderType is not (OrderType.TakeOut or OrderType.Delivery) || _containerRemoved || _food.ContainerProductId is not { } container
             || lines.Any(l => l.ProductId == container) || _containerUnitId is not { } unitId || lines.Count == 0)
         {
             return;

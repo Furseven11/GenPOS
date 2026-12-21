@@ -159,9 +159,9 @@ be opened by name or number instead.
 - [x] 2. Step 2 — open orders (no tables), kitchen stations and tickets, cancel with approval, move/merge (built Dec 20,
   app 0.18.0; PC test pending); PC test.
 - [x] 3. Step 3 — bill-out, payment, split bill, service charge, SC/PWD for groups, tips (built Dec 21, app 0.19.0;
-  PC test pending); PC test.
-- [ ] 4. Step 4 — delivery channels and food reports, X/Z lines; PC test.
-- [ ] 5. Docs (DATABASE, COMPLIANCE-PH questions, CHANGELOG 0.13.x minor), CI green after each step.
+  PC test passed Dec 21); PC test.
+- [x] 4. Step 4 — delivery channels and food reports, X/Z lines (built Dec 21, app 0.20.0; PC test pending); PC test.
+- [x] 5. Docs (DATABASE, COMPLIANCE-PH questions, CHANGELOG minor per step), CI green after each step.
 - [ ] 6. Android phone / Z108 run (printer and kitchen ticket on the device).
 
 ## 5. Owner's answers (Dec 14, 2026)
@@ -335,3 +335,49 @@ Migration **`S8e3_BillSplitGroups`** (`sale_beneficiaries` table; `sales.special
    payment with Add payment.
 10. On a phone, check the Bill / Split bill buttons wrap, the split list fits and the tip box shows.
 
+## 9. Step 4 as built (Dec 21, 2026, app 0.20.0 (20))
+
+Migration **`S8e4_DeliveryFoodReports`** (`menu_availability_changes` table; `sales.channel_id`, `channel_name`,
+`channel_order_id`, `channel_commission_percent`, `channel_commission`, `guest_count`, `server_user_id`). No new
+permission (channels are part of the food settings, `food.settings`). Changes from the plan:
+
+- **Delivery channels** live in the food settings (no separate table): name, **commission %**, **price markup %** with
+  **round up to ₱**, **own prices** for listed items (for the item's base unit), the **payment method** the till picks,
+  and on/off. A channel price is the item's own price when listed, otherwise the store price plus the markup rounded up
+  (e.g. ₱15 + 20 % = ₱18 → ₱20). Quantity breaks don't apply on a channel; add-ons priced by their group keep that
+  price. Past sales keep the channel's name and % as they were.
+- On Sell, **Delivery** shows when at least one channel is on. It asks the channel (or "No channel": own delivery at
+  store prices) and the app's **order number** (optional), shown beside the buttons ("GrabFood #GF-123"), on the bill
+  and on the receipt ("Channel"). Tap Delivery again to change it. The container charge now applies to delivery too.
+  If the channel has a payment method, the payment screen picks it and puts the order number in as the reference.
+- Open delivery orders keep their channel and order number; paying must use the same channel.
+- Sales now keep **guests** (from the open order, counted on its first bill only) and the **server** (who opened the
+  order; a sale rung up at the till counts for its cashier).
+- **Reports › Food** (shown when food service is on): sales by order type (bills, guests, amount, average bill, per
+  guest, service charge); delivery channels and commissions (amount, commission, after commission); sales by server;
+  sales by hour; best and slowest dishes (menu items with no sale at the bottom; service and container charges left
+  out); service charge to distribute by day (RA 11360 note); kitchen cancels (CANCEL tickets with reason and approver);
+  sold-out times (from the Today's menu ticks, kept from 0.20.0 on). Tables are not reported (no tables, owner's choice).
+- **X- and Z-readings** get a "BY ORDER TYPE (NO VOIDS)" block: each order type with count and amount, each delivery
+  channel with its commission, guests and the service charge. Older readings print as before.
+
+### PC test for the owner (Step 4)
+
+1. Run 0.20.0. Settings › **Carinderia and restaurant** › **Delivery channels** › Add a delivery channel: GrabFood,
+   commission **30**, markup **20**, round up to **5**, payment method GCash (or the e-wallet method you use), and an
+   item price for Adobo (e.g. **80**). Save.
+2. Sell: **Delivery** now shows. Tap it, pick GrabFood, type order number **GF-123**. The label shows "GrabFood
+   #GF-123"; Adobo is ₱80, other items are marked up and rounded (₱15 rice → ₱20). Tap **Dine-in**: store prices again.
+3. Back to Delivery › GrabFood, pay: the payment screen picks GCash with GF-123 as the reference. The receipt shows
+   DELIVERY and "Channel GrabFood #GF-123".
+4. Delivery › **No channel**: store prices, no channel line.
+5. Dine-in order for 3 guests (service charge on from Step 3), send to kitchen, cancel one sent item with a reason,
+   pay it on two split bills.
+6. Today's menu: tick an item **sold out**, wait a few minutes, tick it **available**.
+7. **Reports › Food: …**: check each one for today: order types (guests 3 on dine-in), channels (GrabFood amount and
+   30 % commission), server, hour, best and slowest dishes, service charge to distribute, kitchen cancels (your reason),
+   sold-out times (sold out and available again). Export one to CSV.
+8. Cash drawer › X-reading (so far): the "BY ORDER TYPE (NO VOIDS)" block shows dine-in/take-out/delivery, GrabFood with
+   its commission, guests and the service charge. Close the shift and take the Z-reading: the same block is there.
+9. Settings: switch GrabFood **off**, Save: Delivery disappears from Sell when no channel is on.
+10. On a phone, check the Delivery button and channel label wrap on Sell, and the channel card fits in Settings.

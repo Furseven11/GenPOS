@@ -95,7 +95,8 @@ public sealed partial class ReportsViewModel(
         else
         {
             var profit = await RunAsync((sp, _) => sp.GetRequiredService<ReportsHandler>().CanSeeProfitAsync());
-            _options.AddRange(ReportsHandler.Options.Where(o => profit || !o.NeedsProfit)
+            var food = (await RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Food.FoodHandler>().GetSettingsAsync()))?.Enabled == true;
+            _options.AddRange(ReportsHandler.Options.Where(o => (profit || !o.NeedsProfit) && (food || o.Group != ReportsHandler.FoodGroup))
                 .Select(o => ($"{o.Group}: {o.Title}", (ReportKind?)o.Kind, (BirReportKind?)null, o.UsesPeriod)));
         }
 

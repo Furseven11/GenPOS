@@ -61,6 +61,18 @@
                             </DataTrigger>
                         </Button.Triggers>
                     </Button>
+                    <!-- Step 4: delivery channels (GrabFood, foodpanda...) typed in by hand; tap again to change the channel. -->
+                    <Button Text="Delivery" Style="{StaticResource Small}" Command="{Binding SetOrderTypeCommand}" CommandParameter="Delivery"
+                            IsEnabled="{Binding CanEditCart}" IsVisible="{Binding HasChannels}" LineBreakMode="NoWrap">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding IsDelivery}" Value="True">
+                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                <Setter Property="TextColor" Value="White" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                    <Label Text="{Binding ChannelText}" IsVisible="{Binding IsDelivery}" VerticalOptions="Center" FontSize="14"
+                           TextColor="{StaticResource Muted}" LineBreakMode="TailTruncation" MaximumWidthRequest="180" />
                 </HorizontalStackLayout>
                 <HorizontalStackLayout Spacing="6">
                     <Label Text="Wholesale all" VerticalOptions="Center" FontSize="14" TextColor="{StaticResource Muted}" LineBreakMode="NoWrap" />

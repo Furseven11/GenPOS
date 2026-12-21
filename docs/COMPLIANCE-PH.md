@@ -208,6 +208,23 @@ input-tax note with no series number; cash tips are drawer lines, not sales. One
 4. Is the take-out limit better expressed as items per beneficiary (our setting) or as a peso amount?
 5. Are cash tips recorded only in the drawer (not sales) correct when they are passed in full to staff?
 
+### Status in the app (Sprint 08e Step 4, app 0.20.0)
+
+Delivery-app orders are typed in by hand and sold at the channel's own prices (a normal invoice at the price the
+customer pays, with a "Channel" line and the app's order number); the commission is kept on the sale for reports only and
+does not change the invoice, VAT or grand total. X/Z-readings add an order-type block (amounts of completed sales, no
+voids) with delivery channels, commission, guests and service charge. A "service charge to distribute" report supports
+RA 11360 (all service charges to covered employees, at least every two weeks).
+
+### Questions for the tax practitioner (added in Sprint 08e Step 4)
+
+1. For GrabFood/foodpanda orders, who issues the invoice to the customer: the store (at the app price, as built) or the
+   platform? Is the platform's commission an expense of the store supported by the platform's own invoice?
+2. When the platform pays the store net of commission, is recording the sale at the full app price with the commission
+   as a separate expense correct?
+3. Is the order-type/channel block on the X- and Z-readings acceptable as a minor change?
+4. Is the service charge distributed under RA 11360 treated as part of gross sales for VAT (it is VATable by default)?
+
 ### Questions for the tax practitioner (added in Sprint 09)
 
 1. After a device is lost and restored from a backup older than its last sale, the app continues the series after the

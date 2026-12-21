@@ -761,7 +761,9 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         return new CartInput(WholesaleAll ? PriceMode.WholesaleAll : PriceMode.Auto, lines, saleDiscount, SaleDiscountPercent,
-            string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim(), _customerId, _special, FoodEnabled ? CurrentOrderType : OrderType.None);
+            string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim(), _customerId, _special, FoodEnabled ? CurrentOrderType : OrderType.None,
+            FoodEnabled && CurrentOrderType == OrderType.Delivery ? _channelId : null,
+            FoodEnabled && CurrentOrderType == OrderType.Delivery ? _channelOrderId : null);
     }
 
     /// <summary>Changes a copy of the lines, prices it, and keeps the change only if pricing accepts it.</summary>
@@ -920,6 +922,7 @@ public sealed partial class TillViewModel : PageViewModel
         if (cart.OrderType != OrderType.None)
         {
             CurrentOrderType = cart.OrderType;
+            SetChannel(cart.ChannelId, cart.ChannelOrderId);
         }
 
         Panel = TillPanel.Tiles;
@@ -980,7 +983,10 @@ public sealed partial class TillViewModel : PageViewModel
             Methods.Add(new PaymentMethodRow(PaymentMethodSetting.Account, false));
         }
 
-        SelectedMethod = Methods.FirstOrDefault(m => m.Method.IsCash) ?? Methods.FirstOrDefault();
+        // A delivery channel paid by the app picks its payment method, with the app's order number as the reference.
+        var channel = CurrentChannel;
+        SelectedMethod = (channel?.PaymentMethodCode is { } code ? Methods.FirstOrDefault(m => m.Method.Code == code) : null)
+                         ?? Methods.FirstOrDefault(m => m.Method.IsCash) ?? Methods.FirstOrDefault();
         foreach (var m in Methods)
         {
             m.IsSelected = m == SelectedMethod;
@@ -988,6 +994,11 @@ public sealed partial class TillViewModel : PageViewModel
 
         Tenders.Clear();
         PayAmount = PayReference = string.Empty;
+        if (channel is not null && SelectedMethod?.Method.IsCash == false && _channelOrderId is not null)
+        {
+            PayReference = _channelOrderId;
+        }
+
         TipText = string.Empty;
         ShareText = null;
         DueText = Numbers.Money(priced.Total) + (_splitPriced is not null ? " (this bill)" : string.Empty);

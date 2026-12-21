@@ -14,13 +14,13 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <VerticalStackLayout>
                             <Label Text="Use the food screens" FontAttributes="Bold" />
-                            <Label Text="Sell shows Dine-in / Take-out, the Menu tiles and the add-on choices." Style="{StaticResource Caption}" />
+                            <Label Text="Sell shows Dine-in / Take-out (and Delivery when a channel is on), the Menu tiles and the add-on choices." Style="{StaticResource Caption}" />
                         </VerticalStackLayout>
                         <Switch Grid.Column="1" IsToggled="{Binding Enabled}" VerticalOptions="Center" />
                     </Grid>
                     <Label Text="New sales start as" Style="{StaticResource Caption}" />
                     <Picker ItemsSource="{Binding OrderTypes}" SelectedItem="{Binding SelectedOrderType}" />
-                    <Label Text="Take-out container charge (SKU of the container product; empty = none)" Style="{StaticResource Caption}" />
+                    <Label Text="Take-out and delivery container charge (SKU of the container product; empty = none)" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding ContainerText}" Placeholder="e.g. the SKU of &quot;Food container&quot;" />
                 </VerticalStackLayout>
             </Border>
@@ -132,6 +132,70 @@
                     <Picker ItemsSource="{Binding GroupSplits}" SelectedItem="{Binding SelectedGroupSplit}" />
                     <Label Text="Take-out and delivery SC/PWD: most items per person (a single meal: viand, rice, drink; 0 = no limit)" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding TakeOutItemsText}" Keyboard="Numeric" Placeholder="3" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Delivery channels (Sprint 08e Step 4) -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Delivery channels" Style="{StaticResource SectionTitle}" />
+                    <Label Style="{StaticResource Caption}"
+                           Text="GrabFood, foodpanda, your own rider or Facebook orders. Orders are typed in by hand on Sell (Delivery button); the app is not connected to Grab or foodpanda. Each channel has its own prices: an item's own price when listed below, otherwise your store price plus the markup, rounded up. The commission is for the reports only; the customer pays the channel price." />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Channels}" Spacing="12">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ChannelEditor">
+                                <Border Style="{StaticResource SoftPanel}">
+                                    <VerticalStackLayout Spacing="8">
+                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                            <Entry Text="{Binding Name}" Placeholder="Channel name, e.g. GrabFood" FontAttributes="Bold" />
+                                            <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                                                <Label Text="On" VerticalOptions="Center" />
+                                                <Switch IsToggled="{Binding Active}" VerticalOptions="Center" />
+                                            </HorizontalStackLayout>
+                                            <Button Grid.Column="2" Text="Remove" Style="{StaticResource SecondaryButton}"
+                                                    Command="{Binding RemoveChannelCommand, Source={RelativeSource AncestorType={x:Type vm:FoodSettingsViewModel}}, x:DataType=vm:FoodSettingsViewModel}"
+                                                    CommandParameter="{Binding .}" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                                            <VerticalStackLayout>
+                                                <Label Text="Commission %" Style="{StaticResource Caption}" />
+                                                <Entry Text="{Binding CommissionText}" Keyboard="Numeric" Placeholder="e.g. 30" />
+                                            </VerticalStackLayout>
+                                            <VerticalStackLayout Grid.Column="1">
+                                                <Label Text="Price markup %" Style="{StaticResource Caption}" />
+                                                <Entry Text="{Binding MarkupText}" Keyboard="Numeric" Placeholder="0 = store prices" />
+                                            </VerticalStackLayout>
+                                            <VerticalStackLayout Grid.Column="2">
+                                                <Label Text="Round up to ₱" Style="{StaticResource Caption}" />
+                                                <Entry Text="{Binding RoundToText}" Keyboard="Numeric" Placeholder="e.g. 5" />
+                                            </VerticalStackLayout>
+                                        </Grid>
+                                        <Label Text="Payment method the till picks (the order number goes in as the reference)" Style="{StaticResource Caption}" />
+                                        <Picker ItemsSource="{Binding MethodNames, Source={RelativeSource AncestorType={x:Type vm:FoodSettingsViewModel}}, x:DataType=vm:FoodSettingsViewModel}"
+                                                SelectedItem="{Binding SelectedMethod}" />
+                                        <Label Text="Items with their own price on this channel: SKU · price" Style="{StaticResource Caption}" />
+                                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Prices}" Spacing="6">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:ChannelPriceEditor">
+                                                    <Grid ColumnDefinitions="2*,*,Auto" ColumnSpacing="6">
+                                                        <Entry Text="{Binding ProductText}" Placeholder="SKU or name" />
+                                                        <Entry Grid.Column="1" Text="{Binding PriceText}" Placeholder="Price" Keyboard="Numeric" />
+                                                        <Button Grid.Column="2" Text="✕" Style="{StaticResource SecondaryButton}" Padding="12,0"
+                                                                Command="{Binding RemoveChannelPriceCommand, Source={RelativeSource AncestorType={x:Type vm:FoodSettingsViewModel}}, x:DataType=vm:FoodSettingsViewModel}"
+                                                                CommandParameter="{Binding .}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </VerticalStackLayout>
+                                        <Button Text="Add an item price" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start"
+                                                Command="{Binding AddChannelPriceCommand, Source={RelativeSource AncestorType={x:Type vm:FoodSettingsViewModel}}, x:DataType=vm:FoodSettingsViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Button Text="Add a delivery channel" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Command="{Binding AddChannelCommand}" />
                 </VerticalStackLayout>
             </Border>
 

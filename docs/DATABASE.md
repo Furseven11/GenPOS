@@ -171,6 +171,15 @@ rows default to 1) · open orders' `lines_json` gains paid quantities, the split
 column change) · food settings gain service charge %, order types, before/after SC/PWD, the SVCCHG product id, tips,
 take-out items per beneficiary and the default group method · `cash_movements.reason` gains `Tip`.
 
+**Sprint 08e step 4 (SQLite, migration `S8e4_DeliveryFoodReports`)** — `menu_availability_changes` **S8e4** (append-only:
+tenant, branch, product, available, changed_at, changed_by; one row per Today's menu tick; index branch + changed_at)
+· `sales.channel_id`, `channel_name` (snapshot), `channel_order_id` (the app's order number), `channel_commission_percent`
+(scaled) and `channel_commission` (money, of the total), `guest_count` (from the open order, first bill only),
+`server_user_id` (who opened the order) · index `kitchen_tickets` (branch_id, created_at) for the cancels report ·
+food settings gain the delivery channels (name, commission %, markup %, round-to, payment method code, own item prices,
+on/off) · open orders' `lines_json` gains the channel id and order number (no column change) · `sale_lines.price_source`
+gains `Channel`.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

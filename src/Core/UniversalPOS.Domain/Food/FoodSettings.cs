@@ -197,7 +197,7 @@ public sealed record DeliveryChannel(
 /// configuration, never constants in code.
 /// </summary>
 /// <param name="Enabled">Shows the food screens (order type, Menu chip, add-ons, Today's menu).</param>
-/// <param name="ContainerProductId">Product added once to a take-out sale (the "lalagyan"/packaging charge); null = none.</param>
+/// <param name="ContainerProductId">Product added once to a take-out or delivery sale (the "lalagyan"/packaging charge); null = none.</param>
 /// <param name="KitchenTickets">Open orders print kitchen tickets ("Send to kitchen"); off by default (Step 2).</param>
 /// <param name="Stations">Kitchen stations; items not in any station's categories go to the first station, or to
 /// "Kitchen" when there are none.</param>

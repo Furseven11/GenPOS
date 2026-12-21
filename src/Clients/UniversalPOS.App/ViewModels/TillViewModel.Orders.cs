@@ -160,7 +160,10 @@ public sealed partial class TillViewModel
         }
 
         var unsent = _lines.Count(l => l.SentAt is null);
-        var parts = new List<string> { CurrentOrderType == OrderType.TakeOut ? "Take-out" : "Dine-in" };
+        var parts = new List<string>
+        {
+            CurrentOrderType switch { OrderType.TakeOut => "Take-out", OrderType.Delivery => ChannelText, _ => "Dine-in" },
+        };
         if (_order.GuestCount > 0)
         {
             parts.Add($"{_order.GuestCount} guest{(_order.GuestCount == 1 ? string.Empty : "s")}");
@@ -207,6 +210,7 @@ public sealed partial class TillViewModel
         SaleDiscountText = view.Cart.SaleDiscount == 0 ? string.Empty : view.Cart.SaleDiscount.ToString("0.##", CultureInfo.CurrentCulture);
         WholesaleAll = view.Cart.PriceMode == PriceMode.WholesaleAll;
         CurrentOrderType = view.OrderType;
+        SetChannel(view.Cart.ChannelId, view.Cart.ChannelOrderId);
         _containerRemoved = true; // the order already has the container line, or it was removed on purpose
         // SC/PWD ticks are not kept on the order: carry them over to the same lines (saving keeps the line order).
         var before = _lines;
