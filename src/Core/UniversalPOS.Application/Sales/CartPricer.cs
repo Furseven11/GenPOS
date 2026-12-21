@@ -12,7 +12,7 @@ namespace UniversalPOS.Application.Sales;
 
 /// <summary>A priced cart with the domain drafts the checkout turns into a sale.</summary>
 internal sealed record PricingResult(PricedCart Cart, IReadOnlyList<SaleLineDraft> Drafts, Money SaleDiscount, SalesSettings Settings,
-    Compliance.SpecialResolution? Special = null);
+    Compliance.SpecialResolution? Special = null, Domain.Food.DeliveryChannel? Channel = null);
 
 /// <summary>
 /// Prices a cart from the database every time: store price in force, quantity breaks and the price mode, overrides,
@@ -68,6 +68,7 @@ public sealed class CartPricer(
             : new HashSet<Guid>();
         var addOns = cart.Lines.Any(l => l.AddOnOf is not null) ? await AddOnContextAsync(actor.TenantId, ct) : null;
         var food = addOns?.Settings ?? (cart.OrderType != OrderType.None ? await foodSettings.GetAsync(actor.TenantId, ct) : null);
+        var channel = Channel(food, cart);
         var pickMode = special?.Request.Split == Domain.Compliance.GroupSplit.PickItems;
         if (!pickMode && cart.Lines.Any(l => l.Picks is { Count: > 0 }))
         {
@@ -126,6 +127,17 @@ public sealed class CartPricer(
             var (price, source) = addOnPrice is { } fixedPrice
                 ? (new Money(SaleMath.Centavos(fixedPrice)), LinePriceSource.AddOn)
                 : PriceBreaks.Apply(retail!.Amount, active, qty, cart.PriceMode);
+
+            // A delivery channel's own price list replaces store prices and quantity breaks (add-ons priced by their group keep that price).
+            if (channel is not null && addOnPrice is null)
+            {
+                var (channelPrice, changed) = channel.PriceFor(product.Id, unit.Id == product.BaseUnitId, retail!.Amount);
+                if (changed)
+                {
+                    (price, source, listPrice, active) = (channelPrice, LinePriceSource.Channel, channelPrice, []);
+                }
+            }
+
             if (addOnPrice is not null && input.OverridePrice is not null)
             {
                 throw new ValidationException($"{product.Name}: the add-on price comes from the add-on group and can't be changed here.");
@@ -253,8 +265,8 @@ public sealed class CartPricer(
             totals.VatableSales.Amount, totals.Vat.Amount, totals.VatExemptSales.Amount, totals.ZeroRatedSales.Amount,
             drafts.Sum(d => d.Quantity.Value), decimal.Round(maxPercent, 2), settings.DiscountLimitPercent, hasOverride,
             totals.SpecialDiscounts.Amount, totals.VatExemptions.Amount, special?.Rule.Code, note,
-            totals.Total.Amount >= complianceSettings.BuyerDetailsThreshold, serviceCharge, serviceLabel);
-        return new PricingResult(priced, drafts, saleDiscount, settings, special);
+            totals.Total.Amount >= complianceSettings.BuyerDetailsThreshold, serviceCharge, serviceLabel, channel?.Name);
+        return new PricingResult(priced, drafts, saleDiscount, settings, special, channel);
     }
 
     /// <summary>
@@ -285,6 +297,28 @@ public sealed class CartPricer(
                     $"Take-out and delivery: {people[b].Name} can get the discount on at most {food.TakeOutItemsPerBeneficiary} items (a single meal).");
             }
         }
+    }
+
+    /// <summary>The cart's delivery channel: only on delivery orders, and only an active channel of the food settings.</summary>
+    private static Domain.Food.DeliveryChannel? Channel(Domain.Food.FoodSettings? food, CartInput cart)
+    {
+        if (cart.ChannelOrderId is { Length: > Sale.ChannelOrderIdMaxLength })
+        {
+            throw new ValidationException($"The delivery app's order number is at most {Sale.ChannelOrderIdMaxLength} characters.");
+        }
+
+        if (cart.ChannelId is not { } id)
+        {
+            return null;
+        }
+
+        if (cart.OrderType != OrderType.Delivery)
+        {
+            throw new ValidationException("Choose Delivery as the order type for a delivery channel.");
+        }
+
+        return food?.ChannelList.FirstOrDefault(c => c.Id == id && c.Active)
+               ?? throw new ValidationException("That delivery channel was removed or switched off. Choose another one.");
     }
 
     /// <summary>The service charge line: the built-in SVCCHG product's tax category, ₱ amount as its price, quantity 1.</summary>

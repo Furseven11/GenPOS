@@ -30,6 +30,10 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         b.Property(x => x.SpecialDiscountType).HasMaxLength(20);
         b.Property(x => x.BeneficiaryName).HasMaxLength(100);
         b.Property(x => x.SpecialSplit).HasConversion<string>().HasMaxLength(20).HasDefaultValue(Domain.Compliance.GroupSplit.None);
+        b.Property(x => x.ChannelName).HasMaxLength(40);
+        b.Property(x => x.ChannelOrderId).HasMaxLength(Sale.ChannelOrderIdMaxLength);
+        b.Property(x => x.ChannelCommissionPercent).HasConversion<DecimalToScaledLongConverter>();
+        b.Ignore(x => x.ServiceChargeTotal);
         b.Property(x => x.BuyerName).HasMaxLength(120);
         b.Property(x => x.BuyerAddress).HasMaxLength(200);
         b.Property(x => x.BuyerTinProtected).HasColumnName("buyer_tin_encrypted").HasMaxLength(500);

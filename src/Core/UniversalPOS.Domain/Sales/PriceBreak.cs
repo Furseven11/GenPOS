@@ -78,6 +78,9 @@ public enum LinePriceSource
 
     /// <summary>The service charge line (Sprint 08e Step 3), worked out from the food settings' percent.</summary>
     ServiceCharge = 6,
+
+    /// <summary>The delivery channel's own price or marked-up price (Sprint 08e Step 4).</summary>
+    Channel = 7,
 }
 
 public sealed record ActiveBreak(Quantity MinQuantity, Money Price);

@@ -190,8 +190,13 @@ public sealed class CheckoutHandler(
                 group.Add(new GroupBeneficiary(b.Id, person.Name));
             }
 
+            var channel = priced.Channel is { } ch
+                ? new SaleChannel(ch.Id, ch.Name, string.IsNullOrWhiteSpace(command.Cart.ChannelOrderId) ? null : command.Cart.ChannelOrderId.Trim(),
+                    ch.CommissionPercent)
+                : null;
+            var (guests, server) = openOrder is null ? (0, (Guid?)null) : Food.OpenOrderHandler.Covers(openOrder);
             var extras = new SaleExtras(invoiceNumber, special?.Request, beneficiary?.Id, special?.Name, buyer.Name, buyer.Address, buyer.TinProtected, recipient,
-                command.Cart.OrderType, special is { IsGroup: true } ? group : null);
+                command.Cart.OrderType, special is { IsGroup: true } ? group : null, channel, guests, server);
             var saleId = ids.NewId();
             sale = Rule(() => new Sale(saleId, actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, number, command.Cart.PriceMode,
                 customerName, priced.Drafts, priced.SaleDiscount, tenders, now, actor.ApprovedBy, customer?.Id, extras));
@@ -254,6 +259,8 @@ public sealed class CheckoutHandler(
                     beneficiaries = sale.Beneficiaries.Count == 0 ? (int?)null : sale.Beneficiaries.Count,
                     tip = tip > 0 ? tip : (decimal?)null,
                     openOrder = openOrder?.Label,
+                    channel = sale.ChannelName,
+                    channelOrder = sale.ChannelOrderId,
                     approvedBy = actor.ApprovedBy,
                 })), ct);
             var creditInfo = charge is not null && customer is not null
@@ -752,6 +759,13 @@ public sealed class CheckoutHandler(
         s.DiscountRecipientIdLast4,
         PriceMode = s.PriceMode.ToString(),
         OrderType = s.OrderType.ToString(),
+        s.ChannelId,
+        s.ChannelName,
+        s.ChannelOrderId,
+        s.ChannelCommissionPercent,
+        ChannelCommission = s.ChannelCommission.Amount,
+        s.GuestCount,
+        s.ServerUserId,
         s.CustomerName,
         s.CustomerId,
         Charged = s.ChargedAmount.Amount,

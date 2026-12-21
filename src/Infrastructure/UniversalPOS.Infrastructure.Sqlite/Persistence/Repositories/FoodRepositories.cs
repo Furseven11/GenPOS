@@ -57,6 +57,13 @@ internal sealed class MenuAvailabilityRepository(LocalDbContext db) : IMenuAvail
             .ToListAsync(cancellationToken)).ToHashSet();
 
     public void Add(MenuAvailability availability) => db.MenuAvailability.Add(availability);
+
+    public void AddChange(MenuAvailabilityChange change) => db.MenuAvailabilityChanges.Add(change);
+
+    public async Task<IReadOnlyList<MenuAvailabilityChange>> ListChangesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        await db.MenuAvailabilityChanges.AsNoTracking().Where(c => c.BranchId == branchId && c.ChangedAt >= fromUtc && c.ChangedAt < toUtc)
+            .OrderBy(c => c.ChangedAt).ToListAsync(cancellationToken);
 }
 
 internal sealed class OpenOrderRepository(LocalDbContext db) : IOpenOrderRepository
@@ -79,6 +86,17 @@ internal sealed class OpenOrderRepository(LocalDbContext db) : IOpenOrderReposit
     }
 
     public void Add(OpenOrder order) => db.OpenOrders.Add(order);
+
+    public async Task<IReadOnlyDictionary<Guid, string>> OrderLabelsAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken cancellationToken = default)
+    {
+        if (orderIds.Count == 0)
+        {
+            return new Dictionary<Guid, string>();
+        }
+
+        var rows = await db.OpenOrders.AsNoTracking().Where(o => orderIds.Contains(o.Id)).ToListAsync(cancellationToken);
+        return rows.ToDictionary(o => o.Id, o => o.Label);
+    }
 }
 
 internal sealed class KitchenTicketRepository(LocalDbContext db) : IKitchenTicketRepository
@@ -95,4 +113,10 @@ internal sealed class KitchenTicketRepository(LocalDbContext db) : IKitchenTicke
         await db.KitchenTickets.AsNoTracking().Where(t => t.OrderId == orderId).OrderBy(t => t.Number).ToListAsync(cancellationToken);
 
     public void Add(KitchenTicket ticket) => db.KitchenTickets.Add(ticket);
+
+    public async Task<IReadOnlyList<KitchenTicket>> ListCancelsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        await db.KitchenTickets.AsNoTracking()
+            .Where(t => t.BranchId == branchId && t.Kind == KitchenTicketKind.Cancel && t.CreatedAt >= fromUtc && t.CreatedAt < toUtc)
+            .OrderBy(t => t.CreatedAt).ToListAsync(cancellationToken);
 }

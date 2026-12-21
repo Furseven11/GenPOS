@@ -35,6 +35,8 @@ public sealed record CartLineInput(
     DateTimeOffset? SentAt = null,
     IReadOnlyList<SpecialPick>? Picks = null);
 
+/// <param name="ChannelId">Delivery channel (Sprint 08e Step 4, delivery orders only): its own prices apply.</param>
+/// <param name="ChannelOrderId">The delivery app's own order number, typed in by hand.</param>
 public sealed record CartInput(
     PriceMode PriceMode,
     IReadOnlyList<CartLineInput> Lines,
@@ -43,7 +45,9 @@ public sealed record CartInput(
     string? CustomerName = null,
     Guid? CustomerId = null,
     Compliance.SpecialDiscountInput? Special = null,
-    OrderType OrderType = OrderType.None)
+    OrderType OrderType = OrderType.None,
+    Guid? ChannelId = null,
+    string? ChannelOrderId = null)
 {
     public static CartInput Empty { get; } = new(PriceMode.Auto, []);
 }
@@ -102,7 +106,8 @@ public sealed record PricedCart(
     string? SpecialNote = null,
     bool AskBuyerDetails = false,
     decimal ServiceCharge = 0,
-    string? ServiceChargeLabel = null);
+    string? ServiceChargeLabel = null,
+    string? ChannelName = null);
 
 /// <summary>Money handed over in one way of paying.</summary>
 public sealed record TenderInput(string MethodCode, decimal Amount, string? Reference = null);

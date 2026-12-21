@@ -99,6 +99,98 @@ public sealed record KitchenStation(Guid Id, string Name, IReadOnlyList<Guid> Ca
     }
 }
 
+/// <summary>A delivery channel's own price for a menu item (Sprint 08e Step 4), for one of the item's base unit.</summary>
+public sealed record ChannelPrice(Guid ProductId, decimal Price);
+
+/// <summary>
+/// A delivery channel (Sprint 08e Step 4): GrabFood, foodpanda, own rider, Facebook orders. Orders are typed in by hand;
+/// there is no connection to the apps. Prices on the channel are its own price list: an item's own price when one is
+/// listed, otherwise the store price plus <see cref="MarkupPercent"/>, rounded up to <see cref="RoundTo"/>.
+/// </summary>
+/// <param name="CommissionPercent">What the app keeps of each order's total (for the commissions report; not on the bill).</param>
+/// <param name="MarkupPercent">Added to store prices for items with no price of their own (0 = store prices).</param>
+/// <param name="RoundTo">Marked-up prices are rounded up to this many pesos (0 = to the centavo; e.g. 1 or 5).</param>
+/// <param name="PaymentMethodCode">The payment method the till picks for the channel (e.g. the app pays the store); null = ask.</param>
+/// <param name="Prices">Items with their own price on this channel, for the item's base unit.</param>
+public sealed record DeliveryChannel(
+    Guid Id,
+    string Name,
+    decimal CommissionPercent = 0,
+    decimal MarkupPercent = 0,
+    decimal RoundTo = 0,
+    string? PaymentMethodCode = null,
+    IReadOnlyList<ChannelPrice>? Prices = null,
+    bool Active = true)
+{
+    public const int NameMaxLength = 40;
+    public const int MaxChannels = 10;
+    public const int MaxPrices = 500;
+    public const decimal MaxCommissionPercent = 60m;
+    public const decimal MaxMarkupPercent = 100m;
+    public const decimal MaxRoundTo = 100m;
+
+    public IReadOnlyList<ChannelPrice> PriceList => Prices ?? [];
+
+    /// <summary>The channel price of a line priced <paramref name="storePrice"/> at the store; Changed = false when it is the store price.</summary>
+    public (Money Price, bool Changed) PriceFor(Guid productId, bool baseUnit, Money storePrice)
+    {
+        if (baseUnit && PriceList.FirstOrDefault(p => p.ProductId == productId) is { } own)
+        {
+            return (new Money(own.Price), own.Price != storePrice.Amount);
+        }
+
+        if (MarkupPercent <= 0)
+        {
+            return (storePrice, false);
+        }
+
+        var raised = storePrice.Amount * (1 + MarkupPercent / 100m);
+        var rounded = RoundTo > 0 ? Math.Ceiling(raised / RoundTo) * RoundTo : Math.Ceiling(raised * 100m) / 100m;
+        return (new Money(rounded), rounded != storePrice.Amount);
+    }
+
+    public void Validate()
+    {
+        Guard.NotEmpty(Id, "Delivery channel");
+        var name = Guard.Required(Name, "Channel name", NameMaxLength);
+        static bool Centavos(decimal d) => d == decimal.Round(d, 2);
+        if (CommissionPercent < 0 || CommissionPercent > MaxCommissionPercent || !Centavos(CommissionPercent))
+        {
+            throw new DomainException($"{name}: the commission is 0 to {MaxCommissionPercent:0} %, at most 2 decimals.");
+        }
+
+        if (MarkupPercent < 0 || MarkupPercent > MaxMarkupPercent || !Centavos(MarkupPercent))
+        {
+            throw new DomainException($"{name}: the price markup is 0 to {MaxMarkupPercent:0} %, at most 2 decimals.");
+        }
+
+        if (RoundTo < 0 || RoundTo > MaxRoundTo || !Centavos(RoundTo))
+        {
+            throw new DomainException($"{name}: round prices to 0 (centavos) up to ₱{MaxRoundTo:0}.");
+        }
+
+        if (PaymentMethodCode is { } code && (string.IsNullOrWhiteSpace(code) || code.Length > 20))
+        {
+            throw new DomainException($"{name}: choose the payment method or none.");
+        }
+
+        if (PriceList.Count > MaxPrices)
+        {
+            throw new DomainException($"{name}: at most {MaxPrices} item prices.");
+        }
+
+        if (PriceList.Any(p => p.ProductId == Guid.Empty || p.Price < 0 || !Centavos(p.Price)))
+        {
+            throw new DomainException($"{name}: each item price is ₱0 or more, in centavos.");
+        }
+
+        if (PriceList.Select(p => p.ProductId).Distinct().Count() != PriceList.Count)
+        {
+            throw new DomainException($"{name}: an item has two prices.");
+        }
+    }
+}
+
 /// <summary>
 /// Food service settings (business_settings key "food", Sprint 08e): the carinderia/restaurant screens, the default
 /// order type, the take-out container charge and the add-on groups (rice, sauces, set-meal choices). Versioned
@@ -118,6 +210,7 @@ public sealed record KitchenStation(Guid Id, string Name, IReadOnlyList<Guid> Ca
 /// <param name="TakeOutItemsPerBeneficiary">Take-out and delivery SC/PWD: the beneficiaries' items must be ticked, at most
 /// this many per person (a single-serving meal: viand, rice, drink). 0 = no limit.</param>
 /// <param name="DefaultGroupSplit">How a dine-in group shares the SC/PWD discount when more than one person eats.</param>
+/// <param name="Channels">Delivery channels (Step 4), shown when the order type is Delivery.</param>
 public sealed record FoodSettings(
     bool Enabled,
     OrderType DefaultOrderType,
@@ -131,8 +224,11 @@ public sealed record FoodSettings(
     Guid? ServiceChargeProductId = null,
     bool Tips = false,
     int TakeOutItemsPerBeneficiary = 3,
-    GroupSplit DefaultGroupSplit = GroupSplit.ProRata)
+    GroupSplit DefaultGroupSplit = GroupSplit.ProRata,
+    IReadOnlyList<DeliveryChannel>? Channels = null)
 {
+    public IReadOnlyList<DeliveryChannel> ChannelList => Channels ?? [];
+
     public const string DefaultStationName = "Kitchen";
 
     public const decimal MaxServiceChargePercent = 20m;
@@ -215,6 +311,22 @@ public sealed record FoodSettings(
         if (DefaultGroupSplit is not (GroupSplit.ProRata or GroupSplit.PickItems))
         {
             throw new DomainException("A group shares the SC/PWD discount pro-rata or by picked items.");
+        }
+
+        if (ChannelList.Count > DeliveryChannel.MaxChannels)
+        {
+            throw new DomainException($"At most {DeliveryChannel.MaxChannels} delivery channels.");
+        }
+
+        foreach (var c in ChannelList)
+        {
+            c.Validate();
+        }
+
+        if (ChannelList.Select(c => c.Id).Distinct().Count() != ChannelList.Count
+            || ChannelList.Select(c => c.Name.Trim().ToUpperInvariant()).Distinct().Count() != ChannelList.Count)
+        {
+            throw new DomainException("Each delivery channel needs its own name.");
         }
 
         if (StationList.Select(st => st.Id).Distinct().Count() != StationList.Count

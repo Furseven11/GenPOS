@@ -18,6 +18,13 @@ public interface IMenuAvailabilityRepository
     Task<IReadOnlySet<Guid>> ListSoldOutAsync(Guid branchId, CancellationToken cancellationToken = default);
 
     void Add(MenuAvailability availability);
+
+    /// <summary>Append-only history of ticks (Sprint 08e Step 4).</summary>
+    void AddChange(MenuAvailabilityChange change);
+
+    /// <summary>The store's ticks in a period, oldest first.</summary>
+    Task<IReadOnlyList<MenuAvailabilityChange>> ListChangesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IOpenOrderRepository
@@ -32,6 +39,9 @@ public interface IOpenOrderRepository
     Task<int> LastNumberAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken = default);
 
     void Add(OpenOrder order);
+
+    /// <summary>The open orders' labels by id (closed ones included), for reports.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> OrderLabelsAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken cancellationToken = default);
 }
 
 public interface IKitchenTicketRepository
@@ -40,6 +50,10 @@ public interface IKitchenTicketRepository
     Task<int> LastNumberAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<KitchenTicket>> ListForOrderAsync(Guid orderId, CancellationToken cancellationToken = default);
+
+    /// <summary>The store's CANCEL tickets in a period, oldest first (kitchen cancels report).</summary>
+    Task<IReadOnlyList<KitchenTicket>> ListCancelsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
 
     void Add(KitchenTicket ticket);
 }

@@ -167,4 +167,55 @@ public sealed class FoodPersistenceTests : IAsyncLifetime
         rest.BillPrints.ShouldBe(1);
         rest.Payments!.Single().Total.ShouldBe(sale.Total.Amount);
     }
+
+    [Fact]
+    public async Task Delivery_channels_and_the_food_reports_run_on_the_real_database()
+    {
+        await _db.CreateBusinessAsync();
+        await InScopeAsync(async sp => await sp.GetRequiredService<SignInHandler>().SignInWithPinAsync(LocalDatabase.OwnerUsername, LocalDatabase.OwnerPin));
+        await InScopeAsync(async sp => { await TestShift.EnsureOpenAsync(sp); return 0; });
+        var unit = await _db.WithDbAsync(db => db.Units.Where(u => u.Code == "ORDER").Select(u => u.Id).SingleAsync());
+        var vat = await _db.WithDbAsync(db => db.TaxCategories.Where(t => t.Code == DefaultTaxCategories.Vat).Select(t => t.Id).SingleAsync());
+        var adobo = await InScopeAsync(sp => sp.GetRequiredService<ProductManagementHandler>()
+            .CreateAsync(new CreateProductCommand("ADOBO", "Pork adobo", null, ProductType.Menu, unit, vat, null, null, false, null, 60m)));
+        var grab = new DeliveryChannel(Guid.CreateVersion7(), "GrabFood", 30m, 0m, 0m, null, [new ChannelPrice(adobo, 80m)]);
+        await InScopeAsync(async sp =>
+        {
+            await sp.GetRequiredService<FoodHandler>().SaveSettingsAsync(new SaveFoodSettingsCommand(
+                new FoodSettings(true, OrderType.DineIn, null, [], ServiceChargePercent: 10m, Channels: [grab])));
+            return 0;
+        });
+        var dineIn = new CartInput(PriceMode.Auto, [new CartLineInput(adobo, unit, 2)], OrderType: OrderType.DineIn);
+        var order = await InScopeAsync(sp => sp.GetRequiredService<OpenOrderHandler>().SaveAsync(new SaveOpenOrderCommand(null, "Juan", OrderType.DineIn, 2, dineIn)));
+        await InScopeAsync(sp => sp.GetRequiredService<CheckoutHandler>()
+            .CompleteAsync(new CompleteSaleCommand(order.Cart, [new TenderInput("CASH", 132m)], OpenOrderId: order.Id)));
+        var delivery = new CartInput(PriceMode.Auto, [new CartLineInput(adobo, unit, 1)], OrderType: OrderType.Delivery, ChannelId: grab.Id,
+            ChannelOrderId: "GF-7");
+        await InScopeAsync(sp => sp.GetRequiredService<CheckoutHandler>().CompleteAsync(new CompleteSaleCommand(delivery, [new TenderInput("CASH", 80m)])));
+        await InScopeAsync(async sp => await sp.GetRequiredService<FoodHandler>().SetAvailabilityAsync(new SetMenuAvailabilityCommand([adobo], false)));
+
+        var sale = await _db.WithDbAsync(db => db.Sales.SingleAsync(s => s.ChannelId != null));
+        sale.ChannelName.ShouldBe("GrabFood");
+        sale.ChannelOrderId.ShouldBe("GF-7");
+        sale.ChannelCommissionPercent.ShouldBe(30m);
+        sale.ChannelCommission.Amount.ShouldBe(24m);
+        sale.Lines.Single().PriceSource.ShouldBe(LinePriceSource.Channel);
+        (await _db.WithDbAsync(db => db.Sales.SingleAsync(s => s.ChannelId == null))).GuestCount.ShouldBe(2);
+
+        var types = await InScopeAsync(async sp =>
+        {
+            var reports = sp.GetRequiredService<Application.Reports.ReportsHandler>();
+            var (from, to) = await reports.ResolveAsync(Application.Reports.ReportPeriod.Today);
+            return (await reports.RunAsync(Application.Reports.ReportKind.FoodByOrderType, from, to),
+                await reports.RunAsync(Application.Reports.ReportKind.FoodByChannel, from, to),
+                await reports.RunAsync(Application.Reports.ReportKind.FoodSoldOut, from, to),
+                await reports.RunAsync(Application.Reports.ReportKind.FoodKitchenCancels, from, to));
+        });
+        types.Item1.Rows.Select(r => r[0]).ShouldBe(["Dine-in", "Delivery"]);
+        types.Item1.Rows[0].ShouldBe(["Dine-in", "1", "2", "132.00", "132.00", "66.00", "12.00"]);
+        types.Item2.Rows.Single().ShouldBe(["GrabFood", "1", "80.00", "24.00", "56.00", "80.00"]);
+        types.Item3.Rows.Single()[0].ShouldBe("Pork adobo");
+        types.Item3.Rows.Single()[2].ShouldBe("Still sold out");
+        types.Item4.Rows.ShouldBeEmpty();
+    }
 }

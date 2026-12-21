@@ -57,7 +57,9 @@ public sealed record OrderData(
     Guid? CustomerId = null,
     IReadOnlyList<OrderPayment>? Payments = null,
     int BillPrints = 0,
-    DateTimeOffset? BillPrintedAt = null)
+    DateTimeOffset? BillPrintedAt = null,
+    Guid? ChannelId = null,
+    string? ChannelOrderId = null)
 {
     public IReadOnlyList<OrderPayment> PaymentList => Payments ?? [];
 }
@@ -120,7 +122,8 @@ public sealed record BillData(
     bool Reprint,
     PricedCart Cart,
     IReadOnlyList<OrderPayment> Paid,
-    string? SpecialLine);
+    string? SpecialLine,
+    string? Channel = null);
 
 /// <summary>Store name and address for a bill header.</summary>
 public sealed record DocumentHeaderData(string BusinessName, string StoreName, string? Address);

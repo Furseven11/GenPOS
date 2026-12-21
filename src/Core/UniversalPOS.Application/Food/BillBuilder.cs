@@ -40,6 +40,11 @@ public static class BillBuilder
         lines.Add(new ReceiptColumnsLine(string.Join(" · ", new[] { type, guests }.Where(s => s is not null)),
             data.LocalTime.ToString("MMM d HH:mm", CultureInfo.InvariantCulture)));
         lines.Add(new ReceiptColumnsLine("Server", data.ServerName));
+        if (data.Channel is not null)
+        {
+            lines.Add(new ReceiptColumnsLine("Channel", data.Channel));
+        }
+
         lines.Add(new ReceiptSeparatorLine());
         foreach (var l in cart.Lines)
         {

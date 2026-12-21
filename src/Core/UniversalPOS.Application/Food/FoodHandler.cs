@@ -72,6 +72,13 @@ public sealed class FoodHandler(
             throw new ValidationException("A menu item in an add-on group was not found.");
         }
 
+        var priced = s.ChannelList.SelectMany(c => c.PriceList).Select(p => p.ProductId).ToHashSet();
+        var pricedFound = (await products.ListByIdsAsync(priced, cancellationToken)).Where(p => p.TenantId == actor.TenantId).Select(p => p.Id).ToHashSet();
+        if (priced.Any(id => !pricedFound.Contains(id)))
+        {
+            throw new ValidationException("An item priced on a delivery channel was not found.");
+        }
+
         var before = await settings.GetAsync(actor.TenantId, cancellationToken);
 
         // The service charge product is the app's own: created the first time the charge is switched on, kept afterwards.
@@ -239,6 +246,7 @@ public sealed class FoodHandler(
                 }
 
                 changed++;
+                availability.AddChange(new MenuAvailabilityChange(ids.NewId(), actor.TenantId, actor.BranchId, p.Id, command.Available, now, actor.UserId));
                 await outbox.EnqueueAsync(FoodEvents.AvailabilitySet, "menu_availability", row.Id,
                     new { row.Id, row.TenantId, row.BranchId, row.ProductId, row.Available, row.ChangedAt, row.ChangedBy }, ct);
             }

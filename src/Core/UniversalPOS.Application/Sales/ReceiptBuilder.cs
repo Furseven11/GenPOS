@@ -95,6 +95,11 @@ public static partial class ReceiptBuilder
             lines.Add(new ReceiptTextLine(orderType, ReceiptAlignment.Center, Bold: true));
         }
 
+        if (ChannelText(s.ChannelName, s.ChannelOrderId) is { } channel)
+        {
+            lines.Add(new ReceiptColumnsLine("Channel", channel));
+        }
+
         lines.Add(new ReceiptSeparatorLine());
         foreach (var l in s.Lines)
         {
@@ -411,6 +416,10 @@ public static partial class ReceiptBuilder
 
         return sb.ToString();
     }
+
+    /// <summary>"GrabFood #GF-123": a delivery channel and the app's order number (Sprint 08e Step 4); null when none.</summary>
+    public static string? ChannelText(string? channel, string? orderId) =>
+        channel is null ? null : orderId is null ? channel : $"{channel} #{orderId}";
 
     /// <summary>"DINE-IN", "TAKE-OUT" or "DELIVERY" for a food order; null for an ordinary store sale.</summary>
     public static string? OrderTypeText(OrderType type) => type switch

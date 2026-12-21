@@ -24,6 +24,7 @@ public sealed class ReadingHandler(
     ICashRepository cash,
     IReadingRepository readings,
     ITerminalTotalsRepository totals,
+    ISaleRepository sales,
     IDocumentSeriesRepository series,
     CashSupport support,
     ComplianceService compliance,
@@ -81,6 +82,8 @@ public sealed class ReadingHandler(
         var movements = await cash.ListMovementsAsync(shifts.Select(s => s.Id).ToList(), cancellationToken);
         var names = await support.NamesAsync(movements.Select(m => m.UserId).Concat(shifts.Select(s => s.OpenedBy)).Append(actor.UserId),
             cancellationToken);
+        var daySales = await sales.ListByIdsAsync(
+            movements.Where(m => m.Kind == CashMovementKind.Sale).Select(m => m.DocumentId).Distinct().ToList(), cancellationToken);
         var approver = actor.ApprovedBy is null ? null : await support.NameAsync(actor.ApprovedBy, cancellationToken);
         var previous = last?.PresentGrandTotal.Amount ?? 0m;
         var fromSequence = (last?.ToSequence ?? 0) + 1;
@@ -99,7 +102,7 @@ public sealed class ReadingHandler(
             var counter = long.Parse(await compliance.NextNumberAsync(actor, SeriesType.ZReading, ct), CultureInfo.InvariantCulture);
             var number = "Z-" + DocumentSeries.Format(counter);
             t = ReadingCalculator.Day(entries, shifts, movements, names, number, counter, businessDate, StoreTime.ToLocal(from, zone),
-                StoreTime.ToLocal(now, zone), previous, names[actor.UserId], approver);
+                StoreTime.ToLocal(now, zone), previous, names[actor.UserId], approver, daySales);
             var journal = ReceiptBuilder.BuildReading(header, t, PaperWidth.Mm80);
             var totalsT = t;
             reading = Rule(() => new Reading(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, ReadingType.Z, number, counter, null, businessDate,

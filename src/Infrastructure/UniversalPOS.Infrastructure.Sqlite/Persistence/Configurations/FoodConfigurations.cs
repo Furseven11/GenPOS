@@ -22,6 +22,21 @@ internal sealed class MenuAvailabilityConfiguration : IEntityTypeConfiguration<M
     }
 }
 
+/// <summary>Append-only history of Today's menu ticks (Sprint 08e Step 4), for the sold-out times report.</summary>
+internal sealed class MenuAvailabilityChangeConfiguration : IEntityTypeConfiguration<MenuAvailabilityChange>
+{
+    public void Configure(EntityTypeBuilder<MenuAvailabilityChange> b)
+    {
+        b.ToTable("menu_availability_changes");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.BranchId, x.ChangedAt });
+    }
+}
+
 /// <summary>Open orders (Sprint 08e Step 2): working documents with their lines as JSON until paid.</summary>
 internal sealed class OpenOrderConfiguration : IEntityTypeConfiguration<OpenOrder>
 {
@@ -59,6 +74,7 @@ internal sealed class KitchenTicketConfiguration : IEntityTypeConfiguration<Kitc
         b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<OpenOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.DeviceId, x.CreatedAt });
+        b.HasIndex(x => new { x.BranchId, x.CreatedAt });
         b.HasIndex(x => x.OrderId);
     }
 }

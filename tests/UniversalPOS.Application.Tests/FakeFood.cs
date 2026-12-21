@@ -59,4 +59,22 @@ internal sealed partial class FakeStore : IFoodSettingsRepository, IMenuAvailabi
         Task.FromResult<IReadOnlySet<Guid>>(MenuAvailability.Where(a => a.BranchId == branchId && !a.Available).Select(a => a.ProductId).ToHashSet());
 
     public void Add(MenuAvailability availability) => Stage(() => MenuAvailability.Add(availability));
+
+    public List<MenuAvailabilityChange> MenuAvailabilityChanges { get; } = [];
+
+    public void AddChange(MenuAvailabilityChange change) => Stage(() => MenuAvailabilityChanges.Add(change));
+
+    Task<IReadOnlyList<MenuAvailabilityChange>> IMenuAvailabilityRepository.ListChangesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<MenuAvailabilityChange>>(MenuAvailabilityChanges
+            .Where(c => c.BranchId == branchId && c.ChangedAt >= fromUtc && c.ChangedAt < toUtc).OrderBy(c => c.ChangedAt).ToList());
+
+    Task<IReadOnlyList<KitchenTicket>> IKitchenTicketRepository.ListCancelsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<KitchenTicket>>(KitchenTickets
+            .Where(t => t.BranchId == branchId && t.Kind == KitchenTicketKind.Cancel && t.CreatedAt >= fromUtc && t.CreatedAt < toUtc)
+            .OrderBy(t => t.CreatedAt).ToList());
+
+    Task<IReadOnlyDictionary<Guid, string>> IOpenOrderRepository.OrderLabelsAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(OpenOrders.Where(o => orderIds.Contains(o.Id)).ToDictionary(o => o.Id, o => o.Label));
 }

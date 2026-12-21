@@ -110,7 +110,9 @@ public sealed class OpenOrderHandler(
         }
 
         var data = new OrderData(lines, command.Cart.PriceMode, command.Cart.SaleDiscount, command.Cart.SaleDiscountPercent,
-            Clean(command.Cart.CustomerName), command.Cart.CustomerId, before?.Payments, before?.BillPrints ?? 0, before?.BillPrintedAt);
+            Clean(command.Cart.CustomerName), command.Cart.CustomerId, before?.Payments, before?.BillPrints ?? 0, before?.BillPrintedAt,
+            command.OrderType == OrderType.Delivery ? command.Cart.ChannelId : null,
+            command.OrderType == OrderType.Delivery ? Clean(command.Cart.ChannelOrderId) : null);
         data = await SnapshotAsync(actor, data, command.OrderType, cancellationToken);
         var json = JsonSerializer.Serialize(data, Json);
         var name = Clean(command.Name);
@@ -170,7 +172,7 @@ public sealed class OpenOrderHandler(
         var updated = data with { BillPrints = prints, BillPrintedAt = now };
         var document = BillBuilder.Build(new BillData(new DocumentHeaderData(profile?.DisplayName ?? "Store", branch?.Name ?? string.Empty, branch?.Address),
             order.Label, order.OrderType, order.GuestCount, server, StoreTime.ToLocal(now, zone), prints > 1, priced, data.PaymentList,
-            priced.SpecialNote), width);
+            priced.SpecialNote, ReceiptBuilder.ChannelText(priced.ChannelName, data.ChannelOrderId)), width);
         await unitOfWork.ExecuteAsync(async ct =>
         {
             order.SetLines(JsonSerializer.Serialize(updated, Json), actor.UserId, now);
@@ -380,7 +382,7 @@ public sealed class OpenOrderHandler(
             if (into is null)
             {
                 var number = await orders.LastNumberAsync(actor.DeviceId, await DayStartAsync(actor, now, ct), ct) + 1;
-                target = new OrderData(moving);
+                target = new OrderData(moving, ChannelId: fromData.ChannelId);
                 var name = Clean(command.NewOrderName);
                 into = Rule(() => new OpenOrder(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, number, name,
                     from.OrderType, 0, JsonSerializer.Serialize(target, Json), now));
@@ -465,7 +467,8 @@ public sealed class OpenOrderHandler(
             throw new ValidationException("The order has a ₱ sale discount: pay it on one bill, or change it to a % discount.");
         }
 
-        if (cart.SaleDiscount != data.SaleDiscount || cart.SaleDiscountPercent != data.SaleDiscountPercent || cart.PriceMode != data.PriceMode)
+        if (cart.SaleDiscount != data.SaleDiscount || cart.SaleDiscountPercent != data.SaleDiscountPercent || cart.PriceMode != data.PriceMode
+            || cart.ChannelId != data.ChannelId)
         {
             throw mismatch;
         }
@@ -623,8 +626,13 @@ public sealed class OpenOrderHandler(
             l.AddOnOfId is { } p && index.TryGetValue(p, out var pi) && pi < index[l.Id] ? pi : null,
             l.AddOnOfId is not null && index.ContainsKey(l.AddOnOfId.Value) ? l.AddOnGroupId : null,
             l.Id, l.SentAt)).ToList();
-        return new CartInput(data.PriceMode, lines, data.SaleDiscount, data.SaleDiscountPercent, data.CustomerName, data.CustomerId, null, orderType);
+        return new CartInput(data.PriceMode, lines, data.SaleDiscount, data.SaleDiscountPercent, data.CustomerName, data.CustomerId, null, orderType,
+            orderType == OrderType.Delivery ? data.ChannelId : null, orderType == OrderType.Delivery ? data.ChannelOrderId : null);
     }
+
+    /// <summary>Guests and server for a sale that pays the order: guests count on the order's first bill only (split bills).</summary>
+    internal static (int Guests, Guid? Server) Covers(OpenOrder order) =>
+        (Read(order).PaymentList.Count == 0 ? order.GuestCount : 0, order.OpenedBy);
 
     // ---- Helpers ----
     private async Task<OrderData> SnapshotAsync(Actor actor, OrderData data, OrderType orderType, CancellationToken ct)

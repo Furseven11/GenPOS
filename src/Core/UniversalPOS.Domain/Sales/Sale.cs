@@ -373,7 +373,16 @@ public sealed record SaleExtras(
     string? BuyerTinProtected = null,
     DiscountRecipient? DiscountRecipient = null,
     OrderType OrderType = OrderType.None,
-    IReadOnlyList<GroupBeneficiary>? Group = null);
+    IReadOnlyList<GroupBeneficiary>? Group = null,
+    SaleChannel? Channel = null,
+    int GuestCount = 0,
+    Guid? ServerUserId = null);
+
+/// <summary>
+/// The delivery channel of a delivery sale (Sprint 08e Step 4), typed in by hand: its name and commission % as they were at
+/// the time of sale, and the app's own order number.
+/// </summary>
+public sealed record SaleChannel(Guid Id, string Name, string? OrderId, decimal CommissionPercent);
 
 /// <summary>One beneficiary of a group SC/PWD bill, in the order entered (the first is also the sale's beneficiary).</summary>
 public sealed record GroupBeneficiary(Guid BeneficiaryId, string Name);
@@ -444,6 +453,31 @@ public sealed class Sale : Entity, ITenantOwned
         }
 
         OrderType = extras.OrderType;
+        if (extras.Channel is { } channel)
+        {
+            if (OrderType != OrderType.Delivery)
+            {
+                throw new DomainException("A delivery channel goes only on a delivery order.");
+            }
+
+            ChannelId = Guard.NotEmpty(channel.Id, "Delivery channel");
+            ChannelName = Guard.Required(channel.Name, "Channel name", 40);
+            ChannelOrderId = Guard.Optional(channel.OrderId, "Channel order number", ChannelOrderIdMaxLength);
+            if (channel.CommissionPercent is < 0 or > 100)
+            {
+                throw new DomainException("The channel commission is 0 to 100 %.");
+            }
+
+            ChannelCommissionPercent = channel.CommissionPercent;
+        }
+
+        if (extras.GuestCount is < 0 or > 500)
+        {
+            throw new DomainException("Guests are 0 to 500.");
+        }
+
+        GuestCount = extras.GuestCount;
+        ServerUserId = extras.ServerUserId == Guid.Empty ? null : extras.ServerUserId;
 
         InvoiceNumber = Guard.Optional(extras.InvoiceNumber, "Invoice number", 20);
         var (computed, totals) = SaleMath.Compute(lines, saleDiscount, extras.Special);
@@ -505,6 +539,7 @@ public sealed class Sale : Entity, ITenantOwned
         ZeroRatedSales = totals.ZeroRatedSales;
         SpecialDiscounts = totals.SpecialDiscounts;
         VatExemptions = totals.VatExemptions;
+        ChannelCommission = ChannelId is null ? Money.Zero : new Money(SaleMath.Centavos(Total.Amount * ChannelCommissionPercent / 100m));
         if (extras.DiscountRecipient is { } recipient && LineDiscounts + SaleDiscount > Money.Zero)
         {
             DiscountRecipientName = Guard.Optional(recipient.Name, "Discount customer name", 100);
@@ -615,6 +650,30 @@ public sealed class Sale : Entity, ITenantOwned
 
     /// <summary>Group method of the special discount (None for a one-beneficiary discount).</summary>
     public GroupSplit SpecialSplit { get; private set; }
+
+    public const int ChannelOrderIdMaxLength = 40;
+
+    /// <summary>Delivery channel (Sprint 08e Step 4); null for walk-in, dine-in and take-out sales.</summary>
+    public Guid? ChannelId { get; private set; }
+
+    public string? ChannelName { get; private set; }
+
+    /// <summary>The delivery app's own order number, typed in by the cashier.</summary>
+    public string? ChannelOrderId { get; private set; }
+
+    public decimal ChannelCommissionPercent { get; private set; }
+
+    /// <summary>What the channel keeps of the total (for the commissions report; the customer pays the total).</summary>
+    public Money ChannelCommission { get; private set; }
+
+    /// <summary>Guests (covers) of the open order the sale paid; counted on its first payment only.</summary>
+    public int GuestCount { get; private set; }
+
+    /// <summary>Who opened the order the sale paid (the server); null for a sale rung up straight at the till.</summary>
+    public Guid? ServerUserId { get; private set; }
+
+    /// <summary>The service charge on the sale (its service charge line, after discounts).</summary>
+    public Money ServiceChargeTotal => new(_lines.Where(l => l.PriceSource == LinePriceSource.ServiceCharge).Sum(l => l.Net.Amount));
 
     public Money CostTotal => new(_lines.Sum(l => l.CostAmount.Amount));
 

@@ -104,6 +104,35 @@ public static partial class ReceiptBuilder
         lines.Add(new ReceiptColumnsLine("VAT amount", Amount(t.Vat)));
         lines.Add(new ReceiptColumnsLine("VAT-exempt sales", Amount(t.VatExemptSales)));
         lines.Add(new ReceiptColumnsLine("Zero-rated sales", Amount(t.ZeroRatedSales)));
+        if (t.OrderTypes is { Count: > 0 } types)
+        {
+            lines.Add(new ReceiptSeparatorLine());
+            lines.Add(new ReceiptTextLine("BY ORDER TYPE (NO VOIDS)", Bold: true));
+            foreach (var o in types)
+            {
+                lines.Add(new ReceiptColumnsLine($"{o.Name} ({o.Count})", Amount(o.Amount)));
+            }
+
+            foreach (var c in t.Channels ?? [])
+            {
+                lines.Add(new ReceiptColumnsLine($"  {c.Name} ({c.Count})", Amount(c.Amount)));
+                if (c.Commission != 0)
+                {
+                    lines.Add(new ReceiptColumnsLine("    commission", Amount(c.Commission)));
+                }
+            }
+
+            if (t.Guests > 0)
+            {
+                lines.Add(new ReceiptColumnsLine("Guests", t.Guests.ToString(CultureInfo.InvariantCulture)));
+            }
+
+            if (t.ServiceCharge != 0)
+            {
+                lines.Add(new ReceiptColumnsLine("Service charge", Amount(t.ServiceCharge)));
+            }
+        }
+
         lines.Add(new ReceiptSeparatorLine());
         lines.Add(new ReceiptTextLine("BY PAYMENT METHOD", Bold: true));
         foreach (var m in t.Methods)

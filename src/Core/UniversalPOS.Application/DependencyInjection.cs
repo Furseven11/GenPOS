@@ -86,6 +86,7 @@ public static class DependencyInjection
         services.AddScoped<Purchasing.PurchaseOrderHandler>();
         services.AddScoped<Expenses.ExpenseHandler>();
         services.AddScoped<Reports.ReportsHandler>();
+        services.AddScoped<Reports.FoodReports>();
         services.AddScoped<Reports.BirReportsHandler>();
 
         // E-wallet, load and bills services (docs/SPRINT-08d.md)
