@@ -347,16 +347,30 @@ public sealed class DiscountRegisterHandler(
         var zone = StoreTime.Zone((await branches.GetAsync(actor.BranchId, ct))?.TimeZone);
         var list = await sales.ListSpecialAsync(actor.BranchId, StoreTime.Bounds(from, zone).From, StoreTime.Bounds(to, zone).To,
             string.IsNullOrWhiteSpace(typeCode) ? null : typeCode.Trim().ToUpperInvariant(), ct);
-        var people = (await beneficiaries.ListByIdsAsync(list.Where(s => s.BeneficiaryId is not null).Select(s => s.BeneficiaryId!.Value).Distinct()
-            .ToList(), ct)).ToDictionary(b => b.Id);
-        return list.Select(s =>
+        var ids = list.Where(s => s.BeneficiaryId is not null).Select(s => s.BeneficiaryId!.Value)
+            .Concat(list.SelectMany(s => s.Beneficiaries.Select(b => b.BeneficiaryId))).Distinct().ToList();
+        var people = (await beneficiaries.ListByIdsAsync(ids, ct)).ToDictionary(b => b.Id);
+        var rows = new List<DiscountRegisterRow>();
+        foreach (var s in list)
         {
+            var local = StoreTime.ToLocal(s.OccurredAt, zone);
+            if (s.Beneficiaries.Count > 0)
+            {
+                // A group bill (Sprint 08e Step 3): one row per beneficiary with their part of the discount.
+                rows.AddRange(s.Beneficiaries.Select(b => new DiscountRegisterRow(local, s.InvoiceNumber ?? "-", s.Number, s.SpecialDiscountType ?? "-",
+                    b.Name, people.GetValueOrDefault(b.BeneficiaryId)?.MaskedId ?? "-", b.Gross.Amount, b.SpecialDiscount.Amount, b.VatExemption.Amount,
+                    b.Net.Amount)));
+                continue;
+            }
+
             var special = s.Lines.Where(l => l.SpecialKind is not null).ToList();
             var person = s.BeneficiaryId is { } id ? people.GetValueOrDefault(id) : null;
-            return new DiscountRegisterRow(StoreTime.ToLocal(s.OccurredAt, zone), s.InvoiceNumber ?? "-", s.Number, s.SpecialDiscountType ?? "-",
+            rows.Add(new DiscountRegisterRow(local, s.InvoiceNumber ?? "-", s.Number, s.SpecialDiscountType ?? "-",
                 s.BeneficiaryName ?? person?.Name ?? "-", person?.MaskedId ?? "-", special.Sum(l => l.Gross.Amount), s.SpecialDiscounts.Amount,
-                s.VatExemptions.Amount, special.Sum(l => l.Net.Amount));
-        }).ToList();
+                s.VatExemptions.Amount, special.Sum(l => l.Net.Amount)));
+        }
+
+        return rows;
     }
 
     private static string Num(decimal v) => v.ToString("0.00", CultureInfo.InvariantCulture);

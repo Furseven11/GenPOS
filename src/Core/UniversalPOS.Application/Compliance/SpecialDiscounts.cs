@@ -9,7 +9,21 @@ using UniversalPOS.Domain.Compliance;
 namespace UniversalPOS.Application.Compliance;
 
 /// <summary>The special discount the cashier applies at the till, with the beneficiary's details as shown on their ID.</summary>
-public sealed record SpecialDiscountInput(string TypeCode, string Name, string IdNumber, string? Tin = null);
+/// <param name="Others">More beneficiaries on the same bill (Sprint 08e Step 3 group bills), same discount type.</param>
+/// <param name="Split">How a group shares the discount; None = one beneficiary, every qualified item.</param>
+/// <param name="Diners">Pro-rata: how many people ate, beneficiaries included.</param>
+public sealed record SpecialDiscountInput(string TypeCode, string Name, string IdNumber, string? Tin = null,
+    IReadOnlyList<BeneficiaryInput>? Others = null, GroupSplit Split = GroupSplit.None, int Diners = 0)
+{
+    /// <summary>Everyone on the bill, first beneficiary first.</summary>
+    public IReadOnlyList<BeneficiaryInput> People => [new BeneficiaryInput(Name, IdNumber, Tin), .. Others ?? []];
+}
+
+/// <summary>A beneficiary's name, ID number and optional TIN as on the ID.</summary>
+public sealed record BeneficiaryInput(string Name, string IdNumber, string? Tin = null);
+
+/// <summary>One beneficiary of a special-discount sale, checked and looked up.</summary>
+public sealed record SpecialPerson(string Name, string NormalizedId, string IdText, string IdLookup, string? Tin, DiscountBeneficiary? Existing);
 
 /// <summary>The buyer's details printed on the document (asked at or above the configured amount).</summary>
 public sealed record BuyerInput(string? Name, string? Address, string? Tin);
@@ -24,7 +38,14 @@ public sealed record SpecialResolution(
     string IdLookup,
     string? Tin,
     DiscountBeneficiary? Existing,
-    decimal BnpcUsedThisWeek);
+    decimal BnpcUsedThisWeek,
+    IReadOnlyList<SpecialPerson>? Others = null)
+{
+    /// <summary>Everyone on the bill, first beneficiary first.</summary>
+    public IReadOnlyList<SpecialPerson> People => [new SpecialPerson(Name, NormalizedId, IdText, IdLookup, Tin, Existing), .. Others ?? []];
+
+    public bool IsGroup => Request.Split != GroupSplit.None;
+}
 
 /// <summary>Checks a special-discount entry against the rules in force and finds the beneficiary's weekly BNPC purchases.</summary>
 public sealed class SpecialDiscountResolver(
@@ -43,6 +64,59 @@ public sealed class SpecialDiscountResolver(
         var rule = settings.Active(StoreTime.Day(now, zone)).FirstOrDefault(r =>
                        string.Equals(r.Code, input.TypeCode?.Trim(), StringComparison.OrdinalIgnoreCase))
                    ?? throw new ValidationException($"The {input.TypeCode} discount is not switched on.");
+        if (input.Split is not (GroupSplit.None or GroupSplit.ProRata or GroupSplit.PickItems))
+        {
+            throw new ValidationException("Choose how the group shares the discount.");
+        }
+
+        var people = new List<SpecialPerson>();
+        foreach (var p in input.People)
+        {
+            var person = await PersonAsync(actor.TenantId, rule, p, ct);
+            if (people.Any(x => x.NormalizedId == person.NormalizedId))
+            {
+                throw new ValidationException($"{rule.IdLabel} {person.IdText} is entered twice on this bill.");
+            }
+
+            people.Add(person);
+        }
+
+        // Group bills (food service) take no BNPC discount: that rate is for groceries with a weekly cap per person.
+        var group = input.Split != GroupSplit.None;
+        var first = people[0];
+        var used = 0m;
+        if (!group && first.Existing is not null && rule.BnpcPercent > 0)
+        {
+            var (from, to) = StoreTime.Week(now, zone);
+            used = await sales.BnpcPurchasesAsync([first.Existing.Id], from, to, ct);
+        }
+
+        var request = SpecialDiscountRequest.From(rule, new Money(used)) with
+        {
+            Split = input.Split,
+            Beneficiaries = people.Count,
+            Diners = input.Split == GroupSplit.ProRata ? input.Diners : 0,
+        };
+        if (group)
+        {
+            request = request with { BnpcPercent = 0, BnpcCapRemaining = Money.Zero };
+        }
+
+        try
+        {
+            request.ValidateGroup();
+        }
+        catch (DomainException ex)
+        {
+            throw new ValidationException(ex.Message, ex);
+        }
+
+        return new SpecialResolution(rule, request, first.Name, first.NormalizedId, first.IdText, first.IdLookup, first.Tin, first.Existing, used,
+            people.Skip(1).ToList());
+    }
+
+    private async Task<SpecialPerson> PersonAsync(Guid tenantId, SpecialDiscountRule rule, BeneficiaryInput input, CancellationToken ct)
+    {
         var name = input.Name?.Trim() ?? string.Empty;
         if (name.Length is < 2 or > 100)
         {
@@ -61,20 +135,13 @@ public sealed class SpecialDiscountResolver(
 
         var tin = string.IsNullOrWhiteSpace(input.Tin) ? null : ComplianceService.NormalizeTin(input.Tin, "TIN");
         var lookup = await compliance.LookupAsync(rule.Code, id, ct);
-        var existing = await beneficiaries.FindAsync(actor.TenantId, rule.Code.ToUpperInvariant(), lookup, ct);
-        var used = 0m;
-        if (existing is not null && rule.BnpcPercent > 0)
-        {
-            var (from, to) = StoreTime.Week(now, zone);
-            used = await sales.BnpcPurchasesAsync([existing.Id], from, to, ct);
-        }
-
+        var existing = await beneficiaries.FindAsync(tenantId, rule.Code.ToUpperInvariant(), lookup, ct);
         var idText = input.IdNumber.Trim();
         if (idText.Length > 40)
         {
             throw new ValidationException($"{rule.IdLabel}: at most 40 characters.");
         }
 
-        return new SpecialResolution(rule, SpecialDiscountRequest.From(rule, new Money(used)), name, id, idText, lookup, tin, existing, used);
+        return new SpecialPerson(name, id, idText, lookup, tin, existing);
     }
 }

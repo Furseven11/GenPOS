@@ -97,9 +97,51 @@ public sealed record ComplianceSettings(IReadOnlyList<SpecialDiscountRule> Rules
     }
 }
 
-/// <summary>The special discount a sale applies, worked out from a rule and the beneficiary's remaining weekly cap.</summary>
-public sealed record SpecialDiscountRequest(string TypeCode, decimal QualifiedPercent, bool VatExempt, decimal BnpcPercent, Money BnpcCapRemaining)
+/// <summary>How a group bill shares the SC/PWD discount (Sprint 08e Step 3).</summary>
+public enum GroupSplit
 {
+    /// <summary>One beneficiary; every qualified item gets the discount (the store default).</summary>
+    None = 0,
+
+    /// <summary>Qualified items get the discount on beneficiaries ÷ diners of their amount.</summary>
+    ProRata = 1,
+
+    /// <summary>Only the items (and quantities) ticked for each beneficiary get the discount.</summary>
+    PickItems = 2,
+}
+
+/// <summary>The special discount a sale applies, worked out from a rule and the beneficiary's remaining weekly cap.</summary>
+/// <param name="Split">Group method (Sprint 08e Step 3); <see cref="GroupSplit.None"/> = one beneficiary, whole qualified items.</param>
+/// <param name="Beneficiaries">How many beneficiaries share the bill (1 when not a group).</param>
+/// <param name="Diners">Pro-rata only: how many people ate (beneficiaries included).</param>
+public sealed record SpecialDiscountRequest(string TypeCode, decimal QualifiedPercent, bool VatExempt, decimal BnpcPercent, Money BnpcCapRemaining,
+    GroupSplit Split = GroupSplit.None, int Beneficiaries = 1, int Diners = 0)
+{
+    public const int MaxBeneficiaries = 20;
+
+    public const int MaxDiners = 500;
+
+    /// <summary>The part of a qualified item's amount that gets the discount under pro-rata (1 otherwise).</summary>
+    public decimal ProRataShare => Split == GroupSplit.ProRata && Diners > 0 ? Math.Min(1m, (decimal)Beneficiaries / Diners) : 1m;
+
+    public void ValidateGroup()
+    {
+        if (Beneficiaries < 1 || Beneficiaries > MaxBeneficiaries)
+        {
+            throw new DomainException($"A bill can have 1 to {MaxBeneficiaries} SC/PWD beneficiaries.");
+        }
+
+        if (Split == GroupSplit.None && Beneficiaries > 1)
+        {
+            throw new DomainException("Several beneficiaries share a bill pro-rata or by picking items.");
+        }
+
+        if (Split == GroupSplit.ProRata && (Diners < Beneficiaries || Diners > MaxDiners))
+        {
+            throw new DomainException($"Diners must be at least the number of beneficiaries ({Beneficiaries}) and at most {MaxDiners}.");
+        }
+    }
+
     public static SpecialDiscountRequest From(SpecialDiscountRule rule, Money bnpcPurchasesThisWeek)
     {
         ArgumentNullException.ThrowIfNull(rule);

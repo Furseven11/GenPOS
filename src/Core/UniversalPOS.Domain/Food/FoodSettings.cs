@@ -1,4 +1,5 @@
 using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Compliance;
 using UniversalPOS.Domain.Sales;
 
 namespace UniversalPOS.Domain.Food;
@@ -108,17 +109,43 @@ public sealed record KitchenStation(Guid Id, string Name, IReadOnlyList<Guid> Ca
 /// <param name="KitchenTickets">Open orders print kitchen tickets ("Send to kitchen"); off by default (Step 2).</param>
 /// <param name="Stations">Kitchen stations; items not in any station's categories go to the first station, or to
 /// "Kitchen" when there are none.</param>
+/// <param name="ServiceChargePercent">Service charge (Step 3): 0 = off (the default); the owner sets the percent.</param>
+/// <param name="ServiceChargeOrderTypes">Order types that pay it; null = dine-in only.</param>
+/// <param name="ServiceChargeAfterSpecial">Work it out on the amount after the SC/PWD discount (default: before).</param>
+/// <param name="ServiceChargeProductId">The built-in "Service charge" product (SKU SVCCHG), created when it is switched on.
+/// Its tax category on the product screen is the service charge's VAT treatment.</param>
+/// <param name="Tips">Cash tips taken at payment, kept in the drawer as a non-sale line (Step 3); off by default.</param>
+/// <param name="TakeOutItemsPerBeneficiary">Take-out and delivery SC/PWD: the beneficiaries' items must be ticked, at most
+/// this many per person (a single-serving meal: viand, rice, drink). 0 = no limit.</param>
+/// <param name="DefaultGroupSplit">How a dine-in group shares the SC/PWD discount when more than one person eats.</param>
 public sealed record FoodSettings(
     bool Enabled,
     OrderType DefaultOrderType,
     Guid? ContainerProductId,
     IReadOnlyList<AddOnGroup> AddOnGroups,
     bool KitchenTickets = false,
-    IReadOnlyList<KitchenStation>? Stations = null)
+    IReadOnlyList<KitchenStation>? Stations = null,
+    decimal ServiceChargePercent = 0,
+    IReadOnlyList<OrderType>? ServiceChargeOrderTypes = null,
+    bool ServiceChargeAfterSpecial = false,
+    Guid? ServiceChargeProductId = null,
+    bool Tips = false,
+    int TakeOutItemsPerBeneficiary = 3,
+    GroupSplit DefaultGroupSplit = GroupSplit.ProRata)
 {
     public const string DefaultStationName = "Kitchen";
 
+    public const decimal MaxServiceChargePercent = 20m;
+
     public IReadOnlyList<KitchenStation> StationList => Stations ?? [];
+
+    public IReadOnlyList<OrderType> ServiceChargeTypes => ServiceChargeOrderTypes ?? [OrderType.DineIn];
+
+    public bool ServiceChargeOn => Enabled && ServiceChargePercent > 0;
+
+    /// <summary>True when an order of this type pays the service charge.</summary>
+    public bool ServiceChargeApplies(OrderType orderType) =>
+        ServiceChargeOn && ServiceChargeProductId is not null && orderType != OrderType.None && ServiceChargeTypes.Contains(orderType);
 
     public const int MaxGroups = 50;
 
@@ -162,6 +189,32 @@ public sealed record FoodSettings(
         foreach (var st in StationList)
         {
             st.Validate();
+        }
+
+        if (ServiceChargePercent < 0 || ServiceChargePercent > MaxServiceChargePercent || ServiceChargePercent != decimal.Round(ServiceChargePercent, 2))
+        {
+            throw new DomainException($"The service charge is 0 to {MaxServiceChargePercent:0} %, at most 2 decimals.");
+        }
+
+        if (ServiceChargeTypes.Any(t => t is not (OrderType.DineIn or OrderType.TakeOut or OrderType.Delivery)) || ServiceChargeTypes.Count == 0
+            || ServiceChargeTypes.Distinct().Count() != ServiceChargeTypes.Count)
+        {
+            throw new DomainException("Choose the order types that pay the service charge.");
+        }
+
+        if (ServiceChargeProductId == Guid.Empty)
+        {
+            throw new DomainException("The service charge product is missing.");
+        }
+
+        if (TakeOutItemsPerBeneficiary is < 0 or > 20)
+        {
+            throw new DomainException("Take-out SC/PWD items per person are 0 (no limit) to 20.");
+        }
+
+        if (DefaultGroupSplit is not (GroupSplit.ProRata or GroupSplit.PickItems))
+        {
+            throw new DomainException("A group shares the SC/PWD discount pro-rata or by picked items.");
         }
 
         if (StationList.Select(st => st.Id).Distinct().Count() != StationList.Count

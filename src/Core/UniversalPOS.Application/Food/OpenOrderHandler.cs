@@ -30,6 +30,7 @@ public sealed class OpenOrderHandler(
     ICategoryRepository categories,
     IUserRepository users,
     IBranchRepository branches,
+    IBusinessProfileRepository profiles,
     IUnitOfWork unitOfWork,
     IOutboxWriter outbox,
     IAuditLog auditLog,
@@ -61,7 +62,8 @@ public sealed class OpenOrderHandler(
             }
 
             rows.Add(new OpenOrderRow(o.Id, o.Label, o.OrderType, o.GuestCount, o.OpenedAt, cart.Lines.Count(l => l.AddOnOf is null), total,
-                data.Lines.Count(l => l.IsLive && !l.IsSent), people.GetValueOrDefault(o.OpenedBy) ?? "?"));
+                data.Lines.Count(l => l.IsLive && !l.IsSent), people.GetValueOrDefault(o.OpenedBy) ?? "?", data.BillPrints > 0,
+                data.PaymentList.Sum(p => p.Total)));
         }
 
         return rows;
@@ -94,7 +96,8 @@ public sealed class OpenOrderHandler(
         }
 
         var now = clock.UtcNow;
-        var existing = order is null ? [] : Read(order).Lines;
+        var before = order is null ? null : Read(order);
+        var existing = before?.Lines ?? [];
         var lines = MergeLines(actor, existing, command.Cart.Lines, now);
         if (lines.All(l => !l.IsLive))
         {
@@ -107,7 +110,7 @@ public sealed class OpenOrderHandler(
         }
 
         var data = new OrderData(lines, command.Cart.PriceMode, command.Cart.SaleDiscount, command.Cart.SaleDiscountPercent,
-            Clean(command.Cart.CustomerName), command.Cart.CustomerId);
+            Clean(command.Cart.CustomerName), command.Cart.CustomerId, before?.Payments, before?.BillPrints ?? 0, before?.BillPrintedAt);
         data = await SnapshotAsync(actor, data, command.OrderType, cancellationToken);
         var json = JsonSerializer.Serialize(data, Json);
         var name = Clean(command.Name);
@@ -131,6 +134,51 @@ public sealed class OpenOrderHandler(
             await outbox.EnqueueAsync(OpenOrderEvents.Saved, "open_order", order.Id, Payload(order, data), ct);
         }, cancellationToken);
         return View(order!, food);
+    }
+
+    // ---- Bill ----
+    /// <summary>
+    /// Prints the bill of the order as saved (Step 3), with the till's SC/PWD entry when given and the service charge. The
+    /// first print is "BILL", later ones "BILL REPRINT"; the order is marked bill printed. No series number is used.
+    /// </summary>
+    public async Task<BillResult> PrintBillAsync(PrintBillCommand command, PaperWidth width, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.FoodOrders, null, cancellationToken);
+        var food = await RequireFoodAsync(actor, cancellationToken);
+        var order = await LoadAsync(actor, command.OrderId, cancellationToken);
+        var data = Read(order);
+        var cart = ToCart(data, order.OrderType);
+        cart = cart with
+        {
+            Special = command.Special,
+            Lines = cart.Lines.Select(l => command.Picks is not null && command.Picks.TryGetValue(l.OrderLineId!.Value, out var p) ? l with { Picks = p } : l)
+                .ToList(),
+        };
+        if (cart.Lines.Count == 0)
+        {
+            throw new ValidationException($"Order {order.Label} has nothing left to pay.");
+        }
+
+        var priced = (await pricer.PriceAsync(actor, cart, cancellationToken)).Cart;
+        var now = clock.UtcNow;
+        var branch = await branches.GetAsync(actor.BranchId, cancellationToken);
+        var profile = await profiles.GetByTenantAsync(actor.TenantId, cancellationToken);
+        var zone = StoreTime.Zone(branch?.TimeZone);
+        var server = (await PeopleAsync(actor, cancellationToken)).GetValueOrDefault(order.OpenedBy) ?? string.Empty;
+        var prints = data.BillPrints + 1;
+        var updated = data with { BillPrints = prints, BillPrintedAt = now };
+        var document = BillBuilder.Build(new BillData(new DocumentHeaderData(profile?.DisplayName ?? "Store", branch?.Name ?? string.Empty, branch?.Address),
+            order.Label, order.OrderType, order.GuestCount, server, StoreTime.ToLocal(now, zone), prints > 1, priced, data.PaymentList,
+            priced.SpecialNote), width);
+        await unitOfWork.ExecuteAsync(async ct =>
+        {
+            order.SetLines(JsonSerializer.Serialize(updated, Json), actor.UserId, now);
+            await outbox.EnqueueAsync(OpenOrderEvents.Saved, "open_order", order.Id, Payload(order, updated), ct);
+            await auditLog.AppendAsync(new AuditEntry(prints > 1 ? "food.bill.reprinted" : "food.bill.printed", "open_order", order.Id, actor.TenantId,
+                actor.BranchId, actor.DeviceId, actor.UserId, null, AuditJson.Of(new { order = order.Label, total = priced.Total, prints })), ct);
+        }, cancellationToken);
+        return new BillResult(document, priced.Total, prints, View(order, food));
     }
 
     // ---- Kitchen ----
@@ -242,7 +290,7 @@ public sealed class OpenOrderHandler(
         var data = Read(order);
         var now = clock.UtcNow;
         var cancelled = data.Lines.Where(l => l.IsLive && l.IsSent).Select(l => (Line: l, Quantity: l.ActiveQuantity)).ToList();
-        var lines = data.Lines.Select(l => l.IsLive && l.IsSent ? l with { CancelledQuantity = l.Quantity } : l).ToList();
+        var lines = data.Lines.Select(l => l.IsLive && l.IsSent ? l with { CancelledQuantity = l.CancelledQuantity + l.ActiveQuantity } : l).ToList();
         var prints = await CancelTicketsAsync(actor, food, order, data.Lines, cancelled, reason, now, width, async ct =>
         {
             var updated = data with { Lines = lines };
@@ -272,6 +320,11 @@ public sealed class OpenOrderHandler(
         var fromData = Read(from);
         var intoData = Read(into);
         var moving = fromData.Lines.Where(l => l.IsLive).ToList();
+        if (moving.Any(l => l.PaidQuantity > 0) || fromData.PaymentList.Count > 0)
+        {
+            throw new ValidationException($"Part of order {from.Label} is already paid. Merge the other order into it instead, or pay it.");
+        }
+
         var merged = intoData with { Lines = [.. intoData.Lines.Where(l => l.IsLive), .. moving, .. intoData.Lines.Where(l => !l.IsLive)] };
         if (merged.Lines.Count > Sale.MaxLines)
         {
@@ -312,6 +365,11 @@ public sealed class OpenOrderHandler(
         }
 
         var moving = fromData.Lines.Where(l => l.IsLive && (l.Id == line.Id || l.AddOnOfId == line.Id)).ToList();
+        if (moving.Any(l => l.PaidQuantity > 0))
+        {
+            throw new ValidationException($"Part of {line.Name} is already paid, so it stays on this order.");
+        }
+
         var movingIds = moving.Select(l => l.Id).ToHashSet();
         var into = command.IntoOrderId is { } intoId ? await LoadAsync(actor, intoId, cancellationToken) : null;
         var now = clock.UtcNow;
@@ -350,29 +408,97 @@ public sealed class OpenOrderHandler(
     }
 
     // ---- Payment (called by the checkout) ----
-    /// <summary>Checks before the sale that the cart is exactly the open order's items, so nothing sent is dropped unseen.</summary>
+    /// <summary>
+    /// Checks before the sale that every cart line is one of the order's items, at most its unpaid quantity (a split bill
+    /// pays part of the order). An add-on goes with its item, in the same share. Only the whole order may carry a ₱ sale
+    /// discount; a ₱ line discount can't be split.
+    /// </summary>
     internal async Task<OpenOrder> CheckPaymentAsync(Actor actor, Guid orderId, CartInput cart, CancellationToken ct)
     {
         var order = await LoadAsync(actor, orderId, ct);
-        var live = Read(order).Lines.Where(l => l.IsLive).ToList();
-        var same = live.Count == cart.Lines.Count && live.Select((l, i) => (l, c: cart.Lines[i]))
-            .All(p => p.c.OrderLineId == p.l.Id && p.c.ProductId == p.l.ProductId && p.c.UnitId == p.l.UnitId && p.c.Quantity == p.l.ActiveQuantity);
-        if (!same)
+        var data = Read(order);
+        var live = data.Lines.Where(l => l.IsLive).ToDictionary(l => l.Id);
+        var mismatch = new ValidationException($"The cart doesn't match order {order.Label}. Save the order, then pay.");
+        var seen = new HashSet<Guid>();
+        for (var i = 0; i < cart.Lines.Count; i++)
         {
-            throw new ValidationException($"The cart doesn't match order {order.Label}. Save the order, then pay.");
+            var c = cart.Lines[i];
+            if (c.OrderLineId is not { } lid || !live.TryGetValue(lid, out var l) || !seen.Add(lid) || c.ProductId != l.ProductId || c.UnitId != l.UnitId
+                || c.Quantity <= 0 || c.Quantity > l.ActiveQuantity || c.OverridePrice != l.OverridePrice || c.Discount != l.Discount
+                || c.DiscountPercent != l.DiscountPercent)
+            {
+                throw mismatch;
+            }
+
+            if (c.Quantity < l.ActiveQuantity && l.Discount > 0 && !l.DiscountPercent)
+            {
+                throw new ValidationException($"{l.Name} has a ₱ discount: pay all of it on one bill, or change it to a % discount.");
+            }
+
+            if (l.AddOnOfId is { } parentId)
+            {
+                if (c.AddOnOf is not { } pi || pi >= i || cart.Lines[pi].OrderLineId != parentId)
+                {
+                    throw new ValidationException($"{l.Name} goes on the same bill as the item it belongs to.");
+                }
+
+                var parent = live[parentId];
+                var expected = cart.Lines[pi].Quantity == parent.ActiveQuantity
+                    ? l.ActiveQuantity
+                    : decimal.Round(l.ActiveQuantity * cart.Lines[pi].Quantity / parent.ActiveQuantity, 3);
+                if (c.Quantity != expected)
+                {
+                    throw new ValidationException($"{l.Name}: pay {expected:0.###} with its item on this bill.");
+                }
+            }
+        }
+
+        // Every add-on of an item on this bill must come along.
+        foreach (var addOn in live.Values.Where(l => l.AddOnOfId is { } p && seen.Contains(p) && !seen.Contains(l.Id)))
+        {
+            throw new ValidationException($"{addOn.Name} goes on the same bill as the item it belongs to.");
+        }
+
+        var whole = live.Values.All(l => seen.Contains(l.Id) && cart.Lines.First(c => c.OrderLineId == l.Id).Quantity == l.ActiveQuantity);
+        if (!whole && data.SaleDiscount > 0 && !data.SaleDiscountPercent)
+        {
+            throw new ValidationException("The order has a ₱ sale discount: pay it on one bill, or change it to a % discount.");
+        }
+
+        if (cart.SaleDiscount != data.SaleDiscount || cart.SaleDiscountPercent != data.SaleDiscountPercent || cart.PriceMode != data.PriceMode)
+        {
+            throw mismatch;
         }
 
         return order;
     }
 
-    /// <summary>Closes the order as paid inside the checkout's unit of work.</summary>
-    internal async Task ClosePaidAsync(Actor actor, OpenOrder order, Guid saleId, string saleNumber, CancellationToken ct)
+    /// <summary>
+    /// Records the paid items inside the checkout's unit of work. The order closes as paid once nothing is left; otherwise it
+    /// stays open with the rest (split bill).
+    /// </summary>
+    internal async Task ClosePaidAsync(Actor actor, OpenOrder order, CartInput cart, Sale sale, CancellationToken ct)
     {
         var now = clock.UtcNow;
-        order.MarkPaid(saleId, actor.UserId, now);
-        await outbox.EnqueueAsync(OpenOrderEvents.Closed, "open_order", order.Id, Payload(order, Read(order)), ct);
-        await auditLog.AppendAsync(new AuditEntry("food.order.paid", "open_order", order.Id, actor.TenantId, actor.BranchId, actor.DeviceId,
-            actor.UserId, null, AuditJson.Of(new { order = order.Label, sale = saleNumber })), ct);
+        var data = Read(order);
+        var paid = cart.Lines.Where(c => c.OrderLineId is not null).GroupBy(c => c.OrderLineId!.Value).ToDictionary(g => g.Key, g => g.Sum(c => c.Quantity));
+        var lines = data.Lines.Select(l => paid.TryGetValue(l.Id, out var q) ? l with { PaidQuantity = l.PaidQuantity + q } : l).ToList();
+        var updated = data with
+        {
+            Lines = lines,
+            Payments = [.. data.PaymentList, new OrderPayment(sale.Id, sale.Number, sale.InvoiceNumber, sale.Total.Amount, now)],
+        };
+        order.SetLines(JsonSerializer.Serialize(updated, Json), actor.UserId, now);
+        var done = updated.Lines.All(l => !l.IsLive);
+        if (done)
+        {
+            order.MarkPaid(sale.Id, actor.UserId, now);
+        }
+
+        await outbox.EnqueueAsync(done ? OpenOrderEvents.Closed : OpenOrderEvents.Saved, "open_order", order.Id, Payload(order, updated), ct);
+        await auditLog.AppendAsync(new AuditEntry(done ? "food.order.paid" : "food.order.part_paid", "open_order", order.Id, actor.TenantId,
+            actor.BranchId, actor.DeviceId, actor.UserId, null, AuditJson.Of(new { order = order.Label, sale = sale.Number, bills = updated.PaymentList.Count })),
+            ct);
     }
 
     // ---- Line rules ----
@@ -422,9 +548,16 @@ public sealed class OpenOrderHandler(
             }
 
             var old = olds[i];
-            result.Add(new OrderLineData(lineIds[i], c.ProductId, c.UnitId, c.Quantity, old?.Name ?? string.Empty, old?.UnitCode ?? string.Empty,
-                note, parent, c.AddOnGroupId, c.OverridePrice, c.Discount, c.DiscountPercent, c.Amount, null, null, 0,
-                old?.AddedBy ?? actor.UserId, old?.AddedAt ?? now));
+            if (old is { PaidQuantity: > 0 } && (old.ProductId != c.ProductId || old.UnitId != c.UnitId))
+            {
+                throw new ValidationException($"Part of {old.Name} is already paid. Add the new item as its own line.");
+            }
+
+            // An unsent line keeps what was already paid or cancelled of it; the till shows (and edits) only the rest.
+            var done = (old?.PaidQuantity ?? 0) + (old?.CancelledQuantity ?? 0);
+            result.Add(new OrderLineData(lineIds[i], c.ProductId, c.UnitId, c.Quantity + done, old?.Name ?? string.Empty, old?.UnitCode ?? string.Empty,
+                note, parent, c.AddOnGroupId, c.OverridePrice, c.Discount, c.DiscountPercent, c.Amount, null, null, old?.CancelledQuantity ?? 0,
+                old?.AddedBy ?? actor.UserId, old?.AddedAt ?? now, old?.PaidQuantity ?? 0));
         }
 
         var dropped = existing.FirstOrDefault(e => e.IsLive && e.IsSent && !used.Contains(e.Id));
@@ -486,7 +619,7 @@ public sealed class OpenOrderHandler(
         var live = data.Lines.Where(l => l.IsLive).ToList();
         var index = live.Select((l, i) => (l.Id, i)).ToDictionary(x => x.Id, x => x.i);
         var lines = live.Select(l => new CartLineInput(l.ProductId, l.UnitId, l.ActiveQuantity, l.OverridePrice, l.Discount, l.DiscountPercent,
-            l.CancelledQuantity == 0 ? l.Amount : null, l.Note,
+            l.CancelledQuantity == 0 && l.PaidQuantity == 0 ? l.Amount : null, l.Note,
             l.AddOnOfId is { } p && index.TryGetValue(p, out var pi) && pi < index[l.Id] ? pi : null,
             l.AddOnOfId is not null && index.ContainsKey(l.AddOnOfId.Value) ? l.AddOnGroupId : null,
             l.Id, l.SentAt)).ToList();
@@ -661,7 +794,7 @@ public sealed class OpenOrderHandler(
     {
         var data = Read(order);
         return new OpenOrderView(order.Id, order.Number, order.Name, order.Label, order.OrderType, order.GuestCount, order.OpenedAt, order.RowVersion,
-            ToCart(data, order.OrderType), data.Lines.Count(l => l.IsLive && !l.IsSent), food.KitchenTickets);
+            ToCart(data, order.OrderType), data.Lines.Count(l => l.IsLive && !l.IsSent), food.KitchenTickets, data.BillPrints, data.PaymentList);
     }
 
     internal static OrderData Read(OpenOrder order) =>

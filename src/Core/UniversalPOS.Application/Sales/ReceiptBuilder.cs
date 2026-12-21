@@ -9,7 +9,8 @@ namespace UniversalPOS.Application.Sales;
 
 /// <summary>The beneficiary block of a special-discount sale.</summary>
 /// <param name="IdText">The ID as printed: in full on the registered layout (BIR requires it), masked otherwise.</param>
-public sealed record SpecialReceiptInfo(string TypeCode, string TypeName, string IdLabel, string Name, string IdText, string? Tin);
+/// <param name="Discount">On a group bill: this beneficiary's part of the special discount.</param>
+public sealed record SpecialReceiptInfo(string TypeCode, string TypeName, string IdLabel, string Name, string IdText, string? Tin, decimal? Discount = null);
 
 /// <summary>What a receipt shows, gathered from the sale, the business and the store.</summary>
 /// <param name="Registration">The terminal's complete BIR registration in force when the sale was made, else null.</param>
@@ -26,7 +27,8 @@ public sealed record ReceiptData(
     Customers.CreditReceiptInfo? Credit = null,
     TerminalRegistration? Registration = null,
     SpecialReceiptInfo? Special = null,
-    string? BuyerTin = null);
+    string? BuyerTin = null,
+    IReadOnlyList<SpecialReceiptInfo>? SpecialGroup = null);
 
 /// <summary>The seller part of every document: the business as registered with the BIR, or the store as set up.</summary>
 public sealed record DocumentHeader(string BusinessName, string StoreName, string? Address, TerminalRegistration? Registration)
@@ -98,6 +100,12 @@ public static partial class ReceiptBuilder
         {
             // Add-ons and set-meal choices print indented under their item ("  + Garlic rice").
             var indent = l.ParentLineNumber is null ? string.Empty : "  ";
+            if (l.PriceSource == LinePriceSource.ServiceCharge)
+            {
+                lines.Add(new ReceiptColumnsLine(l.Name + Mark(l), Amount(l.Gross.Amount)));
+                continue;
+            }
+
             lines.Add(new ReceiptTextLine(indent + (l.ParentLineNumber is null ? l.Name : "+ " + l.Name)));
             if (l.Note is not null)
             {
@@ -118,12 +126,18 @@ public static partial class ReceiptBuilder
             if (l.SpecialDiscount.Amount > 0)
             {
                 var label = l.SpecialKind == SpecialDiscountKind.Bnpc ? $"  Less {s.SpecialDiscountType} BNPC disc." : $"  Less {s.SpecialDiscountType} discount";
+                if (l.SpecialShare < 1m)
+                {
+                    label += $" ({Qty(l.SpecialShare * 100m)}%)";
+                }
+
                 lines.Add(new ReceiptColumnsLine(label, "-" + Amount(l.SpecialDiscount.Amount)));
             }
         }
 
         lines.Add(new ReceiptSeparatorLine());
-        lines.Add(new ReceiptColumnsLine($"Items: {Qty(s.Lines.Sum(l => l.Quantity.Value))}", string.Empty));
+        lines.Add(new ReceiptColumnsLine($"Items: {Qty(s.Lines.Where(l => l.PriceSource != LinePriceSource.ServiceCharge).Sum(l => l.Quantity.Value))}",
+            string.Empty));
         if (s.SaleDiscount.Amount > 0 || s.SpecialDiscounts.Amount > 0)
         {
             lines.Add(new ReceiptColumnsLine("Total sales (VAT incl.)", Amount(s.GrossTotal.Amount)));
@@ -168,7 +182,39 @@ public static partial class ReceiptBuilder
             lines.Add(new ReceiptColumnsLine("Zero-rated sales", Amount(s.ZeroRatedSales.Amount)));
         }
 
-        if (data.Special is { } sp)
+        if (data.SpecialGroup is { Count: > 0 } group)
+        {
+            lines.Add(new ReceiptSeparatorLine());
+            lines.Add(new ReceiptColumnsLine($"{group[0].TypeName} ({group.Count})", string.Empty, Bold: true));
+            if (s.SpecialSplit == GroupSplit.ProRata)
+            {
+                lines.Add(new ReceiptTextLine($"Pro-rata: {group.Count} of {s.SpecialDiners} diners"));
+            }
+            else
+            {
+                lines.Add(new ReceiptTextLine("Discount on the items each one ate"));
+            }
+
+            foreach (var person in group)
+            {
+                lines.Add(new ReceiptFeedLine(1));
+                lines.Add(new ReceiptColumnsLine("Name", person.Name));
+                lines.Add(new ReceiptColumnsLine(person.IdLabel, person.IdText));
+                if (!string.IsNullOrWhiteSpace(person.Tin))
+                {
+                    lines.Add(new ReceiptColumnsLine("TIN", person.Tin));
+                }
+
+                if (person.Discount is { } d)
+                {
+                    lines.Add(new ReceiptColumnsLine("Discount", Amount(d)));
+                }
+
+                lines.Add(new ReceiptFeedLine(1));
+                lines.Add(new ReceiptColumnsLine("Signature", "____________________"));
+            }
+        }
+        else if (data.Special is { } sp)
         {
             lines.Add(new ReceiptSeparatorLine());
             lines.Add(new ReceiptColumnsLine(sp.TypeName, string.Empty, Bold: true));

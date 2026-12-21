@@ -14,6 +14,7 @@ public static class OpenOrderEvents
 /// <summary>
 /// One item on an open order, as kept in the order's JSON (Sprint 08e Step 2). Name and unit are snapshots for the kitchen
 /// ticket. A sent line keeps its product, unit, quantity and note; cancelling part of it raises <see cref="CancelledQuantity"/>.
+/// Paying part of it on a split bill (Step 3) raises <see cref="PaidQuantity"/>.
 /// </summary>
 public sealed record OrderLineData(
     Guid Id,
@@ -33,9 +34,11 @@ public sealed record OrderLineData(
     int? TicketNumber,
     decimal CancelledQuantity,
     Guid AddedBy,
-    DateTimeOffset AddedAt)
+    DateTimeOffset AddedAt,
+    decimal PaidQuantity = 0)
 {
-    public decimal ActiveQuantity => Quantity - CancelledQuantity;
+    /// <summary>Still to serve and pay: not cancelled and not yet paid on a split bill.</summary>
+    public decimal ActiveQuantity => Quantity - CancelledQuantity - PaidQuantity;
 
     public bool IsSent => SentAt is not null;
 
@@ -43,13 +46,24 @@ public sealed record OrderLineData(
 }
 
 /// <summary>What an open order keeps besides its lines (no SC/PWD details: those are entered at payment).</summary>
+/// <param name="Payments">Split bills already paid (Step 3).</param>
+/// <param name="BillPrints">How many times the bill was printed; from the second print it is marked BILL REPRINT.</param>
 public sealed record OrderData(
     IReadOnlyList<OrderLineData> Lines,
     PriceMode PriceMode = PriceMode.Auto,
     decimal SaleDiscount = 0,
     bool SaleDiscountPercent = false,
     string? CustomerName = null,
-    Guid? CustomerId = null);
+    Guid? CustomerId = null,
+    IReadOnlyList<OrderPayment>? Payments = null,
+    int BillPrints = 0,
+    DateTimeOffset? BillPrintedAt = null)
+{
+    public IReadOnlyList<OrderPayment> PaymentList => Payments ?? [];
+}
+
+/// <summary>One bill paid on an open order (a sale), for split bills.</summary>
+public sealed record OrderPayment(Guid SaleId, string Number, string? SeriesNumber, decimal Total, DateTimeOffset PaidAt);
 
 /// <summary>An open order in the Orders list.</summary>
 /// <param name="Total">Priced now; null when an item can no longer be priced (e.g. no price).</param>
@@ -63,7 +77,9 @@ public sealed record OpenOrderRow(
     int ItemCount,
     decimal? Total,
     int UnsentCount,
-    string OpenedByName);
+    string OpenedByName,
+    bool BillPrinted = false,
+    decimal Paid = 0);
 
 /// <summary>An open order loaded into the till: the cart (lines carry their order-line id and sent time) and the details.</summary>
 public sealed record OpenOrderView(
@@ -77,12 +93,37 @@ public sealed record OpenOrderView(
     long Version,
     CartInput Cart,
     int UnsentCount,
-    bool KitchenTickets);
+    bool KitchenTickets,
+    int BillPrints = 0,
+    IReadOnlyList<OrderPayment>? Payments = null);
 
 /// <summary>One printed kitchen ticket for a station; the app sends it to that station's printer on this device.</summary>
 public sealed record KitchenTicketPrint(Guid? StationId, string StationName, ReceiptDocument Document);
 
 public sealed record OpenOrderResult(OpenOrderView? Order, IReadOnlyList<KitchenTicketPrint> Tickets);
+
+/// <summary>Prints the bill of an open order (Step 3), priced with the till's SC/PWD entry when there is one.</summary>
+/// <param name="Picks">Group SC/PWD by picked items: the ticks per order line, as on the till.</param>
+public sealed record PrintBillCommand(Guid OrderId, Compliance.SpecialDiscountInput? Special = null,
+    IReadOnlyDictionary<Guid, IReadOnlyList<SpecialPick>>? Picks = null);
+
+public sealed record BillResult(ReceiptDocument Document, decimal Total, int Prints, OpenOrderView Order);
+
+/// <summary>What a bill prints: the order and its priced cart (no invoice series: a bill is not a sales document).</summary>
+public sealed record BillData(
+    DocumentHeaderData Header,
+    string OrderLabel,
+    OrderType OrderType,
+    int GuestCount,
+    string ServerName,
+    DateTimeOffset LocalTime,
+    bool Reprint,
+    PricedCart Cart,
+    IReadOnlyList<OrderPayment> Paid,
+    string? SpecialLine);
+
+/// <summary>Store name and address for a bill header.</summary>
+public sealed record DocumentHeaderData(string BusinessName, string StoreName, string? Address);
 
 /// <summary>Creates (no <paramref name="OrderId"/>) or updates an open order with the till's cart.</summary>
 /// <param name="Version">The order's version as loaded; a stale version is refused.</param>

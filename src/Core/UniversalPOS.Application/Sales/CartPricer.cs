@@ -67,6 +67,12 @@ public sealed class CartPricer(
             ? await menuAvailability.ListSoldOutAsync(actor.BranchId, ct)
             : new HashSet<Guid>();
         var addOns = cart.Lines.Any(l => l.AddOnOf is not null) ? await AddOnContextAsync(actor.TenantId, ct) : null;
+        var food = addOns?.Settings ?? (cart.OrderType != OrderType.None ? await foodSettings.GetAsync(actor.TenantId, ct) : null);
+        var pickMode = special?.Request.Split == Domain.Compliance.GroupSplit.PickItems;
+        if (!pickMode && cart.Lines.Any(l => l.Picks is { Count: > 0 }))
+        {
+            throw new ValidationException("Items are ticked for SC/PWD only when the group discount is by picked items.");
+        }
 
         var drafts = new List<SaleLineDraft>();
         var sharable = new List<bool>();
@@ -145,8 +151,9 @@ public sealed class CartPricer(
             var gross = SaleMath.Gross(price, qty);
 
             // A line that gets the special discount takes no other discount (no double discount).
-            var getsSpecial = special is not null && ((product.ScPwdQualified && special.Rule.QualifiedPercent > 0)
-                                                      || (product.Bnpc && special.Rule.BnpcPercent > 0 && capLeft > 0));
+            var picked = input.Picks is { Count: > 0 };
+            var getsSpecial = special is not null && ((product.ScPwdQualified && special.Rule.QualifiedPercent > 0 && (!pickMode || picked))
+                                                      || (product.Bnpc && special.Request.BnpcPercent > 0 && capLeft > 0));
             if (getsSpecial && !product.ScPwdQualified)
             {
                 capLeft -= Math.Min(capLeft, gross.Amount);
@@ -165,7 +172,7 @@ public sealed class CartPricer(
             drafts.Add(new SaleLineDraft(product.Id, product.Sku, product.ReceiptName, unit.Id, unit.Code, qty,
                 new Quantity(qty.Value * product.QuantityInBase(unit.Id).Value), price, listPrice, source, discount, product.TaxCategoryId,
                 category?.Kind ?? TaxKind.Vat, rate, tracks, unitCost, product.ScPwdQualified, product.Bnpc, product.Returnable,
-                string.IsNullOrEmpty(lineNote) ? null : lineNote, input.AddOnOf + 1));
+                string.IsNullOrEmpty(lineNote) ? null : lineNote, input.AddOnOf + 1, picked ? input.Picks : null));
             sharable.Add(!getsSpecial);
             var choices = product.Units
                 .OrderBy(u => u.QuantityInBase)
@@ -183,11 +190,33 @@ public sealed class CartPricer(
         }
 
         var (computed, totals) = Rule(() => SaleMath.Compute(drafts, saleDiscount, special?.Request));
+        if (special is not null && food is { Enabled: true } && cart.OrderType is OrderType.TakeOut or OrderType.Delivery)
+        {
+            CheckTakeOutCap(food, special, drafts, computed);
+        }
+
+        // Service charge (Sprint 08e Step 3): one line after the items, worked out on the items before or after SC/PWD.
+        decimal serviceCharge = 0;
+        string? serviceLabel = null;
+        if (food is not null && food.ServiceChargeApplies(cart.OrderType))
+        {
+            var baseAmount = food.ServiceChargeAfterSpecial
+                ? computed.Sum(c => c.Net.Amount)
+                : computed.Sum(c => c.Gross.Amount - c.LineDiscount.Amount - c.SaleDiscountShare.Amount);
+            serviceCharge = SaleMath.Centavos(baseAmount * food.ServiceChargePercent / 100m);
+            if (serviceCharge > 0)
+            {
+                var draft = await ServiceChargeDraftAsync(actor, food, serviceCharge, taxCategories, taxRates, unitMap, now, ct);
+                serviceLabel = draft.Name;
+                drafts.Add(draft);
+                (computed, totals) = Rule(() => SaleMath.Compute(drafts, saleDiscount, special?.Request));
+            }
+        }
 
         // Stock warning per product: the whole cart's base quantity against what the store shows on hand.
         var wanted = drafts.Where(d => d.TracksStock).GroupBy(d => d.ProductId).ToDictionary(g => g.Key, g => g.Sum(d => d.QuantityInBase.Value));
         var lines = new List<PricedLine>();
-        for (var i = 0; i < drafts.Count; i++)
+        for (var i = 0; i < meta.Count; i++)
         {
             var d = drafts[i];
             var (input, product, unit, hint, choices) = meta[i];
@@ -224,8 +253,58 @@ public sealed class CartPricer(
             totals.VatableSales.Amount, totals.Vat.Amount, totals.VatExemptSales.Amount, totals.ZeroRatedSales.Amount,
             drafts.Sum(d => d.Quantity.Value), decimal.Round(maxPercent, 2), settings.DiscountLimitPercent, hasOverride,
             totals.SpecialDiscounts.Amount, totals.VatExemptions.Amount, special?.Rule.Code, note,
-            totals.Total.Amount >= complianceSettings.BuyerDetailsThreshold);
+            totals.Total.Amount >= complianceSettings.BuyerDetailsThreshold, serviceCharge, serviceLabel);
         return new PricingResult(priced, drafts, saleDiscount, settings, special);
+    }
+
+    /// <summary>
+    /// Take-out and delivery SC/PWD (single-meal rule, configurable): the beneficiaries' items are ticked, at most the set
+    /// number of items per person.
+    /// </summary>
+    private static void CheckTakeOutCap(Domain.Food.FoodSettings food, Compliance.SpecialResolution special, IReadOnlyList<SaleLineDraft> drafts,
+        IReadOnlyList<ComputedLine> computed)
+    {
+        if (food.TakeOutItemsPerBeneficiary == 0 || computed.All(c => c.SpecialKind != Domain.Compliance.SpecialDiscountKind.Qualified))
+        {
+            return;
+        }
+
+        if (special.Request.Split != Domain.Compliance.GroupSplit.PickItems)
+        {
+            throw new ValidationException(
+                $"Take-out and delivery: tick the items each SC/PWD ordered for themselves (at most {food.TakeOutItemsPerBeneficiary} each).");
+        }
+
+        var people = special.People;
+        for (var b = 0; b < people.Count; b++)
+        {
+            var count = drafts.Sum(d => d.Picks?.Where(p => p.Beneficiary == b).Sum(p => p.Quantity) ?? 0m);
+            if (count > food.TakeOutItemsPerBeneficiary)
+            {
+                throw new ValidationException(
+                    $"Take-out and delivery: {people[b].Name} can get the discount on at most {food.TakeOutItemsPerBeneficiary} items (a single meal).");
+            }
+        }
+    }
+
+    /// <summary>The service charge line: the built-in SVCCHG product's tax category, ₱ amount as its price, quantity 1.</summary>
+    private async Task<SaleLineDraft> ServiceChargeDraftAsync(Actor actor, Domain.Food.FoodSettings food, decimal amount,
+        IReadOnlyDictionary<Guid, TaxCategory> taxCategories, IReadOnlyList<TaxRate> taxRates, IReadOnlyDictionary<Guid, UnitOfMeasure> unitMap,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var product = await products.GetAsync(food.ServiceChargeProductId!.Value, ct);
+        if (product is null || product.TenantId != actor.TenantId || !product.IsActive || !unitMap.TryGetValue(product.BaseUnitId, out var unit))
+        {
+            throw new ValidationException("The service charge product (SVCCHG) is missing or inactive. Save the food settings again.");
+        }
+
+        var category = taxCategories.GetValueOrDefault(product.TaxCategoryId);
+        var rate = TaxRate.InForce(taxRates.Where(r => r.TaxCategoryId == product.TaxCategoryId), now)?.Rate ?? 0m;
+        var price = new Money(amount);
+        var name = $"Service charge {food.ServiceChargePercent.ToString("0.##", CultureInfo.InvariantCulture)}%";
+        return new SaleLineDraft(product.Id, product.Sku, name, unit.Id, unit.Code, new Quantity(1), new Quantity(1), price, price,
+            LinePriceSource.ServiceCharge, Money.Zero, product.TaxCategoryId, category?.Kind ?? TaxKind.Vat, rate, false, Money.Zero,
+            Returnable: false, ServiceCharge: true);
     }
 
     /// <summary>The food settings and each category's parent, for add-on checks.</summary>
@@ -278,6 +357,8 @@ public sealed class CartPricer(
     }
 
     internal Task<SalesSettings> SettingsAsync(Guid tenantId, CancellationToken ct) => salesSettings.GetAsync(tenantId, ct);
+
+    internal Task<Domain.Food.FoodSettings> FoodSettingsAsync(Guid tenantId, CancellationToken ct) => foodSettings.GetAsync(tenantId, ct);
 
     /// <summary>"₱100 worth": the quantity of the unit at its current price, rounded to the unit's decimals.</summary>
     internal async Task<decimal> QuantityForAmountAsync(Actor actor, Guid productId, Guid unitId, decimal amount, CancellationToken ct)

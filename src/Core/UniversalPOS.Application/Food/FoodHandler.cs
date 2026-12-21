@@ -23,6 +23,7 @@ public sealed class FoodHandler(
     IUnitRepository units,
     IPriceListRepository priceLists,
     IPriceRepository prices,
+    ITaxRepository taxes,
     IUnitOfWork unitOfWork,
     IOutboxWriter outbox,
     IAuditLog auditLog,
@@ -30,6 +31,9 @@ public sealed class FoodHandler(
     IClock clock)
 {
     public const int MaxMenuItems = 1000;
+
+    /// <summary>SKU of the built-in service charge product (Sprint 08e Step 3).</summary>
+    public const string ServiceChargeSku = "SVCCHG";
 
     public async Task<FoodSettings> GetSettingsAsync(CancellationToken cancellationToken = default)
     {
@@ -69,13 +73,62 @@ public sealed class FoodHandler(
         }
 
         var before = await settings.GetAsync(actor.TenantId, cancellationToken);
+
+        // The service charge product is the app's own: created the first time the charge is switched on, kept afterwards.
+        Product? created = null;
+        var serviceProductId = before.ServiceChargeProductId;
+        if (s.ServiceChargePercent > 0)
+        {
+            var id = serviceProductId ?? Catalog.SeedIds.For(actor.TenantId, "product:service-charge");
+            var existing = await products.GetAsync(id, cancellationToken) ?? await products.GetBySkuAsync(actor.TenantId, ServiceChargeSku, cancellationToken);
+            if (existing is null)
+            {
+                created = await NewServiceChargeProductAsync(actor, id, cancellationToken);
+                serviceProductId = created.Id;
+            }
+            else if (!existing.IsActive || existing.TenantId != actor.TenantId)
+            {
+                throw new ValidationException($"The {ServiceChargeSku} \"Service charge\" product must be active (Products screen).");
+            }
+            else
+            {
+                serviceProductId = existing.Id;
+            }
+        }
+
+        s = s with { ServiceChargeProductId = serviceProductId };
         await unitOfWork.ExecuteAsync(async ct =>
         {
+            if (created is not null)
+            {
+                products.Add(created);
+                await outbox.EnqueueAsync(Catalog.CatalogEvents.ProductCreated, "product", created.Id, Catalog.CatalogPayloads.Product(created), ct);
+                await auditLog.AppendAsync(new AuditEntry("product.created", "product", created.Id, actor.TenantId, actor.BranchId, actor.DeviceId,
+                    actor.UserId, null, AuditJson.Of(new { created.Sku, created.Name, builtIn = "food" })), ct);
+            }
+
             await settings.SaveAsync(actor.TenantId, s, actor.UserId, ct);
             await outbox.EnqueueAsync(FoodEvents.SettingsUpdated, "food_settings", actor.TenantId, new { actor.TenantId, Settings = s }, ct);
             await auditLog.AppendAsync(new AuditEntry("settings.food_updated", "food_settings", actor.TenantId, actor.TenantId, actor.BranchId,
                 actor.DeviceId, actor.UserId, AuditJson.Of(before), AuditJson.Of(new { values = s, approvedBy = actor.ApprovedBy })), ct);
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// The built-in "Service charge" product (SKU SVCCHG, service type, VATable, not SC/PWD-qualified, not returnable). Its
+    /// amount is worked out per sale; the owner may change its tax category if the tax practitioner says so.
+    /// </summary>
+    private async Task<Product> NewServiceChargeProductAsync(Actor actor, Guid id, CancellationToken ct)
+    {
+        var unit = (await units.ListAsync(actor.TenantId, ct)).FirstOrDefault(u => u.Code == "PC")
+                   ?? throw new ValidationException("The PC unit is missing.");
+        var tax = (await taxes.ListCategoriesAsync(actor.TenantId, ct)).FirstOrDefault(t => t.Code == Domain.Catalog.DefaultTaxCategories.Vat)
+                  ?? throw new ValidationException("The VAT tax category is missing.");
+        var now = clock.UtcNow;
+        var product = Rule(() => new Product(id, actor.TenantId, ServiceChargeSku, "Service charge", "Service charge", ProductType.Service, unit.Id,
+            tax.Id, null, null, false, now, actor.UserId));
+        product.SetComplianceFlags(false, false, false, now);
+        return product;
     }
 
     /// <summary>Products named in the settings (container, add-on choices, menu items), for the settings screen.</summary>
@@ -198,6 +251,18 @@ public sealed class FoodHandler(
             }
         }, cancellationToken);
         return changed;
+    }
+
+    private static T Rule<T>(Func<T> create)
+    {
+        try
+        {
+            return create();
+        }
+        catch (DomainException ex)
+        {
+            throw new ValidationException(ex.Message, ex);
+        }
     }
 
     private static void Rule(Action change)

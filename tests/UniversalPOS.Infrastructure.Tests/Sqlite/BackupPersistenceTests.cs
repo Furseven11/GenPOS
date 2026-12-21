@@ -119,7 +119,7 @@ public sealed class BackupPersistenceTests : IAsyncLifetime
         manifest.Kind.ShouldBe(BackupKind.Full);
         manifest.BusinessName.ShouldBe("Acme Mart");
         manifest.Products.ShouldBeGreaterThan(0);
-        manifest.LastMigration.ShouldEndWith("_S8e2_OpenOrders");
+        manifest.LastMigration.ShouldEndWith("_S8e3_BillSplitGroups");
 
         await Should.ThrowAsync<BackupPassphraseException>(() => WithOpenedAsync(one, file, (_, o) => Task.FromResult(0), "wrong-passphrase"));
         var tampered = (byte[])file.Clone();

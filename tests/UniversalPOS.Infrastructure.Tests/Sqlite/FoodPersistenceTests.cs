@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.Application.Catalog;
+using UniversalPOS.Application.Compliance;
 using UniversalPOS.Application.Food;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Sales;
 using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Compliance;
 using UniversalPOS.Domain.Food;
 using UniversalPOS.Domain.Sales;
 
@@ -112,5 +114,57 @@ public sealed class FoodPersistenceTests : IAsyncLifetime
         row.Status.ShouldBe(OpenOrderStatus.Paid);
         row.SaleId.ShouldBe(await _db.WithDbAsync(db => db.Sales.Select(s => s.Id).SingleAsync()));
         (await InScopeAsync(sp => sp.GetRequiredService<OpenOrderHandler>().ListAsync())).Single().Label.ShouldBe("#2");
+    }
+
+    [Fact]
+    public async Task A_split_group_bill_with_service_charge_round_trips_on_the_real_database()
+    {
+        await _db.CreateBusinessAsync();
+        await InScopeAsync(async sp => await sp.GetRequiredService<SignInHandler>().SignInWithPinAsync(LocalDatabase.OwnerUsername, LocalDatabase.OwnerPin));
+        await InScopeAsync(async sp => { await TestShift.EnsureOpenAsync(sp); return 0; });
+        var unit = await _db.WithDbAsync(db => db.Units.Where(u => u.Code == "ORDER").Select(u => u.Id).SingleAsync());
+        var vat = await _db.WithDbAsync(db => db.TaxCategories.Where(t => t.Code == DefaultTaxCategories.Vat).Select(t => t.Id).SingleAsync());
+        var (adobo, tea) = await InScopeAsync(async sp =>
+        {
+            var products = sp.GetRequiredService<ProductManagementHandler>();
+            return (await products.CreateAsync(new CreateProductCommand("ADOBO", "Pork adobo", null, ProductType.Menu, unit, vat, null, null, false, null, 60m)),
+                await products.CreateAsync(new CreateProductCommand("TEA", "Iced tea", null, ProductType.Menu, unit, vat, null, null, false, null, 25m)));
+        });
+        await InScopeAsync(async sp =>
+        {
+            await sp.GetRequiredService<FoodHandler>().SaveSettingsAsync(new SaveFoodSettingsCommand(
+                new FoodSettings(true, OrderType.DineIn, null, [], ServiceChargePercent: 10m, Tips: true)));
+            return 0;
+        });
+        var cart = new CartInput(PriceMode.Auto, [new CartLineInput(adobo, unit, 2), new CartLineInput(tea, unit, 2)], OrderType: OrderType.DineIn);
+        var order = await InScopeAsync(sp => sp.GetRequiredService<OpenOrderHandler>().SaveAsync(new SaveOpenOrderCommand(null, "Lolas", OrderType.DineIn, 2, cart)));
+        var bill = await InScopeAsync(sp => sp.GetRequiredService<OpenOrderHandler>()
+            .PrintBillAsync(new PrintBillCommand(order.Id), Application.Abstractions.Hardware.PaperWidth.Mm58));
+        bill.Total.ShouldBe(187m); // ₱170 + 10 %
+
+        // Bill 1: one adobo and one tea for two seniors who each ate one item.
+        var lines = bill.Order.Cart.Lines;
+        var part = bill.Order.Cart with
+        {
+            Lines = [lines[0] with { Quantity = 1, Picks = [new SpecialPick(0, 1)] }, lines[1] with { Quantity = 1, Picks = [new SpecialPick(1, 1)] }],
+            Special = new SpecialDiscountInput("SC", "Lola Remedios", "OSCA-111", null, [new BeneficiaryInput("Lolo Jose", "OSCA-222")], GroupSplit.PickItems),
+        };
+        await InScopeAsync(sp => sp.GetRequiredService<CheckoutHandler>()
+            .CompleteAsync(new CompleteSaleCommand(part, [new TenderInput("CASH", 100m)], OpenOrderId: order.Id, Tip: 10m)));
+
+        var sale = await _db.WithDbAsync(db => db.Sales.SingleAsync());
+        sale.Beneficiaries.Select(b => b.Name).ShouldBe(["Lola Remedios", "Lolo Jose"]);
+        sale.Beneficiaries.Sum(b => b.SpecialDiscount.Amount).ShouldBe(sale.SpecialDiscounts.Amount);
+        sale.SpecialSplit.ShouldBe(GroupSplit.PickItems);
+        sale.Lines.Last().PriceSource.ShouldBe(LinePriceSource.ServiceCharge);
+        sale.Lines[0].SpecialShare.ShouldBe(1m);
+        (await _db.WithDbAsync(db => db.CashMovements.CountAsync(m => m.Reason == Domain.Cash.CashReason.Tip))).ShouldBe(1);
+
+        var row = await _db.WithDbAsync(db => db.OpenOrders.SingleAsync());
+        row.Status.ShouldBe(OpenOrderStatus.Open);
+        var rest = await InScopeAsync(sp => sp.GetRequiredService<OpenOrderHandler>().GetAsync(order.Id));
+        rest.Cart.Lines.Select(l => l.Quantity).ShouldBe([1m, 1m]);
+        rest.BillPrints.ShouldBe(1);
+        rest.Payments!.Single().Total.ShouldBe(sale.Total.Amount);
     }
 }

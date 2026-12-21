@@ -42,6 +42,7 @@ internal static class ReadingCalculator
         CashReason.Other => "Other",
         CashReason.SupplierPayment => "Supplier payment",
         CashReason.ServiceFloat => "Service wallet",
+        CashReason.Tip => "Tip",
         _ => "No sale",
     };
 

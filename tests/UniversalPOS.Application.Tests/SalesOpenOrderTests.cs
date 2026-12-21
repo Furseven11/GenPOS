@@ -225,9 +225,9 @@ public sealed class SalesOpenOrderTests : IDisposable
         var order = await Orders.SaveAsync(new SaveOpenOrderCommand(null, "Juan", OrderType.DineIn, 2, Cart(FirstRound(m))));
         var sent = await Orders.SendToKitchenAsync(order.Id, PaperWidth.Mm80);
 
-        // Dropping a sent item at the till is refused; so are order lines without the order.
+        // An add-on paid without its item is refused; so are order lines without the order.
         var cart = sent.Order!.Cart;
-        await Should.ThrowAsync<ValidationException>(() => Checkout.CompleteAsync(new CompleteSaleCommand(cart with { Lines = [cart.Lines[2]] },
+        await Should.ThrowAsync<ValidationException>(() => Checkout.CompleteAsync(new CompleteSaleCommand(cart with { Lines = [cart.Lines[1] with { AddOnOf = null }] },
             [new TenderInput("CASH", 200m)], OpenOrderId: order.Id)));
         await Should.ThrowAsync<ValidationException>(() => Checkout.CompleteAsync(new CompleteSaleCommand(cart, [new TenderInput("CASH", 200m)])));
 

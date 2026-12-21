@@ -3755,6 +3755,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("sale_discount");
 
+                    b.Property<int>("SpecialDiners")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("special_diners");
+
                     b.Property<string>("SpecialDiscountType")
                         .HasMaxLength(20)
                         .HasColumnType("TEXT")
@@ -3763,6 +3767,14 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.Property<long>("SpecialDiscounts")
                         .HasColumnType("INTEGER")
                         .HasColumnName("special_discounts");
+
+                    b.Property<string>("SpecialSplit")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("None")
+                        .HasColumnName("special_split");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -5723,6 +5735,62 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_sales_tenants_tenant_id");
 
+                    b.OwnsMany("UniversalPOS.Domain.Sales.SaleBeneficiary", "Beneficiaries", b1 =>
+                        {
+                            b1.Property<Guid>("SaleId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("sale_id");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("position");
+
+                            b1.Property<Guid>("BeneficiaryId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("beneficiary_id");
+
+                            b1.Property<long>("Gross")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("gross");
+
+                            b1.Property<string>("Name")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("name");
+
+                            b1.Property<long>("Net")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("net");
+
+                            b1.Property<long>("SpecialDiscount")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("special_discount");
+
+                            b1.Property<long>("VatExemption")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("vat_exemption");
+
+                            b1.HasKey("SaleId", "Position")
+                                .HasName("pk_sale_beneficiaries");
+
+                            b1.HasIndex("BeneficiaryId")
+                                .HasDatabaseName("ix_sale_beneficiaries_beneficiary_id");
+
+                            b1.ToTable("sale_beneficiaries", (string)null);
+
+                            b1.HasOne("UniversalPOS.Domain.Compliance.DiscountBeneficiary", null)
+                                .WithMany()
+                                .HasForeignKey("BeneficiaryId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired()
+                                .HasConstraintName("fk_sale_beneficiaries_discount_beneficiaries_beneficiary_id");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SaleId")
+                                .HasConstraintName("fk_sale_beneficiaries_sales_sale_id");
+                        });
+
                     b.OwnsMany("UniversalPOS.Domain.Sales.SaleLine", "Lines", b1 =>
                         {
                             b1.Property<Guid>("SaleId")
@@ -5808,6 +5876,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                                 .HasMaxLength(20)
                                 .HasColumnType("TEXT")
                                 .HasColumnName("special_kind");
+
+                            b1.Property<long>("SpecialShare")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("special_share");
 
                             b1.Property<Guid>("TaxCategoryId")
                                 .HasColumnType("TEXT")
@@ -5931,6 +6003,8 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                                 .HasForeignKey("SaleId")
                                 .HasConstraintName("fk_sale_payments_sales_sale_id");
                         });
+
+                    b.Navigation("Beneficiaries");
 
                     b.Navigation("Lines");
 

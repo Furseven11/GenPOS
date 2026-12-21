@@ -19,6 +19,7 @@ public static class SalesEvents
 /// <param name="AddOnGroupId">The add-on group the choice comes from; its price comes from the group, never from the till.</param>
 /// <param name="OrderLineId">The open-order line this cart line shows (Sprint 08e Step 2); null for a new item.</param>
 /// <param name="SentAt">When the line was sent to the kitchen; a sent line can't be changed, only cancelled.</param>
+/// <param name="Picks">Group SC/PWD by picked items (Sprint 08e Step 3): how much of this line each beneficiary ate.</param>
 public sealed record CartLineInput(
     Guid ProductId,
     Guid UnitId,
@@ -31,7 +32,8 @@ public sealed record CartLineInput(
     int? AddOnOf = null,
     Guid? AddOnGroupId = null,
     Guid? OrderLineId = null,
-    DateTimeOffset? SentAt = null);
+    DateTimeOffset? SentAt = null,
+    IReadOnlyList<SpecialPick>? Picks = null);
 
 public sealed record CartInput(
     PriceMode PriceMode,
@@ -79,6 +81,7 @@ public sealed record PricedLine(
     bool IsMenuItem = false);
 
 /// <param name="MaxDiscountPercent">Largest line or sale discount in the cart, as % (compared with the cashier limit).</param>
+/// <param name="ServiceCharge">Service charge added to the total (Sprint 08e Step 3); it is not one of <paramref name="Lines"/>.</param>
 public sealed record PricedCart(
     IReadOnlyList<PricedLine> Lines,
     decimal Gross,
@@ -97,16 +100,20 @@ public sealed record PricedCart(
     decimal VatExemptions = 0,
     string? SpecialType = null,
     string? SpecialNote = null,
-    bool AskBuyerDetails = false);
+    bool AskBuyerDetails = false,
+    decimal ServiceCharge = 0,
+    string? ServiceChargeLabel = null);
 
 /// <summary>Money handed over in one way of paying.</summary>
 public sealed record TenderInput(string MethodCode, decimal Amount, string? Reference = null);
 
 /// <param name="Buyer">Buyer's registered name, address and TIN for the document (asked at or above the configured amount).</param>
-/// <param name="OpenOrderId">Pays this open order (Sprint 08e Step 2): the cart must be exactly the order's items, and the
-/// order is closed in the same transaction as the sale.</param>
+/// <param name="OpenOrderId">Pays this open order (Sprint 08e Step 2), or part of it (Step 3 split bill): every cart line is
+/// one of the order's items, at most its unpaid quantity. The order closes in the same transaction once nothing is left.</param>
+/// <param name="Tip">Cash tip (Sprint 08e Step 3, when tips are on): taken out of the cash handed over and kept in the
+/// drawer as a non-sale line.</param>
 public sealed record CompleteSaleCommand(CartInput Cart, IReadOnlyList<TenderInput> Tenders, Guid? ApprovalId = null,
-    Compliance.BuyerInput? Buyer = null, DiscountRecipientInput? DiscountRecipient = null, Guid? OpenOrderId = null);
+    Compliance.BuyerInput? Buyer = null, DiscountRecipientInput? DiscountRecipient = null, Guid? OpenOrderId = null, decimal Tip = 0);
 
 /// <summary>Optional name and ID number of the customer who got a cashier or manager discount (internal record).</summary>
 public sealed record DiscountRecipientInput(string? Name, string? IdNumber);
