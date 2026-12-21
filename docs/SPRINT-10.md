@@ -6,7 +6,8 @@ of Dec 20: plan the server for central monitoring and sync, and get approval bef
 
 **Revised Dec 21:** the owner chose to run the server on **their own always-on Ubuntu server** (LAN address
 192.168.1.78, Docker already running other containers) instead of a paid VPS. §3 covers that server: outside access,
-keeping clear of the existing containers, UPS and backups. No monthly hosting fee.
+fitting in behind the existing Caddy, memory limits next to the AI services, NAS backups and UPS. No monthly
+hosting fee.
 
 This sprint covers roadmap phases 6, 7 and 8 (`docs/ARCHITECTURE.md` §8). It is built in **four steps**, the same way
 as the carinderia: the owner tests each step on the PC before the next one starts.
@@ -34,8 +35,8 @@ still made on the device, and the app works fully offline.
 ### Step 1 — Upload (sync push) and the server on the Ubuntu box, LAN only (app 0.21.0)
 
 - **Server on the owner's Ubuntu server**: `deployment/cloud/docker-compose.yml` runs PostgreSQL, the Cloud API and the
-  portal as their own Compose project, kept apart from the existing containers (§3.2). In Steps 1–3 it is reached
-  only on the LAN at `http://192.168.1.78:<port>` by Debug builds (CLAUDE.md allows plain HTTP only in Debug and only
+  portal as their own Compose project with memory limits, kept apart from the existing containers (§3.1). In Steps 1–3
+  it is reached only on the LAN at `http://192.168.1.78:5082` by Debug builds (CLAUDE.md allows plain HTTP only in Debug and only
   to the configured dev host). Nothing is open to the internet yet.
 - **Installing and updating**: `git clone` of the public repo on the server and `docker compose up -d --build`, from a
   script the owner runs. No secrets in the repo; server secrets in `/opt/tindahanmate/.env` (mode 600).
@@ -87,66 +88,93 @@ still made on the device, and the app works fully offline.
 
 - Scripts and instructions only (CLAUDE.md and `docs/DEPLOYMENT.md` rules: Claude never logs into the server, the
   router, DNS, Cloudflare or Hostinger; the owner runs or approves each command).
-- **Cloudflare Tunnel** (free) gives `https://pos.fourseventechnology.com` from anywhere with no open router ports
-  (§3.1). Release builds switch to that HTTPS address.
-- Nightly encrypted backups and a **restore test** recorded in `docs/ops/restore-log.md` before real store data goes up
-  (§3.4). UPS with automatic safe shutdown (§3.3).
+- `https://pos.fourseventechnology.com` through the **existing Caddy** (one new site block), reached from outside by
+  port forwarding or Cloudflare Tunnel (§3.2). Release builds switch to that HTTPS address.
+- Nightly encrypted backups to the NAS and a **restore test** recorded in `docs/ops/restore-log.md` before real store
+  data goes up (§3.3). UPS with automatic safe shutdown (§3.4).
 - The `/updates` folder moves from the shared hosting to the Ubuntu server (same URL); the app does not change.
 
 ## 3. The Ubuntu server (owner's own, always on)
 
-From the owner's `ifconfig`: wired LAN `enp3s0` 192.168.1.78/24 behind the router (private address, no public IP on the
-box), Wi-Fi unused, Docker running with its own networks 172.17.0.0/16 (`docker0`), 172.18.0.0/16, 172.19.0.0/16 and
-172.20.0.0/16 (`br-kwatro-front`) and four running containers.
+Survey of Dec 21 (read-only): **Ubuntu 26.04.1 LTS**, 4 CPU cores, 15 GB RAM of which about 9 GB is used by the
+owner's AI services (Ollama about 5.4 GB, a speech service about 3.8 GB), so **about 6 GB is free**; 4 GB swap. NVMe
+disk with 845 GB free. A **14 TB NAS** (7.5 TB free) is mounted at `/mnt/nas`. Wired LAN 192.168.1.78 behind the
+router. Docker is installed with other projects on 172.17–172.20.x networks. **Caddy** already owns ports 80 and 443
+(admin on 127.0.0.1:2019) and fronts a uvicorn app on 127.0.0.1:8000. SSH on 22, `ufw` active. No PostgreSQL on the
+host (ours runs in a container). The containers ship their own .NET 10 runtime, so the host Ubuntu version does not
+matter to the app.
 
-### 3.1 How stores reach it from outside
+### 3.1 Fitting in with what is already there
 
-| Option | Cost | Works behind CGNAT | Router ports | Notes |
+- **Behind the existing Caddy, not beside it.** The POS never binds 80/443. The API and portal containers publish only
+  on `127.0.0.1` (defaults `127.0.0.1:5080` API, `127.0.0.1:5081` portal; the script checks with `ss -ltn` that they
+  are free and stops if not). Step 4 adds one site block to the Caddyfile, which Caddy serves with its automatic HTTPS:
+
+  ```
+  pos.fourseventechnology.com {
+      handle /api/*     { reverse_proxy 127.0.0.1:5080 }
+      handle /health    { reverse_proxy 127.0.0.1:5080 }
+      handle /updates/* { root * /opt/tindahanmate/updates
+                          file_server }
+      handle            { reverse_proxy 127.0.0.1:5081 }
+  }
+  ```
+
+  The owner reviews the change, then `caddy validate` and `systemctl reload caddy` (reload, not restart, so the
+  existing site keeps running). A backup copy of the Caddyfile is taken first.
+- **Own Compose project and network**: project `tindahanmate`, containers named `tm-postgres`, `tm-api`, `tm-portal`,
+  network on a fixed unused subnet (default `172.30.10.0/24`; the script checks `docker network ls` first).
+  **PostgreSQL publishes no port**; only `tm-api` and `tm-portal` reach it. Nothing in the existing projects changes.
+- **Memory limits** so the POS can never starve the AI services (or the reverse): `tm-postgres` 1 GB (shared buffers
+  256 MB), `tm-api` 512 MB, `tm-portal` 512 MB, `cloudflared` 128 MB if used: about **2.2 GB at most**, leaving
+  headroom in the ~6 GB free. CPU limit 1.5 cores each. Log size limits and `restart: unless-stopped`.
+- **Docker permission**: the `kwatroserv` user is not in the `docker` group yet. One-time step:
+  `sudo usermod -aG docker kwatroserv`, then sign out and in. Note: the docker group is equivalent to root on that box;
+  the alternative is to keep running the scripts with `sudo`. Default: **add the group** (the account is already the
+  admin).
+- **Steps 1–3 on the LAN**: Debug builds reach the API at `http://192.168.1.78:5082`, a LAN-only port (`ufw allow from
+  192.168.1.0/24 to any port 5082`), closed again at Step 4. CLAUDE.md allows plain HTTP only in Debug builds and only to
+  the configured dev host.
+
+### 3.2 How stores reach it from outside (Step 4)
+
+Caddy already holding 80/443 suggests the box may already be reachable from the internet. Which option fits depends
+on that (question 1):
+
+| Option | Cost | Router | DNS | When it fits |
 |---|---|---|---|---|
-| **A. Cloudflare Tunnel (recommended)** | Free | Yes | None opened | A small `cloudflared` container makes an outgoing connection to Cloudflare; HTTPS certificate, DDoS protection and the home IP stay hidden. On Cloudflare's free plan the **whole `fourseventechnology.com` DNS must move to Cloudflare** (nameserver change at Hostinger; the partial "CNAME only" setup needs Cloudflare's paid Business plan). The existing records (website, Hostinger email MX/SPF/DKIM, the `pos` record) are copied first, so the site and email keep working. |
-| B. Port forwarding 443 + dynamic DNS | Free if the ISP gives a public IP | No | 443 forwarded to the server | Many PH lines are behind CGNAT, which makes this impossible unless the ISP gives a public (often paid static) IP. Needs a dynamic-DNS script for the `pos` record and Let's Encrypt on the server. The home IP is exposed. |
-| C. A VPN for staff only (e.g. WireGuard) | Free | Only with a public IP or a relay | One UDP port | Fine for the owner's own phones, not for many store devices or the portal from any browser. |
+| **A. Existing Caddy + port forwarding (if already working)** | Free | 80/443 already forwarded to 192.168.1.78 | Add an `A` record `pos` → the line's public IP at Hostinger (with a small dynamic-DNS script if the IP changes) | Recommended **if** the existing uvicorn site is already reachable from outside on its own domain: nothing new to open, Caddy gets the certificate by itself |
+| **B. Cloudflare Tunnel** | Free | Nothing opened | The whole `fourseventechnology.com` DNS moves to Cloudflare (free plan; the CNAME-only setup needs the paid Business plan); website and email records copied first | Recommended **if** the line is behind CGNAT or the owner prefers no open ports. `cloudflared` sends traffic to Caddy (or straight to 127.0.0.1:5080/5081) |
 
-**Recommendation: A.** The devices already work offline, so if the internet or the server is down, sales continue and
-upload later. Extra free protection: **Cloudflare Access** in front of the portal (only the owner's email can even see
-the sign-in page); the device API is not put behind Access, it has its own device tokens. Rate limits read the real
-client address from Cloudflare's `CF-Connecting-IP` header.
+Either way, the devices already work offline, so if the internet or the server is down, sales continue and upload
+later. Rate limits read the real client address (`X-Forwarded-For` from Caddy, or `CF-Connecting-IP` with the tunnel).
+With option B, **Cloudflare Access** (free) can also hide the portal's sign-in page from everyone but the owner.
 
-### 3.2 Keeping clear of the existing containers
-
-- Its own Compose project (`tindahanmate`) and its own network with a fixed subnet that none of the existing networks
-  use (default `172.30.10.0/24`; the script checks `docker network ls` first and stops if it clashes).
-- **PostgreSQL publishes no port** at all; only the API and portal containers can reach it.
-- In Steps 1–3 one port is published on the LAN address only (default `192.168.1.78:5080`; the script checks with
-  `ss -ltn` that it is free). In Step 4 `cloudflared` reaches the services by container name, so **ports 80/443 are not
-  taken** from whatever already runs there (e.g. a proxy on `br-kwatro-front`).
-- Memory and CPU limits per container, `restart: unless-stopped`, log size limits, data in named volumes under
-  `/opt/tindahanmate`. Names start with `tm-` so they are easy to tell apart. Nothing in the existing containers changes.
-
-### 3.3 Power and UPS
-
-- A UPS with a USB cable to the server, and **NUT (Network UPS Tools, free)** to shut the server down cleanly when the
-  battery runs low; BIOS set to *power on after AC loss* so it comes back by itself. The router/modem on the UPS too.
-- A power or internet cut never loses sales: devices keep everything in their outbox and upload when the server is back.
-  The portal shows "last sync" per device so a long gap is visible.
-
-### 3.4 Backups
+### 3.3 Backups to the NAS
 
 - Nightly `pg_dump`, compressed and **encrypted** (free `age` tool; the key is kept off the server, printed and on a USB
-  stick), kept 14 days + 12 monthly copies.
-- Three places: the server disk, a **second disk or USB drive** in the server, and **offsite** (default: the owner's
-  Google Drive free storage through the free `rclone` tool; alternative: the Hostinger shared hosting space over SFTP).
-- Weekly automatic check that the newest backup restores into a scratch database; a failure shows in the portal.
-  First full restore test before Step 4 goes live.
+  stick), written to **`/mnt/nas/tindahanmate-backups`**: 14 daily + 12 monthly copies, plus one copy on the NVMe.
+- The script **checks the NAS is really mounted** before writing (`mountpoint -q /mnt/nas`), so a dropped mount never
+  fills the local disk unnoticed; a failed or missing backup shows in the portal.
+- Weekly automatic check that the newest backup restores into a scratch database. First full restore test before Step 4.
+- The NAS is in the same building, so a fire or theft takes both. Optional **offsite** copy: the owner's Google Drive
+  free storage through the free `rclone` tool (default **on**, weekly).
 - Devices hold the first copy of every sale (plus their own one-file backups, Sprint 09); the server is a second copy,
   never the only one.
 
+### 3.4 Power and UPS (question 9)
+
+- The owner already has a UPS. A UPS with a USB cable to the server, and **NUT (Network UPS Tools, free)** to shut the server down cleanly on low
+  battery; BIOS set to *power on after AC loss*. The router/modem and, if possible, the NAS on the UPS too.
+- A power or internet cut never loses sales: devices keep everything in their outbox and upload when the server is back;
+  the portal shows "last sync" per device.
+
 ### 3.5 Server hardening (owner runs the script, step by step)
 
-- Automatic security updates (`unattended-upgrades`); `ufw` firewall: SSH from the LAN only, the LAN port for Steps
-  1–3, nothing else inbound (the tunnel needs no inbound port).
-- SSH with keys only, no root login. A separate Linux user `tindahanmate` owns `/opt/tindahanmate`.
-- Alerts to the owner when the disk is 80 % full, a backup fails or the tunnel is down.
+- `ufw` (already active): only the rules above are added; SSH stays as it is. Automatic security updates
+  (`unattended-upgrades`) if not already on.
+- Secrets in `/opt/tindahanmate/.env` (mode 600), never in git. The repo is public: only `.env.example` is committed.
+- Alerts to the owner when a backup fails, the NAS is not mounted, or the disk is 80 % full.
 
 ## 4. Security (SECURITY.md applies in full)
 
@@ -171,11 +199,10 @@ client address from Cloudflare's `CF-Connecting-IP` header.
 
 ## 6. Owner's questions (defaults in bold)
 
-1. **Hosting.** Decided Dec 21: **the owner's Ubuntu server.** Still open: **outside access by Cloudflare Tunnel
-   (option A, moves the domain's DNS to Cloudflare, free)**, or B/C in §3.1. Before Step 1 the owner sends the output of
-   `lsb_release -a`, `free -h`, `df -h`, `docker ps --format '{{.Names}} {{.Ports}}'` and `sudo ss -ltnp` (no
-   passwords or keys), so the scripts fit the box. Also: is a UPS there already, and is there a second disk or USB
-   drive for backups?
+1. **Hosting.** Decided Dec 21: **the owner's Ubuntu server, behind its existing Caddy.** Open: is the uvicorn site
+   behind Caddy already reachable from the internet on its own domain (router forwards 80/443 to 192.168.1.78)? If
+   yes, **option A (port forwarding, nothing new to open)**; if not, or the line is behind CGNAT, **option B (Cloudflare
+   Tunnel)**. Decided at Step 4; Steps 1–3 need neither.
 2. **Who signs in to the portal at first?** **Owner only (Owner/Admin roles)**; store managers later.
 3. **Sync timing.** **Every 2 minutes while online, and right after a Z-reading**, on Wi-Fi or mobile data.
 4. **Product photos.** **Not synced in this sprint** (they are large); each device keeps its own photos.
@@ -187,6 +214,9 @@ client address from Cloudflare's `CF-Connecting-IP` header.
    activation codes.
 8. **CI building the signed APK and Windows setup** with the keystore as a GitHub secret. **Later**, with releases
    (phase 10); manual builds continue.
+9. **UPS.** Owner has one (Dec 21). Open: is its USB cable plugged into the server? Default: **connect it and let NUT
+   shut the server down safely on low battery** (§3.4).
+10. **Docker group** for `kwatroserv`: **add it** (§3.1), or run the scripts with `sudo`.
 
 ## 7. Acceptance (each step tested on the PC)
 
@@ -197,5 +227,6 @@ client address from Cloudflare's `CF-Connecting-IP` header.
 - Step 3: change a price in the portal, it reaches both devices; edit the same product on a device and in the portal
   while offline, the portal wins and the conflict shows; restore a terminal from the cloud on a fresh install.
 - Step 4: `https://pos.fourseventechnology.com` works from mobile data through the tunnel with no router port open;
-  the existing containers still work; a UPS test (unplug) shuts the server down cleanly and it comes back; a backup
+  the existing Caddy site and containers still work; memory use of the POS stays under its limits; a UPS test
+  (unplug) shuts the server down cleanly and it comes back; a backup
   restore test is recorded in `docs/ops/restore-log.md`.
