@@ -6,7 +6,8 @@ of Dec 20: plan the server for central monitoring and sync, and get approval bef
 
 **Revised Dec 21:** the owner chose to run the server on **their own always-on Ubuntu server** (LAN address
 192.168.1.78, Docker already running other containers) instead of a paid VPS. §3 covers that server: outside access,
-fitting in behind the existing Caddy, memory limits next to the AI services, NAS backups and UPS. No monthly
+its own Linux user `tmpos` with rootless Docker so it and `kwatroserv` can't see each other, behind the existing
+Caddy, memory limits next to the AI services, NAS backups and UPS. No monthly
 hosting fee.
 
 This sprint covers roadmap phases 6, 7 and 8 (`docs/ARCHITECTURE.md` §8). It is built in **four steps**, the same way
@@ -35,11 +36,11 @@ still made on the device, and the app works fully offline.
 ### Step 1 — Upload (sync push) and the server on the Ubuntu box, LAN only (app 0.21.0)
 
 - **Server on the owner's Ubuntu server**: `deployment/cloud/docker-compose.yml` runs PostgreSQL, the Cloud API and the
-  portal as their own Compose project with memory limits, kept apart from the existing containers (§3.1). In Steps 1–3
+  portal under their own Linux user `tmpos` with rootless Docker and memory limits, invisible to `kwatroserv` (§3.1). In Steps 1–3
   it is reached only on the LAN at `http://192.168.1.78:5082` by Debug builds (CLAUDE.md allows plain HTTP only in Debug and only
   to the configured dev host). Nothing is open to the internet yet.
 - **Installing and updating**: `git clone` of the public repo on the server and `docker compose up -d --build`, from a
-  script the owner runs. No secrets in the repo; server secrets in `/opt/tindahanmate/.env` (mode 600).
+  script run as `tmpos`. No secrets in the repo; server secrets in `/srv/tindahanmate/.env` (mode 600).
 - **Link to account** (built in Sprint 02) is finished end to end against the Ubuntu server: the device enrols with an
   activation code and gets its device-bound tokens.
 - **Automatic upload**: a background sync service on the device reads `sync_outbox` in order and pushes batches to
@@ -104,37 +105,41 @@ router. Docker is installed with other projects on 172.17–172.20.x networks. *
 host (ours runs in a container). The containers ship their own .NET 10 runtime, so the host Ubuntu version does not
 matter to the app.
 
-### 3.1 Fitting in with what is already there
+### 3.1 Its own user, invisible to kwatroserv (owner's rule, Dec 21)
 
-- **Behind the existing Caddy, not beside it.** The POS never binds 80/443. The API and portal containers publish only
-  on `127.0.0.1` (defaults `127.0.0.1:5080` API, `127.0.0.1:5081` portal; the script checks with `ss -ltn` that they
-  are free and stops if not). Step 4 adds one site block to the Caddyfile, which Caddy serves with its automatic HTTPS:
+The POS runs under **its own Linux user, `tmpos`**, and neither `tmpos` nor `kwatroserv` can see the other's files,
+processes, containers or data.
 
-  ```
-  pos.fourseventechnology.com {
-      handle /api/*     { reverse_proxy 127.0.0.1:5080 }
-      handle /health    { reverse_proxy 127.0.0.1:5080 }
-      handle /updates/* { root * /opt/tindahanmate/updates
-                          file_server }
-      handle            { reverse_proxy 127.0.0.1:5081 }
-  }
-  ```
+| What | How it is kept apart |
+|---|---|
+| **Files** | `tmpos` is a service user with no password login and **no sudo**. Its home and the POS data (`/srv/tindahanmate`: database volume, `.env` secrets, backups staging, `/updates` files) are owned by `tmpos`, mode `700`. `kwatroserv`'s home is checked to be `700`/`750` too, so `tmpos` can't read it. |
+| **Containers** | **Rootless Docker for `tmpos`**: its own Docker daemon running as `tmpos` (`systemctl --user`, kept running with `loginctl enable-linger tmpos`). It does **not** use the existing root Docker, so `docker ps` as `kwatroserv` never shows the POS containers and the POS user can't see or touch the Kwatro containers. The `docker` group step is **dropped**: membership in it equals root on the box. (Podman rootless is the alternative; Docker rootless keeps the same Compose file.) |
+| **Processes** | `/proc` mounted with `hidepid=invisible` and a `proc` group for the admin: ordinary users only see their own processes; root services (Caddy, Docker, Ollama) are unaffected. Reversible by one line in `/etc/fstab`. |
+| **Network** | The rootless daemon has its own private networks (no clash with 172.17–172.20.x). **PostgreSQL publishes no port.** The API and portal listen on **Unix sockets** in `/run/tindahanmate/` (directory group `caddy`, mode `750`, sockets `660`), so only Caddy can connect, not `kwatroserv` or any other local user. Fallback if a socket gives trouble: `127.0.0.1:5080/5081`, still protected by device tokens and portal sign-in. |
+| **Memory and CPU** | Hard cap for everything `tmpos` runs via its systemd user slice (`MemoryMax=2.5G`, `CPUQuota=200%`), plus per-container limits: `tm-postgres` 1 GB (shared buffers 256 MB), `tm-api` 512 MB, `tm-portal` 512 MB, `cloudflared` 128 MB if used. The AI services keep their ~9 GB; ~6 GB is free today. |
+| **NAS backups** | A **separate NAS share or folder with its own NAS login**, mounted only for `tmpos` at `/mnt/nas-tm` (`uid=tmpos`, `file_mode=0600`, `dir_mode=0700`, credentials file readable by root only). The existing `/mnt/nas` mount is not used, because a CIFS mount shows every file with the same owner. Backups are also encrypted (§3.3). |
+| **Admin work** | Setup and Caddy changes are done by an account with sudo, running scripts Claude prepares (Claude never logs in). Note: any sudo account can still see everything; for strict separation, admin work should come from a **separate admin account** rather than `kwatroserv` (question 10). |
 
-  The owner reviews the change, then `caddy validate` and `systemctl reload caddy` (reload, not restart, so the
-  existing site keeps running). A backup copy of the Caddyfile is taken first.
-- **Own Compose project and network**: project `tindahanmate`, containers named `tm-postgres`, `tm-api`, `tm-portal`,
-  network on a fixed unused subnet (default `172.30.10.0/24`; the script checks `docker network ls` first).
-  **PostgreSQL publishes no port**; only `tm-api` and `tm-portal` reach it. Nothing in the existing projects changes.
-- **Memory limits** so the POS can never starve the AI services (or the reverse): `tm-postgres` 1 GB (shared buffers
-  256 MB), `tm-api` 512 MB, `tm-portal` 512 MB, `cloudflared` 128 MB if used: about **2.2 GB at most**, leaving
-  headroom in the ~6 GB free. CPU limit 1.5 cores each. Log size limits and `restart: unless-stopped`.
-- **Docker permission**: the `kwatroserv` user is not in the `docker` group yet. One-time step:
-  `sudo usermod -aG docker kwatroserv`, then sign out and in. Note: the docker group is equivalent to root on that box;
-  the alternative is to keep running the scripts with `sudo`. Default: **add the group** (the account is already the
-  admin).
-- **Steps 1–3 on the LAN**: Debug builds reach the API at `http://192.168.1.78:5082`, a LAN-only port (`ufw allow from
-  192.168.1.0/24 to any port 5082`), closed again at Step 4. CLAUDE.md allows plain HTTP only in Debug builds and only to
-  the configured dev host.
+**Shared Caddy, separate apps.** Caddy (run by root) stays the only thing on 80/443. Step 4 adds one site block, reviewed
+by the owner, checked with `caddy validate`, then `systemctl reload caddy` (reload keeps the current site up; the
+Caddyfile is backed up first):
+
+```
+pos.fourseventechnology.com {
+    handle /api/*     { reverse_proxy unix//run/tindahanmate/api.sock }
+    handle /health    { reverse_proxy unix//run/tindahanmate/api.sock }
+    handle /updates/* { root * /srv/tindahanmate/public
+                        file_server }
+    handle            { reverse_proxy unix//run/tindahanmate/portal.sock }
+}
+```
+
+`/srv/tindahanmate/public` (update files only, nothing private) is the one folder Caddy may read, through the `caddy`
+group.
+
+**Steps 1–3 on the LAN**: Debug builds reach the API at `http://192.168.1.78:5082`, published by the rootless daemon on
+the LAN address only (`ufw allow from 192.168.1.0/24 to any port 5082`), closed again at Step 4. CLAUDE.md allows plain
+HTTP only in Debug builds and only to the configured dev host.
 
 ### 3.2 How stores reach it from outside (Step 4)
 
@@ -153,8 +158,8 @@ With option B, **Cloudflare Access** (free) can also hide the portal's sign-in p
 ### 3.3 Backups to the NAS
 
 - Nightly `pg_dump`, compressed and **encrypted** (free `age` tool; the key is kept off the server, printed and on a USB
-  stick), written to **`/mnt/nas/tindahanmate-backups`**: 14 daily + 12 monthly copies, plus one copy on the NVMe.
-- The script **checks the NAS is really mounted** before writing (`mountpoint -q /mnt/nas`), so a dropped mount never
+  stick), written to the POS's own NAS mount **`/mnt/nas-tm`** (§3.1): 14 daily + 12 monthly copies, plus one copy on the NVMe.
+- The script **checks the NAS is really mounted** before writing (`mountpoint -q /mnt/nas-tm`), so a dropped mount never
   fills the local disk unnoticed; a failed or missing backup shows in the portal.
 - Weekly automatic check that the newest backup restores into a scratch database. First full restore test before Step 4.
 - The NAS is in the same building, so a fire or theft takes both. Optional **offsite** copy: the owner's Google Drive
@@ -173,7 +178,7 @@ With option B, **Cloudflare Access** (free) can also hide the portal's sign-in p
 
 - `ufw` (already active): only the rules above are added; SSH stays as it is. Automatic security updates
   (`unattended-upgrades`) if not already on.
-- Secrets in `/opt/tindahanmate/.env` (mode 600), never in git. The repo is public: only `.env.example` is committed.
+- Secrets in `/srv/tindahanmate/.env` (owner `tmpos`, mode 600), never in git. The repo is public: only `.env.example` is committed.
 - Alerts to the owner when a backup fails, the NAS is not mounted, or the disk is 80 % full.
 
 ## 4. Security (SECURITY.md applies in full)
@@ -216,7 +221,9 @@ With option B, **Cloudflare Access** (free) can also hide the portal's sign-in p
    (phase 10); manual builds continue.
 9. **UPS.** Owner has one (Dec 21). Open: is its USB cable plugged into the server? Default: **connect it and let NUT
    shut the server down safely on low battery** (§3.4).
-10. **Docker group** for `kwatroserv`: **add it** (§3.1), or run the scripts with `sudo`.
+10. **Who does the admin (sudo) work on the server?** `kwatroserv` and `tmpos` can't see each other, but any account
+    with sudo can see both. Default: **a separate admin account for sudo**, and `kwatroserv` keeps only what the Kwatro
+    services need. Alternative: keep using `kwatroserv` for sudo (simpler, weaker separation).
 
 ## 7. Acceptance (each step tested on the PC)
 
