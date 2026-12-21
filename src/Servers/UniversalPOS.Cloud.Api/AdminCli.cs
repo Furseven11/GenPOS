@@ -1,4 +1,5 @@
 using System.Globalization;
+using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Cloud.Api.Auth;
 using UniversalPOS.Domain.Devices;
@@ -14,6 +15,7 @@ namespace UniversalPOS.Cloud.Api;
 /// dotnet UniversalPOS.Cloud.Api.dll admin activation-code create --kind join-branch --tenant ACME --branch MAIN
 /// dotnet UniversalPOS.Cloud.Api.dll admin device list
 /// dotnet UniversalPOS.Cloud.Api.dll admin device revoke &lt;device-id&gt; [--reason "lost"]
+/// dotnet UniversalPOS.Cloud.Api.dll admin sync status|parked|retry-parked
 /// dotnet UniversalPOS.Cloud.Api.dll admin signing-key generate
 /// </code>
 /// </summary>
@@ -85,10 +87,48 @@ internal static class AdminCli
                     return 0;
                 }
 
+                case ["admin", "sync", "status", ..]:
+                {
+                    var rows = await sp.GetRequiredService<ICloudInboxProcessing>().DeviceSummaryAsync(ct);
+                    output.WriteLine("Device                                Last upload (UTC)   Waiting  Done     Parked  Name");
+                    foreach (var r in rows)
+                    {
+                        output.WriteLine($"{r.DeviceId}  {(r.LastReceivedAt is { } at ? at.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "never"),-18}  " +
+                                         $"{r.Pending,-7}  {r.Processed,-7}  {r.Parked,-6}  {r.DeviceName}");
+                    }
+
+                    if (rows.Count == 0)
+                    {
+                        output.WriteLine("No devices.");
+                    }
+
+                    return 0;
+                }
+
+                case ["admin", "sync", "parked", ..]:
+                {
+                    var rows = await sp.GetRequiredService<ICloudInboxProcessing>().ListParkedAsync(100, ct);
+                    foreach (var r in rows)
+                    {
+                        output.WriteLine($"{r.ReceivedAt:yyyy-MM-dd HH:mm}  {r.SourceDeviceId}  {r.EventType}  {r.AggregateId}  {r.Error}");
+                    }
+
+                    output.WriteLine(rows.Count == 0 ? "Nothing parked." : $"{rows.Count} parked (newest first, up to 100).");
+                    return 0;
+                }
+
+                case ["admin", "sync", "retry-parked", ..]:
+                {
+                    var count = await sp.GetRequiredService<ICloudInboxProcessing>().RequeueParkedAsync(ct);
+                    output.WriteLine($"{count} parked record(s) put back in line; the API processes them within seconds.");
+                    return 0;
+                }
+
                 default:
                     output.WriteLine("Usage: admin activation-code create --kind link-business|join-branch [--tenant CODE --branch CODE] [--hours N] [--note TEXT]");
                     output.WriteLine("       admin device list");
                     output.WriteLine("       admin device revoke <device-id> [--reason TEXT]");
+                    output.WriteLine("       admin sync status | admin sync parked | admin sync retry-parked");
                     output.WriteLine("       admin signing-key generate");
                     return 2;
             }

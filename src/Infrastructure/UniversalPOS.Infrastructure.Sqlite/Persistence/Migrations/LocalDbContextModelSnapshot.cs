@@ -4476,8 +4476,13 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnName("event_type");
 
                     b.Property<string>("LastError")
+                        .HasMaxLength(500)
                         .HasColumnType("TEXT")
                         .HasColumnName("last_error");
+
+                    b.Property<string>("NextAttemptAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("next_attempt_at");
 
                     b.Property<string>("OccurredAt")
                         .IsRequired()

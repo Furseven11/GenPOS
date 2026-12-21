@@ -24,7 +24,8 @@ public sealed record ReadingListRow(ReadingRow Row)
 /// take today's Z, view and reprint past readings.
 /// </summary>
 public sealed partial class ReadingsViewModel(CommandRunner runner, INavigator navigator, IPrinterSettingsStore printerSettings,
-    IReceiptPrinterService printer, ILogger<ReadingsViewModel> logger) : PageViewModel(runner)
+    IReceiptPrinterService printer, ILogger<ReadingsViewModel> logger, UniversalPOS.App.Services.Sync.SyncCenter sync)
+    : PageViewModel(runner)
 {
     private ReceiptDocument? _lastDocument;
 
@@ -116,6 +117,7 @@ public sealed partial class ReadingsViewModel(CommandRunner runner, INavigator n
             return;
         }
 
+        sync.Kick(); // end of day: upload the day's records while the Z prints (Sprint 10)
         await PrintAsync(z.Document);
         await LoadAsync();
         InfoMessage = $"Z-reading {z.Number} done · net sales {Numbers.Money(z.NetSales)} · grand total {Numbers.Money(z.PresentGrandTotal)}.";

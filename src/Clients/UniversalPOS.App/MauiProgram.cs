@@ -87,6 +87,7 @@ public static class MauiProgram
         services.AddSingleton<UniversalPOS.App.Services.Updates.IUpdateInstaller, UniversalPOS.App.Platforms.WindowsUpdateInstaller>();
 #endif
         services.AddSingleton<UniversalPOS.App.Services.Updates.UpdateCenter>();
+        services.AddSingleton<UniversalPOS.App.Services.Sync.SyncCenter>();
 
         // Device cloud identity: key in the platform keystore, refresh token in SecureStorage.
 #if ANDROID
@@ -151,6 +152,7 @@ public static class MauiProgram
         AddScreen<SecuritySettingsPage, SecuritySettingsViewModel>(services);
         AddScreen<AuditLogPage, AuditLogViewModel>(services);
         AddScreen<CloudAccountPage, CloudAccountViewModel>(services);
+        AddScreen<SyncPage, SyncViewModel>(services);
         AddScreen<ChangeCredentialsPage, ChangeCredentialsViewModel>(services);
         AddScreen<ProductsPage, ProductsViewModel>(services);
         AddScreen<ProductEditPage, ProductEditViewModel>(services);

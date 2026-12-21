@@ -1,40 +1,86 @@
+using System.Text.Json;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Cloud.Api.Auth;
 using UniversalPOS.Application.Sync;
+using UniversalPOS.Contracts.Devices;
 using UniversalPOS.Contracts.Sync;
+using UniversalPOS.Domain.Devices;
 
 namespace UniversalPOS.Cloud.Api.Controllers;
 
 [ApiController]
 [Route("api/sync")]
 [Authorize(Policy = DeviceAuthorization.DevicePolicy)]
-public sealed class SyncController(ReceivePushBatchHandler pushHandler, IValidator<PushBatchRequest> validator) : ControllerBase
+public sealed class SyncController(
+    ReceivePushBatchHandler pushHandler,
+    IValidator<PushBatchRequest> validator,
+    ICloudDeviceStore devices,
+    IDeviceSignatureVerifier signatures) : ControllerBase
 {
+    public const int MaxBodyBytes = 4 * 1024 * 1024;
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
     /// <summary>
-    /// Stores pushed events idempotently in <c>sync.sync_inbox</c>; no processing yet (Phase 6).
-    /// Only enrolled devices may push; the device (and so tenant and branch) comes from the access token.
-    /// TODO(Phase 6–7): verify the batch signature.
+    /// Stores pushed events idempotently in <c>sync.sync_inbox</c>; the inbox processor turns them into cloud tables.
+    /// Only enrolled devices may push; the device (and so tenant and branch) comes from the access token. The body must be
+    /// signed by the device's own key (<see cref="DeviceSigning.PushPayload"/>, header <see cref="DeviceSigning.PushSignatureHeader"/>),
+    /// so a stolen access token alone cannot upload anything.
     /// </summary>
     [HttpPost("push")]
     [EnableRateLimiting(RateLimitPolicies.Sync)]
-    [RequestSizeLimit(4 * 1024 * 1024)]
+    [RequestSizeLimit(MaxBodyBytes)]
+    [Consumes("application/json")]
     [ProducesResponseType<PushBatchResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<PushBatchResponse>> Push([FromBody] PushBatchRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<PushBatchResponse>> Push(CancellationToken cancellationToken)
     {
-        var validation = await validator.ValidateAsync(request, cancellationToken);
-        if (!validation.IsValid)
-        {
-            return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
-        }
-
         var device = DeviceClaims.Read(User);
         if (device is null)
         {
             return Unauthorized();
+        }
+
+        // Read the exact bytes first: the signature covers them, not a re-serialised copy.
+        byte[] body;
+        using (var buffer = new MemoryStream())
+        {
+            await Request.Body.CopyToAsync(buffer, cancellationToken);
+            body = buffer.ToArray();
+        }
+
+        var signature = Request.Headers[DeviceSigning.PushSignatureHeader].ToString();
+        var credential = await devices.GetCredentialAsync(device.Value.DeviceId, cancellationToken);
+        if (string.IsNullOrEmpty(signature) || credential is not { Status: DeviceCredentialStatus.Active }
+            || !signatures.Verify(credential.PublicKeySpki, DeviceSigning.PushPayload(body), signature))
+        {
+            return Problem(detail: "The batch signature is missing or does not match this device's key.",
+                statusCode: StatusCodes.Status401Unauthorized, type: "https://pos.fourseventechnology.com/problems/bad-signature");
+        }
+
+        PushBatchRequest? request;
+        try
+        {
+            request = JsonSerializer.Deserialize<PushBatchRequest>(body, Json);
+        }
+        catch (JsonException)
+        {
+            request = null;
+        }
+
+        if (request is null)
+        {
+            return Problem(detail: "The batch is not valid JSON.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
         }
 
         if (request.DeviceId != device.Value.DeviceId)
@@ -42,6 +88,6 @@ public sealed class SyncController(ReceivePushBatchHandler pushHandler, IValidat
             return Problem(detail: "The batch's device does not match the authenticated device.", statusCode: StatusCodes.Status403Forbidden);
         }
 
-        return Ok(await pushHandler.HandleAsync(device.Value.DeviceId, request, cancellationToken));
+        return Ok(await pushHandler.HandleAsync(device.Value.DeviceId, device.Value.TenantId, device.Value.BranchId, request, cancellationToken));
     }
 }

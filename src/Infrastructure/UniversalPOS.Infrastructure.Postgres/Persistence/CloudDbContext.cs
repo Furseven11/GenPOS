@@ -13,6 +13,7 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
     public const string OrganizationSchema = "organization";
     public const string IdentitySchema = "identity";
     public const string SyncSchema = "sync";
+    public const string ReportingSchema = "reporting";
 
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<BusinessProfile> BusinessProfiles => Set<BusinessProfile>();
@@ -23,6 +24,7 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
     public DbSet<DeviceCredential> DeviceCredentials => Set<DeviceCredential>();
     public DbSet<DeviceRefreshToken> DeviceRefreshTokens => Set<DeviceRefreshToken>();
     public DbSet<DeviceNonce> DeviceNonces => Set<DeviceNonce>();
+    public DbSet<CloudSaleRecord> Sales => Set<CloudSaleRecord>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

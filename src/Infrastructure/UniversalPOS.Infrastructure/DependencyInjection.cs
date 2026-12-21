@@ -33,7 +33,13 @@ public static class DependencyInjection
             c.Timeout = TimeSpan.FromSeconds(20);
         });
         services.AddTransient<DeviceAuthHandler>();
-        services.AddSingleton<ISyncService, NotConfiguredSyncService>();
+
+        // Upload (Sprint 10): the access token is added by DeviceAuthHandler; a long history goes in 100-event batches.
+        services.AddHttpClient<ICloudSyncApi, CloudSyncClient>(c =>
+        {
+            c.BaseAddress = apiBaseUrl;
+            c.Timeout = TimeSpan.FromSeconds(60);
+        }).AddHttpMessageHandler<DeviceAuthHandler>();
         return services;
     }
 

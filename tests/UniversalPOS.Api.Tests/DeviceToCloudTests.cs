@@ -59,6 +59,8 @@ public sealed class DeviceToCloudTests(ApiFactory factory) : IAsyncLifetime
         services.AddSingleton<ICloudDeviceApi>(new CloudDeviceClient(factory.CreateClient()));
         services.AddSingleton<IDeviceKeyStore, SoftwareDeviceKeyStore>();
         services.AddSingleton<IDeviceCredentialVault, InMemoryDeviceCredentialVault>();
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudSyncApi>(sp =>
+            new CloudSyncClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         await provider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
         _devices.Add((provider, dir));
@@ -84,6 +86,47 @@ public sealed class DeviceToCloudTests(ApiFactory factory) : IAsyncLifetime
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("id", id);
         return (long)(await cmd.ExecuteScalarAsync())!;
+    }
+
+    [Fact]
+    public async Task Linked_device_uploads_its_whole_history_once_and_the_server_processes_it()
+    {
+        var device = await NewDeviceAsync();
+        var code = $"UP-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+        var business = await In(device, sp => sp.GetRequiredService<CreateLocalBusinessHandler>().HandleAsync(new CreateLocalBusinessCommand(
+            code, "Upload Trading", "Upload Mart", "MAIN", "Main Store", null, "Counter 1", DevicePlatform.Windows, "0.21.0",
+            new FirstUserInput("owner", "Olivia", "135790", "owner-password-1"))));
+        await In(device, sp => sp.GetRequiredService<SignInHandler>().SignInWithPinAsync("owner", "135790"));
+        var before = await In(device, sp => sp.GetRequiredService<UniversalPOS.Application.Sync.SyncStatusHandler>().GetAsync());
+        before.IsLinked.ShouldBeFalse();
+        before.Pending.ShouldBeGreaterThan(0); // the offline history waits in the outbox
+
+        var linkCode = await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.LinkBusiness);
+        await In(device, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().LinkBusinessAsync(new LinkBusinessCommand(linkCode, "owner-password-1")));
+
+        var sync = device.GetRequiredService<UniversalPOS.Application.Abstractions.Sync.ISyncService>();
+        var run = await sync.SyncNowAsync();
+        run.Error.ShouldBeNull();
+        run.Pushed.ShouldBeGreaterThanOrEqualTo(before.Pending);
+        (await sync.SyncNowAsync()).Pushed.ShouldBe(0); // nothing sent twice
+
+        var after = await In(device, sp => sp.GetRequiredService<UniversalPOS.Application.Sync.SyncStatusHandler>().GetAsync());
+        after.Pending.ShouldBe(0);
+        after.LastSuccessAt.ShouldNotBeNull();
+        after.ShowWarning.ShouldBeFalse();
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var processor = scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Sync.SyncInboxProcessor>();
+            while (await processor.RunOnceAsync() > 0)
+            {
+            }
+        }
+
+        (await CountAsync("SELECT COUNT(*) FROM sync.sync_inbox WHERE source_device_id = @id AND tenant_id IS NOT NULL", business.DeviceId))
+            .ShouldBe(run.Pushed);
+        (await CountAsync("SELECT COUNT(*) FROM sync.sync_inbox WHERE source_device_id = @id AND processing_status <> 'processed'", business.DeviceId))
+            .ShouldBe(0);
     }
 
     [Fact]

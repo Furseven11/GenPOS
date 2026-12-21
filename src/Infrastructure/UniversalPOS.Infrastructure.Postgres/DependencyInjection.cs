@@ -17,6 +17,7 @@ public static class DependencyInjection
             .UseNpgsql(connectionString, npg => npg.MigrationsHistoryTable("__ef_migrations_history", CloudDbContext.PlatformSchema))
             .UseSnakeCaseNamingConvention());
         services.AddScoped<ISyncInboxStore, SyncInboxStore>();
+        services.AddScoped<ICloudInboxProcessing, CloudInboxProcessing>();
         services.AddScoped<ICloudDeviceStore, CloudDeviceStore>();
         return services;
     }

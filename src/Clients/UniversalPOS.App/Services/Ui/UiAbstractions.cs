@@ -115,6 +115,8 @@ public static class Routes
     public const string SecuritySettings = "securitysettings";
     public const string AuditLog = "auditlog";
     public const string CloudAccount = "cloudaccount";
+
+    public const string Sync = "sync";
     public const string ChangeCredentials = "changecredentials";
     public const string Products = "products";
     public const string ProductEdit = "productedit";

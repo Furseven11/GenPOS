@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Npgsql;
+using Microsoft.Extensions.DependencyInjection;
+using UniversalPOS.Contracts.Devices;
 using UniversalPOS.Contracts.Sync;
 using UniversalPOS.Domain.Devices;
 
@@ -33,25 +35,26 @@ public sealed class SyncPushTests(ApiFactory factory)
     }
 
     /// <summary>An enrolled device and an HTTP client carrying its access token.</summary>
-    private async Task<(HttpClient Client, Guid DeviceId)> EnrolledClientAsync()
+    private async Task<(HttpClient Client, Guid DeviceId, TestDevice Device)> EnrolledClientAsync(BusinessSnapshotDto? business = null)
     {
-        using var device = new TestDevice(factory);
+        var device = new TestDevice(factory);
         var code = await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.LinkBusiness);
-        var enrolled = await device.EnrolAsync(code, TestDevice.NewBusiness());
+        var enrolled = await device.EnrolAsync(code, business ?? TestDevice.NewBusiness());
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", enrolled.Tokens.AccessToken);
-        return (client, enrolled.DeviceId);
+        return (client, enrolled.DeviceId, device);
     }
 
     [Fact]
     public async Task Same_batch_twice_creates_one_inbox_row_per_event()
     {
-        var (client, deviceId) = await EnrolledClientAsync();
+        var (client, deviceId, device) = await EnrolledClientAsync();
         using var _ = client;
+        using var __ = device;
         var batch = NewBatch(3, deviceId);
 
-        var first = await client.PostAsJsonAsync("/api/sync/push", batch);
-        var second = await client.PostAsJsonAsync("/api/sync/push", batch);
+        var first = await device.PushAsync(client, batch);
+        var second = await device.PushAsync(client, batch);
 
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
         second.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -64,11 +67,12 @@ public sealed class SyncPushTests(ApiFactory factory)
     [Fact]
     public async Task Concurrent_duplicate_batches_still_store_each_event_once()
     {
-        var (client, deviceId) = await EnrolledClientAsync();
+        var (client, deviceId, device) = await EnrolledClientAsync();
         using var _ = client;
+        using var __ = device;
         var batch = NewBatch(5, deviceId);
 
-        var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => client.PostAsJsonAsync("/api/sync/push", batch)));
+        var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => device.PushAsync(client, batch)));
 
         responses.ShouldAllBe(r => r.StatusCode == HttpStatusCode.OK);
         (await CountInboxRowsAsync(batch.Events.Select(e => e.EventId))).ShouldBe(5);
@@ -77,9 +81,10 @@ public sealed class SyncPushTests(ApiFactory factory)
     [Fact]
     public async Task Invalid_batch_is_rejected_with_problem_details()
     {
-        var (client, _) = await EnrolledClientAsync();
+        var (client, _, device) = await EnrolledClientAsync();
         using var c = client;
-        var response = await client.PostAsJsonAsync("/api/sync/push", new PushBatchRequest(Guid.Empty, Guid.Empty, []));
+        using var d = device;
+        var response = await device.PushAsync(client, new PushBatchRequest(Guid.Empty, Guid.Empty, []));
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
@@ -105,11 +110,81 @@ public sealed class SyncPushTests(ApiFactory factory)
     [Fact]
     public async Task Device_cannot_push_as_another_device()
     {
-        var (client, _) = await EnrolledClientAsync();
+        var (client, _, device) = await EnrolledClientAsync();
         using var c = client;
+        using var d = device;
         var batch = NewBatch(1, Guid.CreateVersion7());
-        var response = await client.PostAsJsonAsync("/api/sync/push", batch);
+        var response = await device.PushAsync(client, batch);
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await CountInboxRowsAsync(batch.Events.Select(e => e.EventId))).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Unsigned_or_wrongly_signed_batch_is_refused()
+    {
+        var (client, deviceId, device) = await EnrolledClientAsync();
+        using var c = client;
+        using var d = device;
+        using var other = new TestDevice(factory);
+        await other.Keys.CreateKeyAsync();
+        var batch = NewBatch(1, deviceId);
+
+        // A valid token alone is not enough: no signature, or one by another key, is refused.
+        (await client.PostAsJsonAsync("/api/sync/push", batch)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        var body = JsonSerializer.SerializeToUtf8Bytes(batch, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var forged = Convert.ToBase64String(await other.Keys.SignAsync(UniversalPOS.Contracts.Devices.DeviceSigning.PushPayload(body)));
+        (await device.PushAsync(client, batch, forged)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await CountInboxRowsAsync(batch.Events.Select(e => e.EventId))).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Sales_become_cloud_rows_and_records_from_another_account_are_parked()
+    {
+        var business = TestDevice.NewBusiness();
+        var (client, deviceId, device) = await EnrolledClientAsync(business);
+        using var c = client;
+        using var d = device;
+        var saleId = Guid.CreateVersion7();
+        JsonElement Json(object o) => JsonSerializer.SerializeToElement(o, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var sale = new SyncEventDto(Guid.CreateVersion7(), "sales.sale.completed", "sale", saleId, 1, DateTimeOffset.UtcNow,
+            Json(new { id = saleId, tenantId = business.TenantId, branchId = business.BranchId, deviceId, number = "S-000001",
+                occurredAt = DateTimeOffset.UtcNow, gross = 120m, lineDiscounts = 10m, saleDiscount = 0m, total = 110m, vat = 11.79m,
+                orderType = "None", lines = new[] { new { lineNumber = 1 }, new { lineNumber = 2 } } }));
+        var voided = new SyncEventDto(Guid.CreateVersion7(), "sales.sale.voided", "sale_void", Guid.CreateVersion7(), 1, DateTimeOffset.UtcNow,
+            Json(new { tenantId = business.TenantId, branchId = business.BranchId, saleId, seriesNumber = "V-000001", occurredAt = DateTimeOffset.UtcNow }));
+        var foreign = new SyncEventDto(Guid.CreateVersion7(), "sales.sale.completed", "sale", Guid.CreateVersion7(), 1, DateTimeOffset.UtcNow,
+            Json(new { id = Guid.CreateVersion7(), tenantId = Guid.CreateVersion7(), number = "X", total = 1m }));
+
+        (await device.PushAsync(client, new PushBatchRequest(Guid.CreateVersion7(), deviceId, [sale, voided, foreign]))).StatusCode
+            .ShouldBe(HttpStatusCode.OK);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Sync.SyncInboxProcessor>().RunOnceAsync();
+            await scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Sync.SyncInboxProcessor>().RunOnceAsync(); // again: no change
+        }
+
+        await using var conn = new NpgsqlConnection(factory.ConnectionString);
+        await conn.OpenAsync();
+        await using (var cmd = new NpgsqlCommand("SELECT total, discounts, line_count, void_number, tenant_id FROM reporting.sales WHERE id = @id", conn))
+        {
+            cmd.Parameters.AddWithValue("id", saleId);
+            await using var r = await cmd.ExecuteReaderAsync();
+            (await r.ReadAsync()).ShouldBeTrue();
+            r.GetDecimal(0).ShouldBe(110m);
+            r.GetDecimal(1).ShouldBe(10m);
+            r.GetInt32(2).ShouldBe(2);
+            r.GetString(3).ShouldBe("V-000001");
+            r.GetGuid(4).ShouldBe(business.TenantId);
+        }
+
+        await using (var cmd = new NpgsqlCommand("SELECT processing_status, error FROM sync.sync_inbox WHERE event_id = @id", conn))
+        {
+            cmd.Parameters.AddWithValue("id", foreign.EventId);
+            await using var r = await cmd.ExecuteReaderAsync();
+            (await r.ReadAsync()).ShouldBeTrue();
+            r.GetString(0).ShouldBe("parked");
+            r.GetString(1).ShouldContain("another account");
+        }
     }
 }

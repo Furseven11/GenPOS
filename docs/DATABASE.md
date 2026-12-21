@@ -184,6 +184,15 @@ gains `Channel`.
 for the Carinderia till (menu items only) and the till category chips. No new tables: the Sell and Carinderia tills
 share `products` and `sales` (one invoice series, grand total and X/Z per terminal).
 
+**Sprint 10 Step 1 upload (SQLite, migration `S10_SyncPush`)** — `sync_outbox.next_attempt_at` (back-off: the
+upload waits until then after a failure; order is kept, so a waiting row holds back the rows behind it). App settings
+`sync.last_success_at`, `sync.last_attempt_at`, `sync.last_error`, `sync.warn_after_hours`.
+**Sprint 10 Step 1 cloud (PostgreSQL, migration `S10_SyncProcessing`)** — schema `reporting`; `sync.sync_inbox` gains
+`branch_id` (from the device token, like `tenant_id`); `reporting.sales` (id = the device's sale UUID, tenant, branch,
+device, number, occurred_at, totals as `numeric(19,4)`, `voided_at`), filled by the inbox processor with
+`INSERT … ON CONFLICT (id) DO NOTHING`. Events whose payload names another account or store are **parked** with the
+reason, never applied.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

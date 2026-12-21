@@ -69,4 +69,16 @@ public static class AppSettingKeys
 
     /// <summary>"true" when daily automatic backups are on.</summary>
     public const string BackupAutomaticEnabled = "backup.automatic_enabled";
+
+    /// <summary>Sync (Sprint 10): last time an upload finished with nothing left to send or every batch accepted.</summary>
+    public const string SyncLastSuccessAt = "sync.last_success_at";
+
+    /// <summary>Last time the device tried to upload.</summary>
+    public const string SyncLastAttemptAt = "sync.last_attempt_at";
+
+    /// <summary>The last upload error in plain words; empty after a successful upload.</summary>
+    public const string SyncLastError = "sync.last_error";
+
+    /// <summary>Hours without a successful upload before the "not synced" warning shows (default 24).</summary>
+    public const string SyncWarnAfterHours = "sync.warn_after_hours";
 }

@@ -51,3 +51,72 @@ internal sealed class OutboxQueries(LocalDbContext db) : IOutboxQueries
     public Task<int> CountPendingAsync(CancellationToken cancellationToken = default) =>
         db.SyncOutbox.AsNoTracking().CountAsync(o => o.SyncStatus != OutboxStatus.Acked, cancellationToken);
 }
+
+/// <summary>
+/// Device side of the upload (Sprint 10): reads <c>sync_outbox</c> oldest first and records the server's answers.
+/// Each call saves at once in its own short write; rows are never deleted.
+/// </summary>
+internal sealed class OutboxSender(LocalDbContext db) : IOutboxSender
+{
+    private const int MaxErrorLength = 500;
+
+    public async Task<IReadOnlyList<OutboxItem>> NextBatchAsync(int max, CancellationToken cancellationToken = default) =>
+        await db.SyncOutbox.AsNoTracking()
+            .Where(o => o.SyncStatus == OutboxStatus.Pending || o.SyncStatus == OutboxStatus.Sending)
+            .OrderBy(o => o.OccurredAt).ThenBy(o => o.Id)
+            .Take(Math.Clamp(max, 1, 500))
+            .Select(o => new OutboxItem(o.EventId, o.EventType, o.AggregateType, o.AggregateId, o.SchemaVersion, o.Payload, o.OccurredAt,
+                o.RetryCount, o.NextAttemptAt))
+            .ToListAsync(cancellationToken);
+
+    public async Task MarkAckedAsync(IReadOnlyCollection<Guid> eventIds, DateTimeOffset at, CancellationToken cancellationToken = default)
+    {
+        if (eventIds.Count == 0)
+        {
+            return;
+        }
+
+        var ids = eventIds.ToList();
+        await db.SyncOutbox.Where(o => ids.Contains(o.EventId))
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(o => o.SyncStatus, OutboxStatus.Acked)
+                .SetProperty(o => o.AckedAt, at)
+                .SetProperty(o => o.LastError, (string?)null)
+                .SetProperty(o => o.NextAttemptAt, (DateTimeOffset?)null), cancellationToken);
+    }
+
+    public Task MarkRejectedAsync(Guid eventId, string error, CancellationToken cancellationToken = default) =>
+        db.SyncOutbox.Where(o => o.EventId == eventId)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(o => o.SyncStatus, OutboxStatus.Rejected)
+                .SetProperty(o => o.LastError, Trim(error)), cancellationToken);
+
+    public async Task MarkFailedAsync(IReadOnlyCollection<Guid> eventIds, string error, DateTimeOffset nextAttemptAt,
+        CancellationToken cancellationToken = default)
+    {
+        if (eventIds.Count == 0)
+        {
+            return;
+        }
+
+        var ids = eventIds.ToList();
+        await db.SyncOutbox.Where(o => ids.Contains(o.EventId))
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(o => o.RetryCount, o => o.RetryCount + 1)
+                .SetProperty(o => o.LastError, Trim(error))
+                .SetProperty(o => o.NextAttemptAt, nextAttemptAt), cancellationToken);
+    }
+
+    public async Task<OutboxSummary> SummaryAsync(CancellationToken cancellationToken = default)
+    {
+        var open = db.SyncOutbox.AsNoTracking().Where(o => o.SyncStatus == OutboxStatus.Pending || o.SyncStatus == OutboxStatus.Sending);
+        var pending = await open.CountAsync(cancellationToken);
+        var oldest = pending == 0 ? null : await open.OrderBy(o => o.OccurredAt).Select(o => (DateTimeOffset?)o.OccurredAt).FirstOrDefaultAsync(cancellationToken);
+        var rejected = db.SyncOutbox.AsNoTracking().Where(o => o.SyncStatus == OutboxStatus.Rejected);
+        var rejectedCount = await rejected.CountAsync(cancellationToken);
+        var lastReject = rejectedCount == 0 ? null : await rejected.OrderByDescending(o => o.OccurredAt).Select(o => o.LastError).FirstOrDefaultAsync(cancellationToken);
+        return new OutboxSummary(pending, rejectedCount, oldest, lastReject);
+    }
+
+    private static string Trim(string error) => error.Length <= MaxErrorLength ? error : error[..MaxErrorLength];
+}

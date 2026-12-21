@@ -23,6 +23,9 @@ public sealed class OutboxMessage
     public int RetryCount { get; set; }
     public string? LastError { get; set; }
     public DateTimeOffset? AckedAt { get; set; }
+
+    /// <summary>After a failed upload: not before this time (Sprint 10 back-off).</summary>
+    public DateTimeOffset? NextAttemptAt { get; set; }
 }
 
 public sealed class InboxRecord

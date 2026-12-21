@@ -97,4 +97,14 @@ public static class DeviceSigning
 
     public static byte[] RefreshPayload(Guid deviceId, string nonce) =>
         Encoding.UTF8.GetBytes(string.Join('\n', "upos-refresh-v1", deviceId.ToString("D"), nonce));
+
+    /// <summary>Header carrying the device's signature over <see cref="PushPayload"/> on <c>POST /api/sync/push</c>.</summary>
+    public const string PushSignatureHeader = "X-Upos-Signature";
+
+    /// <summary>
+    /// What a device signs for a sync batch: the SHA-256 of the exact request body bytes, so nothing in the batch can be
+    /// changed on the way without the server noticing (Sprint 10).
+    /// </summary>
+    public static byte[] PushPayload(ReadOnlySpan<byte> body) =>
+        Encoding.UTF8.GetBytes("upos-push-v1\n" + Convert.ToBase64String(global::System.Security.Cryptography.SHA256.HashData(body)));
 }

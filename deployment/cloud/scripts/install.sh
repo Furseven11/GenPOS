@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Install or update the TindahanMate cloud. Run AS tmpos (not root):
+#   sudo machinectl shell tmpos@ /bin/bash -lc 'bash /srv/tindahanmate/app/deployment/cloud/scripts/install.sh <LAN-IP>'
+# First time, clone the repo first (as tmpos):
+#   git clone https://github.com/Furseven11/GenPOS.git /srv/tindahanmate/app
+# The .env with the database password and token signing key is made on first install, mode 600, never in git.
+set -euo pipefail
+
+DATA=/srv/tindahanmate
+APP=$DATA/app
+ENV_FILE=$DATA/.env
+COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$APP/deployment/cloud/docker-compose.yml")
+export DOCKER_HOST=${DOCKER_HOST:-unix://$XDG_RUNTIME_DIR/docker.sock}
+
+[[ $(id -un) == tmpos ]] || { echo "Run as tmpos (see the first lines of this script)."; exit 1; }
+umask 077
+
+echo "== Code"
+git -C "$APP" fetch --quiet origin
+BRANCH=${BRANCH:-main}
+git -C "$APP" checkout --quiet "$BRANCH"
+git -C "$APP" pull --quiet --ff-only origin "$BRANCH"
+echo "Version: $(git -C "$APP" log -1 --format='%h %s')"
+
+echo "== Image"
+docker build -q -t tindahanmate/api:local -f "$APP/deployment/cloud/api.Dockerfile" "$APP" >/dev/null
+
+if [[ ! -f $ENV_FILE ]]; then
+  LAN=${1:?First install: give the server LAN IP, e.g. install.sh 192.168.1.78}
+  echo "== First install: creating $ENV_FILE (mode 600)"
+  PEM=$(docker run --rm tindahanmate/api:local admin signing-key generate | awk 'NF{printf "%s\\n", $0}')
+  {
+    echo "LAN_BIND=$LAN"
+    echo "POSTGRES_USER=tindahanmate"
+    echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
+    echo "DEVICE_TOKEN_SIGNING_KEY_PEM=\"$PEM\""
+  } > "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+fi
+
+echo "== Start"
+"${COMPOSE[@]}" up -d --no-build
+LAN=$(grep '^LAN_BIND=' "$ENV_FILE" | cut -d= -f2)
+for i in $(seq 1 30); do
+  if curl -fsS "http://$LAN:5082/api/health" >/dev/null 2>&1; then
+    echo "API is up: http://$LAN:5082/api/health"
+    "${COMPOSE[@]}" ps
+    exit 0
+  fi
+  sleep 2
+done
+echo "API did not answer. Logs:"; "${COMPOSE[@]}" logs --tail 50 tm-api; exit 1

@@ -19,6 +19,7 @@ internal sealed class OutboxConfiguration : IEntityTypeConfiguration<OutboxMessa
         b.Property(x => x.RetryCount).HasDefaultValue(0);
         b.HasIndex(x => x.EventId).IsUnique();
         b.HasIndex(x => new { x.SyncStatus, x.OccurredAt }).HasDatabaseName("ix_outbox_pending");
+        b.Property(x => x.LastError).HasMaxLength(500);
     }
 }
 

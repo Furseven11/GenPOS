@@ -10,8 +10,10 @@ public partial class App : Microsoft.Maui.Controls.Application
     private readonly SessionScreens _sessionScreens;
     private readonly InactivityMonitor _inactivity;
     private readonly UpdateCenter _updates;
+    private readonly Services.Sync.SyncCenter _sync;
 
-    public App(AppShell shell, SessionScreens sessionScreens, InactivityMonitor inactivity, AppChrome chrome, UpdateCenter updates)
+    public App(AppShell shell, SessionScreens sessionScreens, InactivityMonitor inactivity, AppChrome chrome, UpdateCenter updates,
+        Services.Sync.SyncCenter sync)
     {
         InitializeComponent();
         // Always light: easier to read in a bright store (owner's choice, Sprint 08c). The frame state must exist
@@ -22,6 +24,7 @@ public partial class App : Microsoft.Maui.Controls.Application
         _sessionScreens = sessionScreens;
         _inactivity = inactivity;
         _updates = updates;
+        _sync = sync;
     }
 
     protected override Window CreateWindow(IActivationState? activationState)
@@ -29,6 +32,7 @@ public partial class App : Microsoft.Maui.Controls.Application
         _sessionScreens.Attach();
         _inactivity.Start(Dispatcher);
         _updates.Start(Dispatcher);
+        _sync.Start(Dispatcher);
 
         var window = new Window(_shell) { Title = AppChrome.ProductName };
 

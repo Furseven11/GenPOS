@@ -3,6 +3,22 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.21.0 — Sprint 10 Step 1: automatic upload to the server (unreleased) — minor
+
+- A linked device **uploads its records by itself**: 15 seconds after start, every 2 minutes while open, when the
+  network comes back and right after a Z-reading. The whole history of an offline business goes up on first link.
+- Batches are **signed with the device key** and checked by the server; an unsigned or wrongly signed batch is refused.
+- After a failure the upload waits 30 s, then doubles up to 30 minutes. Records stay on the device until the server
+  confirms; a record the server refuses is kept and shown.
+- **Settings › Sync with the cloud**: what is waiting, last upload, last problem, Sync now, and the warning time.
+  **Home warning** "Not synced with the cloud" when records wait longer than the chosen hours (6/12/24/48/72; default 24).
+- Server: processes uploads into cloud sales tables; records from another account or store are parked; admin
+  commands `sync status`, `sync parked`, `sync retry-parked`.
+- `deployment/cloud/`: Docker setup for the owner's Ubuntu server under its own user `tmpos` with rootless Docker,
+  LAN only on port 5082.
+- Migrations `S10_SyncPush` (device) and `S10_SyncProcessing` (cloud). No change to printed documents.
+  `com.universalpos.app` 0.21.0 (22).
+
 ## 0.20.1 — Carinderia till apart from Sell (unreleased) — minor
 
 - **Sell** is a plain store till again while food service is on: no menu items, no food buttons, no order type.

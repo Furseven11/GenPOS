@@ -54,8 +54,36 @@ still made on the device, and the app works fully offline.
   process is parked with its error and shown in the portal; it never blocks the events behind it.
 - **Signed batches**: each batch is signed with the device's key (made at enrolment) and the server checks the
   signature (the TODO in `SyncController`).
-- **Sync status on the device**: Settings › Sync shows pending items, last success and the last error; the header shows
-  a small "not synced for N hours" warning after a configurable time (default 24 h).
+- **Sync status on the device**: Settings › Sync shows pending items, last success and the last error; the Home screen
+  shows a "Not synced with the cloud" warning after a configurable time (default 24 h).
+
+#### Step 1 as built (Dec 21, app 0.21.0 (22))
+
+- Device: `SyncPushService` (Application) uploads up to 20 batches of 100 per run; `SyncCenter` (App) runs it 15 s
+  after start, every 2 minutes, on network change and after a Z-reading. Back-off 30 s doubling to 30 min per row
+  (`sync_outbox.next_attempt_at`), order kept. Signature: ECDSA P-256 over `upos-push-v1\n` + SHA-256 of the body,
+  header `X-Upos-Signature`.
+- Server: `SyncController` checks the signature before reading the batch; `SyncInboxProcessor` (background, every 5 s)
+  fills `reporting.sales` and marks voids; other event types are stored and marked processed until Steps 2–3 need them.
+- Server setup: `deployment/cloud/README.md` (scripts `01-create-tmpos-user.sh`, `02-lan-firewall.sh`,
+  `03-hide-processes.sh` optional, `install.sh`, `tm-admin.sh`). Image and compose stack were built and started in a
+  test (health OK, migrations applied, about 70 MB API and 45 MB database at idle).
+- Admin account (question 10): the scripts work from any sudo account; the default stays **a separate admin account**.
+
+#### Step 1 test on the PC and the server
+
+1. Server: follow `deployment/cloud/README.md` (setup scripts, `install.sh 192.168.1.78`); from the PC,
+   `http://192.168.1.78:5082/api/health` says healthy. As `kwatroserv`, `ls /srv/tindahanmate` is refused and
+   `sudo docker ps` does not list `tm-api` / `tm-postgres`.
+2. PC: `appsettings.local.json` with `"ApiBaseUrl": "http://192.168.1.78:5082/"`, Debug build. Make a link code with
+   `tm-admin.sh activation-code create --kind link-business`, then Settings › Cloud account › Link.
+3. Settings › Sync with the cloud: within 2 minutes "Nothing waiting to upload"; `tm-admin.sh sync status` shows the
+   device with its records done and 0 parked.
+4. Unplug the network (or stop the server: `docker compose … stop tm-api`), sell 3 items: the Sync screen shows them
+   waiting and the last problem. Reconnect: they upload by themselves; `sync status` count rises by exactly those records.
+5. Set the warning to 6 hours, keep the server stopped: the Home warning appears once records wait longer (or check
+   that it does not appear while everything is uploaded).
+6. Take a Z-reading: the Sync screen shows a fresh upload right after it.
 
 ### Step 2 — Monitoring portal (read-only)
 
