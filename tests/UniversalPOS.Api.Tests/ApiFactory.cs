@@ -1,20 +1,42 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Testcontainers.PostgreSql;
+using Microsoft.Extensions.DependencyInjection;
+using UniversalPOS.Application;
+using UniversalPOS.Application.Devices;
+using UniversalPOS.Infrastructure;
+using UniversalPOS.Infrastructure.Postgres;
+using UniversalPOS.TestSupport;
 
 namespace UniversalPOS.Api.Tests;
 
 /// <summary>Runs the real Cloud API against a throwaway PostgreSQL container.</summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine")
-        .WithDatabase("universalpos_api_test")
-        .Build();
+    private readonly CloudTestDatabase _database = new();
+    private ServiceProvider? _support;
 
     /// <summary>Generated per test run; never a real key.</summary>
     private static readonly string SigningKeyPem = UniversalPOS.Cloud.Api.Auth.DeviceTokenSigningKey.GeneratePem();
 
-    public string ConnectionString => _postgres.GetConnectionString();
+    /// <summary>All accounts' rows (superuser), for checks in tests. The API itself runs as tm_api.</summary>
+    public string ConnectionString => _database.ConnectionString;
+
+    /// <summary>The server's admin commands: same handlers, tm_support login (sees every account).</summary>
+    public AsyncServiceScope SupportScope()
+    {
+        if (_support is null)
+        {
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddUniversalPosServerApplication();
+            services.AddUniversalPosPostgres(_database.As("tm_support"));
+            services.AddUniversalPosSecurity();
+            services.AddSingleton(new DeviceTokenOptions());
+            _support = services.BuildServiceProvider();
+        }
+
+        return _support.CreateAsyncScope();
+    }
 
     /// <summary>Overrides for a test that needs different settings (e.g. low rate limits).</summary>
     public Dictionary<string, string?> Settings { get; } = new();
@@ -22,8 +44,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:Cloud", _postgres.GetConnectionString());
-        builder.UseSetting("Database:ApplyMigrationsOnStartup", "true");
+        builder.UseSetting("ConnectionStrings:Cloud", _database.As("tm_api"));
         builder.UseSetting("Sync:ProcessInbox", "false"); // tests run the inbox processor themselves
         builder.UseSetting("Auth:DeviceTokens:SigningKeyPem", SigningKeyPem);
         builder.UseSetting("RateLimits:EnrolPerMinute", "1000");
@@ -35,12 +56,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
     }
 
-    public Task InitializeAsync() => _postgres.StartAsync();
+    public Task InitializeAsync() => _database.StartAsync();
 
     public new async Task DisposeAsync()
     {
         await base.DisposeAsync();
-        await _postgres.DisposeAsync();
+        if (_support is not null)
+        {
+            await _support.DisposeAsync();
+        }
+
+        await _database.DisposeAsync();
     }
 }
 

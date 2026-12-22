@@ -20,6 +20,9 @@ internal sealed class TestDevice : IDisposable
 
     public Guid DeviceId { get; } = Guid.CreateVersion7();
 
+    /// <summary>Null = an app before 0.23.0, which doesn't send it.</summary>
+    public string? HardwareHash { get; set; }
+
     public SoftwareDeviceKeyStore Keys { get; } = new();
 
     public CloudDeviceClient Api { get; }
@@ -40,10 +43,11 @@ internal sealed class TestDevice : IDisposable
         return await client.SendAsync(message);
     }
 
-    public static async Task<string> CreateCodeAsync(ApiFactory factory, ActivationCodeKind kind, string? tenant = null, string? branch = null)
+    public static async Task<string> CreateCodeAsync(ApiFactory factory, ActivationCodeKind kind, string? tenant = null, string? branch = null,
+        string? plan = null)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
-        var created = await scope.ServiceProvider.GetRequiredService<CreateActivationCodeHandler>().HandleAsync(kind, tenant, branch);
+        await using var scope = factory.SupportScope();
+        var created = await scope.ServiceProvider.GetRequiredService<CreateActivationCodeHandler>().HandleAsync(kind, tenant, branch, planCode: plan);
         return created.Code;
     }
 
@@ -57,7 +61,7 @@ internal sealed class TestDevice : IDisposable
     public async Task<EnrolDeviceRequest> SignedRequestAsync(string code, BusinessSnapshotDto? business)
     {
         var publicKey = await Keys.CreateKeyAsync();
-        var unsigned = new EnrolDeviceRequest(code, new DeviceInfoDto(DeviceId, "Counter 1", "Android", "0.2.0"), business, publicKey, "");
+        var unsigned = new EnrolDeviceRequest(code, new DeviceInfoDto(DeviceId, "Counter 1", "Android", "0.2.0", HardwareHash), business, publicKey, "");
         var signature = await Keys.SignAsync(DeviceSigning.EnrolmentPayload(unsigned));
         return unsigned with { Signature = Convert.ToBase64String(signature) };
     }

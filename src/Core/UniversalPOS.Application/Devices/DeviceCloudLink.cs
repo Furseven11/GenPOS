@@ -6,6 +6,7 @@ using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Abstractions.Security;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Identity;
+using UniversalPOS.Application.Licensing;
 using UniversalPOS.Contracts.Devices;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Devices;
@@ -142,6 +143,9 @@ public sealed class DeviceCloudLinkHandler(
     IDeviceKeyStore keys,
     IDeviceCredentialVault vault,
     DeviceTokenProvider tokenProvider,
+    IHardwareIdentity hardware,
+    LicenceGate licences,
+    ICurrentSession session,
     IUnitOfWork unitOfWork,
     IAuditLog auditLog,
     IIdGenerator ids,
@@ -203,9 +207,11 @@ public sealed class DeviceCloudLinkHandler(
             await settings.SetAsync(AppSettingKeys.CloudLinkedAt, Now(), ct);
             await settings.SetAsync(AppSettingKeys.CloudLastTokenRefreshAt, Now(), ct);
             await settings.SetAsync(AppSettingKeys.CloudRevokedAt, string.Empty, ct);
+            await KeepLicenceAsync(response, ct);
             await auditLog.AppendAsync(new AuditEntry("business.linked_to_cloud", "tenant", tenant.Id, tenant.Id, branch.Id, device.Id,
                 actor.UserId, NewValues: AuditJson.Of(new { response.TenantId, response.BranchId, response.DeviceId })), ct);
         }, cancellationToken);
+        session.ApplyPlan(await licences.NotInPlanAsync(cancellationToken));
     }
 
     /// <summary>
@@ -252,6 +258,7 @@ public sealed class DeviceCloudLinkHandler(
             await settings.SetAsync(AppSettingKeys.JoinedExistingAccount, "true", ct);
             await settings.SetAsync(AppSettingKeys.CloudLinkedAt, Now(), ct);
             await settings.SetAsync(AppSettingKeys.CloudLastTokenRefreshAt, Now(), ct);
+            await KeepLicenceAsync(response, ct);
             await auditLog.AppendAsync(new AuditEntry("device.joined_account", "device", deviceId, s.TenantId, s.BranchId, deviceId,
                 NewValues: AuditJson.Of(new { s.TenantCode, s.BranchCode })), ct);
         }, cancellationToken);
@@ -266,7 +273,7 @@ public sealed class DeviceCloudLinkHandler(
         }
 
         var publicKey = await keys.CreateKeyAsync(ct);
-        var unsigned = new EnrolDeviceRequest(code, new DeviceInfoDto(deviceId, deviceName, platform.ToString(), appVersion), snapshot,
+        var unsigned = new EnrolDeviceRequest(code, new DeviceInfoDto(deviceId, deviceName, platform.ToString(), appVersion, hardware.Hash), snapshot,
             publicKey, string.Empty);
         var signature = await keys.SignAsync(DeviceSigning.EnrolmentPayload(unsigned), ct);
         var response = await api.EnrolAsync(unsigned with { Signature = Convert.ToBase64String(signature) }, ct);
@@ -276,6 +283,9 @@ public sealed class DeviceCloudLinkHandler(
         tokenProvider.Remember(response.Tokens);
         return response;
     }
+
+    private Task KeepLicenceAsync(EnrolDeviceResponse response, CancellationToken ct) =>
+        response.Licence is { } licence ? licences.KeepAsync(licence, response.DeviceId, response.TenantId, ct) : Task.CompletedTask;
 
     private string Now() => clock.UtcNow.ToString("O", CultureInfo.InvariantCulture);
 

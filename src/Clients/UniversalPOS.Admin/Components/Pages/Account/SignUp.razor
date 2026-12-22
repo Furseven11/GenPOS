@@ -1,0 +1,102 @@
+@page "/signup"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@inject SignUpOptions Options
+@inject SignUpService Service
+@inject SignUpCookie Cookie
+@inject IHumanCheck Human
+@inject NavigationManager Nav
+@inject PortalFeatures Features
+
+<PageTitle>Create an account · TindahanMate</PageTitle>
+
+@if (!Options.Open)
+{
+    <h1 class="auth-title">Sign-up is not open yet</h1>
+    <p class="muted">New accounts can't be made right now. Please come back later.</p>
+    <a class="btn btn-secondary btn-block" href="login">Back to sign in</a>
+}
+else
+{
+    <h1 class="auth-title">Try TindahanMate free</h1>
+    <p class="muted">For store owners. One store and one device. The trial days start when you link your device, and there is nothing to pay.</p>
+
+    @if (Message is not null)
+    {
+        <p class="alert alert--error" role="alert">@Message</p>
+    }
+
+    @if (Features.Google)
+    {
+        <form method="post" action="signup/google" class="form">
+            <AntiforgeryToken />
+            <button type="submit" class="btn btn-secondary btn-block">Continue with Google</button>
+        </form>
+        <div class="auth-or"><span>or with your email</span></div>
+    }
+
+    <EditForm Model="Input" FormName="signup" OnValidSubmit="StartAsync" method="post" class="form">
+        <DataAnnotationsValidator />
+        <label class="field">
+            <span class="field-label">Email</span>
+            <InputText @bind-Value="Input.Email" type="email" autocomplete="username" maxlength="256" class="input" />
+            <ValidationMessage For="() => Input.Email" class="field-error" />
+        </label>
+        <label class="field">
+            <span class="field-label">Password (at least 12 characters)</span>
+            <InputText @bind-Value="Input.Password" type="password" autocomplete="new-password" maxlength="128" class="input" />
+            <ValidationMessage For="() => Input.Password" class="field-error" />
+        </label>
+        <TermsBox />
+        <HumanCheck Action="signup" />
+        <button type="submit" class="btn btn-primary btn-block">Send me a code</button>
+    </EditForm>
+    <p class="muted small">Already have an account? <a href="login">Sign in</a></p>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "signup")]
+    private SignUpInput Input { get; set; } = default!;
+
+    private string? Message { get; set; }
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task StartAsync()
+    {
+        if (!Options.Open)
+        {
+            return;
+        }
+
+        if (Http.Request.Form["terms"] != "yes")
+        {
+            Message = "Accept the terms to go on.";
+            return;
+        }
+
+        if (!await Human.PassedAsync(Http, "signup"))
+        {
+            Message = TurnstileCheck.FailedMessage;
+            return;
+        }
+
+        Cookie.Set(Http, await Service.StartAsync(Input.Email, Input.Password));
+        Nav.NavigateTo("signup/code");
+    }
+
+    private sealed class SignUpInput
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Type your email.")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "That is not an email address.")]
+        [System.ComponentModel.DataAnnotations.StringLength(256, ErrorMessage = "That email address is too long.")]
+        public string Email { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Choose a password.")]
+        [System.ComponentModel.DataAnnotations.StringLength(128, MinimumLength = 12, ErrorMessage = "Use at least 12 characters (a short sentence works well).")]
+        public string Password { get; set; } = string.Empty;
+    }
+}

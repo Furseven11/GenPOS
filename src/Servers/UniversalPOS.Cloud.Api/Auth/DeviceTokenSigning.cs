@@ -1,10 +1,12 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Devices;
+using UniversalPOS.Contracts.Devices;
 
 namespace UniversalPOS.Cloud.Api.Auth;
 
@@ -72,6 +74,20 @@ public sealed class DeviceTokenSigningKey : IDisposable
     }
 
     public void Dispose() => _ecdsa.Dispose();
+}
+
+/// <summary>Signs licences with the same key; <see cref="LicenceSigning"/> keeps them apart from tokens.</summary>
+internal sealed class LicenceSigner(DeviceTokenSigningKey key) : ILicenceSigner
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public SignedLicence Sign(LicencePayload payload)
+    {
+        var text = JsonSerializer.Serialize(payload, Json);
+        return new SignedLicence(text,
+            Convert.ToBase64String(key.Key.ECDsa.SignData(LicenceSigning.Bytes(text), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)),
+            Convert.ToBase64String(key.Key.ECDsa.ExportSubjectPublicKeyInfo()));
+    }
 }
 
 internal sealed class JwtAccessTokenIssuer(DeviceTokenSigningKey key, DeviceTokenOptions options, IClock clock) : IAccessTokenIssuer

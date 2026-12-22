@@ -8,6 +8,7 @@ using UniversalPOS.Application.Identity;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Identity;
+using UniversalPOS.Domain.Licensing;
 
 namespace UniversalPOS.Application.Catalog;
 
@@ -42,6 +43,7 @@ public sealed class CatalogCsvHandler(
     ITaxRepository taxes,
     IPriceListRepository priceLists,
     IPriceRepository prices,
+    Licensing.LicenceGate licences,
     IUnitOfWork unitOfWork,
     IOutboxWriter outbox,
     IAuditLog auditLog,
@@ -123,6 +125,7 @@ public sealed class CatalogCsvHandler(
     public async Task<CatalogImportSummary> PreviewAsync(string csv, CancellationToken cancellationToken = default)
     {
         var actor = await authorization.EnsureAsync(Permissions.CatalogManage, null, cancellationToken);
+        await licences.EnsureFeatureAsync(PlanFeatures.Import, cancellationToken);
         var plan = await PlanAsync(actor, csv, cancellationToken);
         return plan.Summary;
     }
@@ -131,6 +134,7 @@ public sealed class CatalogCsvHandler(
     public async Task<CatalogImportSummary> ImportAsync(string csv, Guid? approvalId = null, CancellationToken cancellationToken = default)
     {
         var actor = await authorization.EnsureAsync(Permissions.CatalogManage, approvalId, cancellationToken);
+        await licences.EnsureFeatureAsync(PlanFeatures.Import, cancellationToken);
         var plan = await PlanAsync(actor, csv, cancellationToken);
         if (!plan.Summary.CanImport)
         {

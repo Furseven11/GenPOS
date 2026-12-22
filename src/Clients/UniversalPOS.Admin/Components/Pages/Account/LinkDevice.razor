@@ -1,0 +1,103 @@
+@page "/link"
+@layout AuthLayout
+@inject LinkCodeService Links
+@inject NavigationManager Nav
+@inject AppDownloads Apps
+
+<PageTitle>Link your device · TindahanMate</PageTitle>
+
+@if (Account is not null)
+{
+    <h1 class="auth-title">Link your device</h1>
+    <p class="muted">Your @Account.Plan.Name account is ready. One step is left: join it with the business on your device.
+        @if (Account.Plan.DurationDays is { } days)
+        {
+            <text>Your @days days start when the device is linked.</text>
+        }
+    </p>
+    @if (Created is { } c)
+    {
+        <section class="card card--info" role="status">
+            <h2 class="card-title">Your link code</h2>
+            <p class="code-big">@c.Code</p>
+            <p class="small">Works once, for @LinkCodeService.Hours hours. It isn't shown again, but you can make a new one.</p>
+        </section>
+    }
+    else
+    {
+        <form method="post" @formname="link" @onsubmit="CreateAsync" class="form">
+            <AntiforgeryToken />
+            <button type="submit" class="btn btn-primary btn-block">Show my link code</button>
+        </form>
+    }
+    @if (Message is not null)
+    {
+        <p class="alert alert--error" role="alert">@Message</p>
+    }
+    <ol class="steps small">
+        <li>
+            Install TindahanMate POS on the device you sell with:
+            @if (Downloads.Count == 0)
+            {
+                <text>write to possupport@fourseventechnology.com for the installer.</text>
+            }
+            else
+            {
+                @foreach (var d in Downloads)
+                {
+                    <div><a href="@d.Url" data-enhance-nav="false">@d.Name</a> <span class="muted">(version @d.Version)</span></div>
+                }
+            }
+        </li>
+        <li>Open it and choose <strong>Start offline</strong>. Type your business name and make your owner password for the device.</li>
+        <li>Go to <strong>Settings › Cloud account</strong> and type the link code and that owner password.</li>
+        <li>Come back here and press the button below.</li>
+    </ol>
+    <a class="btn btn-secondary btn-block" href="link">I've linked my device</a>
+    <form method="post" action="logout" class="form">
+        <AntiforgeryToken />
+        <button type="submit" class="btn btn-quiet btn-block">Sign out</button>
+    </form>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    private UniversalPOS.Application.Abstractions.Devices.AccountInfo? Account { get; set; }
+
+    private UniversalPOS.Application.Devices.CreatedActivationCode? Created { get; set; }
+
+    private string? Message { get; set; }
+
+    private IReadOnlyList<AppDownload> Downloads { get; set; } = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Owners with a business never need this page (and once linked, the next request already has the business).
+        Account = (await Auth).User.AccountWithoutBusiness() is { } id ? await Links.AccountAsync(id) : null;
+        if (Account is null)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+
+        Downloads = await Apps.ReadAsync();
+    }
+
+    private async Task CreateAsync()
+    {
+        if (Account is null)
+        {
+            return;
+        }
+
+        if (Account.Suspended)
+        {
+            Message = "This account is suspended. Contact support.";
+            return;
+        }
+
+        Created = await Links.CreateAsync((await Auth).User, Account.Id);
+    }
+}

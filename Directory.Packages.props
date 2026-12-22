@@ -26,6 +26,8 @@
     <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.Google" Version="10.0.16" />
+    <!-- Sends the portal's sign-up emails over SMTP (Sprint 11). Free, MIT. .NET's own SmtpClient can't do TLS on port 465. -->
+    <PackageVersion Include="MailKit" Version="5.2.0" />
   </ItemGroup>
   <ItemGroup Label="Cloud API">
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />

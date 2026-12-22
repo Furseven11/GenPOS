@@ -17,6 +17,7 @@ namespace UniversalPOS.Application.Food;
 public sealed class FoodHandler(
     IAuthorizationService authorization,
     IFoodSettingsRepository settings,
+    Licensing.LicenceGate licences,
     IMenuAvailabilityRepository availability,
     IProductRepository products,
     ICategoryRepository categories,
@@ -38,7 +39,7 @@ public sealed class FoodHandler(
     public async Task<FoodSettings> GetSettingsAsync(CancellationToken cancellationToken = default)
     {
         var actor = authorization.RequireSignedIn();
-        return await settings.GetAsync(actor.TenantId, cancellationToken);
+        return await licences.FoodAsync(settings, actor.TenantId, cancellationToken);
     }
 
     public async Task SaveSettingsAsync(SaveFoodSettingsCommand command, CancellationToken cancellationToken = default)

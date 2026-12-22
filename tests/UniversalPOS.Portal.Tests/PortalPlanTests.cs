@@ -1,0 +1,101 @@
+using System.Net;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using UniversalPOS.Application.Devices;
+using UniversalPOS.Application.Portal;
+using UniversalPOS.Domain.Devices;
+using UniversalPOS.Domain.Organization;
+using UniversalPOS.Infrastructure.Postgres.Persistence.Records;
+using UniversalPOS.Infrastructure.Postgres.Portal;
+
+namespace UniversalPOS.Portal.Tests;
+
+/// <summary>What the portal leaves out for an account on the free trial (docs/SPRINT-11.md §4).</summary>
+[Collection(PortalCollection.Name)]
+public sealed class PortalPlanTests(PortalFactory factory)
+{
+    [Fact]
+    public async Task Trial_account_sees_its_plan_but_not_the_central_management_pages()
+    {
+        var (_, email) = await TrialAsync();
+        var client = await SignedInAsync(email);
+
+        var home = await client.GetStringAsync("/");
+        home.ShouldNotContain("href=\"products\"");
+        home.ShouldNotContain("href=\"staff\"");
+        home.ShouldContain("href=\"devices\"");
+        foreach (var path in new[] { "/products", "/staff", "/staff/new", "/changes" })
+        {
+            var page = await client.GetStringAsync(path);
+            page.ShouldContain("not in your plan", Case.Insensitive, path);
+            page.ShouldNotContain("name=\"username\"");
+        }
+
+        (await client.GetStringAsync("/devices")).ShouldContain("Free trial");
+    }
+
+    [Fact]
+    public async Task Trial_account_cannot_change_products_or_staff_and_cannot_add_a_second_device()
+    {
+        var (tenant, _) = await TrialAsync();
+        var branch = await AddDeviceAsync(tenant);
+        await using var scope = factory.Scope(tenant);
+        var actor = new PortalActor(Guid.NewGuid(), tenant);
+        var people = scope.ServiceProvider.GetRequiredService<PortalPeopleHandler>();
+        var products = scope.ServiceProvider.GetRequiredService<PortalCatalogHandler>();
+        var devices = scope.ServiceProvider.GetRequiredService<PortalDevicesHandler>();
+
+        (await Should.ThrowAsync<PortalCatalogException>(() => people.AddUserAsync(actor, new PortalNewUser("ana", "Ana", [branch], null,
+            new Dictionary<Guid, Guid>())))).Message.ShouldContain("Free trial");
+        await Should.ThrowAsync<PortalCatalogException>(() => products.SaveAsync(actor, new PortalProductSave(Guid.NewGuid(), 1, "x", null, null, true,
+            new Dictionary<string, decimal?>())));
+        (await Should.ThrowAsync<CloudRequestException>(() => devices.CreateJoinCodeAsync(actor, branch, 24, null))).Message.ShouldContain("1 device");
+    }
+
+    [Fact]
+    public async Task Unlimited_account_keeps_the_central_management_pages()
+    {
+        var (_, email) = await TrialAsync("UNLIMITED");
+        var client = await SignedInAsync(email);
+        (await client.GetStringAsync("/")).ShouldContain("href=\"products\"");
+        (await client.GetStringAsync("/products")).ShouldNotContain("not in your plan", Case.Insensitive);
+    }
+
+    private async Task<(Guid TenantId, string Email)> TrialAsync(string plan = "TRIAL")
+    {
+        var email = await PortalSetupTests.CreateUserAsync(factory);
+        await PortalSetupTests.FinishSetupAsync(factory, email);
+        await using var scope = factory.Scope();
+        var tenant = scope.ServiceProvider.GetRequiredService<PortalIdentityDbContext>().Users.Single(u => u.Email == email).TenantId!.Value;
+        await using var db = factory.OpenAll();
+        var now = DateTimeOffset.UtcNow;
+        db.Accounts.Add(new CloudAccountRecord
+        {
+            Id = Guid.CreateVersion7(), PlanCode = plan, TenantId = tenant, OwnerEmail = email, CreatedAt = now, StartedAt = now,
+            EndsAt = plan == "TRIAL" ? now.AddDays(30) : null,
+        });
+        await db.SaveChangesAsync();
+        return (tenant, email);
+    }
+
+    private async Task<Guid> AddDeviceAsync(Guid tenant)
+    {
+        await using var db = factory.OpenAll();
+        var now = DateTimeOffset.UtcNow;
+        var branch = new Branch(Guid.CreateVersion7(), tenant, "MAIN", "Main store", null, now);
+        var device = new Device(Guid.CreateVersion7(), branch, "Counter 1", DevicePlatform.Android, "0.23.0", now);
+        db.AddRange(branch, device, new DeviceCredential(Guid.CreateVersion7(), device.Id, tenant, branch.Id, "key", "ES256", now));
+        await db.SaveChangesAsync();
+        return branch.Id;
+    }
+
+    private async Task<HttpClient> SignedInAsync(string email)
+    {
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await PortalSetupTests.PostAsync(client, "/login", await client.GetStringAsync("/login"),
+            new() { ["Input.Email"] = email, ["Input.Password"] = "temporary password 1" });
+        (await PortalSetupTests.PostAsync(client, "/login/code", await client.GetStringAsync("/login/code"),
+            new() { ["Input.Code"] = await PortalSetupTests.CodeAsync(factory, email) })).StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        return client;
+    }
+}

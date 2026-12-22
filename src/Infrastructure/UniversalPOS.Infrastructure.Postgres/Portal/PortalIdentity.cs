@@ -8,17 +8,57 @@ using UniversalPOS.Application.Abstractions.Portal;
 
 namespace UniversalPOS.Infrastructure.Postgres.Portal;
 
-/// <summary>An owner (later: manager) who signs in to the web portal. Belongs to exactly one business.</summary>
+/// <summary>An owner who signs in to the web portal. Belongs to exactly one business, once their first device is linked.</summary>
 public sealed class PortalUser : IdentityUser<Guid>
 {
-    public Guid TenantId { get; set; }
+    /// <summary>The business. Null after sign-up until the first device is linked.</summary>
+    public Guid? TenantId { get; set; }
+
+    /// <summary>The account made by sign-up (<c>platform.accounts</c>). Null for owners added with the admin command.</summary>
+    public Guid? AccountId { get; set; }
 
     public string DisplayName { get; set; } = string.Empty;
 
     /// <summary>Set for a new user with a temporary password; cleared when they choose their own and set up the authenticator.</summary>
     public bool MustFinishSetup { get; set; } = true;
 
+    /// <summary>The password is a temporary one from the admin command: first setup asks for their own.</summary>
+    public bool MustChoosePassword { get; set; } = true;
+
+    /// <summary>Which terms and privacy notice they accepted at sign-up, and when.</summary>
+    public string? TermsVersion { get; set; }
+
+    public DateTimeOffset? TermsAcceptedAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>
+/// A sign-up waiting for its email code (<c>portal.sign_ups</c>). Becomes a <see cref="PortalUser"/> when the code is typed; removed
+/// after 24 hours otherwise. Not unique by email: whoever starts one can only finish it with the code sent to that address.
+/// </summary>
+public sealed class PortalSignUp
+{
+    public Guid Id { get; set; }
+
+    /// <summary>Lower case.</summary>
+    public string Email { get; set; } = null!;
+    public string PasswordHash { get; set; } = null!;
+
+    /// <summary>Null when the address already has an account: the page looks the same, but no code can finish it.</summary>
+    public string? CodeHash { get; set; }
+    public DateTimeOffset? CodeExpiresAt { get; set; }
+    public int WrongCodes { get; set; }
+    public string TermsVersion { get; set; } = null!;
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>One email sent to an address (<c>portal.sign_up_mails</c>), to limit how many it gets. Removed after 24 hours.</summary>
+public sealed class PortalSignUpMail
+{
+    public Guid Id { get; set; }
+    public string Email { get; set; } = null!;
+    public DateTimeOffset At { get; set; }
 }
 
 /// <summary>Append-only, hash-chained portal audit row (no UPDATE or DELETE anywhere in code).</summary>
@@ -42,6 +82,10 @@ public sealed class PortalIdentityDbContext(DbContextOptions<PortalIdentityDbCon
 
     public DbSet<PortalAuditRecord> Audit => Set<PortalAuditRecord>();
 
+    public DbSet<PortalSignUp> SignUps => Set<PortalSignUp>();
+
+    public DbSet<PortalSignUpMail> SignUpMails => Set<PortalSignUpMail>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -49,7 +93,25 @@ public sealed class PortalIdentityDbContext(DbContextOptions<PortalIdentityDbCon
         builder.Entity<PortalUser>(b =>
         {
             b.Property(x => x.DisplayName).HasMaxLength(120);
+            b.Property(x => x.TermsVersion).HasMaxLength(40);
+            b.Property(x => x.MustChoosePassword).HasDefaultValue(true).HasSentinel(true);
             b.HasIndex(x => x.TenantId);
+            b.HasIndex(x => x.AccountId).IsUnique();
+        });
+        builder.Entity<PortalSignUp>(b =>
+        {
+            b.ToTable("sign_ups");
+            b.Property(x => x.Email).HasMaxLength(256);
+            b.Property(x => x.PasswordHash).HasMaxLength(200);
+            b.Property(x => x.CodeHash).HasMaxLength(200);
+            b.Property(x => x.TermsVersion).HasMaxLength(40);
+            b.HasIndex(x => x.CreatedAt);
+        });
+        builder.Entity<PortalSignUpMail>(b =>
+        {
+            b.ToTable("sign_up_mails");
+            b.Property(x => x.Email).HasMaxLength(256);
+            b.HasIndex(x => new { x.Email, x.At });
         });
         builder.Entity<PortalAuditRecord>(b =>
         {
@@ -65,27 +127,20 @@ public sealed class PortalIdentityDbContext(DbContextOptions<PortalIdentityDbCon
 
 internal sealed class PortalAuditLog(PortalIdentityDbContext db, IClock clock) : IPortalAuditLog
 {
-    private const long ChainLock = 0x546D506F7274; // pg_advisory_xact_lock key: one writer at a time keeps the chain linear
-
     public async Task WriteAsync(Guid? tenantId, Guid? userId, string action, string? detail, CancellationToken cancellationToken = default)
     {
         var strategy = db.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async ct =>
         {
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({ChainLock})", ct);
-            var prev = await db.Audit.AsNoTracking().OrderByDescending(x => x.Id).Select(x => x.Hash).FirstOrDefaultAsync(ct)
+            // The chain runs over all accounts, so reading its end and adding to it go through the database's own functions.
+            var prev = (await db.Database.SqlQuery<string?>($"SELECT portal.lock_audit() AS \"Value\"").ToListAsync(ct)).Single()
                        ?? new string('0', 64);
             var now = clock.UtcNow;
             var at = now.AddTicks(-(now.Ticks % 10)); // PostgreSQL keeps microseconds: hash what is stored
             var cut = detail is { Length: > 500 } ? detail[..500] : detail;
-            var row = new PortalAuditRecord
-            {
-                TenantId = tenantId, UserId = userId, Action = action, Detail = cut, At = at, PrevHash = prev,
-                Hash = HashOf(prev, tenantId, userId, action, cut, at),
-            };
-            db.Audit.Add(row);
-            await db.SaveChangesAsync(ct);
+            await db.Database.ExecuteSqlAsync(
+                $"SELECT portal.append_audit({tenantId}, {userId}, {action}, {cut}, {at}, {prev}, {HashOf(prev, tenantId, userId, action, cut, at)})", ct);
             await tx.CommitAsync(ct);
         }, cancellationToken);
     }

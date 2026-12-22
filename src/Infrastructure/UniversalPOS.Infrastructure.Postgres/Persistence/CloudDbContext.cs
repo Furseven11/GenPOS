@@ -44,6 +44,10 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
 
     public DbSet<CloudMasterConflictRecord> MasterConflicts => Set<CloudMasterConflictRecord>();
 
+    public DbSet<CloudPlanRecord> Plans => Set<CloudPlanRecord>();
+
+    public DbSet<CloudAccountRecord> Accounts => Set<CloudAccountRecord>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<decimal>().HavePrecision(19, 4);

@@ -116,7 +116,7 @@ public sealed partial class PortalGoogleTests(PortalFactory factory)
         return await done.Content.ReadAsStringAsync();
     }
 
-    private sealed class FakeGoogleAnswer : IStartupFilter
+    internal sealed class FakeGoogleAnswer : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {

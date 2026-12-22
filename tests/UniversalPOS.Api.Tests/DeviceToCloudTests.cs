@@ -167,7 +167,7 @@ public sealed class DeviceToCloudTests(ApiFactory factory) : IAsyncLifetime
         (await In(device2, sp => sp.GetRequiredService<FirstUserHandler>().GetStartupStateAsync())).ShouldBe(StartupState.NeedsFirstUser);
 
         // The owner revokes device 1 on the server; the device learns it on its next token refresh.
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.SupportScope())
         {
             await scope.ServiceProvider.GetRequiredService<RevokeDeviceHandler>().HandleAsync(business.DeviceId, "lost");
         }
@@ -324,7 +324,7 @@ public sealed class DeviceToCloudTests(ApiFactory factory) : IAsyncLifetime
             .Message.ShouldContain("Block");
 
         // The owner blocks the broken counter 1; counter 2 continues it.
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.SupportScope())
         {
             await scope.ServiceProvider.GetRequiredService<RevokeDeviceHandler>().HandleAsync(device1Id, "broken");
         }

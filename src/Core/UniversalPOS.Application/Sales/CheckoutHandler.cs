@@ -60,6 +60,7 @@ internal static class StoreTime
 public sealed class CheckoutHandler(
     IAuthorizationService authorization,
     PermissionResolver permissionResolver,
+    Licensing.LicenceGate licences,
     CartPricer pricer,
     ISaleRepository sales,
     IHeldCartRepository heldCarts,
@@ -100,6 +101,7 @@ public sealed class CheckoutHandler(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
+        await licences.EnsureCanSellAsync(cancellationToken);
         var priced = await pricer.PriceAsync(actor, command.Cart, cancellationToken);
         if (priced.Drafts.Count == 0)
         {

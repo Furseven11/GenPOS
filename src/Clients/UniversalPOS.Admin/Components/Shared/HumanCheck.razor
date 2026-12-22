@@ -1,0 +1,13 @@
+@inject TurnstileOptions Turnstile
+
+@if (Turnstile.IsConfigured)
+{
+    <div class="human-check" data-sitekey="@Turnstile.SiteKey" data-action="@Action"></div>
+    <noscript><p class="alert alert--error">Turn on JavaScript in your browser to pass the robot check.</p></noscript>
+}
+
+@code {
+    /// <summary>Which form this is; the server accepts the answer for this form only.</summary>
+    [Parameter, EditorRequired]
+    public string Action { get; set; } = string.Empty;
+}

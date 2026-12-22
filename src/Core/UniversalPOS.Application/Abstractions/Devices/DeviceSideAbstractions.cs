@@ -38,4 +38,19 @@ public interface ICloudDeviceApi
     Task<TokenResponse> RefreshAsync(RefreshTokenRequest request, CancellationToken cancellationToken = default);
 
     Task<DeviceStatusResponse> GetStatusAsync(string accessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>The plan of this device's business, signed (Sprint 11).</summary>
+    Task<SignedLicence> GetLicenceAsync(string accessToken, CancellationToken cancellationToken = default);
+}
+
+/// <summary>This machine's own id as a SHA-256, so the server can tell a device that already had a free trial. Null if there is none.</summary>
+public interface IHardwareIdentity
+{
+    string? Hash { get; }
+}
+
+/// <summary>Until the host registers the platform's own one: a trial can't be started without it, everything else works.</summary>
+public sealed class NoHardwareIdentity : IHardwareIdentity
+{
+    public string? Hash => null;
 }

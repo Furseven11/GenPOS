@@ -1,4 +1,6 @@
 @inherits LayoutComponentBase
+@inject UniversalPOS.Application.Abstractions.Devices.IAccountStore Accounts
+@inject NavigationManager Nav
 
 <div class="shell">
     <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Open menu" />
@@ -15,12 +17,15 @@
             <NavLink class="nav-item" href="" Match="NavLinkMatch.All"><Icon Name="dashboard" /> Dashboard</NavLink>
             <NavLink class="nav-item" href="sales"><Icon Name="receipt_long" /> Sales</NavLink>
             <NavLink class="nav-item" href="reports"><Icon Name="bar_chart" /> Reports</NavLink>
-            <NavLink class="nav-item" href="products"><Icon Name="inventory_2" /> Products</NavLink>
-            <NavLink class="nav-item" href="staff"><Icon Name="badge" /> Staff</NavLink>
+            @if (Central)
+            {
+                <NavLink class="nav-item" href="products"><Icon Name="inventory_2" /> Products</NavLink>
+                <NavLink class="nav-item" href="staff"><Icon Name="badge" /> Staff</NavLink>
+            }
             <NavLink class="nav-item" href="devices" Match="NavLinkMatch.All"><Icon Name="point_of_sale" /> Devices</NavLink>
             <NavLink class="nav-item" href="devices/parked"><Icon Name="report" /> Set-aside records</NavLink>
         </nav>
-        <div class="nav-foot">Products, prices and staff changed here reach every device on its next sync.</div>
+        <div class="nav-foot">@(Central ? "Products, prices and staff changed here reach every device on its next sync." : "Products, prices and staff are changed on your device.")</div>
     </aside>
     <div class="main">
         <header class="topbar">
@@ -36,7 +41,21 @@
             </div>
         </header>
         <main class="content">
-            @Body
+            @if (!Loaded)
+            {
+                @* The page starts after the plan is read: both use the request's one database connection. *@
+            }
+            else if (Central || !IsCentralPage)
+            {
+                @Body
+            }
+            else
+            {
+                <PageTitle>Not in your plan · TindahanMate</PageTitle>
+                <h1 class="page-title">Not in your plan</h1>
+                <p class="muted">Changing products, prices and staff on the portal is part of the paid plan. On the @PlanName plan you change them on your device.</p>
+                <p><a class="btn btn-secondary" href="devices">See your plan</a></p>
+            }
         </main>
     </div>
 </div>
@@ -47,6 +66,13 @@
 
     private string UserName { get; set; } = string.Empty;
 
+    private bool Central { get; set; } = true;
+
+    private string? PlanName { get; set; }
+
+    private bool Loaded { get; set; }
+
+    private bool IsCentralPage => Nav.ToBaseRelativePath(Nav.Uri).Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "staff" or "changes";
 
     protected override async Task OnParametersSetAsync()
     {
@@ -54,6 +80,14 @@
         {
             var user = (await Auth).User;
             UserName = user.FindFirstValue("tm_name") ?? user.Identity?.Name ?? string.Empty;
+            if (Guid.TryParse(user.FindFirstValue(PortalClaims.Tenant), out var tenant) && tenant != Guid.Empty)
+            {
+                var account = await Accounts.ForTenantAsync(tenant);
+                Central = PortalPlan.HasCentral(account);
+                PlanName = account?.Plan.Name;
+            }
         }
+
+        Loaded = true;
     }
 }

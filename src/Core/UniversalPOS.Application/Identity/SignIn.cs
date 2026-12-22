@@ -107,7 +107,7 @@ public sealed partial class SignInHandler(
 
         var effective = await VerifyAsync(user, secret, usePassword, context.BranchId, context.DeviceId, ct);
         var info = new SessionInfo(user.Id, user.Username, user.DisplayName, context.TenantId, context.BranchId,
-            context.DeviceId, effective.IsOwner, effective.Keys, clock.UtcNow);
+            context.DeviceId, effective.IsOwner, effective.Keys, clock.UtcNow, effective.NotInPlan);
 
         await unitOfWork.ExecuteAsync(c => auditLog.AppendAsync(new AuditEntry(
             "session.signed_in", "user", user.Id, context.TenantId, context.BranchId, context.DeviceId, user.Id,

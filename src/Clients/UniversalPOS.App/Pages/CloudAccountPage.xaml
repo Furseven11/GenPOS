@@ -9,9 +9,10 @@
         <VerticalStackLayout Spacing="10" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
             <Label Text="Cloud account" Style="{StaticResource Title}" />
             <Label Text="{Binding StatusText}" />
+            <Label Text="{Binding PlanText}" IsVisible="{Binding HasPlan}" />
 
             <VerticalStackLayout IsVisible="{Binding IsNotLinked}" Spacing="10">
-                <Label Text="Link this business to a cloud account for backup and online monitoring. Ask for a one-time activation code from whoever runs your cloud server. Selling keeps working offline either way."
+                <Label Text="Link this business to a cloud account for backup and online monitoring. Use the Link business code from the owner portal, or one from whoever runs your cloud server. Selling keeps working offline either way."
                        Style="{StaticResource Caption}" />
                 <Label Text="Activation code" />
                 <Entry Text="{Binding ActivationCode}" Placeholder="XXXX-XXXX-XXXX" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />

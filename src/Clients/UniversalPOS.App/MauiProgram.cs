@@ -96,6 +96,7 @@ public static class MauiProgram
         services.AddSingleton<IDeviceKeyStore, UniversalPOS.App.Platforms.WindowsCngDeviceKeyStore>();
 #endif
         services.AddSingleton<IDeviceCredentialVault, SecureStorageDeviceCredentialVault>();
+        services.AddSingleton<IHardwareIdentity, HardwareIdentity>();
 
         // Hardware: generic implementations until the ZCS SDK arrives (docs/HARDWARE-Z108.md).
         services.AddSingleton<KeyboardWedgeScanner>();

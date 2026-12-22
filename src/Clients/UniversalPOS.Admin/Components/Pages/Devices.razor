@@ -1,6 +1,7 @@
 @page "/devices"
 @inject PortalDevicesHandler Handler
 @inject IPortalQueries Queries
+@inject UniversalPOS.Application.Abstractions.Devices.IAccountStore Accounts
 @inject UniversalPOS.Application.Abstractions.IClock Clock
 
 <PageTitle>Devices · TindahanMate</PageTitle>
@@ -25,6 +26,22 @@
 @if (Message is not null)
 {
     <p class="alert alert--error" role="alert">@Message</p>
+}
+
+@if (Account is { } a)
+{
+    <section class="card">
+        <h2 class="card-title">Your plan: @a.Plan.Name</h2>
+        <p>@PlanText(a)</p>
+        @if (a.Suspended)
+        {
+            <p class="alert alert--error">This account is suspended. New sales are stopped on your devices; every record stays viewable and exportable.</p>
+        }
+        else if (a.EndsAt is { } ends)
+        {
+            <p class="small muted">Ends @Fmt.When(ends, Zone), then @a.Plan.GraceDays more days to sell. After that, new sales stop until you upgrade; every record stays viewable and exportable, and nothing is deleted.</p>
+        }
+    </section>
 }
 
 <section class="card">
@@ -118,6 +135,8 @@
 
     private string? Message { get; set; }
 
+    private UniversalPOS.Application.Abstractions.Devices.AccountInfo? Account { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         Input ??= new();
@@ -130,6 +149,7 @@
 
         Zone = PortalPeriod.Zone(Stores.FirstOrDefault()?.TimeZone);
         Rows = await Handler.ListAsync(actor);
+        Account = await Accounts.ForTenantAsync(actor.TenantId);
     }
 
     private async Task CreateAsync()
@@ -144,6 +164,11 @@
             Message = ex.Message;
         }
     }
+
+    private static string PlanText(UniversalPOS.Application.Abstractions.Devices.AccountInfo a) =>
+        $"{Limit(a.Plan.MaxStores, "store")}, {Limit(a.Plan.MaxDevices, "device")}.";
+
+    private static string Limit(int? max, string what) => max is { } n ? $"{n} {what}{(n == 1 ? "" : "s")}" : $"Any number of {what}s";
 
     private string StatusKind(PortalDevice d) => d.IsBlocked ? "error"
         : d.Parked > 0 ? "error"

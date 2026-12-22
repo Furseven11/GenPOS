@@ -3,6 +3,7 @@
 # All values come from /srv/tindahanmate/.env (mode 600, never in git); see .env.example.
 name: tindahanmate
 
+# Each part has its own database login (db-roles.sql). POSTGRES_USER is the superuser: backups and roles only, no app uses it.
 services:
   tm-postgres:
     image: postgres:17
@@ -15,7 +16,7 @@ services:
     command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=50"]
     volumes:
       - tm-pgdata:/var/lib/postgresql/data
-    # No published port: only tm-api reaches the database, over the private network below.
+    # No published port: only the containers here reach the database, over the private network below.
     networks: [tm-net]
     mem_limit: 1g
     healthcheck:
@@ -35,9 +36,10 @@ services:
       tm-postgres:
         condition: service_healthy
     environment:
-      ConnectionStrings__Cloud: "Host=tm-postgres;Port=5432;Database=tindahanmate;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      ConnectionStrings__Cloud: "Host=tm-postgres;Port=5432;Database=tindahanmate;Maximum Pool Size=15;Username=tm_api;Password=${DB_API_PASSWORD:?run install.sh}"
       Auth__DeviceTokens__SigningKeyPem: ${DEVICE_TOKEN_SIGNING_KEY_PEM:?set DEVICE_TOKEN_SIGNING_KEY_PEM in .env}
-      Database__ApplyMigrationsOnStartup: "true"
+      # This login may not change tables: install.sh runs the migrations with tm-migrate below.
+      Database__ApplyMigrationsOnStartup: "false"
       # Step 4: believe X-Forwarded-For/-Proto only from tm-edge's fixed address.
       Proxy__Trusted: "172.30.10.250"
     networks: [tm-net]
@@ -62,8 +64,8 @@ services:
       tm-api:
         condition: service_started
     environment:
-      ConnectionStrings__Cloud: "Host=tm-postgres;Port=5432;Database=tindahanmate;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
-      Database__ApplyMigrationsOnStartup: "true"
+      ConnectionStrings__Cloud: "Host=tm-postgres;Port=5432;Database=tindahanmate;Maximum Pool Size=15;Username=tm_portal;Password=${DB_PORTAL_PASSWORD:?run install.sh}"
+      Database__ApplyMigrationsOnStartup: "false"
       Portal__KeysPath: /keys
       # Steps 2-3 run on the office LAN over plain HTTP; Step 4 (HTTPS through Caddy) sets this back to true.
       Portal__RequireHttps: "${PORTAL_REQUIRE_HTTPS:-false}"
@@ -74,13 +76,74 @@ services:
       Proxy__Trusted: "172.30.10.250"
       # Server backup results (tm-backup.sh writes a copy without secrets here) for the dashboard.
       Portal__BackupStatusPath: /status/backup.txt
+      # Owner sign-up (Sprint 11, docs in SIGN-UP.md). Stays closed unless SIGNUP_OPEN=true; the portal then refuses to start
+      # without HTTPS, the mailbox and the Turnstile keys.
+      Portal__SignUpOpen: "${SIGNUP_OPEN:-false}"
+      Portal__AdminEmail: "${PORTAL_ADMIN_EMAIL:-}"
+      Portal__Smtp__Host: "${SMTP_HOST:-smtp.hostinger.com}"
+      Portal__Smtp__Port: "${SMTP_PORT:-465}"
+      Portal__Smtp__User: "${SMTP_USER:-}"
+      Portal__Smtp__Password: "${SMTP_PASSWORD:-}"
+      Portal__Turnstile__SiteKey: "${TURNSTILE_SITE_KEY:-}"
+      Portal__Turnstile__SecretKey: "${TURNSTILE_SECRET_KEY:-}"
+      Portal__UpdatesPath: /updates
     volumes:
       - tm-portal-keys:/keys
       - ${TM_DATA:-/srv/tindahanmate}/status:/status:ro
+      - ${TM_DATA:-/srv/tindahanmate}/updates:/updates:ro
     networks: [tm-net]
     mem_limit: 512m
     ports:
       - "${LAN_BIND:?set LAN_BIND in .env}:5083:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # ---- Short-lived commands (profile "tools"): started by install.sh and tm-admin.sh, gone when done ----
+  tm-migrate:
+    image: tindahanmate/api:local
+    profiles: [tools]
+    depends_on:
+      tm-postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Cloud: "Host=tm-postgres;Port=5432;Database=tindahanmate;Username=tm_migrate;Password=${DB_MIGRATE_PASSWORD:?run install.sh}"
+      Auth__DeviceTokens__SigningKeyPem: ${DEVICE_TOKEN_SIGNING_KEY_PEM:?set DEVICE_TOKEN_SIGNING_KEY_PEM in .env}
+    command: ["admin", "db", "migrate"]
+    networks: [tm-net]
+    mem_limit: 512m
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # Sees every account, so its password is never given to the API or the portal.
+  tm-admin:
+    image: tindahanmate/api:local
+    profiles: [tools]
+    environment:
+      ConnectionStrings__Cloud: "Host=tm-postgres;Port=5432;Database=tindahanmate;Username=tm_support;Password=${DB_SUPPORT_PASSWORD:?run install.sh}"
+      Auth__DeviceTokens__SigningKeyPem: ${DEVICE_TOKEN_SIGNING_KEY_PEM:?set DEVICE_TOKEN_SIGNING_KEY_PEM in .env}
+      Serilog__MinimumLevel__Default: Warning
+    networks: [tm-net]
+    mem_limit: 512m
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  tm-portal-admin:
+    image: tindahanmate/portal:local
+    profiles: [tools]
+    environment:
+      ConnectionStrings__Cloud: "Host=tm-postgres;Port=5432;Database=tindahanmate;Username=tm_support;Password=${DB_SUPPORT_PASSWORD:?run install.sh}"
+      Portal__KeysPath: /keys
+      Serilog__MinimumLevel__Default: Warning
+    volumes:
+      - tm-portal-keys:/keys
+    networks: [tm-net]
+    mem_limit: 512m
     read_only: true
     tmpfs: [/tmp]
     security_opt: ["no-new-privileges:true"]

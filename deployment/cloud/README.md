@@ -27,7 +27,7 @@ sudo machinectl shell fursevenpos@ /bin/bash -lc 'BRANCH=claude/project-thread-m
 
 The first run creates `/srv/tindahanmate/.env` (random database password, new token signing key). Run the same
 `install.sh` again to update; it pulls `main` (or `BRANCH=claude/... install.sh` to test a branch), rebuilds and
-restarts. Database changes apply on start. Keep a copy of `.env` somewhere safe: a new signing key signs every device
+restarts. Database changes are applied by a short-lived `tm-migrate` container before the API and portal start again. Keep a copy of `.env` somewhere safe: a new signing key signs every device
 out, and the password opens the database.
 
 Check: `curl http://192.168.1.78:5082/api/health` from the PC says `"isHealthy":true`.
@@ -43,6 +43,24 @@ sudo machinectl shell fursevenpos@ /bin/bash -lc '/srv/tindahanmate/app/deployme
 ... tm-admin.sh sync retry-parked    # try parked records again after a fix
 ```
 
+Each command runs in its own short-lived container and is written to the audit log.
+
+## Who may see what in the database
+
+| Login | Used by | Can |
+|---|---|---|
+| `tm_api` | tm-api | read and write rows of the signed-in device's business only |
+| `tm_portal` | tm-portal | read and write rows of the signed-in owner's business only |
+| `tm_migrate` | `install.sh` only | change tables |
+| `tm_support` | `tm-admin.sh` only | see every business, for support |
+| `POSTGRES_USER` | backups and `tm-db-roles.sh` | everything (superuser) |
+
+PostgreSQL itself refuses rows of another business (row-level security on every table), so a mistake in the API or portal
+can't show one business's records to another. Rights are in `db-roles.sql`; `tm-db-roles.sh` applies them again.
+
+**One business lost records?** `tm-backup.sh restore-account <backup> --key <USB key> --business CODE --yes` puts back
+that business's records that are in the backup but missing now. It changes no existing record and no other business.
+
 ## Owner portal (Step 2)
 
 1. After the first device is linked, find the business code: `tm-admin.sh device list` (the part before `/`).
@@ -56,7 +74,7 @@ sudo machinectl shell fursevenpos@ /bin/bash -lc '/srv/tindahanmate/app/deployme
 ### Sign in with Google (optional)
 
 Google is a second way to do the first half of sign-in, for an owner account that already exists and has finished
-setup. It never creates an account, and the 6-digit authenticator code is still asked after Google. The first Google
+setup. Signing in never creates an account (sign-up is its own page, closed by default: [SIGN-UP.md](SIGN-UP.md)), and the 6-digit authenticator code is still asked after Google. The first Google
 sign-in links that Google account (its email must be the owner email, verified by Google); `portal-user reset` unlinks it.
 
 Google only accepts return addresses on **HTTPS with a real domain**, or `localhost`. So on the office LAN address
@@ -76,6 +94,10 @@ Steps (free, Google Cloud Console, signed in with your own Google account):
 
 The `tm-portal-keys` volume holds the keys for sign-in cookies and the encrypted authenticator secrets. Don't delete
 it; if it is lost, everyone sets up the authenticator again (step 4).
+
+## Owner sign-up, trials and plans (Sprint 11)
+
+Closed by default. [SIGN-UP.md](SIGN-UP.md): what to fill in before opening it, how to try it, and the commands for trials and plans.
 
 ## Backups to the NAS
 

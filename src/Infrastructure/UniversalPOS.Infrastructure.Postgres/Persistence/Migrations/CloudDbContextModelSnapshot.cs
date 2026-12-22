@@ -30,6 +30,10 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
                     b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid")
                         .HasColumnName("branch_id");
@@ -489,6 +493,66 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                     b.ToTable("tenants", "platform");
                 });
 
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudAccountRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("EndNoticeFor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_notice_for");
+
+                    b.Property<DateTimeOffset?>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("OwnerEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("owner_email");
+
+                    b.Property<string>("PlanCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("plan_code");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_accounts");
+
+                    b.HasIndex("OwnerEmail")
+                        .IsUnique()
+                        .HasDatabaseName("ix_accounts_owner_email");
+
+                    b.HasIndex("PlanCode")
+                        .HasDatabaseName("ix_accounts_plan_code");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_accounts_tenant_id");
+
+                    b.ToTable("accounts", "platform");
+                });
+
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudCategoryRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -895,6 +959,50 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasDatabaseName("ix_master_records_tenant_id_kind_parent_id");
 
                     b.ToTable("master_records", "sync");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudPlanRecord", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<int?>("DurationDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_days");
+
+                    b.PrimitiveCollection<string[]>("Features")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("features");
+
+                    b.Property<int>("GraceDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("grace_days");
+
+                    b.Property<bool>("IsTrial")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_trial");
+
+                    b.Property<int?>("MaxDevices")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_devices");
+
+                    b.Property<int?>("MaxStores")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_stores");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Code")
+                        .HasName("pk_plans");
+
+                    b.ToTable("plans", "platform");
                 });
 
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudProductRecord", b =>
@@ -1438,6 +1546,30 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                     b.ToTable("suppliers", "reporting");
                 });
 
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudTrialDeviceRecord", b =>
+                {
+                    b.Property<string>("HardwareHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hardware_hash");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.HasKey("HardwareHash")
+                        .HasName("pk_trial_devices");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_trial_devices_account_id");
+
+                    b.ToTable("trial_devices", "platform");
+                });
+
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudUnitRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1612,6 +1744,26 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_business_profiles_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudAccountRecord", b =>
+                {
+                    b.HasOne("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudPlanRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PlanCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_accounts_plans_plan_code");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudTrialDeviceRecord", b =>
+                {
+                    b.HasOne("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudAccountRecord", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trial_devices_accounts_account_id");
                 });
 #pragma warning restore 612, 618
         }

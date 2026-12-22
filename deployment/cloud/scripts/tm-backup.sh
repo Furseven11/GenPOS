@@ -6,6 +6,7 @@
 #   tm-backup.sh list                   backups on the NAS
 #   tm-backup.sh restore-test FILE --key KEYFILE    open an encrypted backup with the private key (USB) and test it
 #   tm-backup.sh restore FILE --key KEYFILE --yes-replace-live-data   put a backup back (stops the API and portal)
+#   tm-backup.sh restore-account FILE --key KEYFILE --business CODE --yes   put back ONE business's missing records
 #   tm-backup.sh forget-key             delete the private key from the server after copying it to a USB stick
 #   tm-backup.sh offsite                copy the newest backup offsite with rclone (TM_OFFSITE in .env), keep 8 there
 # Every backup is one file `tindahanmate-YYYY-MM-DD_HHMM.tar.age`, encrypted with the public key in
@@ -23,6 +24,7 @@ KEEP_OFFSITE=8
 RECIPIENT=$DATA/backup-recipient.txt
 KEYFILE_ON_SERVER=$DATA/backup-key/tindahanmate-backup.key
 APP=$DATA/app
+ROLES_SQL=${TM_ROLES_SQL:-$APP/deployment/cloud/db-roles.sql}
 ENV_FILE=$DATA/.env
 PG=${TM_PG_CONTAINER:-tm-postgres}
 PG_IMAGE=postgres:17
@@ -69,6 +71,8 @@ check_dump() { # $1 = dump file
     -e POSTGRES_DB=restore_test "$PG_IMAGE" >/dev/null
   for _ in $(seq 1 60); do docker exec tm-restore-test pg_isready -U postgres -d restore_test >/dev/null 2>&1 && break; sleep 1; done
   sleep 2
+  # The dump gives rights to the database logins, so they must exist first.
+  docker exec -i tm-restore-test psql -q -v ON_ERROR_STOP=1 -U postgres -d restore_test < "$ROLES_SQL" >/dev/null || return 1
   docker exec -i tm-restore-test pg_restore -U postgres -d restore_test --no-owner --exit-on-error < "$1" || return 1
   docker exec tm-restore-test psql -U postgres -d restore_test -tAc "
     select string_agg(format('%s.%s=%s', schemaname, relname, n_live_tup), ' ' order by schemaname, relname)
@@ -168,8 +172,10 @@ cmd_restore() {
   say "Stopping the API and the portal"
   "${compose[@]}" stop tm-api tm-portal
   say "Database"
+  bash "$APP/deployment/cloud/scripts/tm-db-roles.sh" || fail "restore: could not set up the database logins"
   docker exec -i "$PG" pg_restore -U "$(db_user)" -d tindahanmate --clean --if-exists --no-owner --exit-on-error \
     < "$WORK/b/database.dump" || fail "restore: pg_restore failed (API and portal are stopped; see above)"
+  bash "$APP/deployment/cloud/scripts/tm-db-roles.sh" || fail "restore: could not set the rights on the restored tables (API and portal are stopped)"
   say "Portal keys"
   docker run --rm -i --network none -v "$KEYS_VOLUME:/k" --entrypoint tar "$PG_IMAGE" -C /k -xf - < "$WORK/b/portal-keys.tar"
   if ! cmp -s "$WORK/b/env" "$ENV_FILE"; then
@@ -178,7 +184,46 @@ cmd_restore() {
   fi
   "${compose[@]}" start tm-api tm-portal
   record RESTORED "$(basename "$1")"
+  say "If the backup is from an older version, run install.sh now to update its tables."
   say "Restored $(basename "$1"). Check: tm-admin.sh sync status, and sign in to the portal."
+}
+
+# Puts back the records of one business that are in the backup but no longer in the live database. It never changes or
+# deletes a live record, never touches another business, and leaves sign-ins, device tokens and codes alone.
+cmd_restore_account() { # $1 = file, $2 = key file, $3 = business code
+  [[ $3 =~ ^[A-Za-z0-9_-]{1,40}$ ]] || fail "restore-account: not a business code: $3"
+  open_backup "$1" "$2"
+  check_dump "$WORK/b/database.dump" >/dev/null || fail "restore-account: $1 did not restore"
+  local live=(docker exec -i "$PG" psql -qAt -v ON_ERROR_STOP=1 -U "$(db_user)" -d tindahanmate)
+  local old=(docker exec -i tm-restore-test psql -qAt -v ON_ERROR_STOP=1 -U postgres -d restore_test)
+  local tenant table columns
+  tenant=$("${old[@]}" <<< "select id from platform.tenants where code = '$3'")
+  [[ -n $tenant ]] || fail "restore-account: no business $3 in $1"
+  say "Saving the CURRENT state first"
+  cmd_run_quiet_snapshot
+  {
+    echo "begin; set local session_replication_role = replica;" # parents and children go in together
+    while IFS='|' read -r table columns; do
+      echo "create temp table back (like $table) on commit drop;"
+      echo "copy back ($columns) from stdin;"
+      # The account's own security rule picks its rows, so the backup is read exactly as the account would see it.
+      "${old[@]}" <<< "set tm.tenant_id = '$tenant';
+        select format('copy (select %s from %s where %s) to stdout', '$columns', '$table', qual) from pg_policies
+        where format('%I.%I', schemaname, tablename) = '$table' and qual is not null limit 1 \gexec"
+      echo '\.'
+      echo "with put as (insert into $table ($columns) overriding system value select $columns from back on conflict do nothing returning 1)
+        select '$table: ' || count(*) || ' put back' from put having count(*) > 0;"
+      echo "drop table back;"
+    done < <("${old[@]}" <<< "select format('%I.%I', p.schemaname, p.tablename), string_agg(quote_ident(c.column_name), ', ' order by c.ordinal_position)
+        from (select distinct schemaname, tablename from pg_policies where schemaname in ('platform', 'identity', 'sync', 'reporting')
+              and tablename not in ('activation_codes', 'device_refresh_tokens', 'device_nonces')) p
+        join information_schema.columns c on c.table_schema = p.schemaname and c.table_name = p.tablename and c.is_generated = 'NEVER'
+        group by 1")
+    echo "commit;"
+  } > "$WORK/account.sql" || fail "restore-account: could not read $3 from the backup"
+  "${live[@]}" < "$WORK/account.sql" || fail "restore-account: nothing was changed (see above)"
+  record RESTORED_ACCOUNT "$3 from $(basename "$1")"
+  say "OK: the missing records of $3 are back"
 }
 
 # A safety dump of the current database before a restore, encrypted like every backup, kept on the server.
@@ -253,8 +298,13 @@ case ${1:-} in
   forget-key) cmd_forget_key ;;
   offsite) cmd_offsite ;;
   restore-test) cmd_restore_test "${2:?file}" "$(key_arg "$@")" ;;
+  restore-account)
+    [[ " $* " == *" --yes "* ]] || { echo "This adds the backup's missing records to the live database. Add --yes if you mean it."; exit 2; }
+    code=""; prev=""
+    for a in "$@"; do [[ $prev == --business ]] && code=$a; prev=$a; done
+    cmd_restore_account "${2:?file}" "$(key_arg "$@")" "$code" ;;
   restore)
     [[ " $* " == *" --yes-replace-live-data "* ]] || { echo "This replaces the live database. Add --yes-replace-live-data if you mean it."; exit 2; }
     cmd_restore "${2:?file}" "$(key_arg "$@")" ;;
-  *) sed -n '2,13p' "$0"; exit 2 ;;
+  *) sed -n '2,14p' "$0"; exit 2 ;;
 esac

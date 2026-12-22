@@ -1,30 +1,18 @@
-using Microsoft.EntityFrameworkCore;
-using Testcontainers.PostgreSql;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
+using UniversalPOS.TestSupport;
 
 namespace UniversalPOS.Infrastructure.Tests.Postgres;
 
 public sealed class PostgresFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
-        .WithDatabase("universalpos_test")
-        .Build();
+    public CloudTestDatabase Database { get; } = new();
 
-    public string ConnectionString => _container.GetConnectionString();
+    /// <summary>All accounts' rows, as the superuser.</summary>
+    public CloudDbContext CreateContext() => Database.OpenAll();
 
-    public CloudDbContext CreateContext() => new(new DbContextOptionsBuilder<CloudDbContext>()
-        .UseNpgsql(ConnectionString, npg => npg.MigrationsHistoryTable("__ef_migrations_history", CloudDbContext.PlatformSchema))
-        .UseSnakeCaseNamingConvention()
-        .Options);
+    public Task InitializeAsync() => Database.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _container.StartAsync();
-        await using var db = CreateContext();
-        await db.Database.MigrateAsync();
-    }
-
-    public Task DisposeAsync() => _container.DisposeAsync().AsTask();
+    public Task DisposeAsync() => Database.DisposeAsync().AsTask();
 }
 
 [CollectionDefinition(Name)]

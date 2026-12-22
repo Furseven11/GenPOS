@@ -20,8 +20,7 @@ public sealed class PortalReportsTests(PortalFactory factory)
     /// <summary>A business with one of every report record. <paramref name="size"/> scales the amounts so two shops differ.</summary>
     private async Task<Shop> SeedAsync(decimal size = 1)
     {
-        await using var scope = factory.Scope();
-        var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
+        await using var db = factory.OpenAll();
         var now = DateTimeOffset.UtcNow;
         var code = "R" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var tenant = new Tenant(Guid.CreateVersion7(), code, "Shop " + code, now);
@@ -84,7 +83,7 @@ public sealed class PortalReportsTests(PortalFactory factory)
 
     private async Task<PortalReportsView> ViewAsync(Shop shop, PortalReportTab tab, Guid? store = null)
     {
-        await using var scope = factory.Scope();
+        await using var scope = factory.Scope(shop.TenantId);
         return await scope.ServiceProvider.GetRequiredService<PortalReportsHandler>()
             .GetAsync(new PortalActor(Guid.NewGuid(), shop.TenantId), store, PortalPeriodKind.Today, tab);
     }
@@ -104,7 +103,7 @@ public sealed class PortalReportsTests(PortalFactory factory)
         p.AfterExpenses.ShouldBe(220m - 40m);
         money.Payments.Select(x => (x.MethodName, x.Amount)).ShouldBe([("Cash", 700m), ("GCash", 300m)]);
 
-        await using var scope = factory.Scope();
+        await using var scope = factory.Scope(mine.TenantId);
         var dashboard = await scope.ServiceProvider.GetRequiredService<PortalDashboardHandler>()
             .GetAsync(new PortalActor(Guid.NewGuid(), mine.TenantId), null, PortalPeriodKind.Today);
         dashboard.Profit.GrossProfit.ShouldBe(220m);
@@ -148,7 +147,7 @@ public sealed class PortalReportsTests(PortalFactory factory)
     public async Task Monthly_file_has_every_day_with_the_tax_columns()
     {
         var mine = await SeedAsync();
-        await using var scope = factory.Scope();
+        await using var scope = factory.Scope(mine.TenantId);
         var export = scope.ServiceProvider.GetRequiredService<PortalMonthlyExportHandler>();
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, PortalPeriod.Zone(null)).DateTime);
 

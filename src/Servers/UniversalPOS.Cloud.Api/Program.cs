@@ -40,7 +40,15 @@ try
     }
 
     builder.Services.AddUniversalPosServerApplication();
-    builder.Services.AddUniversalPosPostgres(connectionString);
+    if (isAdmin)
+    {
+        builder.Services.AddUniversalPosPortalData(connectionString); // the commands are written to the same audit log
+    }
+    else
+    {
+        builder.Services.AddUniversalPosPostgres(connectionString);
+    }
+
     builder.Services.AddUniversalPosSecurity();
     builder.Services.AddSingleton<IValidator<PushBatchRequest>, PushBatchRequestValidator>();
     builder.Services.AddDeviceAuthentication(builder.Configuration);

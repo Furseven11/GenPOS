@@ -1,0 +1,88 @@
+@page "/signup/google/done"
+@using Microsoft.AspNetCore.Authentication
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@inject SignUpOptions Options
+@inject SignUpService Service
+@inject SignInManager<PortalUser> SignIn
+@inject NavigationManager Nav
+
+<PageTitle>Create an account · TindahanMate</PageTitle>
+
+@if (Email is not null)
+{
+    @* Also the stop between Google and the next page: Strict cookies are held back on a redirect that started at Google. *@
+    <h1 class="auth-title">Create your account</h1>
+    <p class="muted">Google confirmed <strong>@Email</strong>. Next you set up an authenticator app; it is asked at every sign-in, also with Google.</p>
+    @if (Message is not null)
+    {
+        <p class="alert alert--error" role="alert">@Message</p>
+    }
+    <form method="post" @formname="signupgoogle" @onsubmit="CreateAsync" class="form">
+        <AntiforgeryToken />
+        <TermsBox />
+        <button type="submit" class="btn btn-primary btn-block">Create my account</button>
+    </form>
+    <p class="muted small"><a href="signup">Cancel</a></p>
+}
+else
+{
+    <h1 class="auth-title">Couldn't sign up with Google</h1>
+    <p class="alert alert--error" role="alert">@Message</p>
+    <a class="btn btn-secondary btn-block" href="login">Go to sign in</a>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = default!;
+
+    private string? Email { get; set; }
+
+    private string? Message { get; set; }
+
+    private ExternalLoginInfo? _info;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Options.Open)
+        {
+            Nav.NavigateTo("signup");
+            return;
+        }
+
+        _info = await SignIn.GetExternalLoginInfoAsync();
+        if (_info is null || _info.LoginProvider != PortalGoogle.Scheme || PortalGoogle.VerifiedEmail(_info) is not { } email)
+        {
+            Message = _info is null ? "Google sign-up didn't finish. Try again, or use your email." : "Google hasn't verified this account's email address, so it can't be used here.";
+            return;
+        }
+
+        Email = email;
+    }
+
+    private async Task CreateAsync()
+    {
+        if (Email is null || _info is null)
+        {
+            return;
+        }
+
+        if (Http.Request.Form["terms"] != "yes")
+        {
+            Message = "Accept the terms to go on.";
+            return;
+        }
+
+        await Http.SignOutAsync(IdentityConstants.ExternalScheme); // Google's answer is used once
+        var user = await Service.StartWithGoogleAsync(Email, new UserLoginInfo(_info.LoginProvider, _info.ProviderKey, "Google"));
+        if (user is null)
+        {
+            Email = null;
+            Message = "This Google account's email already has a TindahanMate account. Sign in instead.";
+            return;
+        }
+
+        await SignIn.SignInAsync(user, isPersistent: false); // opens first setup only
+        Nav.NavigateTo("setup");
+    }
+}

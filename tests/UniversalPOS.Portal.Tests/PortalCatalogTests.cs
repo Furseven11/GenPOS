@@ -21,8 +21,7 @@ public sealed class PortalCatalogTests(PortalFactory factory)
 
     private async Task<Shop> SeedAsync()
     {
-        await using var scope = factory.Scope();
-        var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
+        await using var db = factory.OpenAll();
         var now = DateTimeOffset.UtcNow;
         var code = "P" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var tenant = new Tenant(Guid.CreateVersion7(), code, "Shop " + code, now);
@@ -48,8 +47,7 @@ public sealed class PortalCatalogTests(PortalFactory factory)
 
     private async Task<Guid> SeedProductForAsync(Guid t)
     {
-        await using var scope = factory.Scope();
-        var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
+        await using var db = factory.OpenAll();
         var now = DateTimeOffset.UtcNow;
         var unit = Guid.CreateVersion7();
         var product = Guid.CreateVersion7();
@@ -75,7 +73,7 @@ public sealed class PortalCatalogTests(PortalFactory factory)
     {
         var shop = await SeedAsync();
         var other = await SeedAsync();
-        await using var scope = factory.Scope();
+        await using var scope = factory.Scope(shop.TenantId);
         var handler = scope.ServiceProvider.GetRequiredService<PortalCatalogHandler>();
         var actor = new PortalActor(Guid.NewGuid(), shop.TenantId);
 
@@ -143,7 +141,7 @@ public sealed class PortalCatalogTests(PortalFactory factory)
         await using (var scope = factory.Scope())
         {
             tenantId = await scope.ServiceProvider.GetRequiredService<PortalIdentityDbContext>().Users.Where(u => u.Email == email)
-                .Select(u => u.TenantId).SingleAsync();
+                .Select(u => u.TenantId!.Value).SingleAsync();
         }
 
         var product = await SeedProductForAsync(tenantId);

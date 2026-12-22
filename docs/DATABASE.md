@@ -223,6 +223,25 @@ no schema change.
 `must_finish_setup`, `created_at`; tokens hold the authenticator secret encrypted) and `audit_log` (id, tenant_id,
 user_id, action, detail, at, prev_hash, hash; append-only, SHA-256 chain).
 
+**Sprint 11 Step 1 separation (PostgreSQL, migrations `S11_AccountSeparation`, `S11_PortalSeparation`)** — no new tables.
+Every table with business data has `FORCE ROW LEVEL SECURITY` and the policy `own_account` (`tenant_id =
+platform.current_tenant()`, i.e. the connection setting `tm.tenant_id`; unset = no rows). `sync_inbox.tenant_id` is
+filled for old rows. Lookups that must cross accounts are narrow functions: `identity.tenant_of_device`,
+`platform.business_clash`, `sync.tenants_with_pending`, `portal.append_audit`. Logins and rights:
+`deployment/cloud/db-roles.sql`. A new table needs a policy, or `AccountSeparationTests` fails.
+
+**Sprint 11 Step 2 plans (PostgreSQL, migration `S11_PlansAndAccounts`)** — `platform.plans` (code, name, max_stores,
+max_devices, features, duration_days, grace_days, is_trial; null = no limit) · `platform.accounts` (plan_code, status, tenant_id
+once the first device is linked, owner_email unique, started_at, ends_at, end_notice_for) · `platform.trial_devices`
+(hardware_hash, account_id; no login can read it) · `identity.activation_codes.account_id`. The API and portal only read accounts;
+`platform.start_account` joins an account and its first business, `tm_support` changes the rest. An owner without a business yet is
+known by the connection setting `tm.account_id`. On the device: settings `cloud.licence`, `cloud.licence_seen_at`; no migration.
+
+**Sprint 11 Step 3 sign-up (PostgreSQL, migrations `S11_SignUp`, `S11_PortalSignUp`)** — `portal.sign_ups` (email, password hash, code
+hash, wrong_codes, terms_version; gone when confirmed or after 24 h) · `portal.sign_up_mails` (email, at; for the limits, 24 h) ·
+`AspNetUsers` gains `account_id`, `must_choose_password`, `terms_version`, `terms_accepted_at`, and `tenant_id` may be null until the first
+device is linked. Functions for the portal login: `platform.open_trial`, `platform.take_end_notices`.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

@@ -21,8 +21,7 @@ public sealed class PortalPeopleTests(PortalFactory factory)
 
     private async Task<Shop> SeedAsync(Guid? tenantId = null)
     {
-        await using var scope = factory.Scope();
-        var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
+        await using var db = factory.OpenAll();
         var now = DateTimeOffset.UtcNow;
         Guid t;
         Guid main;
@@ -70,7 +69,7 @@ public sealed class PortalPeopleTests(PortalFactory factory)
     {
         var shop = await SeedAsync();
         var other = await SeedAsync();
-        await using var scope = factory.Scope();
+        await using var scope = factory.Scope(shop.TenantId);
         var handler = scope.ServiceProvider.GetRequiredService<PortalPeopleHandler>();
         var actor = new PortalActor(Guid.NewGuid(), shop.TenantId);
         var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
@@ -125,9 +124,10 @@ public sealed class PortalPeopleTests(PortalFactory factory)
         await Should.ThrowAsync<PortalNotFoundException>(() => handler.GetRoleAsync(actor, other.CashierRole));
 
         // Lost edits are listed per business.
-        db.MasterConflicts.Add(new CloudMasterConflictRecord { Id = Guid.CreateVersion7(), TenantId = shop.TenantId, Kind = "user", RecordId = shop.Cashier,
+        await using var all = factory.OpenAll(); // devices' uploads write these, never the portal
+        all.MasterConflicts.Add(new CloudMasterConflictRecord { Id = Guid.CreateVersion7(), TenantId = shop.TenantId, Kind = "user", RecordId = shop.Cashier,
             DeviceId = Guid.NewGuid(), DeviceVersion = 2, ServerVersion = 3, DevicePayload = "{}", At = DateTimeOffset.UtcNow });
-        await db.SaveChangesAsync();
+        await all.SaveChangesAsync();
         var lost = await handler.ConflictsAsync(actor);
         lost.Single().Record.ShouldBe("Maria Santos");
         (await handler.ConflictsAsync(new PortalActor(Guid.NewGuid(), other.TenantId))).ShouldBeEmpty();
@@ -138,7 +138,7 @@ public sealed class PortalPeopleTests(PortalFactory factory)
     {
         var shop = await SeedAsync();
         var other = await SeedAsync();
-        await using var scope = factory.Scope();
+        await using var scope = factory.Scope(shop.TenantId);
         var handler = scope.ServiceProvider.GetRequiredService<PortalPeopleHandler>();
         var actor = new PortalActor(Guid.NewGuid(), shop.TenantId);
         var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
@@ -194,7 +194,7 @@ public sealed class PortalPeopleTests(PortalFactory factory)
         await using (var scope = factory.Scope())
         {
             tenantId = await scope.ServiceProvider.GetRequiredService<PortalIdentityDbContext>().Users.Where(u => u.Email == email)
-                .Select(u => u.TenantId).SingleAsync();
+                .Select(u => u.TenantId!.Value).SingleAsync();
         }
 
         var shop = await SeedAsync(tenantId);

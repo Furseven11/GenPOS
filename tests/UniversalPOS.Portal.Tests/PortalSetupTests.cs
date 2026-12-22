@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.Domain.Organization;
-using UniversalPOS.Infrastructure.Postgres.Persistence;
 using UniversalPOS.Infrastructure.Postgres.Portal;
 
 namespace UniversalPOS.Portal.Tests;
@@ -107,7 +106,7 @@ public sealed partial class PortalSetupTests(PortalFactory factory)
         await using var scope = portal.Services.CreateAsyncScope();
         var code = "S" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var tenant = new Tenant(Guid.CreateVersion7(), code, "Store " + code, DateTimeOffset.UtcNow);
-        var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
+        await using var db = PortalFactory.OpenAll(portal);
         db.Add(tenant);
         await db.SaveChangesAsync();
 

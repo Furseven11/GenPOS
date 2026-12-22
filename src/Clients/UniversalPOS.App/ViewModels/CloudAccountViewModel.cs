@@ -21,6 +21,13 @@ public sealed partial class CloudAccountViewModel(CommandRunner runner) : PageVi
     [ObservableProperty]
     public partial string StatusText { get; set; } = string.Empty;
 
+    /// <summary>"Plan: Free trial, until … For 1 store and 1 device. Not included: …" (Sprint 11).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlan))]
+    public partial string? PlanText { get; set; }
+
+    public bool HasPlan => PlanText is not null;
+
     [ObservableProperty]
     public partial string ActivationCode { get; set; } = string.Empty;
 
@@ -35,6 +42,8 @@ public sealed partial class CloudAccountViewModel(CommandRunner runner) : PageVi
             return;
         }
 
+        var plan = await RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Licensing.LicenceStatusHandler>().GetAsync());
+        PlanText = plan is null ? null : plan.Summary + (plan.Notice is null ? string.Empty : $"\n{plan.NoticeTitle}. {plan.Notice}");
         IsLinked = status.IsLinked;
         StatusText = status switch
         {

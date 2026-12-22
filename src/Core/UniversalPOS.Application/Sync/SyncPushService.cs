@@ -7,6 +7,7 @@ using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Application.Identity;
+using UniversalPOS.Application.Licensing;
 using UniversalPOS.Contracts.Devices;
 using UniversalPOS.Contracts.Sync;
 
@@ -77,6 +78,7 @@ public sealed class SyncPushService(
         }
 
         await RecordAsync(sp, AppSettingKeys.SyncLastAttemptAt, Now(), ct);
+        await RenewLicenceAsync(sp, credential.DeviceId, ct);
         await TerminalState.EnqueueIfChangedAsync(sp, credential.DeviceId, ct);
         var appVersion = (await sp.GetRequiredService<IDeviceRepository>().GetAsync(credential.DeviceId, ct))?.AppVersion;
         int pushed = 0, rejected = 0;
@@ -158,6 +160,46 @@ public sealed class SyncPushService(
         await RecordAsync(sp, AppSettingKeys.SyncLastSuccessAt, Now(), ct);
         await RecordAsync(sp, AppSettingKeys.SyncLastError, string.Empty, ct);
         return new SyncRunResult(pushed, rejected, pulled, null);
+    }
+
+    /// <summary>
+    /// Fetches the plan again (Sprint 11), so a longer trial or a paid plan reaches the device with its next contact. No answer
+    /// changes nothing: the device goes on with the plan it has, and the upload reports connection problems itself.
+    /// </summary>
+    private static async Task RenewLicenceAsync(IServiceProvider sp, Guid deviceId, CancellationToken ct)
+    {
+        var gate = sp.GetRequiredService<LicenceGate>();
+        var unitOfWork = sp.GetRequiredService<IUnitOfWork>();
+        SignedLicence? licence = null;
+        try
+        {
+            if (await sp.GetRequiredService<DeviceTokenProvider>().GetAccessTokenAsync(false, ct) is { } token)
+            {
+                licence = await sp.GetRequiredService<ICloudDeviceApi>().GetLicenceAsync(token, ct);
+            }
+        }
+        catch (CloudRequestException)
+        {
+            // Offline, or a server from before plans existed.
+        }
+
+        if (licence is not null && await sp.GetRequiredService<IDeviceRepository>().GetAsync(deviceId, ct) is { } device)
+        {
+            try
+            {
+                await unitOfWork.ExecuteAsync(c => gate.KeepAsync(licence, deviceId, device.TenantId, c), ct);
+            }
+            catch (CloudRequestException ex)
+            {
+                await RecordAsync(sp, AppSettingKeys.SyncLastError, ex.Message, ct);
+            }
+        }
+        else
+        {
+            await unitOfWork.ExecuteAsync(gate.RememberTimeAsync, ct);
+        }
+
+        sp.GetRequiredService<ICurrentSession>().ApplyPlan(await gate.NotInPlanAsync(ct));
     }
 
     private static SyncEventDto ToDto(OutboxItem item)

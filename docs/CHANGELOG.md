@@ -3,6 +3,32 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server — owner sign-up and account commands (unreleased) — minor
+
+- Store owners can make their own free trial account on the portal, by email with a code or with Google, always with an authenticator app.
+  Closed until the server owner opens it (`deployment/cloud/SIGN-UP.md`). Draft terms and privacy notice at `/terms` and `/privacy`.
+- `tm-admin.sh account ...` and `plan ...`: list, extend, change plan, suspend, and change what a plan includes.
+- Portal sign-in: a limit on tries per internet address, and one message for a wrong password, a locked account and an unknown address.
+- No change to the POS app or printed documents.
+
+## 0.23.0 — plans and the free trial (unreleased) — minor
+
+- A linked device now knows its account's plan from the server and shows it under Settings › Cloud account. Existing businesses are
+  on the Unlimited plan and notice nothing.
+- Free trial plan: 1 store, 1 device, 30 days, without carinderia, e-wallet and bills, new utang, suppliers, product import and
+  portal management. A notice shows from 7 days before the end; after 7 days' grace new sales stop. Every record stays viewable,
+  exportable and uploaded, and nothing is deleted.
+- Portal: Devices shows the plan; a device above the plan's limit is refused.
+- Update the server before installing this app. No change to printed documents, numbering, totals or stored records.
+  `com.universalpos.app` 0.23.0 (25).
+
+## Server — each business's data kept apart (unreleased) — minor
+
+- PostgreSQL itself now refuses one business's rows to another (row-level security on every table). The API, portal, table
+  changes and support commands each have their own database login; support commands are written to the audit log.
+- `tm-backup.sh restore-account` puts back one business's missing records from a backup.
+- No change to the POS app or printed documents.
+
 ## 0.22.0 — products and prices from the cloud (unreleased) — minor
 
 - Devices now download products, units, categories, brands and prices from the cloud after each upload, so all

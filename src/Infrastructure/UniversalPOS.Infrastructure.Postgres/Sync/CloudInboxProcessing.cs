@@ -14,6 +14,9 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
     public const string Processed = "processed";
     public const string Parked = "parked";
 
+    public async Task<IReadOnlyList<Guid>> TenantsWithPendingAsync(int max, CancellationToken cancellationToken = default) =>
+        await db.Database.SqlQuery<Guid>($"SELECT t AS \"Value\" FROM sync.tenants_with_pending({max}) t").ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<PendingInboxEvent>> NextPendingAsync(int max, CancellationToken cancellationToken = default) =>
         await db.SyncInbox.AsNoTracking()
             .Where(x => x.ProcessingStatus == Pending)

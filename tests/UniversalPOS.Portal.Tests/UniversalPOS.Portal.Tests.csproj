@@ -21,6 +21,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The cloud database as on the server: same logins and rights (deployment/cloud/db-roles.sql). -->
+    <Compile Include="../Shared/CloudTestDatabase.cs" Link="Shared/CloudTestDatabase.cs" />
+    <EmbeddedResource Include="../../deployment/cloud/db-roles.sql" LogicalName="db-roles.sql" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="Shouldly" />
   </ItemGroup>

@@ -9,8 +9,8 @@ using UniversalPOS.Infrastructure.Postgres.Portal;
 namespace UniversalPOS.Admin.Portal;
 
 /// <summary>
-/// Optional "Sign in with Google" for the owner's EXISTING portal account. Never creates an account (the portal is
-/// owner-only and accounts are made on the server with <c>admin portal-user create</c>), and never replaces the
+/// Optional "Sign in with Google" for the owner's EXISTING portal account. Signing in never creates an account (that is
+/// <see cref="SignUpService"/>, on its own page and with the terms accepted), and never replaces the
 /// authenticator code: after Google the owner still types the 6-digit code (2FA).
 /// Off unless Portal:Google:ClientId and Portal:Google:ClientSecret are set (server .env, never the repo).
 /// Google only accepts HTTPS return addresses on a real domain (or localhost), so on the LAN address it can't work
@@ -57,20 +57,33 @@ public static class PortalGoogle
         });
     }
 
-    /// <summary>POST /login/google (with the page's antiforgery token): send the owner to Google.</summary>
-    public static void MapPortalGoogle(this IEndpointRouteBuilder app) =>
-        app.MapPost("/login/google", async (HttpContext http, IAntiforgery antiforgery, SignInManager<PortalUser> signIn) =>
+    /// <summary>POST /login/google and /signup/google (with the page's antiforgery token): send the owner to Google.</summary>
+    public static void MapPortalGoogle(this IEndpointRouteBuilder app)
+    {
+        Map(app, "/login/google", "/login", form => "/login/google/done?returnUrl=" + Uri.EscapeDataString(Components.Pages.Account.Login.Safe(form["returnUrl"])));
+        Map(app, "/signup/google", "/signup", _ => "/signup/google/done");
+    }
+
+    private static void Map(IEndpointRouteBuilder app, string path, string page, Func<IFormCollection, string> doneAt) =>
+        app.MapPost(path, async (HttpContext http, IAntiforgery antiforgery, SignInManager<PortalUser> signIn) =>
         {
             if (!await antiforgery.IsRequestValidAsync(http))
             {
-                return Results.LocalRedirect("/login");
+                return Results.LocalRedirect(page);
             }
 
-            var form = await http.Request.ReadFormAsync();
-            var back = "/login/google/done?returnUrl=" + Uri.EscapeDataString(Components.Pages.Account.Login.Safe(form["returnUrl"]));
+            var back = doneAt(await http.Request.ReadFormAsync());
             await http.SignOutAsync(IdentityConstants.ExternalScheme);
             return Results.Challenge(signIn.ConfigureExternalAuthenticationProperties(Scheme, back), [Scheme]);
         }).AllowAnonymous().DisableAntiforgery(); // checked by hand above (the endpoint reads no bound form model)
+
+    /// <summary>The address, only when Google itself checked it.</summary>
+    public static string? VerifiedEmail(ExternalLoginInfo info)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        return info.Principal.FindFirstValue(ClaimTypes.Email)?.Trim() is { Length: > 0 } email
+               && string.Equals(info.Principal.FindFirstValue(VerifiedClaim), "true", StringComparison.OrdinalIgnoreCase) ? email : null;
+    }
 
     /// <summary>
     /// Finds the owner's account for a Google sign-in. A Google account already linked is used as it is. Otherwise the
@@ -82,11 +95,13 @@ public static class PortalGoogle
         var linked = await users.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
         if (linked is not null)
         {
-            return linked.MustFinishSetup || !linked.TwoFactorEnabled ? new(GoogleOutcome.SetupNotFinished, linked) : new(GoogleOutcome.Ok, linked);
+            return linked is { MustFinishSetup: false, TwoFactorEnabled: true } ? new(GoogleOutcome.Ok, linked)
+                // Signed up with this Google account and left before the authenticator was set up: go on there.
+                : linked is { MustFinishSetup: true, TwoFactorEnabled: false, MustChoosePassword: false } ? new(GoogleOutcome.ContinueSetup, linked)
+                : new(GoogleOutcome.SetupNotFinished, linked);
         }
 
-        var email = info.Principal.FindFirstValue(ClaimTypes.Email)?.Trim();
-        if (string.IsNullOrEmpty(email) || !string.Equals(info.Principal.FindFirstValue(VerifiedClaim), "true", StringComparison.OrdinalIgnoreCase))
+        if (VerifiedEmail(info) is not { } email)
         {
             await audit.WriteAsync(null, null, "portal.google_refused", "email not verified by Google");
             return new(GoogleOutcome.EmailNotVerified, null);
@@ -130,6 +145,7 @@ public enum GoogleOutcome
     EmailNotVerified,
     NoAccount,
     SetupNotFinished,
+    ContinueSetup,
     OtherGoogleLinked,
 }
 

@@ -1,8 +1,12 @@
 using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Cloud.Api.Auth;
 using UniversalPOS.Domain.Devices;
+using UniversalPOS.Infrastructure.Postgres.Persistence;
+using UniversalPOS.Infrastructure.Postgres.Portal;
 
 namespace UniversalPOS.Cloud.Api;
 
@@ -11,13 +15,17 @@ namespace UniversalPOS.Cloud.Api;
 /// web host. Until the portal has login and MFA (Phase 8) this is the only way to create activation codes or revoke
 /// devices, so there is no remote admin endpoint to attack.
 /// <code>
-/// dotnet UniversalPOS.Cloud.Api.dll admin activation-code create --kind link-business [--hours 24] [--note "..."]
+/// dotnet UniversalPOS.Cloud.Api.dll admin activation-code create --kind link-business [--plan TRIAL] [--hours 24] [--note "..."]
 /// dotnet UniversalPOS.Cloud.Api.dll admin activation-code create --kind join-branch --tenant ACME --branch MAIN
 /// dotnet UniversalPOS.Cloud.Api.dll admin device list
 /// dotnet UniversalPOS.Cloud.Api.dll admin device revoke &lt;device-id&gt; [--reason "lost"]
 /// dotnet UniversalPOS.Cloud.Api.dll admin sync status|parked|retry-parked
+/// dotnet UniversalPOS.Cloud.Api.dll admin account list|extend|set-plan|suspend|resume, admin plan list|set   (AccountCli)
+/// dotnet UniversalPOS.Cloud.Api.dll admin db migrate      (tm_migrate login; install.sh runs it)
 /// dotnet UniversalPOS.Cloud.Api.dll admin signing-key generate
 /// </code>
+/// On the server these run in their own short-lived container with the tm_support login (sees every account), never in
+/// the API's; each command is written to the audit log.
 /// </summary>
 internal static class AdminCli
 {
@@ -40,6 +48,26 @@ internal static class AdminCli
         ArgumentNullException.ThrowIfNull(args);
         await using var scope = services.CreateAsyncScope();
         var sp = scope.ServiceProvider;
+        if (args is ["admin", "db", "migrate"])
+        {
+            await sp.GetRequiredService<CloudDbContext>().Database.MigrateAsync(ct);
+            await sp.GetRequiredService<PortalIdentityDbContext>().Database.MigrateAsync(ct);
+            output.WriteLine("The database is up to date.");
+            return 0;
+        }
+
+        var result = await RunCommandAsync(sp, args, output, ct);
+        if (result != 2)
+        {
+            await sp.GetRequiredService<IPortalAuditLog>().WriteAsync(null, null, "support.command",
+                string.Join(' ', args.Skip(1)) + (result == 0 ? string.Empty : " (refused)"), ct);
+        }
+
+        return result;
+    }
+
+    private static async Task<int> RunCommandAsync(IServiceProvider sp, string[] args, TextWriter output, CancellationToken ct)
+    {
         try
         {
             switch (args)
@@ -54,7 +82,8 @@ internal static class AdminCli
                     };
                     int? hours = Option(rest, "--hours") is { } h ? int.Parse(h, CultureInfo.InvariantCulture) : null;
                     var created = await sp.GetRequiredService<CreateActivationCodeHandler>()
-                        .HandleAsync(kind, Option(rest, "--tenant"), Option(rest, "--branch"), hours, Option(rest, "--note"), ct);
+                        .HandleAsync(kind, Option(rest, "--tenant"), Option(rest, "--branch"), hours, Option(rest, "--note"), ct,
+                            planCode: Option(rest, "--plan"));
                     output.WriteLine($"Activation code: {created.Code}");
                     output.WriteLine($"Kind:            {(kind == ActivationCodeKind.LinkBusiness ? "link-business" : "join-branch")}" +
                                      (created.TenantCode is null ? string.Empty : $" ({created.TenantCode}/{created.BranchCode})"));
@@ -124,11 +153,15 @@ internal static class AdminCli
                     return 0;
                 }
 
+                case ["admin", "account" or "plan", ..] when await AccountCli.TryRunAsync(sp, args, output, ct) is { } result:
+                    return result;
+
                 default:
-                    output.WriteLine("Usage: admin activation-code create --kind link-business|join-branch [--tenant CODE --branch CODE] [--hours N] [--note TEXT]");
+                    output.WriteLine("Usage: admin activation-code create --kind link-business|join-branch [--tenant CODE --branch CODE] [--plan CODE] [--hours N] [--note TEXT]");
                     output.WriteLine("       admin device list");
                     output.WriteLine("       admin device revoke <device-id> [--reason TEXT]");
                     output.WriteLine("       admin sync status | admin sync parked | admin sync retry-parked");
+                    output.WriteLine(AccountCli.Usage);
                     output.WriteLine("       admin signing-key generate");
                     return 2;
             }

@@ -20,12 +20,18 @@ public sealed class CloudDeviceClient(HttpClient http) : ICloudDeviceApi
     public Task<TokenResponse> RefreshAsync(RefreshTokenRequest request, CancellationToken cancellationToken = default) =>
         PostAsync<TokenResponse>("api/devices/token", request, cancellationToken);
 
-    public async Task<DeviceStatusResponse> GetStatusAsync(string accessToken, CancellationToken cancellationToken = default)
+    public Task<DeviceStatusResponse> GetStatusAsync(string accessToken, CancellationToken cancellationToken = default) =>
+        GetAsync<DeviceStatusResponse>("api/devices/me", accessToken, cancellationToken);
+
+    public Task<SignedLicence> GetLicenceAsync(string accessToken, CancellationToken cancellationToken = default) =>
+        GetAsync<SignedLicence>("api/devices/licence", accessToken, cancellationToken);
+
+    private async Task<T> GetAsync<T>(string path, string accessToken, CancellationToken ct)
     {
         EnsureConfigured();
-        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri("api/devices/me", UriKind.Relative));
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative));
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        return await SendAsync<DeviceStatusResponse>(message, cancellationToken);
+        return await SendAsync<T>(message, ct);
     }
 
     private async Task<T> PostAsync<T>(string path, object body, CancellationToken ct)
