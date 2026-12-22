@@ -113,7 +113,15 @@ this order. Sign-up stays closed (`Portal:SignUpOpen=false`) until Sprint 10 Ste
 
 #### Step 1 test
 
-1. Update the server (first time: download the new script before running it, see `SERVER-SETUP-FOR-CLAUDE-CODE.md` §3).
+0. Back up first: `tm-backup.sh run`, then `tm-backup.sh status` says OK.
+1. Update the server as `fursevenpos`. The new script must be there before it runs, so this first time get the code by hand:
+
+   ```bash
+   cd /srv/tindahanmate/app && git fetch origin && git checkout claude/project-thread-enc1gj && git pull --ff-only
+   BRANCH=claude/project-thread-enc1gj bash deployment/cloud/scripts/install.sh
+   ```
+
+   (After the pull requests are merged, leave `BRANCH=...` out and use `main`.)
    `install.sh` says "Database logins and rights are set." twice and "The database is up to date."
 2. `tm-admin.sh device list` and `sync status` show the same devices and counts as before.
 3. Portal: sign in; the dashboard, reports, products and staff show the same as before.
