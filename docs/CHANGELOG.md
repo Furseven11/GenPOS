@@ -3,6 +3,21 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.25.0 — stock transfers between stores (unreleased) — minor
+
+- **Transfers between stores**: send goods to another store of the business, print a slip, count them in at the other store by scan or with
+  *All arrived*, and settle what is missing (put back, or loss). Goods on the way are in neither store's stock. Hidden with one store.
+- The slip has its own TRF number and says *STOCK TRANSFER BETWEEN BRANCHES, NOT A SALE*. Quantities only, no costs.
+- A sent transfer can be cancelled until the other store receives it; once uploaded, the server decides. Two receipts of the same goods and
+  a receipt after a cancellation are flagged, and a manager takes one receipt back.
+- Home shows *On the way to you*. Starting a stock count warns when a transfer is not received yet.
+- New permission `inventory.transfer` for owner, admin and manager; a cashier needs a manager's PIN.
+- Portal: *Reports › Transfers* (value on the way, lost in transit) and dashboard alerts for late, missing and double-received transfers.
+- **Fixed**: a second store added in the app was not known to the server for linking a device, so no device could join it, and the portal did
+  not list it. It is now added within the plan's store limit, also for stores added before this update.
+- No change to sales, numbering of sales documents, totals, tax or X/Z. Local migration `S13_StockTransfers`; the app backs up first.
+  Update the server first (migration `S13_StockTransfers`). `com.universalpos.app` 0.25.0 (27).
+
 ## 0.24.0 — modules, and fast food & café (unreleased) — minor
 
 - **Modules**: *What does this store sell?* (Settings) turns on Store, Carinderia, Fast food & café, and E-wallet. The rest stays out of

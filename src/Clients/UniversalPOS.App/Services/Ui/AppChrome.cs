@@ -241,6 +241,8 @@ public sealed partial class AppChrome : ObservableObject
         [Routes.StockDocument] = Routes.Stock,
         [Routes.StockCount] = Routes.Stock,
         [Routes.OpenSack] = Routes.Stock,
+        [Routes.Transfers] = Routes.Stock,
+        [Routes.Transfer] = Routes.Stock,
         [Routes.SaleDetails] = Routes.Sales,
         [Routes.SaleReturn] = Routes.Sales,
         [Routes.Customer] = Routes.Customers,

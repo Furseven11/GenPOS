@@ -129,6 +129,11 @@ public static class Routes
     public const string StockDocument = "stockdocument";
     public const string StockCount = "stockcount";
     public const string OpenSack = "opensack";
+
+    /// <summary>Stock transfers between the stores of the business (docs/SPRINT-13.md).</summary>
+    public const string Transfers = "transfers";
+    public const string Transfer = "transfer";
+
     public const string Till = "till";
 
     /// <summary>The Carinderia till: the same Sell screen with menu items and the food controls only (opened with <see cref="ModeParameter"/>).</summary>
