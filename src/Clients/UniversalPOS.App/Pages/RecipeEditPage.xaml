@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:food="clr-namespace:UniversalPOS.Application.Food;assembly=UniversalPOS.Application"
+             xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
+             x:Class="UniversalPOS.App.Pages.RecipeEditPage"
+             x:DataType="vm:RecipeEditViewModel"
+             Title="Recipe">
+    <ContentPage.Resources>
+        <Style x:Key="Small" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="MinimumHeightRequest" Value="46" />
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="LineBreakMode" Value="NoWrap" />
+        </Style>
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="FontFamily" Value="Icons" />
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="WidthRequest" Value="46" />
+            <Setter Property="MinimumHeightRequest" Value="46" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+    </ContentPage.Resources>
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=12, Default=24}" MaximumWidthRequest="860">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <Label Text="What goes into one serving." Style="{StaticResource Caption}" />
+            <Label Text="{Binding NoteText}" TextColor="{StaticResource InfoText}" IsVisible="{Binding HasNote}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="No ingredients yet. Find one below." Style="{StaticResource Caption}" IsVisible="{Binding NoIngredients}" />
+                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Ingredients}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:IngredientEditor">
+                                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,110,80,Auto" ColumnSpacing="8">
+                                    <Label Text="{Binding Name}" FontFamily="InterSemiBold" FontSize="16" VerticalOptions="Center" />
+                                    <Label Grid.Row="1" Text="{Binding CostText}" Style="{StaticResource Caption}" />
+                                    <Entry Grid.Column="1" Grid.RowSpan="2" Text="{Binding QuantityText}" Placeholder="Amount" Keyboard="Numeric" />
+                                    <Picker Grid.Column="2" Grid.RowSpan="2" ItemsSource="{Binding UnitCodes}" SelectedItem="{Binding Unit}" />
+                                    <Button Grid.Column="3" Grid.RowSpan="2" Text="{x:Static icons:Icons.Close}" Style="{StaticResource IconButton}" SemanticProperties.Description="Remove this ingredient" Command="{Binding RemoveIngredientCommand, Source={RelativeSource AncestorType={x:Type vm:RecipeEditViewModel}}, x:DataType=vm:RecipeEditViewModel}" CommandParameter="{Binding .}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label Text="{Binding CostText}" FontFamily="InterBold" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Add an ingredient" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Entry Text="{Binding SearchText}" Placeholder="Product name, e.g. cup or beans" ReturnCommand="{Binding FindCommand}" />
+                        <Button Grid.Column="1" Text="Find" Style="{StaticResource Small}" Command="{Binding FindCommand}" />
+                    </Grid>
+                    <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Found}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="food:IngredientView">
+                                <Button Text="{Binding Name, StringFormat='+ {0}'}" Style="{StaticResource Small}" Margin="0,0,8,8" Command="{Binding AddIngredientCommand, Source={RelativeSource AncestorType={x:Type vm:RecipeEditViewModel}}, x:DataType=vm:RecipeEditViewModel}" CommandParameter="{Binding .}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </Border>
+            <Button Text="Save recipe" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" HorizontalOptions="Start" MinimumWidthRequest="180" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -176,6 +176,9 @@ public static class Routes
     public const string Recipes = "recipes";
     public const string RecipeEdit = "recipeedit";
 
+    /// <summary>Query parameter that carries the size (unit) of a recipe.</summary>
+    public const string UnitParameter = "unit";
+
     /// <summary>Query parameter that opens Sell on one of its panels (<see cref="OrdersPanel"/>).</summary>
     public const string PanelParameter = "panel";
 

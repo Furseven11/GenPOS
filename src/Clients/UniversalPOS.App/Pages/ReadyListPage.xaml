@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.ReadyListPage"
+             x:DataType="vm:ReadyListViewModel"
+             Title="Ready list">
+    <ContentPage.Resources>
+        <DataTemplate x:Key="OrderCard" x:DataType="vm:ReadyCard">
+            <Border Style="{StaticResource Card}" Padding="14">
+                <VerticalStackLayout Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="{Binding Row.Code}" FontFamily="InterExtraBold" FontSize="42" TextColor="{StaticResource Heading}" />
+                        <!-- Late is said in words, and red. -->
+                        <Border Grid.Column="1" Style="{StaticResource Badge}" BackgroundColor="{StaticResource InfoSoft}" Margin="0,8,0,0">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsLate}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource Danger}" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Label Text="{Binding TimeText}" Style="{StaticResource BadgeText}" FontSize="15" TextColor="{StaticResource InfoText}">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding IsLate}" Value="True">
+                                        <Setter Property="TextColor" Value="White" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                        </Border>
+                    </Grid>
+                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="15" />
+                    <Label Text="{Binding ItemsText}" FontSize="16" />
+                        <Button Text="Mark ready" Style="{StaticResource BaseButton}" MinimumHeightRequest="60" FontSize="19" IsVisible="{Binding IsPreparing}"
+                                Command="{Binding MoveCommand, Source={RelativeSource AncestorType={x:Type vm:ReadyListViewModel}}, x:DataType=vm:ReadyListViewModel}"
+                                CommandParameter="{Binding .}" />
+                        <Button Text="Claimed" Style="{StaticResource SuccessButton}" MinimumHeightRequest="60" FontSize="19" IsVisible="{Binding IsReady}"
+                                Command="{Binding MoveCommand, Source={RelativeSource AncestorType={x:Type vm:ReadyListViewModel}}, x:DataType=vm:ReadyListViewModel}"
+                                CommandParameter="{Binding .}" />
+                        <Button Text="Undo" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="60" FontSize="19" IsVisible="{Binding IsClaimed}"
+                                Command="{Binding MoveCommand, Source={RelativeSource AncestorType={x:Type vm:ReadyListViewModel}}, x:DataType=vm:ReadyListViewModel}"
+                                CommandParameter="{Binding .}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Undo" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="44" FontSize="15" Padding="8,2" IsVisible="{Binding IsReady}"
+                                Command="{Binding UndoCommand, Source={RelativeSource AncestorType={x:Type vm:ReadyListViewModel}}, x:DataType=vm:ReadyListViewModel}"
+                                CommandParameter="{Binding .}" />
+                        <Button Grid.Column="1" Text="Print ticket" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="44" FontSize="15" Padding="8,2"
+                                Command="{Binding PrintTicketCommand, Source={RelativeSource AncestorType={x:Type vm:ReadyListViewModel}}, x:DataType=vm:ReadyListViewModel}"
+                                CommandParameter="{Binding .}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <Grid x:Name="Root" RowDefinitions="Auto,Auto,*" RowSpacing="10" Padding="{OnIdiom Phone=10, Default=16}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" VerticalOptions="Center" IsVisible="{Binding HasError}" />
+            <Button Grid.Column="1" Text="Back to orders" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="48" Command="{Binding BackToOrdersCommand}" />
+        </Grid>
+
+        <!-- Handheld: one column at a time -->
+        <Grid x:Name="Tabs" Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="6">
+            <Button Grid.Column="0" Text="{Binding PreparingTitle}" Style="{StaticResource SecondaryButton}" FontSize="15" Padding="6,4" LineBreakMode="NoWrap"
+                    Command="{Binding ShowColumnCommand}" CommandParameter="0">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding OnPreparing}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                        <Setter Property="TextColor" Value="White" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <Button Grid.Column="1" Text="{Binding ReadyTitle}" Style="{StaticResource SecondaryButton}" FontSize="15" Padding="6,4" LineBreakMode="NoWrap"
+                    Command="{Binding ShowColumnCommand}" CommandParameter="1">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding OnReady}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                        <Setter Property="TextColor" Value="White" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <Button Grid.Column="2" Text="{Binding ClaimedTitle}" Style="{StaticResource SecondaryButton}" FontSize="15" Padding="6,4" LineBreakMode="NoWrap"
+                    Command="{Binding ShowColumnCommand}" CommandParameter="2">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding OnClaimed}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                        <Setter Property="TextColor" Value="White" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+        </Grid>
+
+        <Grid x:Name="Columns" Grid.Row="2" ColumnSpacing="12">
+            <Border x:Name="PreparingColumn" Style="{StaticResource SoftPanel}" Padding="10">
+                <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                    <Label Text="{Binding PreparingTitle}" FontFamily="InterBold" FontSize="19" TextColor="{StaticResource Heading}" />
+                    <ScrollView Grid.Row="1">
+                        <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Preparing}" BindableLayout.ItemTemplate="{StaticResource OrderCard}" />
+                    </ScrollView>
+                </Grid>
+            </Border>
+            <Border x:Name="ReadyColumn" Style="{StaticResource SoftPanel}" Padding="10">
+                <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                    <Label Text="{Binding ReadyTitle}" FontFamily="InterBold" FontSize="19" TextColor="{StaticResource Heading}" />
+                    <ScrollView Grid.Row="1">
+                        <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Ready}" BindableLayout.ItemTemplate="{StaticResource OrderCard}" />
+                    </ScrollView>
+                </Grid>
+            </Border>
+            <Border x:Name="ClaimedColumn" Style="{StaticResource SoftPanel}" Padding="10">
+                <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                    <Label Text="{Binding ClaimedTitle}" FontFamily="InterBold" FontSize="19" TextColor="{StaticResource Heading}" />
+                    <ScrollView Grid.Row="1">
+                        <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Claimed}" BindableLayout.ItemTemplate="{StaticResource OrderCard}" />
+                    </ScrollView>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentPage>

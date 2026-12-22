@@ -168,6 +168,13 @@ public static class MauiProgram
         AddScreen<OpenSackPage, OpenSackViewModel>(services);
         AddScreen<TillPage, TillViewModel>(services);
         AddScreen<FastOrderPage, TillViewModel>(services);
+        AddScreen<ReadyListPage, ReadyListViewModel>(services);
+        AddScreen<FastSetupPage, FastSetupViewModel>(services);
+        AddScreen<MenuBoardPage, MenuBoardViewModel>(services);
+        AddScreen<MealsPage, MealsViewModel>(services);
+        AddScreen<ItemSizesPage, ItemSizesViewModel>(services);
+        AddScreen<RecipesPage, RecipesViewModel>(services);
+        AddScreen<RecipeEditPage, RecipeEditViewModel>(services);
         AddScreen<SalesPage, SalesViewModel>(services);
         AddScreen<SaleDetailsPage, SaleDetailsViewModel>(services);
         AddScreen<PrinterSettingsPage, PrinterSettingsViewModel>(services);
