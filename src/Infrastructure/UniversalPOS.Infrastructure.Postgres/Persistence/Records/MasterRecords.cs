@@ -43,3 +43,25 @@ public sealed class CloudMasterConflictRecord
     public string DevicePayload { get; set; } = null!;
     public DateTimeOffset At { get; set; }
 }
+
+/// <summary>
+/// The append-only log of stock transfers between stores (<c>sync.transfer_events</c>, Sprint 13): one row when the goods
+/// leave and one for each receipt, settlement or cancellation. Each store downloads only the rows of its own transfers.
+/// </summary>
+public sealed class CloudTransferEventRecord
+{
+    public long Seq { get; set; }
+    public Guid TenantId { get; set; }
+
+    /// <summary>The transfer's id for "transfer_sent", otherwise the entry's id.</summary>
+    public Guid Id { get; set; }
+    public Guid TransferId { get; set; }
+    public Guid FromBranchId { get; set; }
+    public Guid ToBranchId { get; set; }
+    public string Kind { get; set; } = null!;
+    public string? EntryType { get; set; }
+    public Guid DeviceId { get; set; }
+    public string Payload { get; set; } = null!;
+    public DateTimeOffset OccurredAt { get; set; }
+    public DateTimeOffset ReceivedAt { get; set; }
+}

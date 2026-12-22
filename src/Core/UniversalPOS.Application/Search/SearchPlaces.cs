@@ -68,6 +68,8 @@ public static class SearchPlaces
         Screen("Add product", "add product new product new item create bagong paninda", "productedit", [Permissions.CatalogManage]),
         Screen("Deliveries, adjustments and counts", "receive stock delivery deliveries adjustment adjust count stock take inventory count damage spoilage",
             "stockdocuments", [Permissions.InventoryReceive, Permissions.InventoryAdjust, Permissions.InventoryCount]),
+        Screen("Transfers between stores", "transfer transfers stock transfer send to branch store padala receive from branch on the way lipat",
+            "transfers", [Permissions.InventoryView]),
         Screen("Open a sack (repack)", "open sack repack tingi retail kilo bigas rice feeds", "opensack", [Permissions.InventoryAdjust]),
         Screen("Purchase orders", "purchase orders po order from supplier restock", "purchaseorders", [Permissions.PurchasesManage, Permissions.SuppliersView]),
         Screen("X- and Z-readings", "x reading z reading readings end of day eod close day z counter", "readings", [Permissions.ReadingsX, Permissions.ReadingsZ]),

@@ -92,6 +92,9 @@ public static class AppSettingKeys
     /// <summary>Sync download (Step 3): the server sequence number of the last master-data change applied here.</summary>
     public const string SyncPullCursor = "sync.pull_cursor";
 
+    /// <summary>The last stock transfer change downloaded (Sprint 13); its own stream, filtered by store.</summary>
+    public const string SyncTransferCursor = "sync.transfer_cursor";
+
     /// <summary>Downloaded records that could not be applied yet (JSON list, tried again on every download).</summary>
     public const string SyncPullProblems = "sync.pull_problems";
 

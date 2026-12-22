@@ -25,10 +25,30 @@ internal static class SyncPullRunner
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public static async Task<(int Pulled, string? Error)> RunAsync(IServiceScopeFactory scopes, ICloudSyncApi api, Guid tenantId, DateTimeOffset now,
-        CancellationToken ct)
+    public static Task<(int Pulled, string? Error)> RunAsync(IServiceScopeFactory scopes, ICloudSyncApi api, Guid tenantId, DateTimeOffset now,
+        CancellationToken ct) => RunAsync(scopes, api.PullAsync, AppSettingKeys.SyncPullCursor, tenantId, now, ct);
+
+    /// <summary>
+    /// Stock transfers of this store (Sprint 13), after the master data so the products are here first. A server from before
+    /// transfers answers 404: there is nothing to download from it.
+    /// </summary>
+    public static async Task<(int Pulled, string? Error)> RunTransfersAsync(IServiceScopeFactory scopes, ICloudTransferApi api, Guid tenantId,
+        DateTimeOffset now, CancellationToken ct) => await RunAsync(scopes, async (after, max, t) =>
     {
-        var cursor = long.TryParse(await ReadAsync(scopes, AppSettingKeys.SyncPullCursor, ct), NumberStyles.Integer, CultureInfo.InvariantCulture, out var c)
+        try
+        {
+            return await api.PullAsync(after, max, t);
+        }
+        catch (Devices.CloudRequestException ex) when (ex.StatusCode == 404)
+        {
+            return new PullResponse(string.Empty, after, false, []);
+        }
+    }, AppSettingKeys.SyncTransferCursor, tenantId, now, ct);
+
+    private static async Task<(int Pulled, string? Error)> RunAsync(IServiceScopeFactory scopes, Func<long, int, CancellationToken, Task<PullResponse>> pull,
+        string cursorKey, Guid tenantId, DateTimeOffset now, CancellationToken ct)
+    {
+        var cursor = long.TryParse(await ReadAsync(scopes, cursorKey, ct), NumberStyles.Integer, CultureInfo.InvariantCulture, out var c)
             ? c : 0;
         var problems = await ProblemsAsync(scopes, ct);
 
@@ -38,7 +58,7 @@ internal static class SyncPullRunner
             PullResponse response;
             try
             {
-                response = await api.PullAsync(cursor, PageSize, ct);
+                response = await pull(cursor, PageSize, ct);
             }
             catch (Devices.CloudRequestException ex)
             {
@@ -66,7 +86,7 @@ internal static class SyncPullRunner
             }
 
             cursor = response.Cursor;
-            await SaveAsync(scopes, cursor, problems, ct);
+            await SaveAsync(scopes, cursorKey, cursor, problems, ct);
             pulled += response.Changes.Count;
             if (!response.HasMore)
             {
@@ -87,7 +107,7 @@ internal static class SyncPullRunner
             }
 
             problems = still;
-            await SaveAsync(scopes, cursor, problems, ct);
+            await SaveAsync(scopes, cursorKey, cursor, problems, ct);
         }
 
         return (pulled, null);
@@ -200,13 +220,13 @@ internal static class SyncPullRunner
         }
     }
 
-    private static async Task SaveAsync(IServiceScopeFactory scopes, long cursor, List<PullProblem> problems, CancellationToken ct)
+    private static async Task SaveAsync(IServiceScopeFactory scopes, string cursorKey, long cursor, List<PullProblem> problems, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var settings = scope.ServiceProvider.GetRequiredService<IAppSettingsRepository>();
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteAsync(async t =>
         {
-            await settings.SetAsync(AppSettingKeys.SyncPullCursor, cursor.ToString(CultureInfo.InvariantCulture), t);
+            await settings.SetAsync(cursorKey, cursor.ToString(CultureInfo.InvariantCulture), t);
             await settings.SetAsync(AppSettingKeys.SyncPullProblems, problems.Count == 0 ? string.Empty : JsonSerializer.Serialize(problems, Json), t);
         }, ct);
     }

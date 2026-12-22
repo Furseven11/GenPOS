@@ -214,6 +214,74 @@ public sealed class SyncPushTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Transfer_records_from_the_wrong_store_and_stores_over_the_plan_are_set_aside()
+    {
+        var business = TestDevice.NewBusiness();
+        var device = new TestDevice(factory) { HardwareHash = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)) };
+        using var d = device;
+        var enrolled = await device.EnrolAsync(await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.LinkBusiness, plan: "TRIAL"), business);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", enrolled.Tokens.AccessToken);
+        var (t, b, me, other, now) = (business.TenantId, business.BranchId, enrolled.DeviceId, Guid.CreateVersion7(), DateTimeOffset.UtcNow);
+        SyncEventDto Event(string type, Guid id, object payload) => new(Guid.CreateVersion7(), type, "x", id, 1, now,
+            JsonSerializer.SerializeToElement(payload, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        object Sent(Guid id, Guid from, Guid to) => new
+        {
+            id, tenantId = t, branchId = from, deviceId = me, toBranchId = to, fromStoreName = "Main", toStoreName = "B2", number = "TRF-1", sentAt = now,
+            sentBy = Guid.CreateVersion7(), lines = new[] { new { lineNumber = 1, productId = Guid.CreateVersion7(), sku = "R", productName = "Rice",
+                unitId = Guid.CreateVersion7(), unitCode = "KG", unitSize = 1, baseUnitCode = "KG", quantityInBase = 5, unitCost = 10 } },
+        };
+        object Entry(Guid id, Guid transfer, string type) => new
+        {
+            id, transferId = transfer, tenantId = t, branchId = b, deviceId = me, type, moreComing = false, occurredAt = now, userId = Guid.CreateVersion7(),
+            lines = new[] { new { lineNumber = 1, quantityInBase = 5 } },
+        };
+
+        var good = Guid.CreateVersion7();
+        var receipt = Guid.CreateVersion7();
+        var events = new[]
+        {
+            Event("organization.branch.created", other, new { id = other, tenantId = t, code = "B2", name = "Branch 2", rowVersion = 1 }), // the trial is for 1 store
+            Event("inventory.transfer.sent", good, Sent(good, b, other)),
+            Event("inventory.transfer.sent", Guid.CreateVersion7(), Sent(Guid.CreateVersion7(), b, b)),                                   // to itself
+            Event("inventory.transfer.entry", good, Entry(receipt, good, "Receipt")),                                                    // the sender can't receive
+            Event("inventory.transfer.entry", good, Entry(Guid.CreateVersion7(), Guid.CreateVersion7(), "Receipt")),                     // unknown transfer
+        };
+        (await device.PushAsync(client, new PushBatchRequest(Guid.CreateVersion7(), me, events))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Sync.SyncInboxProcessor>().RunOnceAsync();
+        }
+
+        var results = new Dictionary<Guid, string>();
+        await using var conn = new NpgsqlConnection(factory.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("SELECT event_id, processing_status || ' ' || coalesce(error, '') FROM sync.sync_inbox WHERE tenant_id = @t", conn);
+        cmd.Parameters.AddWithValue("t", t);
+        await using (var r = await cmd.ExecuteReaderAsync())
+        {
+            while (await r.ReadAsync())
+            {
+                results[r.GetGuid(0)] = r.GetString(1);
+            }
+        }
+
+        results[events[0].EventId].ShouldContain("1 store");
+        results[events[1].EventId].ShouldStartWith("processed");
+        results[events[2].EventId].ShouldStartWith("parked");
+        results[events[3].EventId].ShouldContain("Only the receiving store");
+        results[events[4].EventId].ShouldContain("was not received");
+
+        // The download shows this store its own transfer; cancelling one the server doesn't know is "not found".
+        var page = await client.GetFromJsonAsync<PullResponse>("/api/sync/pull/transfers?after=0");
+        page!.Changes.Single().Id.ShouldBe(good);
+        (await client.PostAsJsonAsync($"/api/sync/transfers/{Guid.CreateVersion7()}/cancel", new CancelTransferRequest(Guid.CreateVersion7(), now, Guid.CreateVersion7(), "x")))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        using var anonymous = factory.CreateClient();
+        (await anonymous.GetAsync("/api/sync/pull/transfers")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task Portal_report_records_are_filed_once_and_master_data_keeps_the_newest_version()
     {
         var business = TestDevice.NewBusiness();

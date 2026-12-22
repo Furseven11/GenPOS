@@ -42,3 +42,10 @@ public sealed record SyncChangeDto(long Sequence, string Kind, Guid Id, long Row
 
 /// <summary>A page of changes after <c>after</c>; ask again with <paramref name="Cursor"/> while <paramref name="HasMore"/>.</summary>
 public sealed record PullResponse(string Stream, long Cursor, bool HasMore, IReadOnlyList<SyncChangeDto> Changes);
+
+/// <summary>The sending device calls a stock transfer off (Sprint 13).</summary>
+/// <param name="EntryId">Id of the cancellation the device will record; the same id comes back when it asks again.</param>
+public sealed record CancelTransferRequest(Guid EntryId, DateTimeOffset At, Guid UserId, string? UserName);
+
+/// <param name="EntryId">The id to record the cancellation under: the first one asked for this transfer.</param>
+public sealed record CancelTransferResponse(Guid EntryId);

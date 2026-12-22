@@ -28,6 +28,7 @@ public static class Permissions
     public const string InventoryAdjust = "inventory.adjust";
     public const string InventoryCount = "inventory.count";
     public const string InventoryCostsView = "inventory.costs.view";
+    public const string InventoryTransfer = "inventory.transfer";
     public const string SalesSell = "sales.sell";
     public const string SalesDiscount = "sales.discount";
     public const string SalesDiscountOverLimit = "sales.discount.over_limit";
@@ -81,8 +82,8 @@ public static class Permissions
     /// 4 = Sprint 05 (selling), 5 = Sprint 05b (customers and utang), 6 = Sprint 06 (BIR controls), 7 = Sprint 07 (shifts, cash and readings),
     /// 8 = Sprint 08 (suppliers, expenses, reports), 9 = Sprint 08d (e-wallet, load and bills services),
     /// 10 = Sprint 08e (carinderia and restaurant), 11 = Sprint 09 (backup, restore and transfer),
-    /// 12 = Sprint 08e Step 2 (open orders and kitchen tickets).</summary>
-    public const int CatalogVersion = 12;
+    /// 12 = Sprint 08e Step 2 (open orders and kitchen tickets), 13 = Sprint 13 (stock transfers between stores).</summary>
+    public const int CatalogVersion = 13;
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -101,6 +102,7 @@ public static class Permissions
         new(InventoryAdjust, "Adjust stock (damage, spoilage, found), open sacks, post counts, reverse documents", Approvable: true, Since: 3),
         new(InventoryCount, "Start stock counts and enter counted quantities", Approvable: true, Since: 3),
         new(InventoryCostsView, "See product costs and stock value", Approvable: false, ReadOnly: true, Since: 3),
+        new(InventoryTransfer, "Send stock to another store, cancel a transfer, settle missing goods", Approvable: true, Since: 13),
         new(SalesSell, "Sell at the till, hold and resume carts", Approvable: false, Since: 4),
         new(SalesDiscount, "Give line and sale discounts up to the cashier limit", Approvable: true, Since: 4),
         new(SalesDiscountOverLimit, "Give discounts above the cashier limit", Approvable: true, Since: 4),
@@ -174,7 +176,7 @@ public static class SystemRoles
             Identity.Permissions.SecurityUnlockUser, Identity.Permissions.AuditView, Identity.Permissions.SettingsEdit,
             Identity.Permissions.CatalogManage, Identity.Permissions.PricesManage,
             Identity.Permissions.InventoryView, Identity.Permissions.InventoryReceive, Identity.Permissions.InventoryAdjust,
-            Identity.Permissions.InventoryCount, Identity.Permissions.InventoryCostsView,
+            Identity.Permissions.InventoryCount, Identity.Permissions.InventoryCostsView, Identity.Permissions.InventoryTransfer,
             Identity.Permissions.SalesSell, Identity.Permissions.SalesDiscount, Identity.Permissions.SalesDiscountOverLimit,
             Identity.Permissions.SalesPriceOverride, Identity.Permissions.SalesVoid, Identity.Permissions.SalesReprint,
             Identity.Permissions.SalesViewAll,

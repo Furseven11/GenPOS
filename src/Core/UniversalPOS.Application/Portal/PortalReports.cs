@@ -15,6 +15,7 @@ public enum PortalReportTab
     EWallet,
     Expenses,
     Food,
+    Transfers,
 }
 
 /// <summary>Gross profit as the device computes it: sales less VAT less cost, minus returns (total less VAT less cost).</summary>
@@ -48,7 +49,8 @@ public sealed record PortalReportsView(
     IReadOnlyList<PortalBalance> Balances,
     IReadOnlyList<PortalServiceTotal> Services,
     IReadOnlyList<PortalExpenseTotal> Expenses,
-    IReadOnlyList<PortalFoodTotal> Food)
+    IReadOnlyList<PortalFoodTotal> Food,
+    IReadOnlyList<PortalTransferRow> Transfers)
 {
     public static PortalReportTab Parse(string? value) =>
         Enum.TryParse<PortalReportTab>(value, ignoreCase: true, out var tab) && Enum.IsDefined(tab) ? tab : PortalReportTab.Money;
@@ -81,6 +83,7 @@ public sealed class PortalReportsHandler(IPortalQueries queries, IPortalReportQu
         IReadOnlyList<PortalServiceTotal> services = [];
         IReadOnlyList<PortalExpenseTotal> expenses = [];
         IReadOnlyList<PortalFoodTotal> food = [];
+        IReadOnlyList<PortalTransferRow> transfers = [];
         switch (tab)
         {
             case PortalReportTab.Money:
@@ -107,10 +110,13 @@ public sealed class PortalReportsHandler(IPortalQueries queries, IPortalReportQu
             case PortalReportTab.Food:
                 food = await reports.FoodAsync(t, scope, period.From, period.To, ct);
                 break;
+            case PortalReportTab.Transfers:
+                transfers = PortalTransfers.Fold(await reports.TransfersAsync(t, scope, now - PortalTransfers.LookBack, ct), now);
+                break;
         }
 
         return new PortalReportsView(await queries.BusinessNameAsync(t, ct) ?? "Your business", stores, store, period, zone, tab, profit, payments,
-            readings, stock, balances, services, expenses, food);
+            readings, stock, balances, services, expenses, food, transfers);
     }
 
     /// <summary>Store-local first day and the day after the last day of a period.</summary>

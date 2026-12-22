@@ -14,7 +14,7 @@
     </div>
 
     <nav class="tabs" aria-label="Report">
-        @foreach (var tab in Enum.GetValues<PortalReportTab>())
+        @foreach (var tab in Enum.GetValues<PortalReportTab>().Where(t => t != PortalReportTab.Transfers || v.Stores.Count > 1 || t == v.Tab))
         {
             <a class="tab @(tab == v.Tab ? "tab--on" : null)" href="@Link(tab, v.Period.Kind, v.Store?.Id)"
                aria-current="@(tab == v.Tab ? "page" : null)">@TabName(tab)</a>
@@ -343,6 +343,65 @@
                 </section>
             }
             break;
+
+        case PortalReportTab.Transfers:
+            <section class="kpis" aria-label="Totals">
+                <div class="kpi">
+                    <div class="kpi-label"><Icon Name="local_shipping" /> On the way</div>
+                    <div class="kpi-value">@Fmt.Peso(v.Transfers.Sum(t => t.ValueOpen))</div>
+                    <div class="kpi-note">@Fmt.Count(v.Transfers.Count(t => t.ValueOpen > 0)) transfer(s) not fully received or settled, at cost</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label"><Icon Name="warning" /> Lost in transit</div>
+                    <div class="kpi-value">@Fmt.Peso(v.Transfers.Sum(t => t.ValueLost))</div>
+                    <div class="kpi-note">Last 12 months, at cost</div>
+                </div>
+            </section>
+            <section class="card">
+                <h2 class="card-title">Stock transfers between stores (@v.Transfers.Count)</h2>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Sent</th>
+                                <th scope="col">Transfer</th>
+                                <th scope="col">From</th>
+                                <th scope="col">To</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Items</th>
+                                <th scope="col" class="num">Value</th>
+                                <th scope="col" class="num">Lost</th>
+                                <th scope="col">Last activity</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (v.Transfers.Count == 0)
+                            {
+                                <tr><td colspan="9" class="empty">No transfers uploaded in the last 12 months.</td></tr>
+                            }
+                            @foreach (var t in v.Transfers)
+                            {
+                                <tr>
+                                    <td>@Fmt.When(t.SentAt, v.Zone)</td>
+                                    <td>@t.Number</td>
+                                    <td>@t.FromStore</td>
+                                    <td>@t.ToStore</td>
+                                    <td><Badge Kind="@TransferKind(t)" Text="@TransferStatus(t)" /></td>
+                                    <td>
+                                        @t.Items
+                                        @if (t.Missing.Length > 0) { <div class="muted small">Missing: @t.Missing</div> }
+                                    </td>
+                                    <td class="num">@Fmt.Peso(t.ValueSent)</td>
+                                    <td class="num">@Fmt.Peso(t.ValueLost)</td>
+                                    <td>@Fmt.When(t.LastActivity, v.Zone)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="muted small">Goods on the way are in neither store's stock. Transfers are made, received and settled on the devices.</p>
+            </section>
+            break;
     }
 }
 
@@ -363,7 +422,7 @@
 
     private string ThisMonth { get; set; } = string.Empty;
 
-    private bool UsesPeriod => View?.Tab is not (PortalReportTab.Stock or PortalReportTab.Utang or PortalReportTab.Payables);
+    private bool UsesPeriod => View?.Tab is not (PortalReportTab.Stock or PortalReportTab.Utang or PortalReportTab.Payables or PortalReportTab.Transfers);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -384,8 +443,22 @@
         PortalReportTab.Payables => "Payables",
         PortalReportTab.EWallet => "E-wallet & bills",
         PortalReportTab.Expenses => "Expenses",
+        PortalReportTab.Transfers => "Transfers",
         _ => "Carinderia",
     };
+
+    private static string TransferStatus(PortalTransferRow t) => t.Problem switch
+    {
+        UniversalPOS.Domain.Inventory.StockTransferProblem.ReceivedTwice => "Received twice",
+        UniversalPOS.Domain.Inventory.StockTransferProblem.ReceivedAfterCancel => "Received after cancel",
+        _ => t.Late ? "Late" : UniversalPOS.Application.Inventory.StockTransferQueries.StatusText(t.Status),
+    };
+
+    private static string TransferKind(PortalTransferRow t) =>
+        t.Problem != UniversalPOS.Domain.Inventory.StockTransferProblem.None ? "error"
+        : t.Late || t.Status == UniversalPOS.Domain.Inventory.StockTransferStatus.Difference ? "warning"
+        : t.Status == UniversalPOS.Domain.Inventory.StockTransferStatus.Completed ? "success"
+        : "neutral";
 
     private static string ServiceKind(string kind) => kind switch
     {

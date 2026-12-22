@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.Application.Abstractions.Portal;
+using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Portal;
 using UniversalPOS.Domain.Devices;
+using UniversalPOS.Domain.Inventory;
 using UniversalPOS.Domain.Organization;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 using UniversalPOS.Infrastructure.Postgres.Persistence.Records;
@@ -202,6 +204,72 @@ public sealed class PortalReportsTests(PortalFactory factory)
         file.StatusCode.ShouldBe(HttpStatusCode.OK);
         file.Content.Headers.ContentType!.MediaType.ShouldBe("text/csv");
         (await client.GetAsync("/reports/monthly.csv?month=nope")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Transfers_show_what_is_on_the_way_late_missing_and_received_twice()
+    {
+        var mine = await SeedAsync();
+        await SeedAsync();
+        var now = DateTimeOffset.UtcNow;
+        Guid second;
+        await using (var db = factory.OpenAll())
+        {
+            var branch = new Branch(Guid.CreateVersion7(), mine.TenantId, "B2", "Branch 2", null, now);
+            second = branch.Id;
+            db.Add(branch);
+
+            void Event(Guid id, Guid transfer, string kind, string? type, object payload) => db.TransferEvents.Add(new CloudTransferEventRecord
+            {
+                Id = id, TransferId = transfer, TenantId = mine.TenantId, FromBranchId = mine.StoreId, ToBranchId = second, Kind = kind, EntryType = type,
+                DeviceId = mine.DeviceId, Payload = System.Text.Json.JsonSerializer.Serialize(payload, TransferEntryPayload.Json), OccurredAt = now.AddDays(-5), ReceivedAt = now,
+            });
+
+            Guid Sent(string number, int daysAgo)
+            {
+                var id = Guid.CreateVersion7();
+                Event(id, id, "transfer_sent", null, new TransferSentPayload(id, mine.TenantId, mine.StoreId, mine.DeviceId, second, "Main store", "Branch 2", number,
+                    null, now.AddDays(-daysAgo), Guid.NewGuid(), "Olivia", null,
+                    [new TransferLinePayload(1, mine.ProductId, "000001", "Rice", Guid.NewGuid(), "SACK", 25, "KG", 50, 40)]));
+                return id;
+            }
+
+            void Entry(Guid transfer, string type, decimal qty)
+            {
+                var id = Guid.CreateVersion7();
+                Event(id, transfer, "transfer_entry", type, new TransferEntryPayload(id, transfer, mine.TenantId, second, Guid.NewGuid(), type, false, null, null, now,
+                    Guid.NewGuid(), "Ben", null, [new TransferEntryLinePayload(1, qty)]));
+            }
+
+            Sent("TRF-NEW", 0);
+            Sent("TRF-LATE", 5);
+            Entry(Sent("TRF-SHORT", 1), "Receipt", 45);
+            var twice = Sent("TRF-TWICE", 1);
+            Entry(twice, "Receipt", 50);
+            Entry(twice, "Receipt", 50);
+            var lost = Sent("TRF-LOST", 1);
+            Entry(lost, "Receipt", 49);
+            Entry(lost, "Loss", 1);
+            await db.SaveChangesAsync();
+        }
+
+        var rows = (await ViewAsync(mine, PortalReportTab.Transfers)).Transfers.ToDictionary(r => r.Number);
+        rows.Count.ShouldBe(5);
+        rows["TRF-LATE"].Late.ShouldBeTrue();
+        rows["TRF-NEW"].Late.ShouldBeFalse();
+        rows["TRF-SHORT"].Missing.ShouldContain("5 KG");
+        rows["TRF-TWICE"].Problem.ShouldBe(StockTransferProblem.ReceivedTwice);
+        rows["TRF-LOST"].ValueLost.ShouldBe(40m);
+        rows.Values.Sum(r => r.ValueOpen).ShouldBe(2000m + 2000m + 200m);
+        (await ViewAsync(mine, PortalReportTab.Transfers, second)).Transfers.Count.ShouldBe(5);
+
+        await using var scope = factory.Scope(mine.TenantId);
+        var notes = (await scope.ServiceProvider.GetRequiredService<PortalDashboardHandler>()
+            .GetAsync(new PortalActor(Guid.NewGuid(), mine.TenantId), null, PortalPeriodKind.Today)).Attention.Where(a => a.Kind == "transfer").Select(a => a.Text).ToList();
+        notes.Count.ShouldBe(3);
+        notes.ShouldContain(n => n.Contains("TRF-LATE") && n.Contains("3 days"));
+        notes.ShouldContain(n => n.Contains("TRF-TWICE") && n.Contains("received twice"));
+        notes.ShouldContain(n => n.Contains("TRF-SHORT") && n.Contains("missing"));
     }
 
     [Fact]

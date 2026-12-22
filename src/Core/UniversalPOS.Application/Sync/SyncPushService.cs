@@ -150,6 +150,12 @@ public sealed class SyncPushService(
         {
             var (count, pullError) = await SyncPullRunner.RunAsync(scopes, api, self.TenantId, clock.UtcNow, ct);
             pulled = count;
+            if (pullError is null && sp.GetService<ICloudTransferApi>() is { } transfers)
+            {
+                (count, pullError) = await SyncPullRunner.RunTransfersAsync(scopes, transfers, self.TenantId, clock.UtcNow, ct);
+                pulled += count;
+            }
+
             if (pullError is not null)
             {
                 await RecordAsync(sp, AppSettingKeys.SyncLastError, pullError, ct);

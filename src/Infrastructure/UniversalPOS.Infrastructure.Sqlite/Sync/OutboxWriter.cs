@@ -50,6 +50,10 @@ internal sealed class OutboxQueries(LocalDbContext db) : IOutboxQueries
 {
     public Task<int> CountPendingAsync(CancellationToken cancellationToken = default) =>
         db.SyncOutbox.AsNoTracking().CountAsync(o => o.SyncStatus != OutboxStatus.Acked, cancellationToken);
+
+    public Task<bool> WasTriedAsync(string eventType, Guid aggregateId, CancellationToken cancellationToken = default) =>
+        db.SyncOutbox.AsNoTracking().AnyAsync(o => o.AggregateId == aggregateId && o.EventType == eventType
+            && (o.SyncStatus != OutboxStatus.Pending || o.RetryCount > 0), cancellationToken);
 }
 
 /// <summary>

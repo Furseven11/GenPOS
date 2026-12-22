@@ -31,7 +31,8 @@ public sealed class MasterDataApplier(
     IBranchRepository branches,
     IRoleRepository roles,
     IUserRepository users,
-    IAppSettingsRepository settings)
+    IAppSettingsRepository settings,
+    Inventory.StockTransferApplier transfers)
 {
     private const int MaxPinResets = 500;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -59,6 +60,7 @@ public sealed class MasterDataApplier(
             "branch" => await BranchAsync(tenantId, change, p, at, ct),
             "role" => await RoleAsync(tenantId, change, p, at, ct),
             "user" => await UserAsync(tenantId, change, p, at, ct),
+            Inventory.StockTransferApplier.SentKind or Inventory.StockTransferApplier.EntryKind => await transfers.ApplyAsync(change, ct),
             _ => null, // a kind this app version doesn't know yet: skip it
         };
     }

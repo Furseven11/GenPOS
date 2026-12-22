@@ -19,6 +19,7 @@ namespace UniversalPOS.Cloud.Api.Controllers;
 public sealed class SyncController(
     ReceivePushBatchHandler pushHandler,
     PullMasterHandler pullHandler,
+    TransferSyncHandler transfers,
     ContinueCounterHandler counters,
     RecordDeviceVersionHandler versions,
     IValidator<PushBatchRequest> validator,
@@ -120,6 +121,53 @@ public sealed class SyncController(
         }
 
         return Ok(await pullHandler.HandleAsync(device.Value.TenantId, after, max, cancellationToken));
+    }
+
+    /// <summary>Sprint 13: what happened to the stock transfers this device's store sends or receives, oldest first.</summary>
+    [HttpGet("pull/transfers")]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [ProducesResponseType<PullResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PullResponse>> PullTransfers([FromQuery] long after = 0, [FromQuery] int max = PullMasterHandler.MaxPage,
+        CancellationToken cancellationToken = default)
+    {
+        if (await ActiveDeviceAsync(cancellationToken) is not { } device)
+        {
+            return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        return Ok(await transfers.PullAsync(device.TenantId, device.BranchId, after, max, cancellationToken));
+    }
+
+    /// <summary>
+    /// Sprint 13: the sending device asks to call a transfer off. 409 with the reason once the other store received it; 404 when
+    /// the transfer was not uploaded yet. Asking again gives the same answer.
+    /// </summary>
+    [HttpPost("transfers/{transferId:guid}/cancel")]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [ProducesResponseType<CancelTransferResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<CancelTransferResponse>> CancelTransfer(Guid transferId, CancelTransferRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (await ActiveDeviceAsync(cancellationToken) is not { } device)
+        {
+            return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        try
+        {
+            var answer = await transfers.CancelAsync(device.TenantId, device.BranchId, device.DeviceId, transferId, request, cancellationToken);
+            return answer is null
+                ? Problem(detail: "The transfer was not received by the server yet.", statusCode: StatusCodes.Status404NotFound)
+                : Ok(answer);
+        }
+        catch (CancelTransferException ex)
+        {
+            return Problem(type: DeviceProblemTypes.Conflict, detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (Domain.Common.DomainException ex)
+        {
+            return Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
     }
 
     /// <summary>Sprint 10 Step 3c: the other counters of this device's store, with their last uploaded numbers.</summary>

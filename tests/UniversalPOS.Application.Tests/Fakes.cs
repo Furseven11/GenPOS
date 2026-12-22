@@ -253,6 +253,7 @@ internal sealed class TestApp : IDisposable
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.IOutboxSender, FakeSyncUpload>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudSyncApi, FakeSyncUpload>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudCounterApi, FakeCounterApi>();
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudTransferApi>(Transfers);
 
         Services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }
@@ -262,6 +263,8 @@ internal sealed class TestApp : IDisposable
     public FakeCloud Cloud { get; } = new();
 
     public FakeBackup Backup { get; } = new();
+
+    public FakeTransferApi Transfers { get; } = new();
 
     public FixedClock Clock { get; } = new(new DateTimeOffset(2026, 12, 12, 1, 0, 0, TimeSpan.Zero));
 
