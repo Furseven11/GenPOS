@@ -69,13 +69,18 @@
             return;
         }
 
-        _user = await Users.GetUserAsync(principal);
-        if (_user is null)
+        // Only while setup is open. A finished account must sign in with its code, or a session that only has the
+        // password could read the authenticator key here and choose a new password. _user stays null, so a posted
+        // form does nothing either.
+        var user = await Users.GetUserAsync(principal);
+        if (user is null || !user.MustFinishSetup || user.TwoFactorEnabled)
         {
+            await SignIn.SignOutAsync();
             Nav.NavigateTo("login");
             return;
         }
 
+        _user = user;
         var key = await Users.GetAuthenticatorKeyAsync(_user);
         if (string.IsNullOrEmpty(key))
         {

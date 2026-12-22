@@ -8,6 +8,8 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Web portal on the office LAN (port 5083): dashboard across stores (sales, discounts, voids, by hour/day, by store,
   by device, needs attention), sales list, devices with Block and new-device codes, set-aside records with retry.
 - Sign-in with password + authenticator app; users made on the server; lockout; audit log of every sign-in and action.
+- The first-setup page closes once setup is finished, and a session keeps its authenticator sign-in when it is
+  rechecked every 30 minutes (security audit, Dec 22).
 - No change to the POS app or to printed documents. Migration `S10_PortalUsers` (cloud, schema `portal`).
 
 ## 0.21.0 — Sprint 10 Step 1: automatic upload to the server (unreleased) — minor

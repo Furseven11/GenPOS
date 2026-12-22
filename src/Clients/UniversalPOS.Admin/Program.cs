@@ -52,6 +52,8 @@ try
         .AddClaimsPrincipalFactory<PortalClaimsFactory>()
         .AddDefaultTokenProviders();
 
+    builder.Services.Configure<SecurityStampValidatorOptions>(o => o.OnRefreshingPrincipal = PortalClaims.KeepSignInMethodAsync);
+
     var requireHttps = builder.Configuration.GetValue("Portal:RequireHttps", true);
     builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies(c =>
     {
