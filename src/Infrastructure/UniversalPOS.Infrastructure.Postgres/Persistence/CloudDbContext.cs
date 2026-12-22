@@ -44,6 +44,8 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
 
     public DbSet<CloudMasterConflictRecord> MasterConflicts => Set<CloudMasterConflictRecord>();
 
+    public DbSet<CloudTransferEventRecord> TransferEvents => Set<CloudTransferEventRecord>();
+
     public DbSet<CloudPlanRecord> Plans => Set<CloudPlanRecord>();
 
     public DbSet<CloudAccountRecord> Accounts => Set<CloudAccountRecord>();

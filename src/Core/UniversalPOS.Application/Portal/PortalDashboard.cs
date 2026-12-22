@@ -135,6 +135,12 @@ public sealed class PortalDashboardHandler(IPortalQueries queries, IPortalReport
             attention.Add(new("parked", $"{parked:N0} record(s) were set aside by the server and need a look.", "/devices/parked"));
         }
 
+        if (stores.Count > 1)
+        {
+            attention.AddRange(PortalTransfers.Attention(PortalTransfers.Fold(
+                await reports.TransfersAsync(actor.TenantId, scope, now - PortalTransfers.LookBack, cancellationToken), now)));
+        }
+
         return new PortalDashboardView(
             await queries.BusinessNameAsync(actor.TenantId, cancellationToken) ?? "Your business",
             stores, store, period, zone, count, net, byStore.Sum(s => s.Discounts), byStore.Sum(s => s.VoidCount),

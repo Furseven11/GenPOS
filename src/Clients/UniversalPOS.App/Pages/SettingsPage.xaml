@@ -55,6 +55,8 @@
                     <Button Text="Stock on hand" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="stock" />
                     <Button Text="Deliveries, adjustments and counts" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="stockdocuments"
                             IsVisible="{Binding CanUseStockDocuments}" />
+                    <Button Text="Transfers between stores" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="transfers"
+                            IsVisible="{Binding CanTransfer}" />
                 </VerticalStackLayout>
             </Border>
 

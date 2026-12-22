@@ -20,6 +20,15 @@ public enum StockMovementType
 
     /// <summary>Ingredient used by a menu item's recipe on a paid sale (Sprint 12).</summary>
     Ingredient = 10,
+
+    /// <summary>Left for another store of the business (Sprint 13).</summary>
+    TransferOut = 11,
+
+    /// <summary>Arrived from another store; negative when a receipt is taken back.</summary>
+    TransferIn = 12,
+
+    /// <summary>Back into the sending store: the transfer was cancelled, or the goods never left.</summary>
+    TransferBack = 13,
 }
 
 public enum AdjustmentReason

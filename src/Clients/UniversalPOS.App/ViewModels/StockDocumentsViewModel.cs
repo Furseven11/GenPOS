@@ -36,13 +36,17 @@ public sealed partial class StockDocumentsViewModel(CommandRunner runner, INavig
     [ObservableProperty]
     public partial bool CountBlind { get; set; }
 
-    public Task LoadAsync()
+    [ObservableProperty]
+    public partial bool CanTransfer { get; set; }
+
+    public async Task LoadAsync()
     {
         var current = session.Current;
         CanReceive = current?.Has(Permissions.InventoryReceive) == true;
         CanAdjust = current?.Has(Permissions.InventoryAdjust) == true;
         CanCount = current?.Has(Permissions.InventoryCount) == true;
-        return RefreshAsync();
+        CanTransfer = await RunAsync(async (sp, _) => (await sp.GetRequiredService<StockTransferQueries>().OtherStoresAsync()).Count > 0);
+        await RefreshAsync();
     }
 
     partial void OnShowPostedChanged(bool value) => _ = RefreshAsync();
@@ -87,8 +91,20 @@ public sealed partial class StockDocumentsViewModel(CommandRunner runner, INavig
     private Task OpenSackAsync() => navigator.GoToAsync(Routes.OpenSack);
 
     [RelayCommand]
+    private Task TransfersAsync() => navigator.GoToAsync(Routes.Transfers);
+
+    [RelayCommand]
     private async Task StartCountAsync()
     {
+        // Goods that arrived but were not received yet would be counted now and added again later.
+        var incoming = await RunAsync((sp, _) => sp.GetRequiredService<StockTransferQueries>().ToReceiveAsync());
+        if (incoming > 0 && !await navigator.ConfirmAsync("Transfers not received yet",
+                $"{incoming} transfer(s) from other stores are not received yet. If the goods are already here, receive them first, or they will be counted twice. Start the count anyway?",
+                "Start count", "Not yet"))
+        {
+            return;
+        }
+
         var blind = CountBlind;
         var id = await RunAsync((sp, approvalId) =>
             sp.GetRequiredService<InventoryHandler>().StartCountAsync(new StartCountCommand(null, blind, approvalId)));

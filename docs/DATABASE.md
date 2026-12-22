@@ -253,6 +253,16 @@ row_version; unit = the item's base unit for all sizes, or one size) · stock mo
 setting `fastfood` (menu board, meals, late minutes, ticket switch), app setting `order.letter`. A size is a unit of a menu item that
 holds one serving. New events `food.open_order.kitchen`, `food.recipe.saved`, `settings.fastfood.updated`, `settings.modules.updated`.
 
+**Sprint 13 stock transfers (SQLite, migration `S13_StockTransfers`)** — `stock_transfers` (from and to store with name snapshots, sending
+device, status, problem, TRF number, who sent and approved), `stock_transfer_lines` (product and unit snapshots, quantity in base units,
+unit cost, received / put back / lost), `stock_transfer_entries` and `_entry_lines` (append-only: receipt, receipt taken back, put back, loss,
+cancellation; status and totals are always worked out from these). Stock movement types `TransferOut`, `TransferIn`, `TransferBack`, tied to
+the transfer. Events `inventory.transfer.sent` and `inventory.transfer.entry`; app setting `sync.transfer_cursor`.
+
+**Sprint 13 (PostgreSQL, migration `S13_StockTransfers`)** — `sync.transfer_events` (PK tenant_id + id; seq identity, transfer, from and to
+store, kind, entry type, device, payload jsonb): append-only log each store downloads its own part of; row-level security. Stores added on a
+device now also become `organization.branches` rows, within the plan's store limit.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

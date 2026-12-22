@@ -115,7 +115,8 @@ public sealed class InventoryQueries(
     IUnitRepository units,
     ICategoryRepository categories,
     IUserRepository users,
-    PermissionResolver permissions)
+    PermissionResolver permissions,
+    IStockTransferRepository transfers)
 {
     public const int MaxRows = 500;
 
@@ -183,6 +184,11 @@ public sealed class InventoryQueries(
         foreach (var docId in movements.Where(m => m.DocumentId is not null).Select(m => m.DocumentId!.Value).Distinct())
         {
             docNumbers[docId] = (await documents.GetAsync(docId, cancellationToken))?.Number;
+        }
+
+        foreach (var (id, number) in await transfers.NumbersAsync(docNumbers.Where(d => d.Value is null).Select(d => d.Key).ToList(), cancellationToken))
+        {
+            docNumbers[id] = number;
         }
 
         var history = movements.Select(m => new StockMovementRow(

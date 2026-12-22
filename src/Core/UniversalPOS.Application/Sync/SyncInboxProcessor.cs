@@ -20,10 +20,12 @@ namespace UniversalPOS.Application.Sync;
 /// branch of the device that sent it; anything wrong or unreadable is parked with its reason and never blocks the rest.
 /// Step 1 writes the sales table; Step 2 part B adds payments, returns, stock movements, reorder levels, products, units,
 /// categories, customers and their ledger, suppliers and their ledger, e-wallet services, expenses and Z-readings.
+/// Sprint 13 files stock transfers between stores for the two stores' download.
 /// Step 3 files master data (catalog, customers, suppliers, stores, roles, users) for the devices' download.
 /// Other record types (open orders, settings) stay in the inbox as processed.
 /// </summary>
-public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTerminalStore terminals, ITenantScope tenantScope, IClock clock)
+public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTerminalStore terminals, TransferSyncHandler transfers,
+    IAccountStore accounts, ITenantScope tenantScope, IClock clock)
 {
     /// <summary>At most this many records per account and round, so one busy account can't hold up the others.</summary>
     public const int BatchSize = 200;
@@ -165,6 +167,16 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                 await MovementsAsync(tenantId, branchId, root, ct);
                 return null;
 
+            case StockTransferEvents.Sent:
+            case StockTransferEvents.Entry:
+                if (await transfers.FileAsync(e, tenantId, branchId, ct) is { } setAside)
+                {
+                    return setAside;
+                }
+
+                await MovementsAsync(tenantId, branchId, root, ct);
+                return null;
+
             case InventoryEvents.ReorderLevelSet:
                 if (Guid(root, "productId") is not { } productId)
                 {
@@ -239,6 +251,11 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
 
             case SyncEventTypes.BranchCreated:
             case SyncEventTypes.BranchUpdated:
+                if (await StoreAsync(e, tenantId, root, ct) is { } refused)
+                {
+                    return refused;
+                }
+
                 await FileAsync(e, tenantId, "branch", root, null);
                 return null;
 
@@ -332,6 +349,30 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
     }
 
     /// <summary>Files a catalog record in the master store the devices download from (Step 3). Prices never change: version 1.</summary>
+    /// <summary>
+    /// A store added on a device becomes a store of the account, so a device can be linked to it and the portal lists it. The
+    /// plan's store limit is checked here again: the device checks it too, but the server decides.
+    /// </summary>
+    private async Task<string?> StoreAsync(PendingInboxEvent e, Guid tenantId, JsonElement root, CancellationToken ct)
+    {
+        var id = Guid(root, "id") ?? e.AggregateId;
+        if (Text(root, "code") is not { Length: > 0 } code || Text(root, "name") is not { Length: > 0 } name)
+        {
+            return "The store has no code or name.";
+        }
+
+        if (await store.OtherStoresIfNewAsync(tenantId, id, ct) is { } others
+            && (await accounts.ForTenantAsync(tenantId, ct))?.Plan is { MaxStores: { } max } plan && others >= max)
+        {
+            return $"The {plan.Name} plan is for {max} {(max == 1 ? "store" : "stores")}.";
+        }
+
+        await store.SaveStoreAsync(new CloudStoreRow(id, tenantId, code, name, Text(root, "address"),
+            Text(root, "timeZone") ?? Domain.Organization.BusinessProfile.DefaultTimeZone, Text(root, "status") != "Inactive",
+            Math.Max(1, Long(root, "rowVersion")), Time(root, "updatedAt") ?? clock.UtcNow), ct);
+        return null;
+    }
+
     private Task<MasterFileResult> FileAsync(PendingInboxEvent e, Guid tenantId, string kind, JsonElement root, Guid? parentId) =>
         store.FileMasterAsync(new CloudMasterIn(e.Id, tenantId, kind, Guid(root, "id") ?? e.AggregateId, parentId,
             kind is "price" or "price_list" ? 1 : Math.Max(1, Long(root, "rowVersion")), root.GetRawText(), e.SourceDeviceId, clock.UtcNow));

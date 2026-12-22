@@ -204,6 +204,25 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
 
     private sealed record MasterState(long RowVersion, bool Same);
 
+    public async Task<int?> OtherStoresIfNewAsync(Guid tenantId, Guid branchId, CancellationToken cancellationToken = default)
+    {
+        var stores = await db.Branches.AsNoTracking().Where(b => b.TenantId == tenantId).Select(b => new { b.Id, b.Status }).ToListAsync(cancellationToken);
+        return stores.Any(b => b.Id == branchId) ? null : stores.Count(b => b.Status == Domain.Organization.BranchStatus.Active);
+    }
+
+    public Task SaveStoreAsync(CloudStoreRow store, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        var status = (store.Active ? Domain.Organization.BranchStatus.Active : Domain.Organization.BranchStatus.Inactive).ToString();
+        return db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO organization.branches (id, tenant_id, code, name, address, time_zone, status, created_at, updated_at, row_version)
+            VALUES ({store.Id}, {store.TenantId}, {store.Code}, {store.Name}, {store.Address}, {store.TimeZone}, {status}, {store.At}, {store.At}, {store.RowVersion})
+            ON CONFLICT (id) DO UPDATE SET code = excluded.code, name = excluded.name, address = excluded.address, time_zone = excluded.time_zone,
+                status = excluded.status, updated_at = excluded.updated_at, row_version = excluded.row_version
+            WHERE branches.tenant_id = excluded.tenant_id AND branches.row_version < excluded.row_version
+            """, cancellationToken);
+    }
+
     public async Task<MasterFileResult> FileMasterAsync(CloudMasterIn r, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(r);

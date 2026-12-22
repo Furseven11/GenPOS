@@ -99,8 +99,18 @@ public enum MasterFileResult
     Conflict,
 }
 
+/// <summary>A store added or changed on a device; what activation codes and the portal's store list look at.</summary>
+public sealed record CloudStoreRow(Guid Id, Guid TenantId, string Code, string Name, string? Address, string TimeZone, bool Active, long RowVersion,
+    DateTimeOffset At);
+
 public interface ICloudInboxProcessing
 {
+    /// <summary>Open stores of the business other than <paramref name="branchId"/>, or null when the server already knows that store.</summary>
+    Task<int?> OtherStoresIfNewAsync(Guid tenantId, Guid branchId, CancellationToken cancellationToken = default);
+
+    /// <summary>Adds the store, or updates it when this copy is newer.</summary>
+    Task SaveStoreAsync(CloudStoreRow store, CancellationToken cancellationToken = default);
+
     /// <summary>Accounts with records waiting, longest waiting first. Only the ids: the records are read account by account.</summary>
     Task<IReadOnlyList<Guid>> TenantsWithPendingAsync(int max, CancellationToken cancellationToken = default);
 

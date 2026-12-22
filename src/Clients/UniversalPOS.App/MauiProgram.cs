@@ -163,6 +163,8 @@ public static class MauiProgram
         AddScreen<StockPage, StockViewModel>(services);
         AddScreen<StockItemPage, StockItemViewModel>(services);
         AddScreen<StockDocumentsPage, StockDocumentsViewModel>(services);
+        AddScreen<TransfersPage, TransfersViewModel>(services);
+        AddScreen<TransferPage, TransferViewModel>(services);
         AddScreen<StockDocumentPage, StockDocumentViewModel>(services);
         AddScreen<StockCountPage, StockCountViewModel>(services);
         AddScreen<OpenSackPage, OpenSackViewModel>(services);

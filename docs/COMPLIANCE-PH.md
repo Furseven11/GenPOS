@@ -317,3 +317,10 @@ counter prints `NOT AN INVOICE` until its own is entered.
    note, a sworn statement, a report of the last known number)?
 3. Is continuing on a replacement a minor or a major change?
 
+### Questions for the tax practitioner (added in Sprint 13)
+
+- Goods moving between branches of the same business: may the POS transfer slip travel with them, or is a BIR-registered delivery receipt or
+  transfer document needed? Until answered, the slip says it is not a sale and the owner keeps using any registered document they have.
+- Goods still on the way on December 31: in which branch's year-end inventory list do they belong? The app counts them in neither store and
+  shows their value separately.
+- Stores under different TINs: moving goods between them is likely a sale. The app only allows transfers inside one business account.

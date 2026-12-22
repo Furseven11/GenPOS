@@ -3113,6 +3113,110 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.ToTable("stock_movements", (string)null);
                 });
 
+            modelBuilder.Entity("UniversalPOS.Domain.Inventory.StockTransfer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("approved_by");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("FromBranchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("from_branch_id");
+
+                    b.Property<Guid>("FromDeviceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("from_device_id");
+
+                    b.Property<string>("FromStoreName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("from_store_name");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Problem")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("problem");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("SentAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sent_at");
+
+                    b.Property<Guid?>("SentBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sent_by");
+
+                    b.Property<string>("SentByName")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sent_by_name");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("ToBranchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("to_branch_id");
+
+                    b.Property<string>("ToStoreName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("to_store_name");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_transfers");
+
+                    b.HasIndex("FromBranchId", "Status")
+                        .HasDatabaseName("ix_stock_transfers_from_branch_id_status");
+
+                    b.HasIndex("ToBranchId", "Status")
+                        .HasDatabaseName("ix_stock_transfers_to_branch_id_status");
+
+                    b.ToTable("stock_transfers", (string)null);
+                });
+
             modelBuilder.Entity("UniversalPOS.Domain.Organization.Branch", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5704,6 +5808,199 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_stock_movements_units_unit_id");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Inventory.StockTransfer", b =>
+                {
+                    b.OwnsMany("UniversalPOS.Domain.Inventory.StockTransferEntry", "Entries", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("id");
+
+                            b1.Property<Guid?>("ApprovedBy")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("approved_by");
+
+                            b1.Property<Guid>("BranchId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("branch_id");
+
+                            b1.Property<Guid>("DeviceId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("device_id");
+
+                            b1.Property<bool>("MoreComing")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("more_coming");
+
+                            b1.Property<string>("Note")
+                                .HasMaxLength(300)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("note");
+
+                            b1.Property<string>("OccurredAt")
+                                .IsRequired()
+                                .HasColumnType("TEXT")
+                                .HasColumnName("occurred_at");
+
+                            b1.Property<Guid?>("ReversalOfId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("reversal_of_id");
+
+                            b1.Property<Guid>("TransferId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("transfer_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("type");
+
+                            b1.Property<Guid>("UserId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("user_id");
+
+                            b1.Property<string>("UserName")
+                                .HasMaxLength(100)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("user_name");
+
+                            b1.HasKey("Id")
+                                .HasName("pk_stock_transfer_entries");
+
+                            b1.HasIndex("TransferId")
+                                .HasDatabaseName("ix_stock_transfer_entries_transfer_id");
+
+                            b1.ToTable("stock_transfer_entries", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("TransferId")
+                                .HasConstraintName("fk_stock_transfer_entries_stock_transfers_transfer_id");
+
+                            b1.OwnsMany("UniversalPOS.Domain.Inventory.StockTransferEntryLine", "Lines", b2 =>
+                                {
+                                    b2.Property<long>("Id")
+                                        .ValueGeneratedOnAdd()
+                                        .HasColumnType("INTEGER")
+                                        .HasColumnName("id");
+
+                                    b2.Property<Guid>("EntryId")
+                                        .HasColumnType("TEXT")
+                                        .HasColumnName("entry_id");
+
+                                    b2.Property<int>("LineNumber")
+                                        .HasColumnType("INTEGER")
+                                        .HasColumnName("line_number");
+
+                                    b2.Property<long>("QuantityInBase")
+                                        .HasColumnType("INTEGER")
+                                        .HasColumnName("quantity_in_base");
+
+                                    b2.HasKey("Id")
+                                        .HasName("pk_stock_transfer_entry_lines");
+
+                                    b2.HasIndex("EntryId")
+                                        .HasDatabaseName("ix_stock_transfer_entry_lines_entry_id");
+
+                                    b2.ToTable("stock_transfer_entry_lines", (string)null);
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("EntryId")
+                                        .HasConstraintName("fk_stock_transfer_entry_lines_stock_transfer_entries_entry_id");
+                                });
+
+                            b1.Navigation("Lines");
+                        });
+
+                    b.OwnsMany("UniversalPOS.Domain.Inventory.StockTransferLine", "Lines", b1 =>
+                        {
+                            b1.Property<long>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("BaseUnitCode")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("base_unit_code");
+
+                            b1.Property<int>("LineNumber")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("line_number");
+
+                            b1.Property<long>("Lost")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("lost");
+
+                            b1.Property<Guid>("ProductId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("product_id");
+
+                            b1.Property<string>("ProductName")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("product_name");
+
+                            b1.Property<long>("PutBack")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("put_back");
+
+                            b1.Property<long>("QuantityInBase")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("quantity_in_base");
+
+                            b1.Property<long>("Received")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("received");
+
+                            b1.Property<string>("Sku")
+                                .IsRequired()
+                                .HasMaxLength(60)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("sku");
+
+                            b1.Property<Guid>("TransferId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("transfer_id");
+
+                            b1.Property<string>("UnitCode")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("unit_code");
+
+                            b1.Property<long>("UnitCost")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("unit_cost");
+
+                            b1.Property<Guid>("UnitId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("unit_id");
+
+                            b1.Property<long>("UnitSize")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("unit_size");
+
+                            b1.HasKey("Id")
+                                .HasName("pk_stock_transfer_lines");
+
+                            b1.HasIndex("TransferId", "LineNumber")
+                                .HasDatabaseName("ix_stock_transfer_lines_transfer_id_line_number");
+
+                            b1.ToTable("stock_transfer_lines", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("TransferId")
+                                .HasConstraintName("fk_stock_transfer_lines_stock_transfers_transfer_id");
+                        });
+
+                    b.Navigation("Entries");
+
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("UniversalPOS.Domain.Organization.Branch", b =>

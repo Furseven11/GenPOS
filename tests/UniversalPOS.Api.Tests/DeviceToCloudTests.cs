@@ -24,7 +24,7 @@ namespace UniversalPOS.Api.Tests;
 /// joining through the real Cloud API with PostgreSQL.
 /// </summary>
 [Collection(ApiCollection.Name)]
-public sealed class DeviceToCloudTests(ApiFactory factory) : IAsyncLifetime
+public sealed partial class DeviceToCloudTests(ApiFactory factory) : IAsyncLifetime
 {
     private readonly List<(ServiceProvider Services, string Directory)> _devices = [];
 
@@ -64,6 +64,8 @@ public sealed class DeviceToCloudTests(ApiFactory factory) : IAsyncLifetime
             new CloudSyncClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudCounterApi>(sp =>
             new CloudCounterClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudTransferApi>(sp =>
+            new CloudTransferClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         await provider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
         _devices.Add((provider, dir));

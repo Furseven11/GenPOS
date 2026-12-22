@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.TransferPage"
+             x:DataType="vm:TransferViewModel"
+             Title="Transfer">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
+            <VerticalStackLayout Spacing="4">
+                <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+                <Label Text="{Binding Subheading}" IsVisible="{Binding HasSubheading}" />
+            </VerticalStackLayout>
+            <Label Text="{Binding Problem}" TextColor="{StaticResource Danger}" FontAttributes="Bold" IsVisible="{Binding HasProblem}" />
+
+            <!-- Draft: where to, items, send -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsDraft}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Send to" Style="{StaticResource Caption}" />
+                    <Picker Title="Store" ItemsSource="{Binding Stores}" SelectedItem="{Binding SelectedStore, Mode=TwoWay}" />
+                    <Label Text="Notes" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding Notes}" MaxLength="300" Placeholder="e.g. driver or plate number (optional)" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsDraft}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Add an item" FontAttributes="Bold" />
+                    <SearchBar Text="{Binding Picker.SearchText}" Placeholder="Scan a barcode, or type a name or SKU"
+                               SearchCommand="{Binding FindProductCommand}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Picker.Results}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ListRow">
+                                <Button Text="{Binding Title}" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
+                                        Command="{Binding ChooseResultCommand, Source={RelativeSource AncestorType={x:Type vm:TransferViewModel}}, x:DataType=vm:TransferViewModel}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding Picker.HasProduct}">
+                        <Label Text="{Binding Picker.ProductTitle}" FontAttributes="Bold" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Entry Text="{Binding LineQuantity}" Placeholder="Quantity" Keyboard="Numeric" ReturnCommand="{Binding AddLineCommand}" />
+                            <Picker Grid.Column="1" Title="Unit" ItemsSource="{Binding Picker.Units}" SelectedItem="{Binding Picker.SelectedUnit, Mode=TwoWay}" />
+                        </Grid>
+                        <Button Text="Add item" Style="{StaticResource SecondaryButton}" Command="{Binding AddLineCommand}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TransferDraftRow">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Text="Remove" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
+                                            Command="{Binding RemoveLineCommand, Source={RelativeSource AncestorType={x:Type vm:TransferViewModel}}, x:DataType=vm:TransferViewModel}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Sent: what is on it -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsSent}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Items" FontAttributes="Bold" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding SentLines}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ListRow">
+                                <VerticalStackLayout>
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Count in, or settle what is missing -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsCounting}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{Binding CountTitle}" FontAttributes="Bold" />
+                    <Label Text="{Binding CountHint}" Style="{StaticResource Caption}" />
+                    <SearchBar Text="{Binding ScanText}" Placeholder="Scan an item to count it" SearchCommand="{Binding ScanCommand}"
+                               IsVisible="{Binding CanReceive}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Counts}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TransferCountRow">
+                                <Grid ColumnDefinitions="*,110,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <Entry Grid.Column="1" Text="{Binding Counted, Mode=TwoWay}" Placeholder="0" Keyboard="Numeric" />
+                                    <Label Grid.Column="2" Text="{Binding UnitCode}" VerticalOptions="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Entry Text="{Binding EntryNote}" MaxLength="300" Placeholder="Note (optional)" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding CanReceive}">
+                        <Button Text="All arrived" Style="{StaticResource SecondaryButton}" Command="{Binding AllArrivedCommand}" />
+                        <Button Grid.Column="1" Text="Receive" Command="{Binding ReceiveCommand}" IsEnabled="{Binding IsNotBusy}" />
+                    </Grid>
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding CanSettle}">
+                        <Button Text="Put back into stock" Command="{Binding PutBackCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanPutBack}" />
+                        <Button Text="Record as a loss" Style="{StaticResource SecondaryButton}" Command="{Binding RecordLossCommand}" IsEnabled="{Binding IsNotBusy}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Next to the buttons, so a refusal is seen where it happens -->
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsDraft}">
+                <Button Text="Send" Command="{Binding SendCommand}" IsEnabled="{Binding IsNotBusy}" />
+                <Button Text="Save draft" Style="{StaticResource SecondaryButton}" Command="{Binding SaveDraftCommand}" IsEnabled="{Binding IsNotBusy}" />
+                <Button Text="Delete draft" Style="{StaticResource SecondaryButton}" Command="{Binding DeleteCommand}" IsVisible="{Binding CanDelete}" />
+            </VerticalStackLayout>
+
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasEntries}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="What happened" FontAttributes="Bold" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Entries}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TransferEntryRow">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Text="Take back" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
+                                            IsVisible="{Binding CanReverse}"
+                                            Command="{Binding ReverseReceiptCommand, Source={RelativeSource AncestorType={x:Type vm:TransferViewModel}}, x:DataType=vm:TransferViewModel}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsSent}">
+                <Label Text="{Binding SlipText}" FontFamily="monospace" IsVisible="{Binding HasSlip}" />
+                <Button Text="Print slip" Style="{StaticResource SecondaryButton}" Command="{Binding PrintSlipCommand}" />
+                <Button Text="Cancel this transfer" Style="{StaticResource SecondaryButton}" Command="{Binding CancelTransferCommand}" IsVisible="{Binding CanCancel}" />
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

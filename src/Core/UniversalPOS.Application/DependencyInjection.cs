@@ -66,6 +66,8 @@ public static class DependencyInjection
         services.AddScoped<ProductSalesSetupHandler>();
         services.AddScoped<InventoryQueries>();
         services.AddScoped<StockCsvImporter>();
+        services.AddScoped<StockTransferHandler>();
+        services.AddScoped<StockTransferQueries>();
         services.AddScoped<Customers.CustomerLedgerService>();
         services.AddScoped<Customers.CustomerHandler>();
         services.AddScoped<Customers.CustomerPaymentHandler>();
@@ -110,6 +112,7 @@ public static class DependencyInjection
         services.AddScoped<DeviceCloudLinkHandler>();
 
         // Upload to the cloud (Sprint 10). The host registers ICloudSyncApi; the outbox side is in the SQLite layer.
+        services.AddScoped<StockTransferApplier>();
         services.AddScoped<MasterDataApplier>();
         services.TryAddSingleton<SyncPushService>();
         services.TryAddSingleton<UniversalPOS.Application.Abstractions.Sync.ISyncService>(sp => sp.GetRequiredService<SyncPushService>());
@@ -126,6 +129,7 @@ public static class DependencyInjection
         services.AddScoped<ReceivePushBatchHandler>();
         services.AddScoped<SyncInboxProcessor>();
         services.AddScoped<PullMasterHandler>();
+        services.AddScoped<TransferSyncHandler>();
         services.AddScoped<ContinueCounterHandler>();
         services.AddScoped<CreateActivationCodeHandler>();
         services.AddScoped<EnrolDeviceHandler>();

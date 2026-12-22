@@ -49,6 +49,7 @@ internal sealed class LocalDatabase : IAsyncDisposable
         services.AddUniversalPosApplication();
         services.AddUniversalPosSecurity();
         services.AddUniversalPosCloudClient(null);
+        services.AddTransient<UniversalPOS.Application.Abstractions.Sync.ICloudTransferApi, NoTransfersApi>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.IDeviceKeyStore, UniversalPOS.Infrastructure.Security.SoftwareDeviceKeyStore>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.IDeviceCredentialVault, UniversalPOS.Infrastructure.Security.InMemoryDeviceCredentialVault>();
         services.AddUniversalPosSqlite(new SqliteDatabaseOptions { DatabasePath = Path.Combine(directory, "universalpos.db") });
@@ -109,4 +110,15 @@ internal sealed class LocalDatabase : IAsyncDisposable
             // Best effort cleanup of temp files.
         }
     }
+}
+
+/// <summary>A server from before stock transfers (404); the real one is used in the API's end-to-end tests.</summary>
+internal sealed class NoTransfersApi : UniversalPOS.Application.Abstractions.Sync.ICloudTransferApi
+{
+    public Task<UniversalPOS.Contracts.Sync.PullResponse> PullAsync(long after, int max, CancellationToken cancellationToken = default) =>
+        throw new UniversalPOS.Application.Devices.CloudRequestException(string.Empty, 404, "Not found.");
+
+    public Task<UniversalPOS.Contracts.Sync.CancelTransferResponse> CancelAsync(Guid transferId, UniversalPOS.Contracts.Sync.CancelTransferRequest request,
+        CancellationToken cancellationToken = default) =>
+        throw new UniversalPOS.Application.Devices.CloudRequestException(string.Empty, 404, "Not found.");
 }

@@ -42,8 +42,15 @@ public sealed record PortalSaleFacts(Guid StoreId, DateTimeOffset OccurredAt, de
 
 public sealed record PortalReturnFacts(Guid StoreId, DateTimeOffset OccurredAt, decimal Total);
 
+/// <summary>One row of the server's transfer log, in log order (<paramref name="Seq"/>).</summary>
+public sealed record PortalTransferEvent(long Seq, Guid TransferId, string Kind, string PayloadJson);
+
 public interface IPortalReportQueries
 {
+    /// <summary>The whole log of every transfer sent since <paramref name="sinceUtc"/> from or to the store (or any store).</summary>
+    Task<IReadOnlyList<PortalTransferEvent>> TransfersAsync(Guid tenantId, Guid? storeId, DateTimeOffset sinceUtc,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Expenses are filtered by their spent-on date (store-local), the rest by time.</summary>
     Task<PortalMoneyTotals> MoneyAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc, DateOnly fromDay,
         DateOnly toDayExclusive, CancellationToken cancellationToken = default);

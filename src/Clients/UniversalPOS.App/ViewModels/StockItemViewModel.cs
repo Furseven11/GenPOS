@@ -71,6 +71,7 @@ public sealed partial class StockItemViewModel(CommandRunner runner, INavigator 
         ReorderLevel = d.ReorderLevel == 0 ? string.Empty : Numbers.Quantity(d.ReorderLevel);
 
         History.Clear();
+        _transferIds.Clear();
         foreach (var m in d.Movements)
         {
             var sign = m.QuantityDelta > 0 ? "+" : string.Empty;
@@ -84,6 +85,12 @@ public sealed partial class StockItemViewModel(CommandRunner runner, INavigator 
                     m.DocumentNumber,
                     m.UserName,
                 }.Where(x => !string.IsNullOrEmpty(x))) + cost;
+            if (m.DocumentId is { } transferId
+                && m.Type is StockMovementType.TransferOut or StockMovementType.TransferIn or StockMovementType.TransferBack)
+            {
+                _transferIds.Add(transferId);
+            }
+
             History.Add(new ListRow(m.DocumentId ?? Guid.Empty, what, detail));
         }
     }
@@ -107,6 +114,9 @@ public sealed partial class StockItemViewModel(CommandRunner runner, INavigator 
         }
     }
 
+    /// <summary>Movements of a transfer open the transfer; the others open their stock document.</summary>
+    private readonly HashSet<Guid> _transferIds = [];
+
     [RelayCommand]
     private async Task OpenMovementAsync()
     {
@@ -115,7 +125,7 @@ public sealed partial class StockItemViewModel(CommandRunner runner, INavigator 
             SelectedMovement = null;
             if (row.Id != Guid.Empty)
             {
-                await navigator.GoToAsync(Routes.StockDocument, new Dictionary<string, object> { [Routes.IdParameter] = row.Id });
+                await navigator.GoToAsync(_transferIds.Contains(row.Id) ? Routes.Transfer : Routes.StockDocument, new Dictionary<string, object> { [Routes.IdParameter] = row.Id });
             }
         }
     }
@@ -136,6 +146,9 @@ public static class InventoryText
         StockMovementType.Sale => "Sale",
         StockMovementType.Return => "Return",
         StockMovementType.Ingredient => "Used in a recipe",
+        StockMovementType.TransferOut => "Sent to another store",
+        StockMovementType.TransferIn => "Received from another store",
+        StockMovementType.TransferBack => "Transfer put back",
         _ => type.ToString(),
     };
 

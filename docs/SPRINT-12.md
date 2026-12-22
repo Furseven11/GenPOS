@@ -86,7 +86,7 @@ store's other devices yet (the same as Carinderia settings today).
 - No service charge and no automatic container charge on fast orders. Sizes are listed from the lowest price up.
 - A size must be tapped when an item has more than one. A side and a drink are picked by themselves (the first one available).
 - SC/PWD take-out: ticking a meal ticks its side and drink. Each of them counts toward the items per person (3 by default, Changes and
-  extras › Bill-out); an extra such as cheese doesn't. *To confirm with the tax practitioner.*
+  extras › Bill-out); an extra such as cheese doesn't. The owner confirmed this rule on Dec 23; it stays on the list for the tax practitioner.
 - Ingredient amounts can be typed in G for a product kept in KG, and in ML for one kept in L.
 - Held fast orders open on the fast order screen only, other held carts on Sell or Carinderia.
 - The screens compile for the app but have not been run on Windows or the Z108 yet: that is what §8 is for.

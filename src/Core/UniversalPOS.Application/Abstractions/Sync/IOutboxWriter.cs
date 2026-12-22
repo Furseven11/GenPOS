@@ -17,6 +17,9 @@ public interface IOutboxWriter
 public interface IOutboxQueries
 {
     Task<int> CountPendingAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>False only while no upload of this record was ever tried, so the server can't have it.</summary>
+    Task<bool> WasTriedAsync(string eventType, Guid aggregateId, CancellationToken cancellationToken = default);
 }
 
 public static class SyncEventTypes

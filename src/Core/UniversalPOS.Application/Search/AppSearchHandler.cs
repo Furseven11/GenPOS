@@ -20,7 +20,8 @@ public sealed class AppSearchHandler(
     CustomerHandler customers,
     SupplierHandler suppliers,
     ServiceHandler services,
-    Licensing.StoreModulesHandler storeModules)
+    Licensing.StoreModulesHandler storeModules,
+    Inventory.StockTransferQueries transfers)
 {
     /// <summary>Records are searched from this many characters; screens and settings from the first.</summary>
     public const int MinRecordQuery = 2;
@@ -49,6 +50,7 @@ public sealed class AppSearchHandler(
 
         // Screens of what this store doesn't sell stay out of the results (docs/SPRINT-12.md §1).
         var modules = await storeModules.ActiveAsync(cancellationToken);
+        var otherStores = (await transfers.OtherStoresAsync(cancellationToken)).Count > 0;
         bool Shown(string screen) => screen switch
         {
             "till" => modules.Store,
@@ -56,6 +58,7 @@ public sealed class AppSearchHandler(
             "fastorder" or "readylist" or "fastsetup" or "menuboard" or "meals" => modules.FastFood,
             "recipes" => modules.Recipes && modules.AnyFood,
             "todaysmenu" => modules.AnyFood,
+            "transfers" => otherStores,
             _ => true,
         };
 

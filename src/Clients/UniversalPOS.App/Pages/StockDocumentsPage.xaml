@@ -10,7 +10,7 @@
         <Border Grid.Row="1" Padding="12" StrokeShape="RoundRectangle 8">
             <VerticalStackLayout Spacing="8">
                 <Label Text="New" FontAttributes="Bold" />
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="8">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
                     <Button Text="Delivery" Command="{Binding NewCommand}" CommandParameter="Delivery" IsVisible="{Binding CanReceive}" />
                     <Button Grid.Column="1" Text="Opening stock" Style="{StaticResource SecondaryButton}" Command="{Binding NewCommand}"
                             CommandParameter="Opening" IsVisible="{Binding CanReceive}" />
@@ -18,6 +18,8 @@
                             CommandParameter="Adjustment" IsVisible="{Binding CanAdjust}" />
                     <Button Grid.Row="1" Grid.Column="1" Text="Open sack / repack" Style="{StaticResource SecondaryButton}"
                             Command="{Binding OpenSackCommand}" IsVisible="{Binding CanAdjust}" />
+                    <Button Grid.Row="2" Grid.ColumnSpan="2" Text="Transfers between stores" Style="{StaticResource SecondaryButton}"
+                            Command="{Binding TransfersCommand}" IsVisible="{Binding CanTransfer}" />
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding CanCount}">
                     <Button Text="Start a stock count" Style="{StaticResource SecondaryButton}" Command="{Binding StartCountCommand}" />

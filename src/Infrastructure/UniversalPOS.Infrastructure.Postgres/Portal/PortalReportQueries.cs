@@ -7,6 +7,15 @@ namespace UniversalPOS.Infrastructure.Postgres.Portal;
 /// <summary>Portal report tabs. Every query filters on the tenant passed by the caller (from the signed-in user).</summary>
 internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQueries
 {
+    public async Task<IReadOnlyList<PortalTransferEvent>> TransfersAsync(Guid tenantId, Guid? storeId, DateTimeOffset sinceUtc,
+        CancellationToken cancellationToken = default) =>
+        await db.TransferEvents.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && (storeId == null || x.FromBranchId == storeId || x.ToBranchId == storeId)
+                        && db.TransferEvents.Any(s => s.TenantId == tenantId && s.Id == x.TransferId && s.OccurredAt >= sinceUtc))
+            .OrderBy(x => x.Seq)
+            .Select(x => new PortalTransferEvent(x.Seq, x.TransferId, x.Kind, x.Payload))
+            .ToListAsync(cancellationToken);
+
     public async Task<PortalMoneyTotals> MoneyAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc, DateOnly fromDay,
         DateOnly toDayExclusive, CancellationToken cancellationToken = default)
     {

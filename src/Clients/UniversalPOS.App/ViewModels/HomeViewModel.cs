@@ -129,6 +129,10 @@ public sealed partial class HomeViewModel : PageViewModel
     [ObservableProperty]
     public partial bool CanUseStockDocuments { get; set; }
 
+    /// <summary>The business has another store to send stock to (docs/SPRINT-13.md).</summary>
+    [ObservableProperty]
+    public partial bool CanTransfer { get; set; }
+
     [ObservableProperty]
     public partial bool CanSell { get; set; }
 
@@ -369,6 +373,19 @@ public sealed partial class HomeViewModel : PageViewModel
         _ = _autoBackup.RunIfDueAsync();
         var (backup, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Backup.BackupHandler>().GetStatusAsync());
 
+        var incoming = 0;
+        CanTransfer = false;
+        if (CanViewStock)
+        {
+            (var transfers, _) = await Runner.RunAsync(async (sp, _) =>
+            {
+                var queries = sp.GetRequiredService<UniversalPOS.Application.Inventory.StockTransferQueries>();
+                return new TransferNotice((await queries.OtherStoresAsync()).Count > 0, await queries.ToReceiveAsync());
+            });
+            CanTransfer = transfers?.HasOtherStores == true;
+            incoming = transfers?.ToReceive ?? 0;
+        }
+
         Attention.Clear();
         if (backup?.MovedAt is { } movedAt)
         {
@@ -390,6 +407,13 @@ public sealed partial class HomeViewModel : PageViewModel
         if (MissedZ is not null)
         {
             Attention.Add(HomeAttention.Error("Z-reading missing", MissedZ, Routes.Readings));
+        }
+
+        if (incoming > 0)
+        {
+            Attention.Add(HomeAttention.Info("On the way to you",
+                incoming == 1 ? "1 transfer from another store. Count it when it arrives." : $"{incoming} transfers from other stores. Count them when they arrive.",
+                Routes.Transfers));
         }
 
         if (today is { OutOfStock: > 0 })
@@ -474,6 +498,9 @@ public sealed partial class HomeViewModel : PageViewModel
 public sealed record HomeTopProduct(int Rank, string Name, string QuantityText, string SalesText);
 
 /// <summary>One row of Home's "Needs attention": colour always comes with an icon and text.</summary>
+/// <summary>Whether transfers apply to this business, and how many are coming to this store.</summary>
+public sealed record TransferNotice(bool HasOtherStores, int ToReceive);
+
 public sealed record HomeAttention(string Icon, Color Tint, Color Soft, string Title, string Detail, string? Route)
 {
     public bool HasRoute => Route is not null;

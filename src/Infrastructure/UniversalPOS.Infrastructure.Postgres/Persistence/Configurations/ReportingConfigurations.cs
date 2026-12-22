@@ -217,3 +217,18 @@ internal sealed class CloudMasterConflictConfiguration : IEntityTypeConfiguratio
         b.HasIndex(x => new { x.TenantId, x.At });
     }
 }
+
+internal sealed class CloudTransferEventConfiguration : IEntityTypeConfiguration<CloudTransferEventRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudTransferEventRecord> b)
+    {
+        b.ToTable("transfer_events", CloudDbContext.SyncSchema);
+        b.HasKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Seq).UseIdentityAlwaysColumn(); // an identity column needs no extra right on a sequence
+        b.Property(x => x.Kind).HasMaxLength(20);
+        b.Property(x => x.EntryType).HasMaxLength(20);
+        b.Property(x => x.Payload).HasColumnType("jsonb").IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.Seq }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.TransferId });
+    }
+}

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.TransfersPage"
+             x:DataType="vm:TransfersViewModel"
+             Title="Transfers">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="700">
+        <VerticalStackLayout Spacing="4">
+            <Label Text="Transfers between stores" Style="{StaticResource Title}" />
+            <Label Text="{Binding Summary}" Style="{StaticResource Caption}" IsVisible="{Binding HasSummary}" />
+        </VerticalStackLayout>
+        <VerticalStackLayout Grid.Row="1">
+            <Button Text="New transfer" Command="{Binding NewCommand}" IsVisible="{Binding HasOtherStores}" />
+            <Label Text="Transfers need a second store. When another store of this business is added, it shows here after a sync."
+                   Style="{StaticResource Caption}" IsVisible="{Binding OnlyOneStore}" />
+        </VerticalStackLayout>
+        <HorizontalStackLayout Grid.Row="2" Spacing="8">
+            <Switch IsToggled="{Binding ShowFinished}" VerticalOptions="Center" />
+            <Label Text="Show finished transfers too" VerticalOptions="Center" />
+        </HorizontalStackLayout>
+        <Label Grid.Row="3" Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+        <CollectionView Grid.Row="4" ItemsSource="{Binding Transfers}" SelectionMode="Single"
+                        SelectedItem="{Binding SelectedTransfer, Mode=TwoWay}" SelectionChangedCommand="{Binding OpenSelectedCommand}">
+            <CollectionView.EmptyView>
+                <Label Text="No open transfers." Style="{StaticResource Caption}" Padding="8" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:TransferListRow">
+                    <VerticalStackLayout Padding="8,10">
+                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                        <Label Text="{Binding Action}" TextColor="{StaticResource Accent}" IsVisible="{Binding HasAction}" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

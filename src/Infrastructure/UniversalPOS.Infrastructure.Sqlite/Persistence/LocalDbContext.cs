@@ -41,6 +41,7 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
     public DbSet<StockBalance> StockBalances => Set<StockBalance>();
     public DbSet<StockDocument> StockDocuments => Set<StockDocument>();
     public DbSet<CostLot> CostLots => Set<CostLot>();
+    public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
     public DbSet<Sale> Sales => Set<Sale>();
     public DbSet<SaleVoid> SaleVoids => Set<SaleVoid>();
     public DbSet<HeldCart> HeldCarts => Set<HeldCart>();
