@@ -1,7 +1,7 @@
 # UniversalPOS — Hosting and deployment
 
 > **Update (Sprint 10, Dec 21):** the owner chose to host on **their own Ubuntu server** instead of a Hostinger VPS,
-> behind its existing Caddy, under its own user `tmpos` with rootless Docker. Plan: `docs/SPRINT-10.md` §3; scripts and
+> behind its existing Caddy, under its own user `fursevenpos` with rootless Docker. Plan: `docs/SPRINT-10.md` §3; scripts and
 > steps: `deployment/cloud/README.md`. The VPS sections below stay as the alternative.
 
 ## Decisions

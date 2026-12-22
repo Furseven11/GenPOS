@@ -21,7 +21,7 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
   **Home warning** "Not synced with the cloud" when records wait longer than the chosen hours (6/12/24/48/72; default 24).
 - Server: processes uploads into cloud sales tables; records from another account or store are parked; admin
   commands `sync status`, `sync parked`, `sync retry-parked`.
-- `deployment/cloud/`: Docker setup for the owner's Ubuntu server under its own user `tmpos` with rootless Docker,
+- `deployment/cloud/`: Docker setup for the owner's Ubuntu server under its own user `fursevenpos` with rootless Docker,
   LAN only on port 5082.
 - Migrations `S10_SyncPush` (device) and `S10_SyncProcessing` (cloud). No change to printed documents.
   `com.universalpos.app` 0.21.0 (22).

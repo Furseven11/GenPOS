@@ -4,7 +4,7 @@ Plan and reasons: `docs/SPRINT-10.md` §3. Using Claude Code on the server? Give
 these commands. Nothing here holds a secret; the real `.env` is created on the server, mode 600.
 
 What runs: `tm-postgres` (PostgreSQL 17, no published port, 1 GB cap), `tm-api` (Cloud API, 512 MB cap) and
-`tm-portal` (owner portal, 512 MB cap), both read-only and non-root, under the user **`tmpos`** with its **own
+`tm-portal` (owner portal, 512 MB cap), both read-only and non-root, under the user **`fursevenpos`** with its **own
 rootless Docker**. The root Docker, Caddy, `kwatroserv` and the other containers are not touched. On the office LAN
 only: the API at `http://<LAN IP>:5082`, the portal at `http://<LAN IP>:5083`.
 
@@ -13,16 +13,16 @@ only: the API at `http://<LAN IP>:5082`, the portal at `http://<LAN IP>:5083`.
 ```bash
 git clone -b claude/project-thread-mx0cnc https://github.com/Furseven11/GenPOS.git /tmp/genpos-setup   # main once PR 13 is merged
 cd /tmp/genpos-setup/deployment/cloud/scripts
-sudo bash 01-create-tmpos-user.sh            # user tmpos, rootless Docker, /srv/tindahanmate, 2.5 GB / 2-core cap
+sudo bash 01-create-pos-user.sh            # user fursevenpos, rootless Docker, /srv/tindahanmate, 2.5 GB / 2-core cap
 sudo bash 02-lan-firewall.sh 192.168.1.0/24  # port 5082 from the office LAN only
 sudo bash 03-hide-processes.sh <admin-user>  # optional: users see only their own processes
 ```
 
-## Install and update (as tmpos)
+## Install and update (as fursevenpos)
 
 ```bash
-sudo machinectl shell tmpos@ /bin/bash -lc 'git clone -b claude/project-thread-mx0cnc https://github.com/Furseven11/GenPOS.git /srv/tindahanmate/app'
-sudo machinectl shell tmpos@ /bin/bash -lc 'BRANCH=claude/project-thread-mx0cnc bash /srv/tindahanmate/app/deployment/cloud/scripts/install.sh 192.168.1.78'
+sudo machinectl shell fursevenpos@ /bin/bash -lc 'git clone -b claude/project-thread-mx0cnc https://github.com/Furseven11/GenPOS.git /srv/tindahanmate/app'
+sudo machinectl shell fursevenpos@ /bin/bash -lc 'BRANCH=claude/project-thread-mx0cnc bash /srv/tindahanmate/app/deployment/cloud/scripts/install.sh 192.168.1.78'
 ```
 
 The first run creates `/srv/tindahanmate/.env` (random database password, new token signing key). Run the same
@@ -32,10 +32,10 @@ out, and the password opens the database.
 
 Check: `curl http://192.168.1.78:5082/api/health` from the PC says `"isHealthy":true`.
 
-## Admin commands (as tmpos)
+## Admin commands (as fursevenpos)
 
 ```bash
-sudo machinectl shell tmpos@ /bin/bash -lc '/srv/tindahanmate/app/deployment/cloud/scripts/tm-admin.sh activation-code create --kind link-business --hours 24 --note "Office PC"'
+sudo machinectl shell fursevenpos@ /bin/bash -lc '/srv/tindahanmate/app/deployment/cloud/scripts/tm-admin.sh activation-code create --kind link-business --hours 24 --note "Office PC"'
 ... tm-admin.sh device list
 ... tm-admin.sh device revoke <device-id> --reason lost
 ... tm-admin.sh sync status          # per device: last upload, waiting, done, parked

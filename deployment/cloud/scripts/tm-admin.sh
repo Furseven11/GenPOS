@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Admin commands of the Cloud API, run AS tmpos. Examples:
+# Admin commands of the Cloud API, run AS fursevenpos. Examples:
 #   tm-admin.sh activation-code create --kind link-business --hours 24 --note "Store 1 PC"
 #   tm-admin.sh device list | tm-admin.sh device revoke <device-id> --reason lost
 #   tm-admin.sh sync status | tm-admin.sh sync parked | tm-admin.sh sync retry-parked

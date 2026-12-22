@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Run ONCE by the server admin with sudo:   sudo bash 01-create-tmpos-user.sh
-# Creates the POS's own Linux user `tmpos` (no password login, no sudo) with its own ROOTLESS Docker, its data folder
+# Run ONCE by the server admin with sudo:   sudo bash 01-create-pos-user.sh
+# Creates the POS's own Linux user `fursevenpos` (no password login, no sudo) with its own ROOTLESS Docker, its data folder
 # /srv/tindahanmate (mode 700) and a memory/CPU cap for everything it runs (docs/SPRINT-10.md §3.1).
 # It does NOT touch kwatroserv, the root Docker, Caddy or the other containers. Safe to run again.
 set -euo pipefail
 
-POS_USER=tmpos
+POS_USER=fursevenpos
 DATA=/srv/tindahanmate
 
 [[ $EUID -eq 0 ]] || { echo "Run with sudo."; exit 1; }

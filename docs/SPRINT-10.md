@@ -6,7 +6,7 @@ of Dec 20: plan the server for central monitoring and sync, and get approval bef
 
 **Revised Dec 21:** the owner chose to run the server on **their own always-on Ubuntu server** (LAN address
 192.168.1.78, Docker already running other containers) instead of a paid VPS. §3 covers that server: outside access,
-its own Linux user `tmpos` with rootless Docker so it and `kwatroserv` can't see each other, behind the existing
+its own Linux user `fursevenpos` with rootless Docker so it and `kwatroserv` can't see each other, behind the existing
 Caddy, memory limits next to the AI services, NAS backups and UPS. No monthly
 hosting fee.
 
@@ -36,11 +36,11 @@ still made on the device, and the app works fully offline.
 ### Step 1 — Upload (sync push) and the server on the Ubuntu box, LAN only (app 0.21.0)
 
 - **Server on the owner's Ubuntu server**: `deployment/cloud/docker-compose.yml` runs PostgreSQL, the Cloud API and the
-  portal under their own Linux user `tmpos` with rootless Docker and memory limits, invisible to `kwatroserv` (§3.1). In Steps 1–3
+  portal under their own Linux user `fursevenpos` with rootless Docker and memory limits, invisible to `kwatroserv` (§3.1). In Steps 1–3
   it is reached only on the LAN at `http://192.168.1.78:5082` by Debug builds (CLAUDE.md allows plain HTTP only in Debug and only
   to the configured dev host). Nothing is open to the internet yet.
 - **Installing and updating**: `git clone` of the public repo on the server and `docker compose up -d --build`, from a
-  script run as `tmpos`. No secrets in the repo; server secrets in `/srv/tindahanmate/.env` (mode 600).
+  script run as `fursevenpos`. No secrets in the repo; server secrets in `/srv/tindahanmate/.env` (mode 600).
 - **Link to account** (built in Sprint 02) is finished end to end against the Ubuntu server: the device enrols with an
   activation code and gets its device-bound tokens.
 - **Automatic upload**: a background sync service on the device reads `sync_outbox` in order and pushes batches to
@@ -65,7 +65,7 @@ still made on the device, and the app works fully offline.
   header `X-Upos-Signature`.
 - Server: `SyncController` checks the signature before reading the batch; `SyncInboxProcessor` (background, every 5 s)
   fills `reporting.sales` and marks voids; other event types are stored and marked processed until Steps 2–3 need them.
-- Server setup: `deployment/cloud/README.md` (scripts `01-create-tmpos-user.sh`, `02-lan-firewall.sh`,
+- Server setup: `deployment/cloud/README.md` (scripts `01-create-pos-user.sh`, `02-lan-firewall.sh`,
   `03-hide-processes.sh` optional, `install.sh`, `tm-admin.sh`). Image and compose stack were built and started in a
   test (health OK, migrations applied, about 70 MB API and 45 MB database at idle).
 - Admin account (question 10): the scripts work from any sudo account; the default stays **a separate admin account**.
@@ -131,7 +131,7 @@ carinderia reports, payment methods, gross profit (Owner/Admin), expenses, and t
 
 #### Step 2 test (PC or phone on the office Wi-Fi)
 
-1. Update the server (`install.sh` as `tmpos`) and run `sudo bash 02-lan-firewall.sh 192.168.1.0/24` again (adds 5083).
+1. Update the server (`install.sh` as `fursevenpos`) and run `sudo bash 02-lan-firewall.sh 192.168.1.0/24` again (adds 5083).
 2. `tm-admin.sh device list` → business code; `tm-admin.sh portal-user create --tenant <CODE> --email <you> --name "<you>"`.
 3. Open `http://192.168.1.78:5083`, sign in with the temporary password, set your password, scan the QR, type the code.
 4. Dashboard: today's net sales and count match the device's own report for today (Reports › Sales); try This week and
@@ -176,17 +176,17 @@ matter to the app.
 
 ### 3.1 Its own user, invisible to kwatroserv (owner's rule, Dec 21)
 
-The POS runs under **its own Linux user, `tmpos`**, and neither `tmpos` nor `kwatroserv` can see the other's files,
+The POS runs under **its own Linux user, `fursevenpos`**, and neither `fursevenpos` nor `kwatroserv` can see the other's files,
 processes, containers or data.
 
 | What | How it is kept apart |
 |---|---|
-| **Files** | `tmpos` is a service user with no password login and **no sudo**. Its home and the POS data (`/srv/tindahanmate`: database volume, `.env` secrets, backups staging, `/updates` files) are owned by `tmpos`, mode `700`. `kwatroserv`'s home is checked to be `700`/`750` too, so `tmpos` can't read it. |
-| **Containers** | **Rootless Docker for `tmpos`**: its own Docker daemon running as `tmpos` (`systemctl --user`, kept running with `loginctl enable-linger tmpos`). It does **not** use the existing root Docker, so `docker ps` as `kwatroserv` never shows the POS containers and the POS user can't see or touch the Kwatro containers. The `docker` group step is **dropped**: membership in it equals root on the box. (Podman rootless is the alternative; Docker rootless keeps the same Compose file.) |
+| **Files** | `fursevenpos` is a service user with no password login and **no sudo**. Its home and the POS data (`/srv/tindahanmate`: database volume, `.env` secrets, backups staging, `/updates` files) are owned by `fursevenpos`, mode `700`. `kwatroserv`'s home is checked to be `700`/`750` too, so `fursevenpos` can't read it. |
+| **Containers** | **Rootless Docker for `fursevenpos`**: its own Docker daemon running as `fursevenpos` (`systemctl --user`, kept running with `loginctl enable-linger fursevenpos`). It does **not** use the existing root Docker, so `docker ps` as `kwatroserv` never shows the POS containers and the POS user can't see or touch the Kwatro containers. The `docker` group step is **dropped**: membership in it equals root on the box. (Podman rootless is the alternative; Docker rootless keeps the same Compose file.) |
 | **Processes** | `/proc` mounted with `hidepid=invisible` and a `proc` group for the admin: ordinary users only see their own processes; root services (Caddy, Docker, Ollama) are unaffected. Reversible by one line in `/etc/fstab`. |
 | **Network** | The rootless daemon has its own private networks (no clash with 172.17–172.20.x). **PostgreSQL publishes no port.** The API and portal listen on **Unix sockets** in `/run/tindahanmate/` (directory group `caddy`, mode `750`, sockets `660`), so only Caddy can connect, not `kwatroserv` or any other local user. Fallback if a socket gives trouble: `127.0.0.1:5080/5081`, still protected by device tokens and portal sign-in. |
-| **Memory and CPU** | Hard cap for everything `tmpos` runs via its systemd user slice (`MemoryMax=2.5G`, `CPUQuota=200%`), plus per-container limits: `tm-postgres` 1 GB (shared buffers 256 MB), `tm-api` 512 MB, `tm-portal` 512 MB, `cloudflared` 128 MB if used. The AI services keep their ~9 GB; ~6 GB is free today. |
-| **NAS backups** | A **separate NAS share or folder with its own NAS login**, mounted only for `tmpos` at `/mnt/nas-tm` (`uid=tmpos`, `file_mode=0600`, `dir_mode=0700`, credentials file readable by root only). The existing `/mnt/nas` mount is not used, because a CIFS mount shows every file with the same owner. Backups are also encrypted (§3.3). |
+| **Memory and CPU** | Hard cap for everything `fursevenpos` runs via its systemd user slice (`MemoryMax=2.5G`, `CPUQuota=200%`), plus per-container limits: `tm-postgres` 1 GB (shared buffers 256 MB), `tm-api` 512 MB, `tm-portal` 512 MB, `cloudflared` 128 MB if used. The AI services keep their ~9 GB; ~6 GB is free today. |
+| **NAS backups** | A **separate NAS share or folder with its own NAS login**, mounted only for `fursevenpos` at `/mnt/nas-tm` (`uid=fursevenpos`, `file_mode=0600`, `dir_mode=0700`, credentials file readable by root only). The existing `/mnt/nas` mount is not used, because a CIFS mount shows every file with the same owner. Backups are also encrypted (§3.3). |
 | **Admin work** | Setup and Caddy changes are done by an account with sudo, running scripts Claude prepares (Claude never logs in). Note: any sudo account can still see everything; for strict separation, admin work should come from a **separate admin account** rather than `kwatroserv` (question 10). |
 
 **Shared Caddy, separate apps.** Caddy (run by root) stays the only thing on 80/443. Step 4 adds one site block, reviewed
@@ -247,7 +247,7 @@ With option B, **Cloudflare Access** (free) can also hide the portal's sign-in p
 
 - `ufw` (already active): only the rules above are added; SSH stays as it is. Automatic security updates
   (`unattended-upgrades`) if not already on.
-- Secrets in `/srv/tindahanmate/.env` (owner `tmpos`, mode 600), never in git. The repo is public: only `.env.example` is committed.
+- Secrets in `/srv/tindahanmate/.env` (owner `fursevenpos`, mode 600), never in git. The repo is public: only `.env.example` is committed.
 - Alerts to the owner when a backup fails, the NAS is not mounted, or the disk is 80 % full.
 
 ## 4. Security (SECURITY.md applies in full)
@@ -291,7 +291,7 @@ With option B, **Cloudflare Access** (free) can also hide the portal's sign-in p
    (phase 10); manual builds continue.
 9. **UPS.** Owner has one (Dec 21). Open: is its USB cable plugged into the server? Default: **connect it and let NUT
    shut the server down safely on low battery** (§3.4).
-10. **Who does the admin (sudo) work on the server?** `kwatroserv` and `tmpos` can't see each other, but any account
+10. **Who does the admin (sudo) work on the server?** `kwatroserv` and `fursevenpos` can't see each other, but any account
     with sudo can see both. Default: **a separate admin account for sudo**, and `kwatroserv` keeps only what the Kwatro
     services need. Alternative: keep using `kwatroserv` for sudo (simpler, weaker separation).
 

@@ -1,5 +1,5 @@
 # TindahanMate POS cloud on the owner's Ubuntu server (docs/SPRINT-10.md §3).
-# Runs under the `tmpos` user's ROOTLESS Docker, never the root Docker that runs the other projects.
+# Runs under the `fursevenpos` user's ROOTLESS Docker, never the root Docker that runs the other projects.
 # All values come from /srv/tindahanmate/.env (mode 600, never in git); see .env.example.
 name: tindahanmate
 

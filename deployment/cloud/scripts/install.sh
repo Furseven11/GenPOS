@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Install or update the TindahanMate cloud. Run AS tmpos (not root):
-#   sudo machinectl shell tmpos@ /bin/bash -lc 'bash /srv/tindahanmate/app/deployment/cloud/scripts/install.sh <LAN-IP>'
-# First time, clone the repo first (as tmpos):
+# Install or update the TindahanMate cloud. Run AS fursevenpos (not root):
+#   sudo machinectl shell fursevenpos@ /bin/bash -lc 'bash /srv/tindahanmate/app/deployment/cloud/scripts/install.sh <LAN-IP>'
+# First time, clone the repo first (as fursevenpos):
 #   git clone https://github.com/Furseven11/GenPOS.git /srv/tindahanmate/app
 # The .env with the database password and token signing key is made on first install, mode 600, never in git.
 set -euo pipefail
@@ -12,7 +12,7 @@ ENV_FILE=$DATA/.env
 COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$APP/deployment/cloud/docker-compose.yml")
 export DOCKER_HOST=${DOCKER_HOST:-unix://$XDG_RUNTIME_DIR/docker.sock}
 
-[[ $(id -un) == tmpos ]] || { echo "Run as tmpos (see the first lines of this script)."; exit 1; }
+[[ $(id -un) == fursevenpos ]] || { echo "Run as fursevenpos (see the first lines of this script)."; exit 1; }
 umask 077
 
 echo "== Code"
