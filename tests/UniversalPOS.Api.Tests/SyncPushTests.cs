@@ -46,6 +46,31 @@ public sealed class SyncPushTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Upload_keeps_the_device_app_version_current_for_the_portal()
+    {
+        var (client, deviceId, device) = await EnrolledClientAsync();
+        using var _ = client;
+        using var __ = device;
+
+        (await device.PushAsync(client, NewBatch(1, deviceId) with { AppVersion = "0.21.0.22" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await AppVersionAsync(deviceId)).ShouldBe("0.21.0.22");
+
+        // Older apps send none, and odd text is ignored: the last good version stays.
+        (await device.PushAsync(client, NewBatch(1, deviceId))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await device.PushAsync(client, NewBatch(1, deviceId) with { AppVersion = "<script>" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await AppVersionAsync(deviceId)).ShouldBe("0.21.0.22");
+    }
+
+    private async Task<string> AppVersionAsync(Guid deviceId)
+    {
+        await using var conn = new NpgsqlConnection(factory.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("SELECT app_version FROM identity.devices WHERE id = @id", conn);
+        cmd.Parameters.AddWithValue("id", deviceId);
+        return (string)(await cmd.ExecuteScalarAsync())!;
+    }
+
+    [Fact]
     public async Task Same_batch_twice_creates_one_inbox_row_per_event()
     {
         var (client, deviceId, device) = await EnrolledClientAsync();

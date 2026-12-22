@@ -120,6 +120,7 @@ public static class DependencyInjection
         services.AddScoped<DeviceTokenIssuer>();
         services.AddScoped<RefreshDeviceTokenHandler>();
         services.AddScoped<RevokeDeviceHandler>();
+        services.AddScoped<RecordDeviceVersionHandler>();
         return services;
     }
 

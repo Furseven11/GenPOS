@@ -338,6 +338,21 @@ public sealed class CatalogTests : IDisposable
     }
 
     [Fact]
+    public async Task Startup_keeps_the_device_record_at_the_running_app_version()
+    {
+        await SetUpAsync();
+        var device = Store.Devices.Single();
+        var before = device.AppVersion;
+
+        await _app.Get<StartupUpgradeHandler>().RunAsync("0.21.0.22");
+        device.AppVersion.ShouldBe("0.21.0.22"); // linking and uploads report this, not the version at setup
+        before.ShouldNotBe("0.21.0.22");
+
+        await _app.Get<StartupUpgradeHandler>().RunAsync();
+        device.AppVersion.ShouldBe("0.21.0.22"); // no version given: unchanged
+    }
+
+    [Fact]
     public async Task Startup_upgrade_grants_new_permissions_to_system_roles_once()
     {
         await SetUpAsync();

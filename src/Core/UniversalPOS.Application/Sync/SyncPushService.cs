@@ -77,6 +77,7 @@ public sealed class SyncPushService(
         }
 
         await RecordAsync(sp, AppSettingKeys.SyncLastAttemptAt, Now(), ct);
+        var appVersion = (await sp.GetRequiredService<IDeviceRepository>().GetAsync(credential.DeviceId, ct))?.AppVersion;
         int pushed = 0, rejected = 0;
         for (var i = 0; i < MaxBatchesPerRun; i++)
         {
@@ -92,7 +93,7 @@ public sealed class SyncPushService(
                 return new SyncRunResult(pushed, rejected, 0, await ReadAsync(sp, AppSettingKeys.SyncLastError, ct));
             }
 
-            var request = new PushBatchRequest(Guid.CreateVersion7(), credential.DeviceId, batch.Select(ToDto).ToList());
+            var request = new PushBatchRequest(Guid.CreateVersion7(), credential.DeviceId, batch.Select(ToDto).ToList(), appVersion);
             var body = JsonSerializer.SerializeToUtf8Bytes(request, Json);
             PushBatchResponse response;
             try

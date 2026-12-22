@@ -3,6 +3,14 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.21.1 — device app version shown correctly on the portal (unreleased) — minor
+
+- The portal showed the app version a device had when its business was first created (e.g. 0.12.0) instead of the
+  version it runs. The app now keeps its own device record at the running version at every start and sends that
+  version with each upload; the server updates the device, so the portal shows the new version after an app update.
+- Older apps send no version; the server keeps the last one. No change to printed documents. No migration.
+  `com.universalpos.app` 0.21.1 (23).
+
 ## Server — nightly encrypted backups to the NAS (unreleased) — minor
 
 - Every night at 02:30: database, server settings and portal keys in one file, encrypted with a key kept off the

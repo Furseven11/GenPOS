@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Cloud.Api.Auth;
+using UniversalPOS.Application.Devices;
 using UniversalPOS.Application.Sync;
 using UniversalPOS.Contracts.Devices;
 using UniversalPOS.Contracts.Sync;
@@ -17,6 +18,7 @@ namespace UniversalPOS.Cloud.Api.Controllers;
 [Authorize(Policy = DeviceAuthorization.DevicePolicy)]
 public sealed class SyncController(
     ReceivePushBatchHandler pushHandler,
+    RecordDeviceVersionHandler versions,
     IValidator<PushBatchRequest> validator,
     ICloudDeviceStore devices,
     IDeviceSignatureVerifier signatures) : ControllerBase
@@ -88,6 +90,8 @@ public sealed class SyncController(
             return Problem(detail: "The batch's device does not match the authenticated device.", statusCode: StatusCodes.Status403Forbidden);
         }
 
-        return Ok(await pushHandler.HandleAsync(device.Value.DeviceId, device.Value.TenantId, device.Value.BranchId, request, cancellationToken));
+        var response = await pushHandler.HandleAsync(device.Value.DeviceId, device.Value.TenantId, device.Value.BranchId, request, cancellationToken);
+        await versions.HandleAsync(device.Value.DeviceId, request.AppVersion, cancellationToken); // portal shows the version it runs now
+        return Ok(response);
     }
 }

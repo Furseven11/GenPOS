@@ -16,7 +16,11 @@ public sealed record SyncEventDto(
 /// Sprint 01 only: the sending device. From Phase 6 the server takes the device from the authenticated
 /// device credential and ignores/validates this value; it is never trusted for tenant or branch scope.
 /// </param>
-public sealed record PushBatchRequest(Guid BatchId, Guid DeviceId, IReadOnlyList<SyncEventDto> Events);
+/// <param name="AppVersion">
+/// The app version the device runs now (from Sprint 10), so the portal shows it after an update and not only the version
+/// at linking. Optional: older apps don't send it. Shown only; never used for access decisions.
+/// </param>
+public sealed record PushBatchRequest(Guid BatchId, Guid DeviceId, IReadOnlyList<SyncEventDto> Events, string? AppVersion = null);
 
 public enum SyncAckStatus
 {
