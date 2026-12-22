@@ -75,6 +75,8 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
 
     public DbSet<Domain.Food.OpenOrder> OpenOrders => Set<Domain.Food.OpenOrder>();
 
+    public DbSet<Domain.Food.Recipe> Recipes => Set<Domain.Food.Recipe>();
+
     public DbSet<Domain.Food.KitchenTicket> KitchenTickets => Set<Domain.Food.KitchenTicket>();
 
     /// <summary>Shadow column sales.cost_total: the sale's cost of goods, filled in when the sale is inserted.</summary>

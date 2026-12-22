@@ -17,6 +17,9 @@ public enum StockMovementType
 
     /// <summary>Stock back from a customer return (Sprint 06).</summary>
     Return = 9,
+
+    /// <summary>Ingredient used by a menu item's recipe on a paid sale (Sprint 12).</summary>
+    Ingredient = 10,
 }
 
 public enum AdjustmentReason

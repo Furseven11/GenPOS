@@ -70,6 +70,11 @@ public sealed class ReportsHandler(
         new(ReportKind.FoodServiceCharge, FoodGroup, "Service charge to distribute", false, true),
         new(ReportKind.FoodKitchenCancels, FoodGroup, "Kitchen cancels", false, true),
         new(ReportKind.FoodSoldOut, FoodGroup, "Sold-out times", false, true),
+        new(ReportKind.FastLateOrders, FoodGroup, "Fast food: late orders", false, true),
+        new(ReportKind.FastSizes, FoodGroup, "Fast food: best sellers by size", false, true),
+        new(ReportKind.FastMeals, FoodGroup, "Fast food: meals sold", false, true),
+        new(ReportKind.IngredientsUsed, FoodGroup, "Ingredients used by recipes", false, true),
+        new(ReportKind.FoodCost, FoodGroup, "Food cost by item (recipes)", true, false),
     ];
 
     /// <summary>The group of the food service reports (shown when food service is on).</summary>
@@ -149,7 +154,7 @@ public sealed class ReportsHandler(
 
         if (FoodReports.IsFood(kind))
         {
-            var ft = await food.RunAsync(kind, actor, zone, f, t, cancellationToken);
+            var ft = await food.RunAsync(kind, actor, zone, f, t, costs, cancellationToken);
             return Table(ft.Columns, ft.Rows, ft.Totals, ft.Note);
         }
 

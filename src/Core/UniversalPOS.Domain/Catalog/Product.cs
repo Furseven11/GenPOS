@@ -130,6 +130,14 @@ public sealed class Product : AuditableEntity, ITenantOwned
         _units.FirstOrDefault(u => u.UnitId == unitId)?.QuantityInBase
         ?? throw new DomainException("This unit is not set up for the product.");
 
+    /// <summary>
+    /// The sizes of a menu item (Sprint 12): its other units that hold one serving (SMALL, LARGE). An item with sizes is sold
+    /// only by size. A tray of ten orders is a pack, not a size.
+    /// </summary>
+    public IEnumerable<Guid> SizeUnitIds => Type == ProductType.Menu
+        ? _units.Where(u => u.UnitId != BaseUnitId && u.QuantityInBase.Value == 1m).Select(u => u.UnitId)
+        : [];
+
     public bool HasUnit(Guid unitId) => _units.Any(u => u.UnitId == unitId);
 
     /// <summary>Adds a pack size, e.g. 1 BOX = 24 PC. <paramref name="quantityInBase"/> must be more than zero.</summary>

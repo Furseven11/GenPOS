@@ -189,16 +189,29 @@ public sealed class TillService(
         var soldOut = await menuAvailability.ListSoldOutAsync(actor.BranchId, cancellationToken);
         if (menuOnly)
         {
-            found = found.Where(p => !soldOut.Contains(p.Id)).ToList();
+            // Items the owner put on the fast food menu board are sold there (docs/SPRINT-12.md §2).
+            var modules = await pricer.ModulesAsync(actor.TenantId, cancellationToken);
+            var board = modules is { Food: true, FastFood: true }
+                ? (await pricer.FastSettingsAsync(actor.TenantId, cancellationToken)).BoardList.SelectMany(c => c.ProductIds).ToHashSet()
+                : [];
+            found = found.Where(p => !soldOut.Contains(p.Id) && !board.Contains(p.Id)).ToList();
         }
 
+        return await TilesAsync(actor, found, soldOut, cancellationToken);
+    }
+
+    /// <summary>The tiles of these products, in the same order. A product with sizes shows its lowest price.</summary>
+    internal async Task<IReadOnlyList<TillTile>> TilesAsync(Actor actor, IReadOnlyList<Product> found, IReadOnlySet<Guid> soldOut,
+        CancellationToken cancellationToken)
+    {
         if (found.Count == 0)
         {
             return [];
         }
 
         var food = await licences.FoodAsync(foodSettings, actor.TenantId, cancellationToken);
-        var parents = food.AddOnGroups.Count == 0
+        var fast = await pricer.FastSettingsAsync(actor.TenantId, cancellationToken);
+        var parents = food.AddOnGroups.Count == 0 && fast.MealList.Count == 0
             ? new Dictionary<Guid, Guid?>()
             : (await categories.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(c => c.Id, c => c.ParentId);
         var now = clock.UtcNow;
@@ -214,7 +227,10 @@ public sealed class TillService(
         return found.Select(p =>
             {
                 var unit = unitMap.GetValueOrDefault(p.BaseUnitId);
-                var price = defaultList is null ? null : PriceResolver.Resolve(priceRows[(p.Id, p.BaseUnitId)], defaultList.Id, storeList?.Id, now);
+                decimal? PriceOf(Guid unitId) => defaultList is null ? null
+                    : PriceResolver.Resolve(priceRows[(p.Id, unitId)], defaultList.Id, storeList?.Id, now)?.Amount.Amount;
+                var sizes = p.SizeUnitIds.ToList();
+                var price = sizes.Count == 0 ? PriceOf(p.BaseUnitId) : sizes.Min(PriceOf);
 
                 // The hint shows the breaks of the largest pack that has any (e.g. sacks), else of the base unit.
                 string? hint = null;
@@ -242,10 +258,11 @@ public sealed class TillService(
                 }
 
                 var isMenu = p.Type == ProductType.Menu;
-                var hasAddOns = food.Enabled && food.AddOnGroups.Count > 0
-                                && food.GroupsFor(p.Id, CartPricer.CategoryChain(p.CategoryId, parents)).Any();
-                return new TillTile(p.Id, p.Sku, p.Name, p.BaseUnitId, unit?.Code ?? "?", price?.Amount.Amount, onHand, low, p.ImageFile, hint,
-                    (unit?.DecimalPlaces ?? 0) > 0, isMenu, isMenu && soldOut.Contains(p.Id), hasAddOns);
+                var chain = CartPricer.CategoryChain(p.CategoryId, parents);
+                var hasAddOns = food.Enabled && food.GroupsFor(p.Id, chain).Any();
+                return new TillTile(p.Id, p.Sku, p.Name, p.BaseUnitId, unit?.Code ?? "?", price, onHand, low, p.ImageFile, hint,
+                    (unit?.DecimalPlaces ?? 0) > 0, isMenu, isMenu && soldOut.Contains(p.Id), hasAddOns,
+                    sizes.Count > 0, fast.MealsFor(p.Id, chain).Any());
             })
             .ToList();
     }

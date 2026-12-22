@@ -85,6 +85,18 @@ internal sealed class OpenOrderRepository(LocalDbContext db) : IOpenOrderReposit
         return Math.Max(saved, staged);
     }
 
+    public async Task<OpenOrder?> GetBySaleAsync(Guid saleId, CancellationToken cancellationToken = default) =>
+        db.OpenOrders.Local.FirstOrDefault(o => o.SaleId == saleId) ?? await db.OpenOrders.FirstOrDefaultAsync(o => o.SaleId == saleId, cancellationToken);
+
+    public async Task<IReadOnlyList<OpenOrder>> ListFastAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken = default) =>
+        await db.OpenOrders.AsNoTracking().Where(o => o.DeviceId == deviceId && o.OpenedAt >= fromUtc && o.Code != null)
+            .OrderBy(o => o.OpenedAt).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<OpenOrder>> ListFastForBranchAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        await db.OpenOrders.AsNoTracking().Where(o => o.BranchId == branchId && o.OpenedAt >= fromUtc && o.OpenedAt < toUtc && o.Code != null)
+            .OrderBy(o => o.OpenedAt).ToListAsync(cancellationToken);
+
     public void Add(OpenOrder order) => db.OpenOrders.Add(order);
 
     public async Task<IReadOnlyDictionary<Guid, string>> OrderLabelsAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken cancellationToken = default)
@@ -97,6 +109,21 @@ internal sealed class OpenOrderRepository(LocalDbContext db) : IOpenOrderReposit
         var rows = await db.OpenOrders.AsNoTracking().Where(o => orderIds.Contains(o.Id)).ToListAsync(cancellationToken);
         return rows.ToDictionary(o => o.Id, o => o.Label);
     }
+}
+
+internal sealed class RecipeRepository(LocalDbContext db) : IRecipeRepository
+{
+    public async Task<IReadOnlyList<Recipe>> ListForProductsAsync(Guid tenantId, IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken = default) =>
+        await db.Recipes.AsNoTracking().Where(r => r.TenantId == tenantId && productIds.Contains(r.ProductId)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Recipe>> ListAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        await db.Recipes.AsNoTracking().Where(r => r.TenantId == tenantId).ToListAsync(cancellationToken);
+
+    public Task<Recipe?> GetAsync(Guid tenantId, Guid productId, Guid unitId, CancellationToken cancellationToken = default) =>
+        db.Recipes.FirstOrDefaultAsync(r => r.TenantId == tenantId && r.ProductId == productId && r.UnitId == unitId, cancellationToken);
+
+    public void Add(Recipe recipe) => db.Recipes.Add(recipe);
 }
 
 internal sealed class KitchenTicketRepository(LocalDbContext db) : IKitchenTicketRepository

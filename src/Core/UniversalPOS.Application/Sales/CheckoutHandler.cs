@@ -123,6 +123,8 @@ public sealed class CheckoutHandler(
             await EnsureModuleAsync(actor, command.Cart, cancellationToken);
         }
 
+        var fastOrder = command.Cart.FastFood ? await openOrders.PrepareFastAsync(actor, command.Cart, priced.Cart, command.TicketWidth, cancellationToken) : null;
+
         var tip = await TipAsync(actor, command, priced, cancellationToken);
         var tenders = Tenders(priced.Settings, command.Tenders, tip);
         var charged = new Money(tenders.Where(t => t.MethodCode == PaymentMethodSetting.AccountCode).Sum(t => t.Given.Amount));
@@ -169,6 +171,7 @@ public sealed class CheckoutHandler(
         var shift = await drawer.ShiftAsync(actor, cancellationToken);
         Sale? sale = null;
         CustomerTransaction? charge = null;
+        IReadOnlyList<Food.KitchenTicketPrint> kitchen = [];
         await unitOfWork.ExecuteAsync(async ct =>
         {
             var number = await numberer.NextAsync(actor.BranchId, actor.DeviceId, SalePrefix, ct);
@@ -202,8 +205,9 @@ public sealed class CheckoutHandler(
                     ch.CommissionPercent)
                 : null;
             var (guests, server) = openOrder is null ? (0, (Guid?)null) : Food.OpenOrderHandler.Covers(openOrder);
+            var order = fastOrder is null ? null : await openOrders.NextFastNumberAsync(actor, now, ct);
             var extras = new SaleExtras(invoiceNumber, special?.Request, beneficiary?.Id, special?.Name, buyer.Name, buyer.Address, buyer.TinProtected, recipient,
-                command.Cart.OrderType, special is { IsGroup: true } ? group : null, channel, guests, server);
+                command.Cart.OrderType, special is { IsGroup: true } ? group : null, channel, guests, server, order?.Code);
             var saleId = ids.NewId();
             sale = Rule(() => new Sale(saleId, actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, number, command.Cart.PriceMode,
                 customerName, priced.Drafts, priced.SaleDiscount, tenders, now, actor.ApprovedBy, customer?.Id, extras));
@@ -211,6 +215,11 @@ public sealed class CheckoutHandler(
             if (openOrder is not null)
             {
                 await openOrders.ClosePaidAsync(actor, openOrder, command.Cart, sale, ct);
+            }
+
+            if (fastOrder is not null)
+            {
+                kitchen = await openOrders.AddFastAsync(actor, fastOrder, order!, sale, ct);
             }
 
             await compliance.AddTotalsAsync(actor, DocumentTypes.Sale, sale.Id, invoiceNumber, TotalsDelta.ForSale(sale), ct);
@@ -246,6 +255,23 @@ public sealed class CheckoutHandler(
                 movements.Add(movement);
             }
 
+            // Ingredients of the menu items' recipes (docs/SPRINT-12.md §5); like every sale, it goes through when the stock says none is left.
+            foreach (var use in priced.Ingredients ?? [])
+            {
+                var balance = await stock.GetBalanceAsync(actor.BranchId, use.ProductId, ct);
+                if (balance is null)
+                {
+                    balance = new StockBalance(ids.NewId(), actor.TenantId, actor.BranchId, use.ProductId, now);
+                    stock.Add(balance);
+                }
+
+                var cost = balance.IssueOut(use.Quantity, allowNegative: true, now);
+                var movement = new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, use.ProductId,
+                    StockMovementType.Ingredient, -use.Quantity, use.BaseUnitId, use.Quantity, cost, sale.Id, null, null, now, actor.ApprovedBy);
+                stock.Add(movement);
+                movements.Add(movement);
+            }
+
             await outbox.EnqueueAsync(SalesEvents.SaleCompleted, "sale", sale.Id, Payload(sale, movements), ct);
             await auditLog.AppendAsync(new AuditEntry("sale.completed", "sale", sale.Id, actor.TenantId, actor.BranchId, actor.DeviceId,
                 actor.UserId, null, AuditJson.Of(new
@@ -266,6 +292,7 @@ public sealed class CheckoutHandler(
                     beneficiaries = sale.Beneficiaries.Count == 0 ? (int?)null : sale.Beneficiaries.Count,
                     tip = tip > 0 ? tip : (decimal?)null,
                     openOrder = openOrder?.Label,
+                    order = sale.OrderCode,
                     channel = sale.ChannelName,
                     channelOrder = sale.ChannelOrderId,
                     approvedBy = actor.ApprovedBy,
@@ -282,7 +309,8 @@ public sealed class CheckoutHandler(
             : customer is not null ? (await customerLedger.BalanceAsync(actor.BranchId, customer.Id, cancellationToken)).Amount
             : null;
         return new CompleteSaleResult(s.Id, s.Number, s.Total.Amount, s.Tendered.Amount, s.Change.Amount,
-            s.Payments.Any(p => priced.Settings.Method(p.MethodCode)?.IsCash == true), s.ChargedAmount.Amount, customerBalance, s.InvoiceNumber);
+            s.Payments.Any(p => priced.Settings.Method(p.MethodCode)?.IsCash == true), s.ChargedAmount.Amount, customerBalance, s.InvoiceNumber,
+            s.OrderCode, kitchen);
     }
 
     /// <summary>New sales only of the kinds this store sells (docs/SPRINT-12.md §1). An open order can always be paid.</summary>
@@ -290,6 +318,7 @@ public sealed class CheckoutHandler(
     {
         var modules = await pricer.ModulesAsync(actor.TenantId, ct);
         var (on, name) = cart.OrderType == OrderType.None ? (modules.Store, "Store selling")
+            : cart.FastFood ? (modules.FastFood, "Fast food and café")
             : (modules.Food, "Carinderia");
         if (!on)
         {
@@ -392,6 +421,7 @@ public sealed class CheckoutHandler(
                 sale.Number, command.Reason, now, actor.ApprovedBy, seriesNumber));
             Rule(() => sale.MarkVoided(saleVoid.Id));
             sales.Add(saleVoid);
+            await openOrders.StopForSaleAsync(actor, sale, ct);
             await compliance.AddTotalsAsync(actor, DocumentTypes.Void, saleVoid.Id, seriesNumber, TotalsDelta.ForVoid(sale), ct);
             drawer.Record(actor, shift, Domain.Cash.CashMovementKind.SaleVoid, saleVoid.Id, seriesNumber,
                 sale.Payments.Select(p => new Cash.DrawerLine(p.MethodCode, p.MethodName, methodSettings.Method(p.MethodCode)?.IsCash == true,
@@ -412,7 +442,7 @@ public sealed class CheckoutHandler(
                 var qty = new Quantity(-m.QuantityDelta.Value);
                 balance.ReceiveIn(qty, m.UnitCost, now);
                 var reversal = new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, m.ProductId,
-                    StockMovementType.Sale, qty, m.UnitId, m.QuantityEntered, m.UnitCost, saleVoid.Id, null, m.Id, now, actor.ApprovedBy);
+                    m.Type, qty, m.UnitId, m.QuantityEntered, m.UnitCost, saleVoid.Id, null, m.Id, now, actor.ApprovedBy);
                 stock.Add(reversal);
                 back.Add(reversal);
             }
@@ -514,7 +544,8 @@ public sealed class CheckoutHandler(
         var actor = await authorization.EnsureAsync(Permissions.SalesSell, null, cancellationToken);
         var rows = await heldCarts.ListAsync(actor.DeviceId, cancellationToken);
         var people = (await users.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.DisplayName);
-        return rows.Select(h => new HeldCartRow(h.Id, h.Label, h.CreatedAt, Deserialize(h).Lines.Count, people.GetValueOrDefault(h.UserId) ?? "?"))
+        return rows.Select(h => new HeldCartRow(h.Id, h.Label, h.CreatedAt, Deserialize(h).Lines.Count, people.GetValueOrDefault(h.UserId) ?? "?",
+                Deserialize(h).FastFood))
             .ToList();
     }
 
@@ -778,6 +809,7 @@ public sealed class CheckoutHandler(
         s.DiscountRecipientIdLast4,
         PriceMode = s.PriceMode.ToString(),
         OrderType = s.OrderType.ToString(),
+        s.OrderCode,
         s.ChannelId,
         s.ChannelName,
         s.ChannelOrderId,
@@ -823,6 +855,7 @@ public sealed class CheckoutHandler(
             Vat = l.VatAmount.Amount,
             UnitCost = l.UnitCost.Amount,
             CostAmount = l.CostAmount.Amount,
+            l.MealName,
             SpecialKind = l.SpecialKind?.ToString(),
             SpecialDiscount = l.SpecialDiscount.Amount,
             VatExemption = l.VatExemption.Amount,

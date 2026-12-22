@@ -14,6 +14,7 @@ public sealed class SalesQueries(
     ISaleRepository sales,
     IUserRepository users,
     IBranchRepository branches,
+    IOpenOrderRepository orders,
     IClock clock)
 {
     public const int MaxRows = 1000;
@@ -63,13 +64,15 @@ public sealed class SalesQueries(
         var returns = await sales.ListReturnsAsync(sale.Id, cancellationToken);
         return new SaleDetails(sale.Id, sale.Number, StoreTime.ToLocal(sale.OccurredAt, zone), cashier, sale.CustomerName, sale.PriceMode,
             sale.Lines.Select(l => new SaleLineView(l.LineNumber, l.Name, l.Sku, l.UnitCode, l.Quantity.Value, l.UnitPrice.Amount, l.ListPrice.Amount,
-                l.PriceSource, l.LineDiscount.Amount + l.SaleDiscountShare.Amount, l.Net.Amount, l.Note, l.ParentLineNumber)).ToList(),
+                l.PriceSource, l.LineDiscount.Amount + l.SaleDiscountShare.Amount, l.Net.Amount, l.Note, l.ParentLineNumber, l.MealName)).ToList(),
             sale.Payments.Select(p => new SalePaymentView(p.MethodName, p.Amount.Amount, p.Tendered.Amount, p.Change.Amount, p.Reference)).ToList(),
             sale.GrossTotal.Amount, sale.LineDiscounts.Amount + sale.SaleDiscount.Amount, sale.Total.Amount, sale.VatAmount.Amount, sale.Change.Amount,
             sale.Status == SaleStatus.Voided, saleVoid?.SeriesNumber ?? saleVoid?.Number, saleVoid?.Reason,
             sale.Status == SaleStatus.Completed && returns.Count == 0 && StoreTime.Day(sale.OccurredAt, zone) == StoreTime.Day(clock.UtcNow, zone),
             sale.InvoiceNumber, sale.SpecialDiscountType, sale.SpecialDiscounts.Amount, sale.VatExemptions.Amount, returns.Sum(r => r.Total.Amount),
-            returns.Count > 0, sale.BuyerName, RecipientText(sale), sale.OrderType);
+            returns.Count > 0, sale.BuyerName, RecipientText(sale), sale.OrderType, sale.OrderCode,
+            sale.OrderCode is not null && await orders.GetBySaleAsync(sale.Id, cancellationToken) is
+                { KitchenStatus: Domain.Food.KitchenStatus.Preparing or Domain.Food.KitchenStatus.Ready });
     }
 
     /// <summary>"Juan Cruz · ID ••••1234" (masked; the full ID number is never shown).</summary>

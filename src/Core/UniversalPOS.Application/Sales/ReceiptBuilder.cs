@@ -100,6 +100,12 @@ public static partial class ReceiptBuilder
             lines.Add(new ReceiptColumnsLine("Channel", channel));
         }
 
+        if (s.OrderCode is not null)
+        {
+            lines.Add(new ReceiptTextLine("YOUR ORDER NUMBER", ReceiptAlignment.Center));
+            lines.Add(new ReceiptTextLine(s.OrderCode, ReceiptAlignment.Center, Bold: true, DoubleSize: true));
+        }
+
         lines.Add(new ReceiptSeparatorLine());
         foreach (var l in s.Lines)
         {
@@ -112,6 +118,11 @@ public static partial class ReceiptBuilder
             }
 
             lines.Add(new ReceiptTextLine(indent + (l.ParentLineNumber is null ? l.Name : "+ " + l.Name)));
+            if (l.MealName is not null)
+            {
+                lines.Add(new ReceiptTextLine($"{indent}  {l.MealName}"));
+            }
+
             if (l.Note is not null)
             {
                 lines.Add(new ReceiptTextLine($"{indent}  * {l.Note}"));

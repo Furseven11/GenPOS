@@ -180,6 +180,45 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
         return rows;
     }
 
+    public async Task<IReadOnlyList<SizeAggregate>> FastSizesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = new List<SizeAggregate>();
+        await RunAsync(async connection =>
+        {
+            await using var cmd = Command(connection, Period(branchId, fromUtc, toUtc),
+                "SELECT l.product_id, l.unit_id, MAX(l.name), SUM(l.quantity), SUM(l.net), COUNT(DISTINCT s.id) FROM sale_lines l JOIN sales s ON s.id = l.sale_id " +
+                "WHERE s.branch_id = $branch AND s.status = 'Completed' AND s.occurred_at >= $from AND s.occurred_at < $to AND s.order_code IS NOT NULL " +
+                "GROUP BY l.product_id, l.unit_id");
+            await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await r.ReadAsync(cancellationToken))
+            {
+                rows.Add(new SizeAggregate(Guid.Parse(r.GetString(0)), Guid.Parse(r.GetString(1)), r.GetString(2), M(r.GetInt64(3)), M(r.GetInt64(4)), r.GetInt32(5)));
+            }
+        }, cancellationToken);
+        return rows;
+    }
+
+    public async Task<IReadOnlyList<MealAggregate>> FastMealsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = new List<MealAggregate>();
+        await RunAsync(async connection =>
+        {
+            await using var cmd = Command(connection, Period(branchId, fromUtc, toUtc),
+                "SELECT l.meal_name, MAX(l.name), SUM(l.quantity), SUM(l.net + (SELECT COALESCE(SUM(c.net), 0) FROM sale_lines c " +
+                "WHERE c.sale_id = l.sale_id AND c.parent_line_number = l.line_number)), COUNT(DISTINCT s.id) FROM sale_lines l JOIN sales s ON s.id = l.sale_id " +
+                "WHERE s.branch_id = $branch AND s.status = 'Completed' AND s.occurred_at >= $from AND s.occurred_at < $to AND l.meal_name IS NOT NULL " +
+                "GROUP BY l.meal_name, l.product_id, l.unit_id");
+            await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await r.ReadAsync(cancellationToken))
+            {
+                rows.Add(new MealAggregate(r.GetString(0), r.GetString(1), M(r.GetInt64(2)), M(r.GetInt64(3)), r.GetInt32(4)));
+            }
+        }, cancellationToken);
+        return rows;
+    }
+
     public async Task<IReadOnlyList<PurchaseAggregate>> PurchasesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, bool byProduct,
         CancellationToken cancellationToken = default)
     {

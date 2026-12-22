@@ -27,6 +27,7 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         b.Property<Domain.Common.Money>(LocalDbContext.SaleCostTotal).HasColumnName("cost_total");
         b.Ignore(x => x.ChargedAmount);
         b.Property(x => x.InvoiceNumber).HasMaxLength(20);
+        b.Property(x => x.OrderCode).HasMaxLength(Domain.Food.OpenOrder.CodeMaxLength);
         b.Property(x => x.SpecialDiscountType).HasMaxLength(20);
         b.Property(x => x.BeneficiaryName).HasMaxLength(100);
         b.Property(x => x.SpecialSplit).HasConversion<string>().HasMaxLength(20).HasDefaultValue(Domain.Compliance.GroupSplit.None);
@@ -65,6 +66,7 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
             o.Property(x => x.SpecialKind).HasConversion<string>().HasMaxLength(20);
             o.Property(x => x.SpecialShare).HasConversion<DecimalToScaledLongConverter>();
             o.Property(x => x.Note).HasMaxLength(SaleLine.NoteMaxLength);
+            o.Property(x => x.MealName).HasMaxLength(SaleLine.MealNameMaxLength);
             o.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
             o.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
             o.HasIndex(x => x.ProductId);

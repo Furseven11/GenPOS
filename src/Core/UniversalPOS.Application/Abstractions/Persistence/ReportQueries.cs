@@ -32,6 +32,11 @@ public sealed record MethodAggregate(string Code, string Name, int Payments, dec
 public sealed record StockAggregate(Guid ProductId, string Sku, string Name, string? Category, string BaseUnit, decimal OnHand, decimal AverageCost,
     decimal Value, decimal ReorderLevel, DateTimeOffset? LastSoldAt);
 
+/// <param name="Name">With its size, as printed on the receipt.</param>
+public sealed record SizeAggregate(Guid ProductId, Guid UnitId, string Name, decimal Quantity, decimal Net, int Sales);
+
+public sealed record MealAggregate(string MealName, string ItemName, decimal Quantity, decimal Net, int Sales);
+
 public sealed record MovementAggregate(Guid ProductId, string Sku, string Name, string Type, string? Reason, decimal Quantity, decimal Cost, int Count);
 
 public sealed record PurchaseAggregate(string Supplier, Guid? ProductId, string? Product, decimal Quantity, decimal Cost, int Deliveries);
@@ -88,6 +93,12 @@ public interface IReportQueries
 
     /// <summary>Completed food sales in a period, one row each (Sprint 08e Step 4).</summary>
     Task<IReadOnlyList<FoodSaleRow>> FoodSalesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
+
+    /// <summary>Fast order items by size (docs/SPRINT-12.md §4): completed sales, meal parts and extras included.</summary>
+    Task<IReadOnlyList<SizeAggregate>> FastSizesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
+
+    /// <summary>Meals sold by the item they were made with; the amount is the item with its parts and extras.</summary>
+    Task<IReadOnlyList<MealAggregate>> FastMealsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
 
     /// <summary>E-journal entries of a document type on a terminal (e.g. REPRINT).</summary>
     Task<IReadOnlyList<JournalDocRow>> JournalDocumentsAsync(Guid deviceId, string documentType, DateTimeOffset fromUtc, DateTimeOffset toUtc,

@@ -20,7 +20,7 @@ namespace UniversalPOS.Application.Food;
 /// be moved between orders and orders merged. Paying goes through the normal checkout, which closes the order in the same
 /// transaction as the sale.
 /// </summary>
-public sealed class OpenOrderHandler(
+public sealed partial class OpenOrderHandler(
     IAuthorizationService authorization,
     CartPricer pricer,
     IOpenOrderRepository orders,
@@ -32,6 +32,7 @@ public sealed class OpenOrderHandler(
     IUserRepository users,
     IBranchRepository branches,
     IBusinessProfileRepository profiles,
+    IAppSettingsRepository appSettings,
     IUnitOfWork unitOfWork,
     IOutboxWriter outbox,
     IAuditLog auditLog,
@@ -831,6 +832,9 @@ public sealed class OpenOrderHandler(
         o.SaleId,
         o.ClosedAt,
         o.CloseReason,
+        o.Code,
+        KitchenStatus = o.KitchenStatus.ToString(),
+        o.LateMinutes,
         Lines = data.Lines,
     };
 

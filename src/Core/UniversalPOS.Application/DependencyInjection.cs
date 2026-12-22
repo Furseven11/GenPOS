@@ -98,6 +98,8 @@ public static class DependencyInjection
         services.AddScoped<EServices.ServiceHandler>();
         services.AddScoped<Food.FoodHandler>();
         services.AddScoped<Food.OpenOrderHandler>();
+        services.AddScoped<Food.FastFoodHandler>();
+        services.AddScoped<Food.RecipeHandler>();
 
         // Header search over screens, settings and records
         services.AddScoped<Search.AppSearchHandler>();
