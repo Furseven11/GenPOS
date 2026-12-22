@@ -1,6 +1,9 @@
-# Sprint 11 — Owner sign-up and free trial (PLAN, not approved)
+# Sprint 11 — Owner sign-up and free trial (plan, approved Dec 22)
 
-Status: **draft for the owner's approval (Dec 22).** Nothing here is built yet. Depends on Sprint 10 Step 4 (portal
+Status: **APPROVED by the owner Dec 22 with all suggested answers** (option A, 30-day trial with 1 store and 1 device,
+7 days' grace, upgrades approved by hand, build after Sprint 10 Step 4). Sign-up codes are sent from
+**`possupport@fourseventechnology.com`** (Hostinger mailbox; its SMTP password goes only in the server `.env`). Nothing
+here is built yet. Depends on Sprint 10 Step 4 (portal
 online over HTTPS at `pos.fourseventechnology.com`), because sign-up and Google sign-in need a public HTTPS address.
 
 ## 1. What the owner asked (Dec 22)
@@ -17,8 +20,8 @@ Today a business is born on a device ("Start offline") and joins the cloud when 
 **Link business** code that only the server admin can make. Sign-up replaces that admin step:
 
 1. **Sign up** on the portal: email + password, or Google. Accept the terms and privacy notice (Data Privacy Act).
-2. **Verify the email**: Google already did; for email sign-up a 6-digit code is sent (owner's Hostinger mailbox over
-   SMTP, free with the current plan; SMTP password only in the server `.env`).
+2. **Verify the email**: Google already did; for email sign-up a 6-digit code is sent from
+   `possupport@fourseventechnology.com` (Hostinger SMTP, free with the current plan; password only in the server `.env`).
 3. **Set up the authenticator** (same page as today's first setup). No portal access without it.
 4. The portal shows a **Link business code** for the new account. On the device: *Settings › Link to account* (already
    built in Sprint 02). The device's offline business becomes this account's business, and its records start uploading.
@@ -83,7 +86,7 @@ licensing plan comes into this sprint; per-plan device limits come with it.
 3. **Sign-up**: email + password with email code, or Google; terms/privacy; authenticator; Link business code page.
 4. **Owner admin**: CLI to list accounts, extend a trial, move to a plan, suspend (audited).
 
-## 7. Questions for the owner
+## 7. Questions for the owner (answered Dec 22: yes to all suggestions; sender possupport@)
 
 1. Option A (one database with RLS) for keeping accounts apart? (Recommended.)
 2. Trial: 30 days, 1 store, 1 device, the feature list in §4? Anything to add or remove?
