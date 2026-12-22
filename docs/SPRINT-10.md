@@ -277,7 +277,8 @@ With option B, **Cloudflare Access** (free) can also hide the portal's sign-in p
    behind Caddy already reachable from the internet on its own domain (router forwards 80/443 to 192.168.1.78)? If
    yes, **option A (port forwarding, nothing new to open)**; if not, or the line is behind CGNAT, **option B (Cloudflare
    Tunnel)**. Decided at Step 4; Steps 1–3 need neither.
-2. **Who signs in to the portal at first?** **Owner only (Owner/Admin roles)**; store managers later.
+2. **Who signs in to the portal?** Decided Dec 22: **the owner only.** No portal accounts for staff or store managers and
+   no portal Users page; the owner's sign-in is made on the server (`tm-admin.sh portal-user create`).
 3. **Sync timing.** **Every 2 minutes while online, and right after a Z-reading**, on Wi-Fi or mobile data.
 4. **Product photos.** **Not synced in this sprint** (they are large); each device keeps its own photos.
 5. **Editing products in two places.** **Server wins, with a conflict log**; devices can still add and edit products
