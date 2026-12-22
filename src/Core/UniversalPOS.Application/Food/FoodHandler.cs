@@ -104,7 +104,9 @@ public sealed class FoodHandler(
             }
         }
 
-        s = s with { ServiceChargeProductId = serviceProductId };
+        // Once the store answered "What does this store sell?", that answer decides; the switch here stays as it was.
+        var enabled = await licences.ChosenModulesAsync(actor.TenantId, cancellationToken) is null ? s.Enabled : before.Enabled;
+        s = s with { ServiceChargeProductId = serviceProductId, Enabled = enabled };
         await unitOfWork.ExecuteAsync(async ct =>
         {
             if (created is not null)

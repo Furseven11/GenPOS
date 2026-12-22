@@ -72,6 +72,28 @@ public sealed class PlanTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task The_licence_carries_the_accounts_own_modules_and_the_switches_of_the_devices_own_store()
+    {
+        using var device = new TestDevice(factory) { HardwareHash = NewHardware() };
+        var enrolled = await device.EnrolAsync(await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.LinkBusiness, plan: "trial"), TestDevice.NewBusiness());
+        var ends = DateTimeOffset.UtcNow.AddDays(20);
+        await SqlAsync($"""
+            INSERT INTO platform.account_modules (account_id, module, included, ends_at, updated_at)
+                SELECT a.id, m.module, m.included, m.ends_at, now() FROM platform.accounts a,
+                    (VALUES ('fastfood', true, '{ends:O}'::timestamptz), ('credit', true, NULL), ('recipes', true, now() - interval '1 day'), ('store', false, NULL)) m(module, included, ends_at)
+                WHERE a.tenant_id = '{enrolled.TenantId}';
+            INSERT INTO platform.store_modules (tenant_id, branch_id, module, enabled, updated_at) VALUES ('{enrolled.TenantId}', '{enrolled.BranchId}', 'credit', false, now());
+            """);
+
+        var licence = await LicenceAsync(enrolled.Tokens.AccessToken);
+        licence.Features.Order().ShouldBe(["credit", "fastfood"]); // recipes has ended
+        licence.Off.ShouldBe(["store"]);
+        licence.StoreOff.ShouldBe(["credit"]);
+        licence.ModuleEnds!.ShouldHaveSingleItem().Key.ShouldBe("fastfood");
+        licence.ModuleEnds!["fastfood"].ShouldBe(ends, TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
     public async Task A_join_code_made_before_the_limit_was_reached_does_not_get_around_it()
     {
         using var first = new TestDevice(factory);

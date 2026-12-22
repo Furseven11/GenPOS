@@ -118,6 +118,11 @@ public sealed class CheckoutHandler(
             throw new ValidationException("These items belong to an open order. Open the order to pay it.");
         }
 
+        if (openOrder is null && !trustedPrices)
+        {
+            await EnsureModuleAsync(actor, command.Cart, cancellationToken);
+        }
+
         var tip = await TipAsync(actor, command, priced, cancellationToken);
         var tenders = Tenders(priced.Settings, command.Tenders, tip);
         var charged = new Money(tenders.Where(t => t.MethodCode == PaymentMethodSetting.AccountCode).Sum(t => t.Given.Amount));
@@ -278,6 +283,18 @@ public sealed class CheckoutHandler(
             : null;
         return new CompleteSaleResult(s.Id, s.Number, s.Total.Amount, s.Tendered.Amount, s.Change.Amount,
             s.Payments.Any(p => priced.Settings.Method(p.MethodCode)?.IsCash == true), s.ChargedAmount.Amount, customerBalance, s.InvoiceNumber);
+    }
+
+    /// <summary>New sales only of the kinds this store sells (docs/SPRINT-12.md §1). An open order can always be paid.</summary>
+    private async Task EnsureModuleAsync(Actor actor, CartInput cart, CancellationToken ct)
+    {
+        var modules = await pricer.ModulesAsync(actor.TenantId, ct);
+        var (on, name) = cart.OrderType == OrderType.None ? (modules.Store, "Store selling")
+            : (modules.Food, "Carinderia");
+        if (!on)
+        {
+            throw new ValidationException($"{name} is off for this store. It can be turned on in Settings › What does this store sell?");
+        }
     }
 
     private async Task<DiscountRecipient?> RecipientAsync(DiscountRecipientInput? input, CancellationToken ct)

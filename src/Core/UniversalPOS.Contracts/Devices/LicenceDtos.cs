@@ -3,6 +3,9 @@ using System.Text;
 namespace UniversalPOS.Contracts.Devices;
 
 /// <summary>What the server signs for one device: its business's plan and until when (docs/SPRINT-11.md §4).</summary>
+/// <param name="Off">Sprint 12: modules taken out of the account. Older apps ignore this and the next two.</param>
+/// <param name="StoreOff">Modules switched off for the device's store on the portal.</param>
+/// <param name="ModuleEnds">Modules in <paramref name="Features"/> that the account has only until a date.</param>
 public sealed record LicencePayload(
     Guid DeviceId,
     Guid TenantId,
@@ -14,7 +17,10 @@ public sealed record LicencePayload(
     bool Suspended,
     DateTimeOffset? EndsAt,
     int GraceDays,
-    DateTimeOffset IssuedAt);
+    DateTimeOffset IssuedAt,
+    IReadOnlyList<string>? Off = null,
+    IReadOnlyList<string>? StoreOff = null,
+    IReadOnlyDictionary<string, DateTimeOffset>? ModuleEnds = null);
 
 /// <param name="Payload">JSON of <see cref="LicencePayload"/>, exactly as signed.</param>
 /// <param name="Signature">Base64 DER ECDSA-SHA256 over <see cref="LicenceSigning.Bytes"/>.</param>

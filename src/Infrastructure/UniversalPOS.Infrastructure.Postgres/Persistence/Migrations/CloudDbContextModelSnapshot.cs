@@ -493,6 +493,35 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                     b.ToTable("tenants", "platform");
                 });
 
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudAccountModuleRecord", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("Module")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("module");
+
+                    b.Property<DateTimeOffset?>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<bool>("Included")
+                        .HasColumnType("boolean")
+                        .HasColumnName("included");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("AccountId", "Module")
+                        .HasName("pk_account_modules");
+
+                    b.ToTable("account_modules", "platform");
+                });
+
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudAccountRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1450,6 +1479,38 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                     b.ToTable("stock_movements", "reporting");
                 });
 
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudStoreModuleRecord", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("Module")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("module");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("TenantId", "BranchId", "Module")
+                        .HasName("pk_store_modules");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_store_modules_branch_id");
+
+                    b.ToTable("store_modules", "platform");
+                });
+
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudSupplierLedgerRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1746,6 +1807,16 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasConstraintName("fk_business_profiles_tenants_tenant_id");
                 });
 
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudAccountModuleRecord", b =>
+                {
+                    b.HasOne("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudAccountRecord", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_account_modules_accounts_account_id");
+                });
+
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudAccountRecord", b =>
                 {
                     b.HasOne("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudPlanRecord", null)
@@ -1754,6 +1825,16 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_accounts_plans_plan_code");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudStoreModuleRecord", b =>
+                {
+                    b.HasOne("UniversalPOS.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_modules_branches_branch_id");
                 });
 
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudTrialDeviceRecord", b =>

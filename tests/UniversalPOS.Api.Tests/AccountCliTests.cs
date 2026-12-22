@@ -73,6 +73,19 @@ public sealed class AccountCliTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Modules_are_added_with_or_without_an_end_date_and_removed()
+    {
+        var business = await TrialAsync();
+        (await RunAsync("account", "modules", "--business", business)).ShouldContain("no   fastfood");
+        (await RunAsync("account", "add-module", "--business", business, "--module", "fastfood", "--days", "90")).ShouldContain("yes  fastfood");
+        (await RunAsync("account", "remove-module", "--business", business, "--module", "store")).ShouldContain("no   store");
+        (await RefusedAsync("account", "remove-module", "--business", business, "--module", "fastfood")).Message.ShouldContain("nothing to sell with");
+        (await RefusedAsync("account", "add-module", "--business", business, "--module", "teleport")).Message.ShouldContain("teleport");
+        (await RefusedAsync("account", "remove-module", "--business", business, "--module", "store", "--days", "3")).Message.ShouldContain("--days");
+        (await RunAsync("account", "add-module", "--business", business, "--module", "store")).ShouldContain("yes  store");
+    }
+
+    [Fact]
     public async Task Plans_are_settings_and_mistakes_are_refused()
     {
         var code = "P" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();

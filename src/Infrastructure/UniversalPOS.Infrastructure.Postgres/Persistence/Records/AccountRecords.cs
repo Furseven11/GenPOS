@@ -38,3 +38,25 @@ public sealed class CloudTrialDeviceRecord
     public Guid AccountId { get; set; }
     public DateTimeOffset StartedAt { get; set; }
 }
+
+/// <summary><c>platform.account_modules</c>: a module added to an account on top of its plan, or taken out of it (Sprint 12).</summary>
+public sealed class CloudAccountModuleRecord
+{
+    public Guid AccountId { get; set; }
+    public string Module { get; set; } = null!;
+    public bool Included { get; set; }
+
+    /// <summary>An added module counts until then; null = no end.</summary>
+    public DateTimeOffset? EndsAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary><c>platform.store_modules</c>: the owner's switches per store on the portal. No row = on (Sprint 12).</summary>
+public sealed class CloudStoreModuleRecord
+{
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public string Module { get; set; } = null!;
+    public bool Enabled { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}

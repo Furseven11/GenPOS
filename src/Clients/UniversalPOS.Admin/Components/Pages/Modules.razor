@@ -1,0 +1,92 @@
+@page "/modules"
+@inject PortalModulesHandler Handler
+
+<PageTitle>Stores and modules · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Stores and modules</h1>
+        <p class="muted">Choose what each store uses. A device takes the change on its next upload.</p>
+    </div>
+</div>
+
+@if (Saved is not null)
+{
+    <p class="ok-line" role="status"><Icon Name="check_circle" /> Saved for @Saved. Its devices change on their next upload.</p>
+}
+
+@if (Error is not null)
+{
+    <p class="alert alert--error" role="alert">@Error</p>
+}
+
+@if (View is { } v)
+{
+    @if (v.Stores.Count == 0)
+    {
+        <section class="card"><p class="empty">No stores yet. They appear here after your first device is linked.</p></section>
+    }
+    @foreach (var s in v.Stores)
+    {
+        <section class="card card--narrow">
+            <h2 class="card-title">@s.StoreName <span class="small muted">(@s.StoreCode)</span></h2>
+            <form method="post" @formname="@($"modules-{s.StoreId}")" @onsubmit="SaveAsync" class="form">
+                <AntiforgeryToken />
+                <input type="hidden" name="store" value="@s.StoreId" />
+                @foreach (var m in v.Modules)
+                {
+                    <label class="check">
+                        <input type="checkbox" name="module" value="@m.Module" checked="@(m.Bought && !s.Off.Contains(m.Module))" disabled="@(!m.Bought)" />
+                        <span>@m.Name
+                            @if (!m.Bought)
+                            {
+                                <Badge Kind="neutral" Text="Not bought" />
+                            }
+                            else if (m.EndsAt is { } ends)
+                            {
+                                <span class="small muted">until @ends.ToOffset(TimeSpan.FromHours(8)).ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</span>
+                            }
+                        </span>
+                    </label>
+                }
+                <button type="submit" class="btn btn-primary">Save @s.StoreName</button>
+            </form>
+        </section>
+    }
+    <p class="small muted">Switching a module off hides its screens and stops new sales of that kind in the store. Past records stay, and
+        switching it back on brings everything back. To buy another module, contact us.</p>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private PortalModulesView? View { get; set; }
+
+    private string? Saved { get; set; }
+
+    private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync() => View = await Handler.GetAsync((await Auth).User.Actor());
+
+    private async Task SaveAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        var form = Http.Request.Form;
+        try
+        {
+            var store = Guid.TryParse(form["store"], out var id) ? id : Guid.Empty;
+            await Handler.SaveAsync(actor, store, form["module"].OfType<string>().ToHashSet(StringComparer.Ordinal));
+            Saved = View?.Stores.FirstOrDefault(s => s.StoreId == store)?.StoreName;
+        }
+        catch (Exception ex) when (ex is PortalNotFoundException or PortalCatalogException)
+        {
+            Error = ex.Message;
+        }
+
+        View = await Handler.GetAsync(actor);
+    }
+}

@@ -83,6 +83,7 @@ public static class DependencyInjection
         services.AddScoped<IServiceWalletRepository, ServiceWalletRepository>();
         services.AddScoped<IServiceSettingsRepository, ServiceSettingsRepository>();
         services.AddScoped<IFoodSettingsRepository, FoodSettingsRepository>();
+        services.AddScoped<IBusinessSettingsStore, BusinessSettingsStore>();
         services.AddScoped<IMenuAvailabilityRepository, MenuAvailabilityRepository>();
         services.AddScoped<IOpenOrderRepository, OpenOrderRepository>();
         services.AddScoped<IKitchenTicketRepository, KitchenTicketRepository>();

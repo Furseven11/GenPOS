@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Domain.Devices;
 using UniversalPOS.Domain.Licensing;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
@@ -19,6 +20,9 @@ internal static class AccountCli
                admin account extend --business CODE | --email ADDRESS --days N
                admin account set-plan --business CODE | --email ADDRESS --plan CODE [--days N]
                admin account suspend|resume --business CODE | --email ADDRESS
+               admin account modules --business CODE | --email ADDRESS
+               admin account add-module --business CODE | --email ADDRESS --module NAME [--days N]
+               admin account remove-module --business CODE | --email ADDRESS --module NAME
                admin plan list
                admin plan set CODE [--new] [--name TEXT] [--stores N|none] [--devices N|none] [--days N|none] [--grace N] [--features all|none|a,b]
         """;
@@ -69,6 +73,48 @@ internal static class AccountCli
                 var a = await FindAsync(db, rest, ct);
                 a.Status = args[2] == "suspend" ? "Suspended" : "Active";
                 return await SaveAsync(db, a, output, ct);
+            }
+
+            case ["admin", "account", "modules", .. var rest]:
+                await ModulesAsync(db, await FindAsync(db, rest, ct), now, output, ct);
+                return 0;
+
+            case ["admin", "account", "add-module" or "remove-module", .. var rest]:
+            {
+                var a = await FindAsync(db, rest, ct);
+                var add = args[2] == "add-module";
+                var module = Option(rest, "--module")?.Trim().ToLowerInvariant() ?? throw new ArgumentException("Give --module NAME.");
+                if (!PlanFeatures.All.Contains(module))
+                {
+                    throw new ArgumentException($"Unknown module '{module}'. Use {string.Join(", ", PlanFeatures.All)}.");
+                }
+
+                var days = Days(rest);
+                if (!add && days is not null)
+                {
+                    throw new ArgumentException("--days goes with add-module only; a removed module is gone from the next upload.");
+                }
+
+                var rows = await db.AccountModules.Where(m => m.AccountId == a.Id).ToListAsync(ct);
+                var plan = await PlanAsync(db, a.PlanCode, ct);
+                var after = rows.Where(m => m.Module != module).Select(m => new AccountModule(m.Module, m.Included, m.EndsAt))
+                    .Append(new AccountModule(module, add, null)).ToList();
+                var info = new AccountInfo(a.Id, a.TenantId, ToPlan(plan), false, null, a.CreatedAt, a.StartedAt, a.EndsAt, after);
+                if (!PlanFeatures.SellingModules.Any(m => info.Includes(m, now)))
+                {
+                    throw new ArgumentException("That would leave the account with nothing to sell with. Add store, food or fastfood first.");
+                }
+
+                var row = rows.FirstOrDefault(m => m.Module == module);
+                if (row is null)
+                {
+                    db.AccountModules.Add(row = new CloudAccountModuleRecord { AccountId = a.Id, Module = module });
+                }
+
+                (row.Included, row.EndsAt, row.UpdatedAt) = (add, days is { } d ? now.AddDays(d) : null, now);
+                await db.SaveChangesAsync(ct);
+                await ModulesAsync(db, a, now, output, ct);
+                return 0;
             }
 
             case ["admin", "plan", "list"]:
@@ -146,6 +192,31 @@ internal static class AccountCli
             output.WriteLine("No accounts.");
         }
     }
+
+    private static async Task ModulesAsync(CloudDbContext db, CloudAccountRecord a, DateTimeOffset now, TextWriter output, CancellationToken ct)
+    {
+        var own = await db.AccountModules.AsNoTracking().Where(m => m.AccountId == a.Id)
+            .Select(m => new AccountModule(m.Module, m.Included, m.EndsAt)).ToListAsync(ct);
+        var info = new AccountInfo(a.Id, a.TenantId, ToPlan(await PlanAsync(db, a.PlanCode, ct)), false, null, a.CreatedAt, a.StartedAt, a.EndsAt, own);
+        foreach (var module in PlanFeatures.All)
+        {
+            var mine = own.FirstOrDefault(m => m.Module == module);
+            var why = mine switch
+            {
+                { Included: false } => "removed from this account",
+                { EndsAt: { } ends } when ends > now => $"added until {Local(ends)} (PH)",
+                { EndsAt: { } ends } => $"added until {Local(ends)} (PH), ended",
+                { } => "added",
+                null => $"plan {a.PlanCode}",
+            };
+            output.WriteLine($"{(info.Includes(module, now) ? "yes" : "no "),-4} {module,-10} {PlanFeatures.Describe(module),-34} {why}");
+        }
+
+        output.WriteLine("Devices take changes with their next upload.");
+    }
+
+    private static PlanInfo ToPlan(CloudPlanRecord p) =>
+        new(p.Code, p.Name, p.MaxStores, p.MaxDevices, p.Features, p.DurationDays, p.GraceDays, p.IsTrial);
 
     private static string State(CloudAccountRecord a, CloudPlanRecord p, DateTimeOffset now) => a switch
     {

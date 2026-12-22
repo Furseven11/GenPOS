@@ -67,8 +67,16 @@ public sealed class CartPricer(
         var soldOut = productMap.Values.Any(p => p.Type == ProductType.Menu)
             ? await menuAvailability.ListSoldOutAsync(actor.BranchId, ct)
             : new HashSet<Guid>();
-        var addOns = cart.Lines.Any(l => l.AddOnOf is not null) ? await AddOnContextAsync(actor.TenantId, ct) : null;
-        var food = addOns?.Settings ?? (cart.OrderType != OrderType.None ? await licences.FoodAsync(foodSettings, actor.TenantId, ct) : null);
+
+        // An order that is already open keeps its prices and service charge, also after its module was switched off.
+        var isOrder = cart.Lines.Any(l => l.OrderLineId is not null);
+        var needsFood = cart.OrderType != OrderType.None || cart.Lines.Any(l => l.AddOnOf is not null);
+        var food = !needsFood ? null
+            : isOrder ? (await foodSettings.GetAsync(actor.TenantId, ct)) with { Enabled = true }
+            : await licences.FoodAsync(foodSettings, actor.TenantId, ct);
+        var addOns = cart.Lines.Any(l => l.AddOnOf is not null)
+            ? new AddOnContext(food!, (await categories.ListAsync(actor.TenantId, ct)).ToDictionary(c => c.Id, c => c.ParentId))
+            : null;
         if (cart.OrderType != OrderType.None && food is not { Enabled: true })
         {
             // Dine-in, take-out and delivery belong to the Carinderia till; a store sale never carries them.
@@ -351,9 +359,6 @@ public sealed class CartPricer(
     /// <summary>The food settings and each category's parent, for add-on checks.</summary>
     private sealed record AddOnContext(Domain.Food.FoodSettings Settings, IReadOnlyDictionary<Guid, Guid?> CategoryParents);
 
-    private async Task<AddOnContext> AddOnContextAsync(Guid tenantId, CancellationToken ct) =>
-        new(await licences.FoodAsync(foodSettings, tenantId, ct), (await categories.ListAsync(tenantId, ct)).ToDictionary(c => c.Id, c => c.ParentId));
-
     /// <summary>A category and its parents (an add-on group on "Ulam" also covers "Ulam › Pork").</summary>
     internal static IReadOnlyCollection<Guid> CategoryChain(Guid? categoryId, IReadOnlyDictionary<Guid, Guid?> parents)
     {
@@ -398,6 +403,8 @@ public sealed class CartPricer(
     }
 
     internal Task<SalesSettings> SettingsAsync(Guid tenantId, CancellationToken ct) => salesSettings.GetAsync(tenantId, ct);
+
+    internal Task<Domain.Licensing.ActiveModules> ModulesAsync(Guid tenantId, CancellationToken ct) => licences.ModulesAsync(foodSettings, tenantId, ct);
 
     internal Task<Domain.Food.FoodSettings> FoodSettingsAsync(Guid tenantId, CancellationToken ct) => licences.FoodAsync(foodSettings, tenantId, ct);
 

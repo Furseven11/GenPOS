@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<DeviceAccessState>();
         services.TryAddSingleton<Licensing.LicenceCache>();
         services.AddScoped<Licensing.LicenceGate>();
+        services.AddScoped<Licensing.StoreModulesHandler>();
         services.AddScoped<Licensing.LicenceStatusHandler>();
         services.AddScoped<PermissionResolver>();
         services.AddScoped<IAuthorizationService, AuthorizationService>();
@@ -143,6 +144,7 @@ public static class DependencyInjection
         services.AddScoped<RevokeDeviceHandler>();
         services.AddScoped<Portal.PortalDashboardHandler>();
         services.AddScoped<Portal.PortalDevicesHandler>();
+        services.AddScoped<Portal.PortalModulesHandler>();
         services.AddScoped<Portal.PortalReportsHandler>();
         services.AddScoped<Portal.PortalMonthlyExportHandler>();
         services.AddScoped<Portal.PortalCatalogHandler>();

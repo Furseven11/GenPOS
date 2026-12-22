@@ -37,7 +37,7 @@ public sealed class PortalCatalogException(string message) : Exception(message);
 public static class PortalPlan
 {
     /// <summary>A business without an account row is not limited, like a device without a licence.</summary>
-    public static bool HasCentral(AccountInfo? account) => account?.Plan.Includes(PlanFeatures.Central) ?? true;
+    public static bool HasCentral(AccountInfo? account) => account?.Includes(PlanFeatures.Central, DateTimeOffset.UtcNow) ?? true;
 
     internal static async Task EnsureCentralAsync(IAccountStore accounts, PortalActor actor, CancellationToken cancellationToken)
     {

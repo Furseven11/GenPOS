@@ -37,12 +37,16 @@ public sealed class LicenceCache
 /// Without a licence (business never linked, or an older server) nothing is limited. Only new sales and the plan's extra
 /// features are ever held back; viewing, exporting, backups, readings and uploads never are.
 /// </summary>
-public sealed class LicenceGate(IAppSettingsRepository settings, IDeviceSignatureVerifier signatures, LicenceCache cache, IClock clock)
+public sealed class LicenceGate(IAppSettingsRepository settings, IDeviceSignatureVerifier signatures, LicenceCache cache, IClock clock,
+    IBusinessSettingsStore businessSettings)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <summary>The licence, without the modules whose own end date has passed.</summary>
     public async Task<DeviceLicence?> GetAsync(CancellationToken cancellationToken = default) =>
-        await settings.GetAsync(AppSettingKeys.CloudLicence, cancellationToken) is { Length: > 0 } stored ? cache.Get(stored, Read) : null;
+        await settings.GetAsync(AppSettingKeys.CloudLicence, cancellationToken) is { Length: > 0 } stored && cache.Get(stored, Read) is { } licence
+            ? licence.ModuleEnds is null ? licence : licence.At(await NowAsync(licence, cancellationToken))
+            : null;
 
     /// <summary>
     /// The later of the device's clock, the time the licence was signed and the latest time seen before: setting the clock back
@@ -117,14 +121,38 @@ public sealed class LicenceGate(IAppSettingsRepository settings, IDeviceSignatur
         }
     }
 
-    /// <summary>Food service settings as the plan allows them: switched off when the plan has no carinderia, kept as they are otherwise.</summary>
-    public async Task<FoodSettings> FoodAsync(IFoodSettingsRepository foodSettings, Guid tenantId, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// The modules that work on this device (docs/SPRINT-12.md §1): bought, switched on for the store on the portal, and chosen in
+    /// "What does this store sell?". A store that never made that choice works as before modules existed.
+    /// </summary>
+    public async Task<ActiveModules> ModulesAsync(IFoodSettingsRepository foodSettings, Guid tenantId, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(foodSettings);
+        var chosen = await ChosenModulesAsync(tenantId, cancellationToken)
+                     ?? new StoreModuleChoice(true, (await foodSettings.GetAsync(tenantId, cancellationToken)).Enabled, false, true);
+        var licence = await GetAsync(cancellationToken);
+        bool Allowed(string module) => licence?.Includes(module) ?? true;
+        var food = chosen.Food && Allowed(PlanFeatures.Food);
+        var fast = chosen.FastFood && Allowed(PlanFeatures.FastFood);
+        return new ActiveModules(chosen.Store && Allowed(PlanFeatures.Store), food, fast, chosen.EServices && Allowed(PlanFeatures.EServices),
+            (food || fast) && Allowed(PlanFeatures.Recipes));
+    }
+
+    /// <summary>The store's saved answer to "What does this store sell?", or null when it was never asked.</summary>
+    public async Task<StoreModuleChoice?> ChosenModulesAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        await settings.GetAsync(AppSettingKeys.CurrentBranchId, cancellationToken) is { } text && Guid.TryParse(text, out var branch)
+        && await businessSettings.GetAsync<StoreModuleSettings>(tenantId, StoreModuleSettings.Key, cancellationToken) is { } saved
+            ? saved.Stores.GetValueOrDefault(branch)
+            : null;
+
+    /// <summary>
+    /// Food service settings as the modules allow them: on when the store sells as a carinderia or as fast food, off otherwise.
+    /// </summary>
+    public async Task<FoodSettings> FoodAsync(IFoodSettingsRepository foodSettings, Guid tenantId, CancellationToken cancellationToken = default)
+    {
         var food = await foodSettings.GetAsync(tenantId, cancellationToken);
-        return food.Enabled && await GetAsync(cancellationToken) is { } licence && !licence.Includes(PlanFeatures.Food)
-            ? food with { Enabled = false }
-            : food;
+        var on = (await ModulesAsync(foodSettings, tenantId, cancellationToken)).AnyFood;
+        return food.Enabled == on ? food : food with { Enabled = on };
     }
 
     /// <summary>Keeps a licence from the server. Call it inside a unit of work. A licence that is not this device's is refused.</summary>
@@ -169,7 +197,7 @@ public sealed class LicenceGate(IAppSettingsRepository settings, IDeviceSignatur
             }
 
             return new DeviceLicence(p.DeviceId, p.TenantId, p.PlanCode, p.PlanName, p.Features ?? [], p.MaxStores, p.MaxDevices, p.Suspended,
-                p.EndsAt, p.GraceDays, p.IssuedAt);
+                p.EndsAt, p.GraceDays, p.IssuedAt, p.Off, p.StoreOff, p.ModuleEnds);
         }
         catch (JsonException)
         {
@@ -185,8 +213,9 @@ public sealed class LicenceGate(IAppSettingsRepository settings, IDeviceSignatur
 
     private static string Text(DateTimeOffset at) => at.ToString("O", CultureInfo.InvariantCulture);
 
-    private static string NotIncluded(DeviceLicence licence, string feature) =>
-        $"{PlanFeatures.Describe(feature)} is not included in the {licence.PlanName} plan. {LicenceText.Contact}";
+    private static string NotIncluded(DeviceLicence licence, string feature) => licence.Bought(feature)
+        ? $"{PlanFeatures.Describe(feature)} is switched off for this store. The owner can switch it on in the portal, under Stores and modules."
+        : $"{PlanFeatures.Describe(feature)} is not included in the {licence.PlanName} plan. {LicenceText.Contact}";
 }
 
 /// <summary>What the app shows about the plan.</summary>
@@ -247,10 +276,16 @@ internal static class LicenceText
             parts.Add($"For {Count(licence.MaxStores, "store")} and {Count(licence.MaxDevices, "device")}.");
         }
 
-        var missing = PlanFeatures.All.Where(f => !licence.Includes(f)).Select(PlanFeatures.Describe).ToList();
+        var missing = PlanFeatures.All.Where(f => !licence.Bought(f)).Select(PlanFeatures.Describe).ToList();
         if (missing.Count > 0)
         {
             parts.Add($"Not included: {string.Join("; ", missing)}.");
+        }
+
+        var off = PlanFeatures.StoreModules.Where(f => licence.Bought(f) && licence.IsOffForStore(f)).Select(PlanFeatures.Describe).ToList();
+        if (off.Count > 0)
+        {
+            parts.Add($"Switched off for this store: {string.Join("; ", off)}.");
         }
 
         return string.Join(' ', parts);

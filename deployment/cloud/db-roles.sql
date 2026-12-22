@@ -57,7 +57,8 @@ BEGIN
     IF to_regprocedure('platform.current_tenant()') IS NULL OR to_regclass('portal.audit_log') IS NULL
        OR to_regprocedure('portal.lock_audit()') IS NULL
        OR to_regprocedure('platform.current_account()') IS NULL
-       OR to_regprocedure('platform.open_trial(uuid, text, timestamptz)') IS NULL OR to_regclass('portal.sign_ups') IS NULL THEN
+       OR to_regprocedure('platform.open_trial(uuid, text, timestamptz)') IS NULL OR to_regclass('portal.sign_ups') IS NULL
+       OR to_regclass('platform.store_modules') IS NULL THEN
         RETURN;
     END IF;
 
@@ -77,6 +78,9 @@ BEGIN
 
     -- Plans and accounts are only changed by support and by start_account; nobody reads which devices had a trial.
     REVOKE INSERT, UPDATE ON platform.plans, platform.accounts FROM tm_api;
+    -- Modules (docs/SPRINT-12.md): bought ones are changed by support only, the switches per store by the owner on the portal.
+    REVOKE INSERT, UPDATE ON platform.account_modules, platform.store_modules FROM tm_api;
+    GRANT INSERT, UPDATE ON platform.store_modules TO tm_portal;
     REVOKE ALL ON platform.trial_devices FROM tm_api, tm_portal;
     GRANT EXECUTE ON FUNCTION platform.current_account() TO tm_api, tm_portal;
     GRANT EXECUTE ON FUNCTION platform.start_account(uuid, uuid, text, timestamptz) TO tm_api;

@@ -48,6 +48,10 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
 
     public DbSet<CloudAccountRecord> Accounts => Set<CloudAccountRecord>();
 
+    public DbSet<CloudAccountModuleRecord> AccountModules => Set<CloudAccountModuleRecord>();
+
+    public DbSet<CloudStoreModuleRecord> StoreModules => Set<CloudStoreModuleRecord>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<decimal>().HavePrecision(19, 4);

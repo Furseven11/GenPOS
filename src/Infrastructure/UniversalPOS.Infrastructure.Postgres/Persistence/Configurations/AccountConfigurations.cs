@@ -42,3 +42,25 @@ internal sealed class CloudTrialDeviceConfiguration : IEntityTypeConfiguration<C
         b.HasOne<CloudAccountRecord>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class CloudAccountModuleConfiguration : IEntityTypeConfiguration<CloudAccountModuleRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudAccountModuleRecord> b)
+    {
+        b.ToTable("account_modules", CloudDbContext.PlatformSchema);
+        b.HasKey(x => new { x.AccountId, x.Module });
+        b.Property(x => x.Module).HasMaxLength(20);
+        b.HasOne<CloudAccountRecord>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class CloudStoreModuleConfiguration : IEntityTypeConfiguration<CloudStoreModuleRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudStoreModuleRecord> b)
+    {
+        b.ToTable("store_modules", CloudDbContext.PlatformSchema);
+        b.HasKey(x => new { x.TenantId, x.BranchId, x.Module });
+        b.Property(x => x.Module).HasMaxLength(20);
+        b.HasOne<Domain.Organization.Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

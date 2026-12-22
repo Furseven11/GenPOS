@@ -26,6 +26,7 @@ public sealed class OpenOrderHandler(
     IOpenOrderRepository orders,
     IKitchenTicketRepository tickets,
     IFoodSettingsRepository foodSettings,
+    Licensing.LicenceGate licences,
     IProductRepository products,
     ICategoryRepository categories,
     IUserRepository users,
@@ -73,7 +74,7 @@ public sealed class OpenOrderHandler(
     {
         var actor = await authorization.EnsureAsync(Permissions.FoodOrders, null, cancellationToken);
         var order = await LoadAsync(actor, orderId, cancellationToken);
-        var food = await foodSettings.GetAsync(actor.TenantId, cancellationToken);
+        var food = await SettingsForOrdersAsync(actor, cancellationToken);
         return View(order, food);
     }
 
@@ -83,8 +84,8 @@ public sealed class OpenOrderHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
         var actor = await authorization.EnsureAsync(Permissions.FoodOrders, null, cancellationToken);
-        var food = await RequireFoodAsync(actor, cancellationToken);
         var order = command.OrderId is { } id ? await LoadAsync(actor, id, cancellationToken) : null;
+        var food = order is null ? await RequireCarinderiaAsync(actor, cancellationToken) : await SettingsForOrdersAsync(actor, cancellationToken);
         if (order is not null && command.Version is { } version && version != order.RowVersion)
         {
             throw new ValidationException($"Order {order.Label} was changed since it was opened. Open it again.");
@@ -147,7 +148,7 @@ public sealed class OpenOrderHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
         var actor = await authorization.EnsureAsync(Permissions.FoodOrders, null, cancellationToken);
-        var food = await RequireFoodAsync(actor, cancellationToken);
+        var food = await SettingsForOrdersAsync(actor, cancellationToken);
         var order = await LoadAsync(actor, command.OrderId, cancellationToken);
         var data = Read(order);
         var cart = ToCart(data, order.OrderType);
@@ -188,7 +189,7 @@ public sealed class OpenOrderHandler(
     public async Task<OpenOrderResult> SendToKitchenAsync(Guid orderId, PaperWidth width, CancellationToken cancellationToken = default)
     {
         var actor = await authorization.EnsureAsync(Permissions.FoodOrders, null, cancellationToken);
-        var food = await RequireFoodAsync(actor, cancellationToken);
+        var food = await SettingsForOrdersAsync(actor, cancellationToken);
         if (!food.KitchenTickets)
         {
             throw new ValidationException("Kitchen tickets are off. A manager can turn them on in the food service settings.");
@@ -259,7 +260,7 @@ public sealed class OpenOrderHandler(
         }
 
         var actor = await authorization.EnsureAsync(Permissions.FoodCancelSent, command.ApprovalId, cancellationToken);
-        var food = await foodSettings.GetAsync(actor.TenantId, cancellationToken);
+        var food = await SettingsForOrdersAsync(actor, cancellationToken);
         var order = await LoadAsync(actor, command.OrderId, cancellationToken);
         var data = Read(order);
         var now = clock.UtcNow;
@@ -287,7 +288,7 @@ public sealed class OpenOrderHandler(
         var actor = anySent
             ? await authorization.EnsureAsync(Permissions.FoodCancelSent, command.ApprovalId, cancellationToken)
             : await authorization.EnsureAsync(Permissions.FoodOrders, null, cancellationToken);
-        var food = await foodSettings.GetAsync(actor.TenantId, cancellationToken);
+        var food = await SettingsForOrdersAsync(actor, cancellationToken);
         var order = await LoadAsync(actor, command.OrderId, cancellationToken);
         var data = Read(order);
         var now = clock.UtcNow;
@@ -316,7 +317,7 @@ public sealed class OpenOrderHandler(
         }
 
         var actor = await authorization.EnsureAsync(Permissions.FoodSplitMerge, command.ApprovalId, cancellationToken);
-        var food = await RequireFoodAsync(actor, cancellationToken);
+        var food = await SettingsForOrdersAsync(actor, cancellationToken);
         var from = await LoadAsync(actor, command.FromOrderId, cancellationToken);
         var into = await LoadAsync(actor, command.IntoOrderId, cancellationToken);
         var fromData = Read(from);
@@ -356,7 +357,7 @@ public sealed class OpenOrderHandler(
         }
 
         var actor = await authorization.EnsureAsync(Permissions.FoodSplitMerge, command.ApprovalId, cancellationToken);
-        var food = await RequireFoodAsync(actor, cancellationToken);
+        var food = await SettingsForOrdersAsync(actor, cancellationToken);
         var from = await LoadAsync(actor, command.FromOrderId, cancellationToken);
         var fromData = Read(from);
         var line = fromData.Lines.FirstOrDefault(l => l.Id == command.LineId && l.IsLive)
@@ -781,11 +782,15 @@ public sealed class OpenOrderHandler(
     private async Task<Dictionary<Guid, string>> PeopleAsync(Actor actor, CancellationToken ct) =>
         (await users.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id, u => u.DisplayName);
 
-    private async Task<FoodSettings> RequireFoodAsync(Actor actor, CancellationToken ct)
-    {
-        var food = await foodSettings.GetAsync(actor.TenantId, ct);
-        return food.Enabled ? food : throw new ValidationException("Food service is off. Turn it on in Settings › Carinderia and restaurant.");
-    }
+    /// <summary>New orders need the Carinderia module.</summary>
+    private async Task<FoodSettings> RequireCarinderiaAsync(Actor actor, CancellationToken ct) =>
+        (await licences.ModulesAsync(foodSettings, actor.TenantId, ct)).Food
+            ? await SettingsForOrdersAsync(actor, ct)
+            : throw new ValidationException("Carinderia is off for this store. Turn it on in Settings › What does this store sell?");
+
+    /// <summary>An order that is already open can always be finished, also after the module was switched off.</summary>
+    private async Task<FoodSettings> SettingsForOrdersAsync(Actor actor, CancellationToken ct) =>
+        (await foodSettings.GetAsync(actor.TenantId, ct)) with { Enabled = true };
 
     private async Task<OpenOrder> LoadAsync(Actor actor, Guid orderId, CancellationToken ct)
     {
