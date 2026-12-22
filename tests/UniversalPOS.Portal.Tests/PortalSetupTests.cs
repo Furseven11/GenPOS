@@ -102,7 +102,7 @@ public sealed partial class PortalSetupTests(PortalFactory factory)
     private static HttpClient Client(WebApplicationFactory<Program> portal) =>
         portal.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-    private static async Task<string> CreateUserAsync(WebApplicationFactory<Program> portal)
+    internal static async Task<string> CreateUserAsync(WebApplicationFactory<Program> portal)
     {
         await using var scope = portal.Services.CreateAsyncScope();
         var code = "S" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
@@ -124,7 +124,7 @@ public sealed partial class PortalSetupTests(PortalFactory factory)
     }
 
     /// <summary>Marks setup as finished in the database only, so sessions that are already open stay valid.</summary>
-    private static async Task FinishSetupAsync(WebApplicationFactory<Program> portal, string email)
+    internal static async Task FinishSetupAsync(WebApplicationFactory<Program> portal, string email)
     {
         await using var scope = portal.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<PortalIdentityDbContext>();
@@ -146,7 +146,7 @@ public sealed partial class PortalSetupTests(PortalFactory factory)
         ["Input.Password"] = password, ["Input.Confirm"] = password, ["Input.Code"] = await CodeAsync(portal, email),
     };
 
-    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, string page, Dictionary<string, string> fields)
+    internal static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, string page, Dictionary<string, string> fields)
     {
         foreach (Match input in HiddenInput().Matches(page))
         {
@@ -161,7 +161,7 @@ public sealed partial class PortalSetupTests(PortalFactory factory)
         new Uri(new Uri("http://localhost"), response.Headers.Location!).AbsolutePath;
 
     /// <summary>The code the owner's authenticator app would show now (RFC 6238, SHA-1, 30 s, 6 digits).</summary>
-    private static async Task<string> CodeAsync(WebApplicationFactory<Program> portal, string email)
+    internal static async Task<string> CodeAsync(WebApplicationFactory<Program> portal, string email)
     {
         await using var scope = portal.Services.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<PortalUser>>();

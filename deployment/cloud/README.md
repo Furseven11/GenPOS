@@ -53,6 +53,27 @@ sudo machinectl shell fursevenpos@ /bin/bash -lc '/srv/tindahanmate/app/deployme
    email, password and the 6-digit code.
 4. Forgot the password or lost the phone: `tm-admin.sh portal-user reset --email <your email>`.
 
+### Sign in with Google (optional)
+
+Google is a second way to do the first half of sign-in, for an owner account that already exists and has finished
+setup. It never creates an account, and the 6-digit authenticator code is still asked after Google. The first Google
+sign-in links that Google account (its email must be the owner email, verified by Google); `portal-user reset` unlinks it.
+
+Google only accepts return addresses on **HTTPS with a real domain**, or `localhost`. So on the office LAN address
+(`http://192.168.1.78:5083`) it can't work. Two ways:
+- **Before Step 4, to try it:** from your PC run `ssh -L 5083:192.168.1.78:5083 <admin>@192.168.1.78`, then open
+  `http://localhost:5083` on that PC.
+- **From Step 4:** `https://pos.fourseventechnology.com` (the portal is then served over HTTPS through the tunnel).
+
+Steps (free, Google Cloud Console, signed in with your own Google account):
+1. Create a project, then *Google Auth Platform › Branding*: app name TindahanMate, your support email.
+   *Audience*: External; while testing, add your own Gmail as a test user.
+2. *Clients › Create client › Web application*. Authorized redirect URIs: `http://localhost:5083/signin-google`
+   (tunnel test) and, from Step 4, `https://pos.fourseventechnology.com/signin-google`.
+3. Copy the client ID and secret into `/srv/tindahanmate/.env` as `PORTAL_GOOGLE_CLIENT_ID` and
+   `PORTAL_GOOGLE_CLIENT_SECRET` (as fursevenpos, `nano`; never paste the secret into chat), then run `install.sh` again.
+4. The sign-in page now shows **Sign in with Google**. Only the scopes `openid` and `email` are asked.
+
 The `tm-portal-keys` volume holds the keys for sign-in cookies and the encrypted authenticator secrets. Don't delete
 it; if it is lost, everyone sets up the authenticator again (step 4).
 

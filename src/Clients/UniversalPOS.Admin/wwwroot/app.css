@@ -174,6 +174,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 }
 .auth-card:has(.qr) { max-width: 480px; }
 .auth-title { font-size: var(--tm-text-xl); line-height: var(--tm-leading-xl); font-weight: 600; }
+.auth-or { display: flex; align-items: center; gap: var(--tm-space-3); color: var(--tm-text-2); font-size: var(--tm-text-sm); }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; border-top: 1px solid var(--tm-border); }
 .auth-card p { margin: 0; }
 .auth-foot { font-size: var(--tm-text-xs); color: var(--tm-text-2); margin: 0; }
 .step-title { font-size: var(--tm-text-md); font-weight: 600; display: flex; align-items: center; gap: var(--tm-space-2); margin-top: var(--tm-space-2); }

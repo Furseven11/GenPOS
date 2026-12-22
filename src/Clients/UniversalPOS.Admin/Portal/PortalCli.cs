@@ -82,6 +82,11 @@ internal static class PortalCli
                 await users.AddPasswordAsync(user, password);
                 await users.SetTwoFactorEnabledAsync(user, false);
                 await users.ResetAuthenticatorKeyAsync(user);
+                foreach (var login in await users.GetLoginsAsync(user))
+                {
+                    await users.RemoveLoginAsync(user, login.LoginProvider, login.ProviderKey); // Google is linked again at the next Google sign-in
+                }
+
                 await users.SetLockoutEndDateAsync(user, null);
                 await users.ResetAccessFailedCountAsync(user);
                 user.MustFinishSetup = true;
@@ -89,7 +94,7 @@ internal static class PortalCli
                 await users.UpdateSecurityStampAsync(user); // signs out every open session
                 await audit.WriteAsync(user.TenantId, user.Id, "portal_user.reset", user.Email);
                 output.WriteLine($"Temporary password (shown once): {password}");
-                output.WriteLine("Open sessions are signed out; the authenticator must be set up again.");
+                output.WriteLine("Open sessions are signed out and any linked Google account is unlinked; the authenticator must be set up again.");
                 return 0;
             }
 
@@ -98,6 +103,7 @@ internal static class PortalCli
                 foreach (var u in await users.Users.AsNoTracking().OrderBy(u => u.Email).ToListAsync())
                 {
                     output.WriteLine($"{u.Email,-36} tenant {u.TenantId}  {(u.TwoFactorEnabled ? "authenticator on" : "setup pending")}" +
+                                     (await users.GetLoginsAsync(u)).Count switch { 0 => string.Empty, _ => "  google linked" } +
                                      (u.LockoutEnd > DateTimeOffset.UtcNow ? "  LOCKED" : string.Empty));
                 }
 

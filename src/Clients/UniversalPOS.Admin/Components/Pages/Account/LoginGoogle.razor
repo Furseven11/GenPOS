@@ -1,0 +1,84 @@
+@page "/login/google/done"
+@using Microsoft.AspNetCore.Authentication
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@inject SignInManager<PortalUser> SignIn
+@inject UserManager<PortalUser> Users
+@inject IPortalAuditLog Audit
+
+<PageTitle>Sign in with Google · TindahanMate</PageTitle>
+
+@if (Next is not null)
+{
+    @* A page of our own, not a redirect: the code page's cookie is SameSite=Strict, and browsers hold Strict cookies
+       back on a redirect chain that started at Google. Moving on from this page counts as same-site. *@
+    <HeadContent><meta http-equiv="refresh" content="0;url=@Next" /></HeadContent>
+    <h1 class="auth-title">Google account checked</h1>
+    <p class="muted">Next, the 6-digit code from your authenticator app.</p>
+    <a class="btn btn-primary btn-block" href="@Next">Continue</a>
+}
+else
+{
+    <h1 class="auth-title">Couldn't sign in with Google</h1>
+    <p class="alert alert--error" role="alert">@Message</p>
+    <a class="btn btn-secondary btn-block" href="login">Back to sign in</a>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    private string? Next { get; set; }
+
+    private string Message { get; set; } = "Google sign-in didn't finish. Try again, or use your email and password.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var info = await SignIn.GetExternalLoginInfoAsync();
+        await Http.SignOutAsync(IdentityConstants.ExternalScheme); // Google's answer is used once, here
+        if (info is null || info.LoginProvider != PortalGoogle.Scheme)
+        {
+            return;
+        }
+
+        var match = await PortalGoogle.MatchAsync(Users, Audit, info);
+        switch (match.Outcome)
+        {
+            case GoogleOutcome.EmailNotVerified:
+                Message = "Google hasn't verified this account's email address, so it can't be used here.";
+                return;
+            case GoogleOutcome.NoAccount:
+                Message = "There is no TindahanMate owner account with this Google email. Sign in with the Google account that uses your owner email.";
+                return;
+            case GoogleOutcome.SetupNotFinished:
+                Message = "Finish the first setup with your email and temporary password first (new password and authenticator app). Then Google sign-in works.";
+                return;
+            case GoogleOutcome.OtherGoogleLinked:
+                Message = "A different Google account is already linked to this owner account. Use that one, or your email and password.";
+                return;
+        }
+
+        // Never signs in by Google alone: the account has the authenticator on, so Identity asks for the code next.
+        var result = await SignIn.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: false);
+        if (result.RequiresTwoFactor)
+        {
+            Next = $"login/code?returnUrl={Uri.EscapeDataString(Login.Safe(ReturnUrl))}";
+            return;
+        }
+
+        if (result.Succeeded)
+        {
+            await SignIn.SignOutAsync(); // can't happen with the authenticator on; refuse rather than sign in without the code
+            return;
+        }
+
+        if (result.IsLockedOut)
+        {
+            Message = "Too many wrong tries. This account is locked for 15 minutes.";
+            await Audit.WriteAsync(match.User?.TenantId, match.User?.Id, "portal.locked_out", "google");
+        }
+    }
+}

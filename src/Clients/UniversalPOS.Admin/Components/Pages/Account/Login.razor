@@ -5,6 +5,7 @@
 @inject UserManager<PortalUser> Users
 @inject IPortalAuditLog Audit
 @inject NavigationManager Nav
+@inject PortalFeatures Features
 
 <PageTitle>Sign in · TindahanMate</PageTitle>
 
@@ -30,6 +31,16 @@
     </label>
     <button type="submit" class="btn btn-primary btn-block">Continue</button>
 </EditForm>
+@if (Features.Google)
+{
+    <div class="auth-or"><span>or</span></div>
+    <form method="post" action="login/google" class="form">
+        <AntiforgeryToken />
+        <input type="hidden" name="returnUrl" value="@Safe(ReturnUrl)" />
+        <button type="submit" class="btn btn-secondary btn-block">Sign in with Google</button>
+    </form>
+    <p class="muted small">Google checks who you are; your authenticator code is still asked after it.</p>
+}
 <p class="muted small">Forgot your password? It is reset on the server (<code>admin portal-user reset</code>).</p>
 
 @code {
@@ -41,7 +52,19 @@
 
     private string? Message { get; set; }
 
-    protected override void OnInitialized() => Input ??= new();
+    [SupplyParameterFromQuery(Name = "google")]
+    private string? GoogleResult { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+        Message ??= GoogleResult switch
+        {
+            "cancelled" => "Google sign-in was cancelled.",
+            "failed" => "Google sign-in didn't finish. Try again, or use your email and password.",
+            _ => null,
+        };
+    }
 
     private async Task SignInAsync()
     {

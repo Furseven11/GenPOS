@@ -10,6 +10,9 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Sign-in with password + authenticator app; users made on the server; lockout; audit log of every sign-in and action.
 - The first-setup page closes once setup is finished, and a session keeps its authenticator sign-in when it is
   rechecked every 30 minutes (security audit, Dec 22).
+- Optional **Sign in with Google** for the owner's existing account, off until a Google client is set in the server's
+  `.env`. Google never creates an account and never replaces the authenticator code; the first Google sign-in links
+  that Google account; `portal-user reset` unlinks it. Needs HTTPS on a real domain (Step 4) or localhost.
 - No change to the POS app or to printed documents. Migration `S10_PortalUsers` (cloud, schema `portal`).
 
 ## 0.21.0 — Sprint 10 Step 1: automatic upload to the server (unreleased) — minor

@@ -55,7 +55,8 @@ try
     builder.Services.Configure<SecurityStampValidatorOptions>(o => o.OnRefreshingPrincipal = PortalClaims.KeepSignInMethodAsync);
 
     var requireHttps = builder.Configuration.GetValue("Portal:RequireHttps", true);
-    builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies(c =>
+    var auth = builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme);
+    auth.AddIdentityCookies(c =>
     {
         c.ApplicationCookie?.Configure(o =>
         {
@@ -76,7 +77,25 @@ try
             o.Cookie.SameSite = SameSiteMode.Strict;
             o.Cookie.SecurePolicy = requireHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
         });
+        // Holds who Google said signed in, for a few minutes, until the account is matched (Lax: Google returns cross-site).
+        c.ExternalCookie?.Configure(o =>
+        {
+            o.Cookie.Name = "tm_portal_ext";
+            o.Cookie.HttpOnly = true;
+            o.Cookie.SameSite = SameSiteMode.Lax;
+            o.Cookie.SecurePolicy = requireHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+            o.ExpireTimeSpan = TimeSpan.FromMinutes(5);
+        });
     });
+
+    // Optional "Sign in with Google" (still asks the authenticator code). Off unless both values are set in the server's .env.
+    var google = PortalGoogle.IsConfigured(builder.Configuration);
+    if (google)
+    {
+        auth.AddPortalGoogle(builder.Configuration, requireHttps);
+    }
+
+    builder.Services.AddSingleton(new PortalFeatures(google));
     builder.Services.AddAuthorizationBuilder()
         .AddPolicy(PortalClaims.PasswordOnly, p => p.RequireAuthenticatedUser())
         .AddPolicy(PortalClaims.SignedInWithCode, p => p.RequireAuthenticatedUser().RequireClaim("amr", "mfa"))
@@ -141,6 +160,11 @@ try
         await signIn.SignOutAsync();
         return Results.LocalRedirect("/login");
     }).RequireAuthorization(PortalClaims.PasswordOnly);
+    if (google)
+    {
+        app.MapPortalGoogle();
+    }
+
     app.MapRazorComponents<App>();
 
     await app.RunAsync();

@@ -65,6 +65,10 @@ services:
       Portal__KeysPath: /keys
       # Steps 2-3 run on the office LAN over plain HTTP; Step 4 (HTTPS through Caddy) sets this back to true.
       Portal__RequireHttps: "${PORTAL_REQUIRE_HTTPS:-false}"
+      # Optional "Sign in with Google" (the authenticator code is still asked). Empty = off. Works only on an HTTPS
+      # domain (Step 4) or http://localhost (SSH tunnel), because Google refuses LAN IP return addresses.
+      Portal__Google__ClientId: "${PORTAL_GOOGLE_CLIENT_ID:-}"
+      Portal__Google__ClientSecret: "${PORTAL_GOOGLE_CLIENT_SECRET:-}"
     volumes:
       - tm-portal-keys:/keys
     networks: [tm-net]

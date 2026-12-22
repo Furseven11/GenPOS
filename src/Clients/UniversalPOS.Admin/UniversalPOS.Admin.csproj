@@ -13,6 +13,8 @@
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
     <!-- QR code for setting up the authenticator app (already used by the POS app for labels). -->
     <PackageReference Include="ZXing.Net" />
+    <!-- Optional "Sign in with Google" for the owner's existing account (Microsoft's own handler, free). -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" />
   </ItemGroup>
 
   <ItemGroup>

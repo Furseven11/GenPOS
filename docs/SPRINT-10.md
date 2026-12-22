@@ -123,6 +123,13 @@ Owner approved starting Step 2 before the Step 1 test (Dec 22). Design direction
 - Tests: `tests/UniversalPOS.Portal.Tests` (15: sign-in required on every page, business isolation, voids left out, block
   and codes only for own devices/stores, audit chain, encrypted secret, Manila periods, safe return address).
 
+**Sign in with Google (added Dec 22, owner's request).** Optional, off until `PORTAL_GOOGLE_CLIENT_ID/SECRET` are in the
+server `.env`. Only for an existing owner account that finished setup; matched by the Google-verified email the first
+time, then by the linked Google account. The authenticator code is always asked after Google (2FA). Google refuses
+LAN IP return addresses, so it works from Step 4 (HTTPS domain) or through an SSH tunnel to `http://localhost:5083`.
+Step 4 must pass the original `https` scheme to the portal (forwarded headers from the tunnel/Caddy), or Google
+will reject the `http://` return address. Tests: `PortalGoogleTests`.
+
 #### Step 2 part B (next)
 
 The other lists in the Step 2 plan need more of the devices' records filed on the server first (only sales and voids are
