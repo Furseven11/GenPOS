@@ -1,0 +1,91 @@
+@page "/staff"
+@inject PortalPeopleHandler Handler
+
+<PageTitle>Cashiers and staff · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Cashiers and staff</h1>
+        <p class="muted">The people who sign in on your tills. Changes reach every device on its next sync. PINs and passwords stay on the devices and are never sent here.</p>
+    </div>
+    <a class="btn btn-secondary" href="changes">Lost edits</a>
+</div>
+
+<section class="card">
+    <h2 class="card-title">People</h2>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Username</th>
+                    <th scope="col">Stores</th>
+                    <th scope="col">Roles</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="actions"><span class="sr-only">Edit</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Users.Count == 0)
+                {
+                    <tr><td colspan="6" class="empty">No users uploaded yet. Sync a device first.</td></tr>
+                }
+                @foreach (var u in Users)
+                {
+                    <tr>
+                        <td>@u.DisplayName</td>
+                        <td>@u.Username</td>
+                        <td>@u.Stores</td>
+                        <td>@u.Roles</td>
+                        <td>@if (u.IsActive) { <Badge Kind="success" Text="Active" /> } else { <Badge Kind="neutral" Text="Disabled" /> }</td>
+                        <td class="actions"><a class="btn btn-quiet" href="staff/@u.Id">Edit</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="muted small">New people are added on a device (Settings › Users). A person added on one device appears on the others without a PIN: a manager sets it there once.</p>
+</section>
+
+<section class="card">
+    <h2 class="card-title">Roles</h2>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Role</th>
+                    <th scope="col">Kind</th>
+                    <th scope="col" class="num">Permissions</th>
+                    <th scope="col" class="actions"><span class="sr-only">Edit</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Roles)
+                {
+                    <tr>
+                        <td>@r.Name</td>
+                        <td>@(r.IsSystem ? "Built-in" : "Your own")</td>
+                        <td class="num">@(r.IsOwner ? "All" : Fmt.Count(r.Permissions))</td>
+                        <td class="actions">@if (!r.IsOwner) { <a class="btn btn-quiet" href="staff/roles/@r.Id">Edit</a> }</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    private IReadOnlyList<PortalUserRow> Users { get; set; } = [];
+
+    private IReadOnlyList<PortalRoleRow> Roles { get; set; } = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        Users = await Handler.UsersAsync(actor);
+        Roles = await Handler.RolesAsync(actor);
+    }
+}

@@ -56,7 +56,7 @@ public sealed partial class SyncViewModel(CommandRunner runner, SyncCenter cente
 
         if (s.WaitingDownloads > 0)
         {
-            WaitingText += $" {s.WaitingDownloads:N0} downloaded product(s) or price(s) are waiting"
+            WaitingText += $" {s.WaitingDownloads:N0} downloaded record(s) (products, prices, customers, users and so on) are waiting"
                            + (s.WaitingDownloadReason is { } why ? $": {why}" : ".");
         }
 

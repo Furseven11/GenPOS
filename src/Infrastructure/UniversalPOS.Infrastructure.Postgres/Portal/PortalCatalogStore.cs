@@ -99,6 +99,47 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
         }).ToList();
     }
 
+    public async Task<IReadOnlyList<PortalMasterRecord>> MasterAsync(Guid tenantId, string kind, CancellationToken cancellationToken = default)
+    {
+        var rows = await db.MasterRecords.AsNoTracking().Where(m => m.TenantId == tenantId && m.Kind == kind)
+            .Select(m => new { m.Id, m.RowVersion, m.Payload }).ToListAsync(cancellationToken);
+        return rows.Select(r => new PortalMasterRecord(r.Id, r.RowVersion, r.Payload)).ToList();
+    }
+
+    public async Task<PortalMasterRecord?> MasterAsync(Guid tenantId, string kind, Guid id, CancellationToken cancellationToken = default) =>
+        await db.MasterRecords.AsNoTracking().Where(m => m.TenantId == tenantId && m.Kind == kind && m.Id == id)
+            .Select(m => new { m.Id, m.RowVersion, m.Payload }).FirstOrDefaultAsync(cancellationToken) is { } r
+            ? new PortalMasterRecord(r.Id, r.RowVersion, r.Payload)
+            : null;
+
+    public async Task<IReadOnlyList<PortalConflict>> ConflictsAsync(Guid tenantId, int max, CancellationToken cancellationToken = default)
+    {
+        var rows = await (from c in db.MasterConflicts.AsNoTracking().Where(c => c.TenantId == tenantId)
+                          join m in db.MasterRecords.AsNoTracking() on new { c.TenantId, c.Kind, Id = c.RecordId } equals new { m.TenantId, m.Kind, m.Id } into ms
+                          from m in ms.DefaultIfEmpty()
+                          join d in db.Devices.AsNoTracking() on c.DeviceId equals d.Id into ds
+                          from d in ds.DefaultIfEmpty()
+                          orderby c.At descending
+                          select new { c.At, c.Kind, c.RecordId, Server = m == null ? null : m.Payload, Device = d == null ? null : d.DeviceName, c.DeviceVersion,
+                              c.ServerVersion, c.DevicePayload })
+            .Take(max).ToListAsync(cancellationToken);
+        return rows.Select(r => new PortalConflict(r.At, r.Kind, r.RecordId, NameOf(r.Server), r.Device, r.DeviceVersion, r.ServerVersion, r.DevicePayload))
+            .ToList();
+    }
+
+    private static string? NameOf(string? payload)
+    {
+        if (payload is null)
+        {
+            return null;
+        }
+
+        using var doc = JsonDocument.Parse(payload);
+        var p = doc.RootElement;
+        return p.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString()
+            : p.TryGetProperty("displayName", out var dn) && dn.ValueKind == JsonValueKind.String ? dn.GetString() : null;
+    }
+
     public async Task<bool> SaveAsync(Guid tenantId, Guid userId, IReadOnlyList<PortalMasterWrite> writes, DateTimeOffset at,
         CancellationToken cancellationToken = default)
     {

@@ -138,6 +138,7 @@ public static class DependencyInjection
         services.AddScoped<Portal.PortalReportsHandler>();
         services.AddScoped<Portal.PortalMonthlyExportHandler>();
         services.AddScoped<Portal.PortalCatalogHandler>();
+        services.AddScoped<Portal.PortalPeopleHandler>();
         return services;
     }
 }

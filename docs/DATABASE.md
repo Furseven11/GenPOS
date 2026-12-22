@@ -208,6 +208,11 @@ tenant; origin device/portal with device or user id), `sync.master_conflicts` (a
 server's winning version, the device's payload), `sync.master_filed_events` (inbox ids already filed). Device (SQLite):
 app settings `sync.pull_cursor` and `sync.pull_problems`; no schema change.
 
+**Sprint 10 Step 3b (PostgreSQL, migration `S10_MasterPeople`)** — `sync.master_aliases` (tenant_id, kind, alias_id →
+canonical_id): another device's id of a system role the server already keeps. Master kinds now also customer, supplier,
+branch, role and user (no PIN or password hashes). Device (SQLite): app settings `sync.role_aliases` and `sync.pin_resets`;
+no schema change.
+
 **Sprint 10 Step 2 portal (PostgreSQL, migration `S10_PortalUsers`, context `PortalIdentityDbContext`)** — schema
 `portal` with its own migration history: ASP.NET Core Identity tables (`AspNetUsers` with `tenant_id`, `display_name`,
 `must_finish_setup`, `created_at`; tokens hold the authenticator secret encrypted) and `audit_log` (id, tenant_id,

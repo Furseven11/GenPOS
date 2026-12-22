@@ -161,6 +161,52 @@ public sealed class SyncPullPersistenceTests : IAsyncLifetime
             .ShouldContain("Customer code C0001 is already used here by Aling Nena Cruz");
     }
 
+    [Fact]
+    public async Task A_portal_PIN_reset_clears_the_PIN_once_and_the_only_owner_is_never_taken_away()
+    {
+        var cashierRole = await _db.WithDbAsync(d => d.Roles.Where(r => r.Code == "CASHIER").Select(r => r.Id).SingleAsync());
+        var branch = await _db.WithDbAsync(d => d.Branches.Select(b => b.Id).FirstAsync());
+        var maria = await InScopeAsync(sp => sp.GetRequiredService<UserManagementHandler>().CreateAsync(new CreateUserCommand("maria", "Maria", "112233", null,
+            [branch], [new RoleAssignmentInput(cashierRole, null)])));
+        var sync = _db.Services.GetRequiredService<ISyncService>();
+        (await sync.SyncNowAsync()).Error.ShouldBeNull();
+        var version = await _db.WithDbAsync(d => d.Users.Where(u => u.Id == maria).Select(u => u.RowVersion).SingleAsync());
+
+        var reset = Guid.CreateVersion7();
+        object Maria(long v) => new
+        {
+            id = maria, tenantId = _tenant, username = "maria", displayName = "Maria Santos", status = "Active", branches = new[] { branch },
+            roles = new[] { new { roleId = cashierRole, branchId = (Guid?)null } }, pinResetId = reset, rowVersion = v, updatedAt = DateTimeOffset.UtcNow,
+        };
+        Serve("user", maria, version + 1, Maria(version + 1));
+        (await sync.SyncNowAsync()).Error.ShouldBeNull();
+        var after = await _db.WithDbAsync(d => d.Users.AsNoTracking().SingleAsync(u => u.Id == maria));
+        after.PinHash.ShouldBeNull();
+        after.DisplayName.ShouldBe("Maria Santos");
+
+        // A manager sets a new PIN on the device; the same reset coming again leaves it alone.
+        await InScopeAsync(async sp =>
+        {
+            await sp.GetRequiredService<UserManagementHandler>().ResetPinAsync(new ResetUserPinCommand(maria, "445566"));
+            return 0;
+        });
+        Serve("user", maria, version + 2, Maria(version + 2));
+        (await sync.SyncNowAsync()).Error.ShouldBeNull();
+        (await _db.WithDbAsync(d => d.Users.AsNoTracking().SingleAsync(u => u.Id == maria))).PinHash.ShouldNotBeNull();
+
+        // Disabling the only owner from elsewhere waits instead of locking everybody out.
+        var owner = await _db.WithDbAsync(d => d.Users.AsNoTracking().SingleAsync(u => u.Username == LocalDatabase.OwnerUsername));
+        Serve("user", owner.Id, owner.RowVersion + 5, new
+        {
+            id = owner.Id, tenantId = _tenant, username = owner.Username, displayName = owner.DisplayName, status = "Disabled", branches = new[] { branch },
+            roles = owner.RoleAssignments.Select(a => new { roleId = a.RoleId, branchId = a.BranchId }), updatedAt = DateTimeOffset.UtcNow,
+        });
+        (await sync.SyncNowAsync()).Error.ShouldBeNull();
+        (await _db.WithDbAsync(d => d.Users.AsNoTracking().SingleAsync(u => u.Id == owner.Id))).IsActive.ShouldBeTrue();
+        (await _db.WithDbAsync(d => d.AppSettings.Where(s => s.Key == AppSettingKeys.SyncPullProblems).Select(s => s.Value).SingleAsync()))
+            .ShouldContain("only owner on this device");
+    }
+
     private sealed class PullCloud : ICloudSyncApi
     {
         private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

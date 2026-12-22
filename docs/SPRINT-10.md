@@ -216,6 +216,40 @@ will reject the `http://` return address. Tests: `PortalGoogleTests`.
    downloaded.
 4. Optional: join a second device to the store with a portal code; after its first sync it has the PC's products.
 
+#### Step 3b as built (Dec 22, same app 0.22.0)
+
+- **More downloads**: customers, suppliers, stores, roles and users are filed in the master store too (migration
+  `S10_MasterPeople` files the ones already uploaded) and every device downloads them. A supplier's TIN is encrypted
+  with each device's own key, so it is not copied to other devices. A customer, supplier, store, role or username whose
+  code is already used by a different record on a device waits on that device with its reason.
+- **System roles**: every device seeds its own Owner, Admin, Manager and Cashier roles. The server keeps the first one
+  filed per code and remembers the other devices' ids of the same role (`sync.master_aliases`); users are filed with the
+  server's role ids. A device maps the server's system roles to its own by code (app setting `sync.role_aliases`). A
+  device's change to a system role it shares with others counts as a lost edit when it differs (server wins).
+- **PINs stay on the devices (owner's coordinator choice, Dec 22: "PIN set once on each device")**: no PIN or password
+  hash is uploaded. A user made on another device arrives without a PIN; a manager sets it once on each device (Settings ›
+  Users › reset PIN). The portal's **PIN reset** makes the PIN stop working on every device (`pinResetId` in the user's
+  record; each device does it once, app setting `sync.pin_resets`). Sharing PINs across devices, encrypted with a
+  business key the server never sees, can be added later without changing this.
+- **Safety**: a downloaded change that would leave a device without an active owner who has a password waits instead.
+  The portal refuses to disable or demote the only active owner.
+- **Portal › Staff**: list of people and roles; edit a person's name, whether they can sign in, store access, a role for
+  all stores and/or an extra role per store, and PIN reset; edit a role's permissions (not the Owner role). **Lost edits**
+  (`/changes`) lists the newest 100 device changes that lost against the server's copy. Every save is audited
+  (`user.edited`, `user.pin_reset`, `role.edited`).
+- Not built: adding users on the portal (added on a device), restore from cloud (Step 3c).
+- Tests: `SyncPullPersistenceTests` (customers/suppliers, PIN reset and last-owner guard), `DeviceToCloudTests` (a cashier
+  made on counter 1 arrives on counter 2 with counter 2's own role; the server keeps one role per code), `PortalPeopleTests`.
+
+#### Step 3b test
+
+1. Update the server and rebuild the PC app.
+2. Portal › Staff: the people and roles from the PC are listed. Change a cashier's name and tick **Reset the PIN**, save.
+3. On the PC press Sync now: the cashier's new name shows, and their old PIN no longer works. As the owner, open
+   Settings › Users and set a new PIN for them; they sign in with it.
+4. Portal › Staff › a role (for example Cashier): untick one permission, save, sync the PC, and check the cashier can't do
+   that any more.
+
 ### Step 4 — Open it to the stores over the internet (owner approves each step)
 
 - Scripts and instructions only (CLAUDE.md and `docs/DEPLOYMENT.md` rules: Claude never logs into the server, the

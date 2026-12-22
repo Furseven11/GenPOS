@@ -11,6 +11,11 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
   another product on this device) wait and are shown on the Sync screen.
 - Portal: new Products page to change a product's name, receipt name, category, on-sale status and prices for all
   stores or one store. Every change is audited.
+- Customers, suppliers, stores, roles and users also reach every device of the business. PINs and passwords never leave a
+  device: a person added on another device gets their PIN set once by a manager on each device.
+- Portal: new Staff page to change a person's name, store access and roles, disable them or reset their PIN (it then
+  stops working on every device), and to change a role's permissions. New Lost edits page lists changes that lost
+  against the cloud's copy.
 - No change to printed documents or to sales, stock or cash records. `com.universalpos.app` 0.22.0 (24).
 
 ## Server — portal reports and monthly file (unreleased) — minor

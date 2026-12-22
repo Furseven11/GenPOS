@@ -16,8 +16,22 @@ public sealed record PortalPrice(Guid Id, Guid PriceListId, Guid UnitId, decimal
 /// when the stored version is still that one (somebody else may have changed it meanwhile).</summary>
 public sealed record PortalMasterWrite(string Kind, Guid Id, Guid? ParentId, long ExpectedVersion, long NewVersion, string PayloadJson);
 
+/// <summary>One master record as the server holds it.</summary>
+public sealed record PortalMasterRecord(Guid Id, long RowVersion, string PayloadJson);
+
+/// <summary>A device's change that lost against the server's copy (server wins).</summary>
+public sealed record PortalConflict(DateTimeOffset At, string Kind, Guid RecordId, string? RecordName, string? DeviceName, long DeviceVersion,
+    long ServerVersion, string DevicePayloadJson);
+
 public interface IPortalCatalogStore
 {
+    Task<IReadOnlyList<PortalMasterRecord>> MasterAsync(Guid tenantId, string kind, CancellationToken cancellationToken = default);
+
+    Task<PortalMasterRecord?> MasterAsync(Guid tenantId, string kind, Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Newest first.</summary>
+    Task<IReadOnlyList<PortalConflict>> ConflictsAsync(Guid tenantId, int max, CancellationToken cancellationToken = default);
+
     Task<(IReadOnlyList<PortalProductRow> Rows, int Total)> ProductsAsync(Guid tenantId, string? search, int skip, int take,
         CancellationToken cancellationToken = default);
 

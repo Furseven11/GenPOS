@@ -1,0 +1,104 @@
+@page "/staff/roles/{Id:guid}"
+@inject PortalPeopleHandler Handler
+
+<PageTitle>Edit role · TindahanMate</PageTitle>
+
+@if (NotFound)
+{
+    <h1 class="page-title">Role not found</h1>
+    <p><a href="staff">Back to cashiers and staff</a></p>
+}
+else if (Role is { } r)
+{
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">@r.Name</h1>
+            <p class="muted">What people with this role may do. Devices take your changes on their next sync.</p>
+        </div>
+        <a class="btn btn-secondary" href="staff">Back</a>
+    </div>
+
+    @if (Saved)
+    {
+        <p class="ok-line" role="status"><Icon Name="check_circle" /> Saved. Devices update on their next sync.</p>
+    }
+
+    @if (Error is not null)
+    {
+        <p class="field-error" role="alert">@Error</p>
+    }
+
+    <form method="post" @formname="role" @onsubmit="SaveAsync" class="form">
+        <AntiforgeryToken />
+        <input type="hidden" name="version" value="@r.RowVersion" />
+        <section class="card">
+            <h2 class="card-title">Permissions</h2>
+            @foreach (var p in r.Permissions)
+            {
+                <label class="check">
+                    <input type="checkbox" name="perm" value="@p.Key" checked="@p.Granted" />
+                    <span>@p.Description <span class="muted small">(@p.Key)</span></span>
+                </label>
+            }
+        </section>
+        <div class="button-row">
+            <button type="submit" class="btn btn-primary">Save changes</button>
+            <a class="btn btn-secondary" href="staff">Cancel</a>
+        </div>
+    </form>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private PortalRoleEdit? Role { get; set; }
+
+    private bool NotFound { get; set; }
+
+    private bool Saved { get; set; }
+
+    private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            Role = await Handler.GetRoleAsync((await Auth).User.Actor(), Id);
+            if (Role.IsOwner)
+            {
+                NotFound = true; // the Owner role always has every permission
+            }
+        }
+        catch (PortalNotFoundException)
+        {
+            NotFound = true;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var form = Http.Request.Form;
+        try
+        {
+            await Handler.SaveRoleAsync((await Auth).User.Actor(), new PortalRoleSave(Id,
+                long.TryParse(form["version"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : -1,
+                form["perm"].Where(p => p is not null).Select(p => p!).ToList()));
+            Saved = true;
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+        }
+
+        await LoadAsync();
+    }
+}

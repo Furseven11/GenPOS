@@ -1,0 +1,163 @@
+@page "/staff/{Id:guid}"
+@inject PortalPeopleHandler Handler
+
+<PageTitle>Edit user · TindahanMate</PageTitle>
+
+@if (NotFound)
+{
+    <h1 class="page-title">User not found</h1>
+    <p><a href="staff">Back to cashiers and staff</a></p>
+}
+else if (User is { } u)
+{
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">@u.DisplayName</h1>
+            <p class="muted">Username @u.Username · devices take your changes on their next sync.</p>
+        </div>
+        <a class="btn btn-secondary" href="staff">Back</a>
+    </div>
+
+    @if (Saved)
+    {
+        <p class="ok-line" role="status"><Icon Name="check_circle" /> Saved. Devices update on their next sync.</p>
+    }
+
+    @if (Error is not null)
+    {
+        <p class="field-error" role="alert">@Error</p>
+    }
+
+    <form method="post" @formname="user" @onsubmit="SaveAsync" class="form">
+        <AntiforgeryToken />
+        <input type="hidden" name="version" value="@u.RowVersion" />
+        <section class="card card--narrow">
+            <h2 class="card-title">Details</h2>
+            <label class="field">
+                <span class="field-label">Name</span>
+                <input name="name" class="input" value="@u.DisplayName" maxlength="100" required />
+            </label>
+            <label class="check">
+                <input type="checkbox" name="active" value="true" checked="@u.IsActive" />
+                <span>Can sign in (untick to disable on every device)</span>
+            </label>
+            <label class="field">
+                <span class="field-label">Role in all their stores</span>
+                <select name="allRole" class="input">
+                    <option value="">None (choose per store below)</option>
+                    @foreach (var r in u.Roles)
+                    {
+                        <option value="@r.Id" selected="@(r.Id == u.AllStoresRoleId)">@r.Name</option>
+                    }
+                </select>
+            </label>
+        </section>
+
+        <section class="card">
+            <h2 class="card-title">Stores</h2>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Store</th>
+                            <th scope="col">Can work here</th>
+                            <th scope="col">Extra role at this store</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in u.Stores)
+                        {
+                            <tr>
+                                <td>@s.Name</td>
+                                <td><input type="checkbox" name="store" value="@s.Id" checked="@u.StoreIds.Contains(s.Id)" aria-label="@($"Can work at {s.Name}")" /></td>
+                                <td>
+                                    <select name="@($"role.{s.Id}")" class="input" aria-label="@($"Role at {s.Name}")">
+                                        <option value="">None</option>
+                                        @foreach (var r in u.Roles)
+                                        {
+                                            <option value="@r.Id" selected="@(u.StoreRoles.TryGetValue(s.Id, out var sr) && sr == r.Id)">@r.Name</option>
+                                        }
+                                    </select>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="card card--narrow">
+            <h2 class="card-title">PIN</h2>
+            <label class="check">
+                <input type="checkbox" name="resetPin" value="true" />
+                <span>Reset the PIN: it stops working on every device, and a manager sets a new one on each device (Settings › Users). Use it when a PIN is forgotten or known by someone else.</span>
+            </label>
+        </section>
+        <div class="button-row">
+            <button type="submit" class="btn btn-primary">Save changes</button>
+            <a class="btn btn-secondary" href="staff">Cancel</a>
+        </div>
+    </form>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private PortalUserEdit? User { get; set; }
+
+    private bool NotFound { get; set; }
+
+    private bool Saved { get; set; }
+
+    private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            User = await Handler.GetUserAsync((await Auth).User.Actor(), Id);
+        }
+        catch (PortalNotFoundException)
+        {
+            NotFound = true;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var form = Http.Request.Form;
+        var stores = form["store"].Select(s => Guid.TryParse(s, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToList();
+        var storeRoles = new Dictionary<Guid, Guid>();
+        foreach (var key in form.Keys.Where(k => k.StartsWith("role.", StringComparison.Ordinal)))
+        {
+            if (Guid.TryParse(key["role.".Length..], out var store) && Guid.TryParse(form[key], out var role))
+            {
+                storeRoles[store] = role;
+            }
+        }
+
+        try
+        {
+            await Handler.SaveUserAsync((await Auth).User.Actor(), new PortalUserSave(Id,
+                long.TryParse(form["version"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : -1,
+                form["name"].ToString(), form["active"].ToString() == "true", stores, Guid.TryParse(form["allRole"], out var all) ? all : null,
+                storeRoles, form["resetPin"].ToString() == "true"));
+            Saved = true;
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+        }
+
+        await LoadAsync();
+    }
+}
