@@ -45,6 +45,15 @@ public sealed class UnitOfMeasure : AuditableEntity, ITenantOwned
     }
 
     /// <summary>True when <paramref name="quantity"/> has no more decimals than this unit allows.</summary>
+    /// <summary>Sync download: takes the server's copy (the code never changes; units are matched by id).</summary>
+    public void ApplyRemote(string name, int decimalPlaces, bool isActive, long rowVersion, DateTimeOffset updatedAt)
+    {
+        Name = Guard.Required(name, "Unit name", 50);
+        DecimalPlaces = ValidDecimals(decimalPlaces);
+        IsActive = isActive;
+        AdoptRemoteVersion(rowVersion, updatedAt);
+    }
+
     public bool Allows(Quantity quantity) => decimal.Round(quantity.Value, DecimalPlaces) == quantity.Value;
 
     private static int ValidDecimals(int value) =>

@@ -40,6 +40,10 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
     public DbSet<CloudExpenseRecord> Expenses => Set<CloudExpenseRecord>();
     public DbSet<CloudZReadingRecord> ZReadings => Set<CloudZReadingRecord>();
 
+    public DbSet<CloudMasterRecord> MasterRecords => Set<CloudMasterRecord>();
+
+    public DbSet<CloudMasterConflictRecord> MasterConflicts => Set<CloudMasterConflictRecord>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<decimal>().HavePrecision(19, 4);
@@ -49,6 +53,7 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasSequence<long>(Configurations.CloudMasterConfiguration.Sequence, SyncSchema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CloudDbContext).Assembly);
     }
 }

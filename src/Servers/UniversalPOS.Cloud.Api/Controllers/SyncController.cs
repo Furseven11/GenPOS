@@ -18,6 +18,7 @@ namespace UniversalPOS.Cloud.Api.Controllers;
 [Authorize(Policy = DeviceAuthorization.DevicePolicy)]
 public sealed class SyncController(
     ReceivePushBatchHandler pushHandler,
+    PullMasterHandler pullHandler,
     RecordDeviceVersionHandler versions,
     IValidator<PushBatchRequest> validator,
     ICloudDeviceStore devices,
@@ -93,5 +94,30 @@ public sealed class SyncController(
         var response = await pushHandler.HandleAsync(device.Value.DeviceId, device.Value.TenantId, device.Value.BranchId, request, cancellationToken);
         await versions.HandleAsync(device.Value.DeviceId, request.AppVersion, cancellationToken); // portal shows the version it runs now
         return Ok(response);
+    }
+
+    /// <summary>
+    /// Sprint 10 Step 3: the business's master data (units, categories, brands, price lists, products, prices) changed after
+    /// <paramref name="after"/>, oldest first. Only active, enrolled devices; the business comes from the token.
+    /// </summary>
+    [HttpGet("pull")]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [ProducesResponseType<PullResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PullResponse>> Pull([FromQuery] long after = 0, [FromQuery] int max = PullMasterHandler.MaxPage,
+        CancellationToken cancellationToken = default)
+    {
+        var device = DeviceClaims.Read(User);
+        if (device is null)
+        {
+            return Unauthorized();
+        }
+
+        var credential = await devices.GetCredentialAsync(device.Value.DeviceId, cancellationToken);
+        if (credential is not { Status: DeviceCredentialStatus.Active })
+        {
+            return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        return Ok(await pullHandler.HandleAsync(device.Value.TenantId, after, max, cancellationToken));
     }
 }

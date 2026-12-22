@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -175,5 +176,56 @@ public sealed class DeviceToCloudTests(ApiFactory factory) : IAsyncLifetime
         var after = await In(device1, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().GetStatusAsync());
         after.RevokedAt.ShouldNotBeNull();
         (await In(device1, sp => sp.GetRequiredService<GetCurrentBusinessHandler>().HandleAsync())).ShouldNotBeNull(); // data kept
+    }
+
+    [Fact]
+    public async Task A_product_made_on_one_device_reaches_the_other_device_of_the_store()
+    {
+        var device1 = await NewDeviceAsync();
+        var code = $"PL-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+        var business = await In(device1, sp => sp.GetRequiredService<CreateLocalBusinessHandler>().HandleAsync(new CreateLocalBusinessCommand(
+            code, "Pull Trading", "Pull Mart", "MAIN", "Main Store", null, "Counter 1", DevicePlatform.Windows, "0.22.0",
+            new FirstUserInput("owner", "Olivia", "135790", "owner-password-1"))));
+        await In(device1, sp => sp.GetRequiredService<SignInHandler>().SignInWithPinAsync("owner", "135790"));
+        var linkCode = await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.LinkBusiness);
+        await In(device1, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().LinkBusinessAsync(new LinkBusinessCommand(linkCode, "owner-password-1")));
+        var productId = await In(device1, async sp =>
+        {
+            var db = sp.GetRequiredService<LocalDbContext>();
+            var pc = await db.Units.Where(u => u.Code == "PC").Select(u => u.Id).SingleAsync();
+            var vat = await db.TaxCategories.Where(t => t.Code == "VAT").Select(t => t.Id).SingleAsync();
+            return await sp.GetRequiredService<UniversalPOS.Application.Catalog.ProductManagementHandler>().CreateAsync(
+                new UniversalPOS.Application.Catalog.CreateProductCommand("300001", "Bear Brand 33g", null, UniversalPOS.Domain.Catalog.ProductType.NonStock,
+                    pc, vat, null, null, false, "4800000000019", 14.50m));
+        });
+        (await device1.GetRequiredService<UniversalPOS.Application.Abstractions.Sync.ISyncService>().SyncNowAsync()).Error.ShouldBeNull();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var processor = scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Sync.SyncInboxProcessor>();
+            while (await processor.RunOnceAsync() > 0)
+            {
+            }
+        }
+
+        // A second counter joins the store and downloads the catalog.
+        var device2 = await NewDeviceAsync();
+        var joinCode = await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.JoinBranch, code, "MAIN");
+        await In(device2, sp => sp.GetRequiredService<DeviceCloudLinkHandler>()
+            .JoinAccountAsync(new JoinAccountCommand(joinCode, "Counter 2", DevicePlatform.Android, "0.22.0")));
+        await In(device2, sp => sp.GetRequiredService<FirstUserHandler>().CreateAsync(new FirstUserInput("owner2", "Olga", "246801", "owner-password-2")));
+        var run = await device2.GetRequiredService<UniversalPOS.Application.Abstractions.Sync.ISyncService>().SyncNowAsync();
+        run.Error.ShouldBeNull();
+        run.Pulled.ShouldBeGreaterThan(0);
+
+        await In(device2, async sp =>
+        {
+            var db = sp.GetRequiredService<LocalDbContext>();
+            var product = await db.Products.AsNoTracking().Include(p => p.Barcodes).SingleAsync(p => p.Id == productId);
+            product.Name.ShouldBe("Bear Brand 33g");
+            product.Barcodes.Single().Code.ShouldBe("4800000000019");
+            (await db.ProductPrices.AsNoTracking().Where(p => p.ProductId == productId).Select(p => p.Amount).ToListAsync())
+                .ShouldContain(new UniversalPOS.Domain.Common.Money(14.50m));
+        });
+        (await CountAsync("SELECT COUNT(*) FROM sync.master_conflicts WHERE tenant_id = @id", business.TenantId)).ShouldBe(0);
     }
 }

@@ -199,6 +199,85 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
             ON CONFLICT (id) DO NOTHING
             """, cancellationToken);
 
+    private sealed record MasterState(long RowVersion, bool Same);
+
+    public async Task<MasterFileResult> FileMasterAsync(CloudMasterIn r, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(r);
+        var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+        try
+        {
+            var result = await FileMasterCoreAsync(r, cancellationToken);
+            if (own is not null)
+            {
+                await own.CommitAsync(cancellationToken);
+            }
+
+            return result;
+        }
+        finally
+        {
+            if (own is not null)
+            {
+                await own.DisposeAsync();
+            }
+        }
+    }
+
+    private async Task<MasterFileResult> FileMasterCoreAsync(CloudMasterIn r, CancellationToken ct)
+    {
+        // Each inbox event is filed once, so a requeued older event can't be mistaken for a conflict.
+        var first = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO sync.master_filed_events (inbox_id, filed_at) VALUES ({r.InboxId}, {r.At}) ON CONFLICT (inbox_id) DO NOTHING
+            """, ct);
+        if (first == 0)
+        {
+            return MasterFileResult.Unchanged;
+        }
+
+        var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO sync.master_records (tenant_id, kind, id, parent_id, row_version, payload, updated_at, origin, origin_device_id)
+            VALUES ({r.TenantId}, {r.Kind}, {r.Id}, {r.ParentId}, {r.RowVersion}, {r.PayloadJson}::jsonb, {r.At}, 'device', {r.DeviceId})
+            ON CONFLICT (tenant_id, kind, id) DO NOTHING
+            """, ct);
+        if (inserted == 1)
+        {
+            return MasterFileResult.Inserted;
+        }
+
+        var state = (await db.Database.SqlQuery<MasterState>($"""
+            SELECT row_version, payload = {r.PayloadJson}::jsonb AS same
+            FROM sync.master_records WHERE tenant_id = {r.TenantId} AND kind = {r.Kind} AND id = {r.Id}
+            FOR UPDATE
+            """).ToListAsync(ct)).Single();
+        if (r.RowVersion > state.RowVersion)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE sync.master_records SET row_version = {r.RowVersion}, payload = {r.PayloadJson}::jsonb, parent_id = {r.ParentId},
+                    seq = nextval('sync.master_seq'), updated_at = {r.At}, origin = 'device', origin_device_id = {r.DeviceId}, origin_user_id = NULL
+                WHERE tenant_id = {r.TenantId} AND kind = {r.Kind} AND id = {r.Id}
+                """, ct);
+            return MasterFileResult.Updated;
+        }
+
+        if (state.Same)
+        {
+            return MasterFileResult.Unchanged;
+        }
+
+        // Server wins: keep its content, lift its version above the device's so the device takes it, and log the loser.
+        var winning = Math.Max(state.RowVersion, r.RowVersion) + 1;
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO sync.master_conflicts (id, tenant_id, kind, record_id, device_id, device_version, server_version, device_payload, at)
+            VALUES ({Guid.CreateVersion7()}, {r.TenantId}, {r.Kind}, {r.Id}, {r.DeviceId}, {r.RowVersion}, {winning}, {r.PayloadJson}::jsonb, {r.At})
+            """, ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE sync.master_records SET row_version = {winning}, seq = nextval('sync.master_seq'), updated_at = {r.At}
+            WHERE tenant_id = {r.TenantId} AND kind = {r.Kind} AND id = {r.Id}
+            """, ct);
+        return MasterFileResult.Conflict;
+    }
+
     private static string? Cut(string? text, int max) => text is null || text.Length <= max ? text : text[..max];
 
     public async Task<IReadOnlyList<ParkedInboxEvent>> ListParkedAsync(int max, CancellationToken cancellationToken = default) =>

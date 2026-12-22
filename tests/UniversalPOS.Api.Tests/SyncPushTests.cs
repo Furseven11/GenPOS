@@ -310,4 +310,55 @@ public sealed class SyncPushTests(ApiFactory factory)
         (await One("SELECT amount FROM reporting.expenses WHERE tenant_id = @t")).ShouldBe(300m);
         (await One("SELECT present_grand_total FROM reporting.z_readings WHERE tenant_id = @t")).ShouldBe(200m);
     }
+
+    [Fact]
+    public async Task Master_data_is_handed_out_per_business_and_a_lost_edit_is_logged_while_the_server_copy_wins()
+    {
+        var business = TestDevice.NewBusiness();
+        var (client, deviceId, device) = await EnrolledClientAsync(business);
+        var (otherClient, otherId, otherDevice) = await EnrolledClientAsync();
+        using var c = client;
+        using var d = device;
+        using var oc = otherClient;
+        using var od = otherDevice;
+        var t = business.TenantId;
+        JsonElement Json(object o) => JsonSerializer.SerializeToElement(o, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var productId = Guid.CreateVersion7();
+        SyncEventDto Product(long version, string name) => new(Guid.CreateVersion7(), "catalog.product.updated", "product", productId, 1,
+            DateTimeOffset.UtcNow, Json(new { id = productId, tenantId = t, sku = "000001", name, type = "Stock", isActive = true, rowVersion = version }));
+
+        async Task ProcessAsync()
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var processor = scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Sync.SyncInboxProcessor>();
+            while (await processor.RunOnceAsync() > 0)
+            {
+            }
+        }
+
+        // Version 2, then a different edit that also says version 2 (made from version 1 on another counter).
+        (await device.PushAsync(client, new PushBatchRequest(Guid.CreateVersion7(), deviceId, [Product(2, "Rice 25kg")]))).EnsureSuccessStatusCode();
+        await ProcessAsync();
+        (await device.PushAsync(client, new PushBatchRequest(Guid.CreateVersion7(), deviceId, [Product(2, "Rice 50kg")]))).EnsureSuccessStatusCode();
+        await ProcessAsync();
+
+        var pulled = (await client.GetFromJsonAsync<PullResponse>("api/sync/pull?after=0"))!;
+        var product = pulled.Changes.Single(x => x.Kind == "product" && x.Id == productId);
+        product.RowVersion.ShouldBe(3); // above both, so every counter takes the server's copy
+        product.Payload.GetProperty("name").GetString().ShouldBe("Rice 25kg");
+        pulled.HasMore.ShouldBeFalse();
+        (await client.GetFromJsonAsync<PullResponse>($"api/sync/pull?after={pulled.Cursor}"))!.Changes.ShouldBeEmpty();
+
+        await using (var conn = new NpgsqlConnection(factory.ConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var cmd = new NpgsqlCommand("SELECT device_payload->>'name' FROM sync.master_conflicts WHERE record_id = @id", conn);
+            cmd.Parameters.AddWithValue("id", productId);
+            (await cmd.ExecuteScalarAsync()).ShouldBe("Rice 50kg");
+        }
+
+        // Another business sees none of it, and a pull without a device token is refused.
+        (await otherClient.GetFromJsonAsync<PullResponse>("api/sync/pull?after=0"))!.Changes.ShouldNotContain(x => x.Id == productId);
+        (await factory.CreateClient().GetAsync("api/sync/pull?after=0")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
 }

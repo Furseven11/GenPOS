@@ -41,4 +41,7 @@ public interface ICloudSyncApi
 {
     /// <param name="body">The exact JSON bytes of the <see cref="PushBatchRequest"/> (the signature covers them).</param>
     Task<PushBatchResponse> PushAsync(byte[] body, string signatureBase64, CancellationToken cancellationToken = default);
+
+    /// <summary>Sprint 10 Step 3: master-data changes after <paramref name="after"/> (<c>GET /api/sync/pull</c>).</summary>
+    Task<PullResponse> PullAsync(long after, int max, CancellationToken cancellationToken = default);
 }

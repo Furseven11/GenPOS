@@ -139,6 +139,21 @@ public sealed class SyncPushPersistenceTests : IAsyncLifetime
 
         public List<(PushBatchRequest Request, bool Signed)> Batches { get; } = [];
 
+        /// <summary>The server's master store for the download (Step 3), in sequence order.</summary>
+        public List<SyncChangeDto> Master { get; } = [];
+
+        public Task<PullResponse> PullAsync(long after, int max, CancellationToken cancellationToken = default)
+        {
+            if (Down)
+            {
+                throw new CloudRequestException("The cloud could not be reached.", new HttpRequestException("down"));
+            }
+
+            var page = Master.Where(m => m.Sequence > after).OrderBy(m => m.Sequence).Take(max + 1).ToList();
+            var take = page.Take(max).ToList();
+            return Task.FromResult(new PullResponse("master", take.Count == 0 ? after : take[^1].Sequence, page.Count > max, take));
+        }
+
         public Task<PushBatchResponse> PushAsync(byte[] body, string signatureBase64, CancellationToken cancellationToken = default)
         {
             var request = System.Text.Json.JsonSerializer.Deserialize<PushBatchRequest>(body, Json)!;

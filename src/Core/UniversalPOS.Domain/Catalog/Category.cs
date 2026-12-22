@@ -53,6 +53,15 @@ public sealed class Category : AuditableEntity, ITenantOwned
         Touch(now);
     }
 
+    /// <summary>Sync download: takes the server's copy of name, parent and active.</summary>
+    public void ApplyRemote(string name, Category? parent, bool isActive, long rowVersion, DateTimeOffset updatedAt)
+    {
+        Name = Guard.Required(name, "Category name", 100);
+        SetParentCore(parent);
+        IsActive = isActive;
+        AdoptRemoteVersion(rowVersion, updatedAt);
+    }
+
     private void SetParentCore(Category? parent)
     {
         if (parent is null)
@@ -105,6 +114,14 @@ public sealed class Brand : AuditableEntity, ITenantOwned
     {
         Name = Guard.Required(name, "Brand name", 100);
         Touch(now);
+    }
+
+    /// <summary>Sync download: takes the server's copy.</summary>
+    public void ApplyRemote(string name, bool isActive, long rowVersion, DateTimeOffset updatedAt)
+    {
+        Name = Guard.Required(name, "Brand name", 100);
+        IsActive = isActive;
+        AdoptRemoteVersion(rowVersion, updatedAt);
     }
 
     public void SetActive(bool active, DateTimeOffset now)

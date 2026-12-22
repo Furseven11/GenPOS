@@ -344,6 +344,9 @@ internal sealed class FakeCloud : UniversalPOS.Application.Abstractions.Devices.
 /// <summary>Upload side of sync (Sprint 10, tested against SQLite in the Infrastructure tests): an empty outbox here.</summary>
 internal sealed class FakeSyncUpload : UniversalPOS.Application.Abstractions.Sync.IOutboxSender, UniversalPOS.Application.Abstractions.Sync.ICloudSyncApi
 {
+    public Task<UniversalPOS.Contracts.Sync.PullResponse> PullAsync(long after, int max, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new UniversalPOS.Contracts.Sync.PullResponse("master", after, false, []));
+
     public Task<IReadOnlyList<UniversalPOS.Application.Abstractions.Sync.OutboxItem>> NextBatchAsync(int max, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<UniversalPOS.Application.Abstractions.Sync.OutboxItem>>([]);
 

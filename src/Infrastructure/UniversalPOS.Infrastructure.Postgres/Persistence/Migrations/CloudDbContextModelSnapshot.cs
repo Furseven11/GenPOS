@@ -22,6 +22,8 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("master_seq", "sync");
+
             modelBuilder.Entity("UniversalPOS.Domain.Devices.ActivationCode", b =>
                 {
                     b.Property<Guid>("Id")
@@ -778,6 +780,121 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasDatabaseName("ix_sync_inbox_processing_status_received_at");
 
                     b.ToTable("sync_inbox", "sync");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudMasterConflictRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<string>("DevicePayload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("device_payload");
+
+                    b.Property<long>("DeviceVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("device_version");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("RecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("record_id");
+
+                    b.Property<long>("ServerVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("server_version");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_master_conflicts");
+
+                    b.HasIndex("TenantId", "At")
+                        .HasDatabaseName("ix_master_conflicts_tenant_id_at");
+
+                    b.ToTable("master_conflicts", "sync");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudMasterRecord", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("origin");
+
+                    b.Property<Guid?>("OriginDeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origin_device_id");
+
+                    b.Property<Guid?>("OriginUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origin_user_id");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<long>("RowVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("row_version");
+
+                    b.Property<long>("Seq")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("seq")
+                        .HasDefaultValueSql("nextval('sync.master_seq')");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("TenantId", "Kind", "Id")
+                        .HasName("pk_master_records");
+
+                    b.HasIndex("TenantId", "Seq")
+                        .IsUnique()
+                        .HasDatabaseName("ix_master_records_tenant_id_seq");
+
+                    b.HasIndex("TenantId", "Kind", "ParentId")
+                        .HasDatabaseName("ix_master_records_tenant_id_kind_parent_id");
+
+                    b.ToTable("master_records", "sync");
                 });
 
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudProductRecord", b =>

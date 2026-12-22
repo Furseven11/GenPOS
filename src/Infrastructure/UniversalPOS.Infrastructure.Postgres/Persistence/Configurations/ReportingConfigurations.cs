@@ -187,3 +187,33 @@ internal sealed class CloudZReadingConfiguration : IEntityTypeConfiguration<Clou
         b.HasIndex(x => new { x.DeviceId, x.ZCounter });
     }
 }
+
+internal sealed class CloudMasterConfiguration : IEntityTypeConfiguration<CloudMasterRecord>
+{
+    public const string Sequence = "master_seq";
+
+    public void Configure(EntityTypeBuilder<CloudMasterRecord> b)
+    {
+        b.ToTable("master_records", CloudDbContext.SyncSchema);
+        b.HasKey(x => new { x.TenantId, x.Kind, x.Id });
+        b.Property(x => x.Kind).HasMaxLength(20);
+        b.Property(x => x.Payload).HasColumnType("jsonb").IsRequired();
+        b.Property(x => x.Seq).HasDefaultValueSql($"nextval('{CloudDbContext.SyncSchema}.{Sequence}')");
+        b.Property(x => x.Origin).HasMaxLength(10);
+        b.HasIndex(x => new { x.TenantId, x.Seq }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.Kind, x.ParentId });
+    }
+}
+
+internal sealed class CloudMasterConflictConfiguration : IEntityTypeConfiguration<CloudMasterConflictRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudMasterConflictRecord> b)
+    {
+        b.ToTable("master_conflicts", CloudDbContext.SyncSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Kind).HasMaxLength(20);
+        b.Property(x => x.DevicePayload).HasColumnType("jsonb").IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.At });
+    }
+}

@@ -141,9 +141,22 @@ public sealed class SyncPushService(
             }
         }
 
+        // Step 3: after a clean upload, download what changed on the server (products, prices …). Server wins.
+        var pulled = 0;
+        if (await sp.GetRequiredService<IDeviceRepository>().GetAsync(credential.DeviceId, ct) is { } self)
+        {
+            var (count, pullError) = await SyncPullRunner.RunAsync(scopes, api, self.TenantId, clock.UtcNow, ct);
+            pulled = count;
+            if (pullError is not null)
+            {
+                await RecordAsync(sp, AppSettingKeys.SyncLastError, pullError, ct);
+                return new SyncRunResult(pushed, rejected, pulled, pullError);
+            }
+        }
+
         await RecordAsync(sp, AppSettingKeys.SyncLastSuccessAt, Now(), ct);
         await RecordAsync(sp, AppSettingKeys.SyncLastError, string.Empty, ct);
-        return new SyncRunResult(pushed, rejected, 0, null);
+        return new SyncRunResult(pushed, rejected, pulled, null);
     }
 
     private static SyncEventDto ToDto(OutboxItem item)

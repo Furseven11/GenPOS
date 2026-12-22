@@ -18,6 +18,7 @@ public static class DependencyInjection
             .UseSnakeCaseNamingConvention());
         services.AddScoped<ISyncInboxStore, SyncInboxStore>();
         services.AddScoped<ICloudInboxProcessing, CloudInboxProcessing>();
+        services.AddScoped<UniversalPOS.Application.Sync.ICloudMasterPull, CloudMasterPull>();
         services.AddScoped<ICloudDeviceStore, CloudDeviceStore>();
         return services;
     }

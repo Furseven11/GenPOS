@@ -33,6 +33,12 @@ public sealed record SyncEventAck(Guid EventId, SyncAckStatus Status, string? Er
 
 public sealed record PushBatchResponse(Guid BatchId, DateTimeOffset ReceivedAt, IReadOnlyList<SyncEventAck> Results);
 
-public sealed record SyncChangeDto(long Sequence, string EventType, string AggregateType, Guid AggregateId, JsonElement Payload);
+/// <summary>
+/// One master-data record as the server holds it now (Sprint 10 Step 3). <paramref name="Kind"/> is unit, category, brand,
+/// price_list, product or price. <paramref name="RowVersion"/> is the server's version, which wins over a lower local one;
+/// the payload has the same shape the devices upload.
+/// </summary>
+public sealed record SyncChangeDto(long Sequence, string Kind, Guid Id, long RowVersion, JsonElement Payload);
 
+/// <summary>A page of changes after <c>after</c>; ask again with <paramref name="Cursor"/> while <paramref name="HasMore"/>.</summary>
 public sealed record PullResponse(string Stream, long Cursor, bool HasMore, IReadOnlyList<SyncChangeDto> Changes);

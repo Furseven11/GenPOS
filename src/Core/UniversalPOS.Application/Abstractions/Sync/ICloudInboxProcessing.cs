@@ -76,6 +76,25 @@ public sealed record DeviceSyncSummary(Guid DeviceId, string? DeviceName, Guid? 
 /// Server side: reads the inbox and writes the cloud tables. Every write is idempotent (insert-if-missing, set-once
 /// updates), so an event processed twice after a crash changes nothing.
 /// </summary>
+/// <summary>A master-data record as a device uploaded it (Sprint 10 Step 3), to file in the server's master store.</summary>
+public sealed record CloudMasterIn(Guid InboxId, Guid TenantId, string Kind, Guid Id, Guid? ParentId, long RowVersion, string PayloadJson,
+    Guid DeviceId, DateTimeOffset At);
+
+public enum MasterFileResult
+{
+    /// <summary>New on the server.</summary>
+    Inserted,
+
+    /// <summary>The device's version was newer and replaced the server's.</summary>
+    Updated,
+
+    /// <summary>Nothing to do: the same record (or this event) was filed before.</summary>
+    Unchanged,
+
+    /// <summary>The server already had this version or a newer one with other content: the server's copy wins, the device's is logged.</summary>
+    Conflict,
+}
+
 public interface ICloudInboxProcessing
 {
     /// <summary>Pending rows, oldest received first.</summary>
@@ -123,4 +142,11 @@ public interface ICloudInboxProcessing
     Task<int> RequeueParkedAsync(CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<DeviceSyncSummary>> DeviceSummaryAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Files a master-data record. Each inbox event is filed once. A higher version replaces the server's copy; the same
+    /// version with the same content changes nothing; anything else is a conflict: the server's copy stays, gets a version
+    /// above the device's (so devices take it on their next download) and the device's payload is logged.
+    /// </summary>
+    Task<MasterFileResult> FileMasterAsync(CloudMasterIn record, CancellationToken cancellationToken = default);
 }

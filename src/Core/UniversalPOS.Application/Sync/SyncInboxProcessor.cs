@@ -148,19 +148,39 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, IClock clock
 
             case CatalogEvents.ProductCreated:
             case CatalogEvents.ProductUpdated:
+                await FileAsync(e, tenantId, "product", root, null);
                 await store.UpsertMasterAsync(new CloudMasterRow("product", Guid(root, "id") ?? e.AggregateId, tenantId, Long(root, "rowVersion"),
                     Text(root, "sku") ?? string.Empty, Text(root, "name") ?? string.Empty, Text(root, "type"), null, Guid(root, "baseUnitId"),
                     Guid(root, "categoryId"), 0, 0, Bool(root, "isActive") ?? true), ct);
                 return null;
 
             case CatalogEvents.UnitUpserted:
+                await FileAsync(e, tenantId, "unit", root, null);
                 await store.UpsertMasterAsync(new CloudMasterRow("unit", Guid(root, "id") ?? e.AggregateId, tenantId, Long(root, "rowVersion"),
                     Text(root, "code") ?? string.Empty, Text(root, "name") ?? string.Empty, null, null, null, null, 0, 0, true), ct);
                 return null;
 
             case CatalogEvents.CategoryUpserted:
+                await FileAsync(e, tenantId, "category", root, null);
                 await store.UpsertMasterAsync(new CloudMasterRow("category", Guid(root, "id") ?? e.AggregateId, tenantId, Long(root, "rowVersion"),
                     string.Empty, Text(root, "name") ?? string.Empty, null, null, null, null, 0, 0, true), ct);
+                return null;
+
+            case CatalogEvents.BrandUpserted:
+                await FileAsync(e, tenantId, "brand", root, null);
+                return null;
+
+            case CatalogEvents.PriceListCreated:
+                await FileAsync(e, tenantId, "price_list", root, null);
+                return null;
+
+            case CatalogEvents.PriceSet:
+                if (Guid(root, "productId") is not { } pricedProduct || Guid(root, "priceListId") is null || Guid(root, "unitId") is null)
+                {
+                    return "The price does not say which product, unit and price list it is for.";
+                }
+
+                await FileAsync(e, tenantId, "price", root, pricedProduct);
                 return null;
 
             case CustomerEvents.CustomerSaved:
@@ -223,6 +243,11 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, IClock clock
                 return null; // kept in the inbox; its own table comes with the screen that needs it
         }
     }
+
+    /// <summary>Files a catalog record in the master store the devices download from (Step 3). Prices never change: version 1.</summary>
+    private Task<MasterFileResult> FileAsync(PendingInboxEvent e, Guid tenantId, string kind, JsonElement root, Guid? parentId) =>
+        store.FileMasterAsync(new CloudMasterIn(e.Id, tenantId, kind, Guid(root, "id") ?? e.AggregateId, parentId,
+            kind is "price" or "price_list" ? 1 : Math.Max(1, Long(root, "rowVersion")), root.GetRawText(), e.SourceDeviceId, clock.UtcNow));
 
     private Task MovementsAsync(Guid tenantId, Guid branchId, JsonElement root, CancellationToken ct)
     {

@@ -91,8 +91,9 @@ internal sealed class PriceRepository(LocalDbContext db) : IPriceRepository
 
 internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
 {
-    public Task<Product?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
-        db.Products.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+    public async Task<Product?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
+        db.Products.Local.FirstOrDefault(p => p.Id == id) // staged in this unit of work (sync download adds then prices)
+        ?? await db.Products.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 
     public async Task<Product?> GetBySkuAsync(Guid tenantId, string sku, CancellationToken cancellationToken = default) =>
         db.Products.Local.FirstOrDefault(p => p.TenantId == tenantId && p.Sku == sku)

@@ -81,4 +81,10 @@ public static class AppSettingKeys
 
     /// <summary>Hours without a successful upload before the "not synced" warning shows (default 24).</summary>
     public const string SyncWarnAfterHours = "sync.warn_after_hours";
+
+    /// <summary>Sync download (Step 3): the server sequence number of the last master-data change applied here.</summary>
+    public const string SyncPullCursor = "sync.pull_cursor";
+
+    /// <summary>Downloaded records that could not be applied yet (JSON list, tried again on every download).</summary>
+    public const string SyncPullProblems = "sync.pull_problems";
 }

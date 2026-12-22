@@ -69,4 +69,39 @@ public sealed class CloudSyncClient(HttpClient http) : ICloudSyncApi
             });
         }
     }
+
+    public async Task<PullResponse> PullAsync(long after, int max, CancellationToken cancellationToken = default)
+    {
+        if (http.BaseAddress is null)
+        {
+            throw new CloudRequestException(string.Empty, 0, "The cloud address is not configured on this device.");
+        }
+
+        var path = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"api/sync/pull?after={after}&max={max}");
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.GetAsync(new Uri(path, UriKind.Relative), cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            throw new CloudRequestException("The cloud could not be reached. Products and prices from the cloud are downloaded later.", ex);
+        }
+
+        using (response)
+        {
+            if (response.IsSuccessStatusCode)
+            {
+                return await response.Content.ReadFromJsonAsync<PullResponse>(Json, cancellationToken)
+                       ?? throw new CloudRequestException(string.Empty, 502, "The cloud sent an empty answer.");
+            }
+
+            throw new CloudRequestException(string.Empty, (int)response.StatusCode, response.StatusCode switch
+            {
+                HttpStatusCode.TooManyRequests => "The cloud is busy. The download will try again shortly.",
+                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "The cloud refused this device.",
+                _ => $"The cloud refused the download ({(int)response.StatusCode}).",
+            });
+        }
+    }
 }
