@@ -99,6 +99,47 @@ still made on the device, and the app works fully offline.
   device stops syncing and drops to read-only at its next contact) and **make activation code**.
 - Monthly sales CSV export across stores (same columns as the device export).
 
+#### Step 2 part A as built (Dec 22, server only; no app change)
+
+Owner approved starting Step 2 before the Step 1 test (Dec 22). Design direction: `src/Clients/UniversalPOS.Admin/DESIGN.md`
+(owner's app palette, Inter, navy sidebar; tokens in `wwwroot/css/tokens.css`).
+
+- **Portal** (`UniversalPOS.Admin`, Blazor static server rendering: no live connection, plain forms, works on phone and PC):
+  Dashboard (today / yesterday / this week / this month; all stores or one: net sales, sales count and average,
+  discounts, voids; net sales by hour or day; by store; by device; "needs attention": devices not uploading for 24 h,
+  never uploaded, records set aside), Sales list (newest 500 of the period), Devices (app version, last upload,
+  received, set aside, status; **Block** with reason; **Add a device to a store** makes a one-time join code), Set-aside
+  records with **Try them again**.
+- **Sign-in**: ASP.NET Core Identity (new package `Microsoft.AspNetCore.Identity.EntityFrameworkCore`, free, Microsoft).
+  Users are made on the server only (`tm-admin.sh portal-user create`), temporary password shown once; first sign-in forces
+  a new password (12+ characters) and an authenticator app (TOTP, QR drawn on the server). Every page except sign-in needs
+  the code (`amr=mfa`). Lockout 5 tries / 15 min. Cookies HttpOnly, SameSite=Strict, Secure (plain HTTP allowed only
+  while `Portal:RequireHttps=false` on the LAN). Authenticator secrets are stored encrypted (Data Protection keys on the
+  `tm-portal-keys` volume). Strict Content-Security-Policy, no framing.
+- **Scope**: every query takes the business from the signed-in user; store and device ids from the address are checked
+  against it. Blocking and codes reuse the Step 1 handlers. **Audit**: `portal.audit_log`, append-only, hash-chained
+  (sign-ins, failures, lockouts, setup, blocks, codes, retries, user create/reset).
+- **Server**: `tm-portal` container (512 MB cap, read-only), LAN port 5083; `02-lan-firewall.sh` opens 5082 and 5083.
+- Tests: `tests/UniversalPOS.Portal.Tests` (15: sign-in required on every page, business isolation, voids left out, block
+  and codes only for own devices/stores, audit chain, encrypted secret, Manila periods, safe return address).
+
+#### Step 2 part B (next)
+
+The other lists in the Step 2 plan need more of the devices' records filed on the server first (only sales and voids are
+filed today): X/Z-readings, stock on hand and low stock, utang balances, supplier payables, e-wallet services,
+carinderia reports, payment methods, gross profit (Owner/Admin), expenses, and the monthly CSV export.
+
+#### Step 2 test (PC or phone on the office Wi-Fi)
+
+1. Update the server (`install.sh` as `tmpos`) and run `sudo bash 02-lan-firewall.sh 192.168.1.0/24` again (adds 5083).
+2. `tm-admin.sh device list` → business code; `tm-admin.sh portal-user create --tenant <CODE> --email <you> --name "<you>"`.
+3. Open `http://192.168.1.78:5083`, sign in with the temporary password, set your password, scan the QR, type the code.
+4. Dashboard: today's net sales and count match the device's own report for today (Reports › Sales); try This week and
+   each store.
+5. Sign out and in again: password, then the 6-digit code. Five wrong codes lock the account for 15 minutes.
+6. Devices: make a code for a store and link a second device (or a second PC database) with it; it appears in the list
+   and starts uploading. Block it: its next sync is refused and the Sync screen on it shows the problem.
+
 ### Step 3 — Download (sync pull) and central management (app 0.22.0)
 
 - `GET /api/sync/pull?stream=…&after=…` with server cursors per stream. Streams: catalog (products, units, barcodes,

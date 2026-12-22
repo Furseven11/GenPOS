@@ -1,0 +1,122 @@
+@page "/"
+@inject PortalDashboardHandler Handler
+
+<PageTitle>Dashboard · TindahanMate</PageTitle>
+
+@if (View is { } v)
+{
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">@v.BusinessName</h1>
+            <p class="muted">@v.Period.Label · @(v.Store?.Name ?? "All stores") · updated as devices upload (every 2 minutes while online)</p>
+        </div>
+    </div>
+
+    <div class="filters" role="navigation" aria-label="Period and store">
+        <div class="chips">
+            @foreach (var kind in Enum.GetValues<PortalPeriodKind>())
+            {
+                <a class="chip @(kind == v.Period.Kind ? "chip--on" : null)" href="@Link(kind, v.Store?.Id)">@PeriodName(kind)</a>
+            }
+        </div>
+        @if (v.Stores.Count > 1)
+        {
+            <div class="chips">
+                <a class="chip @(v.Store is null ? "chip--on" : null)" href="@Link(v.Period.Kind, null)">All stores</a>
+                @foreach (var s in v.Stores)
+                {
+                    <a class="chip @(v.Store?.Id == s.Id ? "chip--on" : null)" href="@Link(v.Period.Kind, s.Id)">@s.Name</a>
+                }
+            </div>
+        }
+    </div>
+
+    <section class="kpis" aria-label="Totals">
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="payments" /> Net sales</div>
+            <div class="kpi-value">@Fmt.Peso(v.NetSales)</div>
+            <div class="kpi-note">VAT included, voids left out</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="receipt_long" /> Sales</div>
+            <div class="kpi-value">@Fmt.Count(v.SalesCount)</div>
+            <div class="kpi-note">Average @Fmt.Peso(v.AverageSale)</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="sell" /> Discounts</div>
+            <div class="kpi-value">@Fmt.Peso(v.Discounts)</div>
+            <div class="kpi-note">SC/PWD and other discounts</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="block" /> Voids</div>
+            <div class="kpi-value">@Fmt.Count(v.VoidCount)</div>
+            <div class="kpi-note">@Fmt.Peso(v.VoidAmount) voided</div>
+        </div>
+    </section>
+
+    <div class="grid-2">
+        <section class="card">
+            <h2 class="card-title">Net sales @(v.Period.ByHour ? "by hour" : "by day")</h2>
+            <SalesChart Buckets="v.Chart" ByHour="v.Period.ByHour" Caption="@($"Net sales {v.Period.Label.ToLowerInvariant()}")" />
+        </section>
+        <section class="card">
+            <h2 class="card-title">Needs attention</h2>
+            @if (v.Attention.Count == 0)
+            {
+                <p class="ok-line"><Icon Name="check_circle" /> All devices are uploading. Nothing set aside.</p>
+            }
+            else
+            {
+                <ul class="attention">
+                    @foreach (var a in v.Attention)
+                    {
+                        <li><Icon Name="warning" /> <a href="@a.Link">@a.Text</a></li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+
+    @if (v.Stores.Count > 1 && v.Store is null)
+    {
+        <section class="card">
+            <h2 class="card-title">By store</h2>
+            <TotalsTable Rows="v.ByStore" Zone="v.Zone" FirstColumn="Store" />
+        </section>
+    }
+
+    <section class="card">
+        <h2 class="card-title">By device</h2>
+        <TotalsTable Rows="v.ByDevice" Zone="v.Zone" FirstColumn="Device" ShowStore="v.Stores.Count > 1" />
+    </section>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "period")]
+    private string? Period { get; set; }
+
+    [SupplyParameterFromQuery(Name = "store")]
+    private Guid? StoreId { get; set; }
+
+    private PortalDashboardView? View { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        View = await Handler.GetAsync(actor, StoreId, PortalPeriod.Parse(Period));
+    }
+
+    internal static string PeriodName(PortalPeriodKind kind) => kind switch
+    {
+        PortalPeriodKind.Yesterday => "Yesterday",
+        PortalPeriodKind.ThisWeek => "This week",
+        PortalPeriodKind.ThisMonth => "This month",
+        _ => "Today",
+    };
+
+    private static string Link(PortalPeriodKind kind, Guid? store) =>
+        $"?period={PortalPeriod.Key(kind)}" + (store is { } s ? $"&store={s}" : string.Empty);
+}

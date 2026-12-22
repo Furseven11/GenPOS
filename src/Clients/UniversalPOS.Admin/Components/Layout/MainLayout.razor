@@ -1,23 +1,56 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
-
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+<div class="shell">
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Open menu" />
+    <aside class="sidebar">
+        <label for="nav-toggle" class="icon-button nav-close" aria-label="Close menu"><Icon Name="close" /></label>
+        <div class="brand-row brand-row--nav">
+            <span class="brand-mark" aria-hidden="true">T</span>
+            <div>
+                <div class="brand-name">TindahanMate</div>
+                <div class="brand-sub">Owner portal</div>
+            </div>
         </div>
-
-        <article class="content px-4">
+        <nav class="nav" aria-label="Main">
+            <NavLink class="nav-item" href="" Match="NavLinkMatch.All"><Icon Name="dashboard" /> Dashboard</NavLink>
+            <NavLink class="nav-item" href="sales"><Icon Name="receipt_long" /> Sales</NavLink>
+            <NavLink class="nav-item" href="devices" Match="NavLinkMatch.All"><Icon Name="point_of_sale" /> Devices</NavLink>
+            <NavLink class="nav-item" href="devices/parked"><Icon Name="report" /> Set-aside records</NavLink>
+        </nav>
+        <div class="nav-foot">Read-only for now: products, prices and users are edited on the devices.</div>
+    </aside>
+    <div class="main">
+        <header class="topbar">
+            <label for="nav-toggle" class="icon-button nav-open" aria-label="Menu"><Icon Name="menu" /></label>
+            <div class="topbar-spacer"></div>
+            <div class="topbar-user">
+                <Icon Name="account_circle" />
+                <span class="topbar-name">@UserName</span>
+                <form method="post" action="logout">
+                    <AntiforgeryToken />
+                    <button type="submit" class="btn btn-quiet">Sign out</button>
+                </form>
+            </div>
+        </header>
+        <main class="content">
             @Body
-        </article>
-    </main>
+        </main>
+    </div>
 </div>
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
-</div>
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? Auth { get; set; }
+
+    private string UserName { get; set; } = string.Empty;
+
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Auth is not null)
+        {
+            var user = (await Auth).User;
+            UserName = user.FindFirstValue("tm_name") ?? user.Identity?.Name ?? string.Empty;
+        }
+    }
+}

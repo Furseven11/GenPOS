@@ -122,4 +122,16 @@ public static class DependencyInjection
         services.AddScoped<RevokeDeviceHandler>();
         return services;
     }
+
+    /// <summary>Owner portal (Sprint 10 Step 2): read side plus device block and join codes; no device-facing handlers.</summary>
+    public static IServiceCollection AddUniversalPosPortalApplication(this IServiceCollection services)
+    {
+        services.TryAddSingleton<IClock, SystemClock>();
+        services.TryAddSingleton<IIdGenerator, GuidV7Generator>();
+        services.AddScoped<CreateActivationCodeHandler>();
+        services.AddScoped<RevokeDeviceHandler>();
+        services.AddScoped<Portal.PortalDashboardHandler>();
+        services.AddScoped<Portal.PortalDevicesHandler>();
+        return services;
+    }
 }

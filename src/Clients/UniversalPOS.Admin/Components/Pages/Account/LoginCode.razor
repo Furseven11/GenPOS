@@ -1,0 +1,75 @@
+@page "/login/code"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@inject SignInManager<PortalUser> SignIn
+@inject IPortalAuditLog Audit
+@inject NavigationManager Nav
+
+<PageTitle>Authenticator code · TindahanMate</PageTitle>
+
+<h1 class="auth-title">Authenticator code</h1>
+<p class="muted">Open your authenticator app and type the 6-digit code for TindahanMate.</p>
+
+@if (Message is not null)
+{
+    <p class="alert alert--error" role="alert">@Message</p>
+}
+
+<EditForm Model="Input" FormName="code" OnValidSubmit="VerifyAsync" method="post" class="form">
+    <DataAnnotationsValidator />
+    <label class="field">
+        <span class="field-label">6-digit code</span>
+        <InputText @bind-Value="Input.Code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" class="input input--code" />
+        <ValidationMessage For="() => Input.Code" class="field-error" />
+    </label>
+    <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+</EditForm>
+<p class="muted small"><a href="login">Back to email and password</a></p>
+
+@code {
+    [SupplyParameterFromForm(FormName = "code")]
+    private CodeInput Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    private string? Message { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        if (await SignIn.GetTwoFactorAuthenticationUserAsync() is null)
+        {
+            Nav.NavigateTo("login");
+        }
+    }
+
+    private async Task VerifyAsync()
+    {
+        var user = await SignIn.GetTwoFactorAuthenticationUserAsync();
+        if (user is null)
+        {
+            Nav.NavigateTo("login");
+            return;
+        }
+
+        var code = Input.Code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
+        var result = await SignIn.TwoFactorAuthenticatorSignInAsync(code, isPersistent: false, rememberClient: false);
+        if (result.Succeeded)
+        {
+            await Audit.WriteAsync(user.TenantId, user.Id, "portal.signed_in", null);
+            Nav.NavigateTo(Login.Safe(ReturnUrl), forceLoad: true);
+            return;
+        }
+
+        Message = result.IsLockedOut ? "Too many wrong tries. This account is locked for 15 minutes." : "That code is not right. Codes change every 30 seconds.";
+        await Audit.WriteAsync(user.TenantId, user.Id, result.IsLockedOut ? "portal.locked_out" : "portal.code_failed", null);
+    }
+
+    private sealed class CodeInput
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Type the code.")]
+        [System.ComponentModel.DataAnnotations.RegularExpression(@"^\s*\d{3}[\s-]?\d{3}\s*$", ErrorMessage = "The code is 6 digits.")]
+        public string Code { get; set; } = string.Empty;
+    }
+}

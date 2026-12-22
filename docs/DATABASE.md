@@ -193,6 +193,11 @@ device, number, occurred_at, totals as `numeric(19,4)`, `voided_at`), filled by 
 `INSERT … ON CONFLICT (id) DO NOTHING`. Events whose payload names another account or store are **parked** with the
 reason, never applied.
 
+**Sprint 10 Step 2 portal (PostgreSQL, migration `S10_PortalUsers`, context `PortalIdentityDbContext`)** — schema
+`portal` with its own migration history: ASP.NET Core Identity tables (`AspNetUsers` with `tenant_id`, `display_name`,
+`must_finish_setup`, `created_at`; tokens hold the authenticator secret encrypted) and `audit_log` (id, tenant_id,
+user_id, action, detail, at, prev_hash, hash; append-only, SHA-256 chain).
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

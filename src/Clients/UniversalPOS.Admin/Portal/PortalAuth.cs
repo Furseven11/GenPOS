@@ -1,0 +1,39 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using UniversalPOS.Application.Portal;
+using UniversalPOS.Infrastructure.Postgres.Portal;
+
+namespace UniversalPOS.Admin.Portal;
+
+public static class PortalClaims
+{
+    public const string Tenant = "tm_tenant";
+
+    /// <summary>Policy for everything except sign-in and first setup: signed in WITH the authenticator code.</summary>
+    public const string SignedInWithCode = "signed-in-with-code";
+
+    /// <summary>Policy for the first-setup page: password accepted, authenticator not set up yet.</summary>
+    public const string PasswordOnly = "password-only";
+
+    /// <summary>The signed-in user and their business, from the cookie (never from the request).</summary>
+    public static PortalActor Actor(this ClaimsPrincipal user) => new(
+        Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new InvalidOperationException("Not signed in.")),
+        Guid.Parse(user.FindFirstValue(Tenant) ?? throw new InvalidOperationException("No business on this account.")));
+
+    /// <summary>ASP.NET Core Identity adds amr=mfa only after a successful authenticator-code sign-in.</summary>
+    public static bool HasCode(this ClaimsPrincipal user) => user.HasClaim("amr", "mfa");
+}
+
+/// <summary>Adds the business (tenant) and display name to the cookie when a user signs in.</summary>
+public sealed class PortalClaimsFactory(UserManager<PortalUser> users, IOptions<IdentityOptions> options)
+    : UserClaimsPrincipalFactory<PortalUser>(users, options)
+{
+    protected override async Task<ClaimsIdentity> GenerateClaimsAsync(PortalUser user)
+    {
+        var identity = await base.GenerateClaimsAsync(user);
+        identity.AddClaim(new Claim(PortalClaims.Tenant, user.TenantId.ToString()));
+        identity.AddClaim(new Claim("tm_name", string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "Owner" : user.DisplayName));
+        return identity;
+    }
+}

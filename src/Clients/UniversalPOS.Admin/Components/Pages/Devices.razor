@@ -1,0 +1,168 @@
+@page "/devices"
+@inject PortalDevicesHandler Handler
+@inject IPortalQueries Queries
+@inject UniversalPOS.Application.Abstractions.IClock Clock
+
+<PageTitle>Devices · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Devices</h1>
+        <p class="muted">Every till linked to the cloud, and how its uploads are going.</p>
+    </div>
+</div>
+
+@if (Created is { } c)
+{
+    <section class="card card--info" role="status">
+        <h2 class="card-title">New device code</h2>
+        <p class="code-big">@c.Code</p>
+        <p class="small">Type it on the new device under Settings › Cloud account › Link. Single use, valid until
+            @Fmt.When(c.ExpiresAt, Zone). It is not stored in readable form, so write it down now.</p>
+    </section>
+}
+
+@if (Message is not null)
+{
+    <p class="alert alert--error" role="alert">@Message</p>
+}
+
+<section class="card">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Device</th>
+                    <th scope="col">Store</th>
+                    <th scope="col">App</th>
+                    <th scope="col">Last upload</th>
+                    <th scope="col" class="num">Received</th>
+                    <th scope="col" class="num">Set aside</th>
+                    <th scope="col">Status</th>
+                    <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Rows.Count == 0)
+                {
+                    <tr><td colspan="8" class="empty">No devices yet. Link the first one with a code from the server.</td></tr>
+                }
+                @foreach (var d in Rows)
+                {
+                    <tr>
+                        <td>@d.Name<div class="small muted">@d.Platform</div></td>
+                        <td>@d.StoreName</td>
+                        <td>@d.AppVersion</td>
+                        <td>@Fmt.When(d.LastUploadAt, Zone)</td>
+                        <td class="num">@Fmt.Count(d.Done + d.Waiting)</td>
+                        <td class="num">@(d.Parked == 0 ? "0" : d.Parked.ToString(CultureInfo.InvariantCulture))</td>
+                        <td><Badge Kind="@StatusKind(d)" Text="@StatusText(d)" /></td>
+                        <td class="actions">
+                            @if (!d.IsBlocked)
+                            {
+                                <a class="btn btn-quiet" href="@($"devices/{d.Id}/block")">Block</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <h2 class="card-title">Add a device to a store</h2>
+    <p class="small muted">Makes a one-time code. The new device joins the store you pick and starts uploading.</p>
+    <EditForm Model="Input" FormName="code" OnValidSubmit="CreateAsync" method="post" class="form form--inline">
+        <label class="field">
+            <span class="field-label">Store</span>
+            <InputSelect @bind-Value="Input.StoreId" class="input">
+                @foreach (var s in Stores)
+                {
+                    <option value="@s.Id">@s.Name (@s.Code)</option>
+                }
+            </InputSelect>
+        </label>
+        <label class="field">
+            <span class="field-label">Valid for</span>
+            <InputSelect @bind-Value="Input.Hours" class="input">
+                <option value="24">24 hours</option>
+                <option value="1">1 hour</option>
+                <option value="72">3 days</option>
+            </InputSelect>
+        </label>
+        <label class="field field--grow">
+            <span class="field-label">Note (optional)</span>
+            <InputText @bind-Value="Input.Note" maxlength="100" class="input" placeholder="e.g. Counter 2 phone" />
+        </label>
+        <button type="submit" class="btn btn-primary" disabled="@(Stores.Count == 0)">Make code</button>
+    </EditForm>
+</section>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromForm(FormName = "code")]
+    private CodeInput Input { get; set; } = default!;
+
+    private CodeInput Form => Input ??= new() { StoreId = Stores.FirstOrDefault()?.Id ?? Guid.Empty };
+
+    private IReadOnlyList<PortalDevice> Rows { get; set; } = [];
+
+    private IReadOnlyList<PortalStore> Stores { get; set; } = [];
+
+    private TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+
+    private UniversalPOS.Application.Devices.CreatedActivationCode? Created { get; set; }
+
+    private string? Message { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        var actor = (await Auth).User.Actor();
+        Stores = await Queries.StoresAsync(actor.TenantId);
+        if (Input.StoreId == Guid.Empty)
+        {
+            Input.StoreId = Stores.FirstOrDefault()?.Id ?? Guid.Empty;
+        }
+
+        Zone = PortalPeriod.Zone(Stores.FirstOrDefault()?.TimeZone);
+        Rows = await Handler.ListAsync(actor);
+    }
+
+    private async Task CreateAsync()
+    {
+        try
+        {
+            var hours = Input.Hours is 1 or 24 or 72 ? Input.Hours : 24;
+            Created = await Handler.CreateJoinCodeAsync((await Auth).User.Actor(), Input.StoreId, hours, Input.Note);
+        }
+        catch (Exception ex) when (ex is PortalNotFoundException or UniversalPOS.Application.Devices.CloudRequestException)
+        {
+            Message = ex.Message;
+        }
+    }
+
+    private string StatusKind(PortalDevice d) => d.IsBlocked ? "error"
+        : d.Parked > 0 ? "error"
+        : d.LastUploadAt is null ? "neutral"
+        : Clock.UtcNow - d.LastUploadAt > PortalDashboardHandler.QuietDevice ? "warning"
+        : "success";
+
+    private string StatusText(PortalDevice d) => d.IsBlocked ? "Blocked"
+        : d.Parked > 0 ? "Records set aside"
+        : d.LastUploadAt is null ? "Never uploaded"
+        : Clock.UtcNow - d.LastUploadAt > PortalDashboardHandler.QuietDevice ? "Not uploading"
+        : "Uploading";
+
+    private sealed class CodeInput
+    {
+        public Guid StoreId { get; set; }
+
+        public int Hours { get; set; } = 24;
+
+        public string? Note { get; set; }
+    }
+}

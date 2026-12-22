@@ -1,12 +1,28 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <!-- TindahanMate owner portal (Sprint 10 Step 2): Blazor static server rendering, sign-in with authenticator code. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <UserSecretsId>universalpos-portal</UserSecretsId>
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <!-- QR code for setting up the authenticator app (already used by the POS app for labels). -->
+    <PackageReference Include="ZXing.Net" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Core/UniversalPOS.Application/UniversalPOS.Application.csproj" />
     <ProjectReference Include="../../Core/UniversalPOS.Contracts/UniversalPOS.Contracts.csproj" />
+    <ProjectReference Include="../../Infrastructure/UniversalPOS.Infrastructure.Postgres/UniversalPOS.Infrastructure.Postgres.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="UniversalPOS.Portal.Tests" />
   </ItemGroup>
 
 </Project>

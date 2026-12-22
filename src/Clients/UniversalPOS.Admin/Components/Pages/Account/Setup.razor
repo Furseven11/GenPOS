@@ -1,0 +1,143 @@
+@page "/setup"
+@layout AuthLayout
+@attribute [Authorize(Policy = PortalClaims.PasswordOnly)]
+@using System.Security.Claims
+@inject UserManager<PortalUser> Users
+@inject SignInManager<PortalUser> SignIn
+@inject IPortalAuditLog Audit
+@inject NavigationManager Nav
+
+<PageTitle>Finish setup · TindahanMate</PageTitle>
+
+<h1 class="auth-title">Finish setting up</h1>
+<p class="muted">Two things, once: your own password, and an authenticator app on your phone
+    (Google Authenticator, Microsoft Authenticator or Aegis, all free).</p>
+
+@if (Message is not null)
+{
+    <p class="alert alert--error" role="alert">@Message</p>
+}
+
+<EditForm Model="Input" FormName="setup" OnValidSubmit="FinishAsync" method="post" class="form">
+    <DataAnnotationsValidator />
+    <h2 class="step-title"><span class="step-no">1</span> New password</h2>
+    <label class="field">
+        <span class="field-label">New password (at least 12 characters)</span>
+        <InputText @bind-Value="Input.Password" type="password" autocomplete="new-password" class="input" />
+        <ValidationMessage For="() => Input.Password" class="field-error" />
+    </label>
+    <label class="field">
+        <span class="field-label">Type it again</span>
+        <InputText @bind-Value="Input.Confirm" type="password" autocomplete="new-password" class="input" />
+        <ValidationMessage For="() => Input.Confirm" class="field-error" />
+    </label>
+
+    <h2 class="step-title"><span class="step-no">2</span> Authenticator app</h2>
+    <p class="small">In the app, add an account and scan this code. If you can't scan, type the key below.</p>
+    <div class="qr">@((MarkupString)QrSvg)</div>
+    <p class="key"><span class="field-label">Key</span> <code>@KeyText</code></p>
+    <label class="field">
+        <span class="field-label">6-digit code the app shows</span>
+        <InputText @bind-Value="Input.Code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" class="input input--code" />
+        <ValidationMessage For="() => Input.Code" class="field-error" />
+    </label>
+    <button type="submit" class="btn btn-primary btn-block">Finish and open the portal</button>
+</EditForm>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromForm(FormName = "setup")]
+    private SetupInput Input { get; set; } = default!;
+
+    private string? Message { get; set; }
+
+    private string QrSvg { get; set; } = string.Empty;
+
+    private string KeyText { get; set; } = string.Empty;
+
+    private PortalUser? _user;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        var principal = (await Auth).User;
+        if (principal.HasCode())
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+
+        _user = await Users.GetUserAsync(principal);
+        if (_user is null)
+        {
+            Nav.NavigateTo("login");
+            return;
+        }
+
+        var key = await Users.GetAuthenticatorKeyAsync(_user);
+        if (string.IsNullOrEmpty(key))
+        {
+            await Users.ResetAuthenticatorKeyAsync(_user);
+            key = await Users.GetAuthenticatorKeyAsync(_user);
+        }
+
+        KeyText = string.Join(' ', key!.ToLowerInvariant().Chunk(4).Select(c => new string(c)));
+        var label = Uri.EscapeDataString($"TindahanMate:{_user.Email}");
+        QrSvg = Qr.Svg($"otpauth://totp/{label}?secret={key}&issuer=TindahanMate&digits=6&period=30");
+    }
+
+    private async Task FinishAsync()
+    {
+        if (_user is null)
+        {
+            return;
+        }
+
+        if (Input.Password != Input.Confirm)
+        {
+            Message = "The two passwords are not the same.";
+            return;
+        }
+
+        var code = Input.Code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
+        if (!await Users.VerifyTwoFactorTokenAsync(_user, Users.Options.Tokens.AuthenticatorTokenProvider, code))
+        {
+            Message = "That code is not right. Check the phone's time is automatic and try the newest code.";
+            return;
+        }
+
+        var token = await Users.GeneratePasswordResetTokenAsync(_user);
+        var changed = await Users.ResetPasswordAsync(_user, token, Input.Password);
+        if (!changed.Succeeded)
+        {
+            Message = string.Join(" ", changed.Errors.Select(e => e.Description));
+            return;
+        }
+
+        await Users.SetTwoFactorEnabledAsync(_user, true);
+        _user.MustFinishSetup = false;
+        await Users.UpdateAsync(_user);
+        await Audit.WriteAsync(_user.TenantId, _user.Id, "portal.setup_finished", null);
+
+        // New session that counts as signed in with the code.
+        await SignIn.SignOutAsync();
+        await SignIn.SignInWithClaimsAsync(_user, isPersistent: false, [new Claim("amr", "mfa")]);
+        Nav.NavigateTo("/", forceLoad: true);
+    }
+
+    private sealed class SetupInput
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Choose a password.")]
+        [System.ComponentModel.DataAnnotations.MinLength(12, ErrorMessage = "Use at least 12 characters (a short sentence works well).")]
+        public string Password { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Type the password again.")]
+        public string Confirm { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Type the code from the app.")]
+        [System.ComponentModel.DataAnnotations.RegularExpression(@"^\s*\d{3}[\s-]?\d{3}\s*$", ErrorMessage = "The code is 6 digits.")]
+        public string Code { get; set; } = string.Empty;
+    }
+}

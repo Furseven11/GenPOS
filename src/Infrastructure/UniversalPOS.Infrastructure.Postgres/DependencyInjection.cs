@@ -21,4 +21,16 @@ public static class DependencyInjection
         services.AddScoped<ICloudDeviceStore, CloudDeviceStore>();
         return services;
     }
+
+    /// <summary>Owner portal (Sprint 10 Step 2): cloud tables for reading plus the portal user/audit store.</summary>
+    public static IServiceCollection AddUniversalPosPortalData(this IServiceCollection services, string connectionString)
+    {
+        services.AddUniversalPosPostgres(connectionString);
+        services.AddDbContext<Portal.PortalIdentityDbContext>(o => o
+            .UseNpgsql(connectionString, npg => npg.MigrationsHistoryTable("__ef_migrations_history", Portal.PortalIdentityDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+        services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalQueries, Portal.PortalQueries>();
+        services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalAuditLog, Portal.PortalAuditLog>();
+        return services;
+    }
 }

@@ -3,6 +3,13 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server — Sprint 10 Step 2 part A: owner portal (unreleased) — minor
+
+- Web portal on the office LAN (port 5083): dashboard across stores (sales, discounts, voids, by hour/day, by store,
+  by device, needs attention), sales list, devices with Block and new-device codes, set-aside records with retry.
+- Sign-in with password + authenticator app; users made on the server; lockout; audit log of every sign-in and action.
+- No change to the POS app or to printed documents. Migration `S10_PortalUsers` (cloud, schema `portal`).
+
 ## 0.21.0 — Sprint 10 Step 1: automatic upload to the server (unreleased) — minor
 
 - A linked device **uploads its records by itself**: 15 seconds after start, every 2 minutes while open, when the

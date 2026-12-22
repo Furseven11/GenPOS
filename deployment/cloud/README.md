@@ -3,10 +3,10 @@
 Plan and reasons: `docs/SPRINT-10.md` §3. Claude never logs in to the server: the owner (or the admin account) runs
 these commands. Nothing here holds a secret; the real `.env` is created on the server, mode 600.
 
-What runs: `tm-postgres` (PostgreSQL 17, no published port, 1 GB cap) and `tm-api` (Cloud API, 512 MB cap,
-read-only filesystem, non-root), under the user **`tmpos`** with its **own rootless Docker**. The root Docker,
-Caddy, `kwatroserv` and the other containers are not touched. The API listens on `http://<LAN IP>:5082` for the
-office LAN only.
+What runs: `tm-postgres` (PostgreSQL 17, no published port, 1 GB cap), `tm-api` (Cloud API, 512 MB cap) and
+`tm-portal` (owner portal, 512 MB cap), both read-only and non-root, under the user **`tmpos`** with its **own
+rootless Docker**. The root Docker, Caddy, `kwatroserv` and the other containers are not touched. On the office LAN
+only: the API at `http://<LAN IP>:5082`, the portal at `http://<LAN IP>:5083`.
 
 ## One-time setup (admin account with sudo)
 
@@ -42,6 +42,19 @@ sudo machinectl shell tmpos@ /bin/bash -lc '/srv/tindahanmate/app/deployment/clo
 ... tm-admin.sh sync parked          # records the server set aside, with the reason
 ... tm-admin.sh sync retry-parked    # try parked records again after a fix
 ```
+
+## Owner portal (Step 2)
+
+1. After the first device is linked, find the business code: `tm-admin.sh device list` (the part before `/`).
+2. `tm-admin.sh portal-user create --tenant <CODE> --email <your email> --name "<your name>"` prints a temporary
+   password once.
+3. On a PC or phone on the office Wi-Fi open `http://192.168.1.78:5083`, sign in, choose your own password and scan
+   the QR code with a free authenticator app (Google Authenticator, Microsoft Authenticator or Aegis). From then on:
+   email, password and the 6-digit code.
+4. Forgot the password or lost the phone: `tm-admin.sh portal-user reset --email <your email>`.
+
+The `tm-portal-keys` volume holds the keys for sign-in cookies and the encrypted authenticator secrets. Don't delete
+it; if it is lost, everyone sets up the authenticator again (step 4).
 
 ## Pointing a Debug build at the server
 

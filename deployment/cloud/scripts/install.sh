@@ -24,6 +24,7 @@ echo "Version: $(git -C "$APP" log -1 --format='%h %s')"
 
 echo "== Image"
 docker build -q -t tindahanmate/api:local -f "$APP/deployment/cloud/api.Dockerfile" "$APP" >/dev/null
+docker build -q -t tindahanmate/portal:local -f "$APP/deployment/cloud/portal.Dockerfile" "$APP" >/dev/null
 
 if [[ ! -f $ENV_FILE ]]; then
   LAN=${1:?First install: give the server LAN IP, e.g. install.sh 192.168.1.78}
@@ -44,6 +45,7 @@ LAN=$(grep '^LAN_BIND=' "$ENV_FILE" | cut -d= -f2)
 for i in $(seq 1 30); do
   if curl -fsS "http://$LAN:5082/api/health" >/dev/null 2>&1; then
     echo "API is up: http://$LAN:5082/api/health"
+    echo "Portal:    http://$LAN:5083/  (first owner: tm-admin.sh portal-user create ...)"
     "${COMPOSE[@]}" ps
     exit 0
   fi

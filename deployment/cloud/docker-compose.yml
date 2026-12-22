@@ -49,6 +49,33 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
 
+  tm-portal:
+    build:
+      context: ../..
+      dockerfile: deployment/cloud/portal.Dockerfile
+    image: tindahanmate/portal:local
+    container_name: tm-portal
+    restart: unless-stopped
+    depends_on:
+      tm-api:
+        condition: service_started
+    environment:
+      ConnectionStrings__Cloud: "Host=tm-postgres;Port=5432;Database=tindahanmate;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      Database__ApplyMigrationsOnStartup: "true"
+      Portal__KeysPath: /keys
+      # Steps 2-3 run on the office LAN over plain HTTP; Step 4 (HTTPS through Caddy) sets this back to true.
+      Portal__RequireHttps: "${PORTAL_REQUIRE_HTTPS:-false}"
+    volumes:
+      - tm-portal-keys:/keys
+    networks: [tm-net]
+    mem_limit: 512m
+    ports:
+      - "${LAN_BIND:?set LAN_BIND in .env}:5083:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
 networks:
   tm-net:
     name: tm-net
@@ -59,3 +86,5 @@ networks:
 volumes:
   tm-pgdata:
     name: tm-pgdata
+  tm-portal-keys:
+    name: tm-portal-keys
