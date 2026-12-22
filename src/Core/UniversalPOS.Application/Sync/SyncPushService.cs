@@ -189,7 +189,9 @@ public sealed record SyncStatusView(
     string? LastError,
     string? LastRejectError,
     int WarnAfterHours,
-    bool ShowWarning);
+    bool ShowWarning,
+    int WaitingDownloads = 0,
+    string? WaitingDownloadReason = null);
 
 public sealed record SetSyncWarningCommand(int Hours);
 
@@ -218,13 +220,14 @@ public sealed class SyncStatusHandler(
         var hours = int.TryParse(await settings.GetAsync(AppSettingKeys.SyncWarnAfterHours, cancellationToken), NumberStyles.Integer,
             CultureInfo.InvariantCulture, out var h) && WarnChoices.Contains(h) ? h : DefaultWarnAfterHours;
         var error = await settings.GetAsync(AppSettingKeys.SyncLastError, cancellationToken);
+        var waiting = await SyncPullRunner.ProblemsAsync(settings, cancellationToken);
 
         // Warn only when something is waiting and the last good upload (or the link, if none yet) is too old.
         var since = lastSuccess ?? linkedAt;
         var warn = linked && summary.Pending > 0 && since is { } s && clock.UtcNow - s > TimeSpan.FromHours(hours);
         return new SyncStatusView(linked, summary.Pending, summary.Rejected, summary.OldestPendingAt, lastSuccess,
             await TimeAsync(AppSettingKeys.SyncLastAttemptAt, cancellationToken), string.IsNullOrEmpty(error) ? null : error,
-            summary.LastRejectError, hours, warn);
+            summary.LastRejectError, hours, warn, waiting.Count, waiting.LastOrDefault()?.Reason);
     }
 
     public async Task SetWarningAsync(SetSyncWarningCommand command, CancellationToken cancellationToken = default)

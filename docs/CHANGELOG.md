@@ -3,6 +3,16 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.22.0 — products and prices from the cloud (unreleased) — minor
+
+- Devices now download products, units, categories, brands and prices from the cloud after each upload, so all
+  devices of a business share one catalog. If the same product was changed in two places, the cloud's copy wins and the
+  other change is kept in a log on the server. Records that can't be applied yet (for example a barcode already used by
+  another product on this device) wait and are shown on the Sync screen.
+- Portal: new Products page to change a product's name, receipt name, category, on-sale status and prices for all
+  stores or one store. Every change is audited.
+- No change to printed documents or to sales, stock or cash records. `com.universalpos.app` 0.22.0 (24).
+
 ## Server — portal reports and monthly file (unreleased) — minor
 
 - The server now files the rest of what devices upload: payments, returns, stock movements, reorder levels, products,

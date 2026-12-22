@@ -82,6 +82,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 }
 .tab:hover { text-decoration: none; color: var(--tm-text); }
 .tab--on, .tab--on:hover { color: var(--tm-primary-hover); border-bottom-color: var(--tm-primary); }
+.pager { display: flex; gap: var(--tm-space-3); align-items: center; justify-content: flex-end; margin-top: var(--tm-space-4); }
+.check { display: flex; gap: var(--tm-space-2); align-items: center; font-size: var(--tm-text-sm); }
+.input--num { text-align: right; max-width: 160px; margin-left: auto; font-variant-numeric: tabular-nums; }
 .inline-form { display: flex; flex-wrap: wrap; gap: var(--tm-space-3); align-items: center; }
 .inline-form label { font-size: var(--tm-text-sm); font-weight: 500; }
 .table tfoot th, .table tfoot td { font-weight: 600; border-bottom: none; text-align: left; }
@@ -90,6 +93,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 /* Cards and KPIs */
 .card { background: var(--tm-surface); border: 1px solid var(--tm-border); border-radius: var(--tm-radius-md); padding: var(--tm-space-5); min-width: 0; }
 .card--narrow { max-width: 560px; }
+.card > .field, .card > .check { margin-bottom: var(--tm-space-4); }
 .card--info { border-color: var(--tm-info); background: var(--tm-info-soft); }
 .card-title { font-size: var(--tm-text-lg); line-height: var(--tm-leading-lg); font-weight: 600; margin-bottom: var(--tm-space-3); }
 .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--tm-space-4); }

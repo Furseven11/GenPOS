@@ -1,0 +1,166 @@
+@page "/products/{Id:guid}"
+@inject PortalCatalogHandler Handler
+
+<PageTitle>Edit product · TindahanMate</PageTitle>
+
+@if (NotFound)
+{
+    <h1 class="page-title">Product not found</h1>
+    <p><a href="products">Back to products</a></p>
+}
+else if (Product is { } p)
+{
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">@p.Name</h1>
+            <p class="muted">SKU @p.Sku · devices take your changes on their next sync. Barcodes, units and photos are changed on a device.</p>
+        </div>
+        <a class="btn btn-secondary" href="products">Back to products</a>
+    </div>
+
+    @if (Saved)
+    {
+        <p class="ok-line" role="status"><Icon Name="check_circle" /> Saved. Devices update on their next sync.</p>
+    }
+
+    @if (Error is not null)
+    {
+        <p class="field-error" role="alert">@Error</p>
+    }
+
+    <form method="post" @formname="product" @onsubmit="SaveAsync" class="form">
+        <AntiforgeryToken />
+        <input type="hidden" name="version" value="@p.RowVersion" />
+        <section class="card card--narrow">
+            <h2 class="card-title">Details</h2>
+            <label class="field">
+                <span class="field-label">Name</span>
+                <input name="name" class="input" value="@p.Name" maxlength="120" required />
+            </label>
+            <label class="field">
+                <span class="field-label">Name on the receipt (up to 32 characters)</span>
+                <input name="receiptName" class="input" value="@p.ReceiptName" maxlength="32" />
+            </label>
+            <label class="field">
+                <span class="field-label">Category</span>
+                <select name="category" class="input">
+                    <option value="">No category</option>
+                    @foreach (var c in p.Categories)
+                    {
+                        <option value="@c.Id" selected="@(c.Id == p.CategoryId)">@c.Name</option>
+                    }
+                </select>
+            </label>
+            <label class="check">
+                <input type="checkbox" name="active" value="true" checked="@p.IsActive" />
+                <span>On sale (untick to hide it on the tills)</span>
+            </label>
+        </section>
+
+        <section class="card">
+            <h2 class="card-title">Prices</h2>
+            <p class="muted small">A new price applies from now on; earlier sales keep the price they were sold at. Leave a store's price empty to use the all-stores price.</p>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Price list</th>
+                            <th scope="col">Unit</th>
+                            <th scope="col" class="num">Price (₱, VAT included)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var cell in p.Prices)
+                        {
+                            <tr>
+                                <td>@cell.ListName</td>
+                                <td>@cell.Unit</td>
+                                <td class="num">
+                                    <input name="@($"price.{cell.PriceListId}:{cell.UnitId}")" class="input input--num" inputmode="decimal"
+                                           value="@cell.Amount?.ToString("0.00", CultureInfo.InvariantCulture)" aria-label="@($"{cell.ListName} price per {cell.Unit}")"
+                                           placeholder="@(cell.StoreId is null ? "0.00" : "all-stores price")" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <div class="button-row">
+            <button type="submit" class="btn btn-primary">Save changes</button>
+            <a class="btn btn-secondary" href="products">Cancel</a>
+        </div>
+    </form>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private PortalProductEdit? Product { get; set; }
+
+    private bool NotFound { get; set; }
+
+    private bool Saved { get; set; }
+
+    private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            Product = await Handler.GetAsync((await Auth).User.Actor(), Id);
+        }
+        catch (PortalNotFoundException)
+        {
+            NotFound = true;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var form = Http.Request.Form;
+        var prices = new Dictionary<string, decimal?>();
+        foreach (var key in form.Keys.Where(k => k.StartsWith("price.", StringComparison.Ordinal)))
+        {
+            var text = form[key].ToString().Replace(",", string.Empty, StringComparison.Ordinal).Replace("₱", string.Empty, StringComparison.Ordinal).Trim();
+            if (text.Length == 0)
+            {
+                prices[key["price.".Length..]] = null;
+            }
+            else if (decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount))
+            {
+                prices[key["price.".Length..]] = Math.Round(amount, 2);
+            }
+            else
+            {
+                Error = $"\"{form[key]}\" is not a price. Type it like 65.50.";
+                await LoadAsync();
+                return;
+            }
+        }
+
+        try
+        {
+            await Handler.SaveAsync((await Auth).User.Actor(), new PortalProductSave(Id,
+                long.TryParse(form["version"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : -1,
+                form["name"].ToString(), form["receiptName"].ToString(), Guid.TryParse(form["category"], out var cat) ? cat : null,
+                form["active"].ToString() == "true", prices));
+            Saved = true;
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+        }
+
+        await LoadAsync();
+    }
+}

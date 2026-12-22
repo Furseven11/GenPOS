@@ -185,6 +185,37 @@ will reject the `http://` return address. Tests: `PortalGoogleTests`.
 - **Restore from cloud**: on a new device, "Link to account" can bring back a terminal's series, grand total and
   Z-counter (with the same safety rules as the one-file restore in Sprint 09), plus the store's products and customers.
 
+#### Step 3a as built (Dec 22, app 0.22.0 (24))
+
+- **Server master store** (migration `S10_MasterPull`): `sync.master_records` holds one copy of every unit, category,
+  brand, price list, product and price of the business (payload in the devices' own shape, version, sequence number
+  from `sync.master_seq`). Filed from the devices' uploads by the inbox processor, each inbox event once
+  (`sync.master_filed_events`): a higher version replaces the server copy; the same content changes nothing; anything
+  else is a **conflict the server wins**: its copy stays, its version is lifted above the device's so every device takes
+  it, and the device's payload goes to `sync.master_conflicts` (append-only). Prices are append-only (version 1).
+  The migration files the catalog records already uploaded.
+- **Download** `GET /api/sync/pull?after=<cursor>&max=500` (device token, active devices only, business from the token).
+- **Device**: after a clean upload the Sync run downloads pages and applies them (`MasterDataApplier`, server wins, no
+  outbox rows so nothing comes back up). A page is one transaction with the new cursor (`sync.pull_cursor`); if it fails,
+  the page is redone record by record. Records that must wait (a unit, category or brand not here yet; a SKU or barcode
+  already used by another product on this device) are kept in `sync.pull_problems`, shown on the Sync screen and tried
+  again at the end of each run. Photos are not synced; a product's base unit never changes.
+- **Portal › Products**: search, edit name, receipt name, category, on sale/hidden, and prices per unit for all stores
+  or one store (an empty store price means "use the all-stores price"). Saving checks the version the page was opened
+  with, writes a new version (and new price records from now on), and is audited (`product.edited`).
+- Not in 3a: adding products on the portal, barcodes/units on the portal, customers/suppliers, cashiers and roles, PIN
+  reset, restore from cloud (Step 3b).
+- Tests: `SyncPullPersistenceTests` (device, real SQLite), `SyncPushTests.Master_data_is_handed_out…` (conflict,
+  isolation, auth), `DeviceToCloudTests.A_product_made_on_one_device_reaches_the_other…`, `PortalCatalogTests`.
+
+#### Step 3a test (office server + two PCs or a PC and a phone)
+
+1. Update the server (`install.sh`), rebuild the app (0.22.0) on the PC.
+2. Sync the PC, then on the portal open Products, change a price for all stores and the name of one product, save.
+3. On the PC press Sync now (or wait 2 minutes): the till shows the new name and price; the Sync screen says what was
+   downloaded.
+4. Optional: join a second device to the store with a portal code; after its first sync it has the PC's products.
+
 ### Step 4 — Open it to the stores over the internet (owner approves each step)
 
 - Scripts and instructions only (CLAUDE.md and `docs/DEPLOYMENT.md` rules: Claude never logs into the server, the

@@ -177,9 +177,14 @@ internal static class SyncPullRunner
         return await scope.ServiceProvider.GetRequiredService<IAppSettingsRepository>().GetAsync(key, ct);
     }
 
-    public static async Task<List<PullProblem>> ProblemsAsync(IServiceScopeFactory scopes, CancellationToken ct)
+    public static async Task<List<PullProblem>> ProblemsAsync(IServiceScopeFactory scopes, CancellationToken ct) =>
+        Parse(await ReadAsync(scopes, AppSettingKeys.SyncPullProblems, ct));
+
+    public static async Task<List<PullProblem>> ProblemsAsync(IAppSettingsRepository settings, CancellationToken ct) =>
+        Parse(await settings.GetAsync(AppSettingKeys.SyncPullProblems, ct));
+
+    private static List<PullProblem> Parse(string? json)
     {
-        var json = await ReadAsync(scopes, AppSettingKeys.SyncPullProblems, ct);
         if (string.IsNullOrWhiteSpace(json))
         {
             return [];

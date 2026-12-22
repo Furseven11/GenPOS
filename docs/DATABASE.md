@@ -202,6 +202,12 @@ channel_commission, guest_count. New `reporting` tables, each with `tenant_id` (
 `services` and `expenses` (set-once `voided_at`), `z_readings`. All written idempotently by the inbox processor; the
 migration requeues already-processed events of these types so earlier uploads are filed.
 
+**Sprint 10 Step 3a (PostgreSQL, migration `S10_MasterPull`)** — sequence `sync.master_seq`; `sync.master_records`
+(PK tenant_id + kind + id; parent_id = product for prices; row_version; payload jsonb in the devices' shape; seq unique per
+tenant; origin device/portal with device or user id), `sync.master_conflicts` (append-only: device id and version, the
+server's winning version, the device's payload), `sync.master_filed_events` (inbox ids already filed). Device (SQLite):
+app settings `sync.pull_cursor` and `sync.pull_problems`; no schema change.
+
 **Sprint 10 Step 2 portal (PostgreSQL, migration `S10_PortalUsers`, context `PortalIdentityDbContext`)** — schema
 `portal` with its own migration history: ASP.NET Core Identity tables (`AspNetUsers` with `tenant_id`, `display_name`,
 `must_finish_setup`, `created_at`; tokens hold the authenticator secret encrypted) and `audit_log` (id, tenant_id,

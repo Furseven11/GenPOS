@@ -54,6 +54,12 @@ public sealed partial class SyncViewModel(CommandRunner runner, SyncCenter cente
             WaitingText += $" {s.Rejected:N0} refused by the cloud and kept on this device" + (s.LastRejectError is { } r ? $" ({r})." : ".");
         }
 
+        if (s.WaitingDownloads > 0)
+        {
+            WaitingText += $" {s.WaitingDownloads:N0} downloaded product(s) or price(s) are waiting"
+                           + (s.WaitingDownloadReason is { } why ? $": {why}" : ".");
+        }
+
         LastUploadText = (s.LastSuccessAt is { } ok ? $"Last complete upload: {ok.ToLocalTime():g}." : "No complete upload yet.")
                          + (s.LastAttemptAt is { } at ? $" Last try: {at.ToLocalTime():g}." : string.Empty);
         ProblemText = s.LastError ?? string.Empty;
@@ -70,7 +76,8 @@ public sealed partial class SyncViewModel(CommandRunner runner, SyncCenter cente
             var result = await Center.RunAsync();
             if (result.Error is null)
             {
-                Notify.Show(NoticeKind.Success, result.Pushed == 0 ? "Up to date." : $"Uploaded {result.Pushed:N0} record(s).");
+                Notify.Show(NoticeKind.Success, result.Pushed == 0 && result.Pulled == 0 ? "Up to date."
+                    : $"Uploaded {result.Pushed:N0}, downloaded {result.Pulled:N0} record(s).");
             }
             else
             {

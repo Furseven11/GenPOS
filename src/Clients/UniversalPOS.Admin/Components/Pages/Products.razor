@@ -1,0 +1,81 @@
+@page "/products"
+@inject PortalCatalogHandler Handler
+
+<PageTitle>Products · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Products</h1>
+        <p class="muted">Change a name, category or price here and every device of your business takes it on its next sync (about every 2 minutes while online).</p>
+    </div>
+</div>
+
+<form method="get" action="products" class="inline-form" role="search">
+    <label for="q" class="sr-only">Search</label>
+    <input id="q" name="q" class="input" value="@Search" placeholder="Name or SKU" maxlength="60" />
+    <button type="submit" class="btn btn-secondary"><Icon Name="search" /> Search</button>
+</form>
+
+@if (View is { } v)
+{
+    <section class="card">
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Product</th>
+                        <th scope="col">SKU</th>
+                        <th scope="col">Category</th>
+                        <th scope="col" class="num">Price (all stores)</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="actions"><span class="sr-only">Edit</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (v.Rows.Count == 0)
+                    {
+                        <tr><td colspan="6" class="empty">@(v.Search is null ? "No products uploaded yet. Sync a device first." : "No product matches.")</td></tr>
+                    }
+                    @foreach (var p in v.Rows)
+                    {
+                        <tr>
+                            <td>@p.Name</td>
+                            <td>@p.Sku</td>
+                            <td>@(p.CategoryName ?? "—")</td>
+                            <td class="num">@(p.Price is { } price ? Fmt.Peso(price) + (p.Unit is null ? string.Empty : " / " + p.Unit) : "—")</td>
+                            <td>@if (p.IsActive) { <Badge Kind="success" Text="On sale" /> } else { <Badge Kind="neutral" Text="Hidden" /> }</td>
+                            <td class="actions"><a class="btn btn-quiet" href="products/@p.Id">Edit</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (v.Total > v.PageSize)
+        {
+            var pages = (v.Total + v.PageSize - 1) / v.PageSize;
+            <nav class="pager" aria-label="Pages">
+                <span class="muted small">@Fmt.Count(v.Total) products · page @v.Page of @pages</span>
+                @if (v.Page > 1) { <a class="btn btn-secondary" href="@PageLink(v.Page - 1)">Previous</a> }
+                @if (v.Page < pages) { <a class="btn btn-secondary" href="@PageLink(v.Page + 1)">Next</a> }
+            </nav>
+        }
+    </section>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "q")]
+    private string? Search { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    private int? PageNo { get; set; }
+
+    private PortalProductsView? View { get; set; }
+
+    protected override async Task OnParametersSetAsync() =>
+        View = await Handler.ListAsync((await Auth).User.Actor(), Search, PageNo ?? 1);
+
+    private string PageLink(int page) => $"products?page={page}" + (Search is null ? string.Empty : "&q=" + Uri.EscapeDataString(Search));
+}
