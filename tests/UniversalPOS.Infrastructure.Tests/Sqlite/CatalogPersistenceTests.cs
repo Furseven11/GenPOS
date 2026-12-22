@@ -12,6 +12,7 @@ using UniversalPOS.Domain.Identity;
 
 namespace UniversalPOS.Infrastructure.Tests.Sqlite;
 
+[Collection(SpeedCollection.Name)]
 public sealed class CatalogPersistenceTests : IAsyncLifetime
 {
     private LocalDatabase _db = null!;

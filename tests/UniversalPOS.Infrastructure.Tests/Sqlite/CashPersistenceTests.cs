@@ -22,6 +22,7 @@ using UniversalPOS.Domain.Sales;
 namespace UniversalPOS.Infrastructure.Tests.Sqlite;
 
 /// <summary>Sprint 07 on the real encrypted database: shifts, X- and Z-readings, rollback, upgrade, speed.</summary>
+[Collection(SpeedCollection.Name)]
 public sealed class CashPersistenceTests : IAsyncLifetime
 {
     private LocalDatabase _db = null!;
