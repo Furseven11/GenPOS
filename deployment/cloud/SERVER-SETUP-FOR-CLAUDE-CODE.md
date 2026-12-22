@@ -141,6 +141,7 @@ sudo machinectl shell fursevenpos@ /bin/bash -lc '/srv/tindahanmate/app/deployme
 | Try set-aside records again | `sync retry-parked` |
 | Block a lost device | `device revoke <device-id> --reason "lost"` |
 | Create the owner's portal sign-in (only after a device is linked) | `portal-user create --tenant <BUSINESS-CODE> --email <owner email> --name "<owner name>"` |
+| Accounts, trials and plans | `account list`, more in `SIGN-UP.md` |
 | Forgotten password / lost phone | `portal-user reset --email <owner email>` |
 
 Backups (same wrapper, but `tm-backup.sh` instead of `tm-admin.sh`):

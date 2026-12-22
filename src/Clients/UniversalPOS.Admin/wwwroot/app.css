@@ -194,6 +194,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .auth-or { display: flex; align-items: center; gap: var(--tm-space-3); color: var(--tm-text-2); font-size: var(--tm-text-sm); }
 .auth-or::before, .auth-or::after { content: ""; flex: 1; border-top: 1px solid var(--tm-border); }
 .auth-card p { margin: 0; }
+.auth-card .code-big { font-size: var(--tm-text-xl); white-space: nowrap; }
 .auth-card .steps { margin: 0; padding-left: var(--tm-space-5); display: flex; flex-direction: column; gap: var(--tm-space-2); }
 .auth-card:has(.legal) { max-width: 720px; }
 .legal { display: flex; flex-direction: column; gap: var(--tm-space-3); font-size: var(--tm-text-sm); }

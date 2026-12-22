@@ -74,7 +74,7 @@ that business's records that are in the backup but missing now. It changes no ex
 ### Sign in with Google (optional)
 
 Google is a second way to do the first half of sign-in, for an owner account that already exists and has finished
-setup. It never creates an account, and the 6-digit authenticator code is still asked after Google. The first Google
+setup. Signing in never creates an account (sign-up is its own page, closed by default: [SIGN-UP.md](SIGN-UP.md)), and the 6-digit authenticator code is still asked after Google. The first Google
 sign-in links that Google account (its email must be the owner email, verified by Google); `portal-user reset` unlinks it.
 
 Google only accepts return addresses on **HTTPS with a real domain**, or `localhost`. So on the office LAN address
@@ -94,6 +94,10 @@ Steps (free, Google Cloud Console, signed in with your own Google account):
 
 The `tm-portal-keys` volume holds the keys for sign-in cookies and the encrypted authenticator secrets. Don't delete
 it; if it is lost, everyone sets up the authenticator again (step 4).
+
+## Owner sign-up, trials and plans (Sprint 11)
+
+Closed by default. [SIGN-UP.md](SIGN-UP.md): what to fill in before opening it, how to try it, and the commands for trials and plans.
 
 ## Backups to the NAS
 

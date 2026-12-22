@@ -76,9 +76,21 @@ services:
       Proxy__Trusted: "172.30.10.250"
       # Server backup results (tm-backup.sh writes a copy without secrets here) for the dashboard.
       Portal__BackupStatusPath: /status/backup.txt
+      # Owner sign-up (Sprint 11, docs in SIGN-UP.md). Stays closed unless SIGNUP_OPEN=true; the portal then refuses to start
+      # without HTTPS, the mailbox and the Turnstile keys.
+      Portal__SignUpOpen: "${SIGNUP_OPEN:-false}"
+      Portal__AdminEmail: "${PORTAL_ADMIN_EMAIL:-}"
+      Portal__Smtp__Host: "${SMTP_HOST:-smtp.hostinger.com}"
+      Portal__Smtp__Port: "${SMTP_PORT:-465}"
+      Portal__Smtp__User: "${SMTP_USER:-}"
+      Portal__Smtp__Password: "${SMTP_PASSWORD:-}"
+      Portal__Turnstile__SiteKey: "${TURNSTILE_SITE_KEY:-}"
+      Portal__Turnstile__SecretKey: "${TURNSTILE_SECRET_KEY:-}"
+      Portal__UpdatesPath: /updates
     volumes:
       - tm-portal-keys:/keys
       - ${TM_DATA:-/srv/tindahanmate}/status:/status:ro
+      - ${TM_DATA:-/srv/tindahanmate}/updates:/updates:ro
     networks: [tm-net]
     mem_limit: 512m
     ports:

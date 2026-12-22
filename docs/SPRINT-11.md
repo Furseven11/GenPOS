@@ -147,3 +147,40 @@ this order. Sign-up stays closed (`Portal:SignUpOpen=false`) until Sprint 10 Ste
 4. That device now says **Free trial**; carinderia, e-wallet, charging to utang, suppliers and product import are refused; a normal
    sale works and uploads.
 5. Try to link the same device to a second trial (new code, new business): refused.
+
+### Step 3 — sign-up (server and portal only)
+
+- **Closed by default.** `SIGNUP_OPEN=true` opens it, and the portal then refuses to start without HTTPS, the mailbox and the
+  Turnstile keys. How to open it: `deployment/cloud/SIGN-UP.md`.
+- **By email**: address, own password, terms. A 6-digit code is sent; it works 15 minutes and 5 tries. Only then are the account
+  and its owner made. **By Google**: the address Google verified, terms, no password.
+- **Then the authenticator**, with the setup page that already existed. Until it is on, no portal page opens.
+- **Then the link page**: a one-time link code, the installers, and what to do on the device. Every portal page leads there until the
+  first device is linked. The next request after that opens the business.
+- **An address that has an account** gets the same page at the same speed; only the email to that address says so. Sign-in too now gives
+  one answer for a wrong password, a locked account and an unknown address.
+- Limits: 15 sign-up and 30 sign-in forms per internet address (per hour, per 5 minutes), 3 emails an hour and 6 a day per address, 80 a
+  day in all. Sign-ups that aren't confirmed are removed after 24 hours.
+- New package **MailKit** (free, MIT): .NET's own mail client can't use the encrypted port 465 of the mailbox.
+- Not built: "forgot password" by email. The owner writes to possupport@ and you reset it on the server.
+- Tested here with a stand-in mailbox, robot check and Google answer. The real Hostinger mailbox, Turnstile and Google can only be
+  tried once Step 4 of Sprint 10 is live.
+
+#### Step 3 test
+
+1. Now, on the office network: `http://192.168.1.78:5083/signup` says sign-up is not open yet; your own sign-in works as before.
+2. After Sprint 10 Step 4: follow "Try it" in `deployment/cloud/SIGN-UP.md`.
+
+### Step 4 — accounts and plans for the server owner
+
+- `tm-admin.sh account list | extend | set-plan | suspend | resume` and `plan list | set` (table in `deployment/cloud/SIGN-UP.md`). Only
+  the support login can change an account, and every command is in the audit log.
+- Emails to `PORTAL_ADMIN_EMAIL`: each new account, and once for each account 5 days before its end date.
+
+#### Step 4 test
+
+1. `tm-admin.sh account list` shows your business on UNLIMITED, state active.
+2. With the trial test device of Step 2: `account extend --business <CODE> --days 5`, press Sync now on it; *Cloud account* shows the
+   new date.
+3. `account suspend --business <CODE>`, Sync now: a new sale is refused, old sales open. `account resume`, Sync now: selling works.
+4. `account set-plan --business <CODE> --plan PAID`, Sync now: carinderia and utang can be used.

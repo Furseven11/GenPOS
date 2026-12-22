@@ -117,6 +117,10 @@ permission checks in the Application layer for every command; denials and approv
 - Device licence (Sprint 11): signed with the ES256 device-token key over `upos-licence-v1`, bound to device and tenant. It limits
   what a plan includes; it is not copy protection. Someone who controls the device can remove it, and an unlinked install has none.
 - The machine id for "one trial per device" leaves the device only as a SHA-256 hash and is used for nothing else.
+- Public sign-up (Sprint 11): off by default and refused without HTTPS, mailbox and Turnstile; email code hashed, 15 minutes, 5 tries; limits per
+  internet address and email address; no page tells whether an address has an account; the portal login can only open a trial, never
+  change a plan. The Content Security Policy allows `challenges.cloudflare.com` only when Turnstile is on. Emails are sent in the
+  background, over TLS only, and addresses are not logged.
 - Secrets in environment files readable only by the service user (mode 600) or Docker secrets; never in
   the repo or images.
 - **Backups**: nightly encrypted dumps (plus WAL archiving *later*) copied off the VPS; retention aligned

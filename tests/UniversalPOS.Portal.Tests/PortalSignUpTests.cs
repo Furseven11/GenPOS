@@ -289,6 +289,21 @@ public sealed partial class PortalSignUpTests(PortalFactory factory)
         (await check.PassedAsync(http, "signup")).ShouldBe(passed);
     }
 
+    [Fact]
+    public async Task Link_page_offers_only_installers_that_are_there()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        var downloads = new AppDownloads(new Microsoft.Extensions.Configuration.ConfigurationManager { ["Portal:UpdatesPath"] = folder });
+        (await downloads.ReadAsync()).ShouldBeEmpty();
+        await File.WriteAllTextAsync(Path.Combine(folder, "app.apk"), "x");
+        await File.WriteAllTextAsync(Path.Combine(folder, "manifest.json"), """
+            {"schema":1,"releases":{"android":{"version":"0.23.0","file":"app.apk","sha256":"0","size":1},
+             "windows":{"version":"0.23.0","file":"https://elsewhere.example/setup.exe","sha256":"0","size":1}}}
+            """);
+        (await downloads.ReadAsync()).ShouldBe([new AppDownload("Android phone or POS terminal", "0.23.0", "/updates/app.apk")]);
+        Directory.Delete(folder, true);
+    }
+
     [Theory]
     [InlineData("203.0.113.7", "203.0.113.7")]
     [InlineData("::ffff:203.0.113.7", "203.0.113.7")]

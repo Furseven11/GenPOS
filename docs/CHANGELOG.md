@@ -3,6 +3,14 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server — owner sign-up and account commands (unreleased) — minor
+
+- Store owners can make their own free trial account on the portal, by email with a code or with Google, always with an authenticator app.
+  Closed until the server owner opens it (`deployment/cloud/SIGN-UP.md`). Draft terms and privacy notice at `/terms` and `/privacy`.
+- `tm-admin.sh account ...` and `plan ...`: list, extend, change plan, suspend, and change what a plan includes.
+- Portal sign-in: a limit on tries per internet address, and one message for a wrong password, a locked account and an unknown address.
+- No change to the POS app or printed documents.
+
 ## 0.23.0 — plans and the free trial (unreleased) — minor
 
 - A linked device now knows its account's plan from the server and shows it under Settings › Cloud account. Existing businesses are

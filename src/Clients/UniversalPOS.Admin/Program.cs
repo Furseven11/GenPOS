@@ -103,6 +103,7 @@ try
     builder.Services.AddSingleton(sp => new SignUpCookie(sp.GetRequiredService<IDataProtectionProvider>(), requireHttps));
     builder.Services.AddScoped<SignUpService>();
     builder.Services.AddScoped<LinkCodeService>();
+    builder.Services.AddSingleton<AppDownloads>();
     builder.Services.AddPortalRateLimits(builder.Configuration);
 
     // Optional "Sign in with Google" (still asks the authenticator code). Off unless both values are set in the server's .env.

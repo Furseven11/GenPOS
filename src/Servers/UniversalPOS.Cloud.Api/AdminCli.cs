@@ -20,6 +20,7 @@ namespace UniversalPOS.Cloud.Api;
 /// dotnet UniversalPOS.Cloud.Api.dll admin device list
 /// dotnet UniversalPOS.Cloud.Api.dll admin device revoke &lt;device-id&gt; [--reason "lost"]
 /// dotnet UniversalPOS.Cloud.Api.dll admin sync status|parked|retry-parked
+/// dotnet UniversalPOS.Cloud.Api.dll admin account list|extend|set-plan|suspend|resume, admin plan list|set   (AccountCli)
 /// dotnet UniversalPOS.Cloud.Api.dll admin db migrate      (tm_migrate login; install.sh runs it)
 /// dotnet UniversalPOS.Cloud.Api.dll admin signing-key generate
 /// </code>
@@ -152,11 +153,15 @@ internal static class AdminCli
                     return 0;
                 }
 
+                case ["admin", "account" or "plan", ..] when await AccountCli.TryRunAsync(sp, args, output, ct) is { } result:
+                    return result;
+
                 default:
                     output.WriteLine("Usage: admin activation-code create --kind link-business|join-branch [--tenant CODE --branch CODE] [--plan CODE] [--hours N] [--note TEXT]");
                     output.WriteLine("       admin device list");
                     output.WriteLine("       admin device revoke <device-id> [--reason TEXT]");
                     output.WriteLine("       admin sync status | admin sync parked | admin sync retry-parked");
+                    output.WriteLine(AccountCli.Usage);
                     output.WriteLine("       admin signing-key generate");
                     return 2;
             }
