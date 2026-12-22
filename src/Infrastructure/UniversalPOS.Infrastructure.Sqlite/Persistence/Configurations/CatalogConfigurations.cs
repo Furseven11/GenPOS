@@ -33,6 +33,8 @@ internal sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Category>().WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.TenantId, x.ParentId });
+        b.Property(x => x.WarrantyBy).HasConversion<string>().HasMaxLength(20);
+        b.Ignore(x => x.Warranty);
     }
 }
 
@@ -127,6 +129,9 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.Property(x => x.Type).HasConversion<string>().HasMaxLength(16);
         b.Property(x => x.SearchKey).HasMaxLength(400).IsRequired();
         b.Property(x => x.ImageFile).HasMaxLength(100);
+        b.Property(x => x.Specs).HasMaxLength(Product.SpecsMaxLength);
+        b.Property(x => x.WarrantyBy).HasConversion<string>().HasMaxLength(20);
+        b.Ignore(x => x.Warranty);
         b.Property(x => x.RowVersion).IsConcurrencyToken();
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.BaseUnitId).OnDelete(DeleteBehavior.Restrict);

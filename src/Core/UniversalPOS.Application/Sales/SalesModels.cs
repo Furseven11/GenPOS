@@ -23,6 +23,10 @@ public static class SalesEvents
 /// <param name="MealId">The meal this item is made into (Sprint 12): each part of the meal follows as a line with this one as
 /// <paramref name="AddOnOf"/> and the part's id as <paramref name="AddOnGroupId"/>.</param>
 /// <param name="MealLarge">The large version of the meal: its parts are in their large size.</param>
+/// <param name="Serials">The units' serial numbers (Sprint 14), one per base unit.</param>
+/// <param name="SalespersonId">Who sold this item, when not the cart's salesperson.</param>
+/// <param name="AgreedLine">The item of the cart's quotation, reservation or repair this line sells: its agreed price holds, up to its
+/// quantity.</param>
 public sealed record CartLineInput(
     Guid ProductId,
     Guid UnitId,
@@ -38,10 +42,16 @@ public sealed record CartLineInput(
     DateTimeOffset? SentAt = null,
     IReadOnlyList<SpecialPick>? Picks = null,
     Guid? MealId = null,
-    bool MealLarge = false);
+    bool MealLarge = false,
+    IReadOnlyList<string>? Serials = null,
+    Guid? SalespersonId = null,
+    int? AgreedLine = null);
 
 /// <param name="ChannelId">Delivery channel (Sprint 08e Step 4, delivery orders only): its own prices apply.</param>
 /// <param name="ChannelOrderId">The delivery app's own order number, typed in by hand.</param>
+/// <param name="SalespersonId">Who sold the items (Sprint 14), when it is not the cashier.</param>
+/// <param name="QuotationId">Sells this quotation or package at its prices; <paramref name="ReservationId"/> picks up a reservation;
+/// <paramref name="JobOrderId"/> bills a repair. At most one of the three.</param>
 /// <param name="FastFood">Rung up on the Fast food and café screen (Sprint 12): paying it makes an order number and a kitchen ticket.</param>
 public sealed record CartInput(
     PriceMode PriceMode,
@@ -54,7 +64,11 @@ public sealed record CartInput(
     OrderType OrderType = OrderType.None,
     Guid? ChannelId = null,
     string? ChannelOrderId = null,
-    bool FastFood = false)
+    bool FastFood = false,
+    Guid? SalespersonId = null,
+    Guid? QuotationId = null,
+    Guid? ReservationId = null,
+    Guid? JobOrderId = null)
 {
     public static CartInput Empty { get; } = new(PriceMode.Auto, []);
 }
@@ -91,7 +105,16 @@ public sealed record PricedLine(
     int? AddOnOf = null,
     bool IsMenuItem = false,
     string? MealName = null,
-    bool IsMealPart = false);
+    bool IsMealPart = false,
+    Domain.Gadgets.SerialTracking SerialKind = Domain.Gadgets.SerialTracking.None,
+    IReadOnlyList<string>? Serials = null,
+    string? WarrantyText = null,
+    string? SalespersonName = null)
+{
+    /// <summary>Units still to scan before the sale can be paid.</summary>
+    public int SerialsMissing => SerialKind == Domain.Gadgets.SerialTracking.None ? 0
+        : Math.Max(0, (int)Math.Ceiling(QuantityInBase) - (Serials?.Count ?? 0));
+}
 
 /// <param name="MaxDiscountPercent">Largest line or sale discount in the cart, as % (compared with the cashier limit).</param>
 /// <param name="ServiceCharge">Service charge added to the total (Sprint 08e Step 3); it is not one of <paramref name="Lines"/>.</param>
@@ -116,10 +139,15 @@ public sealed record PricedCart(
     bool AskBuyerDetails = false,
     decimal ServiceCharge = 0,
     string? ServiceChargeLabel = null,
-    string? ChannelName = null);
+    string? ChannelName = null,
+    decimal DepositHeld = 0,
+    string? AgreedNote = null);
+
+/// <summary>The part a bank or lender pays the store later (Sprint 14).</summary>
+public sealed record InstallmentInput(string Lender, int Months, string ApprovalCode);
 
 /// <summary>Money handed over in one way of paying.</summary>
-public sealed record TenderInput(string MethodCode, decimal Amount, string? Reference = null);
+public sealed record TenderInput(string MethodCode, decimal Amount, string? Reference = null, InstallmentInput? Installment = null);
 
 /// <param name="Buyer">Buyer's registered name, address and TIN for the document (asked at or above the configured amount).</param>
 /// <param name="OpenOrderId">Pays this open order (Sprint 08e Step 2), or part of it (Step 3 split bill): every cart line is
@@ -196,7 +224,8 @@ public sealed record SalesDay(DateOnly Day, IReadOnlyList<SaleListRow> Rows, int
     IReadOnlyList<PaymentTotal> ByMethod, bool AllUsers);
 
 public sealed record SaleLineView(int LineNumber, string Name, string Sku, string UnitCode, decimal Quantity, decimal UnitPrice,
-    decimal ListPrice, LinePriceSource PriceSource, decimal Discount, decimal Net, string? Note = null, int? ParentLineNumber = null, string? MealName = null);
+    decimal ListPrice, LinePriceSource PriceSource, decimal Discount, decimal Net, string? Note = null, int? ParentLineNumber = null, string? MealName = null,
+    IReadOnlyList<string>? Serials = null, string? WarrantyText = null, string? SalespersonName = null);
 
 public sealed record SalePaymentView(string MethodName, decimal Amount, decimal Tendered, decimal Change, string? Reference);
 

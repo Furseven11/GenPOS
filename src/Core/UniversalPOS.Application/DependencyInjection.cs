@@ -103,6 +103,19 @@ public static class DependencyInjection
         services.AddScoped<Food.FastFoodHandler>();
         services.AddScoped<Food.RecipeHandler>();
 
+        // Computers and gadgets (docs/SPRINT-14.md)
+        services.AddScoped<Gadgets.SerialLedger>();
+        services.AddScoped<Gadgets.GadgetSales>();
+        services.AddScoped<Gadgets.GadgetSupport>();
+        services.AddScoped<Gadgets.GadgetSettingsHandler>();
+        services.AddScoped<Gadgets.SerialHandler>();
+        services.AddScoped<Gadgets.QuotationHandler>();
+        services.AddScoped<Gadgets.JobHandler>();
+        services.AddScoped<Gadgets.ReservationHandler>();
+        services.AddScoped<Gadgets.InstallmentHandler>();
+        services.AddScoped<Gadgets.GadgetApplier>();
+        services.AddScoped<Reports.GadgetReports>();
+
         // Header search over screens, settings and records
         services.AddScoped<Search.AppSearchHandler>();
 
@@ -130,6 +143,7 @@ public static class DependencyInjection
         services.AddScoped<SyncInboxProcessor>();
         services.AddScoped<PullMasterHandler>();
         services.AddScoped<TransferSyncHandler>();
+        services.AddScoped<GadgetSyncHandler>();
         services.AddScoped<ContinueCounterHandler>();
         services.AddScoped<CreateActivationCodeHandler>();
         services.AddScoped<EnrolDeviceHandler>();

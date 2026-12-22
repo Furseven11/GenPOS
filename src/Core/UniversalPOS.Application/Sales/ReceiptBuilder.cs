@@ -128,6 +128,8 @@ public static partial class ReceiptBuilder
                 lines.Add(new ReceiptTextLine($"{indent}  * {l.Note}"));
             }
 
+            lines.AddRange(Gadgets.GadgetDocuments.UnitLines(l.Serials, l.Warranty, DateOnly.FromDateTime(data.LocalTime.DateTime)));
+
             lines.Add(new ReceiptColumnsLine($"{indent}  {Qty(l.Quantity.Value)} {l.UnitCode} x {Amount(l.UnitPrice.Amount)}{Mark(l)}", Amount(l.Gross.Amount)));
             if (l.LineDiscount.Amount > 0)
             {

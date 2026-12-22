@@ -13,7 +13,7 @@ namespace UniversalPOS.Application.Sales;
 /// <summary>A priced cart with the domain drafts the checkout turns into a sale.</summary>
 internal sealed record PricingResult(PricedCart Cart, IReadOnlyList<SaleLineDraft> Drafts, Money SaleDiscount, SalesSettings Settings,
     Compliance.SpecialResolution? Special = null, Domain.Food.DeliveryChannel? Channel = null,
-    IReadOnlyList<IngredientUse>? Ingredients = null);
+    IReadOnlyList<IngredientUse>? Ingredients = null, GadgetCart? Gadgets = null);
 
 /// <summary>What the cart's recipes take out of the stock, per ingredient in its base unit (docs/SPRINT-12.md §5).</summary>
 internal sealed record IngredientUse(Guid ProductId, Guid BaseUnitId, Quantity Quantity);
@@ -39,6 +39,9 @@ public sealed partial class CartPricer(
     ICategoryRepository categories,
     IBusinessSettingsStore businessSettings,
     IRecipeRepository recipes,
+    IGadgetRepository gadgets,
+    IBranchRepository branches,
+    IUserRepository users,
     IClock clock)
 {
     internal async Task<PricingResult> PriceAsync(Actor actor, CartInput cart, CancellationToken ct)
@@ -91,6 +94,7 @@ public sealed partial class CartPricer(
             throw new ValidationException("Dine-in, take-out and delivery need food service switched on (Settings › Carinderia and restaurant).");
         }
 
+        var extras = await GadgetsAsync(actor, cart, now, ct);
         var channel = Channel(food, cart);
         var pickMode = special?.Request.Split == Domain.Compliance.GroupSplit.PickItems;
         if (!pickMode && cart.Lines.Any(l => l.Picks is { Count: > 0 }))
@@ -146,17 +150,19 @@ public sealed partial class CartPricer(
             var retail = defaultList is null
                 ? null
                 : PriceResolver.Resolve(priceRows[(product.Id, unit.Id)], defaultList.Id, storeList?.Id, now);
-            if (retail is null && addOnPrice is null)
+            var agreed = AgreedPrice(extras, cart, i, product, qty);
+            if (retail is null && addOnPrice is null && agreed is null)
             {
                 throw new ValidationException($"{product.Name} has no price for {unit.Code}. Set one on the product screen.");
             }
 
-            var active = defaultList is null || addOnPrice is not null
+            var fixedAmount = addOnPrice ?? agreed;
+            var active = defaultList is null || fixedAmount is not null
                 ? []
                 : PriceBreaks.InForce(breakRows[(product.Id, unit.Id)].Where(b => b.PriceListId == defaultList.Id), now);
-            var listPrice = retail?.Amount ?? new Money(SaleMath.Centavos(addOnPrice!.Value));
-            var (price, source) = addOnPrice is { } fixedPrice
-                ? (new Money(SaleMath.Centavos(fixedPrice)), LinePriceSource.AddOn)
+            var listPrice = retail?.Amount ?? new Money(SaleMath.Centavos(fixedAmount!.Value));
+            var (price, source) = fixedAmount is { } fixedPrice
+                ? (new Money(SaleMath.Centavos(fixedPrice)), agreed is null ? LinePriceSource.AddOn : LinePriceSource.Agreed)
                 : PriceBreaks.Apply(retail!.Amount, active, qty, cart.PriceMode);
 
             // A delivery channel's own price list replaces store prices and quantity breaks (add-ons priced by their group keep that price).
@@ -222,7 +228,8 @@ public sealed partial class CartPricer(
             drafts.Add(new SaleLineDraft(product.Id, product.Sku, name, unit.Id, unit.Code, qty,
                 new Quantity(qty.Value * product.QuantityInBase(unit.Id).Value), price, listPrice, source, discount, product.TaxCategoryId,
                 category?.Kind ?? TaxKind.Vat, rate, tracks, unitCost, product.ScPwdQualified, product.Bnpc, product.Returnable,
-                string.IsNullOrEmpty(lineNote) ? null : lineNote, input.AddOnOf + 1, picked ? input.Picks : null, MealName: mealName));
+                string.IsNullOrEmpty(lineNote) ? null : lineNote, input.AddOnOf + 1, picked ? input.Picks : null, MealName: mealName,
+                Gadget: LineGadget(extras, cart, input, product)));
             sharable.Add(!getsSpecial);
             var choices = product.Units
                 .OrderBy(u => u.QuantityInBase)
@@ -280,17 +287,21 @@ public sealed partial class CartPricer(
             if (d.TracksStock)
             {
                 var onHand = balances.TryGetValue(d.ProductId, out var bal) ? bal.OnHand.Value : 0m;
-                if (wanted[d.ProductId] > onHand)
+                var held = extras.HeldForOthers.GetValueOrDefault(d.ProductId);
+                if (wanted[d.ProductId] > onHand - held)
                 {
                     var baseCode = unitMap.TryGetValue(product.BaseUnitId, out var bu) ? bu.Code : string.Empty;
-                    warning = $"Only {onHand.ToString("#,##0.###", CultureInfo.InvariantCulture)} {baseCode} on hand";
+                    warning = $"Only {onHand.ToString("#,##0.###", CultureInfo.InvariantCulture)} {baseCode} on hand"
+                              + (held > 0 ? $", {held.ToString("#,##0.###", CultureInfo.InvariantCulture)} reserved for customers" : string.Empty);
                 }
             }
 
             lines.Add(new PricedLine(i, d.ProductId, d.Sku, d.Name, d.UnitId, d.UnitCode, unit.DecimalPlaces, d.Quantity.Value, d.QuantityInBase.Value,
                 d.UnitPrice.Amount, d.ListPrice.Amount, d.PriceSource, computed[i].Gross.Amount, computed[i].LineDiscount.Amount, computed[i].Net.Amount,
                 input.Amount, product.AllowPriceOverride, warning, hint, choices, computed[i].SpecialDiscount.Amount,
-                computed[i].VatExemption.Amount, computed[i].SpecialKind is not null, d.Note, input.AddOnOf, product.Type == ProductType.Menu, d.MealName, IsMealPart(cart, i, addOns)));
+                computed[i].VatExemption.Amount, computed[i].SpecialKind is not null, d.Note, input.AddOnOf, product.Type == ProductType.Menu, d.MealName, IsMealPart(cart, i, addOns),
+                extras.On ? product.SerialTracking : Domain.Gadgets.SerialTracking.None, d.Gadget?.Serials, d.Gadget?.Warranty?.Text(extras.Today),
+                d.Gadget?.SalespersonName));
         }
 
         var complianceSettings = await compliance.SettingsAsync(actor.TenantId, ct);
@@ -309,8 +320,9 @@ public sealed partial class CartPricer(
             totals.VatableSales.Amount, totals.Vat.Amount, totals.VatExemptSales.Amount, totals.ZeroRatedSales.Amount,
             drafts.Sum(d => d.Quantity.Value), decimal.Round(maxPercent, 2), settings.DiscountLimitPercent, hasOverride,
             totals.SpecialDiscounts.Amount, totals.VatExemptions.Amount, special?.Rule.Code, note,
-            totals.Total.Amount >= complianceSettings.BuyerDetailsThreshold, serviceCharge, serviceLabel, channel?.Name);
-        return new PricingResult(priced, drafts, saleDiscount, settings, special, channel, ingredients);
+            totals.Total.Amount >= complianceSettings.BuyerDetailsThreshold, serviceCharge, serviceLabel, channel?.Name,
+            extras.Reservation?.Balance.Amount ?? 0m, extras.Note);
+        return new PricingResult(priced, drafts, saleDiscount, settings, special, channel, ingredients, extras);
     }
 
     /// <summary>

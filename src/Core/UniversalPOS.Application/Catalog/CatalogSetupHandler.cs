@@ -12,7 +12,8 @@ namespace UniversalPOS.Application.Catalog;
 public sealed record UnitItem(Guid Id, string Code, string Name, int DecimalPlaces, bool IsActive);
 
 /// <param name="Path">"Beverages › Soft drinks › Cola".</param>
-public sealed record CategoryItem(Guid Id, string Name, Guid? ParentId, int Depth, string Path, bool IsActive);
+public sealed record CategoryItem(Guid Id, string Name, Guid? ParentId, int Depth, string Path, bool IsActive,
+    Domain.Gadgets.WarrantyTerms? Warranty = null);
 
 public sealed record BrandItem(Guid Id, string Name, bool IsActive);
 
@@ -22,6 +23,9 @@ public sealed record TaxCategoryItem(Guid Id, string Code, string Name, TaxKind 
 public sealed record SaveUnitCommand(Guid? UnitId, string Code, string Name, int DecimalPlaces, Guid? ApprovalId = null);
 
 public sealed record SaveCategoryCommand(Guid? CategoryId, string Name, Guid? ParentId, Guid? ApprovalId = null);
+
+/// <summary>Warranty of the category's products (Sprint 14); nothing filled in = the parent category's.</summary>
+public sealed record SetCategoryWarrantyCommand(Guid CategoryId, int? ReplaceDays, int? Months, Domain.Gadgets.WarrantyBy? By, Guid? ApprovalId = null);
 
 public sealed record SaveBrandCommand(Guid? BrandId, string Name, Guid? ApprovalId = null);
 
@@ -168,6 +172,27 @@ public sealed class CatalogSetupHandler(
         return category.Id;
     }
 
+    public async Task SetCategoryWarrantyAsync(SetCategoryWarrantyCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.CatalogManage, command.ApprovalId, cancellationToken);
+        var category = (await categories.ListAsync(actor.TenantId, cancellationToken)).FirstOrDefault(c => c.Id == command.CategoryId)
+                       ?? throw new ValidationException("Category not found.");
+        var warranty = Rule(() => Domain.Gadgets.WarrantyTerms.From(command.ReplaceDays, command.Months, command.By));
+        if (category.Warranty == warranty)
+        {
+            return;
+        }
+
+        category.SetWarranty(warranty, clock.UtcNow);
+        await unitOfWork.ExecuteAsync(async ct =>
+        {
+            await outbox.EnqueueAsync(CatalogEvents.CategoryUpserted, "category", category.Id, CatalogPayloads.Category(category), ct);
+            await auditLog.AppendAsync(Audit(actor, "category.warranty_updated", "category", category.Id,
+                new { category.Name, command.ReplaceDays, command.Months, By = command.By?.ToString() }), ct);
+        }, cancellationToken);
+    }
+
     public async Task<Guid> SaveBrandAsync(SaveBrandCommand command, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -264,7 +289,7 @@ public sealed class CatalogSetupHandler(
             return string.Join(" › ", names);
         }
 
-        return all.Select(c => new CategoryItem(c.Id, c.Name, c.ParentId, c.Depth, PathOf(c), c.IsActive))
+        return all.Select(c => new CategoryItem(c.Id, c.Name, c.ParentId, c.Depth, PathOf(c), c.IsActive, c.Warranty))
             .OrderBy(c => c.Path, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }

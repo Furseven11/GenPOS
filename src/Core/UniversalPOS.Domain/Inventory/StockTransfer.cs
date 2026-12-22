@@ -268,6 +268,21 @@ public sealed class StockTransfer : Entity, ITenantOwned
         return receipt;
     }
 
+    /// <summary>Serials of a line that are neither received, put back nor lost yet (Sprint 14).</summary>
+    public IReadOnlyList<string> SerialsOpen(int lineNumber)
+    {
+        var line = _lines.FirstOrDefault(l => l.LineNumber == lineNumber);
+        if (line is null || line.Serials.Count == 0)
+        {
+            return [];
+        }
+
+        var done = _entries.Where(e => e.Type is StockTransferEntryType.PutBack or StockTransferEntryType.Loss
+                                       || (e.Type == StockTransferEntryType.Receipt && !IsReversed(e)))
+            .SelectMany(e => e.Lines).Where(l => l.LineNumber == lineNumber).SelectMany(l => l.Serials).ToHashSet(StringComparer.Ordinal);
+        return line.Serials.Where(s => !done.Contains(s)).ToList();
+    }
+
     public bool IsReversed(StockTransferEntry receipt)
     {
         ArgumentNullException.ThrowIfNull(receipt);
@@ -360,9 +375,11 @@ public sealed class StockTransferLine
 {
     /// <param name="unitSize">Base units in one <paramref name="unitId"/> (a 25 KG sack = 25).</param>
     /// <param name="unitCost">Cost of one base unit; zero until the goods are sent.</param>
+    /// <param name="serials">Serial of each unit sent (Sprint 14).</param>
     public StockTransferLine(Guid productId, string sku, string productName, Guid unitId, string unitCode, Quantity unitSize, string baseUnitCode,
-        Quantity quantityInBase, Money unitCost)
+        Quantity quantityInBase, Money unitCost, IReadOnlyList<string>? serials = null)
     {
+        SerialText = serials is { Count: > 0 } ? string.Join('\n', serials) : null;
         ProductId = Guard.NotEmpty(productId, nameof(productId));
         UnitId = Guard.NotEmpty(unitId, nameof(unitId));
         Sku = Guard.Required(sku, "SKU", 60);
@@ -414,6 +431,11 @@ public sealed class StockTransferLine
 
     /// <summary>Sent and not yet counted in, put back or lost. Below zero when it was received twice.</summary>
     public Quantity Open => QuantityInBase - Received - PutBack - Lost;
+
+    /// <summary>One serial per row (Sprint 14).</summary>
+    public string? SerialText { get; private set; }
+
+    public IReadOnlyList<string> Serials => SerialText?.Split('\n') ?? [];
 
     /// <summary>A base quantity in the unit the sender chose.</summary>
     public Quantity InUnit(Quantity quantityInBase) => new(quantityInBase.Value / UnitSize.Value);
@@ -482,8 +504,9 @@ public sealed class StockTransferEntry
 
 public sealed class StockTransferEntryLine
 {
-    public StockTransferEntryLine(int lineNumber, Quantity quantityInBase)
+    public StockTransferEntryLine(int lineNumber, Quantity quantityInBase, IReadOnlyList<string>? serials = null)
     {
+        SerialText = serials is { Count: > 0 } ? string.Join('\n', serials) : null;
         if (quantityInBase < Quantity.Zero)
         {
             throw new DomainException("A quantity can't be negative.");
@@ -498,4 +521,9 @@ public sealed class StockTransferEntryLine
     public int LineNumber { get; private set; }
 
     public Quantity QuantityInBase { get; private set; }
+
+    /// <summary>Which units, one serial per row (Sprint 14).</summary>
+    public string? SerialText { get; private set; }
+
+    public IReadOnlyList<string> Serials => SerialText?.Split('\n') ?? [];
 }

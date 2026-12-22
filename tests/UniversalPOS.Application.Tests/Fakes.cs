@@ -68,6 +68,7 @@ internal sealed partial class FakeStore : IUnitOfWork, ITenantRepository, IBusin
             ClearCashPending();
             ClearPurchasingPending();
             ClearEServicesPending();
+            ClearGadgetsPending();
             _depth--;
         }
     }
@@ -81,6 +82,8 @@ internal sealed partial class FakeStore : IUnitOfWork, ITenantRepository, IBusin
     partial void ClearPurchasingPending();
 
     partial void ClearEServicesPending();
+
+    partial void ClearGadgetsPending();
 
     public Task<bool> AnyAsync(CancellationToken cancellationToken = default) => Task.FromResult(Tenants.Count > 0);
 
@@ -254,6 +257,7 @@ internal sealed class TestApp : IDisposable
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudSyncApi, FakeSyncUpload>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudCounterApi, FakeCounterApi>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudTransferApi>(Transfers);
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudGadgetApi, FakeGadgetApi>();
 
         Services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }

@@ -29,6 +29,12 @@ public enum StockMovementType
 
     /// <summary>Back into the sending store: the transfer was cancelled, or the goods never left.</summary>
     TransferBack = 13,
+
+    /// <summary>A unit or part given free under warranty (Sprint 14).</summary>
+    WarrantyOut = 14,
+
+    /// <summary>A unit back in stock from a warranty claim with the supplier (Sprint 14).</summary>
+    WarrantyIn = 15,
 }
 
 public enum AdjustmentReason

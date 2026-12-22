@@ -9,6 +9,7 @@ using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Customers;
 using UniversalPOS.Application.EServices;
 using UniversalPOS.Application.Expenses;
+using UniversalPOS.Application.Gadgets;
 using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Purchasing;
 using UniversalPOS.Application.Sales;
@@ -24,7 +25,7 @@ namespace UniversalPOS.Application.Sync;
 /// Step 3 files master data (catalog, customers, suppliers, stores, roles, users) for the devices' download.
 /// Other record types (open orders, settings) stay in the inbox as processed.
 /// </summary>
-public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTerminalStore terminals, TransferSyncHandler transfers,
+public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTerminalStore terminals, TransferSyncHandler transfers, GadgetSyncHandler gadgets, ICloudGadgetStore gadgetStore,
     IAccountStore accounts, ITenantScope tenantScope, IClock clock)
 {
     /// <summary>At most this many records per account and round, so one busy account can't hold up the others.</summary>
@@ -141,6 +142,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                         Int(root, "guestCount"),
                         Items(root, "payments").Select(p => new CloudPaymentRow(Int(p, "lineNumber") ?? 0, Text(p, "methodCode") ?? "?",
                             Text(p, "methodName") ?? Text(p, "methodCode") ?? "?", Amount(p, "amount"))).ToList()), ct);
+                await SalespeopleAsync(tenantId, branchId, Guid(root, "id") ?? e.AggregateId, Time(root, "occurredAt") ?? e.OccurredAt, root, ct);
                 await MovementsAsync(tenantId, branchId, root, ct);
                 return null;
 
@@ -174,6 +176,17 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                     return setAside;
                 }
 
+                await MovementsAsync(tenantId, branchId, root, ct);
+                return null;
+
+            case GadgetEvents.Serials:
+            case GadgetEvents.Quotation:
+            case GadgetEvents.Job:
+            case GadgetEvents.Reservation:
+            case GadgetEvents.Installment:
+                return await gadgets.FileAsync(e, tenantId, branchId, ct);
+
+            case GadgetEvents.Stock:
                 await MovementsAsync(tenantId, branchId, root, ct);
                 return null;
 
@@ -376,6 +389,15 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
     private Task<MasterFileResult> FileAsync(PendingInboxEvent e, Guid tenantId, string kind, JsonElement root, Guid? parentId) =>
         store.FileMasterAsync(new CloudMasterIn(e.Id, tenantId, kind, Guid(root, "id") ?? e.AggregateId, parentId,
             kind is "price" or "price_list" ? 1 : Math.Max(1, Long(root, "rowVersion")), root.GetRawText(), e.SourceDeviceId, clock.UtcNow));
+
+    /// <summary>Who sold what on the sale (Sprint 14); nothing when nobody was tagged.</summary>
+    private Task SalespeopleAsync(Guid tenantId, Guid branchId, Guid saleId, DateTimeOffset at, JsonElement root, CancellationToken ct)
+    {
+        var rows = Items(root, "lines").Where(l => Guid(l, "salespersonId") is not null).GroupBy(l => Guid(l, "salespersonId")!.Value)
+            .Select(g => new CloudSalespersonRow(g.Key, Text(g.First(), "salespersonName") ?? "?", g.Sum(l => Amount(l, "quantity")),
+                g.Sum(l => Amount(l, "net")), g.Sum(l => Amount(l, "costAmount")))).ToList();
+        return rows.Count == 0 ? Task.CompletedTask : gadgetStore.SetSalespeopleAsync(tenantId, branchId, saleId, at, rows, ct);
+    }
 
     private Task MovementsAsync(Guid tenantId, Guid branchId, JsonElement root, CancellationToken ct)
     {

@@ -325,9 +325,20 @@ public sealed class StockDocument : Entity, ITenantOwned
 public sealed class StockDocumentLine
 {
     /// <param name="unitCost">Cost of one <paramref name="unitId"/> as entered (deliveries, opening stock); zero otherwise.</param>
+    /// <param name="serials">Serials of the units on this line (Sprint 14); may be fewer than the quantity when some are scanned later.</param>
     public StockDocumentLine(Guid productId, Guid unitId, Quantity quantity, Quantity quantityInBase, Money unitCost,
-        StockLineDirection direction, Quantity? expected = null)
+        StockLineDirection direction, Quantity? expected = null, IReadOnlyList<string>? serials = null)
     {
+        if (serials is { Count: > 0 })
+        {
+            if (serials.Count > quantityInBase.Value)
+            {
+                throw new DomainException("There are more serial numbers than units on the line.");
+            }
+
+            SerialText = string.Join('\n', serials);
+        }
+
         ProductId = Guard.NotEmpty(productId, "Product");
         UnitId = Guard.NotEmpty(unitId, "Unit");
         if (!Enum.IsDefined(direction))
@@ -369,6 +380,11 @@ public sealed class StockDocumentLine
 
     /// <summary>Count: counted quantity in base units; null = not counted yet (skipped when posting).</summary>
     public Quantity? Counted { get; internal set; }
+
+    /// <summary>One serial per row (Sprint 14).</summary>
+    public string? SerialText { get; private set; }
+
+    public IReadOnlyList<string> Serials => SerialText?.Split('\n') ?? [];
 
     /// <summary>Cost of one base unit.</summary>
     public Money UnitCostPerBase => QuantityInBase == Quantity.Zero || Quantity == Quantity.Zero

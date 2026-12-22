@@ -59,7 +59,10 @@ public sealed record ProductDetails(
     string? ImageFile = null,
     bool ScPwdQualified = false,
     bool Bnpc = false,
-    bool Returnable = true);
+    bool Returnable = true,
+    Domain.Gadgets.SerialTracking SerialTracking = Domain.Gadgets.SerialTracking.None,
+    string? Specs = null,
+    Domain.Gadgets.WarrantyTerms? Warranty = null);
 
 /// <summary>Reads for the product screens and the till: scan lookup, search, details. Any signed-in user.</summary>
 public sealed class ProductLookup(
@@ -192,7 +195,7 @@ public sealed class ProductLookup(
 
         return new ProductDetails(product.Id, product.Sku, product.Name, product.ReceiptName, product.Type, product.BaseUnitId,
             product.TaxCategoryId, product.CategoryId, product.BrandId, product.AllowPriceOverride, product.IsActive, unitDetails, barcodes,
-            product.ImageFile, product.ScPwdQualified, product.Bnpc, product.Returnable);
+            product.ImageFile, product.ScPwdQualified, product.Bnpc, product.Returnable, product.SerialTracking, product.Specs, product.Warranty);
     }
 
     internal async Task<(PriceList? Default, PriceList? Store)> ListsAsync(Actor actor, CancellationToken ct)

@@ -50,7 +50,7 @@ public sealed class StoreModulesHandler(
             : licence.Bought(module) ? "Switched off for this store on the portal." : "Not in your plan. Contact us to add it.");
         return new StoreModulesView(
         [
-            Row(PlanFeatures.Store, active.Store), Row(PlanFeatures.Food, active.Food), Row(PlanFeatures.FastFood, active.FastFood),
+            Row(PlanFeatures.Store, active.Store), Row(PlanFeatures.Gadgets, active.Gadgets), Row(PlanFeatures.Food, active.Food), Row(PlanFeatures.FastFood, active.FastFood),
             Row(PlanFeatures.EServices, active.EServices),
         ], saved is not null);
     }
@@ -62,12 +62,13 @@ public sealed class StoreModulesHandler(
         var c = command.Choice;
         if (!c.SellsSomething)
         {
-            throw new ValidationException("Choose at least one kind of selling: store, carinderia, or fast food and café.");
+            throw new ValidationException("Choose at least one kind of selling: store, computers and gadgets, carinderia, or fast food and café.");
         }
 
         var before = await licences.ModulesAsync(foodSettings, actor.TenantId, cancellationToken);
         foreach (var module in new[] { (PlanFeatures.Store, c.Store, before.Store), (PlanFeatures.Food, c.Food, before.Food),
-                     (PlanFeatures.FastFood, c.FastFood, before.FastFood), (PlanFeatures.EServices, c.EServices, before.EServices) })
+                     (PlanFeatures.FastFood, c.FastFood, before.FastFood), (PlanFeatures.EServices, c.EServices, before.EServices),
+                     (PlanFeatures.Gadgets, c.Gadgets, before.Gadgets) })
         {
             if (module.Item2 && !module.Item3)
             {

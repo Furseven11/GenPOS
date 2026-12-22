@@ -81,6 +81,9 @@ public enum LinePriceSource
 
     /// <summary>The delivery channel's own price or marked-up price (Sprint 08e Step 4).</summary>
     Channel = 7,
+
+    /// <summary>The price of a quotation, package, reservation or repair the sale was made from (Sprint 14).</summary>
+    Agreed = 8,
 }
 
 public sealed record ActiveBreak(Quantity MinQuantity, Money Price);

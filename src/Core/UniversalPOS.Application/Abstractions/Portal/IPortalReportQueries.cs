@@ -45,8 +45,27 @@ public sealed record PortalReturnFacts(Guid StoreId, DateTimeOffset OccurredAt, 
 /// <summary>One row of the server's transfer log, in log order (<paramref name="Seq"/>).</summary>
 public sealed record PortalTransferEvent(long Seq, Guid TransferId, string Kind, string PayloadJson);
 
+/// <summary>One row of the server's store log (Sprint 14): a job, reservation or installment with one of its steps.</summary>
+public sealed record PortalStoreEvent(string StoreName, string Kind, Guid AggregateId, string PayloadJson);
+
+public sealed record PortalSalespersonTotal(Guid UserId, string Name, int Sales, decimal Quantity, decimal Amount);
+
 public interface IPortalReportQueries
 {
+    /// <summary>All steps of the jobs, reservations and installments with something uploaded since <paramref name="sinceUtc"/>.</summary>
+    Task<IReadOnlyList<PortalStoreEvent>> StoreEventsAsync(Guid tenantId, Guid? storeId, DateTimeOffset sinceUtc,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Completed sales with a salesperson; voided ones are left out, returns are not taken off.</summary>
+    Task<IReadOnlyList<PortalSalespersonTotal>> SalespeopleAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Entries of the units that were sold more than once, or sold without ever being scanned in.</summary>
+    Task<IReadOnlyList<UniversalPOS.Application.Sync.CloudSerialEntry>> SuspectSerialsAsync(Guid tenantId, int maxUnits, CancellationToken cancellationToken = default);
+
+    /// <summary>Entries of the units with this serial, in all stores.</summary>
+    Task<IReadOnlyList<UniversalPOS.Application.Sync.CloudSerialEntry>> SerialAsync(Guid tenantId, string serial, CancellationToken cancellationToken = default);
+
     /// <summary>The whole log of every transfer sent since <paramref name="sinceUtc"/> from or to the store (or any store).</summary>
     Task<IReadOnlyList<PortalTransferEvent>> TransfersAsync(Guid tenantId, Guid? storeId, DateTimeOffset sinceUtc,
         CancellationToken cancellationToken = default);

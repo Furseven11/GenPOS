@@ -440,6 +440,19 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_at");
 
+                    b.Property<string>("WarrantyBy")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("warranty_by");
+
+                    b.Property<int?>("WarrantyMonths")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("warranty_months");
+
+                    b.Property<int?>("WarrantyReplaceDays")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("warranty_replace_days");
+
                     b.HasKey("Id")
                         .HasName("pk_categories");
 
@@ -588,11 +601,20 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("search_key");
 
+                    b.Property<int>("SerialTracking")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("serial_tracking");
+
                     b.Property<string>("Sku")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("TEXT")
                         .HasColumnName("sku");
+
+                    b.Property<string>("Specs")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("specs");
 
                     b.Property<Guid>("TaxCategoryId")
                         .HasColumnType("TEXT")
@@ -612,6 +634,19 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_at");
+
+                    b.Property<string>("WarrantyBy")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("warranty_by");
+
+                    b.Property<int?>("WarrantyMonths")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("warranty_months");
+
+                    b.Property<int?>("WarrantyReplaceDays")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("warranty_replace_days");
 
                     b.HasKey("Id")
                         .HasName("pk_products");
@@ -2612,6 +2647,613 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasDatabaseName("ix_recipes_product_id_unit_id");
 
                     b.ToTable("recipes", (string)null);
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Gadgets.Installment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("ApprovalCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("approval_code");
+
+                    b.Property<long>("Balance")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("balance");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("CustomerName")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("customer_name");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("device_id");
+
+                    b.Property<long>("Fees")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("fees");
+
+                    b.Property<string>("Lender")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lender");
+
+                    b.Property<int>("Months")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("months");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("row_version");
+
+                    b.Property<Guid>("SaleId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sale_id");
+
+                    b.Property<string>("SaleNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sale_number");
+
+                    b.Property<string>("SoldAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sold_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_installments");
+
+                    b.HasIndex("SaleId")
+                        .HasDatabaseName("ix_installments_sale_id");
+
+                    b.HasIndex("BranchId", "Balance")
+                        .HasDatabaseName("ix_installments_branch_id_balance");
+
+                    b.ToTable("installments", (string)null);
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Gadgets.JobOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Accessories")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("accessories");
+
+                    b.Property<Guid?>("BillId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("bill_id");
+
+                    b.Property<string>("BillNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("bill_number");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("customer_id");
+
+                    b.Property<string>("CustomerName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("customer_name");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("device_id");
+
+                    b.Property<bool>("IsReplaced")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_replaced");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("item_name");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lines_json");
+
+                    b.Property<string>("NewSerial")
+                        .HasMaxLength(121)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("new_serial");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("number");
+
+                    b.Property<string>("OpenedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("opened_at");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("Problem")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("problem");
+
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("ReleasedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("released_at");
+
+                    b.Property<DateOnly?>("ReplaceUntil")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("replace_until");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("row_version");
+
+                    b.Property<Guid?>("SaleId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sale_id");
+
+                    b.Property<string>("SaleNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sale_number");
+
+                    b.Property<string>("SentTo")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sent_to");
+
+                    b.Property<string>("Serial")
+                        .HasMaxLength(121)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("serial");
+
+                    b.Property<DateOnly?>("SoldOn")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sold_on");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<bool>("UnitOpen")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("unit_open");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("WarrantyBy")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("warranty_by");
+
+                    b.Property<DateOnly?>("WarrantyUntil")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("warranty_until");
+
+                    b.HasKey("Id")
+                        .HasName("pk_job_orders");
+
+                    b.HasIndex("BillId")
+                        .HasDatabaseName("ix_job_orders_bill_id");
+
+                    b.HasIndex("BranchId", "Status", "OpenedAt")
+                        .HasDatabaseName("ix_job_orders_branch_id_status_opened_at");
+
+                    b.ToTable("job_orders", (string)null);
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Gadgets.Quotation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("customer_id");
+
+                    b.Property<string>("CustomerName")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("customer_name");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("device_id");
+
+                    b.Property<bool>("IsPackage")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_package");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lines_json");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("PreparedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("prepared_by");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("row_version");
+
+                    b.Property<Guid?>("SaleId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sale_id");
+
+                    b.Property<string>("SaleNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sale_number");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("title");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("valid_until");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quotations");
+
+                    b.HasIndex("SaleId")
+                        .HasDatabaseName("ix_quotations_sale_id");
+
+                    b.HasIndex("TenantId", "IsPackage", "Status", "UpdatedAt")
+                        .HasDatabaseName("ix_quotations_tenant_id_is_package_status_updated_at");
+
+                    b.ToTable("quotations", (string)null);
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Gadgets.Reservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<long>("Balance")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("balance");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("customer_id");
+
+                    b.Property<string>("CustomerName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("customer_name");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("device_id");
+
+                    b.Property<DateOnly>("FirstDate")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("first_date");
+
+                    b.Property<bool>("IsPreOrder")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_pre_order");
+
+                    b.Property<long>("Kept")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("kept");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lines_json");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("phone");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("Rule")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("rule");
+
+                    b.Property<Guid?>("SaleId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sale_id");
+
+                    b.Property<string>("SaleNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sale_number");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reservations");
+
+                    b.HasIndex("SaleId")
+                        .HasDatabaseName("ix_reservations_sale_id");
+
+                    b.HasIndex("BranchId", "Status", "CreatedAt")
+                        .HasDatabaseName("ix_reservations_branch_id_status_created_at");
+
+                    b.ToTable("reservations", (string)null);
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Gadgets.SerialUnit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("CustomerName")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("customer_name");
+
+                    b.Property<bool>("NeedsCheck")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("needs_check");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("product_name");
+
+                    b.Property<string>("ReceivedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("received_at");
+
+                    b.Property<DateOnly?>("ReplaceUntil")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("replace_until");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("row_version");
+
+                    b.Property<Guid?>("SaleId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sale_id");
+
+                    b.Property<string>("SaleNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sale_number");
+
+                    b.Property<string>("Serial")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("serial");
+
+                    b.Property<string>("Serial2")
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("serial2");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sku");
+
+                    b.Property<string>("SoldAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sold_at");
+
+                    b.Property<bool>("SoldTwice")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("sold_twice");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("state");
+
+                    b.Property<string>("SupplierName")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("supplier_name");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("WarrantyBy")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("warranty_by");
+
+                    b.Property<DateOnly?>("WarrantyUntil")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("warranty_until");
+
+                    b.HasKey("Id")
+                        .HasName("pk_serial_units");
+
+                    b.HasIndex("SaleId")
+                        .HasDatabaseName("ix_serial_units_sale_id");
+
+                    b.HasIndex("BranchId", "Serial")
+                        .HasDatabaseName("ix_serial_units_branch_id_serial");
+
+                    b.HasIndex("BranchId", "Serial2")
+                        .HasDatabaseName("ix_serial_units_branch_id_serial2")
+                        .HasFilter("serial2 IS NOT NULL");
+
+                    b.HasIndex("BranchId", "State", "ProductId")
+                        .HasDatabaseName("ix_serial_units_branch_id_state_product_id");
+
+                    b.ToTable("serial_units", (string)null);
                 });
 
             modelBuilder.Entity("UniversalPOS.Domain.Identity.Role", b =>
@@ -5475,6 +6117,346 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasConstraintName("fk_recipes_units_unit_id");
                 });
 
+            modelBuilder.Entity("UniversalPOS.Domain.Gadgets.Installment", b =>
+                {
+                    b.OwnsMany("UniversalPOS.Domain.Gadgets.InstallmentEntry", "Entries", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("id");
+
+                            b1.Property<long>("Amount")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("amount");
+
+                            b1.Property<Guid>("DeviceId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("device_id");
+
+                            b1.Property<long>("Fee")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("fee");
+
+                            b1.Property<Guid>("InstallmentId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("installment_id");
+
+                            b1.Property<string>("Note")
+                                .HasMaxLength(300)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("note");
+
+                            b1.Property<string>("OccurredAt")
+                                .IsRequired()
+                                .HasColumnType("TEXT")
+                                .HasColumnName("occurred_at");
+
+                            b1.Property<DateOnly?>("PaidOn")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("paid_on");
+
+                            b1.Property<string>("Reference")
+                                .HasMaxLength(60)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("reference");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("type");
+
+                            b1.Property<Guid?>("Undoes")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("undoes");
+
+                            b1.Property<Guid>("UserId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("user_id");
+
+                            b1.Property<string>("UserName")
+                                .HasMaxLength(100)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("user_name");
+
+                            b1.HasKey("Id")
+                                .HasName("pk_installment_entries");
+
+                            b1.HasIndex("InstallmentId")
+                                .HasDatabaseName("ix_installment_entries_installment_id");
+
+                            b1.ToTable("installment_entries", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("InstallmentId")
+                                .HasConstraintName("fk_installment_entries_installments_installment_id");
+                        });
+
+                    b.Navigation("Entries");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Gadgets.JobOrder", b =>
+                {
+                    b.OwnsMany("UniversalPOS.Domain.Gadgets.JobEntry", "Entries", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("id");
+
+                            b1.Property<Guid?>("ApprovedBy")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("approved_by");
+
+                            b1.Property<Guid>("DeviceId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("device_id");
+
+                            b1.Property<Guid>("JobOrderId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("job_order_id");
+
+                            b1.Property<string>("Lines")
+                                .IsRequired()
+                                .HasColumnType("TEXT")
+                                .HasColumnName("lines_json");
+
+                            b1.Property<string>("NewSerial")
+                                .HasMaxLength(121)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("new_serial");
+
+                            b1.Property<string>("Note")
+                                .HasMaxLength(500)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("note");
+
+                            b1.Property<string>("OccurredAt")
+                                .IsRequired()
+                                .HasColumnType("TEXT")
+                                .HasColumnName("occurred_at");
+
+                            b1.Property<string>("Party")
+                                .HasMaxLength(120)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("party");
+
+                            b1.Property<Guid?>("SaleId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("sale_id");
+
+                            b1.Property<string>("SaleNumber")
+                                .HasMaxLength(40)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("sale_number");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("type");
+
+                            b1.Property<Guid>("UserId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("user_id");
+
+                            b1.Property<string>("UserName")
+                                .HasMaxLength(100)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("user_name");
+
+                            b1.HasKey("Id")
+                                .HasName("pk_job_order_entries");
+
+                            b1.HasIndex("JobOrderId")
+                                .HasDatabaseName("ix_job_order_entries_job_order_id");
+
+                            b1.ToTable("job_order_entries", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("JobOrderId")
+                                .HasConstraintName("fk_job_order_entries_job_orders_job_order_id");
+                        });
+
+                    b.Navigation("Entries");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Gadgets.Reservation", b =>
+                {
+                    b.OwnsMany("UniversalPOS.Domain.Gadgets.ReservationEntry", "Entries", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("id");
+
+                            b1.Property<long>("Amount")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("amount");
+
+                            b1.Property<Guid?>("ApprovedBy")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("approved_by");
+
+                            b1.Property<DateOnly?>("Date")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("date");
+
+                            b1.Property<Guid>("DeviceId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("device_id");
+
+                            b1.Property<string>("MethodCode")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("method_code");
+
+                            b1.Property<string>("MethodName")
+                                .HasMaxLength(50)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("method_name");
+
+                            b1.Property<string>("Note")
+                                .HasMaxLength(300)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("note");
+
+                            b1.Property<string>("Number")
+                                .HasMaxLength(40)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("number");
+
+                            b1.Property<string>("OccurredAt")
+                                .IsRequired()
+                                .HasColumnType("TEXT")
+                                .HasColumnName("occurred_at");
+
+                            b1.Property<string>("Reference")
+                                .HasMaxLength(60)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("reference");
+
+                            b1.Property<Guid>("ReservationId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("reservation_id");
+
+                            b1.Property<Guid?>("SaleId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("sale_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("type");
+
+                            b1.Property<Guid>("UserId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("user_id");
+
+                            b1.Property<string>("UserName")
+                                .HasMaxLength(100)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("user_name");
+
+                            b1.HasKey("Id")
+                                .HasName("pk_reservation_entries");
+
+                            b1.HasIndex("ReservationId")
+                                .HasDatabaseName("ix_reservation_entries_reservation_id");
+
+                            b1.ToTable("reservation_entries", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ReservationId")
+                                .HasConstraintName("fk_reservation_entries_reservations_reservation_id");
+                        });
+
+                    b.Navigation("Entries");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Gadgets.SerialUnit", b =>
+                {
+                    b.OwnsMany("UniversalPOS.Domain.Gadgets.SerialEntry", "Entries", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("id");
+
+                            b1.Property<Guid>("DeviceId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("device_id");
+
+                            b1.Property<Guid?>("DocumentId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("document_id");
+
+                            b1.Property<string>("DocumentNumber")
+                                .HasMaxLength(40)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("document_number");
+
+                            b1.Property<string>("Note")
+                                .HasMaxLength(300)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("note");
+
+                            b1.Property<string>("OccurredAt")
+                                .IsRequired()
+                                .HasColumnType("TEXT")
+                                .HasColumnName("occurred_at");
+
+                            b1.Property<string>("Party")
+                                .HasMaxLength(120)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("party");
+
+                            b1.Property<DateOnly?>("ReplaceUntil")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("replace_until");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("type");
+
+                            b1.Property<Guid>("UnitId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("unit_id");
+
+                            b1.Property<Guid>("UserId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("user_id");
+
+                            b1.Property<string>("UserName")
+                                .HasMaxLength(100)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("user_name");
+
+                            b1.Property<string>("WarrantyBy")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("warranty_by");
+
+                            b1.Property<DateOnly?>("WarrantyUntil")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("warranty_until");
+
+                            b1.HasKey("Id")
+                                .HasName("pk_serial_entries");
+
+                            b1.HasIndex("UnitId")
+                                .HasDatabaseName("ix_serial_entries_unit_id");
+
+                            b1.ToTable("serial_entries", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("UnitId")
+                                .HasConstraintName("fk_serial_entries_serial_units_unit_id");
+                        });
+
+                    b.Navigation("Entries");
+                });
+
             modelBuilder.Entity("UniversalPOS.Domain.Identity.Role", b =>
                 {
                     b.HasOne("UniversalPOS.Domain.Organization.Tenant", null)
@@ -5735,6 +6717,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("quantity_in_base");
 
+                            b1.Property<string>("SerialText")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("serials");
+
                             b1.Property<long>("UnitCost")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("unit_cost");
@@ -5898,6 +6884,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                                         .HasColumnType("INTEGER")
                                         .HasColumnName("quantity_in_base");
 
+                                    b2.Property<string>("SerialText")
+                                        .HasColumnType("TEXT")
+                                        .HasColumnName("serials");
+
                                     b2.HasKey("Id")
                                         .HasName("pk_stock_transfer_entry_lines");
 
@@ -5956,6 +6946,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                             b1.Property<long>("Received")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("received");
+
+                            b1.Property<string>("SerialText")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("serials");
 
                             b1.Property<string>("Sku")
                                 .IsRequired()
@@ -6370,6 +7364,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("quantity_in_base");
 
+                            b1.Property<DateOnly?>("ReplaceUntil")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("replace_until");
+
                             b1.Property<bool>("Returnable")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("returnable");
@@ -6377,6 +7375,19 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                             b1.Property<long>("SaleDiscountShare")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("sale_discount_share");
+
+                            b1.Property<Guid?>("SalespersonId")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("salesperson_id");
+
+                            b1.Property<string>("SalespersonName")
+                                .HasMaxLength(100)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("salesperson_name");
+
+                            b1.Property<string>("SerialText")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("serials");
 
                             b1.Property<string>("Sku")
                                 .IsRequired()
@@ -6441,6 +7452,15 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("vat_exemption");
 
+                            b1.Property<string>("WarrantyBy")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("warranty_by");
+
+                            b1.Property<DateOnly?>("WarrantyUntil")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("warranty_until");
+
                             b1.HasKey("SaleId", "LineNumber")
                                 .HasName("pk_sale_lines");
 
@@ -6502,7 +7522,7 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                                 .HasColumnName("method_name");
 
                             b1.Property<string>("Reference")
-                                .HasMaxLength(60)
+                                .HasMaxLength(120)
                                 .HasColumnType("TEXT")
                                 .HasColumnName("reference");
 

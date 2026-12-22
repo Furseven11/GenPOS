@@ -73,6 +73,10 @@ public interface IReportQueries
     Task<IReadOnlyList<GroupAggregate>> SalesByCashierAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
         CancellationToken cancellationToken = default);
 
+    /// <summary>By the salesperson tagged on the items (Sprint 14); items without one are left out. Returned items are taken off.</summary>
+    Task<IReadOnlyList<GroupAggregate>> SalesBySalespersonAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Money received per payment method on completed sales (tendered minus change).</summary>
     Task<IReadOnlyList<MethodAggregate>> SalesByMethodAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
         CancellationToken cancellationToken = default);

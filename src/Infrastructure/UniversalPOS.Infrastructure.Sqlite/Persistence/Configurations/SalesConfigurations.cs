@@ -67,6 +67,11 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
             o.Property(x => x.SpecialShare).HasConversion<DecimalToScaledLongConverter>();
             o.Property(x => x.Note).HasMaxLength(SaleLine.NoteMaxLength);
             o.Property(x => x.MealName).HasMaxLength(SaleLine.MealNameMaxLength);
+            o.Property(x => x.SerialText).HasColumnName("serials");
+            o.Ignore(x => x.Serials);
+            o.Property(x => x.WarrantyBy).HasConversion<string>().HasMaxLength(20);
+            o.Ignore(x => x.Warranty);
+            o.Property(x => x.SalespersonName).HasMaxLength(100);
             o.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
             o.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
             o.HasIndex(x => x.ProductId);
@@ -81,7 +86,7 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
             o.Property(x => x.LineNumber).ValueGeneratedNever();
             o.Property(x => x.MethodCode).HasMaxLength(20).IsRequired();
             o.Property(x => x.MethodName).HasMaxLength(50).IsRequired();
-            o.Property(x => x.Reference).HasMaxLength(60);
+            o.Property(x => x.Reference).HasMaxLength(120);
             o.Ignore(x => x.IsAccount);
         });
         b.Navigation(x => x.Payments).HasField("_payments").UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();

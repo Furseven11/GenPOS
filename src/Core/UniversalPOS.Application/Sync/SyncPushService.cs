@@ -156,6 +156,12 @@ public sealed class SyncPushService(
                 pulled += count;
             }
 
+            if (pullError is null && sp.GetService<ICloudGadgetApi>() is { } gadgets)
+            {
+                (count, pullError) = await SyncPullRunner.RunStoreAsync(scopes, gadgets, self.TenantId, clock.UtcNow, ct);
+                pulled += count;
+            }
+
             if (pullError is not null)
             {
                 await RecordAsync(sp, AppSettingKeys.SyncLastError, pullError, ct);

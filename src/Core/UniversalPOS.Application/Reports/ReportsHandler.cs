@@ -32,6 +32,7 @@ public sealed class ReportsHandler(
     SupplierHandler suppliers,
     EServices.ServiceHandler eservices,
     FoodReports food,
+    GadgetReports gadgets,
     IClock clock)
 {
     public const int TopCount = 10;
@@ -75,10 +76,19 @@ public sealed class ReportsHandler(
         new(ReportKind.FastMeals, FoodGroup, "Fast food: meals sold", false, true),
         new(ReportKind.IngredientsUsed, FoodGroup, "Ingredients used by recipes", false, true),
         new(ReportKind.FoodCost, FoodGroup, "Food cost by item (recipes)", true, false),
+        new(ReportKind.SalesBySalesperson, GadgetGroup, "Sales by salesperson", false, true),
+        new(ReportKind.OpenClaims, GadgetGroup, "Open claims and repairs", false, false),
+        new(ReportKind.UnitsAtSuppliers, GadgetGroup, "Units at suppliers", false, false),
+        new(ReportKind.UnclaimedItems, GadgetGroup, "Not picked up yet", false, false),
+        new(ReportKind.SerialsNotMatching, GadgetGroup, "Serial numbers that don't match stock", false, false),
+        new(ReportKind.LendersOwe, GadgetGroup, "What lenders owe (installments)", false, false),
     ];
 
     /// <summary>The group of the food service reports (shown when food service is on).</summary>
     public const string FoodGroup = "Food";
+
+    /// <summary>The group of the Computers and gadgets reports (shown when the module is on).</summary>
+    public const string GadgetGroup = "Computers and gadgets";
 
     /// <summary>The store-local days of a period preset (custom uses the given days).</summary>
     public async Task<(DateOnly From, DateOnly To)> ResolveAsync(ReportPeriod period, DateOnly? from = null, DateOnly? to = null,
@@ -156,6 +166,12 @@ public sealed class ReportsHandler(
         {
             var ft = await food.RunAsync(kind, actor, zone, f, t, costs, cancellationToken);
             return Table(ft.Columns, ft.Rows, ft.Totals, ft.Note);
+        }
+
+        if (GadgetReports.IsGadget(kind))
+        {
+            var gt = await gadgets.RunAsync(kind, actor, f, t, cancellationToken);
+            return Table(gt.Columns, gt.Rows, gt.Totals, gt.Note);
         }
 
         switch (kind)

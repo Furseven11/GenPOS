@@ -95,6 +95,9 @@ public static class AppSettingKeys
     /// <summary>The last stock transfer change downloaded (Sprint 13); its own stream, filtered by store.</summary>
     public const string SyncTransferCursor = "sync.transfer_cursor";
 
+    /// <summary>Last downloaded change of the store's own records: serials, quotations, jobs, reservations, installments (Sprint 14).</summary>
+    public const string SyncStoreCursor = "sync.store_cursor";
+
     /// <summary>Downloaded records that could not be applied yet (JSON list, tried again on every download).</summary>
     public const string SyncPullProblems = "sync.pull_problems";
 

@@ -75,6 +75,13 @@ public static class Permissions
     public const string FoodOrders = "food.orders";
     public const string FoodCancelSent = "food.cancel_sent";
     public const string FoodSplitMerge = "food.split_merge";
+    public const string SerialsManage = "serials.manage";
+    public const string QuotesManage = "quotes.manage";
+    public const string ReservationsManage = "reservations.manage";
+    public const string ReservationsRefund = "reservations.refund";
+    public const string JobsManage = "jobs.manage";
+    public const string JobsReplace = "jobs.replace";
+    public const string InstallmentsManage = "installments.manage";
     public const string BackupExport = "backup.export";
     public const string BackupRestore = "backup.restore";
 
@@ -82,8 +89,9 @@ public static class Permissions
     /// 4 = Sprint 05 (selling), 5 = Sprint 05b (customers and utang), 6 = Sprint 06 (BIR controls), 7 = Sprint 07 (shifts, cash and readings),
     /// 8 = Sprint 08 (suppliers, expenses, reports), 9 = Sprint 08d (e-wallet, load and bills services),
     /// 10 = Sprint 08e (carinderia and restaurant), 11 = Sprint 09 (backup, restore and transfer),
-    /// 12 = Sprint 08e Step 2 (open orders and kitchen tickets), 13 = Sprint 13 (stock transfers between stores).</summary>
-    public const int CatalogVersion = 13;
+    /// 12 = Sprint 08e Step 2 (open orders and kitchen tickets), 13 = Sprint 13 (stock transfers between stores),
+    /// 14 = Sprint 14 (computers and gadgets).</summary>
+    public const int CatalogVersion = 14;
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -152,6 +160,13 @@ public static class Permissions
         new(FoodOrders, "Open orders, add items and send them to the kitchen", Approvable: true, Since: 12),
         new(FoodCancelSent, "Cancel items already sent to the kitchen, cancel an order with sent items", Approvable: true, Since: 12),
         new(FoodSplitMerge, "Move items between open orders and merge orders", Approvable: true, Since: 12),
+        new(SerialsManage, "Add or take out serial numbers by hand, check units sold without a scan", Approvable: true, Since: 14),
+        new(QuotesManage, "Make quotations and PC builds", Approvable: true, Since: 14),
+        new(ReservationsManage, "Take deposits, reservations and pre-orders", Approvable: true, Since: 14),
+        new(ReservationsRefund, "Cancel a reservation: give back or keep the deposit", Approvable: true, Since: 14),
+        new(JobsManage, "Open and update warranty claims and repairs", Approvable: true, Since: 14),
+        new(JobsReplace, "Give a replacement unit or free parts under warranty", Approvable: true, Since: 14),
+        new(InstallmentsManage, "Record what banks and lenders paid the store", Approvable: true, Since: 14),
     ];
 
     public static PermissionDefinition? Find(string key) => All.FirstOrDefault(p => p.Key == key);
@@ -195,6 +210,9 @@ public static class SystemRoles
             Identity.Permissions.FoodMenuAvailability, Identity.Permissions.FoodSettingsEdit,
             Identity.Permissions.FoodOrders, Identity.Permissions.FoodCancelSent, Identity.Permissions.FoodSplitMerge,
             Identity.Permissions.BackupExport,
+            Identity.Permissions.SerialsManage, Identity.Permissions.QuotesManage, Identity.Permissions.ReservationsManage,
+            Identity.Permissions.ReservationsRefund, Identity.Permissions.JobsManage, Identity.Permissions.JobsReplace,
+            Identity.Permissions.InstallmentsManage,
         ]),
         (Cashier, "Cashier",
         [
@@ -204,6 +222,7 @@ public static class SystemRoles
             Identity.Permissions.CashShift, Identity.Permissions.CashIn, Identity.Permissions.ReadingsX,
             Identity.Permissions.SuppliersView, Identity.Permissions.ServicesSell, Identity.Permissions.FoodMenuAvailability,
             Identity.Permissions.FoodOrders, Identity.Permissions.FoodSplitMerge,
+            Identity.Permissions.QuotesManage, Identity.Permissions.ReservationsManage, Identity.Permissions.JobsManage,
         ]),
     ];
 }

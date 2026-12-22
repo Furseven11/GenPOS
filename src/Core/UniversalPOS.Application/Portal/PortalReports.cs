@@ -16,6 +16,7 @@ public enum PortalReportTab
     Expenses,
     Food,
     Transfers,
+    Gadgets,
 }
 
 /// <summary>Gross profit as the device computes it: sales less VAT less cost, minus returns (total less VAT less cost).</summary>
@@ -50,7 +51,8 @@ public sealed record PortalReportsView(
     IReadOnlyList<PortalServiceTotal> Services,
     IReadOnlyList<PortalExpenseTotal> Expenses,
     IReadOnlyList<PortalFoodTotal> Food,
-    IReadOnlyList<PortalTransferRow> Transfers)
+    IReadOnlyList<PortalTransferRow> Transfers,
+    PortalGadgetsView? Gadgets = null)
 {
     public static PortalReportTab Parse(string? value) =>
         Enum.TryParse<PortalReportTab>(value, ignoreCase: true, out var tab) && Enum.IsDefined(tab) ? tab : PortalReportTab.Money;
@@ -62,7 +64,7 @@ public sealed class PortalReportsHandler(IPortalQueries queries, IPortalReportQu
     public const int MaxReadings = 300;
 
     public async Task<PortalReportsView> GetAsync(PortalActor actor, Guid? storeId, PortalPeriodKind kind, PortalReportTab tab,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, string? serial = null)
     {
         ArgumentNullException.ThrowIfNull(actor);
         var stores = await queries.StoresAsync(actor.TenantId, cancellationToken);
@@ -84,6 +86,7 @@ public sealed class PortalReportsHandler(IPortalQueries queries, IPortalReportQu
         IReadOnlyList<PortalExpenseTotal> expenses = [];
         IReadOnlyList<PortalFoodTotal> food = [];
         IReadOnlyList<PortalTransferRow> transfers = [];
+        PortalGadgetsView? gadgets = null;
         switch (tab)
         {
             case PortalReportTab.Money:
@@ -113,10 +116,16 @@ public sealed class PortalReportsHandler(IPortalQueries queries, IPortalReportQu
             case PortalReportTab.Transfers:
                 transfers = PortalTransfers.Fold(await reports.TransfersAsync(t, scope, now - PortalTransfers.LookBack, ct), now);
                 break;
+            case PortalReportTab.Gadgets:
+                gadgets = PortalGadgets.Fold(await reports.StoreEventsAsync(t, scope, now - PortalGadgets.LookBack, ct),
+                    await reports.SalespeopleAsync(t, scope, period.From, period.To, ct),
+                    await reports.SuspectSerialsAsync(t, PortalGadgets.MaxSuspects, ct), scope,
+                    PortalGadgets.Code(serial) is { } code ? await reports.SerialAsync(t, code, ct) : null, now, zone);
+                break;
         }
 
         return new PortalReportsView(await queries.BusinessNameAsync(t, ct) ?? "Your business", stores, store, period, zone, tab, profit, payments,
-            readings, stock, balances, services, expenses, food, transfers);
+            readings, stock, balances, services, expenses, food, transfers, gadgets);
     }
 
     /// <summary>Store-local first day and the day after the last day of a period.</summary>

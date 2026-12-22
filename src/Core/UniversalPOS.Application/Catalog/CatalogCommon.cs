@@ -58,6 +58,11 @@ internal static class CatalogPayloads
         p.Bnpc,
         p.Returnable,
         p.ImageFile,
+        SerialTracking = p.SerialTracking.ToString(),
+        p.Specs,
+        p.WarrantyReplaceDays,
+        p.WarrantyMonths,
+        WarrantyBy = p.WarrantyBy?.ToString(),
         p.IsActive,
         Units = p.Units.Select(u => new { u.UnitId, QuantityInBase = u.QuantityInBase.Value }),
         Barcodes = p.Barcodes.Select(b => new { b.Code, b.UnitId }),
@@ -81,7 +86,20 @@ internal static class CatalogPayloads
 
     public static object Unit(UnitOfMeasure u) => new { u.Id, u.TenantId, u.Code, u.Name, u.DecimalPlaces, u.IsActive, u.RowVersion, u.UpdatedAt };
 
-    public static object Category(Category c) => new { c.Id, c.TenantId, c.Name, c.ParentId, c.Depth, c.IsActive, c.RowVersion, c.UpdatedAt };
+    public static object Category(Category c) => new
+    {
+        c.Id,
+        c.TenantId,
+        c.Name,
+        c.ParentId,
+        c.Depth,
+        c.WarrantyReplaceDays,
+        c.WarrantyMonths,
+        WarrantyBy = c.WarrantyBy?.ToString(),
+        c.IsActive,
+        c.RowVersion,
+        c.UpdatedAt,
+    };
 
     public static object Brand(Brand b) => new { b.Id, b.TenantId, b.Name, b.IsActive, b.RowVersion, b.UpdatedAt };
 }

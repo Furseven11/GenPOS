@@ -80,6 +80,16 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
 
     public DbSet<Domain.Food.KitchenTicket> KitchenTickets => Set<Domain.Food.KitchenTicket>();
 
+    public DbSet<Domain.Gadgets.SerialUnit> SerialUnits => Set<Domain.Gadgets.SerialUnit>();
+
+    public DbSet<Domain.Gadgets.Quotation> Quotations => Set<Domain.Gadgets.Quotation>();
+
+    public DbSet<Domain.Gadgets.JobOrder> JobOrders => Set<Domain.Gadgets.JobOrder>();
+
+    public DbSet<Domain.Gadgets.Reservation> Reservations => Set<Domain.Gadgets.Reservation>();
+
+    public DbSet<Domain.Gadgets.Installment> Installments => Set<Domain.Gadgets.Installment>();
+
     /// <summary>Shadow column sales.cost_total: the sale's cost of goods, filled in when the sale is inserted.</summary>
     internal const string SaleCostTotal = "StoredCostTotal";
 
