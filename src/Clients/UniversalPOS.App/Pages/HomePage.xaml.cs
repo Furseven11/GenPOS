@@ -18,5 +18,6 @@ public partial class HomePage : ContentPage
     {
         base.OnAppearing();
         await _viewModel.RefreshCommand.ExecuteAsync(null);
+        await _viewModel.AskWhatIsSoldAsync();
     }
 }

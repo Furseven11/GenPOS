@@ -34,7 +34,8 @@ public sealed partial class CarinderiaViewModel(CommandRunner runner, INavigator
         var loaded = await RunAsync(async (sp, _) =>
         {
             var food = sp.GetRequiredService<FoodHandler>();
-            var settings = await food.GetSettingsAsync();
+            var modules = await sp.GetRequiredService<UniversalPOS.Application.Licensing.StoreModulesHandler>().ActiveAsync();
+            var settings = await food.GetSettingsAsync() with { Enabled = modules.Food };
             if (!settings.Enabled)
             {
                 return (settings, (IReadOnlyList<OpenOrderRow>)[], (IReadOnlyList<MenuItemRow>)[]);
@@ -77,6 +78,9 @@ public sealed partial class CarinderiaViewModel(CommandRunner runner, INavigator
 
     [RelayCommand]
     private Task ReportsAsync() => navigator.GoToAsync(Routes.Reports, new Dictionary<string, object> { [Routes.TypeParameter] = ReportsViewModel.FoodMode });
+
+    [RelayCommand]
+    private Task ModulesAsync() => navigator.GoToAsync(Routes.StoreModules);
 
     [RelayCommand]
     private Task SettingsAsync() => navigator.GoToAsync(Routes.FoodSettings);

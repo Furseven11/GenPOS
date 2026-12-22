@@ -84,7 +84,7 @@
                             <Label Text="{Binding ShiftSummary}" FontFamily="InterMedium" FontSize="15" IsVisible="{Binding CanSell}" />
                         </VerticalStackLayout>
                         <Button FlexLayout.Grow="1" FlexLayout.Basis="180" Text="Start selling" Margin="0,12,0,0" FontSize="18"
-                                MaximumWidthRequest="320" Command="{Binding GoCommand}" CommandParameter="till" IsVisible="{Binding CanSell}" />
+                                MaximumWidthRequest="320" Command="{Binding StartSellingCommand}" IsVisible="{Binding CanSell}" />
                     </FlexLayout>
                 </Grid>
             </Border>

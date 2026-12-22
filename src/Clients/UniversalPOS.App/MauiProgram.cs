@@ -191,6 +191,7 @@ public static class MauiProgram
         AddScreen<TodaysMenuPage, TodaysMenuViewModel>(services);
         AddScreen<FoodSettingsPage, FoodSettingsViewModel>(services);
         AddScreen<CarinderiaPage, CarinderiaViewModel>(services);
+        AddScreen<StoreModulesPage, StoreModulesViewModel>(services);
         AddScreen<BackupPage, BackupViewModel>(services);
 
         return builder.Build();

@@ -1250,6 +1250,9 @@ public sealed partial class TillViewModel : PageViewModel
     [RelayCommand]
     private Task OpenSalesAsync() => _navigator.GoToAsync(Routes.Sales);
 
+    /// <summary>E-wallet, load and bills are part of what this store sells (docs/SPRINT-12.md §1).</summary>
+    public bool ShowServices => AppChrome.Current?.Modules.EServices != false;
+
     /// <summary>E-wallet cash-in/out, bank transfer, load and bills (Sprint 08d): its own quick transaction, never in the goods cart.</summary>
     [RelayCommand]
     private Task OpenServicesAsync() => _navigator.GoToAsync(Routes.Services);

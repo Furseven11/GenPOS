@@ -163,6 +163,19 @@ public static class Routes
     public const string FoodSettings = "foodsettings";
     public const string Carinderia = "carinderia";
 
+    /// <summary>"What does this store sell?" (docs/SPRINT-12.md).</summary>
+    public const string StoreModules = "storemodules";
+
+    // Fast food and café (docs/SPRINT-12.md).
+    public const string FastOrder = "fastorder";
+    public const string ReadyList = "readylist";
+    public const string FastSetup = "fastsetup";
+    public const string MenuBoard = "menuboard";
+    public const string Meals = "meals";
+    public const string ItemSizes = "itemsizes";
+    public const string Recipes = "recipes";
+    public const string RecipeEdit = "recipeedit";
+
     /// <summary>Query parameter that opens Sell on one of its panels (<see cref="OrdersPanel"/>).</summary>
     public const string PanelParameter = "panel";
 

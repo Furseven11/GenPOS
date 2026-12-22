@@ -219,6 +219,9 @@ public sealed partial class FoodSettingsViewModel(CommandRunner runner, INavigat
         }
     }
 
+    [RelayCommand]
+    private Task OpenModulesAsync() => navigator.GoToAsync(Routes.StoreModules);
+
     private static readonly string[] OrderTypeNames = ["Dine-in", "Take-out"];
 
     public ObservableCollection<string> OrderTypes { get; } = new(OrderTypeNames);
@@ -532,10 +535,10 @@ public sealed partial class FoodSettingsViewModel(CommandRunner runner, INavigat
                 kitchenPrinters.Set(st.Id, st.PrinterText);
             }
 
-            Notify.Show(NoticeKind.Success, "Saved. Sell shows the food buttons when food service is on.");
+            Notify.Show(NoticeKind.Success, "Saved.");
             if (AppChrome.Current is { } chrome)
             {
-                await chrome.RefreshFoodAsync();
+                await chrome.RefreshModulesAsync();
             }
         }
     }

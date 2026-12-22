@@ -49,6 +49,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.TodaysMenu, typeof(TodaysMenuPage));
         Routing.RegisterRoute(Routes.FoodSettings, typeof(FoodSettingsPage));
         Routing.RegisterRoute(Routes.Carinderia, typeof(CarinderiaPage));
+        Routing.RegisterRoute(Routes.StoreModules, typeof(StoreModulesPage));
         Routing.RegisterRoute(Routes.Backup, typeof(BackupPage));
         Routing.RegisterRoute(Routes.Settings, typeof(SettingsPage));
         Routing.RegisterRoute(Routes.LockedUsers, typeof(LockedUsersPage));

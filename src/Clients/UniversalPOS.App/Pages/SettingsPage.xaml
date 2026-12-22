@@ -65,6 +65,7 @@
                     <Button Text="Unlock users" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="lockedusers" IsVisible="{Binding CanOnlyUnlockUsers}" />
                     <Button Text="Roles and permissions" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="roles" IsVisible="{Binding CanManageRoles}" />
                     <Button Text="Business and stores" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="business" IsVisible="{Binding CanManageBusiness}" />
+                    <Button Text="What does this store sell?" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="storemodules" IsVisible="{Binding CanChooseModules}" />
                     <Button Text="Security settings" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="securitysettings" IsVisible="{Binding CanEditSettings}" />
                     <Button Text="Receipt printer" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="printersettings" IsVisible="{Binding CanEditSettings}" />
                     <Button Text="BIR registration and SC/PWD discounts" Style="{StaticResource SecondaryButton}" Command="{Binding GoCommand}" CommandParameter="birregistration"

@@ -93,6 +93,10 @@ public sealed partial class HomeViewModel : PageViewModel
     [ObservableProperty]
     public partial bool CanManageRoles { get; set; }
 
+    /// <summary>"What does this store sell?" (docs/SPRINT-12.md §1).</summary>
+    [ObservableProperty]
+    public partial bool CanChooseModules { get; set; }
+
     [ObservableProperty]
     public partial bool CanManageBusiness { get; set; }
 
@@ -231,14 +235,16 @@ public sealed partial class HomeViewModel : PageViewModel
         CanManageUsers = current?.Has(Permissions.UsersManage) == true;
         CanOnlyUnlockUsers = !CanManageUsers && current?.Has(Permissions.SecurityUnlockUser) == true;
         CanManageRoles = current?.Has(Permissions.RolesManage) == true;
+        CanChooseModules = current?.Has(Permissions.BusinessEdit) == true;
         CanManageBusiness = current?.Has(Permissions.BusinessEdit) == true || current?.Has(Permissions.BranchesManage) == true;
         CanEditSettings = current?.Has(Permissions.SettingsEdit) == true;
         CanViewAudit = current?.Has(Permissions.AuditView) == true;
         CanLinkAccount = current?.Has(Permissions.BusinessLink) == true;
         CanBackup = current?.Has(Permissions.BackupExport) == true || current?.Has(Permissions.BackupRestore) == true;
         CanManageCatalog = current?.Has(Permissions.CatalogManage) == true;
-        CanEditFood = current?.Has(Permissions.FoodSettingsEdit) == true;
-        CanSetMenu = current?.Has(Permissions.FoodMenuAvailability) == true;
+        var anyFood = AppChrome.Current?.Modules.AnyFood != false;
+        CanEditFood = anyFood && current?.Has(Permissions.FoodSettingsEdit) == true;
+        CanSetMenu = anyFood && current?.Has(Permissions.FoodMenuAvailability) == true;
         CanViewStock = current?.Has(Permissions.InventoryView) == true;
         CanSell = current?.Has(Permissions.SalesSell) == true;
         CanViewCustomers = current?.Has(Permissions.CustomersView) == true;
@@ -427,6 +433,21 @@ public sealed partial class HomeViewModel : PageViewModel
     [RelayCommand]
     private Task OpenAttentionAsync(HomeAttention item) =>
         item.Route is { } route ? _navigator.GoToAsync(route) : Task.CompletedTask;
+
+    /// <summary>A new business is asked "What does this store sell?" once, on its first Home.</summary>
+    public Task AskWhatIsSoldAsync()
+    {
+        if (!StoreModulesViewModel.AskOnce || !CanChooseModules)
+        {
+            return Task.CompletedTask;
+        }
+
+        StoreModulesViewModel.AskOnce = false;
+        return _navigator.GoToAsync(Routes.StoreModules);
+    }
+
+    [RelayCommand]
+    private Task StartSellingAsync() => _navigator.GoToAsync(AppChrome.Current?.SellRoute ?? Routes.Till);
 
     [RelayCommand]
     private Task GoAsync(string route) => _navigator.GoToAsync(route);

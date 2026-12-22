@@ -19,7 +19,8 @@ public sealed class AppSearchHandler(
     ProductLookup products,
     CustomerHandler customers,
     SupplierHandler suppliers,
-    ServiceHandler services)
+    ServiceHandler services,
+    Licensing.StoreModulesHandler storeModules)
 {
     /// <summary>Records are searched from this many characters; screens and settings from the first.</summary>
     public const int MinRecordQuery = 2;
@@ -46,8 +47,20 @@ public sealed class AppSearchHandler(
         var current = session.Current;
         bool Has(string permission) => current?.Has(permission) == true;
 
+        // Screens of what this store doesn't sell stay out of the results (docs/SPRINT-12.md §1).
+        var modules = await storeModules.ActiveAsync(cancellationToken);
+        bool Shown(string screen) => screen switch
+        {
+            "till" => modules.Store,
+            "services" or "servicewallets" => modules.EServices,
+            "fastorder" or "readylist" or "fastsetup" or "menuboard" or "meals" => modules.FastFood,
+            "recipes" => modules.Recipes && modules.AnyFood,
+            "todaysmenu" => modules.AnyFood,
+            _ => true,
+        };
+
         var hits = new List<SearchHit>();
-        hits.AddRange(SearchPlaces.Match(query, Has, PlacesTake)
+        hits.AddRange(SearchPlaces.Match(query, Has, PlacesTake, Shown)
             .Select(p => new SearchHit(p.Kind, p.Title, p.Section, p.Destination, null, p.Mode)));
         if (query.Length < MinRecordQuery)
         {
@@ -77,7 +90,7 @@ public sealed class AppSearchHandler(
             }
         }
 
-        if (Has(Permissions.ServicesSell))
+        if (Has(Permissions.ServicesSell) && modules.EServices)
         {
             var settings = await services.GetSettingsAsync(cancellationToken);
             hits.AddRange(MatchServices(settings.Providers, query).Take(PeopleTake)
