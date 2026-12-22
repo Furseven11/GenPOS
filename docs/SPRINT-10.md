@@ -68,7 +68,8 @@ still made on the device, and the app works fully offline.
 - Server setup: `deployment/cloud/README.md` (scripts `01-create-pos-user.sh`, `02-lan-firewall.sh`,
   `03-hide-processes.sh` optional, `install.sh`, `tm-admin.sh`). Image and compose stack were built and started in a
   test (health OK, migrations applied, about 70 MB API and 45 MB database at idle).
-- Admin account (question 10): the scripts work from any sudo account; the default stays **a separate admin account**.
+- Admin account (question 10): **answered Dec 22: the owner made a separate admin account `posadmin`** for sudo work
+  (key-only SSH). Office has two subnets: PCs and NAS on 192.168.0.0/24, server on 192.168.1.0/24; 5082/5083 open to both.
 
 #### Step 1 test on the PC and the server
 
@@ -138,7 +139,7 @@ carinderia reports, payment methods, gross profit (Owner/Admin), expenses, and t
 
 #### Step 2 test (PC or phone on the office Wi-Fi)
 
-1. Update the server (`install.sh` as `fursevenpos`) and run `sudo bash 02-lan-firewall.sh 192.168.1.0/24` again (adds 5083).
+1. Update the server (`install.sh` as `fursevenpos`) and run `sudo bash 02-lan-firewall.sh 192.168.0.0/24 192.168.1.0/24` again (adds 5083).
 2. `tm-admin.sh device list` → business code; `tm-admin.sh portal-user create --tenant <CODE> --email <you> --name "<you>"`.
 3. Open `http://192.168.1.78:5083`, sign in with the temporary password, set your password, scan the QR, type the code.
 4. Dashboard: today's net sales and count match the device's own report for today (Reports › Sales); try This week and

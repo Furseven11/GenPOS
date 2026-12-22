@@ -78,4 +78,4 @@ machinectl shell "$POS_USER@" /bin/bash -lc '
 echo
 echo "Done. Check that kwatroserv cannot see the POS: as kwatroserv, 'ls /srv/tindahanmate' must say Permission denied"
 echo "and 'sudo docker ps' (root Docker) must NOT list tm-postgres / tm-api."
-echo "Next: sudo bash 02-lan-firewall.sh <LAN subnet, e.g. 192.168.1.0/24>"
+echo "Next: sudo bash 02-lan-firewall.sh 192.168.0.0/24 192.168.1.0/24   (the office subnets)"

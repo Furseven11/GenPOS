@@ -14,8 +14,8 @@ only: the API at `http://<LAN IP>:5082`, the portal at `http://<LAN IP>:5083`.
 git clone -b claude/project-thread-mx0cnc https://github.com/Furseven11/GenPOS.git /tmp/genpos-setup   # main once PR 13 is merged
 cd /tmp/genpos-setup/deployment/cloud/scripts
 sudo bash 01-create-pos-user.sh            # user fursevenpos, rootless Docker, /srv/tindahanmate, 2.5 GB / 2-core cap
-sudo bash 02-lan-firewall.sh 192.168.1.0/24  # port 5082 from the office LAN only
-sudo bash 03-hide-processes.sh <admin-user>  # optional: users see only their own processes
+sudo bash 02-lan-firewall.sh 192.168.0.0/24 192.168.1.0/24  # ports 5082/5083 from the two office subnets only
+sudo bash 03-hide-processes.sh posadmin  # optional: users see only their own processes
 ```
 
 ## Install and update (as fursevenpos)
@@ -61,7 +61,7 @@ sign-in links that Google account (its email must be the owner email, verified b
 
 Google only accepts return addresses on **HTTPS with a real domain**, or `localhost`. So on the office LAN address
 (`http://192.168.1.78:5083`) it can't work. Two ways:
-- **Before Step 4, to try it:** from your PC run `ssh -L 5083:192.168.1.78:5083 <admin>@192.168.1.78`, then open
+- **Before Step 4, to try it:** from your PC run `ssh -L 5083:192.168.1.78:5083 posadmin@192.168.1.78`, then open
   `http://localhost:5083` on that PC.
 - **From Step 4:** `https://pos.fourseventechnology.com` (the portal is then served over HTTPS through the tunnel).
 

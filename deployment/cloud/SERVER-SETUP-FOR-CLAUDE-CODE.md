@@ -21,8 +21,9 @@ work and the rules.
      the uvicorn app, Ollama, the speech service, the root Docker containers and networks, `/mnt/nas`. Steps 1–2 do not
      touch Caddy or ports 80/443 at all.
 2. **Every `sudo` command needs the owner's OK.** Before each one, show the exact command and say what it changes,
-   then wait. If you run as `kwatroserv`, note that the plan prefers a separate admin account for sudo work
-   (SPRINT-10 question 10); ask the owner which account they want to use and respect the answer.
+   then wait. Sudo work is done from the owner's separate admin account **`posadmin`** (owner's choice, Dec 22;
+   SPRINT-10 question 10), not from `kwatroserv` or `fursevenpos`. SSH to the server is key-only with an `AllowUsers`
+   list; don't change the SSH settings yourself.
 3. **Secrets stay on the server and out of the chat.** `install.sh` creates `/srv/tindahanmate/.env` (database password
    and token signing key, mode 600, owner `fursevenpos`). Do **not** print it, `cat` it, paste it, commit it or copy it
    anywhere. Temporary portal passwords and activation codes are shown once by the scripts: the owner reads them from
@@ -41,8 +42,10 @@ work and the rules.
 ## 1. Facts about this server (from the Dec 21 survey; check, don't assume)
 
 - Ubuntu 26.04.1, 4 cores, 15 GB RAM (about 6 GB free), NVMe with ~845 GB free, NAS at `/mnt/nas` (not used here).
-- Wired LAN address **192.168.1.78** on `enp3s0`, LAN subnet **192.168.1.0/24**. Confirm with `ip -4 addr show enp3s0`;
+- Wired LAN address **192.168.1.78** on `enp3s0` (subnet 192.168.1.0/24). Confirm with `ip -4 addr show enp3s0`;
   if it differs, use the real address everywhere below and tell the owner.
+- **Two office subnets:** the office PCs and the NAS (192.168.0.99) are on **192.168.0.0/24** (the owner's PC is
+  192.168.0.111), the server on **192.168.1.0/24**. Both are office-only; the POS ports are opened to both.
 - `ufw` is active. Caddy owns 80/443. Root Docker runs other projects.
 - The code is on the branch **`claude/project-thread-mx0cnc`** (draft pull request 13, not merged into `main` yet).
   Use that branch everywhere below. Repository: `https://github.com/Furseven11/GenPOS.git` (public).
@@ -68,8 +71,9 @@ Read each script before running it and summarise it for the owner (they are shor
      the owner: Docker on this box may come from Ubuntu's `docker.io` package. Explain the options (install Docker's
      official repository packages, which also updates the existing root Docker, or use Ubuntu's `rootlesskit` +
      `docker.io` tools) and let the owner choose. Don't pick for them, because it affects the existing containers.
-2. **`sudo bash 02-lan-firewall.sh 192.168.1.0/24`**: allows ports 5082 and 5083 from the LAN only.
-3. **Optional, ask the owner first:** `sudo bash 03-hide-processes.sh <admin-user>`. Ordinary users then see only their
+2. **`sudo bash 02-lan-firewall.sh 192.168.0.0/24 192.168.1.0/24`**: allows ports 5082 and 5083 from the two office
+   subnets only (it refuses anything that isn't a private office range).
+3. **Optional, ask the owner first:** `sudo bash 03-hide-processes.sh posadmin`. Ordinary users then see only their
    own processes. It edits `/etc/fstab` (backup made) and restarts `systemd-logind`. The admin user must log out and in
    again to see everything.
 
@@ -167,8 +171,8 @@ The PC-side parts happen on the owner's Windows PC, not on this server; your par
 - **Rootless Docker fails with a user-namespace or AppArmor error**: show the error; the AppArmor profile step of
   `01-create-pos-user.sh` may need the real path of `rootlesskit` (`command -v rootlesskit`). Explain, don't improvise.
 - **Port 5082/5083 already in use**: stop and ask the owner; don't move another service.
-- **The PC can't reach 5082/5083**: check `sudo ufw status numbered` shows both rules for 192.168.1.0/24 and that the PC
-  is on the same LAN.
+- **The PC can't reach 5082/5083**: check `sudo ufw status numbered` shows both ports for **both** 192.168.0.0/24 and
+  192.168.1.0/24, and that the PC's address is in one of them (`ipconfig` on Windows).
 - **Memory**: `systemctl status user-$(id -u fursevenpos).slice` shows the cap; per-container caps are in
   `deployment/cloud/docker-compose.yml`.
 
