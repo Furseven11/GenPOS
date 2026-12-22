@@ -24,7 +24,13 @@ public sealed record PortalUserEdit(
 
 /// <summary>What the owner chose. A store role applies at that store only; the all-stores role everywhere the user has access.</summary>
 public sealed record PortalUserSave(Guid Id, long RowVersion, string DisplayName, bool IsActive, IReadOnlyList<Guid> StoreIds, Guid? AllStoresRoleId,
-    IReadOnlyDictionary<Guid, Guid> StoreRoles, bool ResetPin);
+    IReadOnlyDictionary<Guid, Guid> StoreRoles, bool ResetPin, bool ResetPassword = false);
+
+/// <summary>A person added on the portal: they appear on every device without a PIN; a manager sets it there.</summary>
+public sealed record PortalNewUser(string Username, string DisplayName, IReadOnlyList<Guid> StoreIds, Guid? AllStoresRoleId,
+    IReadOnlyDictionary<Guid, Guid> StoreRoles);
+
+public sealed record PortalNewUserForm(IReadOnlyList<PortalStore> Stores, IReadOnlyList<PortalRoleRow> Roles);
 
 public sealed record PortalPermission(string Key, string Description, bool Granted);
 
@@ -78,6 +84,58 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
             await queries.StoresAsync(actor.TenantId, cancellationToken), await RolesCoreAsync(actor.TenantId, cancellationToken));
     }
 
+    public async Task<PortalNewUserForm> NewUserFormAsync(PortalActor actor, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        return new PortalNewUserForm(await queries.StoresAsync(actor.TenantId, cancellationToken), await RolesCoreAsync(actor.TenantId, cancellationToken));
+    }
+
+    public async Task<Guid> AddUserAsync(PortalActor actor, PortalNewUser input, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(input);
+        string username;
+        try
+        {
+            username = User.NormalizeUsername(input.Username);
+        }
+        catch (Domain.Common.DomainException ex)
+        {
+            throw new PortalCatalogException(ex.Message);
+        }
+
+        var name = CheckName(input.DisplayName);
+        var (storeIds, assignments, _) = await AccessAsync(actor.TenantId, input.StoreIds, input.AllStoresRoleId, input.StoreRoles, cancellationToken);
+        if ((await store.MasterAsync(actor.TenantId, "user", cancellationToken))
+            .Any(u => string.Equals(Str(JsonNode.Parse(u.PayloadJson)!.AsObject(), "username"), username, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new PortalCatalogException($"The username {username} is already used in your business.");
+        }
+
+        var now = clock.UtcNow;
+        var id = Guid.CreateVersion7();
+        var payload = new JsonObject
+        {
+            ["id"] = id,
+            ["tenantId"] = actor.TenantId,
+            ["username"] = username,
+            ["displayName"] = name,
+            ["status"] = "Active",
+            ["branches"] = new JsonArray(storeIds.Select(s => (JsonNode)JsonValue.Create(s)).ToArray()),
+            ["roles"] = new JsonArray(assignments.Select(a => (JsonNode)new JsonObject { ["roleId"] = a.RoleId, ["branchId"] = a.StoreId }).ToArray()),
+            ["rowVersion"] = 1,
+            ["updatedAt"] = now,
+        };
+        if (!await store.SaveAsync(actor.TenantId, actor.UserId, [new PortalMasterWrite("user", id, null, 0, 1, payload.ToJsonString())], now,
+                cancellationToken))
+        {
+            throw new PortalCatalogException("The user could not be added. Try again.");
+        }
+
+        await audit.WriteAsync(actor.TenantId, actor.UserId, "user.added", $"{username}: {name}", cancellationToken);
+        return id;
+    }
+
     public async Task SaveUserAsync(PortalActor actor, PortalUserSave input, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
@@ -89,50 +147,24 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
             throw new PortalCatalogException("This user was changed on a device while you were editing. Open it again and redo your change.");
         }
 
-        var name = (input.DisplayName ?? string.Empty).Trim();
-        if (name.Length is 0 or > 100)
-        {
-            throw new PortalCatalogException("Type a name of up to 100 characters.");
-        }
-
-        var stores = (await queries.StoresAsync(actor.TenantId, cancellationToken)).Select(s => s.Id).ToHashSet();
-        var storeIds = input.StoreIds.Distinct().ToList();
-        if (storeIds.Count == 0 || storeIds.Any(s => !stores.Contains(s)))
-        {
-            throw new PortalCatalogException("Give the user at least one of your stores.");
-        }
-
-        var roles = await RolesCoreAsync(actor.TenantId, cancellationToken);
-        var assignments = new List<(Guid RoleId, Guid? StoreId)>();
-        if (input.AllStoresRoleId is { } all)
-        {
-            assignments.Add((all, null));
-        }
-
-        assignments.AddRange(input.StoreRoles.Where(kv => storeIds.Contains(kv.Key)).Select(kv => (kv.Value, (Guid?)kv.Key)));
-        if (assignments.Count == 0)
-        {
-            throw new PortalCatalogException("Give the user a role for all stores or for each store.");
-        }
-
-        if (assignments.Any(a => roles.All(r => r.Id != a.RoleId)))
-        {
-            throw new PortalCatalogException("One of the roles is not in your business.");
-        }
+        var name = CheckName(input.DisplayName);
+        var (storeIds, assignments, roles) = await AccessAsync(actor.TenantId, input.StoreIds, input.AllStoresRoleId, input.StoreRoles, cancellationToken);
 
         // Never leave the business without an active owner.
         var ownerRole = roles.FirstOrDefault(r => r.IsOwner)?.Id;
         var p = JsonNode.Parse(found.PayloadJson)!.AsObject();
         var wasOwner = Str(p, "status") != "Disabled" && Assignments(p).Any(a => a.RoleId == ownerRole);
         var staysOwner = input.IsActive && assignments.Any(a => a.RoleId == ownerRole);
-        if (wasOwner && !staysOwner)
+        if (wasOwner && (!staysOwner || input.ResetPassword))
         {
             var others = (await store.MasterAsync(actor.TenantId, "user", cancellationToken)).Where(u => u.Id != input.Id)
                 .Select(u => JsonNode.Parse(u.PayloadJson)!.AsObject())
                 .Any(o => Str(o, "status") != "Disabled" && Assignments(o).Any(a => a.RoleId == ownerRole));
             if (!others)
             {
-                throw new PortalCatalogException("This is the only active owner. Make someone else an owner first.");
+                throw new PortalCatalogException(input.ResetPassword && staysOwner
+                    ? "This is the only active owner. Change this password on a device (Settings › Users) instead."
+                    : "This is the only active owner. Make someone else an owner first.");
             }
         }
 
@@ -149,7 +181,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
         }
 
         var before = Assignments(p).OrderBy(a => a.RoleId).ThenBy(a => a.StoreId).ToList();
-        var after = assignments.Select(a => new Assigned(a.RoleId, a.StoreId)).Distinct().OrderBy(a => a.RoleId).ThenBy(a => a.StoreId).ToList();
+        var after = assignments.OrderBy(a => a.RoleId).ThenBy(a => a.StoreId).ToList();
         if (!before.SequenceEqual(after) || !Ids(p, "branches").Order().SequenceEqual(storeIds.Order()))
         {
             changes.Add("store access or roles");
@@ -158,6 +190,11 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
         if (input.ResetPin)
         {
             changes.Add("PIN reset");
+        }
+
+        if (input.ResetPassword)
+        {
+            changes.Add("password reset");
         }
 
         if (changes.Count == 0)
@@ -178,13 +215,18 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
             p["pinResetId"] = Guid.CreateVersion7();
         }
 
+        if (input.ResetPassword)
+        {
+            p["passwordResetId"] = Guid.CreateVersion7();
+        }
+
         if (!await store.SaveAsync(actor.TenantId, actor.UserId, [new PortalMasterWrite("user", input.Id, null, found.RowVersion, version, p.ToJsonString())],
                 now, cancellationToken))
         {
             throw new PortalCatalogException("This user was changed on a device while you were editing. Open it again and redo your change.");
         }
 
-        await audit.WriteAsync(actor.TenantId, actor.UserId, input.ResetPin ? "user.pin_reset" : "user.edited",
+        await audit.WriteAsync(actor.TenantId, actor.UserId, input.ResetPassword ? "user.password_reset" : input.ResetPin ? "user.pin_reset" : "user.edited",
             $"{Str(p, "username")}: {string.Join("; ", changes)}", cancellationToken);
     }
 
@@ -272,6 +314,44 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
         "user" => "User",
         _ => kind,
     };
+
+    private static string CheckName(string? displayName)
+    {
+        var name = (displayName ?? string.Empty).Trim();
+        return name.Length is 0 or > 100 ? throw new PortalCatalogException("Type a name of up to 100 characters.") : name;
+    }
+
+    /// <summary>Checks the stores and roles belong to the business; at least one store and one role.</summary>
+    private async Task<(List<Guid> StoreIds, List<Assigned> Assignments, IReadOnlyList<PortalRoleRow> Roles)> AccessAsync(Guid tenantId,
+        IReadOnlyList<Guid> storeIdsIn, Guid? allStoresRole, IReadOnlyDictionary<Guid, Guid> storeRoles, CancellationToken ct)
+    {
+        var stores = (await queries.StoresAsync(tenantId, ct)).Select(s => s.Id).ToHashSet();
+        var storeIds = storeIdsIn.Distinct().ToList();
+        if (storeIds.Count == 0 || storeIds.Any(s => !stores.Contains(s)))
+        {
+            throw new PortalCatalogException("Give the user at least one of your stores.");
+        }
+
+        var roles = await RolesCoreAsync(tenantId, ct);
+        var assignments = new List<Assigned>();
+        if (allStoresRole is { } all)
+        {
+            assignments.Add(new Assigned(all, null));
+        }
+
+        assignments.AddRange(storeRoles.Where(kv => storeIds.Contains(kv.Key)).Select(kv => new Assigned(kv.Value, kv.Key)));
+        if (assignments.Count == 0)
+        {
+            throw new PortalCatalogException("Give the user a role for all stores or for each store.");
+        }
+
+        if (assignments.Any(a => roles.All(r => r.Id != a.RoleId)))
+        {
+            throw new PortalCatalogException("One of the roles is not in your business.");
+        }
+
+        return (storeIds, assignments.Distinct().ToList(), roles);
+    }
 
     private async Task<IReadOnlyList<PortalRoleRow>> RolesCoreAsync(Guid tenantId, CancellationToken ct) =>
         (await store.MasterAsync(tenantId, "role", ct)).Select(r => Row(r.Id, JsonNode.Parse(r.PayloadJson)!.AsObject()))

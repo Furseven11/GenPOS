@@ -16,6 +16,8 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Portal: new Staff page to change a person's name, store access and roles, disable them or reset their PIN (it then
   stops working on every device), and to change a role's permissions. New Lost edits page lists changes that lost
   against the cloud's copy.
+- Portal Staff page: add a cashier or staff member (they appear on every device; a manager sets their PIN there) and reset
+  a person's password as well as their PIN.
 - Each device now also uploads its last receipt, void, return and Z-reading numbers and its grand total. A new counter can
   continue a broken or lost counter's numbering and grand total from the cloud (Settings › Sync), after the old counter is
   blocked on the portal. Its e-journal records where numbering continues. BIR registration is not carried over.

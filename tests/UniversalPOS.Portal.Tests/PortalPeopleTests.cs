@@ -134,6 +134,48 @@ public sealed class PortalPeopleTests(PortalFactory factory)
     }
 
     [Fact]
+    public async Task Owner_adds_a_cashier_and_resets_a_password_but_not_the_only_owners()
+    {
+        var shop = await SeedAsync();
+        var other = await SeedAsync();
+        await using var scope = factory.Scope();
+        var handler = scope.ServiceProvider.GetRequiredService<PortalPeopleHandler>();
+        var actor = new PortalActor(Guid.NewGuid(), shop.TenantId);
+        var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
+
+        var form = await handler.NewUserFormAsync(actor);
+        form.Stores.Count.ShouldBe(2);
+        var id = await handler.AddUserAsync(actor, new PortalNewUser("  Juan ", "Juan Cruz", [shop.Second], shop.CashierRole, new Dictionary<Guid, Guid>()));
+        var row = await db.MasterRecords.AsNoTracking().SingleAsync(m => m.TenantId == shop.TenantId && m.Kind == "user" && m.Id == id);
+        row.RowVersion.ShouldBe(1);
+        row.Origin.ShouldBe("portal");
+        using (var doc = JsonDocument.Parse(row.Payload))
+        {
+            doc.RootElement.GetProperty("username").GetString().ShouldBe("juan");
+            doc.RootElement.GetProperty("branches").EnumerateArray().Single().GetGuid().ShouldBe(shop.Second);
+        }
+
+        (await handler.UsersAsync(actor)).Select(u => u.Username).ShouldContain("juan");
+        await Should.ThrowAsync<PortalCatalogException>(() => handler.AddUserAsync(actor,
+            new PortalNewUser("MARIA", "Another Maria", [shop.Main], shop.CashierRole, new Dictionary<Guid, Guid>())));
+        await Should.ThrowAsync<PortalCatalogException>(() => handler.AddUserAsync(actor,
+            new PortalNewUser("pedro", "Pedro", [other.Main], shop.CashierRole, new Dictionary<Guid, Guid>())));
+        await Should.ThrowAsync<PortalCatalogException>(() => handler.AddUserAsync(actor,
+            new PortalNewUser("pedro", "Pedro", [shop.Main], null, new Dictionary<Guid, Guid>())));
+
+        // Password reset: fine for the cashier, refused for the only owner.
+        await handler.SaveUserAsync(actor, new PortalUserSave(shop.Cashier, 1, "Maria", true, [shop.Main], shop.CashierRole,
+            new Dictionary<Guid, Guid>(), false, ResetPassword: true));
+        (await db.MasterRecords.AsNoTracking().SingleAsync(m => m.TenantId == shop.TenantId && m.Kind == "user" && m.Id == shop.Cashier))
+            .Payload.ShouldContain("passwordResetId");
+        await Should.ThrowAsync<PortalCatalogException>(() => handler.SaveUserAsync(actor, new PortalUserSave(shop.Owner, 2, "Olivia", true, [shop.Main],
+            shop.OwnerRole, new Dictionary<Guid, Guid>(), false, ResetPassword: true)));
+        var audit = scope.ServiceProvider.GetRequiredService<PortalIdentityDbContext>();
+        (await audit.Audit.AnyAsync(a => a.TenantId == shop.TenantId && a.Action == "user.added")).ShouldBeTrue();
+        (await audit.Audit.AnyAsync(a => a.TenantId == shop.TenantId && a.Action == "user.password_reset")).ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task Staff_pages_need_sign_in_and_render_for_the_owner()
     {
         var anonymous = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -160,6 +202,8 @@ public sealed class PortalPeopleTests(PortalFactory factory)
         var edit = await client.GetStringAsync($"/staff/{shop.Cashier}");
         edit.ShouldContain("Second store");
         edit.ShouldContain("Reset the PIN");
+        edit.ShouldContain("Reset the password");
+        (await client.GetStringAsync("/staff/new")).ShouldContain("Add a person");
         (await client.GetStringAsync($"/staff/roles/{shop.CashierRole}")).ShouldContain("sales.sell");
         (await client.GetStringAsync($"/staff/roles/{shop.OwnerRole}")).ShouldContain("Role not found");
         (await client.GetStringAsync("/changes")).ShouldContain("No lost edits");

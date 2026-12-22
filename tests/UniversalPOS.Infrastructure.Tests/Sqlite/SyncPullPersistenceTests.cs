@@ -194,6 +194,24 @@ public sealed class SyncPullPersistenceTests : IAsyncLifetime
         (await sync.SyncNowAsync()).Error.ShouldBeNull();
         (await _db.WithDbAsync(d => d.Users.AsNoTracking().SingleAsync(u => u.Id == maria))).PinHash.ShouldNotBeNull();
 
+        // A password reset from the portal removes Maria's password once; her new PIN stays.
+        await InScopeAsync(async sp =>
+        {
+            await sp.GetRequiredService<UserManagementHandler>().SetPasswordAsync(new SetUserPasswordCommand(maria, "maria password 1"));
+            return 0;
+        });
+        var passwordReset = Guid.CreateVersion7();
+        Serve("user", maria, version + 3, new
+        {
+            id = maria, tenantId = _tenant, username = "maria", displayName = "Maria Santos", status = "Active", branches = new[] { branch },
+            roles = new[] { new { roleId = cashierRole, branchId = (Guid?)null } }, pinResetId = reset, passwordResetId = passwordReset,
+            rowVersion = version + 3, updatedAt = DateTimeOffset.UtcNow,
+        });
+        (await sync.SyncNowAsync()).Error.ShouldBeNull();
+        var reset2 = await _db.WithDbAsync(d => d.Users.AsNoTracking().SingleAsync(u => u.Id == maria));
+        reset2.PasswordHash.ShouldBeNull();
+        reset2.PinHash.ShouldNotBeNull();
+
         // Disabling the only owner from elsewhere waits instead of locking everybody out.
         var owner = await _db.WithDbAsync(d => d.Users.AsNoTracking().SingleAsync(u => u.Username == LocalDatabase.OwnerUsername));
         Serve("user", owner.Id, owner.RowVersion + 5, new

@@ -197,7 +197,9 @@ public sealed class MasterDataApplier(
         var resetId = Id(p, "pinResetId");
         var resets = await PinResetsAsync(ct);
         var resetDue = resetId is { } r && !resets.Contains(r);
-        if (local is not null && local.RowVersion >= c.RowVersion && !resetDue)
+        var passwordResetId = Id(p, "passwordResetId");
+        var passwordResetDue = passwordResetId is { } pr && !resets.Contains(pr);
+        if (local is not null && local.RowVersion >= c.RowVersion && !resetDue && !passwordResetDue)
         {
             return null;
         }
@@ -260,10 +262,31 @@ public sealed class MasterDataApplier(
             }
         }
 
+        if (passwordResetDue && local.PasswordHash is not null)
+        {
+            var ownerRole = localRoles.FirstOrDefault(x => x.IsOwner)?.Id;
+            if (IsActiveOwner(local, ownerRole)
+                && !(await users.ListAsync(tenantId, ct)).Any(u => u.Id != local.Id && IsActiveOwner(u, ownerRole) && u.PasswordHash is not null))
+            {
+                return $"{local.DisplayName} is the only owner with a password on this device; change it on the device instead.";
+            }
+
+            local.ClearPassword();
+        }
+
         if (resetDue)
         {
             local.ClearPin();
             resets.Add(resetId!.Value);
+        }
+
+        if (passwordResetDue)
+        {
+            resets.Add(passwordResetId!.Value);
+        }
+
+        if (resetDue || passwordResetDue)
+        {
             await settings.SetAsync(AppSettingKeys.SyncPinResets, JsonSerializer.Serialize(resets.TakeLast(MaxPinResets), Json), ct);
         }
 
