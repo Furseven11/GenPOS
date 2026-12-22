@@ -207,4 +207,56 @@ public sealed class TerminalTotalBalance : Entity, ITenantOwned
         RowVersion++;
         return new TerminalTotalEntry(entryId, TenantId, branchId, DeviceId, documentType, documentId, documentNumber, d, GrandTotal, now, EntryCount);
     }
+
+    /// <summary>
+    /// A replacement terminal continues a lost or retired one (Sprint 10 Step 3c, restore from the cloud): it starts from the
+    /// old terminal's accumulated totals, so the grand total is never reset. Only before this terminal issued anything.
+    /// </summary>
+    public void CarryOver(TerminalCarryOver c, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+        if (EntryCount != 0 || GrandTotal.Amount != 0m)
+        {
+            throw new DomainException("This terminal already has its own totals; it can't continue another one.");
+        }
+
+        if (c.GrandTotal.IsNegative || c.Voids.IsNegative || c.Returns.IsNegative || c.Invoices < 0 || c.VoidCount < 0 || c.ReturnCount < 0)
+        {
+            throw new DomainException("The old terminal's totals can't be negative.");
+        }
+
+        GrandTotal = c.GrandTotal;
+        GrossSales = c.GrossSales;
+        RegularDiscounts = c.RegularDiscounts;
+        SpecialDiscounts = c.SpecialDiscounts;
+        VatExemptions = c.VatExemptions;
+        VatableSales = c.VatableSales;
+        Vat = c.Vat;
+        VatExemptSales = c.VatExemptSales;
+        ZeroRatedSales = c.ZeroRatedSales;
+        Voids = c.Voids;
+        Returns = c.Returns;
+        Invoices = c.Invoices;
+        VoidCount = c.VoidCount;
+        ReturnCount = c.ReturnCount;
+        UpdatedAt = Guard.Utc(now, nameof(now));
+        RowVersion++;
+    }
 }
+
+/// <summary>The accumulated totals a replacement terminal starts from.</summary>
+public sealed record TerminalCarryOver(
+    Money GrandTotal,
+    Money GrossSales,
+    Money RegularDiscounts,
+    Money SpecialDiscounts,
+    Money VatExemptions,
+    Money VatableSales,
+    Money Vat,
+    Money VatExemptSales,
+    Money ZeroRatedSales,
+    Money Voids,
+    Money Returns,
+    long Invoices,
+    long VoidCount,
+    long ReturnCount);

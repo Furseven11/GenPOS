@@ -250,6 +250,37 @@ will reject the `http://` return address. Tests: `PortalGoogleTests`.
 4. Portal › Staff › a role (for example Cashier): untick one permission, save, sync the PC, and check the cashier can't do
    that any more.
 
+#### Step 3c as built (Dec 22, same app 0.22.0)
+
+- **Numbers to the cloud**: before each upload a device queues a snapshot of its last number per series (invoice, void,
+  return, Z-counter, shift, cash slip) and its accumulated totals (grand total, gross, discounts, VAT, voids, returns,
+  counts) when they changed (event `compliance.terminal_state`, app setting `sync.terminal_state_sent`). The server keeps
+  the newest per device (`sync.terminal_states`, migration `S10_TerminalRestore`); a device only reports itself.
+- **Continue an old counter** (Settings › Sync, Owner/Admin, permission `backup.restore`): a new counter of the store lists
+  the store's other counters with their last uploaded numbers, and continues one. Rules (server and device): the old
+  counter must be **blocked on the portal first** (Devices), so two counters never use the same numbers; each old counter
+  is continued **once** and each new counter continues at most one (`sync.counter_continuations`); the new counter must
+  not have issued any number and has no open shift. The device then moves each series forward to the old counter's last
+  number, starts its grand total and other totals from the old ones (`TerminalTotalBalance.CarryOver`), writes a
+  `CONTINUE` e-journal entry (where each series continues, and that numbers printed after the last upload are not known)
+  and audits `terminal.continued`. The first Z on the new counter starts from the carried grand total.
+- Products, customers, users and prices come with the normal download. Sales history, stock, cash and the old e-journal
+  stay in the cloud reports; they are not copied back (use the one-file backup of Sprint 09 for a full restore).
+- The BIR registration is not carried over (see COMPLIANCE-PH.md, new questions for the tax practitioner).
+- Endpoints: `GET /api/sync/counters`, `POST /api/sync/counters/{id}/continue` (device token, active devices only; store
+  from the token; 409 with the reason when a rule says no; asking again after a failure returns the same numbers).
+- Tests: `DeviceToCloudTests.A_replacement_counter_continues…` (two sales on counter 1, refused while counter 1 is active,
+  continued after blocking it, the next sale on counter 2 is number 3 and the grand total goes on), domain test for
+  `CarryOver`.
+
+#### Step 3c test
+
+1. Update the server, rebuild the PC app, make one or two test sales and press Sync now.
+2. Set up a second counter (another PC or a phone) and join the same store with a code from the portal (Devices).
+3. On the portal, block the first counter (Devices › Block).
+4. On the second counter: Settings › Sync › *Continue an old counter's numbers*, pick the first counter, confirm. Its next
+   sale continues the first counter's receipt number, and a Z-reading shows the carried grand total.
+
 ### Step 4 — Open it to the stores over the internet (owner approves each step)
 
 - Scripts and instructions only (CLAUDE.md and `docs/DEPLOYMENT.md` rules: Claude never logs into the server, the

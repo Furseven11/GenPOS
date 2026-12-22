@@ -93,6 +93,48 @@ public sealed partial class SyncViewModel(CommandRunner runner, SyncCenter cente
     }
 
     [RelayCommand]
+    private async Task ContinueCounterAsync()
+    {
+        var all = await RunAsync((sp, _) => sp.GetRequiredService<ContinueOldCounterHandler>().ListAsync());
+        if (all is null)
+        {
+            return;
+        }
+
+        var ready = all.Where(c => c.Blocked && !c.AlreadyContinued && c.NumbersAt is not null).ToList();
+        if (ready.Count == 0)
+        {
+            Notify.Show(NoticeKind.Warning, all.Count == 0
+                ? "There is no other counter in this store."
+                : "No counter can be continued: block the old counter on the portal first (Devices). It must have uploaded with app 0.22.0 or later.");
+            return;
+        }
+
+        var labels = ready.Select(c => $"{c.Name} · last receipt {c.LastSalesNumber:N0} · numbers from {c.NumbersAt!.Value.ToLocalTime():g}").ToList();
+        var pick = await navigator.ChooseAsync("Continue which counter?", labels);
+        if (pick is null)
+        {
+            return;
+        }
+
+        var chosen = ready[labels.IndexOf(pick)];
+        var ok = await navigator.ConfirmAsync("Continue " + chosen.Name,
+            $"This counter will go on after receipt {chosen.LastSalesNumber:N0} and Z-reading {chosen.ZCounter:N0}, with the grand total of "
+            + $"{chosen.GrandTotal.ToString("N2", CultureInfo.CurrentCulture)}. These are the numbers {chosen.Name} uploaded on {chosen.NumbersAt!.Value.ToLocalTime():g}. "
+            + "If it printed more receipts after that, they are not known here. This can't be undone.", "Continue", "Cancel");
+        if (!ok)
+        {
+            return;
+        }
+
+        var done = await RunAsync((sp, _) => sp.GetRequiredService<ContinueOldCounterHandler>().ContinueAsync(chosen.DeviceId));
+        if (done is not null)
+        {
+            Notify.Show(NoticeKind.Success, $"This counter now continues {done.FromName}: next receipt {done.LastSalesNumber + 1:N0}.");
+        }
+    }
+
+    [RelayCommand]
     private async Task ChangeWarningAsync()
     {
         var choices = SyncStatusHandler.WarnChoices.Select(h => $"{h} hours").ToArray();

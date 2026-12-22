@@ -19,6 +19,7 @@ namespace UniversalPOS.Cloud.Api.Controllers;
 public sealed class SyncController(
     ReceivePushBatchHandler pushHandler,
     PullMasterHandler pullHandler,
+    ContinueCounterHandler counters,
     RecordDeviceVersionHandler versions,
     IValidator<PushBatchRequest> validator,
     ICloudDeviceStore devices,
@@ -119,5 +120,55 @@ public sealed class SyncController(
         }
 
         return Ok(await pullHandler.HandleAsync(device.Value.TenantId, after, max, cancellationToken));
+    }
+
+    /// <summary>Sprint 10 Step 3c: the other counters of this device's store, with their last uploaded numbers.</summary>
+    [HttpGet("counters")]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [ProducesResponseType<CounterChoicesResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<CounterChoicesResponse>> Counters(CancellationToken cancellationToken = default)
+    {
+        if (await ActiveDeviceAsync(cancellationToken) is not { } device)
+        {
+            return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        return Ok(await counters.ChoicesAsync(device.TenantId, device.BranchId, device.DeviceId, cancellationToken));
+    }
+
+    /// <summary>
+    /// Sprint 10 Step 3c: this (new) counter continues a blocked counter of its store: returns that counter's last numbers and
+    /// totals and records the continuation, once per counter. 409 with the reason when a rule says no.
+    /// </summary>
+    [HttpPost("counters/{fromDeviceId:guid}/continue")]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [ProducesResponseType<TakeOverResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<TakeOverResponse>> Continue(Guid fromDeviceId, CancellationToken cancellationToken = default)
+    {
+        if (await ActiveDeviceAsync(cancellationToken) is not { } device)
+        {
+            return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        try
+        {
+            return Ok(await counters.ContinueAsync(device.TenantId, device.BranchId, device.DeviceId, fromDeviceId, cancellationToken));
+        }
+        catch (ContinueCounterException ex)
+        {
+            return Problem(type: DeviceProblemTypes.Conflict, detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+    }
+
+    private async Task<(Guid DeviceId, Guid TenantId, Guid BranchId)?> ActiveDeviceAsync(CancellationToken ct)
+    {
+        var device = DeviceClaims.Read(User);
+        if (device is null)
+        {
+            return null;
+        }
+
+        var credential = await devices.GetCredentialAsync(device.Value.DeviceId, ct);
+        return credential is { Status: DeviceCredentialStatus.Active } ? device : null;
     }
 }

@@ -146,6 +146,27 @@ public sealed class ComplianceDomainTests
     }
 
     [Fact]
+    public void A_replacement_terminal_carries_the_old_grand_total_once_and_keeps_adding()
+    {
+        var carried = new TerminalCarryOver(M(5000), M(5200), M(100), M(100), M(0), M(4464.29m), M(535.71m), M(0), M(0), M(56), M(0), 40, 1, 0);
+        var balance = new TerminalTotalBalance(Guid.CreateVersion7(), Tenant, Device, Now);
+        balance.CarryOver(carried, Now);
+        balance.GrandTotal.ShouldBe(M(5000));
+        balance.Invoices.ShouldBe(40);
+        balance.EntryCount.ShouldBe(0);
+
+        var sale = NewSale([Line(2, 56)], 112);
+        var entry = balance.Apply(Guid.CreateVersion7(), Branch, "SALE", sale.Id, "0000000041", TotalsDelta.ForSale(sale), Now);
+        entry.GrandTotalAfter.ShouldBe(M(5112));
+        entry.Sequence.ShouldBe(1);
+
+        // Never twice, and never on a terminal that has its own totals.
+        Should.Throw<DomainException>(() => balance.CarryOver(carried, Now));
+        Should.Throw<DomainException>(() => new TerminalTotalBalance(Guid.CreateVersion7(), Tenant, Device, Now)
+            .CarryOver(carried with { GrandTotal = M(-1) }, Now));
+    }
+
+    [Fact]
     public void Partial_returns_refund_pro_rata_and_the_last_one_refunds_exactly_what_is_left()
     {
         var sale = NewSale([Line(3, 10)], 30);

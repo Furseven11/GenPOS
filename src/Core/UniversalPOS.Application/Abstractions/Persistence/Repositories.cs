@@ -93,4 +93,10 @@ public static class AppSettingKeys
 
     /// <summary>JSON list of portal PIN resets already carried out on this device.</summary>
     public const string SyncPinResets = "sync.pin_resets";
+
+    /// <summary>The last terminal snapshot queued for upload (without its time), so an unchanged one isn't sent again.</summary>
+    public const string SyncTerminalStateSent = "sync.terminal_state_sent";
+
+    /// <summary>The cloud id of the counter whose numbering this counter continues (restore from the cloud).</summary>
+    public const string TerminalContinuedFrom = "terminal.continued_from";
 }

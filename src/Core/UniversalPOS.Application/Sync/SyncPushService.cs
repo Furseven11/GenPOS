@@ -77,6 +77,7 @@ public sealed class SyncPushService(
         }
 
         await RecordAsync(sp, AppSettingKeys.SyncLastAttemptAt, Now(), ct);
+        await TerminalState.EnqueueIfChangedAsync(sp, credential.DeviceId, ct);
         var appVersion = (await sp.GetRequiredService<IDeviceRepository>().GetAsync(credential.DeviceId, ct))?.AppVersion;
         int pushed = 0, rejected = 0;
         for (var i = 0; i < MaxBatchesPerRun; i++)

@@ -19,6 +19,15 @@
                 </VerticalStackLayout>
             </Border>
             <Button Text="{Binding WarnText}" Style="{StaticResource SecondaryButton}" Command="{Binding ChangeWarningCommand}" />
+            <Border Style="{StaticResource Card}" IsVisible="{Binding IsLinked}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Replacing a broken or lost counter?" FontFamily="InterSemiBold" />
+                    <Label Text="A new counter can continue the old one's receipt numbers, Z-counter and grand total from the cloud, so numbering never starts again. Block the old counter on the portal first. Only on a counter that has not sold anything yet."
+                           Style="{StaticResource Caption}" />
+                    <Button Text="Continue an old counter's numbers" Style="{StaticResource SecondaryButton}" Command="{Binding ContinueCounterCommand}"
+                            IsEnabled="{Binding IsNotBusy}" />
+                </VerticalStackLayout>
+            </Border>
             <Label Text="Selling never waits for the internet. Records stay on this device until the cloud confirms it has them; nothing is deleted. If the cloud refuses a record it is kept here and shown above."
                    Style="{StaticResource Caption}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />

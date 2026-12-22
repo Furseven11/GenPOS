@@ -16,6 +16,8 @@ public interface IDocumentSeriesRepository
     Task<DocumentSeries?> GetAsync(Guid deviceId, SeriesType type, CancellationToken cancellationToken = default);
 
     void Add(DocumentSeries series);
+
+    Task<IReadOnlyList<DocumentSeries>> ListAsync(Guid deviceId, CancellationToken cancellationToken = default);
 }
 
 public interface ITerminalTotalsRepository

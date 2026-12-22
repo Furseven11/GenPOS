@@ -106,6 +106,7 @@ public static class DependencyInjection
         services.TryAddSingleton<SyncPushService>();
         services.TryAddSingleton<UniversalPOS.Application.Abstractions.Sync.ISyncService>(sp => sp.GetRequiredService<SyncPushService>());
         services.AddScoped<SyncStatusHandler>();
+        services.AddScoped<ContinueOldCounterHandler>();
         return services;
     }
 
@@ -117,6 +118,7 @@ public static class DependencyInjection
         services.AddScoped<ReceivePushBatchHandler>();
         services.AddScoped<SyncInboxProcessor>();
         services.AddScoped<PullMasterHandler>();
+        services.AddScoped<ContinueCounterHandler>();
         services.AddScoped<CreateActivationCodeHandler>();
         services.AddScoped<EnrolDeviceHandler>();
         services.AddScoped<DeviceTokenIssuer>();

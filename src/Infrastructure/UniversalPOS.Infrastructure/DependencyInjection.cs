@@ -40,6 +40,11 @@ public static class DependencyInjection
             c.BaseAddress = apiBaseUrl;
             c.Timeout = TimeSpan.FromSeconds(60);
         }).AddHttpMessageHandler<DeviceAuthHandler>();
+        services.AddHttpClient<ICloudCounterApi, CloudCounterClient>(c =>
+        {
+            c.BaseAddress = apiBaseUrl;
+            c.Timeout = TimeSpan.FromSeconds(30);
+        }).AddHttpMessageHandler<DeviceAuthHandler>();
         return services;
     }
 

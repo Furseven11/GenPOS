@@ -45,3 +45,12 @@ public interface ICloudSyncApi
     /// <summary>Sprint 10 Step 3: master-data changes after <paramref name="after"/> (<c>GET /api/sync/pull</c>).</summary>
     Task<PullResponse> PullAsync(long after, int max, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Sprint 10 Step 3c: continue another counter's numbering (restore from the cloud).</summary>
+public interface ICloudCounterApi
+{
+    Task<CounterChoicesResponse> CountersAsync(CancellationToken cancellationToken = default);
+
+    /// <exception cref="CloudRequestException">With the server's reason when a rule says no (status 409).</exception>
+    Task<TakeOverResponse> ContinueAsync(Guid fromDeviceId, CancellationToken cancellationToken = default);
+}

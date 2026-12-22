@@ -16,7 +16,11 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Portal: new Staff page to change a person's name, store access and roles, disable them or reset their PIN (it then
   stops working on every device), and to change a role's permissions. New Lost edits page lists changes that lost
   against the cloud's copy.
-- No change to printed documents or to sales, stock or cash records. `com.universalpos.app` 0.22.0 (24).
+- Each device now also uploads its last receipt, void, return and Z-reading numbers and its grand total. A new counter can
+  continue a broken or lost counter's numbering and grand total from the cloud (Settings › Sync), after the old counter is
+  blocked on the portal. Its e-journal records where numbering continues. BIR registration is not carried over.
+- No change to printed documents or to sales, stock or cash records. `com.universalpos.app` 0.22.0 (24). Minor; the
+  restore-from-cloud rule is on the tax practitioner list (COMPLIANCE-PH.md).
 
 ## Server — portal reports and monthly file (unreleased) — minor
 

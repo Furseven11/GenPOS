@@ -299,3 +299,21 @@ BIR RR 11-2004, RR 7-2024, RR 11-2024, RMC 77-2024, RMO 24-2023, RMC 72-2025, RR
 RMC 98-2026; RA 11976 (EOPT); RA 9994; RA 10754; NPC Circulars 16-03, 2022-04, 2023-06 — via BIR, NPC,
 Supreme Court E-Library, PwC, KPMG, Grant Thornton, Forvis Mazars, Baker McKenzie and Respicio & Co.
 summaries.
+
+### Status in the app (Sprint 10 Step 3c, app 0.22.0)
+
+A replacement counter can continue a broken, lost or retired counter's invoice, void and return series, Z-counter and
+grand total from the cloud (Settings › Sync › *Continue an old counter's numbers*). The old counter must be blocked first,
+each old counter is continued once, and only by a counter that has issued nothing. The cloud knows the numbers up to the
+old counter's last upload; the replacement's e-journal records where each series continues and that later numbers are
+not known. The BIR registration (accreditation, PTU, MIN) is **not** carried over: it belongs to the machine, so the new
+counter prints `NOT AN INVOICE` until its own is entered.
+
+### Questions for the tax practitioner (added in Sprint 10 Step 3c)
+
+1. When a POS machine breaks and is replaced, should the replacement continue the old machine's series, Z-counter and
+   grand total (as built), or start its own after the new PTU, with the old machine's last numbers reported to the RDO?
+2. If the old machine issued numbers after its last upload that can't be recovered, what does the RDO need (the e-journal
+   note, a sworn statement, a report of the last known number)?
+3. Is continuing on a replacement a minor or a major change?
+

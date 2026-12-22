@@ -62,6 +62,8 @@ public sealed class DeviceToCloudTests(ApiFactory factory) : IAsyncLifetime
         services.AddSingleton<IDeviceCredentialVault, InMemoryDeviceCredentialVault>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudSyncApi>(sp =>
             new CloudSyncClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudCounterApi>(sp =>
+            new CloudCounterClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         await provider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
         _devices.Add((provider, dir));
@@ -254,6 +256,94 @@ public sealed class DeviceToCloudTests(ApiFactory factory) : IAsyncLifetime
         (await CountAsync("SELECT COUNT(*) FROM sync.master_records WHERE tenant_id = @id AND kind = 'role' AND payload->>'code' = 'ADMIN'",
             business.TenantId)).ShouldBe(1);
         (await CountAsync("SELECT COUNT(*) FROM sync.master_conflicts WHERE tenant_id = @id AND kind <> 'role'", business.TenantId)).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_replacement_counter_continues_a_blocked_counters_numbers_and_grand_total_from_the_cloud()
+    {
+        var device1 = await NewDeviceAsync();
+        var code = $"RC-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+        var business = await In(device1, sp => sp.GetRequiredService<CreateLocalBusinessHandler>().HandleAsync(new CreateLocalBusinessCommand(
+            code, "Restore Trading", "Restore Mart", "MAIN", "Main Store", null, "Counter 1", DevicePlatform.Windows, "0.22.0",
+            new FirstUserInput("owner", "Olivia", "135790", "owner-password-1"))));
+        await In(device1, sp => sp.GetRequiredService<SignInHandler>().SignInWithPinAsync("owner", "135790"));
+        var linkCode = await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.LinkBusiness);
+        await In(device1, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().LinkBusinessAsync(new LinkBusinessCommand(linkCode, "owner-password-1")));
+        var (productId, pc) = await In(device1, async sp =>
+        {
+            var db = sp.GetRequiredService<LocalDbContext>();
+            var unit = await db.Units.Where(u => u.Code == "PC").Select(u => u.Id).SingleAsync();
+            var vat = await db.TaxCategories.Where(t => t.Code == "VAT").Select(t => t.Id).SingleAsync();
+            var id = await sp.GetRequiredService<UniversalPOS.Application.Catalog.ProductManagementHandler>().CreateAsync(
+                new UniversalPOS.Application.Catalog.CreateProductCommand("400001", "Rice 1kg", null, UniversalPOS.Domain.Catalog.ProductType.NonStock,
+                    unit, vat, null, null, false, "4800000000019", 56m));
+            return (id, unit);
+        });
+
+        async Task SellAsync(ServiceProvider device, string user, string pin)
+        {
+            await In(device, async sp =>
+            {
+                await sp.GetRequiredService<SignInHandler>().SignInWithPinAsync(user, pin);
+                var shifts = sp.GetRequiredService<UniversalPOS.Application.Cash.ShiftHandler>();
+                if ((await shifts.GetStatusAsync()).Open is null)
+                {
+                    await shifts.OpenAsync(new UniversalPOS.Application.Cash.OpenShiftCommand(1000m));
+                }
+
+                await sp.GetRequiredService<UniversalPOS.Application.Sales.CheckoutHandler>().CompleteAsync(new UniversalPOS.Application.Sales.CompleteSaleCommand(
+                    new UniversalPOS.Application.Sales.CartInput(UniversalPOS.Domain.Sales.PriceMode.Auto,
+                        [new UniversalPOS.Application.Sales.CartLineInput(productId, pc, 1)]), [new UniversalPOS.Application.Sales.TenderInput("CASH", 100)]));
+            });
+        }
+
+        await SellAsync(device1, "owner", "135790");
+        await SellAsync(device1, "owner", "135790");
+        (await device1.GetRequiredService<UniversalPOS.Application.Abstractions.Sync.ISyncService>().SyncNowAsync()).Error.ShouldBeNull();
+        await ProcessInboxAsync();
+        var device1Id = await In(device1, sp => sp.GetRequiredService<LocalDbContext>().Devices.Select(d => d.Id).SingleAsync());
+
+        // A new counter joins; it can't continue counter 1 while counter 1 still works.
+        var device2 = await NewDeviceAsync();
+        var joinCode = await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.JoinBranch, code, "MAIN");
+        await In(device2, sp => sp.GetRequiredService<DeviceCloudLinkHandler>()
+            .JoinAccountAsync(new JoinAccountCommand(joinCode, "Counter 2", DevicePlatform.Android, "0.22.0")));
+        await In(device2, sp => sp.GetRequiredService<FirstUserHandler>().CreateAsync(new FirstUserInput("owner2", "Olga", "246801", "owner-password-2")));
+        (await device2.GetRequiredService<UniversalPOS.Application.Abstractions.Sync.ISyncService>().SyncNowAsync()).Error.ShouldBeNull();
+        Task<T> AsOlga<T>(Func<UniversalPOS.Application.Sync.ContinueOldCounterHandler, Task<T>> action) => In(device2, async sp =>
+        {
+            await sp.GetRequiredService<SignInHandler>().SignInWithPinAsync("owner2", "246801");
+            return await action(sp.GetRequiredService<UniversalPOS.Application.Sync.ContinueOldCounterHandler>());
+        });
+
+        var listed = (await AsOlga(h => h.ListAsync())).Single();
+        listed.LastSalesNumber.ShouldBe(2);
+        listed.GrandTotal.ShouldBe(112m);
+        listed.Blocked.ShouldBeFalse();
+        (await Should.ThrowAsync<UniversalPOS.Application.Common.ValidationException>(() => AsOlga(h => h.ContinueAsync(device1Id))))
+            .Message.ShouldContain("Block");
+
+        // The owner blocks the broken counter 1; counter 2 continues it.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<RevokeDeviceHandler>().HandleAsync(device1Id, "broken");
+        }
+
+        var done = await AsOlga(h => h.ContinueAsync(device1Id));
+        done.LastSalesNumber.ShouldBe(2);
+        await SellAsync(device2, "owner2", "246801");
+        await In(device2, async sp =>
+        {
+            var db = sp.GetRequiredService<LocalDbContext>();
+            var me = await db.Devices.Where(d => d.Id != device1Id).Select(d => d.Id).SingleAsync();
+            (await db.Sales.AsNoTracking().Where(x => x.DeviceId == me).Select(x => x.InvoiceNumber).SingleAsync()).ShouldBe("0000000003");
+            (await db.TerminalTotalBalances.AsNoTracking().SingleAsync(b => b.DeviceId == me)).GrandTotal.Amount.ShouldBe(168m);
+            (await db.EJournal.AsNoTracking().AnyAsync(j => j.DocumentType == "CONTINUE")).ShouldBeTrue();
+        });
+
+        // Counter 2 has sold now, so it can't continue anything again, and counter 1 is continued once.
+        await Should.ThrowAsync<UniversalPOS.Application.Common.ValidationException>(() => AsOlga(h => h.ContinueAsync(device1Id)));
+        (await CountAsync("SELECT COUNT(*) FROM sync.counter_continuations WHERE tenant_id = @id", business.TenantId)).ShouldBe(1);
     }
 
     private async Task ProcessInboxAsync()

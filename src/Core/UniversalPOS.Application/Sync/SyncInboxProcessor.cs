@@ -21,7 +21,7 @@ namespace UniversalPOS.Application.Sync;
 /// Step 3 files master data (catalog, customers, suppliers, stores, roles, users) for the devices' download.
 /// Other record types (open orders, settings) stay in the inbox as processed.
 /// </summary>
-public sealed class SyncInboxProcessor(ICloudInboxProcessing store, IClock clock)
+public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTerminalStore terminals, IClock clock)
 {
     public const int BatchSize = 200;
 
@@ -198,6 +198,18 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, IClock clock
                     Int(root, "termsDays") ?? 0, true), ct);
                 await FileAsync(e, tenantId, "supplier", root, null);
                 return null;
+
+            case SyncEventTypes.TerminalState:
+            {
+                // A device reports only its own numbering.
+                if (Guid(root, "deviceId") != e.SourceDeviceId)
+                {
+                    return "The terminal numbers are for another device than the one that sent them.";
+                }
+
+                await terminals.SaveStateAsync(tenantId, branchId, e.SourceDeviceId, Long(root, "snapshotNo"), root.GetRawText(), clock.UtcNow, ct);
+                return null;
+            }
 
             case SyncEventTypes.BranchCreated:
             case SyncEventTypes.BranchUpdated:

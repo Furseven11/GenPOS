@@ -252,6 +252,7 @@ internal sealed class TestApp : IDisposable
 
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.IOutboxSender, FakeSyncUpload>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudSyncApi, FakeSyncUpload>();
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudCounterApi, FakeCounterApi>();
 
         Services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }
@@ -362,4 +363,13 @@ internal sealed class FakeSyncUpload : UniversalPOS.Application.Abstractions.Syn
 
     public Task<UniversalPOS.Contracts.Sync.PushBatchResponse> PushAsync(byte[] body, string signatureBase64, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
+}
+
+internal sealed class FakeCounterApi : UniversalPOS.Application.Abstractions.Sync.ICloudCounterApi
+{
+    public Task<UniversalPOS.Contracts.Sync.CounterChoicesResponse> CountersAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(new UniversalPOS.Contracts.Sync.CounterChoicesResponse([]));
+
+    public Task<UniversalPOS.Contracts.Sync.TakeOverResponse> ContinueAsync(Guid fromDeviceId, CancellationToken cancellationToken = default) =>
+        throw new UniversalPOS.Application.Devices.CloudRequestException(string.Empty, 409, "No counter to continue.");
 }

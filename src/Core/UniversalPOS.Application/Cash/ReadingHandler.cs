@@ -85,7 +85,8 @@ public sealed class ReadingHandler(
         var daySales = await sales.ListByIdsAsync(
             movements.Where(m => m.Kind == CashMovementKind.Sale).Select(m => m.DocumentId).Distinct().ToList(), cancellationToken);
         var approver = actor.ApprovedBy is null ? null : await support.NameAsync(actor.ApprovedBy, cancellationToken);
-        var previous = last?.PresentGrandTotal.Amount ?? 0m;
+        // Before this terminal's first Z, the grand total starts where it was carried over from a replaced terminal (0 otherwise).
+        var previous = last?.PresentGrandTotal.Amount ?? (balance?.GrandTotal.Amount ?? 0m) - entries.Sum(e => e.NetSales.Amount);
         var fromSequence = (last?.ToSequence ?? 0) + 1;
         var toSequence = entries.Count == 0 ? fromSequence - 1 : entries.Max(e => e.Sequence);
         var from = last?.PeriodTo ?? entries.Select(e => e.OccurredAt).Concat(shifts.Select(s => s.OpenedAt)).Min();

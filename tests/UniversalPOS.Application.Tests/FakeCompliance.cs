@@ -38,6 +38,9 @@ internal sealed partial class FakeStore : ITerminalRegistrationRepository, IDocu
     public Task<DocumentSeries?> GetAsync(Guid deviceId, SeriesType type, CancellationToken cancellationToken = default) =>
         Task.FromResult(Series.Concat(_pendingSeries).FirstOrDefault(s => s.DeviceId == deviceId && s.Type == type));
 
+    Task<IReadOnlyList<DocumentSeries>> IDocumentSeriesRepository.ListAsync(Guid deviceId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<DocumentSeries>>(Series.Concat(_pendingSeries).Where(s => s.DeviceId == deviceId).Distinct().ToList());
+
     public void Add(DocumentSeries series)
     {
         _pendingSeries.Add(series);
