@@ -24,7 +24,9 @@ id "$POS_USER" >/dev/null 2>&1 || { echo "Run 01-create-pos-user.sh first."; exi
 UID_POS=$(id -u "$POS_USER"); GID_POS=$(id -g "$POS_USER")
 
 echo "== 1/4 Packages (cifs-utils for the NAS, age for encryption)"
-apt-get install -y -qq cifs-utils age
+# NEEDRESTART_SUSPEND: Ubuntu would otherwise restart services such as containerd, which the OTHER projects'
+# Docker containers use. Nothing here needs a service restart.
+NEEDRESTART_SUSPEND=1 apt-get install -y -qq cifs-utils age
 
 echo "== 2/4 NAS login for the POS (root-only file, never printed)"
 install -d -m 700 /etc/tindahanmate
@@ -39,7 +41,9 @@ chmod 600 "$CRED"; chown root:root "$CRED"
 
 echo "== 3/4 Mount $SHARE at $MNT (owner $POS_USER, mode 700/600; nobody else can list it)"
 install -d -m 700 -o "$POS_USER" -g "$POS_USER" "$MNT"
-OPTS="credentials=$CRED,uid=$UID_POS,gid=$GID_POS,file_mode=0600,dir_mode=0700,vers=3.0,noperm,nofail,_netdev,x-systemd.mount-timeout=30"
+# No `noperm`: Linux must check the 700/600 modes, or every local user (kwatroserv, posadmin) could open the mount.
+# A rerun replaces an older line (early versions had noperm) and remounts.
+OPTS="credentials=$CRED,uid=$UID_POS,gid=$GID_POS,file_mode=0600,dir_mode=0700,vers=3.0,nofail,_netdev,x-systemd.mount-timeout=30"
 LINE="$SHARE $MNT cifs $OPTS 0 0"
 if grep -qE "[[:space:]]$MNT[[:space:]]" /etc/fstab; then
   sed -i "\#[[:space:]]$MNT[[:space:]]#c\\$LINE" /etc/fstab
@@ -51,7 +55,11 @@ umount "$MNT" 2>/dev/null || true
 mount "$MNT"
 sudo -u "$POS_USER" bash -c "touch '$MNT/.write-test' && rm -f '$MNT/.write-test'" \
   || { echo "Mounted, but $POS_USER can't write there. Check the NAS user's permission on the folder."; exit 1; }
-echo "OK: $(findmnt -no SOURCE,FSTYPE "$MNT")"
+findmnt -no OPTIONS "$MNT" | grep -qw noperm && { echo "The mount still has noperm. Stop and report this."; exit 1; }
+if id kwatroserv >/dev/null 2>&1 && sudo -u kwatroserv ls "$MNT" >/dev/null 2>&1; then
+  echo "kwatroserv can still open $MNT. Stop and report this."; exit 1
+fi
+echo "OK: $(findmnt -no SOURCE,FSTYPE "$MNT"), private to $POS_USER"
 
 echo "== 4/4 Backup encryption key"
 KEYDIR=$DATA/backup-key

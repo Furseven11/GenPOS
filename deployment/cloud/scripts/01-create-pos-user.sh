@@ -12,6 +12,8 @@ DATA=/srv/tindahanmate
 
 echo "== 1/7 Packages for rootless Docker"
 apt-get update -qq
+# NEEDRESTART_SUSPEND: don't let Ubuntu restart containerd/dockerd, which the other projects' containers use.
+export NEEDRESTART_SUSPEND=1
 apt-get install -y -qq uidmap dbus-user-session systemd-container slirp4netns curl git openssl
 # Docker's own repo ships the rootless extras; Ubuntu's docker.io package ships rootlesskit separately.
 apt-get install -y -qq docker-ce-rootless-extras 2>/dev/null || apt-get install -y -qq rootlesskit

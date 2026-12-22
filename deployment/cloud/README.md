@@ -100,6 +100,10 @@ every sale on the devices.
 ## Pointing a Debug build at the server
 
 1. `src/Clients/UniversalPOS.App/appsettings.local.json` (git-ignored) on the PC: `{ "ApiBaseUrl": "http://192.168.1.78:5082/" }`.
+   **It is compiled into the app**, only in a **Debug** build. After creating or changing it: Visual Studio
+   *Build › Rebuild Solution* (Debug), then run that Debug build (F5, or the exe under `bin\Debug\…`). The installed
+   TindahanMate (Release) ignores it and keeps `https://pos.fourseventechnology.com/`, which gives **404 / can't connect**
+   until Step 4.
 2. Android Debug only: add the IP to `Platforms/Android/Resources/xml/network_security_config_debug.xml` (local change, don't commit).
 3. Settings › Cloud account › Link with the activation code, then Settings › Sync with the cloud.
 

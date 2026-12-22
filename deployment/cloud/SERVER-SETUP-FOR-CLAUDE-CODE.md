@@ -80,7 +80,10 @@ Read each script before running it and summarise it for the owner (they are shor
 4. **Backups to the NAS:** `sudo bash 04-nas-backup-mount.sh //192.168.0.99/LINUXServer/pos` (check the NAS address
    with `findmnt /mnt/nas` first). It installs `cifs-utils` and `age`, asks the owner to type the NAS user and password
    (the owner chose the existing NAS user; let the owner type it, never ask for it in the chat), mounts the folder at
-   `/mnt/nas-tm` for `fursevenpos` only, and makes the backup key. Then run `install.sh` again (section 3): it turns on
+   `/mnt/nas-tm` for `fursevenpos` only (it checks kwatroserv gets Permission denied), and makes the backup key. On a
+   server set up with an older copy of the script, run it again: it removes `noperm` from the mount line. Installing
+   packages can make Ubuntu's *needrestart* offer to restart services: the scripts suspend that, and if a prompt still
+   appears, choose **no restarts** (containerd belongs to the other projects' Docker too). Then run `install.sh` again (section 3): it turns on
    the nightly timer. Tell the owner to copy the private key to a USB stick and a second safe place, then run
    `tm-backup.sh forget-key` (section 4). Don't touch `/mnt/nas` or its fstab line.
 
@@ -155,6 +158,9 @@ Only the owner gets a portal sign-in (owner's decision, Dec 22). Don't create ot
 The full test lists are in `docs/SPRINT-10.md` under **"Step 1 test on the PC and the server"** and **"Step 2 test"**.
 The PC-side parts happen on the owner's Windows PC, not on this server; your part is the server side:
 
+0. If linking fails with **404** or "can't connect", the PC app is using the built-in `https://pos.fourseventechnology.com/`:
+   `appsettings.local.json` is compiled into the app and works only in a **Debug** build that was rebuilt after the file
+   was made (README "Pointing a Debug build at the server"). Nothing to fix on the server.
 1. Make a `link-business` activation code; the owner enters it on the PC (Debug build pointed at
    `http://192.168.1.78:5082/`, Settings › Cloud account › Link).
 2. Within about 2 minutes `sync status` shows the device with records done and 0 parked.
