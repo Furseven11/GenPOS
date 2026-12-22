@@ -1,6 +1,7 @@
 using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Common;
+using UniversalPOS.Application.Compliance;
 using UniversalPOS.Application.Food;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Inventory;
@@ -94,6 +95,25 @@ public sealed class FastFoodTests : IDisposable
         Line(_burger, quantity) with { MealId = meal.Id, MealLarge = large },
         .. meal.Parts.Select(p => new CartLineInput(p.Choices[0].ProductId, p.Choices[0].For(large).UnitId, quantity, AddOnOf: 0, AddOnGroupId: p.Id)),
     ];
+
+    [Fact]
+    public async Task A_senior_gets_the_discount_on_one_whole_take_out_meal_and_an_extra_is_not_a_fourth_item()
+    {
+        await SetUpAsync();
+        var meal = await MealAsync();
+        IReadOnlyList<UniversalPOS.Domain.Sales.SpecialPick> hers = [new UniversalPOS.Domain.Sales.SpecialPick(0, 1)];
+        var lines = MealLines(meal).Append(new CartLineInput(_cheese, Unit("ORDER"), 1, AddOnOf: 0, AddOnGroupId: Extras.Id)).Select(l => l with { Picks = hers }).ToArray();
+        var cart = Cart(lines) with
+        {
+            OrderType = OrderType.TakeOut,
+            Special = new SpecialDiscountInput("SC", "Lola Remedios", "OSCA-111", Split: UniversalPOS.Domain.Compliance.GroupSplit.PickItems),
+        };
+
+        var priced = await _app.Get<TillService>().PriceAsync(cart);
+        priced.SpecialDiscounts.ShouldBeGreaterThan(0);
+        priced.Lines.ShouldAllBe(l => l.HasSpecial);
+        await Should.ThrowAsync<ValidationException>(() => _app.Get<TillService>().PriceAsync(cart with { Lines = [.. lines, Line(_coke) with { Picks = hers }] }));
+    }
 
     // ---- Step 2 ----
     [Fact]

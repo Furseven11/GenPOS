@@ -135,6 +135,7 @@ public static class InventoryText
         StockMovementType.CountVariance => "Count difference",
         StockMovementType.Sale => "Sale",
         StockMovementType.Return => "Return",
+        StockMovementType.Ingredient => "Used in a recipe",
         _ => type.ToString(),
     };
 

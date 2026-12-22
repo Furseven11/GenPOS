@@ -244,7 +244,11 @@ public sealed partial class CartPricer(
         var (computed, totals) = Rule(() => SaleMath.Compute(drafts, saleDiscount, special?.Request));
         if (special is not null && food is { Enabled: true } && cart.OrderType is OrderType.TakeOut or OrderType.Delivery)
         {
-            CheckTakeOutCap(food, special, drafts, computed);
+            // A fast order's extras ("extra cheese") belong to their item and are not items of their own; a meal's side and drink are.
+            var counted = cart.FastFood
+                ? drafts.Where((_, i) => cart.Lines[i].AddOnOf is null || IsMealPart(cart, i, addOns)).ToList()
+                : drafts;
+            CheckTakeOutCap(food, special, counted, computed);
         }
 
         // Service charge (Sprint 08e Step 3): one line after the items, worked out on the items before or after SC/PWD.

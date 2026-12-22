@@ -88,15 +88,17 @@ public sealed class ItemPickerTests
         var second = Panel();
         Tap(second, "Changes", "Cheese");
         second.Apply(cart);
-        cart[0] = cart[0] with { Discount = 5 };
+        cart[0] = cart[0] with { Discount = 5, Picks = [new UniversalPOS.Domain.Sales.SpecialPick(0, 1)] };
 
         var again = Panel();
         again.Load(cart, 0);
         again.Note.ShouldBe("para kay Ana");
         again.Groups[0].Picked.Single().Name.ShouldBe("No pickles");
         again.Parts.Select(x => x.Picked.Single().Name).ShouldBe(["Fries", "Cola"]);
-        again.Build(0).Select(l => l with { Discount = 0 }).ShouldBe(cart.Take(3).Select(l => l with { Discount = 0 }));
+        again.Build(0).Select(l => l with { Discount = 0, Picks = null }).ShouldBe(cart.Take(3).Select(l => l with { Discount = 0, Picks = null }));
 
+        again.Apply(cart, 0);
+        cart.Take(3).ShouldAllBe(l => l.Picks!.Single().Quantity == 1); // the SC/PWD tick covers the whole meal
         Tap(again, "Make it a meal", "Item only");
         again.Apply(cart, 0).ShouldBe(0);
         cart.Select(l => (l.ProductId, l.AddOnOf)).ShouldBe([(Burger, null), (Burger, null), (Cheese, 1)]);

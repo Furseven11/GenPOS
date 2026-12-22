@@ -299,14 +299,15 @@ public sealed class ItemPicker
                 newIndex = result.Count;
                 map[i] = newIndex;
                 var built = Build(newIndex);
+                var picks = old.Picks is { } p && p.Sum(x => x.Quantity) <= Quantity ? p : null;
                 result.Add(built[0] with
                 {
                     Discount = old.Discount,
                     DiscountPercent = old.DiscountPercent,
                     OverridePrice = built[0].UnitId == old.UnitId ? old.OverridePrice : null,
-                    Picks = old.Picks is { } p && p.Sum(x => x.Quantity) <= Quantity ? p : null,
+                    Picks = picks,
                 });
-                result.AddRange(built.Skip(1));
+                result.AddRange(built.Skip(1).Select(l => l with { Picks = picks })); // who ate the burger also ate its fries
             }
             else if (cart[i].AddOnOf != index)
             {

@@ -271,6 +271,14 @@ public sealed partial class TillViewModel
         await ChangeAsync(lines =>
         {
             lines[index] = lines[index] with { Picks = picks.Count == 0 ? null : picks };
+            for (var i = 0; _fastMode && i < lines.Count; i++)
+            {
+                if (lines[i].AddOnOf == index)
+                {
+                    lines[i] = lines[i] with { Picks = lines[index].Picks }; // a fast order shows a meal as one item, so the tick covers all of it
+                }
+            }
+
             return index;
         });
     }

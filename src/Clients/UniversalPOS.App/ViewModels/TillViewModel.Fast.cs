@@ -306,6 +306,8 @@ public sealed partial class TillViewModel
             picker.Load(_lines, index);
         }
 
+        Selected = line is { } at && at < Lines.Count ? Lines[at] : null; // SC/PWD ticks work on the selected item
+
         _picker = picker;
         _pickerLine = line;
         PickerIsEdit = line is not null;
@@ -422,6 +424,7 @@ public sealed partial class TillViewModel
     {
         _picker = null;
         _pickerLine = null;
+        Selected = null;
         PickSections.Clear();
         if (Panel == TillPanel.Choices)
         {

@@ -1370,7 +1370,7 @@ public sealed partial class TillViewModel : PageViewModel
         }
         else if (input.Split == GroupSplit.PickItems)
         {
-            Notify.Show(NoticeKind.Info, "Select each item the SC/PWD ate and tap SC/PWD item.", "Tick their items");
+            Notify.Show(NoticeKind.Info, _fastMode ? "Tap each item the SC/PWD ordered, then SC/PWD item." : "Select each item the SC/PWD ate and tap SC/PWD item.", "Tick their items");
         }
     }
 

@@ -188,6 +188,8 @@
                                 <Label Text="optional" FontSize="14" VerticalOptions="Center" TextColor="{StaticResource Muted}" />
                             </HorizontalStackLayout>
                             <Entry Text="{Binding PickerNote}" Placeholder="Type a note for the kitchen" MaxLength="100" />
+                            <Button Text="SC/PWD item (tick / untick)" Style="{StaticResource Small}" HorizontalOptions="Start" Command="{Binding PickForSpecialCommand}"
+                                    IsVisible="{Binding CanPickForSpecial}" />
                         </VerticalStackLayout>
                     </ScrollView>
                     <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="10">
