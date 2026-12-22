@@ -134,6 +134,7 @@ sudo machinectl shell fursevenpos@ /bin/bash -lc '/srv/tindahanmate/app/deployme
 | Purpose | `<command>` |
 |---|---|
 | Code to link the owner's existing offline business (first device) | `activation-code create --kind link-business --hours 24 --note "Office PC"` |
+| The same for a business on a plan (`UNLIMITED` when left out, `PAID`, `TRIAL`) | `activation-code create --kind link-business --plan TRIAL --hours 24 --note "..."` |
 | List devices and the business code | `device list` |
 | Upload health per device | `sync status` |
 | Records the server set aside, with reasons | `sync parked` |

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace UniversalPOS.Contracts.Devices;
 
@@ -21,9 +22,15 @@ public static class DeviceProblemTypes
     public const string TokenReuse = "https://pos.fourseventechnology.com/problems/token-reuse";
     public const string SignatureInvalid = "https://pos.fourseventechnology.com/problems/signature-invalid";
     public const string Conflict = "https://pos.fourseventechnology.com/problems/conflict";
+    public const string PlanLimit = "https://pos.fourseventechnology.com/problems/plan-limit";
 }
 
-public sealed record DeviceInfoDto(Guid DeviceId, string DeviceName, string Platform, string AppVersion);
+/// <param name="HardwareHash">
+/// SHA-256 of the machine's own id (never the id itself), so one device can't take the free trial twice. Left out of the JSON
+/// when null, because apps before 0.23.0 sign the request without it.
+/// </param>
+public sealed record DeviceInfoDto(Guid DeviceId, string DeviceName, string Platform, string AppVersion,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? HardwareHash = null);
 
 /// <summary>The business records a device sends when linking an offline business, or receives when joining.</summary>
 public sealed record BusinessSnapshotDto(
@@ -60,7 +67,8 @@ public sealed record TokenResponse(
     string RefreshToken,
     DateTimeOffset RefreshTokenExpiresAt);
 
-public sealed record EnrolDeviceResponse(Guid DeviceId, Guid TenantId, Guid BranchId, BusinessSnapshotDto Business, TokenResponse Tokens);
+public sealed record EnrolDeviceResponse(Guid DeviceId, Guid TenantId, Guid BranchId, BusinessSnapshotDto Business, TokenResponse Tokens,
+    SignedLicence? Licence = null);
 
 public sealed record TokenNonceRequest(Guid DeviceId);
 

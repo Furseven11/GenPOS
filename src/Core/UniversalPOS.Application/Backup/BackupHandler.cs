@@ -72,6 +72,7 @@ public sealed class BackupHandler(
     CatalogCsvHandler catalogCsv,
     CatalogSetupHandler catalogSetup,
     ProductSalesSetupHandler productSetup,
+    Licensing.LicenceGate licences,
     IUnitOfWork unitOfWork,
     IAuditLog auditLog,
     IClock clock)
@@ -287,6 +288,7 @@ public sealed class BackupHandler(
     {
         ArgumentNullException.ThrowIfNull(opened);
         var actor = await authorization.EnsureAsync(Permissions.CatalogManage, approvalId, cancellationToken);
+        await licences.EnsureFeatureAsync(Domain.Licensing.PlanFeatures.Import, cancellationToken);
         if (opened.MadeByNewerApp)
         {
             throw new ValidationException("This file was made by a newer version of the app. Update this app first.");

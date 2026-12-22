@@ -15,7 +15,7 @@ namespace UniversalPOS.Cloud.Api;
 /// web host. Until the portal has login and MFA (Phase 8) this is the only way to create activation codes or revoke
 /// devices, so there is no remote admin endpoint to attack.
 /// <code>
-/// dotnet UniversalPOS.Cloud.Api.dll admin activation-code create --kind link-business [--hours 24] [--note "..."]
+/// dotnet UniversalPOS.Cloud.Api.dll admin activation-code create --kind link-business [--plan TRIAL] [--hours 24] [--note "..."]
 /// dotnet UniversalPOS.Cloud.Api.dll admin activation-code create --kind join-branch --tenant ACME --branch MAIN
 /// dotnet UniversalPOS.Cloud.Api.dll admin device list
 /// dotnet UniversalPOS.Cloud.Api.dll admin device revoke &lt;device-id&gt; [--reason "lost"]
@@ -81,7 +81,8 @@ internal static class AdminCli
                     };
                     int? hours = Option(rest, "--hours") is { } h ? int.Parse(h, CultureInfo.InvariantCulture) : null;
                     var created = await sp.GetRequiredService<CreateActivationCodeHandler>()
-                        .HandleAsync(kind, Option(rest, "--tenant"), Option(rest, "--branch"), hours, Option(rest, "--note"), ct);
+                        .HandleAsync(kind, Option(rest, "--tenant"), Option(rest, "--branch"), hours, Option(rest, "--note"), ct,
+                            planCode: Option(rest, "--plan"));
                     output.WriteLine($"Activation code: {created.Code}");
                     output.WriteLine($"Kind:            {(kind == ActivationCodeKind.LinkBusiness ? "link-business" : "join-branch")}" +
                                      (created.TenantCode is null ? string.Empty : $" ({created.TenantCode}/{created.BranchCode})"));
@@ -152,7 +153,7 @@ internal static class AdminCli
                 }
 
                 default:
-                    output.WriteLine("Usage: admin activation-code create --kind link-business|join-branch [--tenant CODE --branch CODE] [--hours N] [--note TEXT]");
+                    output.WriteLine("Usage: admin activation-code create --kind link-business|join-branch [--tenant CODE --branch CODE] [--plan CODE] [--hours N] [--note TEXT]");
                     output.WriteLine("       admin device list");
                     output.WriteLine("       admin device revoke <device-id> [--reason TEXT]");
                     output.WriteLine("       admin sync status | admin sync parked | admin sync retry-parked");

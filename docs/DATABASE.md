@@ -230,6 +230,13 @@ filled for old rows. Lookups that must cross accounts are narrow functions: `ide
 `platform.business_clash`, `sync.tenants_with_pending`, `portal.append_audit`. Logins and rights:
 `deployment/cloud/db-roles.sql`. A new table needs a policy, or `AccountSeparationTests` fails.
 
+**Sprint 11 Step 2 plans (PostgreSQL, migration `S11_PlansAndAccounts`)** — `platform.plans` (code, name, max_stores,
+max_devices, features, duration_days, grace_days, is_trial; null = no limit) · `platform.accounts` (plan_code, status, tenant_id
+once the first device is linked, owner_email unique, started_at, ends_at, end_notice_for) · `platform.trial_devices`
+(hardware_hash, account_id; no login can read it) · `identity.activation_codes.account_id`. The API and portal only read accounts;
+`platform.start_account` joins an account and its first business, `tm_support` changes the rest. An owner without a business yet is
+known by the connection setting `tm.account_id`. On the device: settings `cloud.licence`, `cloud.licence_seen_at`; no migration.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

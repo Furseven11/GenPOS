@@ -19,6 +19,7 @@ public sealed class AccountSeparationTests(PostgresFixture fixture)
     private static readonly string[] SharedTables =
     [
         "platform.__ef_migrations_history", "portal.__ef_migrations_history", "portal.AspNetRoles", "portal.AspNetRoleClaims",
+        "platform.plans",
     ];
 
     private static readonly DateTimeOffset Now = new(2026, 12, 22, 0, 0, 0, TimeSpan.Zero);
@@ -47,8 +48,8 @@ public sealed class AccountSeparationTests(PostgresFixture fixture)
         {
             if ((await RowsAsync(fixture.Database.ConnectionString, null, $"SELECT has_table_privilege('{role}', '{table}', 'SELECT')::text"))[0] == "false")
             {
-                table.ShouldStartWith("portal."); // the API can't open the portal's tables at all
-                role.ShouldBe("tm_api");
+                // Nobody reads which devices had a trial, and the API can't open the portal's tables at all.
+                (table == "platform.trial_devices" || (role == "tm_api" && table.StartsWith("portal.", StringComparison.Ordinal))).ShouldBeTrue(table);
                 continue;
             }
 
@@ -88,7 +89,7 @@ public sealed class AccountSeparationTests(PostgresFixture fixture)
         foreach (var sql in new[]
         {
             "ALTER TABLE reporting.sales DISABLE ROW LEVEL SECURITY", "DROP POLICY own_account ON reporting.sales", "SET ROLE tm_migrate",
-            "SET ROLE tm_support", "DELETE FROM reporting.sales", "CREATE TABLE platform.x (id int)",
+            "SET ROLE tm_support", "UPDATE platform.accounts SET ends_at = NULL", "UPDATE platform.plans SET max_devices = NULL", "DELETE FROM reporting.sales", "CREATE TABLE platform.x (id int)",
         })
         {
             (await Should.ThrowAsync<PostgresException>(() => RowsAsync(login, null, sql))).SqlState

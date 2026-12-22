@@ -1,3 +1,4 @@
+using UniversalPOS.Application.Abstractions.Devices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UniversalPOS.Application.Abstractions;
@@ -26,6 +27,9 @@ public static class DependencyInjection
         services.TryAddSingleton<IApprovalStore, InMemoryApprovalStore>();
         services.AddScoped<DeviceContextReader>();
         services.AddScoped<DeviceAccessState>();
+        services.TryAddSingleton<Licensing.LicenceCache>();
+        services.AddScoped<Licensing.LicenceGate>();
+        services.AddScoped<Licensing.LicenceStatusHandler>();
         services.AddScoped<PermissionResolver>();
         services.AddScoped<IAuthorizationService, AuthorizationService>();
         services.AddScoped<ApprovalService>();
@@ -98,6 +102,7 @@ public static class DependencyInjection
         services.AddScoped<Search.AppSearchHandler>();
 
         // Cloud link (device side). The host registers ICloudDeviceApi, IDeviceKeyStore and IDeviceCredentialVault.
+        services.TryAddSingleton<IHardwareIdentity, NoHardwareIdentity>();
         services.TryAddSingleton<DeviceTokenProvider>();
         services.AddScoped<DeviceCloudLinkHandler>();
 
@@ -121,6 +126,7 @@ public static class DependencyInjection
         services.AddScoped<ContinueCounterHandler>();
         services.AddScoped<CreateActivationCodeHandler>();
         services.AddScoped<EnrolDeviceHandler>();
+        services.AddScoped<Licensing.DeviceLicenceIssuer>();
         services.AddScoped<DeviceTokenIssuer>();
         services.AddScoped<RefreshDeviceTokenHandler>();
         services.AddScoped<RevokeDeviceHandler>();

@@ -55,7 +55,8 @@ DO $$
 DECLARE s text;
 BEGIN
     IF to_regprocedure('platform.current_tenant()') IS NULL OR to_regclass('portal.audit_log') IS NULL
-       OR to_regprocedure('portal.lock_audit()') IS NULL THEN
+       OR to_regprocedure('portal.lock_audit()') IS NULL
+       OR to_regprocedure('platform.current_account()') IS NULL THEN
         RETURN;
     END IF;
 
@@ -72,6 +73,12 @@ BEGIN
             EXECUTE format('GRANT SELECT ON ALL TABLES IN SCHEMA %I TO tm_portal', s);
         END IF;
     END LOOP;
+
+    -- Plans and accounts are only changed by support and by start_account; nobody reads which devices had a trial.
+    REVOKE INSERT, UPDATE ON platform.plans, platform.accounts FROM tm_api;
+    REVOKE ALL ON platform.trial_devices FROM tm_api, tm_portal;
+    GRANT EXECUTE ON FUNCTION platform.current_account() TO tm_api, tm_portal;
+    GRANT EXECUTE ON FUNCTION platform.start_account(uuid, uuid, text, timestamptz) TO tm_api;
 
     -- Nobody but tm_migrate touches the migration history; the audit log only grows, through append_audit.
     REVOKE ALL ON platform.__ef_migrations_history, portal.__ef_migrations_history FROM tm_api, tm_portal, tm_support;

@@ -72,6 +72,16 @@ public sealed partial class HomeViewModel : PageViewModel
     [ObservableProperty]
     public partial string? CloudWarning { get; set; }
 
+    /// <summary>The plan ends soon, has ended or is suspended (Sprint 11); null hides the banner.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlanNotice))]
+    public partial string? PlanNoticeTitle { get; set; }
+
+    [ObservableProperty]
+    public partial string PlanNotice { get; set; } = string.Empty;
+
+    public bool HasPlanNotice => PlanNoticeTitle is not null;
+
     // Menu visibility only; every command re-checks the permission in the Application layer.
     [ObservableProperty]
     public partial bool CanManageUsers { get; set; }
@@ -254,6 +264,10 @@ public sealed partial class HomeViewModel : PageViewModel
             BranchName = loaded.summary.BranchName;
             PendingOutboxCount = loaded.summary.PendingOutboxCount;
         }
+
+        var (plan, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Licensing.LicenceStatusHandler>().GetAsync());
+        PlanNotice = plan?.Notice ?? string.Empty;
+        PlanNoticeTitle = plan?.NoticeTitle;
 
         ShiftSummary = string.Empty;
         MissedZ = null;

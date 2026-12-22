@@ -1,0 +1,56 @@
+using Microsoft.EntityFrameworkCore;
+using UniversalPOS.Application.Abstractions.Devices;
+using UniversalPOS.Domain.Devices;
+using UniversalPOS.Infrastructure.Postgres.Persistence;
+using UniversalPOS.Infrastructure.Postgres.Persistence.Records;
+
+namespace UniversalPOS.Infrastructure.Postgres.Devices;
+
+internal sealed class AccountStore(CloudDbContext db) : IAccountStore
+{
+    public Task<AccountInfo?> ForTenantAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        FirstAsync(db.Accounts.Where(a => a.TenantId == tenantId), cancellationToken);
+
+    public Task<AccountInfo?> GetAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+        FirstAsync(db.Accounts.Where(a => a.Id == accountId), cancellationToken);
+
+    public async Task<StartAccountResult> StartAsync(Guid accountId, Guid tenantId, string? hardwareHash, DateTimeOffset now,
+        CancellationToken cancellationToken = default) =>
+        (await db.Database.SqlQuery<string>($"SELECT platform.start_account({accountId}, {tenantId}, {hardwareHash}, {now}) AS \"Value\"")
+            .ToListAsync(cancellationToken)).Single() switch
+        {
+            "started" => StartAccountResult.Started,
+            "suspended" => StartAccountResult.Suspended,
+            "used" => StartAccountResult.AlreadyStarted,
+            "device_unknown" => StartAccountResult.DeviceUnknown,
+            "device_had_trial" => StartAccountResult.DeviceHadTrial,
+            _ => StartAccountResult.NotFound,
+        };
+
+    public async Task<IReadOnlyList<PlanInfo>> PlansAsync(CancellationToken cancellationToken = default) =>
+        (await db.Plans.AsNoTracking().OrderBy(p => p.Code).ToListAsync(cancellationToken)).ConvertAll(Map);
+
+    public Task<int> CountDevicesAsync(Guid tenantId, Guid? except, CancellationToken cancellationToken = default) =>
+        db.DeviceCredentials.CountAsync(c => c.TenantId == tenantId && c.Status == DeviceCredentialStatus.Active && c.DeviceId != except,
+            cancellationToken);
+
+    public async Task CreateAsync(Guid accountId, string planCode, string? ownerEmail, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        db.Accounts.Add(new CloudAccountRecord { Id = accountId, PlanCode = planCode, OwnerEmail = ownerEmail?.ToLowerInvariant(), CreatedAt = now });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<AccountInfo?> FirstAsync(IQueryable<CloudAccountRecord> accounts, CancellationToken ct)
+    {
+        var row = await (from a in accounts.AsNoTracking()
+                         join p in db.Plans.AsNoTracking() on a.PlanCode equals p.Code
+                         select new { a, p }).FirstOrDefaultAsync(ct);
+        return row is null ? null : Map(row.a, row.p);
+    }
+
+    internal static AccountInfo Map(CloudAccountRecord a, CloudPlanRecord p) =>
+        new(a.Id, a.TenantId, Map(p), a.Status != "Active", a.OwnerEmail, a.CreatedAt, a.StartedAt, a.EndsAt);
+
+    internal static PlanInfo Map(CloudPlanRecord p) =>
+        new(p.Code, p.Name, p.MaxStores, p.MaxDevices, p.Features, p.DurationDays, p.GraceDays, p.IsTrial);
+}

@@ -1,5 +1,6 @@
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.Licensing;
 using UniversalPOS.Domain.Identity;
 
 namespace UniversalPOS.Application.Identity;
@@ -23,7 +24,7 @@ public interface IAuthorizationService
 }
 
 /// <summary>Effective permissions of a user at a branch, read fresh from the database.</summary>
-public sealed class PermissionResolver(IUserRepository users, IRoleRepository roles)
+public sealed class PermissionResolver(IUserRepository users, IRoleRepository roles, LicenceGate licences)
 {
     public async Task<EffectivePermissions> ResolveAsync(Guid userId, Guid branchId, CancellationToken cancellationToken = default)
     {
@@ -39,6 +40,7 @@ public sealed class PermissionResolver(IUserRepository users, IRoleRepository ro
     public async Task<EffectivePermissions> ResolveAsync(User user, Guid branchId, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(user);
+        var notInPlan = await licences.NotInPlanAsync(cancellationToken);
         var allRoles = await roles.ListAsync(user.TenantId, cancellationToken);
         var ownerAnywhere = user.RoleAssignments
             .Select(a => allRoles.FirstOrDefault(r => r.Id == a.RoleId))
@@ -51,7 +53,7 @@ public sealed class PermissionResolver(IUserRepository users, IRoleRepository ro
 
         if (ownerAnywhere)
         {
-            return new EffectivePermissions(true, true, Permissions.All.Select(p => p.Key).ToHashSet());
+            return new EffectivePermissions(true, true, Permissions.All.Select(p => p.Key).ToHashSet(), notInPlan);
         }
 
         var keys = user.RoleIdsAt(branchId)
@@ -59,15 +61,16 @@ public sealed class PermissionResolver(IUserRepository users, IRoleRepository ro
             .Where(r => r is { Status: RoleStatus.Active })
             .SelectMany(r => r!.PermissionKeys)
             .ToHashSet(StringComparer.Ordinal);
-        return new EffectivePermissions(true, false, keys);
+        return new EffectivePermissions(true, false, keys, notInPlan);
     }
 }
 
-public sealed record EffectivePermissions(bool HasBranchAccess, bool IsOwner, IReadOnlySet<string> Keys)
+public sealed record EffectivePermissions(bool HasBranchAccess, bool IsOwner, IReadOnlySet<string> Keys,
+    IReadOnlySet<string>? NotInPlan = null)
 {
     public static EffectivePermissions None { get; } = new(false, false, new HashSet<string>());
 
-    public bool Has(string permission) => IsOwner || Keys.Contains(permission);
+    public bool Has(string permission) => NotInPlan?.Contains(permission) != true && (IsOwner || Keys.Contains(permission));
 }
 
 public sealed class AuthorizationService(
@@ -75,6 +78,7 @@ public sealed class AuthorizationService(
     PermissionResolver resolver,
     IApprovalStore approvals,
     DeviceAccessState access,
+    LicenceGate licences,
     IUnitOfWork unitOfWork,
     IAuditLog auditLog,
     IClock clock) : IAuthorizationService
@@ -102,6 +106,12 @@ public sealed class AuthorizationService(
             throw new ForbiddenException(permission, await access.GetMovedAtAsync(cancellationToken) is not null
                 ? "This device's data was moved to another device, so it is now read-only. You can still view and export records."
                 : "This device was revoked and is now read-only. Re-link it with a new activation code.");
+        }
+
+        // Before roles and approvals: no manager can approve what the plan leaves out.
+        if (await licences.RefusalAsync(permission, cancellationToken) is { } refusal)
+        {
+            throw new ForbiddenException(permission, refusal);
         }
 
         var effective = await resolver.ResolveAsync(actor.UserId, actor.BranchId, cancellationToken);

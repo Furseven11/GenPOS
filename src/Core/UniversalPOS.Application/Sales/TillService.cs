@@ -22,6 +22,7 @@ public sealed class TillService(
     IStockRepository stock,
     ISalesSettingsRepository salesSettings,
     IFoodSettingsRepository foodSettings,
+    Licensing.LicenceGate licences,
     IMenuAvailabilityRepository menuAvailability,
     IClock clock)
 {
@@ -108,7 +109,7 @@ public sealed class TillService(
     public async Task<IReadOnlyList<Food.AddOnGroupView>> AddOnsForAsync(Guid productId, CancellationToken cancellationToken = default)
     {
         var actor = authorization.RequireSignedIn();
-        var food = await foodSettings.GetAsync(actor.TenantId, cancellationToken);
+        var food = await licences.FoodAsync(foodSettings, actor.TenantId, cancellationToken);
         var product = await products.GetAsync(productId, cancellationToken);
         if (!food.Enabled || product is null || product.TenantId != actor.TenantId || food.AddOnGroups.Count == 0)
         {
@@ -196,7 +197,7 @@ public sealed class TillService(
             return [];
         }
 
-        var food = await foodSettings.GetAsync(actor.TenantId, cancellationToken);
+        var food = await licences.FoodAsync(foodSettings, actor.TenantId, cancellationToken);
         var parents = food.AddOnGroups.Count == 0
             ? new Dictionary<Guid, Guid?>()
             : (await categories.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(c => c.Id, c => c.ParentId);

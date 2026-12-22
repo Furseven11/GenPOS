@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Devices;
+using UniversalPOS.Application.Licensing;
 using UniversalPOS.Cloud.Api.Auth;
 using UniversalPOS.Contracts.Devices;
 
@@ -14,6 +15,7 @@ namespace UniversalPOS.Cloud.Api.Controllers;
 public sealed class DevicesController(
     EnrolDeviceHandler enrol,
     RefreshDeviceTokenHandler refresh,
+    DeviceLicenceIssuer licences,
     IClock clock) : ControllerBase
 {
     /// <summary>Enrols a device with a one-time activation code.</summary>
@@ -77,6 +79,27 @@ public sealed class DevicesController(
         try
         {
             return Ok(await refresh.RefreshAsync(request, cancellationToken));
+        }
+        catch (CloudRequestException ex)
+        {
+            return ProblemResults.From(this, ex);
+        }
+    }
+
+    /// <summary>What the business's plan allows on this device, signed. The device keeps it for when it is offline (Sprint 11).</summary>
+    [HttpGet("licence")]
+    [Authorize(Policy = DeviceAuthorization.DevicePolicy)]
+    [ProducesResponseType<SignedLicence>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<SignedLicence>> Licence(CancellationToken cancellationToken)
+    {
+        if (DeviceClaims.Read(User) is not { } device)
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            return Ok(await licences.IssueAsync(device.DeviceId, device.TenantId, cancellationToken));
         }
         catch (CloudRequestException ex)
         {

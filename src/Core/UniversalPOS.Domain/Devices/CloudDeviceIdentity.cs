@@ -14,7 +14,7 @@ public enum ActivationCodeKind
 public sealed class ActivationCode : Entity
 {
     public ActivationCode(Guid id, string codeHash, ActivationCodeKind kind, Guid? tenantId, Guid? branchId,
-        DateTimeOffset createdAt, DateTimeOffset expiresAt, string? note)
+        DateTimeOffset createdAt, DateTimeOffset expiresAt, string? note, Guid? accountId = null)
         : base(id)
     {
         CodeHash = Guard.Required(codeHash, nameof(codeHash), 128);
@@ -31,6 +31,7 @@ public sealed class ActivationCode : Entity
 
         TenantId = tenantId;
         BranchId = branchId;
+        AccountId = accountId;
         CreatedAt = Guard.Utc(createdAt, nameof(createdAt));
         ExpiresAt = expiresAt > createdAt ? Guard.Utc(expiresAt, nameof(expiresAt)) : throw new DomainException("Expiry must be in the future.");
         Note = Guard.Optional(note, nameof(note), 200);
@@ -45,6 +46,9 @@ public sealed class ActivationCode : Entity
     public Guid? TenantId { get; private set; }
 
     public Guid? BranchId { get; private set; }
+
+    /// <summary>The account (plan) a link-business code starts (Sprint 11).</summary>
+    public Guid? AccountId { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 

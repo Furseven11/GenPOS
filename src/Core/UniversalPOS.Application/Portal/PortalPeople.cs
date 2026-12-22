@@ -1,3 +1,4 @@
+using UniversalPOS.Application.Abstractions.Devices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using UniversalPOS.Application.Abstractions;
@@ -46,7 +47,7 @@ public sealed record PortalConflictRow(DateTimeOffset At, string Kind, string Re
 /// that every device downloads (server wins). PINs and passwords are never on the server: a PIN reset makes the PIN stop
 /// working on every device until a manager sets a new one there.
 /// </summary>
-public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQueries queries, IPortalAuditLog audit, IClock clock)
+public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQueries queries, IPortalAuditLog audit, IClock clock, IAccountStore accounts)
 {
     public const int ConflictsShown = 100;
 
@@ -94,6 +95,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
     {
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(input);
+        await PortalPlan.EnsureCentralAsync(accounts, actor, cancellationToken);
         string username;
         try
         {
@@ -140,6 +142,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
     {
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(input);
+        await PortalPlan.EnsureCentralAsync(accounts, actor, cancellationToken);
         var found = await store.MasterAsync(actor.TenantId, "user", input.Id, cancellationToken)
                     ?? throw new PortalNotFoundException("This user is not in your business.");
         if (found.RowVersion != input.RowVersion)
@@ -246,6 +249,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
     {
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(input);
+        await PortalPlan.EnsureCentralAsync(accounts, actor, cancellationToken);
         var found = await store.MasterAsync(actor.TenantId, "role", input.Id, cancellationToken)
                     ?? throw new PortalNotFoundException("This role is not in your business.");
         var p = JsonNode.Parse(found.PayloadJson)!.AsObject();

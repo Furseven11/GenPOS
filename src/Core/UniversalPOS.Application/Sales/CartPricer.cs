@@ -30,6 +30,7 @@ public sealed class CartPricer(
     Compliance.SpecialDiscountResolver specialResolver,
     Compliance.ComplianceService compliance,
     IFoodSettingsRepository foodSettings,
+    Licensing.LicenceGate licences,
     IMenuAvailabilityRepository menuAvailability,
     ICategoryRepository categories,
     IClock clock)
@@ -67,7 +68,7 @@ public sealed class CartPricer(
             ? await menuAvailability.ListSoldOutAsync(actor.BranchId, ct)
             : new HashSet<Guid>();
         var addOns = cart.Lines.Any(l => l.AddOnOf is not null) ? await AddOnContextAsync(actor.TenantId, ct) : null;
-        var food = addOns?.Settings ?? (cart.OrderType != OrderType.None ? await foodSettings.GetAsync(actor.TenantId, ct) : null);
+        var food = addOns?.Settings ?? (cart.OrderType != OrderType.None ? await licences.FoodAsync(foodSettings, actor.TenantId, ct) : null);
         if (cart.OrderType != OrderType.None && food is not { Enabled: true })
         {
             // Dine-in, take-out and delivery belong to the Carinderia till; a store sale never carries them.
@@ -351,7 +352,7 @@ public sealed class CartPricer(
     private sealed record AddOnContext(Domain.Food.FoodSettings Settings, IReadOnlyDictionary<Guid, Guid?> CategoryParents);
 
     private async Task<AddOnContext> AddOnContextAsync(Guid tenantId, CancellationToken ct) =>
-        new(await foodSettings.GetAsync(tenantId, ct), (await categories.ListAsync(tenantId, ct)).ToDictionary(c => c.Id, c => c.ParentId));
+        new(await licences.FoodAsync(foodSettings, tenantId, ct), (await categories.ListAsync(tenantId, ct)).ToDictionary(c => c.Id, c => c.ParentId));
 
     /// <summary>A category and its parents (an add-on group on "Ulam" also covers "Ulam › Pork").</summary>
     internal static IReadOnlyCollection<Guid> CategoryChain(Guid? categoryId, IReadOnlyDictionary<Guid, Guid?> parents)
@@ -398,7 +399,7 @@ public sealed class CartPricer(
 
     internal Task<SalesSettings> SettingsAsync(Guid tenantId, CancellationToken ct) => salesSettings.GetAsync(tenantId, ct);
 
-    internal Task<Domain.Food.FoodSettings> FoodSettingsAsync(Guid tenantId, CancellationToken ct) => foodSettings.GetAsync(tenantId, ct);
+    internal Task<Domain.Food.FoodSettings> FoodSettingsAsync(Guid tenantId, CancellationToken ct) => licences.FoodAsync(foodSettings, tenantId, ct);
 
     /// <summary>"₱100 worth": the quantity of the unit at its current price, rounded to the unit's decimals.</summary>
     internal async Task<decimal> QuantityForAmountAsync(Actor actor, Guid productId, Guid unitId, decimal amount, CancellationToken ct)

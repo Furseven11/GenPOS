@@ -28,6 +28,7 @@ public static class DeviceAuthorization
         var signingKey = new DeviceTokenSigningKey(configuration[$"{DeviceTokenOptions.Section}:SigningKeyPem"] ?? string.Empty);
         services.AddSingleton(signingKey);
         services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.IAccessTokenIssuer, JwtAccessTokenIssuer>();
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.ILicenceSigner, LicenceSigner>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(o =>

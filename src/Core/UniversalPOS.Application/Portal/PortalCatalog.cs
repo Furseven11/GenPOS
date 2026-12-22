@@ -1,3 +1,5 @@
+using UniversalPOS.Application.Abstractions.Devices;
+using UniversalPOS.Domain.Licensing;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -31,12 +33,28 @@ public sealed record PortalProductSave(Guid Id, long RowVersion, string Name, st
 
 public sealed class PortalCatalogException(string message) : Exception(message);
 
+/// <summary>What the account's plan leaves out on the portal (docs/SPRINT-11.md §4).</summary>
+public static class PortalPlan
+{
+    /// <summary>A business without an account row is not limited, like a device without a licence.</summary>
+    public static bool HasCentral(AccountInfo? account) => account?.Plan.Includes(PlanFeatures.Central) ?? true;
+
+    internal static async Task EnsureCentralAsync(IAccountStore accounts, PortalActor actor, CancellationToken cancellationToken)
+    {
+        var account = await accounts.ForTenantAsync(actor.TenantId, cancellationToken);
+        if (!HasCentral(account))
+        {
+            throw new PortalCatalogException($"Changing products and staff on the portal is not in the {account!.Plan.Name} plan. Change them on your device.");
+        }
+    }
+}
+
 /// <summary>
 /// Portal side of central management (Sprint 10 Step 3): the owner edits a product's details and prices for all stores or
 /// one store. The change becomes a new version in the server's master store; devices take it on their next download
 /// (server wins). Prices are never overwritten: each change is a new price from now on, like on the device.
 /// </summary>
-public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueries queries, IPortalAuditLog audit, IClock clock)
+public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueries queries, IPortalAuditLog audit, IClock clock, IAccountStore accounts)
 {
     public const int PageSize = 50;
 
@@ -77,6 +95,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
     {
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(input);
+        await PortalPlan.EnsureCentralAsync(accounts, actor, cancellationToken);
         var found = await store.ProductAsync(actor.TenantId, input.Id, cancellationToken) ?? throw new PortalNotFoundException("This product is not in your business.");
         if (found.RowVersion != input.RowVersion)
         {

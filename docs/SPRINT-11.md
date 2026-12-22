@@ -119,3 +119,31 @@ this order. Sign-up stays closed (`Portal:SignUpOpen=false`) until Sprint 10 Ste
 3. Portal: sign in; the dashboard, reports, products and staff show the same as before.
 4. On the PC make a sale and press Sync now: it uploads and shows on the dashboard.
 5. `tm-backup.sh verify` says OK.
+
+### Step 2 — plans and the device licence (server, portal and app 0.23.0)
+
+- **Plans** are rows in `platform.plans`: `UNLIMITED`, `PAID` and `TRIAL` (values of §4). Every business linked before this
+  step is `UNLIMITED`, and so is one linked with `activation-code create --kind link-business` unless `--plan` is given.
+- **Trial start**: the 30 days count from the first device's link, not from sign-up. The device sends a hash of its machine id,
+  so a device gets one trial, also after a reinstall. An app older than 0.23.0 can't start a trial.
+- **Licence**: the server signs plan, features, limits and end date for one device with its device-token key. The app gets it
+  when linking and renews it with every upload run, checks it offline, and ignores one that is changed or for another device.
+- **What the app does with it**: plan features left out are refused with "not in your plan" (viewing, collecting and voiding what
+  exists stays open), a notice on Home from 7 days before the end, 7 days' grace, then no new sales. Viewing, returns, readings,
+  exports, backups and uploads always work. Setting the clock back doesn't make a trial longer.
+- **Without a licence nothing is limited**: a business that was never linked ("Start offline"), or a server without this step.
+  So a trial's limits start when the device is linked. Limiting unlinked installs is the open question of the licensing plan.
+- **Portal**: the Devices page shows the plan and refuses a join code above the device limit; Products, Staff and Lost edits are
+  left out on a plan without central management.
+
+#### Step 2 test
+
+1. Update the server first, then build and install app 0.23.0 on the PC.
+2. Press Sync now, open *Settings › Cloud account*: it shows plan **Unlimited**. Selling, carinderia, utang and the portal work
+   as before.
+3. Trial, on a **test** install only (a second Windows account or a phone, not the PC with your data):
+   `tm-admin.sh activation-code create --kind link-business --plan TRIAL --hours 24 --note "Trial test"`, start a new business
+   offline, link it with the code.
+4. That device now says **Free trial**; carinderia, e-wallet, charging to utang, suppliers and product import are refused; a normal
+   sale works and uploads.
+5. Try to link the same device to a second trial (new code, new business): refused.

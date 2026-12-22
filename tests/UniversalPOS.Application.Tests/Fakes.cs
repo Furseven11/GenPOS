@@ -274,8 +274,26 @@ internal sealed class TestApp : IDisposable
 
 /// <summary>Fake cloud: records requests and returns canned answers, or throws a configured problem.</summary>
 internal sealed class FakeCloud : UniversalPOS.Application.Abstractions.Devices.ICloudDeviceApi,
-    UniversalPOS.Application.Abstractions.Devices.IDeviceKeyStore, UniversalPOS.Application.Abstractions.Devices.IDeviceCredentialVault
+    UniversalPOS.Application.Abstractions.Devices.IDeviceKeyStore, UniversalPOS.Application.Abstractions.Devices.IDeviceCredentialVault,
+    UniversalPOS.Application.Abstractions.Devices.IHardwareIdentity, UniversalPOS.Application.Abstractions.Devices.IDeviceSignatureVerifier
 {
+    /// <summary>The plan this fake cloud gives out; null = a server from before plans existed.</summary>
+    public UniversalPOS.Contracts.Devices.LicencePayload? Plan { get; set; }
+
+    public string? Hash => "HARDWARE";
+
+    public bool IsSupportedPublicKey(string publicKeySpkiBase64) => true;
+
+    public bool Verify(string publicKeySpkiBase64, byte[] data, string signatureBase64) => signatureBase64 == "good";
+
+    public static UniversalPOS.Contracts.Devices.SignedLicence Sign(UniversalPOS.Contracts.Devices.LicencePayload plan, string signature = "good") =>
+        new(System.Text.Json.JsonSerializer.Serialize(plan, System.Text.Json.JsonSerializerOptions.Web), signature, "KEY");
+
+    public Task<UniversalPOS.Contracts.Devices.SignedLicence> GetLicenceAsync(string accessToken, CancellationToken cancellationToken = default) =>
+        FailWith is not null ? throw FailWith
+        : Plan is not null ? Task.FromResult(Sign(Plan))
+        : throw new UniversalPOS.Application.Devices.CloudRequestException(string.Empty, 404, "no plans");
+
     public List<UniversalPOS.Contracts.Devices.EnrolDeviceRequest> Enrolments { get; } = [];
     public UniversalPOS.Application.Abstractions.Devices.StoredDeviceCredential? Stored { get; set; }
     public UniversalPOS.Application.Devices.CloudRequestException? FailWith { get; set; }
@@ -294,7 +312,8 @@ internal sealed class FakeCloud : UniversalPOS.Application.Abstractions.Devices.
         Enrolments.Add(request);
         var snapshot = request.Business ?? JoinSnapshot ?? throw new InvalidOperationException("No snapshot configured.");
         return Task.FromResult(new UniversalPOS.Contracts.Devices.EnrolDeviceResponse(request.Device.DeviceId, snapshot.TenantId,
-            snapshot.BranchId, snapshot, Tokens("r0")));
+            snapshot.BranchId, snapshot, Tokens("r0"),
+            Plan is null ? null : Sign(Plan = Plan with { DeviceId = request.Device.DeviceId, TenantId = snapshot.TenantId })));
     }
 
     public Task<UniversalPOS.Contracts.Devices.TokenNonceResponse> GetNonceAsync(Guid deviceId, CancellationToken cancellationToken = default) =>

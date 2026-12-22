@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Devices;
+using UniversalPOS.Application.Licensing;
 using UniversalPOS.Contracts.Devices;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Devices;
@@ -13,13 +14,16 @@ public sealed record CreatedActivationCode(string Code, ActivationCodeKind Kind,
 /// <summary>Server side: owner/admin CLI creates one-time activation codes (docs/SPRINT-02.md).</summary>
 public sealed partial class CreateActivationCodeHandler(
     ICloudDeviceStore store,
+    IAccountStore accounts,
     DeviceTokenOptions options,
     IIdGenerator ids,
     IClock clock,
     ILogger<CreateActivationCodeHandler> logger)
 {
+    /// <param name="accountId">Link-business codes: the signed-up account. Left out by the server's admin command, which opens a new one.</param>
+    /// <param name="planCode">Plan of that new account; unlimited when left out.</param>
     public async Task<CreatedActivationCode> HandleAsync(ActivationCodeKind kind, string? tenantCode, string? branchCode,
-        int? validHours = null, string? note = null, CancellationToken cancellationToken = default)
+        int? validHours = null, string? note = null, CancellationToken cancellationToken = default, Guid? accountId = null, string? planCode = null)
     {
         Guid? tenantId = null;
         Guid? branchId = null;
@@ -34,7 +38,20 @@ public sealed partial class CreateActivationCodeHandler(
                 throw new CloudRequestException(DeviceProblemTypes.CodeInvalid, 400, "That store is closed.");
             }
 
+            await PlanLimits.EnsureRoomForDeviceAsync(accounts, tenant.Id, null, cancellationToken);
             (tenantId, branchId) = (tenant.Id, branch.Id);
+        }
+
+        var newAccount = kind == ActivationCodeKind.LinkBusiness && accountId is null;
+        planCode = string.IsNullOrWhiteSpace(planCode) ? DefaultPlan : planCode.Trim().ToUpperInvariant();
+        if (newAccount)
+        {
+            if ((await accounts.PlansAsync(cancellationToken)).All(p => p.Code != planCode))
+            {
+                throw new CloudRequestException(DeviceProblemTypes.CodeInvalid, 400, $"There is no plan '{planCode}'.");
+            }
+
+            accountId = ids.NewId();
         }
 
         var code = CloudSecrets.NewActivationCode();
@@ -46,16 +63,22 @@ public sealed partial class CreateActivationCodeHandler(
         }
 
         var entity = new ActivationCode(ids.NewId(), CloudSecrets.Hash(DeviceSigning.NormalizeCode(code)), kind, tenantId, branchId,
-            now, now.AddHours(hours), note);
-        await store.ExecuteAsync(_ =>
+            now, now.AddHours(hours), note, kind == ActivationCodeKind.LinkBusiness ? accountId : null);
+        await store.ExecuteAsync(async ct =>
         {
+            if (newAccount)
+            {
+                await accounts.CreateAsync(accountId!.Value, planCode, null, now, ct);
+            }
+
             store.Add(entity);
-            return Task.CompletedTask;
         }, cancellationToken);
 
         LogCreated(logger, entity.Id, kind, entity.ExpiresAt);
         return new CreatedActivationCode(code, kind, entity.ExpiresAt, tenantCode, branchCode);
     }
+
+    private const string DefaultPlan = "UNLIMITED";
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Activation code {CodeId} ({Kind}) created, expires {ExpiresAt}")]
     private static partial void LogCreated(ILogger logger, Guid codeId, ActivationCodeKind kind, DateTimeOffset expiresAt);
@@ -67,6 +90,8 @@ public sealed partial class EnrolDeviceHandler(
     ITenantScope tenantScope,
     IDeviceSignatureVerifier signatures,
     DeviceTokenIssuer tokens,
+    IAccountStore accounts,
+    DeviceLicenceIssuer licences,
     IIdGenerator ids,
     IClock clock,
     ILogger<EnrolDeviceHandler> logger)
@@ -104,7 +129,7 @@ public sealed partial class EnrolDeviceHandler(
         await store.ExecuteAsync(async ct =>
         {
             var (tenant, profile, branch) = code.Kind == ActivationCodeKind.LinkBusiness
-                ? await CreateBusinessAsync(request, now, ct)
+                ? await CreateBusinessAsync(code, request, now, ct)
                 : await LoadBranchAsync(code, request, ct);
 
             if (await store.TenantOfDeviceAsync(request.Device.DeviceId, ct) is { } owner && owner != tenant.Id)
@@ -139,9 +164,11 @@ public sealed partial class EnrolDeviceHandler(
                 await store.RevokeRefreshTokensAsync(device.Id, null, now, ct);
             }
 
+            await PlanLimits.EnsureRoomForDeviceAsync(accounts, tenant.Id, device.Id, ct);
             code.MarkUsed(device.Id, now);
             var issued = tokens.IssueNewFamily(device.Id, tenant.Id, branch.Id, now);
-            response = new EnrolDeviceResponse(device.Id, tenant.Id, branch.Id, Snapshot(tenant, profile, branch), issued);
+            response = new EnrolDeviceResponse(device.Id, tenant.Id, branch.Id, Snapshot(tenant, profile, branch), issued,
+                await licences.IssueAsync(device.Id, tenant.Id, ct));
         }, cancellationToken);
 
         LogEnrolled(logger, request.Device.DeviceId, response!.TenantId, response.BranchId, code.Kind);
@@ -152,7 +179,7 @@ public sealed partial class EnrolDeviceHandler(
         tenant.Id, tenant.Code, tenant.Name, profile.Id, profile.LegalName, profile.TradeName, profile.CurrencyCode, profile.TimeZone,
         branch.Id, branch.Code, branch.Name, branch.Address, branch.TimeZone);
 
-    private async Task<(Tenant, BusinessProfile, Branch)> CreateBusinessAsync(EnrolDeviceRequest request, DateTimeOffset now, CancellationToken ct)
+    private async Task<(Tenant, BusinessProfile, Branch)> CreateBusinessAsync(ActivationCode code, EnrolDeviceRequest request, DateTimeOffset now, CancellationToken ct)
     {
         var b = request.Business ?? throw new CloudRequestException(DeviceProblemTypes.CodeInvalid, 400,
             "This code links an offline business; the business details are missing.");
@@ -173,7 +200,21 @@ public sealed partial class EnrolDeviceHandler(
         store.Add(tenant);
         store.Add(profile);
         store.Add(branch);
-        return (tenant, profile, branch);
+
+        var started = code.AccountId is { } account
+            ? await accounts.StartAsync(account, tenant.Id, request.Device.HardwareHash, now, ct)
+            : StartAccountResult.NotFound;
+        return started switch
+        {
+            StartAccountResult.Started => (tenant, profile, branch),
+            StartAccountResult.Suspended => throw new CloudRequestException(DeviceProblemTypes.PlanLimit, 409, "This account is suspended. Contact support."),
+            StartAccountResult.DeviceUnknown => throw new CloudRequestException(DeviceProblemTypes.PlanLimit, 409,
+                "The free trial needs TindahanMate 0.23.0 or later. Update the app, then use the same code."),
+            StartAccountResult.DeviceHadTrial => throw new CloudRequestException(DeviceProblemTypes.PlanLimit, 409,
+                "This device already had a free trial. Ask for a paid plan to link it."),
+            StartAccountResult.AlreadyStarted => throw Conflict("This account already has a business. Add this device with a device code from the portal."),
+            _ => throw new CloudRequestException(DeviceProblemTypes.CodeInvalid, 400, "This activation code is no longer valid. Create a new one."),
+        };
     }
 
     private async Task<(Tenant, BusinessProfile, Branch)> LoadBranchAsync(ActivationCode code, EnrolDeviceRequest request, CancellationToken ct)

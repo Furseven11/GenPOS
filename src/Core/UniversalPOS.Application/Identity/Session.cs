@@ -10,10 +10,11 @@ public sealed record SessionInfo(
     Guid DeviceId,
     bool IsOwner,
     IReadOnlySet<string> Permissions,
-    DateTimeOffset SignedInAt)
+    DateTimeOffset SignedInAt,
+    IReadOnlySet<string>? NotInPlan = null)
 {
     /// <summary>For showing/hiding buttons only. Commands always re-check in the Application layer.</summary>
-    public bool Has(string permission) => IsOwner || Permissions.Contains(permission);
+    public bool Has(string permission) => NotInPlan?.Contains(permission) != true && (IsOwner || Permissions.Contains(permission));
 }
 
 public interface ICurrentSession
@@ -26,6 +27,9 @@ public interface ICurrentSession
     event EventHandler? Changed;
 
     void Start(SessionInfo session);
+
+    /// <summary>The plan changed: buttons of features outside it disappear without a new sign-in.</summary>
+    void ApplyPlan(IReadOnlySet<string> notInPlan);
 
     void Lock();
 
@@ -72,6 +76,22 @@ public sealed class CurrentSession : ICurrentSession
         {
             _current = session;
             _locked = false;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void ApplyPlan(IReadOnlySet<string> notInPlan)
+    {
+        ArgumentNullException.ThrowIfNull(notInPlan);
+        lock (_gate)
+        {
+            if (_current is null || notInPlan.SetEquals(_current.NotInPlan ?? new HashSet<string>()))
+            {
+                return;
+            }
+
+            _current = _current with { NotInPlan = notInPlan };
         }
 
         Changed?.Invoke(this, EventArgs.Empty);

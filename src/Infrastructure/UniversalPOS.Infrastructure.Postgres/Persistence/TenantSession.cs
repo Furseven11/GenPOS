@@ -13,9 +13,9 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence;
 internal sealed class TenantSession(ITenantScope scope, bool identityStore = false) : IDbConnectionInterceptor, IDbCommandInterceptor,
     IDbTransactionInterceptor
 {
-    private (Guid? Tenant, string? Code)? _applied;
+    private (Guid? Tenant, Guid? Account, string? Code)? _applied;
 
-    private bool UpToDate => _applied == (scope.TenantId, scope.CodeHash);
+    private bool UpToDate => _applied == (scope.TenantId, scope.AccountId, scope.CodeHash);
 
     private DbCommand? SettingFor(DbCommand command)
     {
@@ -27,8 +27,9 @@ internal sealed class TenantSession(ITenantScope scope, bool identityStore = fal
         var set = command.Connection!.CreateCommand();
         set.Transaction = command.Transaction;
         set.CommandText = "SELECT set_config('tm.tenant_id', @tenant, false), set_config('tm.code_hash', @code, false), " +
-                          "set_config('tm.identity', @identity, false)";
+                          "set_config('tm.account_id', @account, false), set_config('tm.identity', @identity, false)";
         Add(set, "tenant", scope.TenantId?.ToString() ?? string.Empty);
+        Add(set, "account", scope.AccountId?.ToString() ?? string.Empty);
         Add(set, "code", scope.CodeHash ?? string.Empty);
         Add(set, "identity", identityStore ? "on" : "off");
         return set;
@@ -48,7 +49,7 @@ internal sealed class TenantSession(ITenantScope scope, bool identityStore = fal
         if (set is not null)
         {
             set.ExecuteNonQuery();
-            _applied = (scope.TenantId, scope.CodeHash);
+            _applied = (scope.TenantId, scope.AccountId, scope.CodeHash);
         }
     }
 
@@ -58,7 +59,7 @@ internal sealed class TenantSession(ITenantScope scope, bool identityStore = fal
         if (set is not null)
         {
             await set.ExecuteNonQueryAsync(ct);
-            _applied = (scope.TenantId, scope.CodeHash);
+            _applied = (scope.TenantId, scope.AccountId, scope.CodeHash);
         }
     }
 

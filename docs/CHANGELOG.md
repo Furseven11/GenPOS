@@ -3,6 +3,17 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.23.0 — plans and the free trial (unreleased) — minor
+
+- A linked device now knows its account's plan from the server and shows it under Settings › Cloud account. Existing businesses are
+  on the Unlimited plan and notice nothing.
+- Free trial plan: 1 store, 1 device, 30 days, without carinderia, e-wallet and bills, new utang, suppliers, product import and
+  portal management. A notice shows from 7 days before the end; after 7 days' grace new sales stop. Every record stays viewable,
+  exportable and uploaded, and nothing is deleted.
+- Portal: Devices shows the plan; a device above the plan's limit is refused.
+- Update the server before installing this app. No change to printed documents, numbering, totals or stored records.
+  `com.universalpos.app` 0.23.0 (25).
+
 ## Server — each business's data kept apart (unreleased) — minor
 
 - PostgreSQL itself now refuses one business's rows to another (row-level security on every table). The API, portal, table

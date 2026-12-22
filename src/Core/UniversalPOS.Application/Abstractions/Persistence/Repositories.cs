@@ -57,6 +57,10 @@ public static class AppSettingKeys
     public const string CloudRevokedAt = "cloud.revoked_at";
     public const string CloudLastTokenRefreshAt = "cloud.last_token_refresh_at";
 
+    /// <summary>The plan as the server signed it last (Sprint 11), and the latest time this device has seen.</summary>
+    public const string CloudLicence = "cloud.licence";
+    public const string CloudLicenceSeenAt = "cloud.licence_seen_at";
+
     /// <summary>Set (UTC, ISO 8601) when this device's data was moved to another device with a move file (Sprint 09).
     /// The device is read-only from then on.</summary>
     public const string DeviceMovedAt = "device.moved_at";

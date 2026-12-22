@@ -28,6 +28,7 @@ public sealed class BusinessAdministrationHandler(
     IBusinessProfileRepository profiles,
     IBranchRepository branches,
     IDeviceRepository devices,
+    Licensing.LicenceGate licences,
     IUnitOfWork unitOfWork,
     IOutboxWriter outbox,
     IAuditLog auditLog,
@@ -91,6 +92,7 @@ public sealed class BusinessAdministrationHandler(
         ArgumentNullException.ThrowIfNull(command);
         var actor = await authorization.EnsureAsync(Permissions.BranchesManage, command.ApprovalId, cancellationToken);
         var existing = await branches.ListAsync(actor.TenantId, cancellationToken);
+        await licences.EnsureRoomForStoreAsync(existing.Count(b => b.Status == BranchStatus.Active), cancellationToken);
         var profile = await profiles.GetByTenantAsync(actor.TenantId, cancellationToken);
 
         Branch branch = null!;
