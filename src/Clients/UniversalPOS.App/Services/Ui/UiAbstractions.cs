@@ -134,6 +134,26 @@ public static class Routes
     public const string Transfers = "transfers";
     public const string Transfer = "transfer";
 
+    // Computers and gadgets (docs/SPRINT-14.md).
+    public const string Gadgets = "gadgets";
+    public const string Serials = "serials";
+    public const string Jobs = "jobs";
+    public const string Job = "job";
+    public const string Quotations = "quotations";
+    public const string Quotation = "quotation";
+    public const string Reservations = "reservations";
+    public const string Reservation = "reservation";
+    public const string Installments = "installments";
+    public const string GadgetSettings = "gadgetsettings";
+
+    /// <summary>Query parameters that open Sell with the items of a quotation, reservation or job.</summary>
+    public const string QuotationParameter = "quotation";
+    public const string ReservationParameter = "reservation";
+    public const string JobParameter = "job";
+
+    /// <summary>Query parameter that carries a serial number.</summary>
+    public const string SerialParameter = "serial";
+
     public const string Till = "till";
 
     /// <summary>The Carinderia till: the same Sell screen with menu items and the food controls only (opened with <see cref="ModeParameter"/>).</summary>

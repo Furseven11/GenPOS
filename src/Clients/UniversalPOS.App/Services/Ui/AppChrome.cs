@@ -42,13 +42,16 @@ public sealed partial class AppChrome : ObservableObject
         Items =
         [
             new NavItem(Icons.Home, "Home", "home", _ => true),
-            new NavItem(Icons.PointOfSale, "Sell", Routes.Till, s => _modules.Store && s.Has(Permissions.SalesSell)),
+            new NavItem(Icons.PointOfSale, "Sell", Routes.Till, s => _modules.Sell && s.Has(Permissions.SalesSell)),
             new NavItem(Icons.LunchDining, "Fast food & café", Routes.FastOrder, s => _modules.FastFood && s.Has(Permissions.SalesSell)),
             new NavItem(Icons.ReceiptLong, "Sales", Routes.Sales, s => s.Has(Permissions.SalesSell)),
             new NavItem(Icons.CurrencyExchange, "E-wallet & bills", Routes.Services, s => _modules.EServices && s.Has(Permissions.ServicesSell)),
 
             // Carinderia (Sprint 08e): all the food service screens, shown only when food service is on.
             new NavItem(Icons.Restaurant, "Carinderia", Routes.Carinderia, _ => _modules.Food || _openOrdersLeft),
+
+            // Computers and gadgets (Sprint 14): serials, claims, quotations, deposits and installments.
+            new NavItem(Icons.Smartphone, "Computers & gadgets", Routes.Gadgets, s => _modules.Gadgets && s.Has(Permissions.SalesSell)),
             new NavItem(Icons.Inventory2, "Products", Routes.Products, _ => true),
             new NavItem(Icons.StackedBarChart, "Stock", Routes.Stock, s => s.Has(Permissions.InventoryView)),
             new NavItem(Icons.Group, "Customers & utang", Routes.Customers, s => s.Has(Permissions.CustomersView)),
@@ -156,7 +159,7 @@ public sealed partial class AppChrome : ObservableObject
     public ActiveModules Modules => _modules;
 
     /// <summary>The screen "Start selling" opens: the first kind of selling that is on.</summary>
-    public string SellRoute => _modules.Store ? Routes.Till : _modules.FastFood ? Routes.FastOrder : Routes.Carinderia;
+    public string SellRoute => _modules.Sell ? Routes.Till : _modules.FastFood ? Routes.FastOrder : Routes.Carinderia;
 
     /// <summary>Shows the menu items of what this store sells (also called after the choice or the food settings are saved).</summary>
     public async Task RefreshModulesAsync()
@@ -256,6 +259,15 @@ public sealed partial class AppChrome : ObservableObject
         [Routes.TodaysMenu] = Routes.Carinderia,
         [Routes.FoodTill] = Routes.Carinderia,
         [Routes.FoodSettings] = Routes.Carinderia,
+        [Routes.Serials] = Routes.Gadgets,
+        [Routes.Jobs] = Routes.Gadgets,
+        [Routes.Job] = Routes.Gadgets,
+        [Routes.Quotations] = Routes.Gadgets,
+        [Routes.Quotation] = Routes.Gadgets,
+        [Routes.Reservations] = Routes.Gadgets,
+        [Routes.Reservation] = Routes.Gadgets,
+        [Routes.Installments] = Routes.Gadgets,
+        [Routes.GadgetSettings] = Routes.Gadgets,
         [Routes.StoreModules] = Routes.Settings,
         [Routes.ReadyList] = Routes.FastOrder,
         [Routes.FastSetup] = Routes.FastOrder,

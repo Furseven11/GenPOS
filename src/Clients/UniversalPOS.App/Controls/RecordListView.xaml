@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Controls.RecordListView"
+             x:DataType="vm:RecordListViewModel">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Entry Text="{Binding SearchText, Mode=TwoWay}" Placeholder="Name, number, phone or serial number" ReturnCommand="{Binding LoadCommand}" />
+            <Button Grid.Column="1" Text="Find" Style="{StaticResource SecondaryButton}" Command="{Binding LoadCommand}" />
+        </Grid>
+        <HorizontalStackLayout Grid.Row="1" Spacing="8">
+            <Switch IsToggled="{Binding ShowFinished, Mode=TwoWay}" VerticalOptions="Center" />
+            <Label Text="Show finished ones too" VerticalOptions="Center" />
+        </HorizontalStackLayout>
+        <Label Grid.Row="2" Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+        <CollectionView Grid.Row="3" ItemsSource="{Binding Rows}" SelectionMode="Single" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                        SelectionChangedCommand="{Binding OpenSelectedCommand}">
+            <CollectionView.EmptyView>
+                <Label Text="Nothing here yet." Style="{StaticResource Caption}" Padding="8" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:RecordRow">
+                    <VerticalStackLayout Padding="8,10">
+                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                        <Label Text="{Binding Alert}" TextColor="{StaticResource WarningText}" IsVisible="{Binding HasAlert}" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentView>
