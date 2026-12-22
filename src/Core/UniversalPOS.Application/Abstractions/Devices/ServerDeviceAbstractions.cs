@@ -9,6 +9,13 @@ public interface ICloudDeviceStore
     /// <summary>Runs <paramref name="work"/> in one database transaction and saves all staged changes.</summary>
     Task ExecuteAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken = default);
 
+    /// <summary>The account a device is enrolled in, asked before the account is known (enrolment and token refresh). Null if unknown.</summary>
+    Task<Guid?> TenantOfDeviceAsync(Guid deviceId, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether any account already uses this business id or business code. Says nothing else about that account.</summary>
+    Task<BusinessClash> FindBusinessClashAsync(Guid tenantId, string code, CancellationToken cancellationToken = default);
+
+    /// <summary>Before the account is known, only the code presented in <see cref="ITenantScope.PresentCode"/> can be found.</summary>
     Task<ActivationCode?> FindActivationCodeAsync(string codeHash, CancellationToken cancellationToken = default);
 
     void Add(ActivationCode code);
@@ -49,6 +56,13 @@ public interface ICloudDeviceStore
     void Add(DeviceNonce nonce);
 
     Task<IReadOnlyList<DeviceListItem>> ListDevicesAsync(CancellationToken cancellationToken = default);
+}
+
+public enum BusinessClash
+{
+    None,
+    SameBusiness,
+    CodeInUse,
 }
 
 public sealed record DeviceListItem(Guid DeviceId, string DeviceName, string TenantCode, string BranchCode, string Platform,

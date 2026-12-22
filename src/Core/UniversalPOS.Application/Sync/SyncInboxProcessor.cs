@@ -1,6 +1,8 @@
+using System.Data.Common;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Cash;
 using UniversalPOS.Application.Catalog;
@@ -21,12 +23,27 @@ namespace UniversalPOS.Application.Sync;
 /// Step 3 files master data (catalog, customers, suppliers, stores, roles, users) for the devices' download.
 /// Other record types (open orders, settings) stay in the inbox as processed.
 /// </summary>
-public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTerminalStore terminals, IClock clock)
+public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTerminalStore terminals, ITenantScope tenantScope, IClock clock)
 {
+    /// <summary>At most this many records per account and round, so one busy account can't hold up the others.</summary>
     public const int BatchSize = 200;
+
+    private const int AccountsPerRound = 20;
 
     /// <returns>How many inbox rows were handled (processed or parked).</returns>
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken = default)
+    {
+        var handled = 0;
+        foreach (var tenantId in await store.TenantsWithPendingAsync(AccountsPerRound, cancellationToken))
+        {
+            tenantScope.Enter(tenantId);
+            handled += await RunAccountAsync(cancellationToken);
+        }
+
+        return handled;
+    }
+
+    private async Task<int> RunAccountAsync(CancellationToken cancellationToken)
     {
         var pending = await store.NextPendingAsync(BatchSize, cancellationToken);
         foreach (var e in pending)
@@ -39,6 +56,11 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
             catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException or KeyNotFoundException)
             {
                 problem = $"Unreadable record: {ex.Message}";
+            }
+            catch (DbException ex) when (IsRefusedRecord(ex.SqlState))
+            {
+                // The database refused this one record (a value that doesn't fit, or an id that belongs to another account).
+                problem = $"The database refused this record ({ex.SqlState}).";
             }
 
             if (problem is null)
@@ -53,6 +75,10 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
 
         return pending.Count;
     }
+
+    /// <summary>SQLSTATE class 22 (bad value), 23 (constraint) and 42501 (row-level security). Anything else, such as a lost connection, is retried.</summary>
+    private static bool IsRefusedRecord(string? sqlState) =>
+        sqlState is "42501" || (sqlState is { Length: 5 } && (sqlState.StartsWith("22", StringComparison.Ordinal) || sqlState.StartsWith("23", StringComparison.Ordinal)));
 
     /// <returns>null when applied; otherwise why it was parked.</returns>
     private async Task<string?> ApplyAsync(PendingInboxEvent e, CancellationToken ct)

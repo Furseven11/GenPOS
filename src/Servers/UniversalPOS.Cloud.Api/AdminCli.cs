@@ -1,8 +1,12 @@
 using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Cloud.Api.Auth;
 using UniversalPOS.Domain.Devices;
+using UniversalPOS.Infrastructure.Postgres.Persistence;
+using UniversalPOS.Infrastructure.Postgres.Portal;
 
 namespace UniversalPOS.Cloud.Api;
 
@@ -16,8 +20,11 @@ namespace UniversalPOS.Cloud.Api;
 /// dotnet UniversalPOS.Cloud.Api.dll admin device list
 /// dotnet UniversalPOS.Cloud.Api.dll admin device revoke &lt;device-id&gt; [--reason "lost"]
 /// dotnet UniversalPOS.Cloud.Api.dll admin sync status|parked|retry-parked
+/// dotnet UniversalPOS.Cloud.Api.dll admin db migrate      (tm_migrate login; install.sh runs it)
 /// dotnet UniversalPOS.Cloud.Api.dll admin signing-key generate
 /// </code>
+/// On the server these run in their own short-lived container with the tm_support login (sees every account), never in
+/// the API's; each command is written to the audit log.
 /// </summary>
 internal static class AdminCli
 {
@@ -40,6 +47,26 @@ internal static class AdminCli
         ArgumentNullException.ThrowIfNull(args);
         await using var scope = services.CreateAsyncScope();
         var sp = scope.ServiceProvider;
+        if (args is ["admin", "db", "migrate"])
+        {
+            await sp.GetRequiredService<CloudDbContext>().Database.MigrateAsync(ct);
+            await sp.GetRequiredService<PortalIdentityDbContext>().Database.MigrateAsync(ct);
+            output.WriteLine("The database is up to date.");
+            return 0;
+        }
+
+        var result = await RunCommandAsync(sp, args, output, ct);
+        if (result != 2)
+        {
+            await sp.GetRequiredService<IPortalAuditLog>().WriteAsync(null, null, "support.command",
+                string.Join(' ', args.Skip(1)) + (result == 0 ? string.Empty : " (refused)"), ct);
+        }
+
+        return result;
+    }
+
+    private static async Task<int> RunCommandAsync(IServiceProvider sp, string[] args, TextWriter output, CancellationToken ct)
+    {
         try
         {
             switch (args)

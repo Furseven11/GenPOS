@@ -3,7 +3,7 @@
 Status: **APPROVED by the owner Dec 22 with all suggested answers** (option A, 30-day trial with 1 store and 1 device,
 7 days' grace, upgrades approved by hand, build after Sprint 10 Step 4). Sign-up codes are sent from
 **`possupport@fourseventechnology.com`** (Hostinger mailbox; its SMTP password goes only in the server `.env`). Nothing
-here is built yet. Depends on Sprint 10 Step 4 (portal
+was built when this was approved; see §8 for what is built. Going live depends on Sprint 10 Step 4 (portal
 online over HTTPS at `pos.fourseventechnology.com`), because sign-up and Google sign-in need a public HTTPS address.
 
 ## 1. What the owner asked (Dec 22)
@@ -41,8 +41,10 @@ Option A in detail (also closes the security audit's finding 5):
 - **Three database logins**: `tm_migrate` (changes tables, used only by migrations), `tm_api` and `tm_portal` (read and
   write rows only, `NOBYPASSRLS`, not owners of the tables). Today everything uses one login.
 - `ENABLE` + `FORCE ROW LEVEL SECURITY` on every tenant table, policy `tenant_id = current_setting('tm.tenant_id')::uuid`.
-- The account is set **per transaction** from the signed-in device or owner (never from what the request says), with
-  `set_config('tm.tenant_id', …, true)`, so a pooled connection can't carry it into the next request.
+- The account is set **per connection use** from the signed-in device or owner (never from what the request says), with
+  `set_config('tm.tenant_id', …)` before the first command each time a connection is taken from the pool (also when there
+  is no account, and again after a rollback), so a pooled connection can't carry it into the next request. (The plan said
+  per transaction; most reads run outside one, so this covers more. Tested with a pool of one connection.)
 - If the setting is missing, the policy matches **nothing** (fails closed).
 - Admin CLI keeps a separate, audited cross-account login for support (parked records, device list).
 - **Tests**: for every table, account B tries to read, change and count account A's rows through the API, the portal
@@ -94,3 +96,26 @@ licensing plan comes into this sprint; per-plan device limits come with it.
 4. You approve paid upgrades by hand (no billing yet)?
 5. Email sign-up codes sent from your Hostinger mailbox (which address)? Or Google-only sign-up at first?
 6. Does this sprint start after Sprint 10 Step 4, as planned? (Sign-up can't open before HTTPS.)
+
+## 8. As built
+
+The owner asked on Dec 22 to go on, so the four steps are built one after the other, each its own commit, and are tested in
+this order. Sign-up stays closed (`Portal:SignUpOpen=false`) until Sprint 10 Step 4 is live.
+
+### Step 1 — data separation (server only, no app change)
+
+- Rules, logins and functions: `docs/DATABASE.md`, `docs/SECURITY.md` §6, `deployment/cloud/README.md`.
+- The API takes the account from the device's token, the portal from the owner's sign-in cookie. Uploads are filed account by
+  account; a record that points into another account is set aside, never filed.
+- Tests: `AccountSeparationTests` (every table, both logins, reads, changes, inserts, moving a row, switching the rules
+  off, one shared connection); the API and portal test suites run with the restricted logins.
+- Adding `tm-backup.sh restore-account`.
+
+#### Step 1 test
+
+1. Update the server (first time: download the new script before running it, see `SERVER-SETUP-FOR-CLAUDE-CODE.md` §3).
+   `install.sh` says "Database logins and rights are set." twice and "The database is up to date."
+2. `tm-admin.sh device list` and `sync status` show the same devices and counts as before.
+3. Portal: sign in; the dashboard, reports, products and staff show the same as before.
+4. On the PC make a sale and press Sync now: it uploads and shows on the dashboard.
+5. `tm-backup.sh verify` says OK.

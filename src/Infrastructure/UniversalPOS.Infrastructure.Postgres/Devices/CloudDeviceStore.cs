@@ -32,6 +32,17 @@ internal sealed class CloudDeviceStore(CloudDbContext db) : ICloudDeviceStore
         }
     }
 
+    public async Task<Guid?> TenantOfDeviceAsync(Guid deviceId, CancellationToken cancellationToken = default) =>
+        (await db.Database.SqlQuery<Guid?>($"SELECT identity.tenant_of_device({deviceId}) AS \"Value\"").ToListAsync(cancellationToken)).Single();
+
+    public async Task<BusinessClash> FindBusinessClashAsync(Guid tenantId, string code, CancellationToken cancellationToken = default) =>
+        (await db.Database.SqlQuery<string?>($"SELECT platform.business_clash({tenantId}, {code}) AS \"Value\"").ToListAsync(cancellationToken)).Single() switch
+        {
+            null => BusinessClash.None,
+            "id" => BusinessClash.SameBusiness,
+            _ => BusinessClash.CodeInUse,
+        };
+
     public Task<ActivationCode?> FindActivationCodeAsync(string codeHash, CancellationToken cancellationToken = default) =>
         db.ActivationCodes.FirstOrDefaultAsync(c => c.CodeHash == codeHash, cancellationToken);
 

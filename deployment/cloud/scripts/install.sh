@@ -19,11 +19,15 @@ export DOCKER_HOST=${DOCKER_HOST:-unix://$XDG_RUNTIME_DIR/docker.sock}
 [[ $(id -un) == fursevenpos ]] || { echo "Run as fursevenpos (see the first lines of this script)."; exit 1; }
 umask 077
 
-echo "== Code"
-git -C "$APP" fetch --quiet origin
-BRANCH=${BRANCH:-main}
-git -C "$APP" checkout --quiet "$BRANCH"
-git -C "$APP" pull --quiet --ff-only origin "$BRANCH"
+export BRANCH=${BRANCH:-main}
+if [[ ${TM_CODE_READY:-0} != 1 ]]; then
+  echo "== Code"
+  git -C "$APP" fetch --quiet origin
+  git -C "$APP" checkout --quiet "$BRANCH"
+  git -C "$APP" pull --quiet --ff-only origin "$BRANCH"
+  # Go on with the version just downloaded: an update may add steps to this script.
+  TM_CODE_READY=1 exec bash "$APP/deployment/cloud/scripts/install.sh" "$@"
+fi
 echo "Version: $(git -C "$APP" log -1 --format='%h %s')"
 
 echo "== Image"
@@ -43,8 +47,21 @@ if [[ ! -f $ENV_FILE ]]; then
   chmod 600 "$ENV_FILE"
 fi
 
+# One database login per part (Sprint 11). Added here for servers installed before it.
+[[ -z $(tail -c1 "$ENV_FILE") ]] || echo >> "$ENV_FILE"
+for name in DB_MIGRATE_PASSWORD DB_API_PASSWORD DB_PORTAL_PASSWORD DB_SUPPORT_PASSWORD; do
+  grep -q "^$name=.\+" "$ENV_FILE" || echo "$name=$(openssl rand -hex 24)" >> "$ENV_FILE"
+done
+
 # Update files served at /updates (Step 4) and the backup results shown on the portal; neither holds secrets.
 install -d -m 755 "$DATA/updates" "$DATA/status"
+
+echo "== Database"
+"${COMPOSE[@]}" up -d --no-build --wait tm-postgres
+"${COMPOSE[@]}" stop tm-api tm-portal >/dev/null 2>&1 || true   # nothing reads or writes while the tables change
+bash "$APP/deployment/cloud/scripts/tm-db-roles.sh"
+"${COMPOSE[@]}" run --rm -T tm-migrate
+bash "$APP/deployment/cloud/scripts/tm-db-roles.sh"   # again: rights on the tables the update added
 
 echo "== Start"
 "${COMPOSE[@]}" up -d --no-build

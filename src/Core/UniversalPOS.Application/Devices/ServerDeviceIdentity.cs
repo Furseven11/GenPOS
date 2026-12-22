@@ -64,6 +64,7 @@ public sealed partial class CreateActivationCodeHandler(
 /// <summary>Server side of <c>POST /api/devices/enrol</c>.</summary>
 public sealed partial class EnrolDeviceHandler(
     ICloudDeviceStore store,
+    ITenantScope tenantScope,
     IDeviceSignatureVerifier signatures,
     DeviceTokenIssuer tokens,
     IIdGenerator ids,
@@ -76,7 +77,10 @@ public sealed partial class EnrolDeviceHandler(
         ArgumentNullException.ThrowIfNull(request.Device);
         var now = clock.UtcNow;
 
-        var code = await store.FindActivationCodeAsync(CloudSecrets.Hash(DeviceSigning.NormalizeCode(request.ActivationCode)), cancellationToken);
+        // The account is not known yet: the database shows only the one code this device presents.
+        var codeHash = CloudSecrets.Hash(DeviceSigning.NormalizeCode(request.ActivationCode));
+        tenantScope.PresentCode(codeHash);
+        var code = await store.FindActivationCodeAsync(codeHash, cancellationToken);
         if (code is null || code.UsedAt is not null)
         {
             LogRefused(logger, request.Device.DeviceId, "code_invalid");
@@ -103,16 +107,17 @@ public sealed partial class EnrolDeviceHandler(
                 ? await CreateBusinessAsync(request, now, ct)
                 : await LoadBranchAsync(code, request, ct);
 
+            if (await store.TenantOfDeviceAsync(request.Device.DeviceId, ct) is { } owner && owner != tenant.Id)
+            {
+                throw Conflict("This device id belongs to another business.");
+            }
+
             var device = await store.GetDeviceAsync(request.Device.DeviceId, ct);
             if (device is null)
             {
                 device = Try(() => new Device(request.Device.DeviceId, branch, request.Device.DeviceName, ParsePlatform(request.Device.Platform),
                     request.Device.AppVersion, now));
                 store.Add(device);
-            }
-            else if (device.TenantId != tenant.Id)
-            {
-                throw Conflict("This device id belongs to another business.");
             }
             else if (device.BranchId != branch.Id)
             {
@@ -152,17 +157,16 @@ public sealed partial class EnrolDeviceHandler(
         var b = request.Business ?? throw new CloudRequestException(DeviceProblemTypes.CodeInvalid, 400,
             "This code links an offline business; the business details are missing.");
 
-        if (await store.GetTenantAsync(b.TenantId, ct) is not null)
+        switch (await store.FindBusinessClashAsync(b.TenantId, b.TenantCode.Trim().ToUpperInvariant(), ct))
         {
-            throw Conflict("This business is already linked to a cloud account.");
-        }
-
-        if (await store.GetTenantByCodeAsync(b.TenantCode.Trim().ToUpperInvariant(), ct) is not null)
-        {
-            throw Conflict($"The business code '{b.TenantCode}' is already used by another account. Change it in Business settings, then link again.");
+            case BusinessClash.SameBusiness:
+                throw Conflict("This business is already linked to a cloud account.");
+            case BusinessClash.CodeInUse:
+                throw Conflict($"The business code '{b.TenantCode}' is already used by another account. Change it in Business settings, then link again.");
         }
 
         var tenant = Try(() => new Tenant(b.TenantId, b.TenantCode, b.TenantName, now));
+        tenantScope.Enter(tenant.Id); // a new account: nothing of anyone else can be behind this id
         tenant.MarkLinkedToCloud(now);
         var profile = Try(() => new BusinessProfile(b.BusinessProfileId, tenant.Id, b.LegalName, b.TradeName, null, now, b.CurrencyCode, b.TimeZone));
         var branch = Try(() => new Branch(b.BranchId, tenant.Id, b.BranchCode, b.BranchName, b.BranchAddress, now, b.BranchTimeZone));
@@ -180,6 +184,7 @@ public sealed partial class EnrolDeviceHandler(
                 "This code adds a device to an existing store. Use it on a new device, from \"Link to account\" at first run.");
         }
 
+        tenantScope.Enter(code.TenantId!.Value);
         var tenant = await store.GetTenantAsync(code.TenantId!.Value, ct) ?? throw Conflict("The business of this code no longer exists.");
         var profile = await store.GetProfileAsync(tenant.Id, ct) ?? throw Conflict("The business profile is missing.");
         var branch = await store.GetBranchAsync(code.BranchId!.Value, ct) ?? throw Conflict("The store of this code no longer exists.");
@@ -236,6 +241,7 @@ public sealed class DeviceTokenIssuer(ICloudDeviceStore store, IAccessTokenIssue
 /// <summary>Server side of <c>POST /api/devices/token/nonce</c> and <c>POST /api/devices/token</c>.</summary>
 public sealed partial class RefreshDeviceTokenHandler(
     ICloudDeviceStore store,
+    ITenantScope tenantScope,
     IDeviceSignatureVerifier signatures,
     DeviceTokenIssuer tokens,
     DeviceTokenOptions options,
@@ -245,7 +251,7 @@ public sealed partial class RefreshDeviceTokenHandler(
 {
     public async Task<TokenNonceResponse> IssueNonceAsync(Guid deviceId, CancellationToken cancellationToken = default)
     {
-        var credential = await store.GetCredentialAsync(deviceId, cancellationToken);
+        var credential = await FindCredentialAsync(deviceId, cancellationToken);
         if (credential is null)
         {
             throw new CloudRequestException(DeviceProblemTypes.TokenInvalid, 401, "This device is not enrolled.");
@@ -275,8 +281,8 @@ public sealed partial class RefreshDeviceTokenHandler(
 
         await store.ExecuteAsync(async ct =>
         {
+            var credential = await FindCredentialAsync(request.DeviceId, ct);
             var token = await store.FindRefreshTokenAsync(CloudSecrets.Hash(request.RefreshToken), ct);
-            var credential = await store.GetCredentialAsync(request.DeviceId, ct);
             if (token is null || credential is null || token.DeviceId != request.DeviceId)
             {
                 failure = new(DeviceProblemTypes.TokenInvalid, 401, "The refresh token is not valid.");
@@ -323,6 +329,21 @@ public sealed partial class RefreshDeviceTokenHandler(
         }, cancellationToken);
 
         return failure is not null ? throw failure : result!;
+    }
+
+    /// <summary>
+    /// Before a device has a token, its id says which account to look in. That gives it nothing yet: it still has to hold the
+    /// refresh token and sign the challenge with its own key.
+    /// </summary>
+    private async Task<DeviceCredential?> FindCredentialAsync(Guid deviceId, CancellationToken ct)
+    {
+        if (await store.TenantOfDeviceAsync(deviceId, ct) is not { } tenantId)
+        {
+            return null;
+        }
+
+        tenantScope.Enter(tenantId);
+        return await store.GetCredentialAsync(deviceId, ct);
     }
 
     private static CloudRequestException Revoked() =>

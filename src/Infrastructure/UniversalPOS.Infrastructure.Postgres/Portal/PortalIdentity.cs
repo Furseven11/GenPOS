@@ -65,27 +65,20 @@ public sealed class PortalIdentityDbContext(DbContextOptions<PortalIdentityDbCon
 
 internal sealed class PortalAuditLog(PortalIdentityDbContext db, IClock clock) : IPortalAuditLog
 {
-    private const long ChainLock = 0x546D506F7274; // pg_advisory_xact_lock key: one writer at a time keeps the chain linear
-
     public async Task WriteAsync(Guid? tenantId, Guid? userId, string action, string? detail, CancellationToken cancellationToken = default)
     {
         var strategy = db.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async ct =>
         {
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({ChainLock})", ct);
-            var prev = await db.Audit.AsNoTracking().OrderByDescending(x => x.Id).Select(x => x.Hash).FirstOrDefaultAsync(ct)
+            // The chain runs over all accounts, so reading its end and adding to it go through the database's own functions.
+            var prev = (await db.Database.SqlQuery<string?>($"SELECT portal.lock_audit() AS \"Value\"").ToListAsync(ct)).Single()
                        ?? new string('0', 64);
             var now = clock.UtcNow;
             var at = now.AddTicks(-(now.Ticks % 10)); // PostgreSQL keeps microseconds: hash what is stored
             var cut = detail is { Length: > 500 } ? detail[..500] : detail;
-            var row = new PortalAuditRecord
-            {
-                TenantId = tenantId, UserId = userId, Action = action, Detail = cut, At = at, PrevHash = prev,
-                Hash = HashOf(prev, tenantId, userId, action, cut, at),
-            };
-            db.Audit.Add(row);
-            await db.SaveChangesAsync(ct);
+            await db.Database.ExecuteSqlAsync(
+                $"SELECT portal.append_audit({tenantId}, {userId}, {action}, {cut}, {at}, {prev}, {HashOf(prev, tenantId, userId, action, cut, at)})", ct);
             await tx.CommitAsync(ct);
         }, cancellationToken);
     }

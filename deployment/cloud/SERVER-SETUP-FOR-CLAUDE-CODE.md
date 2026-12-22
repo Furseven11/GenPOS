@@ -118,7 +118,10 @@ free -h                                              # the AI services still hav
 Tell the owner to keep a safe offline copy of `/srv/tindahanmate/.env` (USB stick in a drawer), because losing the
 signing key signs every device out. They copy it themselves; you don't display it.
 
-**Updating later:** run the same `install.sh` line again. It pulls the branch, rebuilds and restarts; data is kept.
+**Updating later:** run the same `install.sh` line again. It pulls the branch, rebuilds, updates the
+tables and restarts; data is kept. Servers installed before Sprint 11: the first update must download the new script
+first (`git -C /srv/tindahanmate/app fetch`, `checkout <branch>`, `pull`), then run `install.sh`; otherwise it stops with
+"DB_API_PASSWORD … run install.sh" and changes nothing, and running it once more finishes the update.
 
 ## 4. Admin commands (as fursevenpos)
 
@@ -147,6 +150,7 @@ Backups (same wrapper, but `tm-backup.sh` instead of `tm-admin.sh`):
 | Back up now (also runs every night at 02:30) | `run` |
 | Check a fresh dump restores into a throwaway database (also every Sunday) | `verify` |
 | Backups on the NAS (14 daily, 12 monthly) | `list` |
+| Put back one business's missing records from a backup (ask the owner first) | `restore-account /mnt/nas-tm/daily/<file> --key <path on the USB stick> --business <CODE> --yes` |
 | Open a backup with the owner's USB key and test it (first time: before real store data) | `restore-test /mnt/nas-tm/daily/<file> --key <path on the USB stick>` |
 | Delete the private key from the server after the owner copied it | `forget-key` (asks the owner to type yes) |
 | Put a backup back: **only when the owner asks** | `restore <file> --key <usb key> --yes-replace-live-data` |

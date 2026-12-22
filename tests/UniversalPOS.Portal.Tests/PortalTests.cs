@@ -20,8 +20,7 @@ public sealed class PortalTests(PortalFactory factory)
 
     private async Task<Business> SeedBusinessAsync(params decimal[] saleTotals)
     {
-        await using var scope = factory.Scope();
-        var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
+        await using var db = factory.OpenAll();
         var now = DateTimeOffset.UtcNow;
         var code = "T" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var tenant = new Tenant(Guid.CreateVersion7(), code, "Store " + code, now);
@@ -67,7 +66,7 @@ public sealed class PortalTests(PortalFactory factory)
     {
         var mine = await SeedBusinessAsync(100m, 250.50m, -40m);
         var other = await SeedBusinessAsync(9999m);
-        await using var scope = factory.Scope();
+        await using var scope = factory.Scope(mine.TenantId);
         var dashboard = scope.ServiceProvider.GetRequiredService<PortalDashboardHandler>();
 
         var view = await dashboard.GetAsync(new PortalActor(Guid.NewGuid(), mine.TenantId), null, PortalPeriodKind.Today);
@@ -88,7 +87,7 @@ public sealed class PortalTests(PortalFactory factory)
     {
         var mine = await SeedBusinessAsync();
         var other = await SeedBusinessAsync();
-        await using var scope = factory.Scope();
+        await using var scope = factory.Scope(mine.TenantId);
         var devices = scope.ServiceProvider.GetRequiredService<PortalDevicesHandler>();
         var actor = new PortalActor(Guid.NewGuid(), mine.TenantId);
 
@@ -97,10 +96,15 @@ public sealed class PortalTests(PortalFactory factory)
 
         (await devices.ListAsync(actor)).Single().IsBlocked.ShouldBeTrue();
         var otherActor = new PortalActor(Guid.NewGuid(), other.TenantId);
-        (await devices.ListAsync(otherActor)).Single().IsBlocked.ShouldBeFalse();
+        await using (var theirs = factory.Scope(other.TenantId))
+        {
+            (await theirs.ServiceProvider.GetRequiredService<PortalDevicesHandler>().ListAsync(otherActor)).Single().IsBlocked.ShouldBeFalse();
+        }
 
-        var db = scope.ServiceProvider.GetRequiredService<PortalIdentityDbContext>();
-        var rows = await db.Audit.AsNoTracking().OrderBy(a => a.Id).ToListAsync();
+        (await scope.ServiceProvider.GetRequiredService<PortalIdentityDbContext>().Audit.AsNoTracking().ToListAsync())
+            .ShouldAllBe(a => a.TenantId == mine.TenantId); // an owner's own lines only
+        await using var all = factory.OpenAll();
+        var rows = await all.Database.SqlQuery<PortalAuditRecord>($"SELECT * FROM portal.audit_log").OrderBy(a => a.Id).ToListAsync();
         rows.ShouldContain(a => a.Action == "device.blocked" && a.TenantId == mine.TenantId);
         var prev = new string('0', 64);
         foreach (var r in rows)
@@ -116,7 +120,7 @@ public sealed class PortalTests(PortalFactory factory)
     {
         var mine = await SeedBusinessAsync();
         var other = await SeedBusinessAsync();
-        await using var scope = factory.Scope();
+        await using var scope = factory.Scope(mine.TenantId);
         var devices = scope.ServiceProvider.GetRequiredService<PortalDevicesHandler>();
         var actor = new PortalActor(Guid.NewGuid(), mine.TenantId);
 
@@ -131,7 +135,7 @@ public sealed class PortalTests(PortalFactory factory)
     public async Task Authenticator_secret_is_stored_encrypted()
     {
         var mine = await SeedBusinessAsync();
-        await using var scope = factory.Scope();
+        await using var scope = factory.Scope(mine.TenantId);
         var users = scope.ServiceProvider.GetRequiredService<UserManager<PortalUser>>();
         var user = new PortalUser { Id = Guid.CreateVersion7(), UserName = $"{mine.TenantCode}@example.com", Email = $"{mine.TenantCode}@example.com", TenantId = mine.TenantId };
         (await users.CreateAsync(user, "a long enough password")).Succeeded.ShouldBeTrue();

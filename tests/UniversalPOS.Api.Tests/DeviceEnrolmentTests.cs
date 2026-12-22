@@ -61,7 +61,7 @@ public sealed class DeviceEnrolmentTests(ApiFactory factory)
         (await PushAsync(refreshed.AccessToken, device)).ShouldBe(HttpStatusCode.OK);
 
         // Revocation: the still-unexpired access token and the refresh token stop working at once.
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.SupportScope())
         {
             await scope.ServiceProvider.GetRequiredService<RevokeDeviceHandler>().HandleAsync(device.DeviceId, "lost");
         }
@@ -212,7 +212,7 @@ public sealed class DeviceEnrolmentTests(ApiFactory factory)
         var business = TestDevice.NewBusiness();
         using var device = new TestDevice(factory);
         await device.EnrolAsync(await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.LinkBusiness), business);
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = factory.SupportScope())
         {
             await scope.ServiceProvider.GetRequiredService<RevokeDeviceHandler>().HandleAsync(device.DeviceId, "test");
         }

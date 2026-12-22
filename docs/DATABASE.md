@@ -223,6 +223,13 @@ no schema change.
 `must_finish_setup`, `created_at`; tokens hold the authenticator secret encrypted) and `audit_log` (id, tenant_id,
 user_id, action, detail, at, prev_hash, hash; append-only, SHA-256 chain).
 
+**Sprint 11 Step 1 separation (PostgreSQL, migrations `S11_AccountSeparation`, `S11_PortalSeparation`)** — no new tables.
+Every table with business data has `FORCE ROW LEVEL SECURITY` and the policy `own_account` (`tenant_id =
+platform.current_tenant()`, i.e. the connection setting `tm.tenant_id`; unset = no rows). `sync_inbox.tenant_id` is
+filled for old rows. Lookups that must cross accounts are narrow functions: `identity.tenant_of_device`,
+`platform.business_clash`, `sync.tenants_with_pending`, `portal.append_audit`. Logins and rights:
+`deployment/cloud/db-roles.sql`. A new table needs a policy, or `AccountSeparationTests` fails.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

@@ -42,7 +42,7 @@ internal sealed class TestDevice : IDisposable
 
     public static async Task<string> CreateCodeAsync(ApiFactory factory, ActivationCodeKind kind, string? tenant = null, string? branch = null)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = factory.SupportScope();
         var created = await scope.ServiceProvider.GetRequiredService<CreateActivationCodeHandler>().HandleAsync(kind, tenant, branch);
         return created.Code;
     }

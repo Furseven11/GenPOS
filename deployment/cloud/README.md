@@ -27,7 +27,7 @@ sudo machinectl shell fursevenpos@ /bin/bash -lc 'BRANCH=claude/project-thread-m
 
 The first run creates `/srv/tindahanmate/.env` (random database password, new token signing key). Run the same
 `install.sh` again to update; it pulls `main` (or `BRANCH=claude/... install.sh` to test a branch), rebuilds and
-restarts. Database changes apply on start. Keep a copy of `.env` somewhere safe: a new signing key signs every device
+restarts. Database changes are applied by a short-lived `tm-migrate` container before the API and portal start again. Keep a copy of `.env` somewhere safe: a new signing key signs every device
 out, and the password opens the database.
 
 Check: `curl http://192.168.1.78:5082/api/health` from the PC says `"isHealthy":true`.
@@ -42,6 +42,24 @@ sudo machinectl shell fursevenpos@ /bin/bash -lc '/srv/tindahanmate/app/deployme
 ... tm-admin.sh sync parked          # records the server set aside, with the reason
 ... tm-admin.sh sync retry-parked    # try parked records again after a fix
 ```
+
+Each command runs in its own short-lived container and is written to the audit log.
+
+## Who may see what in the database
+
+| Login | Used by | Can |
+|---|---|---|
+| `tm_api` | tm-api | read and write rows of the signed-in device's business only |
+| `tm_portal` | tm-portal | read and write rows of the signed-in owner's business only |
+| `tm_migrate` | `install.sh` only | change tables |
+| `tm_support` | `tm-admin.sh` only | see every business, for support |
+| `POSTGRES_USER` | backups and `tm-db-roles.sh` | everything (superuser) |
+
+PostgreSQL itself refuses rows of another business (row-level security on every table), so a mistake in the API or portal
+can't show one business's records to another. Rights are in `db-roles.sql`; `tm-db-roles.sh` applies them again.
+
+**One business lost records?** `tm-backup.sh restore-account <backup> --key <USB key> --business CODE --yes` puts back
+that business's records that are in the backup but missing now. It changes no existing record and no other business.
 
 ## Owner portal (Step 2)
 

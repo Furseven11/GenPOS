@@ -111,7 +111,9 @@ permission checks in the Application layer for every command; denials and approv
   `ufw` allowing only 22 (restricted source if possible), 80, 443; `fail2ban`.
 - Nginx with Let's Encrypt TLS for `pos.fourseventechnology.com`; API and PostgreSQL in Docker;
   **PostgreSQL never exposed publicly**. Full steps in `docs/DEPLOYMENT.md`.
-- Separate DB roles: migration role (DDL) and app role (DML only, RLS enforced); no superuser for the app.
+- Separate DB logins (Sprint 11, `deployment/cloud/db-roles.sql`): `tm_migrate` (DDL), `tm_api` and `tm_portal` (rows only,
+  RLS forced, can't switch it off), `tm_support` (all accounts, only in the short-lived container of `tm-admin.sh`, every
+  command audited). No service uses the superuser.
 - Secrets in environment files readable only by the service user (mode 600) or Docker secrets; never in
   the repo or images.
 - **Backups**: nightly encrypted dumps (plus WAL archiving *later*) copied off the VPS; retention aligned

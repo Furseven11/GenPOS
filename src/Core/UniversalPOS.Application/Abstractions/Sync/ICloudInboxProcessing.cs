@@ -101,7 +101,10 @@ public enum MasterFileResult
 
 public interface ICloudInboxProcessing
 {
-    /// <summary>Pending rows, oldest received first.</summary>
+    /// <summary>Accounts with records waiting, longest waiting first. Only the ids: the records are read account by account.</summary>
+    Task<IReadOnlyList<Guid>> TenantsWithPendingAsync(int max, CancellationToken cancellationToken = default);
+
+    /// <summary>Pending rows of the current account (<see cref="Devices.ITenantScope"/>), oldest received first.</summary>
     Task<IReadOnlyList<PendingInboxEvent>> NextPendingAsync(int max, CancellationToken cancellationToken = default);
 
     Task MarkProcessedAsync(Guid inboxId, DateTimeOffset at, CancellationToken cancellationToken = default);

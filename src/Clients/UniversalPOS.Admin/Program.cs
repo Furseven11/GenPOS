@@ -155,6 +155,16 @@ try
     app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
     app.UseSerilogRequestLogging();
     app.UseAuthentication();
+    app.Use(async (context, next) =>
+    {
+        // The database shows this request the signed-in owner's account only (Sprint 11); before sign-in, nobody's.
+        if (Guid.TryParse(context.User.FindFirst(PortalClaims.Tenant)?.Value, out var tenant) && tenant != Guid.Empty)
+        {
+            context.RequestServices.GetRequiredService<UniversalPOS.Application.Abstractions.Devices.ITenantScope>().Enter(tenant);
+        }
+
+        await next();
+    });
     app.UseAuthorization();
     app.UseAntiforgery();
 

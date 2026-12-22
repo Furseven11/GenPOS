@@ -3,6 +3,13 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server — each business's data kept apart (unreleased) — minor
+
+- PostgreSQL itself now refuses one business's rows to another (row-level security on every table). The API, portal, table
+  changes and support commands each have their own database login; support commands are written to the audit log.
+- `tm-backup.sh restore-account` puts back one business's missing records from a backup.
+- No change to the POS app or printed documents.
+
 ## 0.22.0 — products and prices from the cloud (unreleased) — minor
 
 - Devices now download products, units, categories, brands and prices from the cloud after each upload, so all

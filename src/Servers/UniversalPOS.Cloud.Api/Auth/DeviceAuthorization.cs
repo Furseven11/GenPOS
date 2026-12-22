@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
+using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Devices;
 
 namespace UniversalPOS.Cloud.Api.Auth;
@@ -48,6 +49,12 @@ public static class DeviceAuthorization
                     OnTokenValidated = async context =>
                     {
                         var device = context.Principal is null ? null : DeviceClaims.Read(context.Principal);
+                        if (device is not null)
+                        {
+                            // From here on the database shows this request the device's own account only (Sprint 11).
+                            context.HttpContext.RequestServices.GetRequiredService<ITenantScope>().Enter(device.Value.TenantId);
+                        }
+
                         var revoke = context.HttpContext.RequestServices.GetRequiredService<RevokeDeviceHandler>();
                         if (device is null || !await revoke.IsActiveAsync(device.Value.DeviceId, context.HttpContext.RequestAborted))
                         {
