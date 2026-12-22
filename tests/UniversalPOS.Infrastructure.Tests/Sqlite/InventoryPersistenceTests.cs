@@ -14,6 +14,7 @@ using UniversalPOS.Domain.Inventory;
 
 namespace UniversalPOS.Infrastructure.Tests.Sqlite;
 
+[Collection(SpeedCollection.Name)]
 public sealed class InventoryPersistenceTests : IAsyncLifetime
 {
     private LocalDatabase _db = null!;
