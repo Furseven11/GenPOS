@@ -8,6 +8,8 @@ public static class OpenOrderEvents
 {
     public const string Saved = "food.open_order.saved";
     public const string Closed = "food.open_order.closed";
+    /// <summary>A fast order moved on the ready list (docs/SPRINT-12.md §4).</summary>
+    public const string Kitchen = "food.open_order.kitchen";
     public const string KitchenTicket = "food.kitchen_ticket.created";
 }
 
@@ -157,4 +159,5 @@ public sealed record KitchenTicketData(
     DateTimeOffset LocalTime,
     IReadOnlyList<KitchenTicketLine> Lines,
     string? Reason = null,
-    string? ApprovedBy = null);
+    string? ApprovedBy = null,
+    bool Reprint = false);

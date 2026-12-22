@@ -49,6 +49,8 @@ public static class SearchPlaces
         // Menu screens
         Screen("Home", "home dashboard start overview greeting", Home, Everyone),
         Screen("Sell", "till checkout cashier cart benta tinda pos register scan barcode order", "till", [Permissions.SalesSell]),
+        Screen("Fast food & café", "fast food burger coffee cafe kape order counter pay first meal combo", "fastorder", [Permissions.SalesSell]),
+        Screen("Ready list", "ready list preparing claimed pick up order number late orders", "readylist", [Permissions.SalesSell]),
         Screen("Sales", "sales history receipts transactions benta today's sales void return refund reprint", "sales", [Permissions.SalesSell]),
         Screen("E-wallet & bills", "e-wallet ewallet gcash maya paymaya cash in cash out load eload prepaid bills payment bayad meralco water internet bank transfer instapay pesonet services padala",
             "services", [Permissions.ServicesSell]),
@@ -80,10 +82,16 @@ public static class SearchPlaces
         Setting("Import or export products (CSV)", "import export csv excel spreadsheet products upload", "catalogcsv", [Permissions.CatalogManage]),
         Setting("Food service, add-ons and set meals", "food add-ons addons set meals service charge dine in take out carinderia restaurant", "foodsettings",
             [Permissions.FoodSettingsEdit]),
+        Setting("Fast food & café setup", "fast food cafe setup order letter late minutes kitchen ticket menu board", "fastsetup", [Permissions.FoodSettingsEdit]),
+        Setting("Menu board", "menu board tiles arrange order favorites categories fast food cafe", "menuboard", [Permissions.FoodSettingsEdit]),
+        Setting("Meals", "meals meal combo set upsize side drink fast food", "meals", [Permissions.FoodSettingsEdit]),
+        Setting("Recipes and ingredients", "recipes recipe ingredients sangkap costing food cost", "recipes", [Permissions.CatalogManage]),
         Setting("Users", "users cashiers staff employees accounts pin add user", "users", [Permissions.UsersManage]),
         Setting("Unlock users", "unlock locked users lockout pin", "lockedusers", [Permissions.SecurityUnlockUser, Permissions.UsersManage]),
         Setting("Roles and permissions", "roles permissions access rights manager cashier", "roles", [Permissions.RolesManage]),
         Setting("Business and stores", "business stores store branch branches name address tin", "business", [Permissions.BusinessEdit, Permissions.BranchesManage]),
+        Setting("What does this store sell?", "modules module sell grocery sari-sari carinderia restaurant fast food cafe coffee e-wallet turn on off screens",
+            "storemodules", [Permissions.BusinessEdit]),
         Setting("Security settings", "security auto lock lockout pin attempts discount limit approval", "securitysettings", [Permissions.SettingsEdit]),
         Setting("Receipt printer", "printer receipt printer print bluetooth usb network paper 58mm 80mm", "printersettings", [Permissions.SettingsEdit]),
         Setting("BIR registration and SC/PWD discounts", "bir registration ptu min accreditation senior citizen pwd solo parent naac discount vat tax",
@@ -99,7 +107,7 @@ public static class SearchPlaces
     ];
 
     /// <summary>The places that match every word of <paramref name="text"/>, best match first.</summary>
-    public static IReadOnlyList<SearchPlace> Match(string? text, Func<string, bool> has, int take = 6)
+    public static IReadOnlyList<SearchPlace> Match(string? text, Func<string, bool> has, int take = 6, Func<string, bool>? shown = null)
     {
         ArgumentNullException.ThrowIfNull(has);
         var words = Words(text);
@@ -109,7 +117,7 @@ public static class SearchPlaces
         }
 
         return All
-            .Where(p => p.VisibleTo(has))
+            .Where(p => p.VisibleTo(has) && shown?.Invoke(p.Destination) != false)
             .Select(p => (Place: p, Score: Score(p, words)))
             .Where(x => x.Score > 0)
             .OrderByDescending(x => x.Score)

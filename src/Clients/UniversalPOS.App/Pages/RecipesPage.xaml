@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
+             x:Class="UniversalPOS.App.Pages.RecipesPage"
+             x:DataType="vm:RecipesViewModel"
+             Title="Recipes">
+    <ContentPage.Resources>
+        <Style x:Key="Small" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="MinimumHeightRequest" Value="46" />
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="LineBreakMode" Value="NoWrap" />
+        </Style>
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="FontFamily" Value="Icons" />
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="WidthRequest" Value="46" />
+            <Setter Property="MinimumHeightRequest" Value="46" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid RowDefinitions="Auto,*" RowSpacing="10" Padding="{OnIdiom Phone=12, Default=24}">
+        <VerticalStackLayout Spacing="8">
+            <Label Text="Recipes and ingredients" Style="{StaticResource Title}" />
+            <Label Text="Ingredients are products of the type Stock: cups, beans, buns. Each sale takes them out of stock; a void puts them back."
+                   Style="{StaticResource Caption}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Entry Text="{Binding SearchText}" Placeholder="Menu item name" ReturnCommand="{Binding LoadCommand}" />
+                <Button Grid.Column="1" Text="Find" Style="{StaticResource Small}" Command="{Binding LoadCommand}" />
+            </Grid>
+            <Label Text="No menu items found. Add products of the type Menu item in Products." Style="{StaticResource Caption}" IsVisible="{Binding IsEmpty}" />
+        </VerticalStackLayout>
+        <CollectionView Grid.Row="1" ItemsSource="{Binding Rows}">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:RecipeListRow">
+                    <Border Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,8">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:RecipesViewModel}}, x:DataType=vm:RecipesViewModel}" CommandParameter="{Binding .}" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout>
+                                <Label Text="{Binding Title}" FontFamily="InterBold" FontSize="16" TextColor="{StaticResource Heading}" />
+                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsMissing}" Value="True">
+                                            <Setter Property="TextColor" Value="{StaticResource WarningText}" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding PriceText}" FontFamily="InterBold" VerticalOptions="Center" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

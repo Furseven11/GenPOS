@@ -52,6 +52,9 @@ Wrap these like the other admin commands (`sudo machinectl shell fursevenpos@ ..
 | More trial days (an ended trial counts from today) | `account extend --email owner@example.com --days 15` |
 | Move to the paid plan, no end date | `account set-plan --business CODE --plan PAID` |
 | Paid until a date | `account set-plan --business CODE --plan PAID --days 365` |
+| Add a module to one account, also for a time | `account add-module --business CODE --module fastfood --days 30` |
+| Take a module away | `account remove-module --business CODE --module fastfood` |
+| What modules an account has | `account modules --business CODE` |
 | Stop new sales, or allow them again | `account suspend --business CODE`, `account resume --business CODE` |
 | What each plan includes | `plan list` |
 | Change the trial | `plan set TRIAL --days 45 --devices 2 --features credit` |

@@ -57,6 +57,9 @@ public static class AppSettingKeys
     public const string CloudRevokedAt = "cloud.revoked_at";
     public const string CloudLastTokenRefreshAt = "cloud.last_token_refresh_at";
 
+    /// <summary>The letter in front of this device's fast order numbers ("A27"), so two devices never call the same number.</summary>
+    public const string OrderLetter = "order.letter";
+
     /// <summary>The plan as the server signed it last (Sprint 11), and the latest time this device has seen.</summary>
     public const string CloudLicence = "cloud.licence";
     public const string CloudLicenceSeenAt = "cloud.licence_seen_at";

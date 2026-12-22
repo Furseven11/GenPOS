@@ -172,6 +172,12 @@ internal sealed partial class FakeStore : ISupplierRepository, ISupplierLedgerRe
                 s.ServiceChargeTotal.Amount, s.ChannelCommission.Amount))
             .ToList());
 
+    Task<IReadOnlyList<SizeAggregate>> IReportQueries.FastSizesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<SizeAggregate>>([]); // covered on the real database (FastFoodPersistenceTests)
+
+    Task<IReadOnlyList<MealAggregate>> IReportQueries.FastMealsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<MealAggregate>>([]);
+
     Task<IReadOnlyList<HourAggregate>> IReportQueries.SalesByHourAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
         CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<HourAggregate>>(Completed(branchId, fromUtc, toUtc)

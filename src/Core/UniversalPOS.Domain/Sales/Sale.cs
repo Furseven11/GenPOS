@@ -53,7 +53,9 @@ public sealed record SaleLineDraft(
     string? Note = null,
     int? ParentLineNumber = null,
     IReadOnlyList<SpecialPick>? Picks = null,
-    bool ServiceCharge = false);
+    bool ServiceCharge = false,
+    string? MealName = null,
+    Money RecipeCost = default);
 
 /// <summary>Part of a line that one beneficiary of a group bill ate (Sprint 08e Step 3, pick items).</summary>
 /// <param name="Beneficiary">0-based position of the beneficiary on the bill.</param>
@@ -376,7 +378,8 @@ public sealed record SaleExtras(
     IReadOnlyList<GroupBeneficiary>? Group = null,
     SaleChannel? Channel = null,
     int GuestCount = 0,
-    Guid? ServerUserId = null);
+    Guid? ServerUserId = null,
+    string? OrderCode = null);
 
 /// <summary>
 /// The delivery channel of a delivery sale (Sprint 08e Step 4), typed in by hand: its name and commission % as they were at
@@ -479,6 +482,7 @@ public sealed class Sale : Entity, ITenantOwned
         GuestCount = extras.GuestCount;
         ServerUserId = extras.ServerUserId == Guid.Empty ? null : extras.ServerUserId;
 
+        OrderCode = Guard.Optional(extras.OrderCode, "Order number", Food.OpenOrder.CodeMaxLength);
         InvoiceNumber = Guard.Optional(extras.InvoiceNumber, "Invoice number", 20);
         var (computed, totals) = SaleMath.Compute(lines, saleDiscount, extras.Special);
         if (extras.Special is not null)
@@ -569,6 +573,9 @@ public sealed class Sale : Entity, ITenantOwned
 
     /// <summary>The terminal's gap-free invoice series number (Sprint 06); null on sales made before it.</summary>
     public string? InvoiceNumber { get; private set; }
+
+    /// <summary>The order number called out ("A27") of a fast order (Sprint 12); it is not part of any BIR series.</summary>
+    public string? OrderCode { get; private set; }
 
     /// <summary>Special discount type code (SC, PWD…) when one was given.</summary>
     public string? SpecialDiscountType { get; private set; }
@@ -751,7 +758,8 @@ public sealed class SaleLine
         SaleDiscountShare = c.SaleDiscountShare;
         Net = c.Net;
         VatAmount = c.Vat;
-        CostAmount = d.TracksStock ? new Money(SaleMath.Centavos(d.UnitCost.Amount * d.QuantityInBase.Value)) : Money.Zero;
+        CostAmount = d.TracksStock ? new Money(SaleMath.Centavos(d.UnitCost.Amount * d.QuantityInBase.Value))
+            : new Money(SaleMath.Centavos(d.RecipeCost.Amount));
         SpecialKind = c.SpecialKind;
         SpecialDiscount = c.SpecialDiscount;
         VatExemption = c.VatExemption;
@@ -759,9 +767,11 @@ public sealed class SaleLine
         Returnable = d.Returnable;
         Note = Guard.Optional(d.Note, "Note", NoteMaxLength);
         ParentLineNumber = d.ParentLineNumber;
+        MealName = Guard.Optional(d.MealName, "Meal", MealNameMaxLength);
     }
 
     public const int NoteMaxLength = 100;
+    public const int MealNameMaxLength = 40;
 
     private SaleLine() { }
 
@@ -826,6 +836,9 @@ public sealed class SaleLine
 
     /// <summary>Line number of the item this add-on or set-meal choice belongs to; null for an ordinary line.</summary>
     public int? ParentLineNumber { get; private set; }
+
+    /// <summary>The meal this item was sold as ("Burger meal"), with its parts as the lines under it (Sprint 12).</summary>
+    public string? MealName { get; private set; }
 }
 
 /// <summary>One beneficiary of a group SC/PWD bill and their part of its special discount (for the SC/PWD sales books).</summary>

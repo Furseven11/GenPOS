@@ -69,5 +69,14 @@ public static class Icons
     public const string CalendarMonth = "\uEBCC";
     public const string ExpandMore = "\uE5CF";
     public const string AccountCircle = "\uF20B";
+    public const string LunchDining = "\uEA61";
+    public const string Fastfood = "\uE57A";
+    public const string Notifications = "\uE7F5";
+    public const string GridView = "\uE9B0";
+    public const string Undo = "\uE166";
+    public const string ArrowUp = "\uE5D8";
+    public const string ArrowDown = "\uE5DB";
+    public const string FormatSize = "\uE245";
+    public const string Blender = "\uEFE3";
     public const string Password = "\uF042";
 }

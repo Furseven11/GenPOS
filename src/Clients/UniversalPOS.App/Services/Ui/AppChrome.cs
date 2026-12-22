@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Resources.Styles;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Organization;
+using UniversalPOS.Domain.Licensing;
 using Permissions = UniversalPOS.Domain.Identity.Permissions;
 
 namespace UniversalPOS.App.Services.Ui;
@@ -25,7 +26,12 @@ public sealed partial class AppChrome : ObservableObject
     private readonly INavigator _navigator;
     private IDispatcherTimer? _clock;
     private TimeZoneInfo _zone = TimeZoneInfo.Local;
-    private bool _foodEnabled;
+
+    /// <summary>What this store sells (docs/SPRINT-12.md §1); the menu shows only those screens.</summary>
+    private ActiveModules _modules = new(true, false, false, true, false);
+
+    /// <summary>Carinderia was switched off (e.g. on the portal) while orders were still open: they can be finished.</summary>
+    private bool _openOrdersLeft;
 
     public AppChrome(ICurrentSession session, CommandRunner runner, IAppEnvironment environment, INavigator navigator)
     {
@@ -36,12 +42,13 @@ public sealed partial class AppChrome : ObservableObject
         Items =
         [
             new NavItem(Icons.Home, "Home", "home", _ => true),
-            new NavItem(Icons.PointOfSale, "Sell", Routes.Till, s => s.Has(Permissions.SalesSell)),
+            new NavItem(Icons.PointOfSale, "Sell", Routes.Till, s => _modules.Store && s.Has(Permissions.SalesSell)),
+            new NavItem(Icons.LunchDining, "Fast food & café", Routes.FastOrder, s => _modules.FastFood && s.Has(Permissions.SalesSell)),
             new NavItem(Icons.ReceiptLong, "Sales", Routes.Sales, s => s.Has(Permissions.SalesSell)),
-            new NavItem(Icons.CurrencyExchange, "E-wallet & bills", Routes.Services, s => s.Has(Permissions.ServicesSell)),
+            new NavItem(Icons.CurrencyExchange, "E-wallet & bills", Routes.Services, s => _modules.EServices && s.Has(Permissions.ServicesSell)),
 
             // Carinderia (Sprint 08e): all the food service screens, shown only when food service is on.
-            new NavItem(Icons.Restaurant, "Carinderia", Routes.Carinderia, _ => _foodEnabled),
+            new NavItem(Icons.Restaurant, "Carinderia", Routes.Carinderia, _ => _modules.Food || _openOrdersLeft),
             new NavItem(Icons.Inventory2, "Products", Routes.Products, _ => true),
             new NavItem(Icons.StackedBarChart, "Stock", Routes.Stock, s => s.Has(Permissions.InventoryView)),
             new NavItem(Icons.Group, "Customers & utang", Routes.Customers, s => s.Has(Permissions.CustomersView)),
@@ -145,8 +152,14 @@ public sealed partial class AppChrome : ObservableObject
         };
     }
 
-    /// <summary>Shows or hides the Carinderia menu item as food service is on or off (also called after the food settings are saved).</summary>
-    public async Task RefreshFoodAsync()
+    /// <summary>What this store sells right now.</summary>
+    public ActiveModules Modules => _modules;
+
+    /// <summary>The screen "Start selling" opens: the first kind of selling that is on.</summary>
+    public string SellRoute => _modules.Store ? Routes.Till : _modules.FastFood ? Routes.FastOrder : Routes.Carinderia;
+
+    /// <summary>Shows the menu items of what this store sells (also called after the choice or the food settings are saved).</summary>
+    public async Task RefreshModulesAsync()
     {
         var current = _session.Current;
         if (current is null)
@@ -154,9 +167,16 @@ public sealed partial class AppChrome : ObservableObject
             return;
         }
 
-        var (food, _) = await _runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Food.FoodHandler>().GetSettingsAsync());
-        _foodEnabled = food?.Enabled == true;
-        foreach (var item in Items.Where(i => i.Route == Routes.Carinderia))
+        var (modules, _) = await _runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Licensing.StoreModulesHandler>().ActiveAsync());
+        _modules = modules ?? _modules;
+        _openOrdersLeft = false;
+        if (!_modules.Food && current.Has(Permissions.FoodOrders))
+        {
+            var (orders, _) = await _runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Food.OpenOrderHandler>().ListAsync());
+            _openOrdersLeft = orders is { Count: > 0 };
+        }
+
+        foreach (var item in Items)
         {
             item.IsVisible = item.Visible(current);
         }
@@ -183,7 +203,7 @@ public sealed partial class AppChrome : ObservableObject
         var (loaded, _) = await _runner.RunAsync(async (sp, _) =>
             (await sp.GetRequiredService<GetCurrentBusinessHandler>().HandleAsync(),
              await sp.GetRequiredService<CurrentUserProfileHandler>().GetAsync()));
-        await RefreshFoodAsync();
+        await RefreshModulesAsync();
         if (loaded.Item1 is { } summary)
         {
             StoreName = summary.BranchName;
@@ -234,6 +254,14 @@ public sealed partial class AppChrome : ObservableObject
         [Routes.TodaysMenu] = Routes.Carinderia,
         [Routes.FoodTill] = Routes.Carinderia,
         [Routes.FoodSettings] = Routes.Carinderia,
+        [Routes.StoreModules] = Routes.Settings,
+        [Routes.ReadyList] = Routes.FastOrder,
+        [Routes.FastSetup] = Routes.FastOrder,
+        [Routes.MenuBoard] = Routes.FastOrder,
+        [Routes.Meals] = Routes.FastOrder,
+        [Routes.ItemSizes] = Routes.FastOrder,
+        [Routes.Recipes] = Routes.FastOrder,
+        [Routes.RecipeEdit] = Routes.FastOrder,
     };
 
     [RelayCommand]

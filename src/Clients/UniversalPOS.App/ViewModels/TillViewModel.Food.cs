@@ -81,7 +81,7 @@ public sealed partial class TillViewModel
     private string? _channelOrderId;
 
     /// <summary>Delivery shows when at least one delivery channel is switched on in the food settings.</summary>
-    public bool HasChannels => FoodEnabled && _food.ChannelList.Any(c => c.Active);
+    public bool HasChannels => UsesOrderType && _food.ChannelList.Any(c => c.Active);
 
     /// <summary>"GrabFood #GF-123" on a delivery sale; empty otherwise.</summary>
     [ObservableProperty]
@@ -149,7 +149,7 @@ public sealed partial class TillViewModel
         OnPropertyChanged(nameof(TipsOn));
         OnPropertyChanged(nameof(HasChannels));
         KitchenTicketsOn = _food.KitchenTickets;
-        if (FoodEnabled && (!wasEnabled || _lines.Count == 0))
+        if ((FoodEnabled && !wasEnabled) || (UsesOrderType && _lines.Count == 0))
         {
             CurrentOrderType = _food.DefaultOrderType;
         }

@@ -168,7 +168,7 @@ public sealed partial class EnrolDeviceHandler(
             code.MarkUsed(device.Id, now);
             var issued = tokens.IssueNewFamily(device.Id, tenant.Id, branch.Id, now);
             response = new EnrolDeviceResponse(device.Id, tenant.Id, branch.Id, Snapshot(tenant, profile, branch), issued,
-                await licences.IssueAsync(device.Id, tenant.Id, ct));
+                await licences.IssueAsync(device.Id, tenant.Id, branch.Id, ct));
         }, cancellationToken);
 
         LogEnrolled(logger, request.Device.DeviceId, response!.TenantId, response.BranchId, code.Kind);

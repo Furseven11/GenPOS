@@ -17,11 +17,29 @@ public static class PlanFeatures
     /// <summary>Changing products, prices and staff on the portal.</summary>
     public const string Central = "central";
 
-    public static IReadOnlyList<string> All { get; } = [Food, EServices, Credit, Suppliers, Import, Central];
+    /// <summary>Grocery, sari-sari and agrivet selling. In every plan unless the account had it taken out (Sprint 12).</summary>
+    public const string Store = "store";
+
+    /// <summary>Fast food and café: fast order, ready list, menu board (Sprint 12).</summary>
+    public const string FastFood = "fastfood";
+
+    /// <summary>Recipes and ingredient stock (Sprint 12).</summary>
+    public const string Recipes = "recipes";
+
+    public static IReadOnlyList<string> All { get; } = [Store, Food, FastFood, Recipes, EServices, Credit, Suppliers, Import, Central];
+
+    /// <summary>The ones the portal switches per store (Stores and modules).</summary>
+    public static IReadOnlyList<string> StoreModules { get; } = [Store, Food, FastFood, EServices, Recipes];
+
+    /// <summary>Kinds of selling: a store keeps at least one of these.</summary>
+    public static IReadOnlyList<string> SellingModules { get; } = [Store, Food, FastFood];
 
     public static string Describe(string feature) => feature switch
     {
+        Store => "Grocery and store selling",
         Food => "Carinderia",
+        FastFood => "Fast food and café",
+        Recipes => "Recipes and ingredients",
         EServices => "E-wallet, load and bills",
         Credit => "Utang (customer credit)",
         Suppliers => "Suppliers and payables",
@@ -63,6 +81,9 @@ public enum LicenceStage
 /// What the business's plan allows on this device, as signed by the server (docs/SPRINT-11.md §4). A device that was never
 /// linked has none, and nothing is limited there.
 /// </summary>
+/// <param name="Off">Modules taken out of the account although the plan would have them (Sprint 12).</param>
+/// <param name="StoreOff">Modules the owner switched off for this device's store on the portal (Sprint 12).</param>
+/// <param name="ModuleEnds">Modules the account has only until a date (Sprint 12).</param>
 public sealed record DeviceLicence(
     Guid DeviceId,
     Guid TenantId,
@@ -74,15 +95,43 @@ public sealed record DeviceLicence(
     bool Suspended,
     DateTimeOffset? EndsAt,
     int GraceDays,
-    DateTimeOffset IssuedAt)
+    DateTimeOffset IssuedAt,
+    IReadOnlyList<string>? Off = null,
+    IReadOnlyList<string>? StoreOff = null,
+    IReadOnlyDictionary<string, DateTimeOffset>? ModuleEnds = null)
 {
     public const int NoticeDays = 7;
 
     public DateTimeOffset? SalesStopAt => EndsAt?.AddDays(GraceDays);
 
-    public bool Includes(string feature) => Features.Contains(PlanFeatures.Everything) || Features.Contains(feature);
+    /// <summary>
+    /// Bought and switched on for this store. Selling as a store is in every plan: a licence from before modules existed says
+    /// nothing about it, and that must never switch off Sell.
+    /// </summary>
+    public bool Includes(string feature) => Bought(feature) && !IsOffForStore(feature);
 
-    public bool Allows(string permission) => PlanFeatures.Of(permission) is not { } feature || Includes(feature);
+    /// <summary>Part of the plan or added to the account, whether or not this store has it switched on.</summary>
+    public bool Bought(string feature) =>
+        Off?.Contains(feature) != true
+        && (feature == PlanFeatures.Store || Features.Contains(PlanFeatures.Everything) || Features.Contains(feature));
+
+    /// <summary>Switched off for this device's store on the portal.</summary>
+    public bool IsOffForStore(string feature) => StoreOff?.Contains(feature) == true;
+
+    /// <summary>The licence as it is at <paramref name="now"/>: modules added until a date that has passed are gone, also offline.</summary>
+    public DeviceLicence At(DateTimeOffset now)
+    {
+        var ended = ModuleEnds?.Where(m => m.Value <= now).Select(m => m.Key).ToHashSet(StringComparer.Ordinal);
+        return ended is not { Count: > 0 } ? this : this with
+        {
+            Features = Features.Where(f => !ended.Contains(f)).ToList(),
+            ModuleEnds = ModuleEnds!.Where(m => !ended.Contains(m.Key)).ToDictionary(m => m.Key, m => m.Value),
+        };
+    }
+
+    public bool Allows(string permission) => PlanFeatures.Of(permission) is not { } feature || Includes(feature)
+        // Sold-out ticks and the food settings serve both kinds of food selling.
+        || (permission is Permissions.FoodMenuAvailability or Permissions.FoodSettingsEdit && Includes(PlanFeatures.FastFood));
 
     public LicenceStage StageAt(DateTimeOffset now) => this switch
     {

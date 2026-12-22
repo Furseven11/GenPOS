@@ -20,6 +20,9 @@ public static class SalesEvents
 /// <param name="OrderLineId">The open-order line this cart line shows (Sprint 08e Step 2); null for a new item.</param>
 /// <param name="SentAt">When the line was sent to the kitchen; a sent line can't be changed, only cancelled.</param>
 /// <param name="Picks">Group SC/PWD by picked items (Sprint 08e Step 3): how much of this line each beneficiary ate.</param>
+/// <param name="MealId">The meal this item is made into (Sprint 12): each part of the meal follows as a line with this one as
+/// <paramref name="AddOnOf"/> and the part's id as <paramref name="AddOnGroupId"/>.</param>
+/// <param name="MealLarge">The large version of the meal: its parts are in their large size.</param>
 public sealed record CartLineInput(
     Guid ProductId,
     Guid UnitId,
@@ -33,10 +36,13 @@ public sealed record CartLineInput(
     Guid? AddOnGroupId = null,
     Guid? OrderLineId = null,
     DateTimeOffset? SentAt = null,
-    IReadOnlyList<SpecialPick>? Picks = null);
+    IReadOnlyList<SpecialPick>? Picks = null,
+    Guid? MealId = null,
+    bool MealLarge = false);
 
 /// <param name="ChannelId">Delivery channel (Sprint 08e Step 4, delivery orders only): its own prices apply.</param>
 /// <param name="ChannelOrderId">The delivery app's own order number, typed in by hand.</param>
+/// <param name="FastFood">Rung up on the Fast food and café screen (Sprint 12): paying it makes an order number and a kitchen ticket.</param>
 public sealed record CartInput(
     PriceMode PriceMode,
     IReadOnlyList<CartLineInput> Lines,
@@ -47,7 +53,8 @@ public sealed record CartInput(
     Compliance.SpecialDiscountInput? Special = null,
     OrderType OrderType = OrderType.None,
     Guid? ChannelId = null,
-    string? ChannelOrderId = null)
+    string? ChannelOrderId = null,
+    bool FastFood = false)
 {
     public static CartInput Empty { get; } = new(PriceMode.Auto, []);
 }
@@ -82,7 +89,9 @@ public sealed record PricedLine(
     bool HasSpecial = false,
     string? Note = null,
     int? AddOnOf = null,
-    bool IsMenuItem = false);
+    bool IsMenuItem = false,
+    string? MealName = null,
+    bool IsMealPart = false);
 
 /// <param name="MaxDiscountPercent">Largest line or sale discount in the cart, as % (compared with the cashier limit).</param>
 /// <param name="ServiceCharge">Service charge added to the total (Sprint 08e Step 3); it is not one of <paramref name="Lines"/>.</param>
@@ -117,8 +126,10 @@ public sealed record TenderInput(string MethodCode, decimal Amount, string? Refe
 /// one of the order's items, at most its unpaid quantity. The order closes in the same transaction once nothing is left.</param>
 /// <param name="Tip">Cash tip (Sprint 08e Step 3, when tips are on): taken out of the cash handed over and kept in the
 /// drawer as a non-sale line.</param>
+/// <param name="TicketWidth">Paper width of the kitchen tickets a fast order prints.</param>
 public sealed record CompleteSaleCommand(CartInput Cart, IReadOnlyList<TenderInput> Tenders, Guid? ApprovalId = null,
-    Compliance.BuyerInput? Buyer = null, DiscountRecipientInput? DiscountRecipient = null, Guid? OpenOrderId = null, decimal Tip = 0);
+    Compliance.BuyerInput? Buyer = null, DiscountRecipientInput? DiscountRecipient = null, Guid? OpenOrderId = null, decimal Tip = 0,
+    Abstractions.Hardware.PaperWidth TicketWidth = Abstractions.Hardware.PaperWidth.Mm80);
 
 /// <summary>Optional name and ID number of the customer who got a cashier or manager discount (internal record).</summary>
 public sealed record DiscountRecipientInput(string? Name, string? IdNumber);
@@ -126,14 +137,16 @@ public sealed record DiscountRecipientInput(string? Name, string? IdNumber);
 /// <param name="Charged">Part charged to the customer's account (utang).</param>
 /// <param name="CustomerBalance">The customer's balance after the sale, when a customer was chosen.</param>
 /// <param name="SeriesNumber">The terminal's series number of the sale (BIR series).</param>
+/// <param name="OrderCode">A fast order's number ("A27"), and its tickets for the kitchen printers.</param>
 public sealed record CompleteSaleResult(Guid SaleId, string Number, decimal Total, decimal Tendered, decimal Change, bool PaidWithCash,
-    decimal Charged = 0, decimal? CustomerBalance = null, string? SeriesNumber = null);
+    decimal Charged = 0, decimal? CustomerBalance = null, string? SeriesNumber = null, string? OrderCode = null,
+    IReadOnlyList<Food.KitchenTicketPrint>? KitchenTickets = null);
 
 public sealed record VoidSaleCommand(Guid SaleId, string Reason, Guid? ApprovalId = null);
 
 public sealed record HoldCartCommand(CartInput Cart, string? Label = null);
 
-public sealed record HeldCartRow(Guid Id, string Label, DateTimeOffset CreatedAt, int LineCount, string CashierName);
+public sealed record HeldCartRow(Guid Id, string Label, DateTimeOffset CreatedAt, int LineCount, string CashierName, bool FastFood = false);
 
 /// <summary>A product tile on the till.</summary>
 /// <param name="OnHandText">Stock in the base unit, e.g. "120 KG", or null for non-stock items.</param>
@@ -151,7 +164,9 @@ public sealed record TillTile(
     bool AllowsDecimals,
     bool IsMenuItem = false,
     bool SoldOut = false,
-    bool HasAddOns = false);
+    bool HasAddOns = false,
+    bool HasSizes = false,
+    bool HasMeals = false);
 
 public sealed record TillCategory(Guid Id, string Name);
 
@@ -181,7 +196,7 @@ public sealed record SalesDay(DateOnly Day, IReadOnlyList<SaleListRow> Rows, int
     IReadOnlyList<PaymentTotal> ByMethod, bool AllUsers);
 
 public sealed record SaleLineView(int LineNumber, string Name, string Sku, string UnitCode, decimal Quantity, decimal UnitPrice,
-    decimal ListPrice, LinePriceSource PriceSource, decimal Discount, decimal Net, string? Note = null, int? ParentLineNumber = null);
+    decimal ListPrice, LinePriceSource PriceSource, decimal Discount, decimal Net, string? Note = null, int? ParentLineNumber = null, string? MealName = null);
 
 public sealed record SalePaymentView(string MethodName, decimal Amount, decimal Tendered, decimal Change, string? Reference);
 
@@ -211,7 +226,9 @@ public sealed record SaleDetails(
     bool HasReturns = false,
     string? BuyerName = null,
     string? DiscountRecipient = null,
-    OrderType OrderType = OrderType.None);
+    OrderType OrderType = OrderType.None,
+    string? OrderCode = null,
+    bool OrderInKitchen = false);
 
 public sealed record PriceBreakInput(decimal MinQuantity, decimal Price);
 

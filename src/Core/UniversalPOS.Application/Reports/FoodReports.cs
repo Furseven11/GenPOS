@@ -1,4 +1,5 @@
 using System.Text.Json;
+using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Cash;
 using UniversalPOS.Application.Common;
@@ -26,15 +27,19 @@ public sealed class FoodReports(
     IOpenOrderRepository orders,
     IMenuAvailabilityRepository availability,
     IProductRepository products,
+    IUnitRepository units,
+    RecipeHandler recipes,
+    IClock clock,
     CashSupport support)
 {
     internal const string SalesNote = "Completed food sales; voided sales are not counted and returns are not deducted.";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    internal static bool IsFood(ReportKind kind) => kind is >= ReportKind.FoodByOrderType and <= ReportKind.FoodSoldOut;
+    internal static bool IsFood(ReportKind kind) => kind is >= ReportKind.FoodByOrderType and <= ReportKind.FoodCost;
 
-    internal async Task<FoodTable> RunAsync(ReportKind kind, Actor actor, TimeZoneInfo zone, DateTimeOffset from, DateTimeOffset to, CancellationToken ct)
+    internal async Task<FoodTable> RunAsync(ReportKind kind, Actor actor, TimeZoneInfo zone, DateTimeOffset from, DateTimeOffset to, bool costs,
+        CancellationToken ct)
     {
         switch (kind)
         {
@@ -186,6 +191,69 @@ public sealed class FoodReports(
                 rows = rows.OrderBy(r => r[1], StringComparer.Ordinal).ToList();
                 return new FoodTable(["Dish", "Sold out at", "Available again", "Ticked by"], rows, Row("Total", Count(rows.Count) + " times", string.Empty, string.Empty),
                     "From the Today's menu ticks in the period (kept from version 0.20.0 on).");
+            }
+
+            case ReportKind.FastLateOrders:
+            {
+                var now = clock.UtcNow;
+                var list = (await orders.ListFastForBranchAsync(actor.BranchId, from, to, ct)).Where(o => o.KitchenStatus != KitchenStatus.Stopped).ToList();
+                static int Minutes(OpenOrder o, DateTimeOffset now) => (int)((o.ReadyAt ?? now) - o.OpenedAt).TotalMinutes;
+                var late = list.Where(o => o.IsLate(now)).ToList();
+                var done = list.Where(o => o.ReadyAt is not null).ToList();
+                var rows = late.OrderByDescending(o => Minutes(o, now))
+                    .Select(o => Row(Local(o.OpenedAt, zone), o.Label, TypeName(o.OrderType.ToString()), Count(Minutes(o, now)), Count(o.LateMinutes),
+                        o.ReadyAt is null ? "Never marked ready" : Local(o.ReadyAt.Value, zone)))
+                    .ToList();
+                var average = done.Count == 0 ? "-" : Q(decimal.Round((decimal)done.Average(o => (o.ReadyAt!.Value - o.OpenedAt).TotalMinutes), 1));
+                return new FoodTable(["Ordered", "Order", "Type", "Minutes", "Late after", "Ready at"], rows,
+                    Row("Total", $"{late.Count} late of {list.Count}", string.Empty, string.Empty, string.Empty, string.Empty),
+                    $"Slowest first. Average time to get ready: {average} minutes. An order counts as ready when it is marked on the Ready list.");
+            }
+
+            case ReportKind.FastSizes:
+            {
+                var sold = await queries.FastSizesAsync(actor.BranchId, from, to, ct);
+                var rank = 0;
+                return new FoodTable(["Rank", "Item and size", "Quantity", "Orders", "Amount"],
+                    sold.OrderByDescending(r => r.Quantity).ThenByDescending(r => r.Net)
+                        .Select(r => Row(Count(++rank), r.Name, Q(r.Quantity), Count(r.Sales), M(r.Net))).ToList(),
+                    Row("Total", string.Empty, Q(sold.Sum(r => r.Quantity)), string.Empty, M(sold.Sum(r => r.Net))),
+                    "Fast food and café orders only. Items inside a meal are counted at their price in the meal. Voided sales are not counted; returns are not deducted.");
+            }
+
+            case ReportKind.FastMeals:
+            {
+                var sold = await queries.FastMealsAsync(actor.BranchId, from, to, ct);
+                return new FoodTable(["Meal", "Item", "Meals", "Orders", "Amount"],
+                    sold.OrderByDescending(r => r.Quantity).ThenByDescending(r => r.Net)
+                        .Select(r => Row(r.MealName, r.ItemName, Q(r.Quantity), Count(r.Sales), M(r.Net))).ToList(),
+                    Row("Total", string.Empty, Q(sold.Sum(r => r.Quantity)), string.Empty, M(sold.Sum(r => r.Net))),
+                    "The amount is the item with its side, drink and extras. Voided sales are not counted; returns are not deducted.");
+            }
+
+            case ReportKind.IngredientsUsed:
+            {
+                var used = (await queries.MovementsAsync(actor.BranchId, from, to, ct))
+                    .Where(m => m.Type == nameof(Domain.Inventory.StockMovementType.Ingredient) && m.Quantity != 0).OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+                var codes = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id, u => u.Code);
+                var unitOf = (await products.ListByIdsAsync(used.Select(m => m.ProductId).Distinct().ToList(), ct))
+                    .ToDictionary(p => p.Id, p => codes.GetValueOrDefault(p.BaseUnitId) ?? string.Empty);
+                string[] columns = costs ? ["SKU", "Ingredient", "Used", "Unit", "Cost"] : ["SKU", "Ingredient", "Used", "Unit"];
+                return new FoodTable(columns,
+                    used.Select(m => costs ? Row(m.Sku, m.Name, Q(-m.Quantity), unitOf.GetValueOrDefault(m.ProductId, string.Empty), M(-m.Cost))
+                        : Row(m.Sku, m.Name, Q(-m.Quantity), unitOf.GetValueOrDefault(m.ProductId, string.Empty))).ToList(),
+                    costs ? Row("Total", string.Empty, string.Empty, string.Empty, M(-used.Sum(m => m.Cost))) : null,
+                    "What the recipes took out of the stock on paid sales; voided sales are put back. Compare it with a stock count to find waste.");
+            }
+
+            case ReportKind.FoodCost:
+            {
+                var items = (await recipes.RowsAsync(actor, null, true, ct)).Where(r => r is { Ingredients: > 0, Price: not null }).ToList();
+                return new FoodTable(["Item", "Size", "Price", "Ingredients cost", "Cost %", "Left per serving"],
+                    items.OrderByDescending(r => r.CostPercent ?? 0)
+                        .Select(r => Row(r.Name, r.SizeName ?? string.Empty, M(r.Price!.Value), M(r.Cost ?? 0), Q(r.CostPercent ?? 0), M(r.Price.Value - (r.Cost ?? 0))))
+                        .ToList(), null,
+                    "Today's prices (VAT included) and the ingredients' average cost now, highest cost first. Items without a recipe are left out; labour, gas and rent are not in it.");
             }
 
             default:

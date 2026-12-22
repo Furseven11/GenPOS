@@ -13,10 +13,10 @@
                 <VerticalStackLayout Spacing="10">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <VerticalStackLayout>
-                            <Label Text="Use the food screens" FontAttributes="Bold" />
-                            <Label Text="Sell shows Dine-in / Take-out (and Delivery when a channel is on), the Menu tiles and the add-on choices." Style="{StaticResource Caption}" />
+                            <Label Text="Carinderia, fast food and café on or off" FontAttributes="Bold" />
+                            <Label Text="Choose what this store sells on its own screen. The settings below are shared by all food selling." Style="{StaticResource Caption}" />
                         </VerticalStackLayout>
-                        <Switch Grid.Column="1" IsToggled="{Binding Enabled}" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="What does this store sell?" Style="{StaticResource SecondaryButton}" Command="{Binding OpenModulesCommand}" VerticalOptions="Center" />
                     </Grid>
                     <Label Text="New sales start as" Style="{StaticResource Caption}" />
                     <Picker ItemsSource="{Binding OrderTypes}" SelectedItem="{Binding SelectedOrderType}" />

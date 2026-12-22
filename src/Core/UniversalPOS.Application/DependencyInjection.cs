@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<DeviceAccessState>();
         services.TryAddSingleton<Licensing.LicenceCache>();
         services.AddScoped<Licensing.LicenceGate>();
+        services.AddScoped<Licensing.StoreModulesHandler>();
         services.AddScoped<Licensing.LicenceStatusHandler>();
         services.AddScoped<PermissionResolver>();
         services.AddScoped<IAuthorizationService, AuthorizationService>();
@@ -97,6 +98,8 @@ public static class DependencyInjection
         services.AddScoped<EServices.ServiceHandler>();
         services.AddScoped<Food.FoodHandler>();
         services.AddScoped<Food.OpenOrderHandler>();
+        services.AddScoped<Food.FastFoodHandler>();
+        services.AddScoped<Food.RecipeHandler>();
 
         // Header search over screens, settings and records
         services.AddScoped<Search.AppSearchHandler>();
@@ -143,6 +146,7 @@ public static class DependencyInjection
         services.AddScoped<RevokeDeviceHandler>();
         services.AddScoped<Portal.PortalDashboardHandler>();
         services.AddScoped<Portal.PortalDevicesHandler>();
+        services.AddScoped<Portal.PortalModulesHandler>();
         services.AddScoped<Portal.PortalReportsHandler>();
         services.AddScoped<Portal.PortalMonthlyExportHandler>();
         services.AddScoped<Portal.PortalCatalogHandler>();

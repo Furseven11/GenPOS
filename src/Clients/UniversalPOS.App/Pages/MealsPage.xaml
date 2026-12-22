@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:food="clr-namespace:UniversalPOS.Application.Food;assembly=UniversalPOS.Application"
+             xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
+             x:Class="UniversalPOS.App.Pages.MealsPage"
+             x:DataType="vm:MealsViewModel"
+             Title="Meals">
+    <ContentPage.Resources>
+        <Style x:Key="Small" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="MinimumHeightRequest" Value="46" />
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="LineBreakMode" Value="NoWrap" />
+        </Style>
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="FontFamily" Value="Icons" />
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="WidthRequest" Value="46" />
+            <Setter Property="MinimumHeightRequest" Value="46" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+    </ContentPage.Resources>
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=12, Default=24}" MaximumWidthRequest="920">
+            <Label Text="Meals" Style="{StaticResource Title}" />
+            <Label Text="A meal is the item at its own price plus a side, a drink and so on at the price they have inside the meal. The first choice of each part is picked by itself."
+                   Style="{StaticResource Caption}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="No meals yet. Tap Add a meal to start." Style="{StaticResource Caption}" IsVisible="{Binding NoMeals}" />
+            <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Meals}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MealEditor">
+                        <Button Text="{Binding Name}" Style="{StaticResource Small}" Margin="0,0,8,8" MinimumWidthRequest="90" Command="{Binding SelectCommand, Source={RelativeSource AncestorType={x:Type vm:MealsViewModel}}, x:DataType=vm:MealsViewModel}" CommandParameter="{Binding .}">
+                            <Button.Triggers>
+                                    <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{StaticResource Teal}" />
+                                        <Setter Property="TextColor" Value="White" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                        </Button>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </FlexLayout>
+            <HorizontalStackLayout Spacing="8">
+                <Button Text="Add a meal" Style="{StaticResource Small}" Command="{Binding AddMealCommand}" />
+                <Button Text="Remove this meal" Style="{StaticResource Small}" TextColor="{StaticResource Danger}" Command="{Binding RemoveMealCommand}" IsVisible="{Binding HasCurrent}" />
+                <Button Text="Save meals" Padding="24,4" MinimumHeightRequest="46" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
+            </HorizontalStackLayout>
+
+            <VerticalStackLayout Spacing="12" IsVisible="{Binding HasCurrent}">
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Name on the button and the receipt" Style="{StaticResource Caption}" />
+                        <Entry Text="{Binding Current.Name}" Placeholder="e.g. Burger meal" MaxLength="30" />
+                        <Label Text="Offered with every item of these product categories" Style="{StaticResource Caption}" />
+                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Current.Categories}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SelectableItem">
+                                    <HorizontalStackLayout Margin="0,0,12,4" Spacing="2">
+                                        <CheckBox IsChecked="{Binding IsSelected}" VerticalOptions="Center" />
+                                        <Label Text="{Binding Title}" VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
+                        <Label Text="And with these items (tap one to take it off)" Style="{StaticResource Caption}" />
+                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Current.Items}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="food:FoodProductRef">
+                                    <Button Text="{Binding Name, StringFormat='{0}  ✕'}" Style="{StaticResource Small}" Margin="0,0,8,8" Command="{Binding RemoveItemCommand, Source={RelativeSource AncestorType={x:Type vm:MealsViewModel}}, x:DataType=vm:MealsViewModel}" CommandParameter="{Binding .}" />
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
+                        <Button Text="Add an item" Style="{StaticResource Small}" HorizontalOptions="Start" Command="{Binding AddItemCommand}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding Current.Parts}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MealPartEditor">
+                            <Border Style="{StaticResource Card}">
+                                <VerticalStackLayout Spacing="8">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Entry Text="{Binding Name}" Placeholder="Part, e.g. Side or Drink" FontAttributes="Bold" MaxLength="30" />
+                                        <Button Grid.Column="1" Text="Remove part" Style="{StaticResource Small}" Command="{Binding RemovePartCommand, Source={RelativeSource AncestorType={x:Type vm:MealsViewModel}}, x:DataType=vm:MealsViewModel}" CommandParameter="{Binding .}" />
+                                    </Grid>
+                                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Choices}">
+                                        <BindableLayout.EmptyView>
+                                            <Label Text="No choices yet." Style="{StaticResource Caption}" />
+                                        </BindableLayout.EmptyView>
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:MealChoiceEditor">
+                                                <Border Style="{StaticResource SoftPanel}">
+                                                    <VerticalStackLayout Spacing="6">
+                                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                            <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="16" VerticalOptions="Center" />
+                                                            <Button Grid.Column="1" Text="{x:Static icons:Icons.Close}" Style="{StaticResource IconButton}" SemanticProperties.Description="Remove this choice" Command="{Binding RemoveChoiceCommand, Source={RelativeSource AncestorType={x:Type vm:MealsViewModel}}, x:DataType=vm:MealsViewModel}" CommandParameter="{Binding .}" />
+                                                        </Grid>
+                                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                                            <VerticalStackLayout IsVisible="{Binding HasSizes}">
+                                                                <Label Text="Size in the meal" Style="{StaticResource Caption}" />
+                                                                <Picker ItemsSource="{Binding SizeNames}" SelectedItem="{Binding Size}" />
+                                                            </VerticalStackLayout>
+                                                            <VerticalStackLayout Grid.Column="1">
+                                                                <Label Text="Price in the meal" Style="{StaticResource Caption}" />
+                                                                <Entry Text="{Binding PriceText}" Keyboard="Numeric" />
+                                                            </VerticalStackLayout>
+                                                        </Grid>
+                                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                                            <VerticalStackLayout>
+                                                                <Label Text="In the large meal" Style="{StaticResource Caption}" />
+                                                                <Picker ItemsSource="{Binding LargeSizeNames}" SelectedItem="{Binding LargeSize}" />
+                                                            </VerticalStackLayout>
+                                                            <VerticalStackLayout Grid.Column="1" IsVisible="{Binding HasLarge}">
+                                                                <Label Text="Price in the large meal" Style="{StaticResource Caption}" />
+                                                                <Entry Text="{Binding LargePriceText}" Keyboard="Numeric" />
+                                                            </VerticalStackLayout>
+                                                        </Grid>
+                                                    </VerticalStackLayout>
+                                                </Border>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                    <Button Text="Add a choice" Style="{StaticResource Small}" HorizontalOptions="Start" Command="{Binding AddChoiceCommand, Source={RelativeSource AncestorType={x:Type vm:MealsViewModel}}, x:DataType=vm:MealsViewModel}" CommandParameter="{Binding .}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+                <Button Text="Add another part" Style="{StaticResource Small}" HorizontalOptions="Start" Command="{Binding AddPartCommand}" />
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

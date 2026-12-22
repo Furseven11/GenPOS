@@ -38,10 +38,33 @@ public interface IOpenOrderRepository
     /// <summary>Highest order number the device used at or after <paramref name="fromUtc"/> (0 = none).</summary>
     Task<int> LastNumberAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken = default);
 
+    /// <summary>The order this sale paid (tracked, also one staged now), or null.</summary>
+    Task<OpenOrder?> GetBySaleAsync(Guid saleId, CancellationToken cancellationToken = default);
+
+    /// <summary>The device's fast orders of a period (docs/SPRINT-12.md §4), oldest first.</summary>
+    Task<IReadOnlyList<OpenOrder>> ListFastAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken = default);
+
+    /// <summary>The store's fast orders of a period, for the late orders report.</summary>
+    Task<IReadOnlyList<OpenOrder>> ListFastForBranchAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
+
     void Add(OpenOrder order);
 
     /// <summary>The open orders' labels by id (closed ones included), for reports.</summary>
     Task<IReadOnlyDictionary<Guid, string>> OrderLabelsAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken cancellationToken = default);
+}
+
+public interface IRecipeRepository
+{
+    /// <summary>The recipes of these menu items, every size.</summary>
+    Task<IReadOnlyList<Recipe>> ListForProductsAsync(Guid tenantId, IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Recipe>> ListAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>Tracked.</summary>
+    Task<Recipe?> GetAsync(Guid tenantId, Guid productId, Guid unitId, CancellationToken cancellationToken = default);
+
+    void Add(Recipe recipe);
 }
 
 public interface IKitchenTicketRepository

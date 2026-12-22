@@ -99,7 +99,7 @@ public sealed class DevicesController(
 
         try
         {
-            return Ok(await licences.IssueAsync(device.DeviceId, device.TenantId, cancellationToken));
+            return Ok(await licences.IssueAsync(device.DeviceId, device.TenantId, device.BranchId, cancellationToken));
         }
         catch (CloudRequestException ex)
         {

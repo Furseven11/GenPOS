@@ -40,12 +40,43 @@ internal sealed class AccountStore(CloudDbContext db) : IAccountStore
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<StoreModuleOff>> StoreModulesOffAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        await db.StoreModules.AsNoTracking().Where(m => m.TenantId == tenantId && !m.Enabled).OrderBy(m => m.Module)
+            .Select(m => new StoreModuleOff(m.BranchId, m.Module)).ToListAsync(cancellationToken);
+
+    public async Task SetStoreModulesAsync(Guid tenantId, Guid branchId, IReadOnlyDictionary<string, bool> modules, DateTimeOffset now,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(modules);
+        var rows = await db.StoreModules.Where(m => m.TenantId == tenantId && m.BranchId == branchId).ToDictionaryAsync(m => m.Module, cancellationToken);
+        foreach (var (module, on) in modules)
+        {
+            if (rows.TryGetValue(module, out var row))
+            {
+                (row.Enabled, row.UpdatedAt) = (on, row.Enabled == on ? row.UpdatedAt : now);
+            }
+            else if (!on)
+            {
+                db.StoreModules.Add(new CloudStoreModuleRecord { TenantId = tenantId, BranchId = branchId, Module = module, Enabled = false, UpdatedAt = now });
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     private async Task<AccountInfo?> FirstAsync(IQueryable<CloudAccountRecord> accounts, CancellationToken ct)
     {
         var row = await (from a in accounts.AsNoTracking()
                          join p in db.Plans.AsNoTracking() on a.PlanCode equals p.Code
                          select new { a, p }).FirstOrDefaultAsync(ct);
-        return row is null ? null : Map(row.a, row.p);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var modules = await db.AccountModules.AsNoTracking().Where(m => m.AccountId == row.a.Id).OrderBy(m => m.Module)
+            .Select(m => new AccountModule(m.Module, m.Included, m.EndsAt)).ToListAsync(ct);
+        return Map(row.a, row.p) with { Modules = modules };
     }
 
     internal static AccountInfo Map(CloudAccountRecord a, CloudPlanRecord p) =>

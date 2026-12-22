@@ -11,7 +11,26 @@ public sealed record PlanInfo(string Code, string Name, int? MaxStores, int? Max
 
 /// <summary>An account and its plan. <see cref="TenantId"/> is null until its first device is linked.</summary>
 public sealed record AccountInfo(Guid Id, Guid? TenantId, PlanInfo Plan, bool Suspended, string? OwnerEmail, DateTimeOffset CreatedAt,
-    DateTimeOffset? StartedAt, DateTimeOffset? EndsAt);
+    DateTimeOffset? StartedAt, DateTimeOffset? EndsAt, IReadOnlyList<AccountModule>? Modules = null)
+{
+    public IReadOnlyList<AccountModule> ModuleList => Modules ?? [];
+
+    /// <summary>What the account has: its own added or removed modules first, then its plan. Store selling is in every plan.</summary>
+    public bool Includes(string feature, DateTimeOffset now) =>
+        ModuleList.FirstOrDefault(m => m.Module == feature) is { } own && (!own.Included || own.IsActive(now))
+            ? own.Included
+            : feature == PlanFeatures.Store || Plan.Includes(feature);
+}
+
+/// <summary>A module added to an account on top of its plan, or taken out of it (Sprint 12).</summary>
+/// <param name="EndsAt">An added module counts until then; null = no end.</param>
+public sealed record AccountModule(string Module, bool Included, DateTimeOffset? EndsAt)
+{
+    public bool IsActive(DateTimeOffset now) => Included && (EndsAt is null || EndsAt > now);
+}
+
+/// <summary>A module the owner switched off for one store.</summary>
+public sealed record StoreModuleOff(Guid BranchId, string Module);
 
 public enum StartAccountResult
 {
@@ -46,6 +65,13 @@ public interface IAccountStore
 
     /// <summary>Linked, not blocked devices of the business, without <paramref name="except"/>.</summary>
     Task<int> CountDevicesAsync(Guid tenantId, Guid? except, CancellationToken cancellationToken = default);
+
+    /// <summary>Modules switched off per store (<c>platform.store_modules</c>, Sprint 12). A module without a row is on.</summary>
+    Task<IReadOnlyList<StoreModuleOff>> StoreModulesOffAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>Portal: switches modules on or off for one store of the business.</summary>
+    Task SetStoreModulesAsync(Guid tenantId, Guid branchId, IReadOnlyDictionary<string, bool> modules, DateTimeOffset now,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Support login only: a new account for a business the server owner links with a code.</summary>
     Task CreateAsync(Guid accountId, string planCode, string? ownerEmail, DateTimeOffset now, CancellationToken cancellationToken = default);

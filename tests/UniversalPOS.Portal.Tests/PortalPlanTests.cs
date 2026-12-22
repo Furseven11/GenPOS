@@ -61,6 +61,46 @@ public sealed class PortalPlanTests(PortalFactory factory)
         (await client.GetStringAsync("/products")).ShouldNotContain("not in your plan", Case.Insensitive);
     }
 
+    [Fact]
+    public async Task Owner_switches_a_module_off_for_one_store_and_a_module_not_bought_stays_locked()
+    {
+        var (tenant, email) = await TrialAsync();
+        var branch = await AddDeviceAsync(tenant);
+        await using (var db = factory.OpenAll())
+        {
+            var account = db.Accounts.Single(a => a.TenantId == tenant);
+            db.AccountModules.Add(new CloudAccountModuleRecord { AccountId = account.Id, Module = "fastfood", Included = true, UpdatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        var client = await SignedInAsync(email);
+        var page = await client.GetStringAsync("/modules");
+        page.ShouldContain("Main store");
+        page.ShouldContain("Not bought");
+        page.ShouldContain("Fast food and caf");
+
+        await using var scope = factory.Scope(tenant);
+        var handler = scope.ServiceProvider.GetRequiredService<PortalModulesHandler>();
+        var actor = new PortalActor(Guid.NewGuid(), tenant);
+        await handler.SaveAsync(actor, branch, new HashSet<string> { "store", "food" }); // food is not bought: ignored
+        (await handler.GetAsync(actor)).Stores.Single().Off.ShouldBe(["fastfood"]);
+        await Should.ThrowAsync<PortalCatalogException>(() => handler.SaveAsync(actor, branch, new HashSet<string> { "food" }));
+        await Should.ThrowAsync<PortalNotFoundException>(() => handler.SaveAsync(actor, Guid.NewGuid(), new HashSet<string> { "store" }));
+        await handler.SaveAsync(actor, branch, new HashSet<string> { "store", "fastfood" });
+        (await handler.GetAsync(actor)).Stores.Single().Off.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Saving_the_modules_form_works_in_the_browser()
+    {
+        var (tenant, email) = await TrialAsync("UNLIMITED");
+        var branch = await AddDeviceAsync(tenant);
+        var client = await SignedInAsync(email);
+        var response = await PortalSetupTests.PostAsync(client, "/modules", await client.GetStringAsync("/modules"),
+            new() { ["_handler"] = $"modules-{branch}", ["store"] = branch.ToString(), ["module"] = "food" });
+        (await response.Content.ReadAsStringAsync()).ShouldContain("Saved for Main store");
+    }
+
     private async Task<(Guid TenantId, string Email)> TrialAsync(string plan = "TRIAL")
     {
         var email = await PortalSetupTests.CreateUserAsync(factory);

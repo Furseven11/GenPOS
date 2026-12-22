@@ -4,8 +4,32 @@ using UniversalPOS.Domain.Food;
 namespace UniversalPOS.Application.Tests;
 
 /// <summary>Carinderia and restaurant parts of the fake store (Sprint 08e).</summary>
-internal sealed partial class FakeStore : IFoodSettingsRepository, IMenuAvailabilityRepository, IOpenOrderRepository, IKitchenTicketRepository
+internal sealed partial class FakeStore : IFoodSettingsRepository, IMenuAvailabilityRepository, IOpenOrderRepository, IKitchenTicketRepository, IRecipeRepository
 {
+    public List<Recipe> Recipes { get; } = [];
+
+    Task<IReadOnlyList<Recipe>> IRecipeRepository.ListForProductsAsync(Guid tenantId, IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Recipe>>(Recipes.Where(r => productIds.Contains(r.ProductId)).ToList());
+
+    Task<IReadOnlyList<Recipe>> IRecipeRepository.ListAsync(Guid tenantId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Recipe>>(Recipes.ToList());
+
+    Task<Recipe?> IRecipeRepository.GetAsync(Guid tenantId, Guid productId, Guid unitId, CancellationToken cancellationToken) =>
+        Task.FromResult(Recipes.FirstOrDefault(r => r.ProductId == productId && r.UnitId == unitId));
+
+    public void Add(Recipe recipe) => Stage(() => Recipes.Add(recipe));
+
+    Task<OpenOrder?> IOpenOrderRepository.GetBySaleAsync(Guid saleId, CancellationToken cancellationToken) =>
+        Task.FromResult(OpenOrders.FirstOrDefault(o => o.SaleId == saleId));
+
+    Task<IReadOnlyList<OpenOrder>> IOpenOrderRepository.ListFastAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<OpenOrder>>(OpenOrders.Where(o => o.DeviceId == deviceId && o.OpenedAt >= fromUtc && o.Code is not null).ToList());
+
+    Task<IReadOnlyList<OpenOrder>> IOpenOrderRepository.ListFastForBranchAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<OpenOrder>>(OpenOrders.Where(o => o.BranchId == branchId && o.OpenedAt >= fromUtc && o.OpenedAt < toUtc && o.Code is not null).ToList());
+
+
     public List<OpenOrder> OpenOrders { get; } = [];
 
     public List<KitchenTicket> KitchenTickets { get; } = [];

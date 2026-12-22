@@ -74,6 +74,7 @@ public sealed partial class FirstRunViewModel(CommandRunner runner, INavigator n
         if (ok)
         {
             ClearSecrets();
+            StoreModulesViewModel.AskOnce = true;
             await navigator.GoToAsync(Routes.SignIn);
         }
     }

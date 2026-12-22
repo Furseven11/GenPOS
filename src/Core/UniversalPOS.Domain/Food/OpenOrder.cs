@@ -17,6 +17,19 @@ public enum OpenOrderStatus
     Merged = 3,
 }
 
+/// <summary>Where a fast order is between payment and handing it over (docs/SPRINT-12.md §4).</summary>
+public enum KitchenStatus
+{
+    /// <summary>Not on the ready list (Carinderia open orders).</summary>
+    None = 0,
+    Preparing = 1,
+    Ready = 2,
+    Claimed = 3,
+
+    /// <summary>Its sale was voided before it was handed over.</summary>
+    Stopped = 4,
+}
+
 /// <summary>
 /// An open order (Sprint 08e Step 2): food served first and paid later, kept by number and an optional name
 /// ("#23 Juan") instead of a table. It is a working document like a held cart: its lines (with what was sent to the
@@ -51,6 +64,104 @@ public sealed class OpenOrder : Entity, IBranchOwned
     }
 
     private OpenOrder() { }
+
+    /// <summary>
+    /// A fast order (docs/SPRINT-12.md §2): paid before it is made. It is written together with its sale, already closed, and
+    /// starts on the ready list as Preparing. <paramref name="code"/> is the number called out ("A27").
+    /// </summary>
+    public static OpenOrder PaidFirst(Guid id, Guid tenantId, Guid branchId, Guid deviceId, Guid userId, int number, string code, string? name,
+        OrderType orderType, string linesJson, Guid saleId, int lateMinutes, DateTimeOffset at)
+    {
+        var order = new OpenOrder(id, tenantId, branchId, deviceId, userId, number, name, orderType, 0, linesJson, at)
+        {
+            Code = Guard.Required(code, "Order number", CodeMaxLength),
+            LateMinutes = lateMinutes is >= 1 and <= FastFoodSettings.MaxLateMinutes ? lateMinutes : throw new DomainException("Unknown late time."),
+            KitchenStatus = KitchenStatus.Preparing,
+        };
+        order.MarkPaid(saleId, userId, at);
+        return order;
+    }
+
+    public const int CodeMaxLength = 10;
+
+    /// <summary>The order number called out ("A27") of a fast order; null for a Carinderia order.</summary>
+    public string? Code { get; private set; }
+
+    public KitchenStatus KitchenStatus { get; private set; }
+
+    public DateTimeOffset? ReadyAt { get; private set; }
+
+    public DateTimeOffset? ClaimedAt { get; private set; }
+
+    /// <summary>After how many minutes it counts as late: the setting at the time of the order.</summary>
+    public int LateMinutes { get; private set; }
+
+    /// <summary>Late when it took, or is taking, longer than <see cref="LateMinutes"/> to get ready.</summary>
+    public bool IsLate(DateTimeOffset now) =>
+        KitchenStatus is KitchenStatus.Preparing or KitchenStatus.Ready or KitchenStatus.Claimed
+        && (ReadyAt ?? now) - OpenedAt > TimeSpan.FromMinutes(LateMinutes);
+
+    public void MarkReady(Guid userId, DateTimeOffset at)
+    {
+        if (KitchenStatus != KitchenStatus.Preparing)
+        {
+            throw new DomainException($"Order {Label} is not being prepared.");
+        }
+
+        ReadyAt = at;
+        SetKitchen(KitchenStatus.Ready, userId, at);
+    }
+
+    /// <summary>Handed over. An order claimed straight from Preparing was ready at that moment.</summary>
+    public void MarkClaimed(Guid userId, DateTimeOffset at)
+    {
+        if (KitchenStatus is not (KitchenStatus.Preparing or KitchenStatus.Ready))
+        {
+            throw new DomainException($"Order {Label} is not waiting to be claimed.");
+        }
+
+        ReadyAt ??= at;
+        ClaimedAt = at;
+        SetKitchen(KitchenStatus.Claimed, userId, at);
+    }
+
+    /// <summary>One step back: claimed to ready, ready to preparing.</summary>
+    public void UndoKitchen(Guid userId, DateTimeOffset at)
+    {
+        switch (KitchenStatus)
+        {
+            case KitchenStatus.Claimed:
+                ClaimedAt = null;
+                SetKitchen(KitchenStatus.Ready, userId, at);
+                break;
+            case KitchenStatus.Ready:
+                ReadyAt = null;
+                SetKitchen(KitchenStatus.Preparing, userId, at);
+                break;
+            default:
+                throw new DomainException($"There is nothing to undo on order {Label}.");
+        }
+    }
+
+    /// <summary>The sale was voided: the order leaves the ready list. False when it was already handed over (or never on it).</summary>
+    public bool StopKitchen(Guid userId, DateTimeOffset at)
+    {
+        if (KitchenStatus is not (KitchenStatus.Preparing or KitchenStatus.Ready))
+        {
+            return false;
+        }
+
+        SetKitchen(KitchenStatus.Stopped, userId, at);
+        return true;
+    }
+
+    private void SetKitchen(KitchenStatus status, Guid userId, DateTimeOffset at)
+    {
+        KitchenStatus = status;
+        UpdatedBy = Guard.NotEmpty(userId, nameof(userId));
+        UpdatedAt = Guard.Utc(at, nameof(at));
+        RowVersion++;
+    }
 
     public Guid TenantId { get; private set; }
 
@@ -95,7 +206,7 @@ public sealed class OpenOrder : Entity, IBranchOwned
 
     public bool IsOpen => Status == OpenOrderStatus.Open;
 
-    public string Label => Name is null ? $"#{Number}" : $"#{Number} {Name}";
+    public string Label => (Code ?? $"#{Number}") + (Name is null ? string.Empty : $" {Name}");
 
     public void Update(string? name, OrderType orderType, int guestCount, string linesJson, Guid userId, DateTimeOffset at)
     {

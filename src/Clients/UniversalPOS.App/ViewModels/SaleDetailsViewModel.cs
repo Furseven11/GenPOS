@@ -21,6 +21,9 @@ public sealed partial class SaleDetailsViewModel(
 {
     private Guid _id;
 
+    /// <summary>The fast order this sale made that the kitchen may still be working on ("A27").</summary>
+    private string? _kitchenOrder;
+
     public ObservableCollection<ListRow> LineRows { get; } = [];
 
     public ObservableCollection<string> PaymentRows { get; } = [];
@@ -68,10 +71,12 @@ public sealed partial class SaleDetailsViewModel(
 
         Heading = d.SeriesNumber is null ? $"Sale {d.Number}" : $"Sale {d.SeriesNumber} ({d.Number})";
         Detail = $"{d.OccurredAt:MMM d, yyyy h:mm tt} · {d.CashierName}"
+                 + (d.OrderCode is null ? string.Empty : $" · order {d.OrderCode}")
                  + (d.CustomerName is null ? string.Empty : $" · {d.CustomerName}")
                  + (d.PriceMode == PriceMode.WholesaleAll ? " · wholesale prices" : string.Empty)
                  + (d.BuyerName is null ? string.Empty : $" · buyer {d.BuyerName}")
                  + (d.DiscountRecipient is null ? string.Empty : $" · discount for {d.DiscountRecipient}");
+        _kitchenOrder = d.OrderInKitchen ? d.OrderCode : null;
         SpecialText = d.SpecialType is null
             ? null
             : $"{d.SpecialType} discount {Numbers.Money(d.SpecialDiscounts)}"
@@ -86,7 +91,7 @@ public sealed partial class SaleDetailsViewModel(
                 _ => string.Empty,
             };
             var discount = l.Discount > 0 ? $" · less {Numbers.Money(l.Discount)}" : string.Empty;
-            LineRows.Add(new ListRow(Guid.Empty, $"{l.Name} — {Numbers.Money(l.Net)}",
+            LineRows.Add(new ListRow(Guid.Empty, $"{(l.ParentLineNumber is null ? string.Empty : "+ ")}{l.Name}{(l.MealName is null ? string.Empty : $" · {l.MealName}")} — {Numbers.Money(l.Net)}",
                 $"{Numbers.Quantity(l.Quantity)} {l.UnitCode} × {Numbers.Money(l.UnitPrice)}{source}{discount}"));
         }
 
@@ -150,10 +155,16 @@ public sealed partial class SaleDetailsViewModel(
         }
 
         var id = _id;
+        var order = _kitchenOrder;
         var number = await RunAsync((sp, approvalId) => sp.GetRequiredService<CheckoutHandler>().VoidAsync(new VoidSaleCommand(id, reason, approvalId)));
         if (number is not null)
         {
             await LoadAsync(id);
+            if (order is not null)
+            {
+                await navigator.ConfirmAsync($"Stop order {order}", $"Tell the kitchen to stop order {order}. It is off the ready list.", "OK", "Close");
+            }
+
             await PrintVoidAsync();
             InfoMessage ??= $"Voided ({number}). The stock was put back.";
         }

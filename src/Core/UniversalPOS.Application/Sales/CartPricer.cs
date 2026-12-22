@@ -12,13 +12,17 @@ namespace UniversalPOS.Application.Sales;
 
 /// <summary>A priced cart with the domain drafts the checkout turns into a sale.</summary>
 internal sealed record PricingResult(PricedCart Cart, IReadOnlyList<SaleLineDraft> Drafts, Money SaleDiscount, SalesSettings Settings,
-    Compliance.SpecialResolution? Special = null, Domain.Food.DeliveryChannel? Channel = null);
+    Compliance.SpecialResolution? Special = null, Domain.Food.DeliveryChannel? Channel = null,
+    IReadOnlyList<IngredientUse>? Ingredients = null);
+
+/// <summary>What the cart's recipes take out of the stock, per ingredient in its base unit (docs/SPRINT-12.md §5).</summary>
+internal sealed record IngredientUse(Guid ProductId, Guid BaseUnitId, Quantity Quantity);
 
 /// <summary>
 /// Prices a cart from the database every time: store price in force, quantity breaks and the price mode, overrides,
 /// discounts, VAT from the tax category's rate in force. The till's preview and the checkout use the same code.
 /// </summary>
-public sealed class CartPricer(
+public sealed partial class CartPricer(
     IProductRepository products,
     IUnitRepository units,
     ITaxRepository taxes,
@@ -33,6 +37,8 @@ public sealed class CartPricer(
     Licensing.LicenceGate licences,
     IMenuAvailabilityRepository menuAvailability,
     ICategoryRepository categories,
+    IBusinessSettingsStore businessSettings,
+    IRecipeRepository recipes,
     IClock clock)
 {
     internal async Task<PricingResult> PriceAsync(Actor actor, CartInput cart, CancellationToken ct)
@@ -67,8 +73,18 @@ public sealed class CartPricer(
         var soldOut = productMap.Values.Any(p => p.Type == ProductType.Menu)
             ? await menuAvailability.ListSoldOutAsync(actor.BranchId, ct)
             : new HashSet<Guid>();
-        var addOns = cart.Lines.Any(l => l.AddOnOf is not null) ? await AddOnContextAsync(actor.TenantId, ct) : null;
-        var food = addOns?.Settings ?? (cart.OrderType != OrderType.None ? await licences.FoodAsync(foodSettings, actor.TenantId, ct) : null);
+
+        // An order that is already open keeps its prices and service charge, also after its module was switched off.
+        var isOrder = cart.Lines.Any(l => l.OrderLineId is not null);
+        var needsFood = cart.OrderType != OrderType.None || cart.Lines.Any(l => l.AddOnOf is not null || l.MealId is not null);
+        var food = !needsFood ? null
+            : isOrder ? (await foodSettings.GetAsync(actor.TenantId, ct)) with { Enabled = true }
+            : await licences.FoodAsync(foodSettings, actor.TenantId, ct);
+        var fast = cart.FastFood ? await FastSettingsAsync(actor.TenantId, ct) : null;
+        CheckFast(cart);
+        var addOns = cart.Lines.Any(l => l.AddOnOf is not null || l.MealId is not null)
+            ? new AddOnContext(food!, fast, (await categories.ListAsync(actor.TenantId, ct)).ToDictionary(c => c.Id, c => c.ParentId))
+            : null;
         if (cart.OrderType != OrderType.None && food is not { Enabled: true })
         {
             // Dine-in, take-out and delivery belong to the Carinderia till; a store sale never carries them.
@@ -105,6 +121,12 @@ public sealed class CartPricer(
                 throw new ValidationException($"{product.Name}: this unit is not set up for the product.");
             }
 
+            var isSize = product.SizeUnitIds.Contains(unit.Id);
+            if (!isSize && unit.Id == product.BaseUnitId && input.AddOnOf is null && input.OrderLineId is null && product.SizeUnitIds.Any())
+            {
+                throw new ValidationException($"{product.Name} is sold by size. Choose the size.");
+            }
+
             // A dish already on an open order stays on it when it runs out later; new items can't be added.
             if (product.Type == ProductType.Menu && soldOut.Contains(product.Id) && input.OrderLineId is null)
             {
@@ -118,7 +140,9 @@ public sealed class CartPricer(
             }
 
             var qty = Validate(product, unit, input.Quantity);
-            var addOnPrice = input.AddOnOf is null ? null : AddOnPrice(cart, i, product, productMap, addOns!);
+            var mealPart = MealPartPrice(cart, i, product, unit, addOns);
+            var addOnPrice = input.AddOnOf is null ? null : mealPart ?? AddOnPrice(cart, i, product, productMap, addOns!);
+            var mealName = MealName(cart, i, product, addOns);
             var retail = defaultList is null
                 ? null
                 : PriceResolver.Resolve(priceRows[(product.Id, unit.Id)], defaultList.Id, storeList?.Id, now);
@@ -143,6 +167,12 @@ public sealed class CartPricer(
                 {
                     (price, source, listPrice, active) = (channelPrice, LinePriceSource.Channel, channelPrice, []);
                 }
+            }
+
+            // A meal part has its price inside the meal, so only the channel's markup is added to it.
+            if (channel is not null && mealPart is not null && channel.PriceFor(product.Id, false, price) is { Changed: true } raised)
+            {
+                (price, listPrice, source) = (raised.Price, raised.Price, LinePriceSource.Channel);
             }
 
             if (addOnPrice is not null && input.OverridePrice is not null)
@@ -188,10 +218,11 @@ public sealed class CartPricer(
             var rate = TaxRate.InForce(taxRates.Where(r => r.TaxCategoryId == product.TaxCategoryId), now)?.Rate ?? 0m;
             var tracks = product.Type == ProductType.Stock;
             var unitCost = tracks && balances.TryGetValue(product.Id, out var b) ? b.AverageCost : Money.Zero;
-            drafts.Add(new SaleLineDraft(product.Id, product.Sku, product.ReceiptName, unit.Id, unit.Code, qty,
+            var name = isSize ? $"{product.ReceiptName} ({unit.Name})" : product.ReceiptName;
+            drafts.Add(new SaleLineDraft(product.Id, product.Sku, name, unit.Id, unit.Code, qty,
                 new Quantity(qty.Value * product.QuantityInBase(unit.Id).Value), price, listPrice, source, discount, product.TaxCategoryId,
                 category?.Kind ?? TaxKind.Vat, rate, tracks, unitCost, product.ScPwdQualified, product.Bnpc, product.Returnable,
-                string.IsNullOrEmpty(lineNote) ? null : lineNote, input.AddOnOf + 1, picked ? input.Picks : null));
+                string.IsNullOrEmpty(lineNote) ? null : lineNote, input.AddOnOf + 1, picked ? input.Picks : null, MealName: mealName));
             sharable.Add(!getsSpecial);
             var choices = product.Units
                 .OrderBy(u => u.QuantityInBase)
@@ -200,6 +231,8 @@ public sealed class CartPricer(
                 .ToList();
             meta.Add((input, product, unit, BreakHint(active), choices));
         }
+
+        var ingredients = await IngredientsAsync(actor, drafts, productMap, ct);
 
         var lineBase = drafts.Where((_, i) => sharable[i]).Sum(d => SaleMath.Gross(d.UnitPrice, d.Quantity).Amount - d.LineDiscount.Amount);
         var saleDiscount = Rule(() => SaleMath.Discount(new Money(lineBase), cart.SaleDiscount, cart.SaleDiscountPercent));
@@ -211,13 +244,17 @@ public sealed class CartPricer(
         var (computed, totals) = Rule(() => SaleMath.Compute(drafts, saleDiscount, special?.Request));
         if (special is not null && food is { Enabled: true } && cart.OrderType is OrderType.TakeOut or OrderType.Delivery)
         {
-            CheckTakeOutCap(food, special, drafts, computed);
+            // A fast order's extras ("extra cheese") belong to their item and are not items of their own; a meal's side and drink are.
+            var counted = cart.FastFood
+                ? drafts.Where((_, i) => cart.Lines[i].AddOnOf is null || IsMealPart(cart, i, addOns)).ToList()
+                : drafts;
+            CheckTakeOutCap(food, special, counted, computed);
         }
 
         // Service charge (Sprint 08e Step 3): one line after the items, worked out on the items before or after SC/PWD.
         decimal serviceCharge = 0;
         string? serviceLabel = null;
-        if (food is not null && food.ServiceChargeApplies(cart.OrderType))
+        if (food is not null && !cart.FastFood && food.ServiceChargeApplies(cart.OrderType))
         {
             var baseAmount = food.ServiceChargeAfterSpecial
                 ? computed.Sum(c => c.Net.Amount)
@@ -253,7 +290,7 @@ public sealed class CartPricer(
             lines.Add(new PricedLine(i, d.ProductId, d.Sku, d.Name, d.UnitId, d.UnitCode, unit.DecimalPlaces, d.Quantity.Value, d.QuantityInBase.Value,
                 d.UnitPrice.Amount, d.ListPrice.Amount, d.PriceSource, computed[i].Gross.Amount, computed[i].LineDiscount.Amount, computed[i].Net.Amount,
                 input.Amount, product.AllowPriceOverride, warning, hint, choices, computed[i].SpecialDiscount.Amount,
-                computed[i].VatExemption.Amount, computed[i].SpecialKind is not null, d.Note, input.AddOnOf, product.Type == ProductType.Menu));
+                computed[i].VatExemption.Amount, computed[i].SpecialKind is not null, d.Note, input.AddOnOf, product.Type == ProductType.Menu, d.MealName, IsMealPart(cart, i, addOns)));
         }
 
         var complianceSettings = await compliance.SettingsAsync(actor.TenantId, ct);
@@ -273,7 +310,7 @@ public sealed class CartPricer(
             drafts.Sum(d => d.Quantity.Value), decimal.Round(maxPercent, 2), settings.DiscountLimitPercent, hasOverride,
             totals.SpecialDiscounts.Amount, totals.VatExemptions.Amount, special?.Rule.Code, note,
             totals.Total.Amount >= complianceSettings.BuyerDetailsThreshold, serviceCharge, serviceLabel, channel?.Name);
-        return new PricingResult(priced, drafts, saleDiscount, settings, special, channel);
+        return new PricingResult(priced, drafts, saleDiscount, settings, special, channel, ingredients);
     }
 
     /// <summary>
@@ -348,11 +385,8 @@ public sealed class CartPricer(
             Returnable: false, ServiceCharge: true);
     }
 
-    /// <summary>The food settings and each category's parent, for add-on checks.</summary>
-    private sealed record AddOnContext(Domain.Food.FoodSettings Settings, IReadOnlyDictionary<Guid, Guid?> CategoryParents);
-
-    private async Task<AddOnContext> AddOnContextAsync(Guid tenantId, CancellationToken ct) =>
-        new(await licences.FoodAsync(foodSettings, tenantId, ct), (await categories.ListAsync(tenantId, ct)).ToDictionary(c => c.Id, c => c.ParentId));
+    /// <summary>The food settings and each category's parent, for add-on and meal checks.</summary>
+    private sealed record AddOnContext(Domain.Food.FoodSettings Settings, Domain.Food.FastFoodSettings? Fast, IReadOnlyDictionary<Guid, Guid?> CategoryParents);
 
     /// <summary>A category and its parents (an add-on group on "Ulam" also covers "Ulam › Pork").</summary>
     internal static IReadOnlyCollection<Guid> CategoryChain(Guid? categoryId, IReadOnlyDictionary<Guid, Guid?> parents)
@@ -398,6 +432,8 @@ public sealed class CartPricer(
     }
 
     internal Task<SalesSettings> SettingsAsync(Guid tenantId, CancellationToken ct) => salesSettings.GetAsync(tenantId, ct);
+
+    internal Task<Domain.Licensing.ActiveModules> ModulesAsync(Guid tenantId, CancellationToken ct) => licences.ModulesAsync(foodSettings, tenantId, ct);
 
     internal Task<Domain.Food.FoodSettings> FoodSettingsAsync(Guid tenantId, CancellationToken ct) => licences.FoodAsync(foodSettings, tenantId, ct);
 

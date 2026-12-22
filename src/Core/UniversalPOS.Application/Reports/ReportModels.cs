@@ -47,6 +47,11 @@ public enum ReportKind
     FoodServiceCharge = 75,
     FoodKitchenCancels = 76,
     FoodSoldOut = 77,
+    FastLateOrders = 80,
+    FastSizes = 81,
+    FastMeals = 82,
+    IngredientsUsed = 83,
+    FoodCost = 84,
 }
 
 public enum BirReportKind

@@ -2440,6 +2440,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("branch_id");
 
+                    b.Property<string>("ClaimedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("claimed_at");
+
                     b.Property<string>("CloseReason")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT")
@@ -2453,6 +2457,11 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("closed_by");
 
+                    b.Property<string>("Code")
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("order_code");
+
                     b.Property<Guid>("DeviceId")
                         .HasColumnType("TEXT")
                         .HasColumnName("device_id");
@@ -2460,6 +2469,16 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.Property<int>("GuestCount")
                         .HasColumnType("INTEGER")
                         .HasColumnName("guest_count");
+
+                    b.Property<int>("KitchenStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0)
+                        .HasColumnName("kitchen_status");
+
+                    b.Property<int>("LateMinutes")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("late_minutes");
 
                     b.Property<string>("LinesJson")
                         .IsRequired()
@@ -2487,6 +2506,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.Property<int>("OrderType")
                         .HasColumnType("INTEGER")
                         .HasColumnName("order_type");
+
+                    b.Property<string>("ReadyAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ready_at");
 
                     b.Property<long>("RowVersion")
                         .IsConcurrencyToken()
@@ -2517,9 +2540,6 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_open_orders");
 
-                    b.HasIndex("BranchId")
-                        .HasDatabaseName("ix_open_orders_branch_id");
-
                     b.HasIndex("SaleId")
                         .IsUnique()
                         .HasDatabaseName("ix_open_orders_sale_id")
@@ -2528,6 +2548,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_open_orders_tenant_id");
 
+                    b.HasIndex("BranchId", "OpenedAt")
+                        .HasDatabaseName("ix_open_orders_branch_id_opened_at")
+                        .HasFilter("order_code IS NOT NULL");
+
                     b.HasIndex("DeviceId", "OpenedAt")
                         .HasDatabaseName("ix_open_orders_device_id_opened_at");
 
@@ -2535,6 +2559,59 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasDatabaseName("ix_open_orders_device_id_status");
 
                     b.ToTable("open_orders", (string)null);
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Food.Recipe", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("LinesJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lines_json");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("product_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("row_version");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("unit_id");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_recipes");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_recipes_tenant_id");
+
+                    b.HasIndex("UnitId")
+                        .HasDatabaseName("ix_recipes_unit_id");
+
+                    b.HasIndex("ProductId", "UnitId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_recipes_product_id_unit_id");
+
+                    b.ToTable("recipes", (string)null);
                 });
 
             modelBuilder.Entity("UniversalPOS.Domain.Identity.Role", b =>
@@ -3806,6 +3883,11 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("occurred_at");
+
+                    b.Property<string>("OrderCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("order_code");
 
                     b.Property<string>("OrderType")
                         .IsRequired()
@@ -5265,6 +5347,30 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasConstraintName("fk_open_orders_tenants_tenant_id");
                 });
 
+            modelBuilder.Entity("UniversalPOS.Domain.Food.Recipe", b =>
+                {
+                    b.HasOne("UniversalPOS.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recipes_products_product_id");
+
+                    b.HasOne("UniversalPOS.Domain.Organization.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recipes_tenants_tenant_id");
+
+                    b.HasOne("UniversalPOS.Domain.Catalog.UnitOfMeasure", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recipes_units_unit_id");
+                });
+
             modelBuilder.Entity("UniversalPOS.Domain.Identity.Role", b =>
                 {
                     b.HasOne("UniversalPOS.Domain.Organization.Tenant", null)
@@ -5924,6 +6030,11 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                             b1.Property<long>("ListPrice")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("list_price");
+
+                            b1.Property<string>("MealName")
+                                .HasMaxLength(40)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("meal_name");
 
                             b1.Property<string>("Name")
                                 .IsRequired()

@@ -383,6 +383,28 @@ public sealed partial class TillViewModel
             return;
         }
 
+        var (shown, failed) = await SendTicketsAsync(tickets);
+        if (failed.Count > 0)
+        {
+            ErrorMessage = $"The printer for {string.Join(", ", failed)} did not respond. The ticket is on screen: tell the kitchen, then check the printer.";
+        }
+        else
+        {
+            Notify.Show(NoticeKind.Success, tickets.Count == 1 ? $"{done}: {tickets[0].StationName}." : $"{done}: {string.Join(", ", tickets.Select(t => t.StationName))}.");
+        }
+
+        if (shown.Count > 0)
+        {
+            TicketTitle = "Kitchen ticket";
+            TicketNote = "No kitchen printer is set up on this device, so the ticket is shown here.";
+            TicketText = string.Join("\n\n", shown);
+            Panel = TillPanel.Ticket;
+        }
+    }
+
+    /// <summary>Sends each ticket to its station's printer; returns the texts of those no printer took and the stations that failed.</summary>
+    private async Task<(List<string> Shown, List<string> Failed)> SendTicketsAsync(IReadOnlyList<KitchenTicketPrint> tickets)
+    {
         var shown = new List<string>();
         var failed = new List<string>();
         foreach (var t in tickets)
@@ -402,22 +424,7 @@ public sealed partial class TillViewModel
             }
         }
 
-        if (failed.Count > 0)
-        {
-            ErrorMessage = $"The printer for {string.Join(", ", failed)} did not respond. The ticket is on screen: tell the kitchen, then check the printer.";
-        }
-        else
-        {
-            Notify.Show(NoticeKind.Success, tickets.Count == 1 ? $"{done}: {tickets[0].StationName}." : $"{done}: {string.Join(", ", tickets.Select(t => t.StationName))}.");
-        }
-
-        if (shown.Count > 0)
-        {
-            TicketTitle = "Kitchen ticket";
-            TicketNote = "No kitchen printer is set up on this device, so the ticket is shown here.";
-            TicketText = string.Join("\n\n", shown);
-            Panel = TillPanel.Ticket;
-        }
+        return (shown, failed);
     }
 
     /// <summary>Saves the order and clears the till for the next customer; the order stays under Orders.</summary>

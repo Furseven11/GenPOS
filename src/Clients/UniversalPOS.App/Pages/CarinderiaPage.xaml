@@ -14,10 +14,13 @@
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Border Style="{StaticResource Card}" IsVisible="{Binding FoodOff}">
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Food service is off" FontAttributes="Bold" />
-                    <Label Text="Turn it on in Carinderia settings to show Dine-in / Take-out on Sell, the Menu tiles and the add-on choices."
+                    <Label Text="Carinderia is off for this store" FontAttributes="Bold" />
+                    <Label Text="New orders are not taken. Orders that are still open can be paid here. Turn Carinderia on again under What does this store sell?"
                            Style="{StaticResource Caption}" />
-                    <Button Text="Carinderia settings" Command="{Binding SettingsCommand}" HorizontalOptions="Start" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Button Text="What does this store sell?" Command="{Binding ModulesCommand}" />
+                        <Button Text="Open orders" Style="{StaticResource SecondaryButton}" Command="{Binding OrdersCommand}" />
+                    </HorizontalStackLayout>
                 </VerticalStackLayout>
             </Border>
             <FlexLayout Wrap="Wrap" IsVisible="{Binding FoodEnabled}">

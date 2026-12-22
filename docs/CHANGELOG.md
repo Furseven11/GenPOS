@@ -3,6 +3,21 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.24.0 — modules, and fast food & café (unreleased) — minor
+
+- **Modules**: *What does this store sell?* (Settings) turns on Store, Carinderia, Fast food & café, and E-wallet. The rest stays out of
+  the menu and nothing is deleted. The portal page *Stores and modules* decides per store, and `tm-admin.sh account add-module`,
+  `remove-module` and `modules` decide per account. An update changes nothing by itself: Sell stays on, Fast food starts off.
+- **Fast order**: the owner's menu board, pay first, order number such as A27 on the receipt and the kitchen ticket, which prints by
+  itself. The order number is separate from the receipt series. No service charge and no container charge on fast orders.
+- **Sizes and meals**: a price per size, *Make it a meal* with a larger version, changes and extras, all on one panel.
+- **Ready list**: Preparing, Ready, Claimed, with late orders marked. Voiding a sale takes its order off the list.
+- **Recipes**: a sale takes its ingredients from stock and the item's cost comes from them. A void puts them back, a return doesn't.
+- New reports: late orders, best sellers by size, meals sold, ingredients used, food cost.
+- Take-out SC/PWD on a fast order: a meal's side and drink count as items of the person's meal, an extra such as cheese doesn't.
+- No change to numbering, totals, tax or X/Z of existing sales. Local migration `S12_FastFood`; the app backs up first as always.
+  Update the server first (migration `S12_Modules`). `com.universalpos.app` 0.24.0 (26).
+
 ## Server — owner sign-up and account commands (unreleased) — minor
 
 - Store owners can make their own free trial account on the portal, by email with a code or with Google, always with an authenticator app.

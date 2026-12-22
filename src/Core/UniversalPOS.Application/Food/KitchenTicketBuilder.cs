@@ -27,6 +27,11 @@ public static class KitchenTicketBuilder
             lines.Add(new ReceiptTextLine(CancelTitle, ReceiptAlignment.Center, Bold: true, DoubleSize: true));
         }
 
+        if (data.Reprint)
+        {
+            lines.Add(new ReceiptTextLine("PRINTED AGAIN", ReceiptAlignment.Center, Bold: true));
+        }
+
         lines.Add(new ReceiptTextLine($"ORDER {data.OrderLabel}", ReceiptAlignment.Left, Bold: true, DoubleSize: true));
         var type = ReceiptBuilder.OrderTypeText(data.OrderType);
         var guests = data.GuestCount > 0 ? $"{data.GuestCount} guest{(data.GuestCount == 1 ? string.Empty : "s")}" : null;

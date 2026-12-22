@@ -242,6 +242,17 @@ hash, wrong_codes, terms_version; gone when confirmed or after 24 h) · `portal.
 `AspNetUsers` gains `account_id`, `must_choose_password`, `terms_version`, `terms_accepted_at`, and `tenant_id` may be null until the first
 device is linked. Functions for the portal login: `platform.open_trial`, `platform.take_end_notices`.
 
+**Sprint 12 modules (PostgreSQL, migration `S12_Modules`)** — `platform.account_modules` (account, module, on/off, optional end date) and
+`platform.store_modules` (tenant, branch, module, on/off), both with row-level security. They reach a device inside its signed licence.
+On the device the store's own answer is business setting `modules`.
+
+**Sprint 12 fast food (SQLite, migration `S12_FastFood`)** — `sales.order_code` ("A27", not the invoice series), `sale_lines.meal_name`
+(snapshot) · `open_orders.order_code`, `kitchen_status`, `ready_at`, `claimed_at`, `late_minutes`: a fast order is an open order that is
+already paid, written with its sale and kitchen tickets in one transaction · `recipes` (tenant, product, unit, lines as JSON,
+row_version; unit = the item's base unit for all sizes, or one size) · stock movement type `Ingredient`, tied to the sale · business
+setting `fastfood` (menu board, meals, late minutes, ticket switch), app setting `order.letter`. A size is a unit of a menu item that
+holds one serving. New events `food.open_order.kitchen`, `food.recipe.saved`, `settings.fastfood.updated`, `settings.modules.updated`.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,
