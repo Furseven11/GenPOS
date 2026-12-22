@@ -30,6 +30,43 @@ public sealed record CloudSaleRow(
     int LineCount,
     Guid InboxEventId);
 
+/// <summary>Step 2 part B: the rest of a sale's totals (tax breakdown, cost, carinderia) and its payments.</summary>
+public sealed record CloudSaleExtras(
+    decimal SpecialDiscounts,
+    decimal VatExemptions,
+    decimal VatableSales,
+    decimal VatExemptSales,
+    decimal ZeroRatedSales,
+    decimal CostTotal,
+    Guid? CustomerId,
+    string? ChannelName,
+    decimal ChannelCommission,
+    int? GuestCount,
+    IReadOnlyList<CloudPaymentRow> Payments);
+
+public sealed record CloudPaymentRow(int LineNumber, string MethodCode, string MethodName, decimal Amount);
+
+public sealed record CloudReturnRow(Guid Id, Guid TenantId, Guid BranchId, Guid DeviceId, Guid? SaleId, string Number, string? SeriesNumber,
+    decimal Total, decimal Vat, decimal CostTotal, DateTimeOffset OccurredAt);
+
+public sealed record CloudMovementRow(Guid Id, Guid ProductId, string Type, decimal QuantityDelta, decimal UnitCost, DateTimeOffset OccurredAt);
+
+/// <summary>Master data the portal shows by name. Kept at the highest row_version seen (several devices may send it).</summary>
+public sealed record CloudMasterRow(string Kind, Guid Id, Guid TenantId, long RowVersion, string Code, string Name, string? Extra1, string? Extra2,
+    Guid? Ref1, Guid? Ref2, decimal Number1, int Number2, bool Flag);
+
+public sealed record CloudLedgerRow(Guid Id, Guid TenantId, Guid BranchId, Guid PartyId, string Type, decimal Amount, DateOnly? DueDate,
+    string? ReferenceNumber, DateTimeOffset OccurredAt);
+
+public sealed record CloudServiceRow(Guid Id, Guid TenantId, Guid BranchId, Guid DeviceId, string Number, string Kind, string ProviderName,
+    decimal Amount, decimal Fee, decimal Commission, DateTimeOffset OccurredAt);
+
+public sealed record CloudExpenseRow(Guid Id, Guid TenantId, Guid BranchId, Guid DeviceId, string Number, DateOnly SpentOn, string CategoryName,
+    string? Description, decimal Amount, string PaidFrom, DateTimeOffset OccurredAt);
+
+public sealed record CloudZReadingRow(Guid Id, Guid TenantId, Guid BranchId, Guid DeviceId, long ZCounter, DateOnly BusinessDate,
+    decimal PreviousGrandTotal, decimal PresentGrandTotal, decimal Net, DateTimeOffset OccurredAt);
+
 public sealed record ParkedInboxEvent(Guid Id, Guid SourceDeviceId, string EventType, Guid AggregateId, DateTimeOffset ReceivedAt, string? Error);
 
 public sealed record DeviceSyncSummary(Guid DeviceId, string? DeviceName, Guid? TenantId, DateTimeOffset? LastReceivedAt, int Pending,
@@ -52,6 +89,33 @@ public interface ICloudInboxProcessing
     Task UpsertSaleAsync(CloudSaleRow sale, CancellationToken cancellationToken = default);
 
     Task MarkSaleVoidedAsync(Guid tenantId, Guid saleId, DateTimeOffset voidedAt, string? voidNumber, CancellationToken cancellationToken = default);
+
+    // Step 2 part B. Same rules: idempotent, tenant (and store) always from the sending device.
+
+    Task SetSaleExtrasAsync(Guid tenantId, Guid saleId, Guid branchId, DateTimeOffset occurredAt, CloudSaleExtras extras,
+        CancellationToken cancellationToken = default);
+
+    Task AddReturnAsync(CloudReturnRow row, CancellationToken cancellationToken = default);
+
+    Task AddMovementsAsync(Guid tenantId, Guid branchId, IReadOnlyList<CloudMovementRow> movements, CancellationToken cancellationToken = default);
+
+    Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, decimal level, long rowVersion, CancellationToken cancellationToken = default);
+
+    /// <summary>Kind: product, unit, category, customer, supplier.</summary>
+    Task UpsertMasterAsync(CloudMasterRow row, CancellationToken cancellationToken = default);
+
+    /// <summary>Kind: customer or supplier.</summary>
+    Task AddLedgerLineAsync(string kind, CloudLedgerRow row, CancellationToken cancellationToken = default);
+
+    Task AddServiceAsync(CloudServiceRow row, CancellationToken cancellationToken = default);
+
+    Task MarkServiceVoidedAsync(Guid tenantId, Guid id, DateTimeOffset at, CancellationToken cancellationToken = default);
+
+    Task AddExpenseAsync(CloudExpenseRow row, CancellationToken cancellationToken = default);
+
+    Task MarkExpenseVoidedAsync(Guid tenantId, Guid id, DateTimeOffset at, CancellationToken cancellationToken = default);
+
+    Task AddZReadingAsync(CloudZReadingRow row, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ParkedInboxEvent>> ListParkedAsync(int max, CancellationToken cancellationToken = default);
 

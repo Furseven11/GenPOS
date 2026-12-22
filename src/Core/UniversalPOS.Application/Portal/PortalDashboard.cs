@@ -86,10 +86,12 @@ public sealed record PortalDashboardView(
     IReadOnlyList<PortalSalesTotals> ByStore,
     IReadOnlyList<PortalSalesTotals> ByDevice,
     IReadOnlyList<PortalSalesBucket> Chart,
-    IReadOnlyList<PortalAttention> Attention);
+    IReadOnlyList<PortalAttention> Attention,
+    PortalProfit Profit,
+    IReadOnlyList<PortalPaymentTotal> Payments);
 
 /// <summary>Owner dashboard (read-only): totals, per store, per device, a chart and what needs attention.</summary>
-public sealed class PortalDashboardHandler(IPortalQueries queries, IClock clock)
+public sealed class PortalDashboardHandler(IPortalQueries queries, IPortalReportQueries reports, IClock clock)
 {
     /// <summary>Devices that have not uploaded for this long show under "needs attention".</summary>
     public static readonly TimeSpan QuietDevice = TimeSpan.FromHours(24);
@@ -109,6 +111,9 @@ public sealed class PortalDashboardHandler(IPortalQueries queries, IClock clock)
         var times = await queries.SaleTimesAsync(actor.TenantId, scope, period.From, period.To, cancellationToken);
         var devices = await queries.DevicesAsync(actor.TenantId, cancellationToken);
         var parked = devices.Sum(d => d.Parked);
+        var (fromDay, toDay) = PortalReportsHandler.Days(period, zone);
+        var profit = PortalProfit.From(await reports.MoneyAsync(actor.TenantId, scope, period.From, period.To, fromDay, toDay, cancellationToken));
+        var payments = await reports.PaymentsAsync(actor.TenantId, scope, period.From, period.To, cancellationToken);
 
         var count = byStore.Sum(s => s.SalesCount);
         var net = byStore.Sum(s => s.NetSales);
@@ -134,7 +139,7 @@ public sealed class PortalDashboardHandler(IPortalQueries queries, IClock clock)
             await queries.BusinessNameAsync(actor.TenantId, cancellationToken) ?? "Your business",
             stores, store, period, zone, count, net, byStore.Sum(s => s.Discounts), byStore.Sum(s => s.VoidCount),
             byStore.Sum(s => s.VoidAmount), count == 0 ? 0m : Math.Round(net / count, 2), byStore, byDevice,
-            Buckets(times, period, zone, now), attention);
+            Buckets(times, period, zone, now), attention, profit, payments);
     }
 
     /// <summary>Hourly buckets for a single day, daily otherwise; empty buckets are kept so the chart has no gaps.</summary>

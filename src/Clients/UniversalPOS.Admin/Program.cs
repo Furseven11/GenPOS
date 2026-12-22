@@ -165,6 +165,18 @@ try
         app.MapPortalGoogle();
     }
 
+    // Monthly file for the accountant (Step 2 part B). Covered by the fallback policy (signed in with 2FA), like the pages.
+    app.MapGet("/reports/monthly.csv", async (HttpContext http, UniversalPOS.Application.Portal.PortalMonthlyExportHandler export, string? month, Guid? store) =>
+    {
+        if (month is null || !DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var first) || first.Year < 2020)
+        {
+            return Results.BadRequest("Choose a month.");
+        }
+
+        var rows = await export.DaysAsync(http.User.Actor(), store, first.Year, first.Month, http.RequestAborted);
+        return Results.File(UniversalPOS.Application.Portal.PortalMonthlyExportHandler.ToCsv(rows), "text/csv; charset=utf-8", $"tindahanmate-sales-{month}.csv");
+    });
     app.MapRazorComponents<App>();
 
     await app.RunAsync();

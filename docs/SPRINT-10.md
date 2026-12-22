@@ -131,11 +131,34 @@ LAN IP return addresses, so it works from Step 4 (HTTPS domain) or through an SS
 Step 4 must pass the original `https` scheme to the portal (forwarded headers from the tunnel/Caddy), or Google
 will reject the `http://` return address. Tests: `PortalGoogleTests`.
 
-#### Step 2 part B (next)
+#### Step 2 part B as built (Dec 22, server only; no app change)
 
-The other lists in the Step 2 plan need more of the devices' records filed on the server first (only sales and voids are
-filed today): X/Z-readings, stock on hand and low stock, utang balances, supplier payables, e-wallet services,
-carinderia reports, payment methods, gross profit (Owner/Admin), expenses, and the monthly CSV export.
+- **Filed on the server** (`SyncInboxProcessor` → `ICloudInboxProcessing`, migration `S10_PortalReports`, schema
+  `reporting`): sale tax columns, cost, customer, delivery channel, commission and guests; payments; returns; every
+  stock movement (sale, void, return, stock documents); reorder levels; products, units, categories, customers and
+  suppliers (highest `row_version` wins, never moved to another business); customer and supplier ledger lines;
+  e-wallet/load/bills services and their voids; expenses and their voids; Z-readings. Every write is idempotent
+  (`ON CONFLICT DO NOTHING`, set-once voids), so a record can be filed again safely.
+- **Existing uploads are filed too**: the migration puts already-processed records of these types back in line, so
+  the history the devices uploaded in Step 1 shows up without a new upload.
+- **Portal**: dashboard adds gross profit, expenses and payment methods. New **Reports** page with tabs: Profit &
+  payments (sales less VAT, cost, returns, delivery commission, expenses), Z-readings, Stock (on hand and low stock),
+  Utang and Payables (balances, aged oldest-first: not yet due, 1–30, 31–60, over 60 days), E-wallet & bills,
+  Expenses by category, Carinderia (order types and delivery channels). Each tab has the period and store chips.
+- **Monthly file for the accountant**: `Reports › Profit & payments › Download CSV` (`/reports/monthly.csv?month=YYYY-MM`),
+  one row per store and local day with Gross, Regular and Special discounts, VAT exemptions, Vatable, VAT, VAT-exempt,
+  Zero-rated, Total, Voids, Returns, Net. UTF-8 with BOM for Excel; text cells cannot start a formula.
+- Not uploaded by the devices, so not on the portal: X-readings (printed only) and the full Z-reading breakdown (the
+  Z event carries counter, grand totals and net; the rest stays on the device).
+- Tests: `PortalReportsTests` (portal), `SyncPushTests.Portal_report_records_are_filed_once…` (API), and the
+  device-to-cloud test now checks that real device payloads land in `reporting.units`.
+
+#### Step 2 part B test (on the office server)
+
+1. Update the server (`install.sh` as `fursevenpos`). The migration runs on start and files the earlier uploads.
+2. Portal › Reports: compare with the app's own reports for the same day: profit and payment methods, stock on hand
+   for two products, a customer's utang balance, e-wallet totals, expenses, the last Z-reading.
+3. Download this month's CSV and open it in Excel; compare a day's totals with the device's monthly export.
 
 #### Step 2 test (PC or phone on the office Wi-Fi)
 

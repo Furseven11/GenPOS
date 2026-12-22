@@ -3,6 +3,16 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server — portal reports and monthly file (unreleased) — minor
+
+- The server now files the rest of what devices upload: payments, returns, stock movements, reorder levels, products,
+  customers and suppliers with their ledgers, e-wallet services, expenses and Z-readings. Earlier uploads are filed
+  when the server updates; nothing has to be uploaded again.
+- Portal: dashboard shows gross profit, expenses and payment methods. New Reports page (profit & payments, Z-readings,
+  stock and low stock, utang and payables with aging, e-wallet & bills, expenses, carinderia) and a monthly CSV with
+  the BIR sales summary columns per store and day.
+- No change to the POS app or printed documents.
+
 ## 0.21.1 — device app version shown correctly on the portal (unreleased) — minor
 
 - The portal showed the app version a device had when its business was first created (e.g. 0.12.0) instead of the

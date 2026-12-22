@@ -133,6 +133,8 @@ public static class DependencyInjection
         services.AddScoped<RevokeDeviceHandler>();
         services.AddScoped<Portal.PortalDashboardHandler>();
         services.AddScoped<Portal.PortalDevicesHandler>();
+        services.AddScoped<Portal.PortalReportsHandler>();
+        services.AddScoped<Portal.PortalMonthlyExportHandler>();
         return services;
     }
 }

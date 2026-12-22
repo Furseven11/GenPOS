@@ -1,0 +1,52 @@
+<div class="table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                <th scope="col">Product</th>
+                @if (ShowStore)
+                {
+                    <th scope="col">Store</th>
+                }
+                <th scope="col" class="num">On hand</th>
+                <th scope="col" class="num">Reorder at</th>
+                <th scope="col">Last movement</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Rows.Count == 0)
+            {
+                <tr><td colspan="5" class="empty">@Empty</td></tr>
+            }
+            @foreach (var r in Rows)
+            {
+                <tr>
+                    <td>@r.Name <span class="muted">· @r.Sku</span></td>
+                    @if (ShowStore)
+                    {
+                        <td>@r.StoreName</td>
+                    }
+                    <td class="num">
+                        @Qty(r.OnHand) @r.Unit
+                        @if (r.OnHand < 0) { <Badge Kind="error" Text="Below zero" /> }
+                        else if (r.ReorderLevel > 0 && r.OnHand <= r.ReorderLevel) { <Badge Kind="warning" Text="Low" /> }
+                    </td>
+                    <td class="num">@(r.ReorderLevel > 0 ? Qty(r.ReorderLevel) : "—")</td>
+                    <td>@(r.LastMovementAt is { } at ? at.ToString("MMM d, yyyy", CultureInfo.InvariantCulture) : "—")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PortalStockRow> Rows { get; set; } = [];
+
+    [Parameter]
+    public bool ShowStore { get; set; }
+
+    [Parameter]
+    public string Empty { get; set; } = "Nothing here.";
+
+    private static string Qty(decimal value) => value.ToString("#,##0.###", CultureInfo.InvariantCulture);
+}

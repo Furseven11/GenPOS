@@ -1,0 +1,189 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using UniversalPOS.Infrastructure.Postgres.Persistence.Records;
+
+namespace UniversalPOS.Infrastructure.Postgres.Persistence.Configurations;
+
+// Sprint 10 Step 2 part B: portal reporting tables. Ids come from the devices (UUID v7); every query filters by
+// tenant_id first, so each table is indexed by tenant (and store and time where the portal reads by period).
+
+internal sealed class CloudSalePaymentConfiguration : IEntityTypeConfiguration<CloudSalePaymentRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudSalePaymentRecord> b)
+    {
+        b.ToTable("sale_payments", CloudDbContext.ReportingSchema);
+        b.HasKey(x => new { x.SaleId, x.LineNumber });
+        b.Property(x => x.MethodCode).HasMaxLength(30).IsRequired();
+        b.Property(x => x.MethodName).HasMaxLength(60).IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.OccurredAt });
+    }
+}
+
+internal sealed class CloudSaleReturnConfiguration : IEntityTypeConfiguration<CloudSaleReturnRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudSaleReturnRecord> b)
+    {
+        b.ToTable("sale_returns", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Number).HasMaxLength(40).IsRequired();
+        b.Property(x => x.SeriesNumber).HasMaxLength(40);
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.OccurredAt });
+    }
+}
+
+internal sealed class CloudStockMovementConfiguration : IEntityTypeConfiguration<CloudStockMovementRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudStockMovementRecord> b)
+    {
+        b.ToTable("stock_movements", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Type).HasMaxLength(30).IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.ProductId });
+    }
+}
+
+internal sealed class CloudStockLevelConfiguration : IEntityTypeConfiguration<CloudStockLevelRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudStockLevelRecord> b)
+    {
+        b.ToTable("stock_levels", CloudDbContext.ReportingSchema);
+        b.HasKey(x => new { x.TenantId, x.BranchId, x.ProductId });
+    }
+}
+
+internal sealed class CloudProductConfiguration : IEntityTypeConfiguration<CloudProductRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudProductRecord> b)
+    {
+        b.ToTable("products", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Sku).HasMaxLength(40).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Type).HasMaxLength(20).IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.Sku });
+    }
+}
+
+internal sealed class CloudUnitConfiguration : IEntityTypeConfiguration<CloudUnitRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudUnitRecord> b)
+    {
+        b.ToTable("units", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Code).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(60).IsRequired();
+        b.HasIndex(x => x.TenantId);
+    }
+}
+
+internal sealed class CloudCategoryConfiguration : IEntityTypeConfiguration<CloudCategoryRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudCategoryRecord> b)
+    {
+        b.ToTable("categories", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.HasIndex(x => x.TenantId);
+    }
+}
+
+internal sealed class CloudCustomerConfiguration : IEntityTypeConfiguration<CloudCustomerRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudCustomerRecord> b)
+    {
+        b.ToTable("customers", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Code).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(120).IsRequired();
+        b.Property(x => x.Phone).HasMaxLength(30);
+        b.Property(x => x.Status).HasMaxLength(20).IsRequired();
+        b.HasIndex(x => x.TenantId);
+    }
+}
+
+internal sealed class CloudCustomerLedgerConfiguration : IEntityTypeConfiguration<CloudCustomerLedgerRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudCustomerLedgerRecord> b)
+    {
+        b.ToTable("customer_ledger", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Type).HasMaxLength(30).IsRequired();
+        b.Property(x => x.ReferenceNumber).HasMaxLength(40);
+        b.HasIndex(x => new { x.TenantId, x.CustomerId, x.OccurredAt });
+    }
+}
+
+internal sealed class CloudSupplierConfiguration : IEntityTypeConfiguration<CloudSupplierRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudSupplierRecord> b)
+    {
+        b.ToTable("suppliers", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Code).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(120).IsRequired();
+        b.Property(x => x.Status).HasMaxLength(20).IsRequired();
+        b.HasIndex(x => x.TenantId);
+    }
+}
+
+internal sealed class CloudSupplierLedgerConfiguration : IEntityTypeConfiguration<CloudSupplierLedgerRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudSupplierLedgerRecord> b)
+    {
+        b.ToTable("supplier_ledger", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Type).HasMaxLength(30).IsRequired();
+        b.Property(x => x.ReferenceNumber).HasMaxLength(40);
+        b.HasIndex(x => new { x.TenantId, x.SupplierId, x.OccurredAt });
+    }
+}
+
+internal sealed class CloudServiceConfiguration : IEntityTypeConfiguration<CloudServiceRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudServiceRecord> b)
+    {
+        b.ToTable("services", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Number).HasMaxLength(40).IsRequired();
+        b.Property(x => x.Kind).HasMaxLength(30).IsRequired();
+        b.Property(x => x.ProviderName).HasMaxLength(80).IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.OccurredAt });
+    }
+}
+
+internal sealed class CloudExpenseConfiguration : IEntityTypeConfiguration<CloudExpenseRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudExpenseRecord> b)
+    {
+        b.ToTable("expenses", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Number).HasMaxLength(40).IsRequired();
+        b.Property(x => x.CategoryName).HasMaxLength(80).IsRequired();
+        b.Property(x => x.Description).HasMaxLength(200);
+        b.Property(x => x.PaidFrom).HasMaxLength(20).IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.OccurredAt });
+    }
+}
+
+internal sealed class CloudZReadingConfiguration : IEntityTypeConfiguration<CloudZReadingRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudZReadingRecord> b)
+    {
+        b.ToTable("z_readings", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.BusinessDate });
+        b.HasIndex(x => new { x.DeviceId, x.ZCounter });
+    }
+}

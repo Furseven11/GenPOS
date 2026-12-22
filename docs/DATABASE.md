@@ -193,6 +193,15 @@ device, number, occurred_at, totals as `numeric(19,4)`, `voided_at`), filled by 
 `INSERT … ON CONFLICT (id) DO NOTHING`. Events whose payload names another account or store are **parked** with the
 reason, never applied.
 
+**Sprint 10 Step 2 part B (PostgreSQL, migration `S10_PortalReports`)** — `reporting.sales` gains special_discounts,
+vat_exemptions, vatable_sales, vat_exempt_sales, zero_rated_sales, cost_total, customer_id, channel_name,
+channel_commission, guest_count. New `reporting` tables, each with `tenant_id` (and `branch_id` where store-owned):
+`sale_payments` (sale_id + line_number), `sale_returns`, `stock_movements` (signed, base unit), `stock_levels`
+(tenant + branch + product, reorder level, row_version), `products`, `units`, `categories`, `customers`, `suppliers`
+(master data: display fields only, highest row_version wins), `customer_ledger` and `supplier_ledger` (signed lines),
+`services` and `expenses` (set-once `voided_at`), `z_readings`. All written idempotently by the inbox processor; the
+migration requeues already-processed events of these types so earlier uploads are filed.
+
 **Sprint 10 Step 2 portal (PostgreSQL, migration `S10_PortalUsers`, context `PortalIdentityDbContext`)** — schema
 `portal` with its own migration history: ASP.NET Core Identity tables (`AspNetUsers` with `tenant_id`, `display_name`,
 `must_finish_setup`, `created_at`; tokens hold the authenticator secret encrypted) and `audit_log` (id, tenant_id,

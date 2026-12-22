@@ -52,6 +52,16 @@
             <div class="kpi-value">@Fmt.Count(v.VoidCount)</div>
             <div class="kpi-note">@Fmt.Peso(v.VoidAmount) voided</div>
         </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="trending_up" /> Gross profit</div>
+            <div class="kpi-value">@Fmt.Peso(v.Profit.GrossProfit)</div>
+            <div class="kpi-note">Sales less VAT, cost and returns</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="account_balance_wallet" /> Expenses</div>
+            <div class="kpi-value">@Fmt.Peso(v.Profit.Expenses)</div>
+            <div class="kpi-note">@Fmt.Peso(v.Profit.AfterExpenses) left after expenses</div>
+        </div>
     </section>
 
     <div class="grid-2">
@@ -76,6 +86,12 @@
             }
         </section>
     </div>
+
+    <section class="card">
+        <h2 class="card-title">Payments</h2>
+        <PaymentsTable Rows="v.Payments" />
+        <p class="muted small"><a href="@($"reports{Link(v.Period.Kind, v.Store?.Id)}")">More reports</a>: readings, stock, utang, payables, e-wallet, expenses, carinderia and the monthly file.</p>
+    </section>
 
     @if (v.Stores.Count > 1 && v.Store is null)
     {

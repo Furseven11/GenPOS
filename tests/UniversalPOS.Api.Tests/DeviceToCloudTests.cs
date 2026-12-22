@@ -127,6 +127,8 @@ public sealed class DeviceToCloudTests(ApiFactory factory) : IAsyncLifetime
             .ShouldBe(run.Pushed);
         (await CountAsync("SELECT COUNT(*) FROM sync.sync_inbox WHERE source_device_id = @id AND processing_status <> 'processed'", business.DeviceId))
             .ShouldBe(0);
+        // The real device payloads land in the portal's tables (the built-in units are uploaded with the business).
+        (await CountAsync("SELECT COUNT(*) FROM reporting.units WHERE tenant_id = @id", business.TenantId)).ShouldBeGreaterThan(0);
     }
 
     [Fact]

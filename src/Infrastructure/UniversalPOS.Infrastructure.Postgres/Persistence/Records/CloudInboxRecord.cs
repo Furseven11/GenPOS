@@ -46,4 +46,16 @@ public sealed class CloudSaleRecord
     public Guid InboxEventId { get; set; }
     public DateTimeOffset? VoidedAt { get; set; }
     public string? VoidNumber { get; set; }
+
+    // Step 2 part B: the rest of the sale's totals for the portal (profit, tax breakdown, carinderia).
+    public decimal SpecialDiscounts { get; set; }
+    public decimal VatExemptions { get; set; }
+    public decimal VatableSales { get; set; }
+    public decimal VatExemptSales { get; set; }
+    public decimal ZeroRatedSales { get; set; }
+    public decimal CostTotal { get; set; }
+    public Guid? CustomerId { get; set; }
+    public string? ChannelName { get; set; }
+    public decimal ChannelCommission { get; set; }
+    public int? GuestCount { get; set; }
 }

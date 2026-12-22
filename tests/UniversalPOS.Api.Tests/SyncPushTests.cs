@@ -212,4 +212,102 @@ public sealed class SyncPushTests(ApiFactory factory)
             r.GetString(1).ShouldContain("another account");
         }
     }
+
+    [Fact]
+    public async Task Portal_report_records_are_filed_once_and_master_data_keeps_the_newest_version()
+    {
+        var business = TestDevice.NewBusiness();
+        var (client, deviceId, device) = await EnrolledClientAsync(business);
+        using var c = client;
+        using var d = device;
+        var t = business.TenantId;
+        var b = business.BranchId;
+        var now = DateTimeOffset.UtcNow;
+        JsonElement Json(object o) => JsonSerializer.SerializeToElement(o, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        SyncEventDto Event(string type, Guid id, object payload) => new(Guid.CreateVersion7(), type, "x", id, 1, now, Json(payload));
+
+        var productId = Guid.CreateVersion7();
+        var saleId = Guid.CreateVersion7();
+        var customerId = Guid.CreateVersion7();
+        var serviceId = Guid.CreateVersion7();
+        var expenseId = Guid.CreateVersion7();
+        var events = new List<SyncEventDto>
+        {
+            Event("catalog.product.created", productId, new { id = productId, tenantId = t, sku = "000001", name = "Rice 25kg", type = "Stock", isActive = true, rowVersion = 2 }),
+            // An older version arriving later does not win.
+            Event("catalog.product.updated", productId, new { id = productId, tenantId = t, sku = "000001", name = "OLD NAME", type = "Stock", isActive = true, rowVersion = 1 }),
+            Event("inventory.document.posted", Guid.CreateVersion7(), new { tenantId = t, branchId = b, type = "Receipt", number = "RCV-1",
+                movements = new[] { new { id = Guid.CreateVersion7(), productId, type = "Receipt", quantityDelta = 10m, unitCost = 50m, occurredAt = now } } }),
+            Event("inventory.reorder_level.set", productId, new { branchId = b, productId, reorderLevel = 9m, rowVersion = 1 }),
+            Event("sales.sale.completed", saleId, new
+            {
+                id = saleId, tenantId = t, branchId = b, deviceId, number = "S-1", occurredAt = now, gross = 200m, lineDiscounts = 0m, saleDiscount = 0m,
+                specialDiscounts = 0m, total = 200m, vat = 21.43m, vatableSales = 178.57m, orderType = "TakeOut", guestCount = 2, customerId,
+                channelName = "Foodpanda", channelCommission = 20m,
+                lines = new[] { new { lineNumber = 1, costAmount = 100m } },
+                payments = new[] { new { lineNumber = 1, methodCode = "CASH", methodName = "Cash", amount = 150m }, new { lineNumber = 2, methodCode = "ACCOUNT", methodName = "Utang", amount = 50m } },
+                movements = new[] { new { id = Guid.CreateVersion7(), productId, type = "Sale", quantityDelta = -2m, unitCost = 50m, occurredAt = now } },
+            }),
+            Event("sales.return.completed", Guid.CreateVersion7(), new { tenantId = t, branchId = b, saleId, number = "R-1", total = 100m, vat = 10.71m,
+                lines = new[] { new { costAmount = 50m } },
+                movements = new[] { new { id = Guid.CreateVersion7(), productId, type = "Return", quantityDelta = 1m, unitCost = 50m, occurredAt = now } } }),
+            Event("customers.customer.saved", customerId, new { id = customerId, tenantId = t, code = "C001", name = "Aling Nena", creditLimit = 500m, termsDays = 15, status = "Active", rowVersion = 1 }),
+            Event("customers.transaction.posted", Guid.CreateVersion7(), new { id = Guid.CreateVersion7(), tenantId = t, branchId = b, customerId, type = "Charge", amount = 50m, occurredAt = now }),
+            Event("service.recorded", serviceId, new { id = serviceId, tenantId = t, branchId = b, deviceId, number = "E-1", kind = "CashIn", providerName = "GCash", amount = 1000m, fee = 20m, commission = 5m, occurredAt = now }),
+            Event("service.voided", serviceId, new { id = serviceId, number = "E-1", voidReason = "typo", voidedAt = now }),
+            Event("expense.recorded", expenseId, new { id = expenseId, tenantId = t, branchId = b, deviceId, number = "X-1", spentOn = DateOnly.FromDateTime(now.UtcDateTime), categoryName = "Utilities", amount = 300m, paidFrom = "Drawer", occurredAt = now }),
+            Event("readings.z.taken", Guid.CreateVersion7(), new { id = Guid.CreateVersion7(), tenantId = t, branchId = b, deviceId, counter = 1, businessDate = DateOnly.FromDateTime(now.UtcDateTime), previousGrandTotal = 0m, presentGrandTotal = 200m, net = 200m, now }),
+        };
+        (await device.PushAsync(client, new PushBatchRequest(Guid.CreateVersion7(), deviceId, events))).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var processor = scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Sync.SyncInboxProcessor>();
+            while (await processor.RunOnceAsync() > 0)
+            {
+            }
+        }
+
+        // Filing the same records a second time (as the upgrade's requeue does) changes nothing.
+        await using (var conn = new NpgsqlConnection(factory.ConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var requeue = new NpgsqlCommand(
+                "UPDATE sync.sync_inbox SET processing_status = 'pending', processed_at = NULL WHERE source_device_id = @id", conn);
+            requeue.Parameters.AddWithValue("id", deviceId);
+            (await requeue.ExecuteNonQueryAsync()).ShouldBe(events.Count);
+        }
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var processor = scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Sync.SyncInboxProcessor>();
+            while (await processor.RunOnceAsync() > 0)
+            {
+            }
+        }
+
+        async Task<object?> One(string sql)
+        {
+            await using var conn = new NpgsqlConnection(factory.ConnectionString);
+            await conn.OpenAsync();
+            await using var cmd = new NpgsqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("t", t);
+            return await cmd.ExecuteScalarAsync();
+        }
+
+        (await One("SELECT COUNT(*) FROM sync.sync_inbox i JOIN identity.devices d ON d.id = i.source_device_id WHERE d.tenant_id = @t AND i.processing_status <> 'processed'"))
+            .ShouldBe(0L);
+        (await One("SELECT name FROM reporting.products WHERE tenant_id = @t")).ShouldBe("Rice 25kg");
+        (await One("SELECT SUM(quantity_delta) FROM reporting.stock_movements WHERE tenant_id = @t")).ShouldBe(9m);
+        (await One("SELECT reorder_level FROM reporting.stock_levels WHERE tenant_id = @t")).ShouldBe(9m);
+        (await One("SELECT cost_total FROM reporting.sales WHERE tenant_id = @t")).ShouldBe(100m);
+        (await One("SELECT channel_name || '/' || guest_count FROM reporting.sales WHERE tenant_id = @t")).ShouldBe("Foodpanda/2");
+        (await One("SELECT COUNT(*) FROM reporting.sale_payments WHERE tenant_id = @t")).ShouldBe(2L);
+        (await One("SELECT cost_total FROM reporting.sale_returns WHERE tenant_id = @t")).ShouldBe(50m);
+        (await One("SELECT SUM(amount) FROM reporting.customer_ledger WHERE tenant_id = @t")).ShouldBe(50m);
+        (await One("SELECT name FROM reporting.customers WHERE tenant_id = @t")).ShouldBe("Aling Nena");
+        (await One("SELECT voided_at IS NOT NULL FROM reporting.services WHERE tenant_id = @t")).ShouldBe(true);
+        (await One("SELECT amount FROM reporting.expenses WHERE tenant_id = @t")).ShouldBe(300m);
+        (await One("SELECT present_grand_total FROM reporting.z_readings WHERE tenant_id = @t")).ShouldBe(200m);
+    }
 }

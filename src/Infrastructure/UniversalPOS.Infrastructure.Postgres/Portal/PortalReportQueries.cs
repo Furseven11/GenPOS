@@ -1,0 +1,173 @@
+using Microsoft.EntityFrameworkCore;
+using UniversalPOS.Application.Abstractions.Portal;
+using UniversalPOS.Infrastructure.Postgres.Persistence;
+
+namespace UniversalPOS.Infrastructure.Postgres.Portal;
+
+/// <summary>Portal report tabs. Every query filters on the tenant passed by the caller (from the signed-in user).</summary>
+internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQueries
+{
+    public async Task<PortalMoneyTotals> MoneyAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc, DateOnly fromDay,
+        DateOnly toDayExclusive, CancellationToken cancellationToken = default)
+    {
+        var sales = await db.Sales.AsNoTracking()
+            .Where(s => s.TenantId == tenantId && (storeId == null || s.BranchId == storeId) && s.OccurredAt >= fromUtc && s.OccurredAt < toUtc
+                        && s.VoidedAt == null)
+            .GroupBy(_ => 1)
+            .Select(g => new { Total = g.Sum(s => s.Total), Vat = g.Sum(s => s.Vat), Cost = g.Sum(s => s.CostTotal), Commission = g.Sum(s => s.ChannelCommission) })
+            .FirstOrDefaultAsync(cancellationToken);
+        var returns = await db.SaleReturns.AsNoTracking()
+            .Where(r => r.TenantId == tenantId && (storeId == null || r.BranchId == storeId) && r.OccurredAt >= fromUtc && r.OccurredAt < toUtc)
+            .GroupBy(_ => 1)
+            .Select(g => new { Count = g.Count(), Total = g.Sum(r => r.Total), Vat = g.Sum(r => r.Vat), Cost = g.Sum(r => r.CostTotal) })
+            .FirstOrDefaultAsync(cancellationToken);
+        var expenses = await db.Expenses.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && (storeId == null || x.BranchId == storeId) && x.SpentOn >= fromDay && x.SpentOn < toDayExclusive
+                        && x.VoidedAt == null)
+            .GroupBy(_ => 1)
+            .Select(g => new { Count = g.Count(), Total = g.Sum(x => x.Amount) })
+            .FirstOrDefaultAsync(cancellationToken);
+        return new PortalMoneyTotals(sales?.Total ?? 0, sales?.Vat ?? 0, sales?.Cost ?? 0, returns?.Count ?? 0, returns?.Total ?? 0,
+            returns?.Vat ?? 0, returns?.Cost ?? 0, expenses?.Count ?? 0, expenses?.Total ?? 0, sales?.Commission ?? 0);
+    }
+
+    public async Task<IReadOnlyList<PortalPaymentTotal>> PaymentsAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        await (from p in db.SalePayments.AsNoTracking()
+               join s in db.Sales.AsNoTracking() on p.SaleId equals s.Id
+               where p.TenantId == tenantId && s.TenantId == tenantId && (storeId == null || p.BranchId == storeId)
+                     && s.OccurredAt >= fromUtc && s.OccurredAt < toUtc && s.VoidedAt == null
+               group p by p.MethodName into g
+               orderby g.Sum(x => x.Amount) descending
+               select new PortalPaymentTotal(g.Key, g.Select(x => x.SaleId).Distinct().Count(), g.Sum(x => x.Amount)))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PortalZRow>> ZReadingsAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc, int max,
+        CancellationToken cancellationToken = default) =>
+        await (from z in db.ZReadings.AsNoTracking()
+               join b in db.Branches.AsNoTracking() on z.BranchId equals b.Id
+               join d in db.Devices.AsNoTracking() on z.DeviceId equals d.Id into ds
+               from d in ds.DefaultIfEmpty()
+               where z.TenantId == tenantId && b.TenantId == tenantId && (storeId == null || z.BranchId == storeId)
+                     && z.OccurredAt >= fromUtc && z.OccurredAt < toUtc
+               orderby z.OccurredAt descending
+               select new PortalZRow(b.Name, d == null ? "?" : d.DeviceName, z.ZCounter, z.BusinessDate, z.Net, z.PreviousGrandTotal,
+                   z.PresentGrandTotal, z.OccurredAt))
+            .Take(Math.Clamp(max, 1, 1000))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PortalStockRow>> StockAsync(Guid tenantId, Guid? storeId, CancellationToken cancellationToken = default)
+    {
+        var onHand = await db.StockMovements.AsNoTracking()
+            .Where(m => m.TenantId == tenantId && (storeId == null || m.BranchId == storeId))
+            .GroupBy(m => new { m.BranchId, m.ProductId })
+            .Select(g => new { g.Key.BranchId, g.Key.ProductId, OnHand = g.Sum(m => m.QuantityDelta), Last = g.Max(m => (DateTimeOffset?)m.OccurredAt) })
+            .ToListAsync(cancellationToken);
+        var levels = await db.StockLevels.AsNoTracking()
+            .Where(l => l.TenantId == tenantId && (storeId == null || l.BranchId == storeId) && l.ReorderLevel > 0)
+            .Select(l => new { l.BranchId, l.ProductId, l.ReorderLevel })
+            .ToListAsync(cancellationToken);
+        var products = await (from p in db.Products.AsNoTracking()
+                              join u in db.Units.AsNoTracking() on p.BaseUnitId equals u.Id into us
+                              from u in us.DefaultIfEmpty()
+                              where p.TenantId == tenantId && p.Type == "Stock"
+                              select new { p.Id, p.Sku, p.Name, p.IsActive, Unit = u == null ? null : u.Code })
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+        var stores = await db.Branches.AsNoTracking().Where(b => b.TenantId == tenantId && (storeId == null || b.Id == storeId))
+            .ToDictionaryAsync(b => b.Id, b => b.Name, cancellationToken);
+
+        var keys = onHand.Select(o => (o.BranchId, o.ProductId)).Union(levels.Select(l => (l.BranchId, l.ProductId))).Distinct();
+        var rows = new List<PortalStockRow>();
+        foreach (var (branch, product) in keys)
+        {
+            if (!stores.TryGetValue(branch, out var storeName) || !products.TryGetValue(product, out var p) || !p.IsActive)
+            {
+                continue;
+            }
+
+            var o = onHand.FirstOrDefault(x => x.BranchId == branch && x.ProductId == product);
+            var l = levels.FirstOrDefault(x => x.BranchId == branch && x.ProductId == product);
+            rows.Add(new PortalStockRow(branch, storeName, product, p.Sku, p.Name, p.Unit, o?.OnHand ?? 0, l?.ReorderLevel ?? 0, o?.Last));
+        }
+
+        return rows.OrderBy(r => r.StoreName).ThenBy(r => r.Name).ToList();
+    }
+
+    public async Task<(IReadOnlyList<PortalParty> Parties, IReadOnlyList<PortalLedgerLine> Lines)> LedgerAsync(Guid tenantId, string kind,
+        Guid? storeId, CancellationToken cancellationToken = default)
+    {
+        if (kind == "customer")
+        {
+            var parties = await db.Customers.AsNoTracking().Where(c => c.TenantId == tenantId)
+                .Select(c => new PortalParty(c.Id, c.Code, c.Name, c.CreditLimit, c.TermsDays, c.Status)).ToListAsync(cancellationToken);
+            var lines = await db.CustomerLedger.AsNoTracking()
+                .Where(l => l.TenantId == tenantId && (storeId == null || l.BranchId == storeId))
+                .OrderBy(l => l.OccurredAt)
+                .Select(l => new PortalLedgerLine(l.CustomerId, l.Amount, l.DueDate, l.OccurredAt)).ToListAsync(cancellationToken);
+            return (parties, lines);
+        }
+
+        var suppliers = await db.Suppliers.AsNoTracking().Where(s => s.TenantId == tenantId)
+            .Select(s => new PortalParty(s.Id, s.Code, s.Name, 0, s.TermsDays, s.Status)).ToListAsync(cancellationToken);
+        var supplierLines = await db.SupplierLedger.AsNoTracking()
+            .Where(l => l.TenantId == tenantId && (storeId == null || l.BranchId == storeId))
+            .OrderBy(l => l.OccurredAt)
+            .Select(l => new PortalLedgerLine(l.SupplierId, l.Amount, l.DueDate, l.OccurredAt)).ToListAsync(cancellationToken);
+        return (suppliers, supplierLines);
+    }
+
+    public async Task<IReadOnlyList<PortalServiceTotal>> ServicesAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        await db.Services.AsNoTracking()
+            .Where(s => s.TenantId == tenantId && (storeId == null || s.BranchId == storeId) && s.OccurredAt >= fromUtc && s.OccurredAt < toUtc
+                        && s.VoidedAt == null)
+            .GroupBy(s => new { s.Kind, s.ProviderName })
+            .Select(g => new { g.Key.Kind, g.Key.ProviderName, Count = g.Count(), Amount = g.Sum(s => s.Amount), Fee = g.Sum(s => s.Fee),
+                Commission = g.Sum(s => s.Commission) })
+            .OrderBy(s => s.Kind).ThenByDescending(s => s.Amount)
+            .Select(s => new PortalServiceTotal(s.Kind, s.ProviderName, s.Count, s.Amount, s.Fee, s.Commission))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PortalExpenseTotal>> ExpensesAsync(Guid tenantId, Guid? storeId, DateOnly fromDay, DateOnly toDayExclusive,
+        CancellationToken cancellationToken = default) =>
+        await db.Expenses.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && (storeId == null || x.BranchId == storeId) && x.SpentOn >= fromDay && x.SpentOn < toDayExclusive
+                        && x.VoidedAt == null)
+            .GroupBy(x => x.CategoryName)
+            .Select(g => new { g.Key, Count = g.Count(), Amount = g.Sum(x => x.Amount) })
+            .OrderByDescending(x => x.Amount)
+            .Select(x => new PortalExpenseTotal(x.Key, x.Count, x.Amount))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PortalFoodTotal>> FoodAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var sales = db.Sales.AsNoTracking().Where(s => s.TenantId == tenantId && (storeId == null || s.BranchId == storeId)
+                                                        && s.OccurredAt >= fromUtc && s.OccurredAt < toUtc && s.VoidedAt == null
+                                                        && s.OrderType != null && s.OrderType != "None");
+        var types = await sales.GroupBy(s => s.OrderType!)
+            .Select(g => new PortalFoodTotal("Order type", g.Key, g.Count(), g.Sum(s => s.Total), g.Sum(s => s.ChannelCommission),
+                g.Sum(s => s.GuestCount ?? 0)))
+            .ToListAsync(cancellationToken);
+        var channels = await sales.Where(s => s.ChannelName != null).GroupBy(s => s.ChannelName!)
+            .Select(g => new PortalFoodTotal("Channel", g.Key, g.Count(), g.Sum(s => s.Total), g.Sum(s => s.ChannelCommission),
+                g.Sum(s => s.GuestCount ?? 0)))
+            .ToListAsync(cancellationToken);
+        return types.OrderByDescending(t => t.Total).Concat(channels.OrderByDescending(c => c.Total)).ToList();
+    }
+
+    public async Task<(IReadOnlyList<PortalSaleFacts> Sales, IReadOnlyList<PortalReturnFacts> Returns)> MonthFactsAsync(Guid tenantId,
+        Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default)
+    {
+        var sales = await db.Sales.AsNoTracking()
+            .Where(s => s.TenantId == tenantId && (storeId == null || s.BranchId == storeId) && s.OccurredAt >= fromUtc && s.OccurredAt < toUtc)
+            .Select(s => new PortalSaleFacts(s.BranchId, s.OccurredAt, s.Gross, s.Discounts, s.SpecialDiscounts, s.VatExemptions, s.VatableSales,
+                s.Vat, s.VatExemptSales, s.ZeroRatedSales, s.Total, s.VoidedAt != null))
+            .ToListAsync(cancellationToken);
+        var returns = await db.SaleReturns.AsNoTracking()
+            .Where(r => r.TenantId == tenantId && (storeId == null || r.BranchId == storeId) && r.OccurredAt >= fromUtc && r.OccurredAt < toUtc)
+            .Select(r => new PortalReturnFacts(r.BranchId, r.OccurredAt, r.Total))
+            .ToListAsync(cancellationToken);
+        return (sales, returns);
+    }
+}

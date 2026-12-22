@@ -25,6 +25,20 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
     public DbSet<DeviceRefreshToken> DeviceRefreshTokens => Set<DeviceRefreshToken>();
     public DbSet<DeviceNonce> DeviceNonces => Set<DeviceNonce>();
     public DbSet<CloudSaleRecord> Sales => Set<CloudSaleRecord>();
+    public DbSet<CloudSalePaymentRecord> SalePayments => Set<CloudSalePaymentRecord>();
+    public DbSet<CloudSaleReturnRecord> SaleReturns => Set<CloudSaleReturnRecord>();
+    public DbSet<CloudStockMovementRecord> StockMovements => Set<CloudStockMovementRecord>();
+    public DbSet<CloudStockLevelRecord> StockLevels => Set<CloudStockLevelRecord>();
+    public DbSet<CloudProductRecord> Products => Set<CloudProductRecord>();
+    public DbSet<CloudUnitRecord> Units => Set<CloudUnitRecord>();
+    public DbSet<CloudCategoryRecord> Categories => Set<CloudCategoryRecord>();
+    public DbSet<CloudCustomerRecord> Customers => Set<CloudCustomerRecord>();
+    public DbSet<CloudCustomerLedgerRecord> CustomerLedger => Set<CloudCustomerLedgerRecord>();
+    public DbSet<CloudSupplierRecord> Suppliers => Set<CloudSupplierRecord>();
+    public DbSet<CloudSupplierLedgerRecord> SupplierLedger => Set<CloudSupplierLedgerRecord>();
+    public DbSet<CloudServiceRecord> Services => Set<CloudServiceRecord>();
+    public DbSet<CloudExpenseRecord> Expenses => Set<CloudExpenseRecord>();
+    public DbSet<CloudZReadingRecord> ZReadings => Set<CloudZReadingRecord>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
