@@ -87,10 +87,14 @@ else if (User is { } u)
         </section>
 
         <section class="card card--narrow">
-            <h2 class="card-title">PIN</h2>
+            <h2 class="card-title">PIN and password</h2>
             <label class="check">
                 <input type="checkbox" name="resetPin" value="true" />
                 <span>Reset the PIN: it stops working on every device, and a manager sets a new one on each device (Settings › Users). Use it when a PIN is forgotten or known by someone else.</span>
+            </label>
+            <label class="check">
+                <input type="checkbox" name="resetPassword" value="true" />
+                <span>Reset the password: it stops working on every device, and a manager sets a new one there. An owner's password can be reset here only when another owner still has one.</span>
             </label>
         </section>
         <div class="button-row">
@@ -150,7 +154,7 @@ else if (User is { } u)
             await Handler.SaveUserAsync((await Auth).User.Actor(), new PortalUserSave(Id,
                 long.TryParse(form["version"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : -1,
                 form["name"].ToString(), form["active"].ToString() == "true", stores, Guid.TryParse(form["allRole"], out var all) ? all : null,
-                storeRoles, form["resetPin"].ToString() == "true"));
+                storeRoles, form["resetPin"].ToString() == "true", form["resetPassword"].ToString() == "true"));
             Saved = true;
         }
         catch (PortalCatalogException ex)

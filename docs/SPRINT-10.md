@@ -250,6 +250,18 @@ will reject the `http://` return address. Tests: `PortalGoogleTests`.
 4. Portal › Staff › a role (for example Cashier): untick one permission, save, sync the PC, and check the cashier can't do
    that any more.
 
+#### Step 3b extras (owner asked Dec 22)
+
+- **Add a person on the portal** (Staff › *Add a person*, `/staff/new`): username, name, stores and roles (not Owner). The
+  person is filed as a new `user` master record (origin portal, audit `user.added`) and reaches every device of the
+  business on its next download, without a PIN or password; a manager sets them on each device (Settings › Users). A
+  username already used in the business is refused. This is a till sign-in only, not a portal account.
+- **Reset a password on the portal** (Staff › Edit › *Reset the password*): like the PIN reset, it sets `passwordResetId`;
+  each device removes that person's password once (`User.ClearPassword`, ids kept in `sync.pin_resets`) and a manager sets
+  a new one there. The only active owner's password can't be reset from the portal (it is changed on a device), and a
+  device keeps the change waiting if it would leave it with no owner who has a password.
+- Tests: `PortalPeopleTests.Owner_adds_a_cashier_and_resets_a_password…`, `SyncPullPersistenceTests` (password reset).
+
 #### Step 3c as built (Dec 22, same app 0.22.0)
 
 - **Numbers to the cloud**: before each upload a device queues a snapshot of its last number per series (invoice, void,

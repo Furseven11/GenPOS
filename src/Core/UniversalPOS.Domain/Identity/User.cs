@@ -222,6 +222,13 @@ public sealed partial class User : AuditableEntity, ITenantOwned
         Unlock();
     }
 
+    /// <summary>Removes the password (reset from the portal); a manager sets a new one on the device.</summary>
+    public void ClearPassword()
+    {
+        PasswordHash = null;
+        Unlock();
+    }
+
     public void Disable(DateTimeOffset now)
     {
         Status = UserStatus.Disabled;

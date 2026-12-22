@@ -1,0 +1,130 @@
+@page "/staff/new"
+@inject PortalPeopleHandler Handler
+
+<PageTitle>Add a person · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Add a person</h1>
+        <p class="muted">A cashier or staff member for your tills. They appear on every device of their stores after the next sync, without a PIN: a manager sets it on each device they use (Settings › Users). This does not give them a portal sign-in.</p>
+    </div>
+    <a class="btn btn-secondary" href="staff">Back</a>
+</div>
+
+@if (AddedId is { } added)
+{
+    <p class="ok-line" role="status"><Icon Name="check_circle" /> Added. Devices get them on their next sync. <a href="@($"staff/{added}")">Open</a> · <a href="staff">Back to the list</a></p>
+}
+
+@if (Error is not null)
+{
+    <p class="field-error" role="alert">@Error</p>
+}
+
+@if (Form is { } f)
+{
+    <form method="post" @formname="newuser" @onsubmit="AddAsync" class="form">
+        <AntiforgeryToken />
+        <section class="card card--narrow">
+            <h2 class="card-title">Details</h2>
+            <label class="field">
+                <span class="field-label">Username (for signing in)</span>
+                <input name="username" class="input" value="@Typed("username")" maxlength="50" required autocomplete="off" />
+            </label>
+            <label class="field">
+                <span class="field-label">Name</span>
+                <input name="name" class="input" value="@Typed("name")" maxlength="100" required autocomplete="off" />
+            </label>
+            <label class="field">
+                <span class="field-label">Role in all their stores</span>
+                <select name="allRole" class="input">
+                    <option value="">None (choose per store below)</option>
+                    @foreach (var r in f.Roles.Where(r => !r.IsOwner))
+                    {
+                        <option value="@r.Id" selected="@(r.Code == "CASHIER" && Typed("allRole") is null || Typed("allRole") == r.Id.ToString())">@r.Name</option>
+                    }
+                </select>
+            </label>
+        </section>
+
+        <section class="card">
+            <h2 class="card-title">Stores</h2>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Store</th>
+                            <th scope="col">Can work here</th>
+                            <th scope="col">Extra role at this store</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in f.Stores)
+                        {
+                            <tr>
+                                <td>@s.Name</td>
+                                <td><input type="checkbox" name="store" value="@s.Id" checked="@(f.Stores.Count == 1)" aria-label="@($"Can work at {s.Name}")" /></td>
+                                <td>
+                                    <select name="@($"role.{s.Id}")" class="input" aria-label="@($"Role at {s.Name}")">
+                                        <option value="">None</option>
+                                        @foreach (var r in f.Roles.Where(r => !r.IsOwner))
+                                        {
+                                            <option value="@r.Id">@r.Name</option>
+                                        }
+                                    </select>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <div class="button-row">
+            <button type="submit" class="btn btn-primary">Add</button>
+            <a class="btn btn-secondary" href="staff">Cancel</a>
+        </div>
+    </form>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private PortalNewUserForm? Form { get; set; }
+
+    private Guid? AddedId { get; set; }
+
+    private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync() => Form = await Handler.NewUserFormAsync((await Auth).User.Actor());
+
+    private string? Typed(string key) =>
+        Error is not null && HttpMethods.IsPost(Http.Request.Method) && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
+
+    private async Task AddAsync()
+    {
+        var form = Http.Request.Form;
+        var stores = form["store"].Select(s => Guid.TryParse(s, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToList();
+        var storeRoles = new Dictionary<Guid, Guid>();
+        foreach (var key in form.Keys.Where(k => k.StartsWith("role.", StringComparison.Ordinal)))
+        {
+            if (Guid.TryParse(key["role.".Length..], out var store) && Guid.TryParse(form[key], out var role))
+            {
+                storeRoles[store] = role;
+            }
+        }
+
+        try
+        {
+            AddedId = await Handler.AddUserAsync((await Auth).User.Actor(), new PortalNewUser(form["username"].ToString(), form["name"].ToString(),
+                stores, Guid.TryParse(form["allRole"], out var all) ? all : null, storeRoles));
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+        }
+    }
+}
