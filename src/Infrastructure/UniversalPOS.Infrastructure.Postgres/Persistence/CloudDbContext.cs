@@ -13,6 +13,7 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
     public const string OrganizationSchema = "organization";
     public const string IdentitySchema = "identity";
     public const string SyncSchema = "sync";
+    public const string ReportingSchema = "reporting";
 
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<BusinessProfile> BusinessProfiles => Set<BusinessProfile>();
@@ -23,6 +24,25 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
     public DbSet<DeviceCredential> DeviceCredentials => Set<DeviceCredential>();
     public DbSet<DeviceRefreshToken> DeviceRefreshTokens => Set<DeviceRefreshToken>();
     public DbSet<DeviceNonce> DeviceNonces => Set<DeviceNonce>();
+    public DbSet<CloudSaleRecord> Sales => Set<CloudSaleRecord>();
+    public DbSet<CloudSalePaymentRecord> SalePayments => Set<CloudSalePaymentRecord>();
+    public DbSet<CloudSaleReturnRecord> SaleReturns => Set<CloudSaleReturnRecord>();
+    public DbSet<CloudStockMovementRecord> StockMovements => Set<CloudStockMovementRecord>();
+    public DbSet<CloudStockLevelRecord> StockLevels => Set<CloudStockLevelRecord>();
+    public DbSet<CloudProductRecord> Products => Set<CloudProductRecord>();
+    public DbSet<CloudUnitRecord> Units => Set<CloudUnitRecord>();
+    public DbSet<CloudCategoryRecord> Categories => Set<CloudCategoryRecord>();
+    public DbSet<CloudCustomerRecord> Customers => Set<CloudCustomerRecord>();
+    public DbSet<CloudCustomerLedgerRecord> CustomerLedger => Set<CloudCustomerLedgerRecord>();
+    public DbSet<CloudSupplierRecord> Suppliers => Set<CloudSupplierRecord>();
+    public DbSet<CloudSupplierLedgerRecord> SupplierLedger => Set<CloudSupplierLedgerRecord>();
+    public DbSet<CloudServiceRecord> Services => Set<CloudServiceRecord>();
+    public DbSet<CloudExpenseRecord> Expenses => Set<CloudExpenseRecord>();
+    public DbSet<CloudZReadingRecord> ZReadings => Set<CloudZReadingRecord>();
+
+    public DbSet<CloudMasterRecord> MasterRecords => Set<CloudMasterRecord>();
+
+    public DbSet<CloudMasterConflictRecord> MasterConflicts => Set<CloudMasterConflictRecord>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -33,6 +53,7 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasSequence<long>(Configurations.CloudMasterConfiguration.Sequence, SyncSchema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CloudDbContext).Assembly);
     }
 }

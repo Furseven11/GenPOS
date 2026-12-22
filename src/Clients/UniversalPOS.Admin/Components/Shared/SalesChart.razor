@@ -1,0 +1,80 @@
+@* Net sales per hour (one day) or per day. Server-drawn SVG: no script, no chart library. Axis starts at zero. *@
+<figure class="chart" aria-label="@Caption">
+    @if (Buckets.Count == 0 || Max == 0)
+    {
+        <p class="empty">No sales in this period yet.</p>
+    }
+    else
+    {
+        <div class="chart-scroll"><svg viewBox="0 0 @W @H" class="chart-svg" role="img">
+            <title>@Caption</title>
+            @for (var i = 0; i <= 4; i++)
+            {
+                var y = Top + PlotH - PlotH * i / 4.0;
+                <line x1="@Left" x2="@W" y1="@N(y)" y2="@N(y)" class="chart-grid" />
+                @SvgText(Left - 6, y + 4, "end", Fmt.PesoShort(Max * i / 4))
+            }
+            @for (var i = 0; i < Buckets.Count; i++)
+            {
+                var b = Buckets[i];
+                var slot = (W - Left) / (double)Buckets.Count;
+                var h = (double)(b.NetSales / Max) * PlotH;
+                var x = Left + slot * i + slot * 0.18;
+                <rect x="@N(x)" y="@N(Top + PlotH - h)" width="@N(slot * 0.64)" height="@N(h)" rx="2" class="chart-bar">
+                    <title>@Label(b): @Fmt.Peso(b.NetSales) · @b.SalesCount sale(s)</title>
+                </rect>
+                @if (i % Every == 0)
+                {
+                    @SvgText(Left + slot * i + slot / 2, H - 4, "middle", Label(b))
+                }
+            }
+        </svg></div>
+    }
+    <figcaption class="sr-only">@Caption</figcaption>
+</figure>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PortalSalesBucket> Buckets { get; set; } = [];
+
+    [Parameter]
+    public bool ByHour { get; set; }
+
+    [Parameter]
+    public string Caption { get; set; } = "Net sales";
+
+    private const int W = 720, H = 240, Left = 48, Top = 8, PlotH = 200;
+
+    private decimal Max => NiceMax(Buckets.Count == 0 ? 0 : Buckets.Max(b => b.NetSales));
+
+    private int Every => ByHour ? 3 : Buckets.Count > 14 ? 5 : 1;
+
+    private string Label(PortalSalesBucket b) => ByHour
+        ? b.Start.ToString("h tt", CultureInfo.InvariantCulture).ToLowerInvariant()
+        : b.Start.ToString("MMM d", CultureInfo.InvariantCulture);
+
+    private static MarkupString SvgText(double x, double y, string anchor, string text) =>
+        new($"<text x=\"{N(x)}\" y=\"{N(y)}\" class=\"chart-axis\" text-anchor=\"{anchor}\">{System.Net.WebUtility.HtmlEncode(text)}</text>");
+
+    private static string N(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    /// <summary>Rounds the top of the axis up to 1, 2 or 5 × a power of ten so the grid lines read as round pesos.</summary>
+    internal static decimal NiceMax(decimal value)
+    {
+        if (value <= 0)
+        {
+            return 0;
+        }
+
+        var magnitude = (decimal)Math.Pow(10, Math.Floor(Math.Log10((double)value)));
+        foreach (var step in new[] { 1m, 2m, 2.5m, 5m, 10m })
+        {
+            if (value <= step * magnitude)
+            {
+                return step * magnitude;
+            }
+        }
+
+        return 10 * magnitude;
+    }
+}

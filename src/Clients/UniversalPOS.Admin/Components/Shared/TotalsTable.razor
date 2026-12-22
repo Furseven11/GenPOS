@@ -1,0 +1,53 @@
+<div class="table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                <th scope="col">@FirstColumn</th>
+                @if (ShowStore)
+                {
+                    <th scope="col">Store</th>
+                }
+                <th scope="col" class="num">Net sales</th>
+                <th scope="col" class="num">Sales</th>
+                <th scope="col" class="num">Discounts</th>
+                <th scope="col" class="num">Voids</th>
+                <th scope="col">Last sale</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Rows.Count == 0)
+            {
+                <tr><td colspan="7" class="empty">Nothing yet. Link a device to the cloud to see it here.</td></tr>
+            }
+            @foreach (var r in Rows)
+            {
+                <tr>
+                    <td>@r.Name</td>
+                    @if (ShowStore)
+                    {
+                        <td>@r.StoreName</td>
+                    }
+                    <td class="num">@Fmt.Peso(r.NetSales)</td>
+                    <td class="num">@Fmt.Count(r.SalesCount)</td>
+                    <td class="num">@Fmt.Peso(r.Discounts)</td>
+                    <td class="num">@(r.VoidCount == 0 ? "0" : $"{r.VoidCount} · {Fmt.Peso(r.VoidAmount)}")</td>
+                    <td>@Fmt.When(r.LastSaleAt, Zone)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PortalSalesTotals> Rows { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+
+    [Parameter]
+    public string FirstColumn { get; set; } = "Store";
+
+    [Parameter]
+    public bool ShowStore { get; set; }
+}

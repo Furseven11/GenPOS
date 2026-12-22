@@ -38,7 +38,7 @@ public sealed partial class StartupViewModel(
             RestoreMessage = restored is null ? null : UniversalPOS.App.Services.BackupTexts.Restored(restored);
 
             // Bring data from an older app version up to date (catalog seed, new permissions). No-op when current.
-            await scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Catalog.StartupUpgradeHandler>().RunAsync();
+            await scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Catalog.StartupUpgradeHandler>().RunAsync(environment.AppVersion);
             var state = await scope.ServiceProvider.GetRequiredService<FirstUserHandler>().GetStartupStateAsync();
             return state switch
             {

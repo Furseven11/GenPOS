@@ -1,0 +1,406 @@
+@page "/reports"
+@inject PortalReportsHandler Handler
+@inject UniversalPOS.Application.Abstractions.IClock Clock
+
+<PageTitle>Reports · TindahanMate</PageTitle>
+
+@if (View is { } v)
+{
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">Reports</h1>
+            <p class="muted">@(UsesPeriod ? v.Period.Label + " · " : string.Empty)@(v.Store?.Name ?? "All stores") · from what the devices have uploaded</p>
+        </div>
+    </div>
+
+    <nav class="tabs" aria-label="Report">
+        @foreach (var tab in Enum.GetValues<PortalReportTab>())
+        {
+            <a class="tab @(tab == v.Tab ? "tab--on" : null)" href="@Link(tab, v.Period.Kind, v.Store?.Id)"
+               aria-current="@(tab == v.Tab ? "page" : null)">@TabName(tab)</a>
+        }
+    </nav>
+
+    <div class="filters" role="navigation" aria-label="Period and store">
+        @if (UsesPeriod)
+        {
+            <div class="chips">
+                @foreach (var kind in Enum.GetValues<PortalPeriodKind>())
+                {
+                    <a class="chip @(kind == v.Period.Kind ? "chip--on" : null)" href="@Link(v.Tab, kind, v.Store?.Id)">@Dashboard.PeriodName(kind)</a>
+                }
+            </div>
+        }
+        @if (v.Stores.Count > 1)
+        {
+            <div class="chips">
+                <a class="chip @(v.Store is null ? "chip--on" : null)" href="@Link(v.Tab, v.Period.Kind, null)">All stores</a>
+                @foreach (var s in v.Stores)
+                {
+                    <a class="chip @(v.Store?.Id == s.Id ? "chip--on" : null)" href="@Link(v.Tab, v.Period.Kind, s.Id)">@s.Name</a>
+                }
+            </div>
+        }
+    </div>
+
+    @switch (v.Tab)
+    {
+        case PortalReportTab.Money:
+            var p = v.Profit!;
+            <section class="kpis" aria-label="Profit">
+                <div class="kpi">
+                    <div class="kpi-label"><Icon Name="payments" /> Sales less VAT</div>
+                    <div class="kpi-value">@Fmt.Peso(p.NetOfVat)</div>
+                    <div class="kpi-note">@Fmt.Peso(p.Totals.SalesTotal) sales, @Fmt.Peso(p.Totals.SalesVat) VAT, returns taken off</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label"><Icon Name="inventory_2" /> Cost of goods</div>
+                    <div class="kpi-value">@Fmt.Peso(p.Cost)</div>
+                    <div class="kpi-note">Average cost when sold</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label"><Icon Name="trending_up" /> Gross profit</div>
+                    <div class="kpi-value">@Fmt.Peso(p.GrossProfit)</div>
+                    <div class="kpi-note">@(p.Commission > 0 ? $"After {Fmt.Peso(p.Commission)} delivery commission" : "Sales less VAT and cost")</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label"><Icon Name="undo" /> Returns</div>
+                    <div class="kpi-value">@Fmt.Peso(p.Totals.ReturnTotal)</div>
+                    <div class="kpi-note">@Fmt.Count(p.Totals.ReturnCount) return(s)</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label"><Icon Name="account_balance_wallet" /> Expenses</div>
+                    <div class="kpi-value">@Fmt.Peso(p.Expenses)</div>
+                    <div class="kpi-note">@Fmt.Count(p.Totals.ExpenseCount) expense(s), voided ones left out</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label"><Icon Name="savings" /> After expenses</div>
+                    <div class="kpi-value">@Fmt.Peso(p.AfterExpenses)</div>
+                    <div class="kpi-note">Gross profit less expenses</div>
+                </div>
+            </section>
+            <section class="card">
+                <h2 class="card-title">Payments</h2>
+                <PaymentsTable Rows="v.Payments" />
+            </section>
+            <section class="card">
+                <h2 class="card-title">Monthly file for your accountant</h2>
+                <p class="muted small">One row per store and day with the BIR sales summary columns (vatable, VAT, VAT-exempt, zero-rated, discounts, voids, returns). Opens in Excel.</p>
+                <form method="get" action="reports/monthly.csv" class="inline-form">
+                    <label for="month">Month</label>
+                    <input id="month" name="month" type="month" class="input" value="@ThisMonth" max="@ThisMonth" required />
+                    @if (v.Store is { } st)
+                    {
+                        <input type="hidden" name="store" value="@st.Id" />
+                    }
+                    <button type="submit" class="btn btn-primary"><Icon Name="download" /> Download CSV</button>
+                </form>
+            </section>
+            break;
+
+        case PortalReportTab.Readings:
+            <section class="card">
+                <h2 class="card-title">Z-readings</h2>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Taken</th>
+                                <th scope="col">Business day</th>
+                                @if (v.Stores.Count > 1) { <th scope="col">Store</th> }
+                                <th scope="col">Device</th>
+                                <th scope="col" class="num">Z no.</th>
+                                <th scope="col" class="num">Net sales</th>
+                                <th scope="col" class="num">Grand total before</th>
+                                <th scope="col" class="num">Grand total after</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (v.Readings.Count == 0)
+                            {
+                                <tr><td colspan="8" class="empty">No Z-readings in this period.</td></tr>
+                            }
+                            @foreach (var z in v.Readings)
+                            {
+                                <tr>
+                                    <td>@Fmt.When(z.OccurredAt, v.Zone)</td>
+                                    <td>@z.BusinessDate.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</td>
+                                    @if (v.Stores.Count > 1) { <td>@z.StoreName</td> }
+                                    <td>@z.DeviceName</td>
+                                    <td class="num">@z.Counter.ToString("D4", CultureInfo.InvariantCulture)</td>
+                                    <td class="num">@Fmt.Peso(z.Net)</td>
+                                    <td class="num">@Fmt.Peso(z.PreviousGrandTotal)</td>
+                                    <td class="num">@Fmt.Peso(z.PresentGrandTotal)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="muted small">X-readings are printed on the device and not uploaded. The full reading (by payment, tax and order type) is on the device under Readings.</p>
+            </section>
+            break;
+
+        case PortalReportTab.Stock:
+            var low = v.Stock.Where(s => s.ReorderLevel > 0 && s.OnHand <= s.ReorderLevel).ToList();
+            <section class="card">
+                <h2 class="card-title">Low stock (@low.Count)</h2>
+                <StockTable Rows="low" ShowStore="v.Stores.Count > 1" Empty="Nothing is at or below its reorder level." />
+            </section>
+            <section class="card">
+                <h2 class="card-title">On hand (@v.Stock.Count)</h2>
+                <StockTable Rows="v.Stock" ShowStore="v.Stores.Count > 1" Empty="No stock uploaded yet." />
+                <p class="muted small">Counted from the stock movements the devices uploaded. A device that has not uploaded yet is not included.</p>
+            </section>
+            break;
+
+        case PortalReportTab.Utang:
+        case PortalReportTab.Payables:
+            var utang = v.Tab == PortalReportTab.Utang;
+            <section class="kpis" aria-label="Totals">
+                <div class="kpi">
+                    <div class="kpi-label"><Icon Name="@(utang ? "group" : "local_shipping")" /> @(utang ? "Customers owe" : "You owe suppliers")</div>
+                    <div class="kpi-value">@Fmt.Peso(v.Balances.Where(b => b.Balance > 0).Sum(b => b.Balance))</div>
+                    <div class="kpi-note">@Fmt.Count(v.Balances.Count(b => b.Balance > 0)) open account(s)</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label"><Icon Name="schedule" /> Past due</div>
+                    <div class="kpi-value">@Fmt.Peso(v.Balances.Sum(b => b.Days1To30 + b.Days31To60 + b.Over60))</div>
+                    <div class="kpi-note">@Fmt.Peso(v.Balances.Sum(b => b.Over60)) more than 60 days</div>
+                </div>
+            </section>
+            <section class="card">
+                <h2 class="card-title">@(utang ? "Utang by customer" : "Payables by supplier")</h2>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th scope="col">@(utang ? "Customer" : "Supplier")</th>
+                                <th scope="col" class="num">Balance</th>
+                                @if (utang) { <th scope="col" class="num">Credit limit</th> }
+                                <th scope="col" class="num">Not yet due</th>
+                                <th scope="col" class="num">1–30 days</th>
+                                <th scope="col" class="num">31–60 days</th>
+                                <th scope="col" class="num">Over 60</th>
+                                <th scope="col">Last activity</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (v.Balances.Count == 0)
+                            {
+                                <tr><td colspan="8" class="empty">No open balances.</td></tr>
+                            }
+                            @foreach (var b in v.Balances)
+                            {
+                                <tr>
+                                    <td>@b.Name <span class="muted">· @b.Code</span></td>
+                                    <td class="num">@Fmt.Peso(b.Balance)</td>
+                                    @if (utang)
+                                    {
+                                        <td class="num">
+                                            @Fmt.Peso(b.CreditLimit)
+                                            @if (b.CreditLimit > 0 && b.Balance > b.CreditLimit) { <Badge Kind="warning" Text="Over" /> }
+                                        </td>
+                                    }
+                                    <td class="num">@Fmt.Peso(b.NotDue)</td>
+                                    <td class="num">@Fmt.Peso(b.Days1To30)</td>
+                                    <td class="num">@Fmt.Peso(b.Days31To60)</td>
+                                    <td class="num">@Fmt.Peso(b.Over60)</td>
+                                    <td>@Fmt.When(b.LastActivity, v.Zone)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="muted small">Payments settle the oldest charges first. Days are counted from each charge's due date.</p>
+            </section>
+            break;
+
+        case PortalReportTab.EWallet:
+            <section class="card">
+                <h2 class="card-title">E-wallet, load and bills</h2>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Kind</th>
+                                <th scope="col">Provider</th>
+                                <th scope="col" class="num">Count</th>
+                                <th scope="col" class="num">Amount</th>
+                                <th scope="col" class="num">Fees</th>
+                                <th scope="col" class="num">Commission</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (v.Services.Count == 0)
+                            {
+                                <tr><td colspan="6" class="empty">No e-wallet, load or bills payments in this period.</td></tr>
+                            }
+                            @foreach (var s in v.Services)
+                            {
+                                <tr>
+                                    <td>@ServiceKind(s.Kind)</td>
+                                    <td>@s.Provider</td>
+                                    <td class="num">@Fmt.Count(s.Count)</td>
+                                    <td class="num">@Fmt.Peso(s.Amount)</td>
+                                    <td class="num">@Fmt.Peso(s.Fee)</td>
+                                    <td class="num">@Fmt.Peso(s.Commission)</td>
+                                </tr>
+                            }
+                        </tbody>
+                        @if (v.Services.Count > 1)
+                        {
+                            <tfoot>
+                                <tr>
+                                    <th scope="row" colspan="2">Total</th>
+                                    <td class="num">@Fmt.Count(v.Services.Sum(s => s.Count))</td>
+                                    <td class="num">@Fmt.Peso(v.Services.Sum(s => s.Amount))</td>
+                                    <td class="num">@Fmt.Peso(v.Services.Sum(s => s.Fee))</td>
+                                    <td class="num">@Fmt.Peso(v.Services.Sum(s => s.Commission))</td>
+                                </tr>
+                            </tfoot>
+                        }
+                    </table>
+                </div>
+            </section>
+            break;
+
+        case PortalReportTab.Expenses:
+            <section class="card">
+                <h2 class="card-title">Expenses by category</h2>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Category</th>
+                                <th scope="col" class="num">Count</th>
+                                <th scope="col" class="num">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (v.Expenses.Count == 0)
+                            {
+                                <tr><td colspan="3" class="empty">No expenses in this period.</td></tr>
+                            }
+                            @foreach (var x in v.Expenses)
+                            {
+                                <tr>
+                                    <td>@x.Category</td>
+                                    <td class="num">@Fmt.Count(x.Count)</td>
+                                    <td class="num">@Fmt.Peso(x.Amount)</td>
+                                </tr>
+                            }
+                        </tbody>
+                        @if (v.Expenses.Count > 1)
+                        {
+                            <tfoot>
+                                <tr>
+                                    <th scope="row">Total</th>
+                                    <td class="num">@Fmt.Count(v.Expenses.Sum(x => x.Count))</td>
+                                    <td class="num">@Fmt.Peso(v.Expenses.Sum(x => x.Amount))</td>
+                                </tr>
+                            </tfoot>
+                        }
+                    </table>
+                </div>
+            </section>
+            break;
+
+        case PortalReportTab.Food:
+            foreach (var group in new[] { "Order type", "Channel" })
+            {
+                var rows = v.Food.Where(f => f.Group == group).ToList();
+                <section class="card">
+                    <h2 class="card-title">@(group == "Channel" ? "Delivery channels" : "Order types")</h2>
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">@group</th>
+                                    <th scope="col" class="num">Sales</th>
+                                    <th scope="col" class="num">Total</th>
+                                    <th scope="col" class="num">Commission</th>
+                                    <th scope="col" class="num">Guests</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (rows.Count == 0)
+                                {
+                                    <tr><td colspan="5" class="empty">@(group == "Channel" ? "No delivery-app orders in this period." : "No carinderia orders in this period.")</td></tr>
+                                }
+                                @foreach (var f in rows)
+                                {
+                                    <tr>
+                                        <td>@OrderTypeName(f.Label)</td>
+                                        <td class="num">@Fmt.Count(f.Count)</td>
+                                        <td class="num">@Fmt.Peso(f.Total)</td>
+                                        <td class="num">@Fmt.Peso(f.Commission)</td>
+                                        <td class="num">@Fmt.Count(f.Guests)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            }
+            break;
+    }
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "tab")]
+    private string? TabKey { get; set; }
+
+    [SupplyParameterFromQuery(Name = "period")]
+    private string? Period { get; set; }
+
+    [SupplyParameterFromQuery(Name = "store")]
+    private Guid? StoreId { get; set; }
+
+    private PortalReportsView? View { get; set; }
+
+    private string ThisMonth { get; set; } = string.Empty;
+
+    private bool UsesPeriod => View?.Tab is not (PortalReportTab.Stock or PortalReportTab.Utang or PortalReportTab.Payables);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        View = await Handler.GetAsync(actor, StoreId, PortalPeriod.Parse(Period), PortalReportsView.Parse(TabKey));
+        ThisMonth = TimeZoneInfo.ConvertTime(Clock.UtcNow, View.Zone).ToString("yyyy-MM", CultureInfo.InvariantCulture);
+    }
+
+    private static string Link(PortalReportTab tab, PortalPeriodKind kind, Guid? store) =>
+        $"reports?tab={tab.ToString().ToLowerInvariant()}&period={PortalPeriod.Key(kind)}" + (store is { } s ? $"&store={s}" : string.Empty);
+
+    private static string TabName(PortalReportTab tab) => tab switch
+    {
+        PortalReportTab.Money => "Profit & payments",
+        PortalReportTab.Readings => "Z-readings",
+        PortalReportTab.Stock => "Stock",
+        PortalReportTab.Utang => "Utang",
+        PortalReportTab.Payables => "Payables",
+        PortalReportTab.EWallet => "E-wallet & bills",
+        PortalReportTab.Expenses => "Expenses",
+        _ => "Carinderia",
+    };
+
+    private static string ServiceKind(string kind) => kind switch
+    {
+        "CashIn" => "Cash in",
+        "CashOut" => "Cash out",
+        "Load" => "Load",
+        "BankTransfer" => "Bank transfer",
+        "Bills" => "Bills payment",
+        _ => kind,
+    };
+
+    private static string OrderTypeName(string value) => value switch
+    {
+        "DineIn" => "Dine in",
+        "TakeOut" => "Take out",
+        _ => value,
+    };
+}

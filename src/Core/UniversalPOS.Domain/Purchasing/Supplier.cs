@@ -62,6 +62,23 @@ public sealed class Supplier : AuditableEntity, ITenantOwned
         Touch(now);
     }
 
+    /// <summary>
+    /// Takes the cloud's copy (Sprint 10 download). The code never changes, and the TIN stays as it is on this device:
+    /// it is encrypted with this device's own key, so another device's copy can't be read here.
+    /// </summary>
+    public void ApplyRemote(string name, string? contactPerson, string? phone, string? address, int? termsDays, string? notes,
+        SupplierStatus status, long rowVersion, DateTimeOffset updatedAt)
+    {
+        if (!Enum.IsDefined(status))
+        {
+            throw new DomainException("Unknown supplier status.");
+        }
+
+        SetDetailsCore(name, contactPerson, phone, address, TinProtected, termsDays, notes);
+        Status = status;
+        AdoptRemoteVersion(rowVersion, updatedAt);
+    }
+
     public void SetStatus(SupplierStatus status, DateTimeOffset now)
     {
         if (!Enum.IsDefined(status))

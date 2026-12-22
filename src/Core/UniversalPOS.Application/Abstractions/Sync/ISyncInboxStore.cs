@@ -19,4 +19,6 @@ public sealed record InboxEvent(
     int SchemaVersion,
     string PayloadJson,
     DateTimeOffset OccurredAt,
-    DateTimeOffset ReceivedAt);
+    DateTimeOffset ReceivedAt,
+    Guid? TenantId = null,
+    Guid? BranchId = null);

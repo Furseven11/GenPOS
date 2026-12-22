@@ -36,6 +36,16 @@
         <VerticalStackLayout Spacing="{OnIdiom Phone=14, Default=20}" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="1280">
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
 
+            <!-- Not synced for too long (Sprint 10): records are waiting and the last upload is old. -->
+            <Border Style="{StaticResource Card}" BackgroundColor="{StaticResource WarningSoft}" Stroke="{StaticResource Warning}"
+                    IsVisible="{Binding Sync.ShowWarning}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Not synced with the cloud" FontFamily="InterSemiBold" FontSize="16" TextColor="{StaticResource WarningText}" />
+                    <Label Text="{Binding Sync.WarningText}" Style="{StaticResource Caption}" />
+                    <Button Text="Open sync" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Command="{Binding OpenSyncCommand}" />
+                </VerticalStackLayout>
+            </Border>
+
             <!-- App update waiting (docs/DEVELOPMENT.md §6c). Later hides it until a newer version; a required update stays. -->
             <Border Style="{StaticResource Card}" BackgroundColor="{StaticResource InfoSoft}" Stroke="{StaticResource Info}"
                     IsVisible="{Binding Updates.ShowBanner}">

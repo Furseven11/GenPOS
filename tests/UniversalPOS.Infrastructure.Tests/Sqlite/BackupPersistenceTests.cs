@@ -119,14 +119,16 @@ public sealed class BackupPersistenceTests : IAsyncLifetime
         manifest.Kind.ShouldBe(BackupKind.Full);
         manifest.BusinessName.ShouldBe("Acme Mart");
         manifest.Products.ShouldBeGreaterThan(0);
-        manifest.LastMigration.ShouldEndWith("_S8e_FoodService");
+        manifest.LastMigration.ShouldEndWith("_S10_SyncPush");
 
         await Should.ThrowAsync<BackupPassphraseException>(() => WithOpenedAsync(one, file, (_, o) => Task.FromResult(0), "wrong-passphrase"));
         var tampered = (byte[])file.Clone();
         tampered[tampered.Length / 2] ^= 0x40;
         await Should.ThrowAsync<BackupPassphraseException>(() => WithOpenedAsync(one, tampered, (_, o) => Task.FromResult(0)));
         await Should.ThrowAsync<BackupPassphraseException>(() => WithOpenedAsync(one, file[..^20], (_, o) => Task.FromResult(0)));
-        System.Text.Encoding.UTF8.GetString(file).ShouldNotContain("Acme");
+        // Exact bytes of whole names: four letters in any case turn up in random encrypted bytes now and then.
+        file.AsSpan().IndexOf("Acme Mart"u8).ShouldBe(-1);
+        file.AsSpan().IndexOf("Cola can"u8).ShouldBe(-1);
     }
 
     [Fact]

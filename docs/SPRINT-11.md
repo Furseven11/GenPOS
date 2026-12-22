@@ -1,0 +1,96 @@
+# Sprint 11 — Owner sign-up and free trial (plan, approved Dec 22)
+
+Status: **APPROVED by the owner Dec 22 with all suggested answers** (option A, 30-day trial with 1 store and 1 device,
+7 days' grace, upgrades approved by hand, build after Sprint 10 Step 4). Sign-up codes are sent from
+**`possupport@fourseventechnology.com`** (Hostinger mailbox; its SMTP password goes only in the server `.env`). Nothing
+here is built yet. Depends on Sprint 10 Step 4 (portal
+online over HTTPS at `pos.fourseventechnology.com`), because sign-up and Google sign-in need a public HTTPS address.
+
+## 1. What the owner asked (Dec 22)
+
+- Store owners who want TindahanMate can **create their own account** on the portal, by email or **with Google**.
+- **2FA for everyone** (authenticator app), also after Google.
+- They can **try a trial**: a basic, light version of the system.
+- **Each account's data is separated at the database level** and never meets another account's data.
+- Staff and managers still get no portal accounts (portal = owners only). Billing is still out of scope (CLAUDE.md).
+
+## 2. How sign-up fits what already exists
+
+Today a business is born on a device ("Start offline") and joins the cloud when the device links with a one-time
+**Link business** code that only the server admin can make. Sign-up replaces that admin step:
+
+1. **Sign up** on the portal: email + password, or Google. Accept the terms and privacy notice (Data Privacy Act).
+2. **Verify the email**: Google already did; for email sign-up a 6-digit code is sent from
+   `possupport@fourseventechnology.com` (Hostinger SMTP, free with the current plan; password only in the server `.env`).
+3. **Set up the authenticator** (same page as today's first setup). No portal access without it.
+4. The portal shows a **Link business code** for the new account. On the device: *Settings › Link to account* (already
+   built in Sprint 02). The device's offline business becomes this account's business, and its records start uploading.
+5. More stores and devices: the existing **join codes** on the Devices page, within the plan's limits.
+
+Nothing changes for the owner's own business: it stays on its own (unlimited) plan, set by the admin CLI.
+
+## 3. Keeping each account's data apart
+
+| Option | How | Memory on this server | Upkeep | Verdict |
+|---|---|---|---|---|
+| **A. One database, row-level security (RLS)** | Every table has `tenant_id`; PostgreSQL itself refuses rows of another account; the API and portal log in as roles that can't switch it off | No extra | One set of migrations | **Recommended** |
+| B. One schema per account | Same database, separate tables per account | Small | Migrations run once per account; reports across accounts harder | No |
+| C. One database per account | Separate PostgreSQL database each | ~10–20 MB per account, connection pool each | Migrations, backups, monitoring × accounts | Only for a large paying customer later |
+
+Option A in detail (also closes the security audit's finding 5):
+- **Three database logins**: `tm_migrate` (changes tables, used only by migrations), `tm_api` and `tm_portal` (read and
+  write rows only, `NOBYPASSRLS`, not owners of the tables). Today everything uses one login.
+- `ENABLE` + `FORCE ROW LEVEL SECURITY` on every tenant table, policy `tenant_id = current_setting('tm.tenant_id')::uuid`.
+- The account is set **per transaction** from the signed-in device or owner (never from what the request says), with
+  `set_config('tm.tenant_id', …, true)`, so a pooled connection can't carry it into the next request.
+- If the setting is missing, the policy matches **nothing** (fails closed).
+- Admin CLI keeps a separate, audited cross-account login for support (parked records, device list).
+- **Tests**: for every table, account B tries to read, change and count account A's rows through the API, the portal
+  and raw SQL as `tm_api`/`tm_portal`; all must see zero. CI fails if a new table has `tenant_id` but no policy.
+- Backups stay one encrypted dump; restore-one-account is a documented script.
+- On the device nothing changes: one business per device database, already encrypted with SQLCipher.
+
+## 4. The trial ("basic, light version")
+
+Suggested defaults — the owner can change any of them; all are **plan settings on the server**, not constants in code.
+
+| Question | Suggested default |
+|---|---|
+| Trial length | **30 days** |
+| Stores / devices | **1 store, 1 device** |
+| Features in the trial | Sell (till, receipts, discounts incl. SC/PWD), products and barcodes, inventory, cash drawer and X/Z readings, basic reports, upload to the cloud, owner portal dashboard |
+| Not in the trial | More stores/devices, carinderia, e-wallet and bills, utang/credit, suppliers and payables, product import, central management (Step 3) |
+| Trial's printed documents | Always `NOT AN INVOICE` (a trial device has no BIR PTU/MIN, which is already the rule) |
+| When the trial ends | **7 days' grace**, then the device stops new sales; everything stays viewable and exportable, and **no record is deleted** (BIR retention). The portal stays readable. Selling resumes as soon as the owner moves the account to a paid plan |
+| Who moves an account to paid | **The owner (you)**, in the admin CLI (later a portal admin page). Payment is outside the app for now |
+| One trial per business | One trial per verified email and per device; a second trial on the same device is refused |
+
+This needs the **device licence** from the deferred licensing plan (Dec 14): the server signs a small licence for each
+device (plan, features, expiry); the device checks it offline and renews it on each upload. That part of the
+licensing plan comes into this sprint; per-plan device limits come with it.
+
+## 5. Protection for a public sign-up page
+
+- Sign-up opens only with Step 4's HTTPS; `Portal:SignUpOpen=false` by default, switched on by the owner.
+- **Cloudflare Turnstile** (free) on sign-up and sign-in against bots; rate limits per IP and per email.
+- Sign-up never reveals whether an email already has an account.
+- Accounts not verified in 24 hours are removed (they hold no business data yet).
+- New-account and trial-end notices go to the owner's admin email.
+- Privacy notice and terms pages (draft text for the owner's lawyer or tax practitioner to check).
+
+## 6. Order of work (each step tested by the owner before the next)
+
+1. **Data separation (option A)**: database logins, RLS on every table, cross-account tests. No visible change.
+2. **Plans and device licence**: plan table (Owner/unlimited, Trial, later paid plans), licence signed by the server,
+   app 0.23.0 checks it (features off, trial-end banner, grace, then no new sales).
+3. **Sign-up**: email + password with email code, or Google; terms/privacy; authenticator; Link business code page.
+4. **Owner admin**: CLI to list accounts, extend a trial, move to a plan, suspend (audited).
+
+## 7. Questions for the owner (answered Dec 22: yes to all suggestions; sender possupport@)
+
+1. Option A (one database with RLS) for keeping accounts apart? (Recommended.)
+2. Trial: 30 days, 1 store, 1 device, the feature list in §4? Anything to add or remove?
+3. After the trial: 7 days' grace, then no new sales but everything viewable? Or keep selling and only stop uploads?
+4. You approve paid upgrades by hand (no billing yet)?
+5. Email sign-up codes sent from your Hostinger mailbox (which address)? Or Google-only sign-up at first?
+6. Does this sprint start after Sprint 10 Step 4, as planned? (Sign-up can't open before HTTPS.)

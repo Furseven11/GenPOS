@@ -58,6 +58,20 @@ public sealed class Branch : AuditableEntity, ITenantOwned
         Touch(now);
     }
 
+    /// <summary>Takes the cloud's copy (Sprint 10 download). Code and time zone never change.</summary>
+    public void ApplyRemote(string name, string? address, BranchStatus status, long rowVersion, DateTimeOffset updatedAt)
+    {
+        if (!Enum.IsDefined(status))
+        {
+            throw new DomainException("Unknown store status.");
+        }
+
+        Name = Guard.Required(name, "Store name", 200);
+        Address = Guard.Optional(address, nameof(address), 500);
+        Status = status;
+        AdoptRemoteVersion(rowVersion, updatedAt);
+    }
+
     public void Deactivate(DateTimeOffset now)
     {
         Status = BranchStatus.Inactive;

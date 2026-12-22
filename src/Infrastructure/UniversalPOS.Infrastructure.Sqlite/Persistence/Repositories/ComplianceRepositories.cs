@@ -26,6 +26,12 @@ internal sealed class DocumentSeriesRepository(LocalDbContext db) : IDocumentSer
         ?? await db.DocumentSeries.FirstOrDefaultAsync(s => s.DeviceId == deviceId && s.Type == type, cancellationToken);
 
     public void Add(DocumentSeries series) => db.DocumentSeries.Add(series);
+
+    public async Task<IReadOnlyList<DocumentSeries>> ListAsync(Guid deviceId, CancellationToken cancellationToken = default)
+    {
+        var saved = await db.DocumentSeries.Where(s => s.DeviceId == deviceId).ToListAsync(cancellationToken);
+        return [.. saved, .. db.DocumentSeries.Local.Where(s => s.DeviceId == deviceId && saved.All(x => x.Id != s.Id))];
+    }
 }
 
 internal sealed class TerminalTotalsRepository(LocalDbContext db) : ITerminalTotalsRepository

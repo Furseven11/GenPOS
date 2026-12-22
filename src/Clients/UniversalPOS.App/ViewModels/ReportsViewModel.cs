@@ -27,6 +27,9 @@ public sealed partial class ReportsViewModel(
     ILogger<ReportsViewModel> logger) : PageViewModel(runner)
 {
     public const string BirMode = "bir";
+
+    /// <summary>Opens the reports on the first food report (from the Carinderia screen).</summary>
+    public const string FoodMode = "food";
     private const string MonthlyTitle = "Monthly sales export (per terminal, from Z-readings)";
     private const string CustomTitle = "Custom dates";
 
@@ -82,7 +85,7 @@ public sealed partial class ReportsViewModel(
 
     partial void OnSelectedReportChanged(string? value) => OnPropertyChanged(nameof(IsCustom));
 
-    public async Task LoadAsync(bool bir)
+    public async Task LoadAsync(bool bir, bool foodFirst = false)
     {
         IsBir = bir;
         Heading = bir ? "BIR backend reports" : "Reports";
@@ -95,7 +98,8 @@ public sealed partial class ReportsViewModel(
         else
         {
             var profit = await RunAsync((sp, _) => sp.GetRequiredService<ReportsHandler>().CanSeeProfitAsync());
-            _options.AddRange(ReportsHandler.Options.Where(o => profit || !o.NeedsProfit)
+            var food = (await RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Food.FoodHandler>().GetSettingsAsync()))?.Enabled == true;
+            _options.AddRange(ReportsHandler.Options.Where(o => (profit || !o.NeedsProfit) && (food || o.Group != ReportsHandler.FoodGroup))
                 .Select(o => ($"{o.Group}: {o.Title}", (ReportKind?)o.Kind, (BirReportKind?)null, o.UsesPeriod)));
         }
 
@@ -105,7 +109,8 @@ public sealed partial class ReportsViewModel(
             ReportTitles.Add(o.Title);
         }
 
-        SelectedReport = ReportTitles.FirstOrDefault();
+        SelectedReport = (foodFirst ? ReportTitles.FirstOrDefault(t => t.StartsWith(ReportsHandler.FoodGroup + ":", StringComparison.Ordinal)) : null)
+                         ?? ReportTitles.FirstOrDefault();
         var today = DateTime.Today;
         FromDate = ToDate = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         Month = today.AddMonths(-1).ToString("yyyy-MM", CultureInfo.InvariantCulture);

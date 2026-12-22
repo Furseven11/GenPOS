@@ -39,6 +39,14 @@ public enum ReportKind
     ServicesIncome = 60,
     ServicesList = 61,
     ServiceWallets = 62,
+    FoodByOrderType = 70,
+    FoodByChannel = 71,
+    FoodByServer = 72,
+    FoodByHour = 73,
+    FoodDishes = 74,
+    FoodServiceCharge = 75,
+    FoodKitchenCancels = 76,
+    FoodSoldOut = 77,
 }
 
 public enum BirReportKind

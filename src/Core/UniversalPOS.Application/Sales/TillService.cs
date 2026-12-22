@@ -60,11 +60,36 @@ public sealed class TillService(
         return bySku is { IsActive: true } ? (bySku.Id, bySku.BaseUnitId) : null;
     }
 
-    public async Task<IReadOnlyList<TillCategory>> ListCategoriesAsync(CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Top-level categories for the till chips. <paramref name="which"/> keeps only the categories that hold items for that
+    /// till: menu items for the Carinderia till, everything else for the Sell till (food service on).
+    /// </summary>
+    public async Task<IReadOnlyList<TillCategory>> ListCategoriesAsync(TillProducts which = TillProducts.All, CancellationToken cancellationToken = default)
     {
         var actor = authorization.RequireSignedIn();
-        return (await categories.ListAsync(actor.TenantId, cancellationToken))
-            .Where(c => c.IsActive && c.ParentId is null)
+        var all = await categories.ListAsync(actor.TenantId, cancellationToken);
+        HashSet<Guid>? keep = null;
+        if (which != TillProducts.All)
+        {
+            var parents = all.ToDictionary(c => c.Id, c => c.ParentId);
+            var used = await products.ListCategoryIdsAsync(actor.TenantId, which == TillProducts.MenuOnly ? ProductType.Menu : null,
+                which == TillProducts.ExceptMenu ? ProductType.Menu : null, cancellationToken);
+            keep = [];
+            foreach (var id in used)
+            {
+                // Roll up to the top-level category (at most three levels, guarded against loops).
+                var top = id;
+                for (var i = 0; i < 5 && parents.GetValueOrDefault(top) is { } parent; i++)
+                {
+                    top = parent;
+                }
+
+                keep.Add(top);
+            }
+        }
+
+        return all
+            .Where(c => c.IsActive && c.ParentId is null && (keep is null || keep.Contains(c.Id)))
             .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(c => new TillCategory(c.Id, c.Name))
             .ToList();
@@ -122,14 +147,16 @@ public sealed class TillService(
 
     /// <summary>
     /// Tiles for the search text and category (subcategories included), active products only, by name.
-    /// <paramref name="menuOnly"/> lists only menu items that are not sold out (the "Menu" chip, Sprint 08e).
+    /// <paramref name="menuOnly"/> lists only menu items that are not sold out (the Carinderia till, Sprint 08e);
+    /// <paramref name="exceptMenu"/> leaves menu items out (the Sell till while food service is on).
     /// </summary>
     public async Task<IReadOnlyList<TillTile>> ListTilesAsync(string? text, Guid? categoryId, int take = DefaultTileCount,
-        CancellationToken cancellationToken = default, bool menuOnly = false)
+        CancellationToken cancellationToken = default, bool menuOnly = false, bool exceptMenu = false)
     {
         var actor = authorization.RequireSignedIn();
         take = Math.Clamp(take, 1, 200);
         ProductType? type = menuOnly ? ProductType.Menu : null;
+        ProductType? except = exceptMenu && !menuOnly ? ProductType.Menu : null;
 
         IReadOnlyList<Product> found;
         if (categoryId is { } catId)
@@ -148,14 +175,14 @@ public sealed class TillService(
             var list = new List<Product>();
             foreach (var id in ids)
             {
-                list.AddRange(await products.SearchAsync(new ProductSearch(actor.TenantId, text, id, false, take, type), cancellationToken));
+                list.AddRange(await products.SearchAsync(new ProductSearch(actor.TenantId, text, id, false, take, type, except), cancellationToken));
             }
 
             found = list.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).Take(take).ToList();
         }
         else
         {
-            found = await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, false, take, type), cancellationToken);
+            found = await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, false, take, type, except), cancellationToken);
         }
 
         var soldOut = await menuAvailability.ListSoldOutAsync(actor.BranchId, cancellationToken);

@@ -1,0 +1,11 @@
+# Nightly TindahanMate backup (user service of fursevenpos; installed by install.sh).
+[Unit]
+Description=TindahanMate backup to the NAS
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=DOCKER_HOST=unix://%t/docker.sock
+ExecStart=/srv/tindahanmate/app/deployment/cloud/scripts/tm-backup.sh run
+Nice=10
+IOSchedulingClass=idle

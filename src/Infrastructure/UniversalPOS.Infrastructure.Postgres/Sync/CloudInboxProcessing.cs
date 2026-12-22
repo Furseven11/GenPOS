@@ -1,0 +1,362 @@
+using Microsoft.EntityFrameworkCore;
+using UniversalPOS.Application.Abstractions.Sync;
+using UniversalPOS.Infrastructure.Postgres.Persistence;
+
+namespace UniversalPOS.Infrastructure.Postgres.Sync;
+
+/// <summary>
+/// Inbox processing store (Sprint 10). Writes are idempotent: a sale is inserted only if missing, a void sets the void
+/// columns only if still empty. All SQL values are parameters (interpolated SQL is parameterised).
+/// </summary>
+internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProcessing
+{
+    public const string Pending = "pending";
+    public const string Processed = "processed";
+    public const string Parked = "parked";
+
+    public async Task<IReadOnlyList<PendingInboxEvent>> NextPendingAsync(int max, CancellationToken cancellationToken = default) =>
+        await db.SyncInbox.AsNoTracking()
+            .Where(x => x.ProcessingStatus == Pending)
+            .OrderBy(x => x.ReceivedAt).ThenBy(x => x.OccurredAt).ThenBy(x => x.Id)
+            .Take(Math.Clamp(max, 1, 1000))
+            .Select(x => new PendingInboxEvent(x.Id, x.TenantId, x.BranchId, x.SourceDeviceId, x.EventType, x.AggregateId, x.Payload,
+                x.OccurredAt, x.ReceivedAt))
+            .ToListAsync(cancellationToken);
+
+    public Task MarkProcessedAsync(Guid inboxId, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        db.SyncInbox.Where(x => x.Id == inboxId).ExecuteUpdateAsync(u => u
+            .SetProperty(x => x.ProcessingStatus, Processed)
+            .SetProperty(x => x.ProcessedAt, at)
+            .SetProperty(x => x.Error, (string?)null), cancellationToken);
+
+    public Task MarkParkedAsync(Guid inboxId, string error, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        db.SyncInbox.Where(x => x.Id == inboxId).ExecuteUpdateAsync(u => u
+            .SetProperty(x => x.ProcessingStatus, Parked)
+            .SetProperty(x => x.ProcessedAt, at)
+            .SetProperty(x => x.Error, error.Length <= 1000 ? error : error[..1000]), cancellationToken);
+
+    public async Task UpsertSaleAsync(CloudSaleRow s, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO reporting.sales
+                (id, tenant_id, branch_id, device_id, user_id, number, series_number, occurred_at, gross, discounts, total, vat,
+                 order_type, line_count, inbox_event_id)
+            VALUES
+                ({s.Id}, {s.TenantId}, {s.BranchId}, {s.DeviceId}, {s.UserId}, {s.Number}, {s.SeriesNumber}, {s.OccurredAt}, {s.Gross},
+                 {s.Discounts}, {s.Total}, {s.Vat}, {s.OrderType}, {s.LineCount}, {s.InboxEventId})
+            ON CONFLICT (id) DO NOTHING
+            """, cancellationToken);
+    }
+
+    public Task MarkSaleVoidedAsync(Guid tenantId, Guid saleId, DateTimeOffset voidedAt, string? voidNumber,
+        CancellationToken cancellationToken = default) =>
+        db.Sales.Where(x => x.Id == saleId && x.TenantId == tenantId && x.VoidedAt == null).ExecuteUpdateAsync(u => u
+            .SetProperty(x => x.VoidedAt, voidedAt)
+            .SetProperty(x => x.VoidNumber, voidNumber), cancellationToken);
+
+    public async Task SetSaleExtrasAsync(Guid tenantId, Guid saleId, Guid branchId, DateTimeOffset occurredAt, CloudSaleExtras x,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        // A sale never changes on the device, so writing the same values again is harmless (re-processing after an upgrade).
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE reporting.sales SET special_discounts = {x.SpecialDiscounts}, vat_exemptions = {x.VatExemptions},
+                vatable_sales = {x.VatableSales}, vat_exempt_sales = {x.VatExemptSales}, zero_rated_sales = {x.ZeroRatedSales},
+                cost_total = {x.CostTotal}, customer_id = {x.CustomerId}, channel_name = {x.ChannelName},
+                channel_commission = {x.ChannelCommission}, guest_count = {x.GuestCount}
+            WHERE id = {saleId} AND tenant_id = {tenantId}
+            """, cancellationToken);
+        foreach (var p in x.Payments)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO reporting.sale_payments (sale_id, line_number, tenant_id, branch_id, method_code, method_name, amount, occurred_at)
+                VALUES ({saleId}, {p.LineNumber}, {tenantId}, {branchId}, {Cut(p.MethodCode, 30)}, {Cut(p.MethodName, 60)}, {p.Amount}, {occurredAt})
+                ON CONFLICT (sale_id, line_number) DO NOTHING
+                """, cancellationToken);
+        }
+    }
+
+    public Task AddReturnAsync(CloudReturnRow r, CancellationToken cancellationToken = default) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO reporting.sale_returns (id, tenant_id, branch_id, device_id, sale_id, number, series_number, total, vat, cost_total, occurred_at)
+            VALUES ({r.Id}, {r.TenantId}, {r.BranchId}, {r.DeviceId}, {r.SaleId}, {Cut(r.Number, 40)}, {r.SeriesNumber}, {r.Total}, {r.Vat},
+                    {r.CostTotal}, {r.OccurredAt})
+            ON CONFLICT (id) DO NOTHING
+            """, cancellationToken);
+
+    public async Task AddMovementsAsync(Guid tenantId, Guid branchId, IReadOnlyList<CloudMovementRow> movements,
+        CancellationToken cancellationToken = default)
+    {
+        foreach (var m in movements)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO reporting.stock_movements (id, tenant_id, branch_id, product_id, type, quantity_delta, unit_cost, occurred_at)
+                VALUES ({m.Id}, {tenantId}, {branchId}, {m.ProductId}, {Cut(m.Type, 30)}, {m.QuantityDelta}, {m.UnitCost}, {m.OccurredAt})
+                ON CONFLICT (id) DO NOTHING
+                """, cancellationToken);
+        }
+    }
+
+    public Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, decimal level, long rowVersion,
+        CancellationToken cancellationToken = default) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO reporting.stock_levels (tenant_id, branch_id, product_id, reorder_level, row_version)
+            VALUES ({tenantId}, {branchId}, {productId}, {level}, {rowVersion})
+            ON CONFLICT (tenant_id, branch_id, product_id) DO UPDATE SET reorder_level = EXCLUDED.reorder_level, row_version = EXCLUDED.row_version
+            WHERE reporting.stock_levels.row_version <= EXCLUDED.row_version
+            """, cancellationToken);
+
+    public Task UpsertMasterAsync(CloudMasterRow r, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(r);
+        // The highest row_version wins; a row is never moved to another business (the WHERE checks tenant_id too).
+        return r.Kind switch
+        {
+            "product" => db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO reporting.products (id, tenant_id, sku, name, type, base_unit_id, category_id, is_active, row_version)
+                VALUES ({r.Id}, {r.TenantId}, {Cut(r.Code, 40)}, {Cut(r.Name, 200)}, {Cut(r.Extra1 ?? "Goods", 20)}, {r.Ref1}, {r.Ref2}, {r.Flag}, {r.RowVersion})
+                ON CONFLICT (id) DO UPDATE SET sku = EXCLUDED.sku, name = EXCLUDED.name, type = EXCLUDED.type, base_unit_id = EXCLUDED.base_unit_id,
+                    category_id = EXCLUDED.category_id, is_active = EXCLUDED.is_active, row_version = EXCLUDED.row_version
+                WHERE reporting.products.tenant_id = EXCLUDED.tenant_id AND reporting.products.row_version <= EXCLUDED.row_version
+                """, cancellationToken),
+            "unit" => db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO reporting.units (id, tenant_id, code, name, row_version)
+                VALUES ({r.Id}, {r.TenantId}, {Cut(r.Code, 20)}, {Cut(r.Name, 60)}, {r.RowVersion})
+                ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name = EXCLUDED.name, row_version = EXCLUDED.row_version
+                WHERE reporting.units.tenant_id = EXCLUDED.tenant_id AND reporting.units.row_version <= EXCLUDED.row_version
+                """, cancellationToken),
+            "category" => db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO reporting.categories (id, tenant_id, name, row_version)
+                VALUES ({r.Id}, {r.TenantId}, {Cut(r.Name, 100)}, {r.RowVersion})
+                ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, row_version = EXCLUDED.row_version
+                WHERE reporting.categories.tenant_id = EXCLUDED.tenant_id AND reporting.categories.row_version <= EXCLUDED.row_version
+                """, cancellationToken),
+            "customer" => db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO reporting.customers (id, tenant_id, code, name, phone, credit_limit, terms_days, status, row_version)
+                VALUES ({r.Id}, {r.TenantId}, {Cut(r.Code, 20)}, {Cut(r.Name, 120)}, {Cut(r.Extra1, 30)}, {r.Number1}, {r.Number2},
+                        {Cut(r.Extra2 ?? "Active", 20)}, {r.RowVersion})
+                ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name = EXCLUDED.name, phone = EXCLUDED.phone, credit_limit = EXCLUDED.credit_limit,
+                    terms_days = EXCLUDED.terms_days, status = EXCLUDED.status, row_version = EXCLUDED.row_version
+                WHERE reporting.customers.tenant_id = EXCLUDED.tenant_id AND reporting.customers.row_version <= EXCLUDED.row_version
+                """, cancellationToken),
+            "supplier" => db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO reporting.suppliers (id, tenant_id, code, name, terms_days, status, row_version)
+                VALUES ({r.Id}, {r.TenantId}, {Cut(r.Code, 20)}, {Cut(r.Name, 120)}, {r.Number2}, {Cut(r.Extra2 ?? "Active", 20)}, {r.RowVersion})
+                ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name = EXCLUDED.name, terms_days = EXCLUDED.terms_days, status = EXCLUDED.status,
+                    row_version = EXCLUDED.row_version
+                WHERE reporting.suppliers.tenant_id = EXCLUDED.tenant_id AND reporting.suppliers.row_version <= EXCLUDED.row_version
+                """, cancellationToken),
+            _ => throw new InvalidOperationException("Unknown master data kind " + r.Kind),
+        };
+    }
+
+    public Task AddLedgerLineAsync(string kind, CloudLedgerRow r, CancellationToken cancellationToken = default) => kind switch
+    {
+        "customer" => db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO reporting.customer_ledger (id, tenant_id, branch_id, customer_id, type, amount, due_date, reference_number, occurred_at)
+            VALUES ({r.Id}, {r.TenantId}, {r.BranchId}, {r.PartyId}, {Cut(r.Type, 30)}, {r.Amount}, {r.DueDate}, {Cut(r.ReferenceNumber, 40)}, {r.OccurredAt})
+            ON CONFLICT (id) DO NOTHING
+            """, cancellationToken),
+        "supplier" => db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO reporting.supplier_ledger (id, tenant_id, branch_id, supplier_id, type, amount, due_date, reference_number, occurred_at)
+            VALUES ({r.Id}, {r.TenantId}, {r.BranchId}, {r.PartyId}, {Cut(r.Type, 30)}, {r.Amount}, {r.DueDate}, {Cut(r.ReferenceNumber, 40)}, {r.OccurredAt})
+            ON CONFLICT (id) DO NOTHING
+            """, cancellationToken),
+        _ => throw new InvalidOperationException("Unknown ledger kind " + kind),
+    };
+
+    public Task AddServiceAsync(CloudServiceRow r, CancellationToken cancellationToken = default) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO reporting.services (id, tenant_id, branch_id, device_id, number, kind, provider_name, amount, fee, commission, occurred_at)
+            VALUES ({r.Id}, {r.TenantId}, {r.BranchId}, {r.DeviceId}, {Cut(r.Number, 40)}, {Cut(r.Kind, 30)}, {Cut(r.ProviderName, 80)}, {r.Amount},
+                    {r.Fee}, {r.Commission}, {r.OccurredAt})
+            ON CONFLICT (id) DO NOTHING
+            """, cancellationToken);
+
+    public Task MarkServiceVoidedAsync(Guid tenantId, Guid id, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        db.Services.Where(x => x.Id == id && x.TenantId == tenantId && x.VoidedAt == null)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.VoidedAt, at), cancellationToken);
+
+    public Task AddExpenseAsync(CloudExpenseRow r, CancellationToken cancellationToken = default) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO reporting.expenses (id, tenant_id, branch_id, device_id, number, spent_on, category_name, description, amount, paid_from, occurred_at)
+            VALUES ({r.Id}, {r.TenantId}, {r.BranchId}, {r.DeviceId}, {Cut(r.Number, 40)}, {r.SpentOn}, {Cut(r.CategoryName, 80)}, {Cut(r.Description, 200)},
+                    {r.Amount}, {Cut(r.PaidFrom, 20)}, {r.OccurredAt})
+            ON CONFLICT (id) DO NOTHING
+            """, cancellationToken);
+
+    public Task MarkExpenseVoidedAsync(Guid tenantId, Guid id, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        db.Expenses.Where(x => x.Id == id && x.TenantId == tenantId && x.VoidedAt == null)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.VoidedAt, at), cancellationToken);
+
+    public Task AddZReadingAsync(CloudZReadingRow r, CancellationToken cancellationToken = default) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO reporting.z_readings (id, tenant_id, branch_id, device_id, z_counter, business_date, previous_grand_total, present_grand_total,
+                net, occurred_at)
+            VALUES ({r.Id}, {r.TenantId}, {r.BranchId}, {r.DeviceId}, {r.ZCounter}, {r.BusinessDate}, {r.PreviousGrandTotal}, {r.PresentGrandTotal},
+                    {r.Net}, {r.OccurredAt})
+            ON CONFLICT (id) DO NOTHING
+            """, cancellationToken);
+
+    private sealed record MasterState(long RowVersion, bool Same);
+
+    public async Task<MasterFileResult> FileMasterAsync(CloudMasterIn r, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(r);
+        var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+        try
+        {
+            var result = await FileMasterCoreAsync(r, cancellationToken);
+            if (own is not null)
+            {
+                await own.CommitAsync(cancellationToken);
+            }
+
+            return result;
+        }
+        finally
+        {
+            if (own is not null)
+            {
+                await own.DisposeAsync();
+            }
+        }
+    }
+
+    public async Task<Guid?> CanonicalSystemRoleAsync(Guid tenantId, Guid roleId, string code, CancellationToken cancellationToken = default)
+    {
+        var known = await db.Database.SqlQuery<Guid>($"""
+            SELECT canonical_id AS "Value" FROM sync.master_aliases WHERE tenant_id = {tenantId} AND kind = 'role' AND alias_id = {roleId}
+            """).ToListAsync(cancellationToken);
+        if (known.Count > 0)
+        {
+            return known[0];
+        }
+
+        var first = await db.Database.SqlQuery<Guid>($"""
+            SELECT id AS "Value" FROM sync.master_records
+            WHERE tenant_id = {tenantId} AND kind = 'role' AND id <> {roleId}
+              AND upper(payload->>'code') = upper({code}) AND (payload->>'isSystem')::boolean
+            ORDER BY seq LIMIT 1
+            """).ToListAsync(cancellationToken);
+        if (first.Count == 0)
+        {
+            return null;
+        }
+
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO sync.master_aliases (tenant_id, kind, alias_id, canonical_id) VALUES ({tenantId}, 'role', {roleId}, {first[0]})
+            ON CONFLICT DO NOTHING
+            """, cancellationToken);
+        return first[0];
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, Guid>> RoleAliasesAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        (await db.Database.SqlQuery<RoleAliasRow>($"""
+            SELECT alias_id, canonical_id FROM sync.master_aliases WHERE tenant_id = {tenantId} AND kind = 'role'
+            """).ToListAsync(cancellationToken)).ToDictionary(a => a.AliasId, a => a.CanonicalId);
+
+    private sealed record RoleAliasRow(Guid AliasId, Guid CanonicalId);
+
+    private async Task<MasterFileResult> FileMasterCoreAsync(CloudMasterIn r, CancellationToken ct)
+    {
+        // Each inbox event is filed once, so a requeued older event can't be mistaken for a conflict.
+        var first = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO sync.master_filed_events (inbox_id, filed_at) VALUES ({r.InboxId}, {r.At}) ON CONFLICT (inbox_id) DO NOTHING
+            """, ct);
+        if (first == 0)
+        {
+            return MasterFileResult.Unchanged;
+        }
+
+        var inserted = r.ContentOnly ? 0 : await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO sync.master_records (tenant_id, kind, id, parent_id, row_version, payload, updated_at, origin, origin_device_id)
+            VALUES ({r.TenantId}, {r.Kind}, {r.Id}, {r.ParentId}, {r.RowVersion}, {r.PayloadJson}::jsonb, {r.At}, 'device', {r.DeviceId})
+            ON CONFLICT (tenant_id, kind, id) DO NOTHING
+            """, ct);
+        if (inserted == 1)
+        {
+            return MasterFileResult.Inserted;
+        }
+
+        var state = (await db.Database.SqlQuery<MasterState>($"""
+            SELECT row_version,
+                payload - 'id' - 'rowVersion' - 'updatedAt' = {r.PayloadJson}::jsonb - 'id' - 'rowVersion' - 'updatedAt' AS same
+            FROM sync.master_records WHERE tenant_id = {r.TenantId} AND kind = {r.Kind} AND id = {r.Id}
+            FOR UPDATE
+            """).ToListAsync(ct)).SingleOrDefault();
+        if (state is null)
+        {
+            return MasterFileResult.Unchanged; // content-only copy of a record the server no longer has: nothing to compare
+        }
+
+        if (!r.ContentOnly && r.RowVersion > state.RowVersion)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE sync.master_records SET row_version = {r.RowVersion}, payload = {r.PayloadJson}::jsonb, parent_id = {r.ParentId},
+                    seq = nextval('sync.master_seq'), updated_at = {r.At}, origin = 'device', origin_device_id = {r.DeviceId}, origin_user_id = NULL
+                WHERE tenant_id = {r.TenantId} AND kind = {r.Kind} AND id = {r.Id}
+                """, ct);
+            return MasterFileResult.Updated;
+        }
+
+        if (state.Same)
+        {
+            return MasterFileResult.Unchanged;
+        }
+
+        // Server wins: keep its content, lift its version above the device's so the device takes it, and log the loser.
+        var winning = Math.Max(state.RowVersion, r.RowVersion) + 1;
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO sync.master_conflicts (id, tenant_id, kind, record_id, device_id, device_version, server_version, device_payload, at)
+            VALUES ({Guid.CreateVersion7()}, {r.TenantId}, {r.Kind}, {r.Id}, {r.DeviceId}, {r.RowVersion}, {winning}, {r.PayloadJson}::jsonb, {r.At})
+            """, ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE sync.master_records SET row_version = {winning}, seq = nextval('sync.master_seq'), updated_at = {r.At}
+            WHERE tenant_id = {r.TenantId} AND kind = {r.Kind} AND id = {r.Id}
+            """, ct);
+        return MasterFileResult.Conflict;
+    }
+
+    private static string? Cut(string? text, int max) => text is null || text.Length <= max ? text : text[..max];
+
+    public async Task<IReadOnlyList<ParkedInboxEvent>> ListParkedAsync(int max, CancellationToken cancellationToken = default) =>
+        await db.SyncInbox.AsNoTracking()
+            .Where(x => x.ProcessingStatus == Parked)
+            .OrderByDescending(x => x.ReceivedAt)
+            .Take(Math.Clamp(max, 1, 500))
+            .Select(x => new ParkedInboxEvent(x.Id, x.SourceDeviceId, x.EventType, x.AggregateId, x.ReceivedAt, x.Error))
+            .ToListAsync(cancellationToken);
+
+    public Task<int> RequeueParkedAsync(CancellationToken cancellationToken = default) =>
+        db.SyncInbox.Where(x => x.ProcessingStatus == Parked).ExecuteUpdateAsync(u => u
+            .SetProperty(x => x.ProcessingStatus, Pending)
+            .SetProperty(x => x.ProcessedAt, (DateTimeOffset?)null), cancellationToken);
+
+    public async Task<IReadOnlyList<DeviceSyncSummary>> DeviceSummaryAsync(CancellationToken cancellationToken = default)
+    {
+        var counts = await db.SyncInbox.AsNoTracking()
+            .GroupBy(x => x.SourceDeviceId)
+            .Select(g => new
+            {
+                DeviceId = g.Key,
+                Last = g.Max(x => x.ReceivedAt),
+                Pending = g.Count(x => x.ProcessingStatus == Pending),
+                Processed = g.Count(x => x.ProcessingStatus == Processed),
+                Parked = g.Count(x => x.ProcessingStatus == Parked),
+            })
+            .ToListAsync(cancellationToken);
+        var devices = await db.Devices.AsNoTracking().Select(d => new { d.Id, d.DeviceName, d.TenantId }).ToListAsync(cancellationToken);
+        var byId = devices.ToDictionary(d => d.Id);
+        return devices.Select(d => d.Id).Union(counts.Select(c => c.DeviceId))
+            .Select(id =>
+            {
+                var c = counts.FirstOrDefault(x => x.DeviceId == id);
+                var d = byId.GetValueOrDefault(id);
+                return new DeviceSyncSummary(id, d?.DeviceName, d?.TenantId, c?.Last, c?.Pending ?? 0, c?.Processed ?? 0, c?.Parked ?? 0);
+            })
+            .OrderBy(x => x.DeviceName)
+            .ToList();
+    }
+}

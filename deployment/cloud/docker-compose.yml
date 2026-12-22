@@ -1,0 +1,144 @@
+# TindahanMate POS cloud on the owner's Ubuntu server (docs/SPRINT-10.md §3).
+# Runs under the `fursevenpos` user's ROOTLESS Docker, never the root Docker that runs the other projects.
+# All values come from /srv/tindahanmate/.env (mode 600, never in git); see .env.example.
+name: tindahanmate
+
+services:
+  tm-postgres:
+    image: postgres:17
+    container_name: tm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tindahanmate
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=50"]
+    volumes:
+      - tm-pgdata:/var/lib/postgresql/data
+    # No published port: only tm-api reaches the database, over the private network below.
+    networks: [tm-net]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d tindahanmate"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  tm-api:
+    build:
+      context: ../..
+      dockerfile: deployment/cloud/api.Dockerfile
+    image: tindahanmate/api:local
+    container_name: tm-api
+    restart: unless-stopped
+    depends_on:
+      tm-postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Cloud: "Host=tm-postgres;Port=5432;Database=tindahanmate;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      Auth__DeviceTokens__SigningKeyPem: ${DEVICE_TOKEN_SIGNING_KEY_PEM:?set DEVICE_TOKEN_SIGNING_KEY_PEM in .env}
+      Database__ApplyMigrationsOnStartup: "true"
+      # Step 4: believe X-Forwarded-For/-Proto only from tm-edge's fixed address.
+      Proxy__Trusted: "172.30.10.250"
+    networks: [tm-net]
+    mem_limit: 512m
+    # Steps 1-3: the API is reachable on the office LAN only, at http://<LAN_BIND>:5082 (ufw allows the LAN subnet only).
+    # Step 4 replaces this with a Unix socket for Caddy and closes the port.
+    ports:
+      - "${LAN_BIND:?set LAN_BIND in .env}:5082:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  tm-portal:
+    build:
+      context: ../..
+      dockerfile: deployment/cloud/portal.Dockerfile
+    image: tindahanmate/portal:local
+    container_name: tm-portal
+    restart: unless-stopped
+    depends_on:
+      tm-api:
+        condition: service_started
+    environment:
+      ConnectionStrings__Cloud: "Host=tm-postgres;Port=5432;Database=tindahanmate;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      Database__ApplyMigrationsOnStartup: "true"
+      Portal__KeysPath: /keys
+      # Steps 2-3 run on the office LAN over plain HTTP; Step 4 (HTTPS through Caddy) sets this back to true.
+      Portal__RequireHttps: "${PORTAL_REQUIRE_HTTPS:-false}"
+      # Optional "Sign in with Google" (the authenticator code is still asked). Empty = off. Works only on an HTTPS
+      # domain (Step 4) or http://localhost (SSH tunnel), because Google refuses LAN IP return addresses.
+      Portal__Google__ClientId: "${PORTAL_GOOGLE_CLIENT_ID:-}"
+      Portal__Google__ClientSecret: "${PORTAL_GOOGLE_CLIENT_SECRET:-}"
+      Proxy__Trusted: "172.30.10.250"
+      # Server backup results (tm-backup.sh writes a copy without secrets here) for the dashboard.
+      Portal__BackupStatusPath: /status/backup.txt
+    volumes:
+      - tm-portal-keys:/keys
+      - ${TM_DATA:-/srv/tindahanmate}/status:/status:ro
+    networks: [tm-net]
+    mem_limit: 512m
+    ports:
+      - "${LAN_BIND:?set LAN_BIND in .env}:5083:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # ---- Step 4: reach the server from the internet, only when the owner turns it on (profile "internet") ----
+  # install.sh starts these when CLOUDFLARE_TUNNEL_TOKEN is set in .env. No port is opened on the server or the router.
+  tm-edge:
+    image: caddy:2.11.9-alpine
+    container_name: tm-edge
+    restart: unless-stopped
+    profiles: [internet]
+    depends_on:
+      tm-api:
+        condition: service_started
+      tm-portal:
+        condition: service_started
+    volumes:
+      - ./edge/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${TM_DATA:-/srv/tindahanmate}/updates:/srv/updates:ro
+    networks:
+      tm-net:
+        # Fixed, outside the addresses Docker hands out (it counts up from .2); the API and portal trust only this one.
+        ipv4_address: 172.30.10.250
+    mem_limit: 128m
+    read_only: true
+    tmpfs: [/data, /config]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  tm-tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    container_name: tm-tunnel
+    restart: unless-stopped
+    profiles: [internet]
+    depends_on:
+      tm-edge:
+        condition: service_started
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      # Made in the Cloudflare dashboard (Zero Trust > Networks > Tunnels). Public hostname
+      # pos.fourseventechnology.com -> http://tm-edge:8080. Secret: .env only.
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    networks: [tm-net]
+    mem_limit: 128m
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+networks:
+  tm-net:
+    name: tm-net
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24
+
+volumes:
+  tm-pgdata:
+    name: tm-pgdata
+  tm-portal-keys:
+    name: tm-portal-keys

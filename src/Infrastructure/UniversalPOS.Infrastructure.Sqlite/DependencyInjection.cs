@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IAppSettingsRepository, AppSettingsRepository>();
         services.AddScoped<IOutboxWriter, OutboxWriter>();
         services.AddScoped<IOutboxQueries, OutboxQueries>();
+        services.AddScoped<IOutboxSender, OutboxSender>();
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<IAuditChainVerifier, AuditChainVerifier>();
         services.AddScoped<IUserRepository, UserRepository>();
@@ -83,6 +84,8 @@ public static class DependencyInjection
         services.AddScoped<IServiceSettingsRepository, ServiceSettingsRepository>();
         services.AddScoped<IFoodSettingsRepository, FoodSettingsRepository>();
         services.AddScoped<IMenuAvailabilityRepository, MenuAvailabilityRepository>();
+        services.AddScoped<IOpenOrderRepository, OpenOrderRepository>();
+        services.AddScoped<IKitchenTicketRepository, KitchenTicketRepository>();
         services.AddScoped<IReportQueries, ReportQueries>();
 
         // Backup, restore and transfer (docs/SPRINT-09.md)

@@ -1,0 +1,124 @@
+@page "/sales"
+@inject IPortalQueries Queries
+@inject UniversalPOS.Application.Abstractions.IClock Clock
+
+<PageTitle>Sales · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Sales</h1>
+        <p class="muted">@PortalLabel · @(Store?.Name ?? "All stores") · newest first, up to @Max</p>
+    </div>
+</div>
+
+<div class="filters">
+    <div class="chips">
+        @foreach (var kind in Enum.GetValues<PortalPeriodKind>())
+        {
+            <a class="chip @(kind == Kind ? "chip--on" : null)" href="@Link(kind, Store?.Id)">@Dashboard.PeriodName(kind)</a>
+        }
+    </div>
+    @if (Stores.Count > 1)
+    {
+        <div class="chips">
+            <a class="chip @(Store is null ? "chip--on" : null)" href="@Link(Kind, null)">All stores</a>
+            @foreach (var s in Stores)
+            {
+                <a class="chip @(Store?.Id == s.Id ? "chip--on" : null)" href="@Link(Kind, s.Id)">@s.Name</a>
+            }
+        </div>
+    }
+</div>
+
+<section class="card">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">Number</th>
+                    @if (Stores.Count > 1)
+                    {
+                        <th scope="col">Store</th>
+                    }
+                    <th scope="col">Device</th>
+                    <th scope="col" class="num">Items</th>
+                    <th scope="col" class="num">Discount</th>
+                    <th scope="col" class="num">Total</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Rows.Count == 0)
+                {
+                    <tr><td colspan="8" class="empty">No sales in this period.</td></tr>
+                }
+                @foreach (var r in Rows)
+                {
+                    <tr>
+                        <td>@Fmt.When(r.OccurredAt, Zone)</td>
+                        <td>@(r.SeriesNumber ?? r.Number)</td>
+                        @if (Stores.Count > 1)
+                        {
+                            <td>@r.StoreName</td>
+                        }
+                        <td>@r.DeviceName</td>
+                        <td class="num">@r.LineCount</td>
+                        <td class="num">@Fmt.Peso(r.Discounts)</td>
+                        <td class="num">@Fmt.Peso(r.Total)</td>
+                        <td>
+                            @if (r.VoidedAt is not null)
+                            {
+                                <Badge Kind="error" Text="@($"Voided{(r.VoidNumber is null ? string.Empty : " · " + r.VoidNumber)}")" />
+                            }
+                            else
+                            {
+                                <Badge Kind="success" Text="Completed" />
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@code {
+    private const int Max = 500;
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "period")]
+    private string? Period { get; set; }
+
+    [SupplyParameterFromQuery(Name = "store")]
+    private Guid? StoreId { get; set; }
+
+    private PortalPeriodKind Kind { get; set; }
+
+    private string PortalLabel { get; set; } = string.Empty;
+
+    private IReadOnlyList<PortalStore> Stores { get; set; } = [];
+
+    private PortalStore? Store { get; set; }
+
+    private TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+
+    private IReadOnlyList<PortalSaleRow> Rows { get; set; } = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        Stores = await Queries.StoresAsync(actor.TenantId);
+        Store = StoreId is { } id ? Stores.FirstOrDefault(s => s.Id == id) : null;
+        Zone = PortalPeriod.Zone(Store?.TimeZone ?? Stores.FirstOrDefault()?.TimeZone);
+        Kind = PortalPeriod.Parse(Period);
+        var period = PortalPeriod.For(Kind, Clock.UtcNow, Zone);
+        PortalLabel = period.Label;
+        Rows = await Queries.SalesAsync(actor.TenantId, Store?.Id, period.From, period.To, Max);
+    }
+
+    private static string Link(PortalPeriodKind kind, Guid? store) =>
+        $"sales?period={PortalPeriod.Key(kind)}" + (store is { } s ? $"&store={s}" : string.Empty);
+}

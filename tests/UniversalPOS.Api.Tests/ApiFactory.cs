@@ -24,6 +24,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Cloud", _postgres.GetConnectionString());
         builder.UseSetting("Database:ApplyMigrationsOnStartup", "true");
+        builder.UseSetting("Sync:ProcessInbox", "false"); // tests run the inbox processor themselves
         builder.UseSetting("Auth:DeviceTokens:SigningKeyPem", SigningKeyPem);
         builder.UseSetting("RateLimits:EnrolPerMinute", "1000");
         builder.UseSetting("RateLimits:TokenPerMinute", "1000");

@@ -156,10 +156,12 @@ be opened by name or number instead.
 
 - [x] 1. Step 1 — carinderia counter (built Dec 14, app 0.13.0; PC test pending): food mode, order type, menu units, available/sold out, add-ons, set meals,
   container charge; tests; PC test by the owner.
-- [ ] 2. Step 2 — tables, open orders, kitchen stations and tickets, cancel with approval, move/merge; PC test.
-- [ ] 3. Step 3 — bill-out, payment, split bill, service charge, SC/PWD for groups, tips; PC test.
-- [ ] 4. Step 4 — delivery channels and food reports, X/Z lines; PC test.
-- [ ] 5. Docs (DATABASE, COMPLIANCE-PH questions, CHANGELOG 0.13.x minor), CI green after each step.
+- [x] 2. Step 2 — open orders (no tables), kitchen stations and tickets, cancel with approval, move/merge (built Dec 20,
+  app 0.18.0; PC test pending); PC test.
+- [x] 3. Step 3 — bill-out, payment, split bill, service charge, SC/PWD for groups, tips (built Dec 21, app 0.19.0;
+  PC test passed Dec 21); PC test.
+- [x] 4. Step 4 — delivery channels and food reports, X/Z lines (built Dec 21, app 0.20.0; PC test pending); PC test.
+- [x] 5. Docs (DATABASE, COMPLIANCE-PH questions, CHANGELOG minor per step), CI green after each step.
 - [ ] 6. Android phone / Z108 run (printer and kitchen ticket on the device).
 
 ## 5. Owner's answers (Dec 14, 2026)
@@ -217,3 +219,187 @@ Changes from the plan, all small:
    it. Tap **All available**: it comes back.
 7. Sign in as a cashier: Today's menu works; the food service settings button is not shown.
 8. On a phone (narrow screen), check Sell's Dine-in/Take-out buttons and the add-on picker fit.
+
+## 7. Step 2 as built (Dec 20, 2026, app 0.18.0 (18))
+
+App versions now follow the app's own numbering: Step 2 = **0.18.0**, Step 3 = 0.19.0, Step 4 = 0.20.0. Migration
+**`S8e2_OpenOrders`**, permissions catalogue **v12**.
+
+Changes from the plan:
+- **No tables, areas or table map** (owner, Dec 14: carinderias don't use table numbers). An open order is kept by
+  **number and an optional name** ("#3 Juan"); the name box can hold "Table 3" for a store that wants it. Numbers count
+  per device and day. Tables can be added later if asked.
+- **Open orders** live in `open_orders` with their lines as JSON (a working document like a held cart, written with
+  its `sync_outbox` row). Every send and cancel is an append-only row in `kitchen_tickets`. An order uses no sales or
+  invoice number until it is paid; paying goes through the normal checkout, which closes the order (status Paid, sale
+  id) **in the same transaction** as the sale. The checkout refuses a cart that differs from the saved order.
+- **Kitchen tickets are optional** (off by default). Stations (Kitchen, Grill, Drinks…) are optional too: each has
+  categories; items in no station go to the first one; with no stations everything prints one "Kitchen" ticket.
+  Which printer a station uses is a **device setting**: empty = the receipt printer, or a LAN/Wi-Fi printer's IP.
+  (A second Bluetooth printer per station is not offered yet.) With no printer the ticket is shown on screen.
+- Ticket footer: "KITCHEN ORDER - NOT AN INVOICE" and "THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX".
+- A **sent item can't be changed or removed**: Cancel item asks how many and why, needs `food.cancel_sent`
+  (managers; cashiers get a manager approval) and prints a CANCEL ticket with the reason and approver. Its add-ons are
+  cancelled in the same share. Price and discount of a sent item may still change.
+- A dish ticked sold out **after** it was ordered stays on the order and can be paid.
+- No new **Server** role yet: an owner can make one in Roles with `food.orders` (and without `sales.sell` it can't
+  take payment). New keys: `food.orders` (Manager, Cashier), `food.cancel_sent` (Manager), `food.split_merge`
+  (Manager, Cashier). Upgraded devices grant them to the built-in roles once.
+- SC/PWD details are not stored on an open order (personal data); they are entered at payment as today.
+
+### PC test for the owner (Step 2)
+
+1. Install or run 0.18.0. Sign in as the owner. Settings › **Carinderia and restaurant**: food service on. Under
+   **Open orders and kitchen tickets**, switch **Print kitchen tickets** on. Tap **Add a station** twice: "Kitchen"
+   ticking your ulam category, "Drinks" ticking your drinks category. Leave the printer boxes empty. Save.
+2. Sell: tap Adobo (pick rice), add an Iced tea. Tap **Save order**, type "Juan", guests 2. The cart shows
+   "Order #1 Juan" and each line says "Not sent yet".
+3. Tap **Send to kitchen**. With only a preview printer, the **Kitchen ticket** panel shows two tickets: KITCHEN
+   (adobo with "+ Plain rice" and the note) and DRINKS (iced tea), each with ORDER #1 Juan, DINE-IN, the time and the
+   NOT AN INVOICE footer. The lines now say "Sent to kitchen HH:mm".
+4. Tap the adobo line: **−** and **+** are refused with a message, and Remove is replaced by **Cancel item**. Add
+   another Iced tea and tap Send to kitchen: only the new tea prints, as ticket 2.
+5. Tap **Put away**: the till clears. Start a take-out sale for another customer and Save order without a name: it is
+   #2. Tap **Orders**: both are listed with time open, items, "not sent" count and total. Open #1 Juan again.
+6. Sign in as a cashier, open #1, tap the adobo, **Cancel item**, reason "changed mind": a manager PIN is asked;
+   then a CANCEL ticket shows with the reason and the manager's name, and the adobo and its rice leave the cart.
+7. On #1, select the iced tea › **Move to another order** › #2: it moves. Then **More… › Merge another order into this
+   one** › #2: #2 disappears from Orders and its items join #1.
+8. **Pay** #1 as usual (cash): the receipt shows DINE-IN and the items; Orders no longer lists it. Sales shows one
+   sale. In Settings › Today's menu, tick Adobo sold out, open another order with adobo saved earlier: it can still
+   be paid.
+9. **More… › Cancel this order** on an order with sent items asks for a reason and a manager, and prints CANCEL tickets.
+10. Optional with a LAN kitchen printer: type its IP in the station's printer box and Send again: the ticket prints
+    there; turn the printer off and Send: the ticket shows on screen with a "did not respond" message.
+11. On a phone (narrow screen), check the Save order / Send to kitchen / Put away / More buttons wrap and the Orders list
+    fits.
+
+## 8. Step 3 as built (Dec 21, 2026, app 0.19.0 (19))
+
+Migration **`S8e3_BillSplitGroups`** (`sale_beneficiaries` table; `sales.special_split`, `sales.special_diners`;
+`sale_lines.special_share`). No new permission. Changes from the plan:
+
+- **Bill**: on an open order, **Bill** (or More… › Print bill) saves the order and prints a bill with the items,
+  add-ons, notes, discounts, SC/PWD (when entered), service charge and AMOUNT DUE. The first print says **BILL**,
+  later ones **BILL REPRINT**; the order shows "bill printed". The footer says "BILL - NOT AN INVOICE" and "THIS
+  DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX". A bill uses no series number. With no receipt printer it is shown on
+  screen.
+- **Split bill by item**: **Split bill** lists the order's items; tap + (or All) on what this person pays, then **Pay
+  this bill**. Each bill is its own sale with its own number. Add-ons go with their item in the same share. The rest
+  stays on the order (Orders shows "₱… paid") until the last bill closes it. A ₱ sale discount or a ₱ line discount
+  can't be split (use % or pay it on one bill); items with a part paid can't be moved or merged.
+- **Equal / by amount**: **changed from the plan**. Splitting one dish into thirds would need fractional servings on
+  the sales document, so "split equally" is a helper on the payment screen: it shows each person's share and puts it in
+  the amount box; each person's payment is added with *Add payment* (one sale, several payments). To give each person
+  their own receipt, split by item instead.
+- **Service charge** (off by default): the owner sets the %, which order types pay it (default dine-in) and whether
+  it is worked out before (default) or after the SC/PWD discount. It is a line on the sale from the built-in
+  **SVCCHG "Service charge"** product (created when switched on; not SC/PWD-qualified, not returnable, VATable by
+  default: its tax category on the Products screen is the VAT treatment). It takes no sale or special discount. The
+  report of service charge to distribute (RA 11360) comes in Step 4.
+- **SC/PWD for groups** (food service only): after the first beneficiary the till asks **Eating alone** (whole bill,
+  as before), **Group: share by number of diners (pro-rata)** (asks the diners; qualified items get the discount on
+  beneficiaries ÷ diners of their amount, the rest stays VATable), or **Group: tick what each one ate** (select a line ›
+  *SC/PWD item*, pick the person and how many). **+ Person** adds more seniors/PWDs (same discount type on one bill;
+  a bill with SC and PWD together: split it by item). Each beneficiary gets a row in `sale_beneficiaries` with their
+  part, the SC/PWD register lists one row per person, and the receipt prints each name, ID, discount and signature
+  line. Group bills take no BNPC discount.
+- **Take-out and delivery SC/PWD**: the items must be ticked, at most **3 per person** by default (setting; 0 = no
+  limit), the single-meal rule (RMC 71-2022).
+- **Cash tips** (off by default): a tip box on the payment screen; the tip comes out of the cash handed over, so the
+  sale's change is right, and goes in the drawer as a **Cash in · Tip** line (not a sale), so the count balances and
+  the shift report shows it. Card/e-wallet tips are not recorded.
+
+### PC test for the owner (Step 3)
+
+1. Run 0.19.0. Settings › **Carinderia and restaurant** › **Bill-out**: service charge **10**, dine-in ticked, tips
+   on. Save. Products: a new **SVCCHG Service charge** product is listed.
+2. Sell (dine-in): 2 Adobo with rice and 1 Iced tea. The total line says "service charge 10% ₱…". Switch to take-out:
+   the service charge goes. Back to dine-in, **Save order** "Barkada", guests 3.
+3. Tap **Bill**: the bill prints (or shows on screen) with the items, service charge and AMOUNT DUE and the input-tax
+   footer. Tap **Bill** again: it says **BILL REPRINT**. Orders shows "bill printed".
+4. Tap **Split bill**: + on one Adobo (its rice follows), **Pay this bill**: the payment screen shows that bill's amount
+   "(this bill)". Pay cash; the screen says **Next bill**. Tap it: the order comes back with the rest. Split again with
+   the iced tea, pay, then pay the rest with **Pay**. Sales shows three sales, each with its own number; Orders no
+   longer lists the order.
+5. New dine-in order (₱175 or so): **SC / PWD discount**, Lola, an OSCA ID, choose **Group: share by number of diners**,
+   type 4. The line shows "SC group: 1 of 4 diners". **+ Person** adds Lolo with another ID: it becomes 2 of 4. Pay:
+   the receipt shows "Pro-rata: 2 of 4 diners", both names, IDs, their discount and two signature lines.
+6. Another dine-in sale: SC discount, **Group: tick what each one ate**, + Person. Select the adobo › **SC/PWD item** ›
+   Lola, 1; the line shows "SC: Lola × 1". Tick the tea for Lolo. Pay: only the ticked items get the discount.
+   **BIR records** › SC/PWD register lists one row per person with their own discount.
+7. Take-out sale with SC: without ticks it says to tick the items; tick 4 items for one person: refused (limit 3).
+8. Payment with tips on: total ₱175, tip **20**, cash 300: change **₱105**. Cash drawer shows a "Cash in · Tip ₱20"
+   line and the expected cash includes it. With GCash only, a tip is refused (cash only).
+9. On the payment screen tap **Split equally…**, 3: it shows each person's share and fills the amount box; add each
+   payment with Add payment.
+10. On a phone, check the Bill / Split bill buttons wrap, the split list fits and the tip box shows.
+
+## 9. Step 4 as built (Dec 21, 2026, app 0.20.0 (20))
+
+Migration **`S8e4_DeliveryFoodReports`** (`menu_availability_changes` table; `sales.channel_id`, `channel_name`,
+`channel_order_id`, `channel_commission_percent`, `channel_commission`, `guest_count`, `server_user_id`). No new
+permission (channels are part of the food settings, `food.settings`). Changes from the plan:
+
+- **Delivery channels** live in the food settings (no separate table): name, **commission %**, **price markup %** with
+  **round up to ₱**, **own prices** for listed items (for the item's base unit), the **payment method** the till picks,
+  and on/off. A channel price is the item's own price when listed, otherwise the store price plus the markup rounded up
+  (e.g. ₱15 + 20 % = ₱18 → ₱20). Quantity breaks don't apply on a channel; add-ons priced by their group keep that
+  price. Past sales keep the channel's name and % as they were.
+- On Sell, **Delivery** shows when at least one channel is on. It asks the channel (or "No channel": own delivery at
+  store prices) and the app's **order number** (optional), shown beside the buttons ("GrabFood #GF-123"), on the bill
+  and on the receipt ("Channel"). Tap Delivery again to change it. The container charge now applies to delivery too.
+  If the channel has a payment method, the payment screen picks it and puts the order number in as the reference.
+- Open delivery orders keep their channel and order number; paying must use the same channel.
+- Sales now keep **guests** (from the open order, counted on its first bill only) and the **server** (who opened the
+  order; a sale rung up at the till counts for its cashier).
+- **Reports › Food** (shown when food service is on): sales by order type (bills, guests, amount, average bill, per
+  guest, service charge); delivery channels and commissions (amount, commission, after commission); sales by server;
+  sales by hour; best and slowest dishes (menu items with no sale at the bottom; service and container charges left
+  out); service charge to distribute by day (RA 11360 note); kitchen cancels (CANCEL tickets with reason and approver);
+  sold-out times (from the Today's menu ticks, kept from 0.20.0 on). Tables are not reported (no tables, owner's choice).
+- **Carinderia menu item** (owner's request, Dec 21): the sidebar has **Carinderia** between E-wallet & bills and
+  Products, shown only when food service is on. It gathers Take orders (Sell), Open orders (opens Sell on the Orders
+  panel), Today's menu, Menu items (Products), Food reports (opens Reports on the first food report) and Carinderia
+  settings, with today's open orders, sold-out count and the main settings at a glance. Settings › Food service still
+  opens the same settings, so food service can be switched on from there.
+- **Two tills, one set of tables** (owner's choice A, Dec 21; 0.20.1): **Sell** stays a plain sari-sari till. While food
+  service is on it leaves menu items out (tiles, search and category chips) and shows no food buttons, and its sales
+  carry no order type. **Carinderia › Take orders** opens the **Carinderia till**: the same screen showing only menu
+  items (not sold out) and the food controls (Dine-in / Take-out / Delivery, Orders, Save order, Today's menu, add-ons,
+  container charge). Scanning a barcode still works in both tills (e.g. a bottled drink at the carinderia). Sales stay
+  in the same `sales` tables, so one invoice series, one grand total and one X/Z per terminal (BIR). Separate tables
+  were considered and turned down: no speed gain at store sizes, two sets of reports to keep in sync.
+- **Safeguards**: the app refuses a dine-in, take-out or delivery sale while food service is off (checked in the
+  Application layer, not only on screen); new index `products (tenant_id, type, category_id)` (migration
+  `S8e5_TillTypeIndex`) keeps the menu-only tile list and the till's category chips on an index.
+- **X- and Z-readings** get a "BY ORDER TYPE (NO VOIDS)" block: each order type with count and amount, each delivery
+  channel with its commission, guests and the service charge. Older readings print as before.
+
+### PC test for the owner (Step 4)
+
+**Passed** on the owner's PC Dec 21, 2026 with 0.20.1 ("tested and done"), Carinderia till included.
+
+1. Run 0.20.1. The sidebar shows **Carinderia** between E-wallet & bills and Products (only while food service is on).
+   **Sell** shows only store items, no Dine-in/Take-out, Orders, Save order or Today's menu. **Carinderia › Take orders**
+   opens a till titled Carinderia with only menu items and the food buttons; the sidebar keeps Carinderia highlighted.
+   Open it: the tiles show open orders, today's menu and the settings summary; each tile opens its screen (Open orders
+   opens Sell on the Orders list, Food reports opens Reports on a food report). **Carinderia settings** › **Delivery channels** › Add a delivery channel: GrabFood,
+   commission **30**, markup **20**, round up to **5**, payment method GCash (or the e-wallet method you use), and an
+   item price for Adobo (e.g. **80**). Save.
+2. Sell: **Delivery** now shows. Tap it, pick GrabFood, type order number **GF-123**. The label shows "GrabFood
+   #GF-123"; Adobo is ₱80, other items are marked up and rounded (₱15 rice → ₱20). Tap **Dine-in**: store prices again.
+3. Back to Delivery › GrabFood, pay: the payment screen picks GCash with GF-123 as the reference. The receipt shows
+   DELIVERY and "Channel GrabFood #GF-123".
+4. Delivery › **No channel**: store prices, no channel line.
+5. Dine-in order for 3 guests (service charge on from Step 3), send to kitchen, cancel one sent item with a reason,
+   pay it on two split bills.
+6. Today's menu: tick an item **sold out**, wait a few minutes, tick it **available**.
+7. **Reports › Food: …**: check each one for today: order types (guests 3 on dine-in), channels (GrabFood amount and
+   30 % commission), server, hour, best and slowest dishes, service charge to distribute, kitchen cancels (your reason),
+   sold-out times (sold out and available again). Export one to CSV.
+8. Cash drawer › X-reading (so far): the "BY ORDER TYPE (NO VOIDS)" block shows dine-in/take-out/delivery, GrabFood with
+   its commission, guests and the service charge. Close the shift and take the Z-reading: the same block is there.
+9. Settings: switch GrabFood **off**, Save: Delivery disappears from Sell when no channel is on. Switch food service
+   off and Save: the Carinderia menu item disappears; switch it back on from Settings › Food service.
+10. On a phone, check the Delivery button and channel label wrap on Sell, and the channel card fits in Settings.

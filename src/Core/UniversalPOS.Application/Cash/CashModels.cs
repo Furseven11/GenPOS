@@ -100,4 +100,14 @@ public sealed record ReadingTotals(
     string? ApprovedBy,
     bool SoFar = false,
     decimal ServicesIn = 0,
-    decimal ServicesOut = 0);
+    decimal ServicesOut = 0,
+    IReadOnlyList<OrderTypeTotal>? OrderTypes = null,
+    decimal ServiceCharge = 0,
+    IReadOnlyList<ChannelTotal>? Channels = null,
+    int Guests = 0);
+
+/// <summary>Food sales of one order type on a reading (Sprint 08e Step 4); voided sales are left out.</summary>
+public sealed record OrderTypeTotal(string Name, int Count, decimal Amount);
+
+/// <summary>Delivery sales of one channel on a reading, with the channel's commission.</summary>
+public sealed record ChannelTotal(string Name, int Count, decimal Amount, decimal Commission);

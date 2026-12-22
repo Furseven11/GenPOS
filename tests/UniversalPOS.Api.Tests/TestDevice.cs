@@ -26,6 +26,20 @@ internal sealed class TestDevice : IDisposable
 
     public HttpClient Http => _http;
 
+    private static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    /// <summary>POST /api/sync/push with the body signed by this device's key (Sprint 10).</summary>
+    public async Task<HttpResponseMessage> PushAsync(HttpClient client, UniversalPOS.Contracts.Sync.PushBatchRequest batch, string? signature = null)
+    {
+        var body = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(batch, Json);
+        signature ??= Convert.ToBase64String(await Keys.SignAsync(DeviceSigning.PushPayload(body)));
+        using var content = new ByteArrayContent(body);
+        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+        using var message = new HttpRequestMessage(HttpMethod.Post, "/api/sync/push") { Content = content };
+        message.Headers.Add(DeviceSigning.PushSignatureHeader, signature);
+        return await client.SendAsync(message);
+    }
+
     public static async Task<string> CreateCodeAsync(ApiFactory factory, ActivationCodeKind kind, string? tenant = null, string? branch = null)
     {
         await using var scope = factory.Services.CreateAsyncScope();

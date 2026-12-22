@@ -21,6 +21,7 @@ using UniversalPOS.Domain.Sales;
 namespace UniversalPOS.Infrastructure.Tests.Sqlite;
 
 /// <summary>Sprint 06 on the real encrypted database: series, rollback, totals, e-journal chain, field encryption, upgrade, speed.</summary>
+[Collection(SpeedCollection.Name)]
 public sealed class CompliancePersistenceTests : IAsyncLifetime
 {
     private LocalDatabase _db = null!;

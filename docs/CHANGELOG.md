@@ -3,6 +3,137 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.22.0 — products and prices from the cloud (unreleased) — minor
+
+- Devices now download products, units, categories, brands and prices from the cloud after each upload, so all
+  devices of a business share one catalog. If the same product was changed in two places, the cloud's copy wins and the
+  other change is kept in a log on the server. Records that can't be applied yet (for example a barcode already used by
+  another product on this device) wait and are shown on the Sync screen.
+- Portal: new Products page to change a product's name, receipt name, category, on-sale status and prices for all
+  stores or one store. Every change is audited.
+- Customers, suppliers, stores, roles and users also reach every device of the business. PINs and passwords never leave a
+  device: a person added on another device gets their PIN set once by a manager on each device.
+- Portal: new Staff page to change a person's name, store access and roles, disable them or reset their PIN (it then
+  stops working on every device), and to change a role's permissions. New Lost edits page lists changes that lost
+  against the cloud's copy.
+- Server Step 4 (no app change): optional internet access at https://pos.fourseventechnology.com through a Cloudflare
+  Tunnel and the POS's own front (`/api`, `/updates`, portal), real client address behind it, weekly offsite backup
+  copy, backup warnings on the portal dashboard, UPS safe-shutdown script. Owner steps in
+  `deployment/cloud/STEP-4-INTERNET.md`.
+- Portal Staff page: add a cashier or staff member (they appear on every device; a manager sets their PIN there) and reset
+  a person's password as well as their PIN.
+- Each device now also uploads its last receipt, void, return and Z-reading numbers and its grand total. A new counter can
+  continue a broken or lost counter's numbering and grand total from the cloud (Settings › Sync), after the old counter is
+  blocked on the portal. Its e-journal records where numbering continues. BIR registration is not carried over.
+- No change to printed documents or to sales, stock or cash records. `com.universalpos.app` 0.22.0 (24). Minor; the
+  restore-from-cloud rule is on the tax practitioner list (COMPLIANCE-PH.md).
+
+## Server — portal reports and monthly file (unreleased) — minor
+
+- The server now files the rest of what devices upload: payments, returns, stock movements, reorder levels, products,
+  customers and suppliers with their ledgers, e-wallet services, expenses and Z-readings. Earlier uploads are filed
+  when the server updates; nothing has to be uploaded again.
+- Portal: dashboard shows gross profit, expenses and payment methods. New Reports page (profit & payments, Z-readings,
+  stock and low stock, utang and payables with aging, e-wallet & bills, expenses, carinderia) and a monthly CSV with
+  the BIR sales summary columns per store and day.
+- No change to the POS app or printed documents.
+
+## 0.21.1 — device app version shown correctly on the portal (unreleased) — minor
+
+- The portal showed the app version a device had when its business was first created (e.g. 0.12.0) instead of the
+  version it runs. The app now keeps its own device record at the running version at every start and sends that
+  version with each upload; the server updates the device, so the portal shows the new version after an app update.
+- Older apps send no version; the server keeps the last one. No change to printed documents. No migration.
+  `com.universalpos.app` 0.21.1 (23).
+
+## Server — nightly encrypted backups to the NAS (unreleased) — minor
+
+- Every night at 02:30: database, server settings and portal keys in one file, encrypted with a key kept off the
+  server, copied to the NAS `pos` folder (14 daily + 12 monthly) and kept once on the server. Refuses to write when the
+  NAS isn't mounted. Weekly restore check into a throwaway database. Restore command saves the current state first.
+- No change to the POS app or printed documents.
+
+## Server — Sprint 10 Step 2 part A: owner portal (unreleased) — minor
+
+- Web portal on the office LAN (port 5083): dashboard across stores (sales, discounts, voids, by hour/day, by store,
+  by device, needs attention), sales list, devices with Block and new-device codes, set-aside records with retry.
+- Sign-in with password + authenticator app; users made on the server; lockout; audit log of every sign-in and action.
+- The first-setup page closes once setup is finished, and a session keeps its authenticator sign-in when it is
+  rechecked every 30 minutes (security audit, Dec 22).
+- Optional **Sign in with Google** for the owner's existing account, off until a Google client is set in the server's
+  `.env`. Google never creates an account and never replaces the authenticator code; the first Google sign-in links
+  that Google account; `portal-user reset` unlinks it. Needs HTTPS on a real domain (Step 4) or localhost.
+- No change to the POS app or to printed documents. Migration `S10_PortalUsers` (cloud, schema `portal`).
+
+## 0.21.0 — Sprint 10 Step 1: automatic upload to the server (unreleased) — minor
+
+- A linked device **uploads its records by itself**: 15 seconds after start, every 2 minutes while open, when the
+  network comes back and right after a Z-reading. The whole history of an offline business goes up on first link.
+- Batches are **signed with the device key** and checked by the server; an unsigned or wrongly signed batch is refused.
+- After a failure the upload waits 30 s, then doubles up to 30 minutes. Records stay on the device until the server
+  confirms; a record the server refuses is kept and shown.
+- **Settings › Sync with the cloud**: what is waiting, last upload, last problem, Sync now, and the warning time.
+  **Home warning** "Not synced with the cloud" when records wait longer than the chosen hours (6/12/24/48/72; default 24).
+- Server: processes uploads into cloud sales tables; records from another account or store are parked; admin
+  commands `sync status`, `sync parked`, `sync retry-parked`.
+- `deployment/cloud/`: Docker setup for the owner's Ubuntu server under its own user `fursevenpos` with rootless Docker,
+  LAN only on port 5082.
+- Migrations `S10_SyncPush` (device) and `S10_SyncProcessing` (cloud). No change to printed documents.
+  `com.universalpos.app` 0.21.0 (22).
+
+## 0.20.1 — Carinderia till apart from Sell (unreleased) — minor
+
+- **Sell** is a plain store till again while food service is on: no menu items, no food buttons, no order type.
+- **Carinderia › Take orders / Open orders** open the **Carinderia till**: menu items only, with Dine-in / Take-out /
+  Delivery, Orders, Save order, Today's menu and add-ons. Same sales tables, same invoice series and readings.
+- The app refuses a dine-in, take-out or delivery sale while food service is off.
+- Migration `S8e5_TillTypeIndex` (index on products by type and category). No change to printed documents.
+  `com.universalpos.app` 0.20.1 (21).
+
+## 0.20.0 — Carinderia Step 4: delivery channels and food reports (unreleased) — minor
+
+- **Delivery channels** (GrabFood, foodpanda, own rider…), typed in by hand: own item prices, or store price + markup
+  rounded up; commission %; the payment method the till picks. Delivery on Sell asks the channel and the app's order
+  number, which prints on the bill and receipt. Container charge also on delivery.
+- Sales keep the **channel, order number and commission**, and the open order's **guests and server**.
+- **Food reports**: order type, delivery channels and commissions, server, hour, best and slowest dishes, service charge
+  to distribute, kitchen cancels, sold-out times.
+- **Carinderia** sidebar item (between E-wallet & bills and Products, only when food service is on): orders, today's
+  menu, menu items, food reports and settings in one place.
+- **X/Z-readings**: "BY ORDER TYPE" block with channels, commission, guests and service charge.
+- Migration `S8e4_DeliveryFoodReports` (`menu_availability_changes`; sales channel, guests and server columns). The
+  sales document gains a "Channel" line on delivery sales and the readings a new block: ask the tax practitioner to
+  confirm this is a minor change. `com.universalpos.app` 0.20.0 (20).
+
+## 0.19.0 — Carinderia Step 3: bill, split bill, service charge, SC/PWD for groups, tips (unreleased) — minor
+
+- **Bill** for open orders (BILL, then BILL REPRINT; "BILL - NOT AN INVOICE" and the input-tax note; no series
+  number); the order shows "bill printed".
+- **Split bill by item**: pay part of an order; each bill is its own sale and number; the last bill closes the order.
+  "Split equally" is a payment-screen helper (one sale, several payments).
+- **Service charge** (off by default; owner sets %, order types, before/after SC/PWD): its own line from the built-in
+  SVCCHG product.
+- **SC/PWD for groups**: several beneficiaries on one bill, pro-rata by diners or by ticked items; one register row and
+  one signature line per person; take-out/delivery single-meal limit (setting, default 3 items).
+- **Cash tips** (off by default): kept in the drawer as a Cash in · Tip line, not a sale.
+- Migration `S8e3_BillSplitGroups` (`sale_beneficiaries`; `sales.special_split`, `special_diners`;
+  `sale_lines.special_share`). The sales document gains the service charge line and group beneficiary block: ask the
+  tax practitioner to confirm this is a minor change. `com.universalpos.app` 0.19.0 (19).
+
+## 0.18.0 — Carinderia Step 2: open orders and kitchen tickets (unreleased) — minor
+
+- **Open orders** (food service): Save order keeps the cart by number and optional name ("#3 Juan", no tables) so
+  customers eat first and pay later. Orders list with time open, items, not-sent count and total; open an order to
+  add items; Put away clears the till. Paying closes the order with the sale in one transaction.
+- **Kitchen tickets** (optional, off by default): Send to kitchen prints only new items, one ticket per station
+  (stations by category; printer per station is a device setting: receipt printer or a LAN printer's IP; shown on
+  screen when there is no printer). Footer "KITCHEN ORDER - NOT AN INVOICE" / "NOT VALID FOR CLAIM OF INPUT TAX".
+- **Cancel a sent item** needs a reason and a manager, prints a CANCEL ticket and is audited; **move** an item to
+  another order and **merge** orders.
+- Migration `S8e2_OpenOrders` (`open_orders`, `kitchen_tickets`); permissions catalogue v12 (`food.orders`,
+  `food.cancel_sent`, `food.split_merge`). Receipts, invoice series, grand total and e-journal unchanged.
+  `com.universalpos.app` 0.18.0 (18).
+
 ## 0.17.0 — UI polish: sign-in, header, scanning, messages, loading and dates (unreleased) — minor
 
 - **Sign-in and lock screens** redesigned in the same palette, with the app version in the header (one source:

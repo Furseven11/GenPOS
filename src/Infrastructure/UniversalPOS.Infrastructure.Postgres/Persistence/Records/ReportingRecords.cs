@@ -1,0 +1,188 @@
+namespace UniversalPOS.Infrastructure.Postgres.Persistence.Records;
+
+// Sprint 10 Step 2 part B: the rest of the devices' records, filed for the owner portal (schema `reporting`).
+// Every row carries tenant_id (and branch_id where it belongs to a store). Transactions are written once from the
+// device's event and never changed except a set-once void; master data rows keep the highest row_version seen.
+
+/// <summary>One payment line of a completed sale.</summary>
+public sealed class CloudSalePaymentRecord
+{
+    public Guid SaleId { get; set; }
+    public int LineNumber { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public string MethodCode { get; set; } = null!;
+    public string MethodName { get; set; } = null!;
+    public decimal Amount { get; set; }
+    public DateTimeOffset OccurredAt { get; set; }
+}
+
+/// <summary>A return/refund against a sale (its own series on the device).</summary>
+public sealed class CloudSaleReturnRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid DeviceId { get; set; }
+    public Guid? SaleId { get; set; }
+    public string Number { get; set; } = null!;
+    public string? SeriesNumber { get; set; }
+    public decimal Total { get; set; }
+    public decimal Vat { get; set; }
+    public decimal CostTotal { get; set; }
+    public DateTimeOffset OccurredAt { get; set; }
+}
+
+/// <summary>One stock movement (sale, return, void, delivery, count, damage …), signed, in the product's base unit.</summary>
+public sealed class CloudStockMovementRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid ProductId { get; set; }
+    public string Type { get; set; } = null!;
+    public decimal QuantityDelta { get; set; }
+    public decimal UnitCost { get; set; }
+    public DateTimeOffset OccurredAt { get; set; }
+}
+
+/// <summary>Reorder level of a product in a store.</summary>
+public sealed class CloudStockLevelRecord
+{
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid ProductId { get; set; }
+    public decimal ReorderLevel { get; set; }
+    public long RowVersion { get; set; }
+}
+
+public sealed class CloudProductRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public string Sku { get; set; } = null!;
+    public string Name { get; set; } = null!;
+    public string Type { get; set; } = null!;
+    public Guid? BaseUnitId { get; set; }
+    public Guid? CategoryId { get; set; }
+    public bool IsActive { get; set; }
+    public long RowVersion { get; set; }
+}
+
+public sealed class CloudUnitRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public string Code { get; set; } = null!;
+    public string Name { get; set; } = null!;
+    public long RowVersion { get; set; }
+}
+
+public sealed class CloudCategoryRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public string Name { get; set; } = null!;
+    public long RowVersion { get; set; }
+}
+
+/// <summary>A customer (utang account). Only what the portal shows; no notes or address.</summary>
+public sealed class CloudCustomerRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public string Code { get; set; } = null!;
+    public string Name { get; set; } = null!;
+    public string? Phone { get; set; }
+    public decimal CreditLimit { get; set; }
+    public int TermsDays { get; set; }
+    public string Status { get; set; } = null!;
+    public long RowVersion { get; set; }
+}
+
+/// <summary>One customer ledger line: signed amount (charges positive, payments negative).</summary>
+public sealed class CloudCustomerLedgerRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid CustomerId { get; set; }
+    public string Type { get; set; } = null!;
+    public decimal Amount { get; set; }
+    public DateOnly? DueDate { get; set; }
+    public string? ReferenceNumber { get; set; }
+    public DateTimeOffset OccurredAt { get; set; }
+}
+
+public sealed class CloudSupplierRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public string Code { get; set; } = null!;
+    public string Name { get; set; } = null!;
+    public int TermsDays { get; set; }
+    public string Status { get; set; } = null!;
+    public long RowVersion { get; set; }
+}
+
+/// <summary>One supplier ledger line: signed amount (deliveries positive, payments negative).</summary>
+public sealed class CloudSupplierLedgerRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid SupplierId { get; set; }
+    public string Type { get; set; } = null!;
+    public decimal Amount { get; set; }
+    public DateOnly? DueDate { get; set; }
+    public string? ReferenceNumber { get; set; }
+    public DateTimeOffset OccurredAt { get; set; }
+}
+
+/// <summary>An e-wallet, load or bills service. Account numbers are never filed (only the provider and amounts).</summary>
+public sealed class CloudServiceRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid DeviceId { get; set; }
+    public string Number { get; set; } = null!;
+    public string Kind { get; set; } = null!;
+    public string ProviderName { get; set; } = null!;
+    public decimal Amount { get; set; }
+    public decimal Fee { get; set; }
+    public decimal Commission { get; set; }
+    public DateTimeOffset OccurredAt { get; set; }
+    public DateTimeOffset? VoidedAt { get; set; }
+}
+
+public sealed class CloudExpenseRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid DeviceId { get; set; }
+    public string Number { get; set; } = null!;
+    public DateOnly SpentOn { get; set; }
+    public string CategoryName { get; set; } = null!;
+    public string? Description { get; set; }
+    public decimal Amount { get; set; }
+    public string PaidFrom { get; set; } = null!;
+    public DateTimeOffset OccurredAt { get; set; }
+    public DateTimeOffset? VoidedAt { get; set; }
+}
+
+/// <summary>A Z-reading of a terminal (end of day), with its grand totals.</summary>
+public sealed class CloudZReadingRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid DeviceId { get; set; }
+    public long ZCounter { get; set; }
+    public DateOnly BusinessDate { get; set; }
+    public decimal PreviousGrandTotal { get; set; }
+    public decimal PresentGrandTotal { get; set; }
+    public decimal Net { get; set; }
+    public DateTimeOffset OccurredAt { get; set; }
+}

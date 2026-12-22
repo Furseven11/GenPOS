@@ -250,6 +250,10 @@ internal sealed class TestApp : IDisposable
             services.AddSingleton(type, Backup);
         }
 
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.IOutboxSender, FakeSyncUpload>();
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudSyncApi, FakeSyncUpload>();
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudCounterApi, FakeCounterApi>();
+
         Services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }
 
@@ -336,4 +340,36 @@ internal sealed class FakeCloud : UniversalPOS.Application.Abstractions.Devices.
 
     private static UniversalPOS.Contracts.Devices.TokenResponse Tokens(string refresh) =>
         new("access-" + refresh, DateTimeOffset.UtcNow.AddMinutes(10), refresh, DateTimeOffset.UtcNow.AddDays(30));
+}
+
+/// <summary>Upload side of sync (Sprint 10, tested against SQLite in the Infrastructure tests): an empty outbox here.</summary>
+internal sealed class FakeSyncUpload : UniversalPOS.Application.Abstractions.Sync.IOutboxSender, UniversalPOS.Application.Abstractions.Sync.ICloudSyncApi
+{
+    public Task<UniversalPOS.Contracts.Sync.PullResponse> PullAsync(long after, int max, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new UniversalPOS.Contracts.Sync.PullResponse("master", after, false, []));
+
+    public Task<IReadOnlyList<UniversalPOS.Application.Abstractions.Sync.OutboxItem>> NextBatchAsync(int max, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<UniversalPOS.Application.Abstractions.Sync.OutboxItem>>([]);
+
+    public Task MarkAckedAsync(IReadOnlyCollection<Guid> eventIds, DateTimeOffset at, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public Task MarkRejectedAsync(Guid eventId, string error, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public Task MarkFailedAsync(IReadOnlyCollection<Guid> eventIds, string error, DateTimeOffset nextAttemptAt, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task<UniversalPOS.Application.Abstractions.Sync.OutboxSummary> SummaryAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(new UniversalPOS.Application.Abstractions.Sync.OutboxSummary(0, 0, null, null));
+
+    public Task<UniversalPOS.Contracts.Sync.PushBatchResponse> PushAsync(byte[] body, string signatureBase64, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+}
+
+internal sealed class FakeCounterApi : UniversalPOS.Application.Abstractions.Sync.ICloudCounterApi
+{
+    public Task<UniversalPOS.Contracts.Sync.CounterChoicesResponse> CountersAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(new UniversalPOS.Contracts.Sync.CounterChoicesResponse([]));
+
+    public Task<UniversalPOS.Contracts.Sync.TakeOverResponse> ContinueAsync(Guid fromDeviceId, CancellationToken cancellationToken = default) =>
+        throw new UniversalPOS.Application.Devices.CloudRequestException(string.Empty, 409, "No counter to continue.");
 }

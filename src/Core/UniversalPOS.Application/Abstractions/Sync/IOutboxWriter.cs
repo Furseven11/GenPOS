@@ -32,4 +32,7 @@ public static class SyncEventTypes
     public const string UserCreated = "identity.user.created";
     public const string UserUpdated = "identity.user.updated";
     public const string SecuritySettingsUpdated = "organization.security_settings.updated";
+
+    /// <summary>The device's numbering and accumulated totals (Sprint 10 Step 3c), sent when they changed.</summary>
+    public const string TerminalState = "compliance.terminal_state";
 }

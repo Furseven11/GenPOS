@@ -1,0 +1,23 @@
+# Owner portal image (Sprint 10 Step 2). Build context = repository root:
+#   docker compose -f deployment/cloud/docker-compose.yml build
+# No secrets are baked in: the connection string comes from the environment (.env on the server).
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY src/Core/ src/Core/
+COPY src/Infrastructure/ src/Infrastructure/
+COPY src/Clients/UniversalPOS.Admin/ src/Clients/UniversalPOS.Admin/
+RUN dotnet publish src/Clients/UniversalPOS.Admin/UniversalPOS.Admin.csproj -c Release -o /app -p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=build /app .
+# Cookie/antiforgery/authenticator-secret keys live on the tm-portal-keys volume, owned by the app user.
+RUN mkdir /keys && chown app:app /keys
+# Built-in non-root user of the .NET images.
+USER app
+ENV ASPNETCORE_URLS=http://+:8080 \
+    ASPNETCORE_ENVIRONMENT=Production \
+    DOTNET_gcServer=0
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "UniversalPOS.Admin.dll"]

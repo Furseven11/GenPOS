@@ -99,3 +99,20 @@ internal sealed class CloudInboxConfiguration : IEntityTypeConfiguration<CloudIn
         b.HasIndex(x => x.SourceDeviceId);
     }
 }
+
+internal sealed class CloudSaleConfiguration : IEntityTypeConfiguration<CloudSaleRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudSaleRecord> b)
+    {
+        b.ToTable("sales", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Number).HasMaxLength(40).IsRequired();
+        b.Property(x => x.SeriesNumber).HasMaxLength(40);
+        b.Property(x => x.OrderType).HasMaxLength(20);
+        b.Property(x => x.VoidNumber).HasMaxLength(40);
+        b.Property(x => x.ChannelName).HasMaxLength(60);
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.OccurredAt });
+        b.HasIndex(x => new { x.DeviceId, x.OccurredAt });
+    }
+}

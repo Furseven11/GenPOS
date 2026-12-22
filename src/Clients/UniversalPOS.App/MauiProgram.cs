@@ -87,6 +87,7 @@ public static class MauiProgram
         services.AddSingleton<UniversalPOS.App.Services.Updates.IUpdateInstaller, UniversalPOS.App.Platforms.WindowsUpdateInstaller>();
 #endif
         services.AddSingleton<UniversalPOS.App.Services.Updates.UpdateCenter>();
+        services.AddSingleton<UniversalPOS.App.Services.Sync.SyncCenter>();
 
         // Device cloud identity: key in the platform keystore, refresh token in SecureStorage.
 #if ANDROID
@@ -101,6 +102,8 @@ public static class MauiProgram
         services.AddSingleton<IBarcodeScannerService>(sp => sp.GetRequiredService<KeyboardWedgeScanner>());
         services.AddSingleton<IPrinterSettingsStore, PreferencesPrinterSettingsStore>();
         services.AddSingleton<IReceiptPrinterService, ConfigurablePrinter>();
+        services.AddSingleton<IKitchenPrinterStore, PreferencesKitchenPrinterStore>();
+        services.AddSingleton<IKitchenPrinter, KitchenPrinter>();
 #if ANDROID
         services.AddSingleton<IBluetoothPrinterLink, UniversalPOS.App.Platforms.AndroidBluetoothPrinterLink>();
 #elif WINDOWS
@@ -149,6 +152,7 @@ public static class MauiProgram
         AddScreen<SecuritySettingsPage, SecuritySettingsViewModel>(services);
         AddScreen<AuditLogPage, AuditLogViewModel>(services);
         AddScreen<CloudAccountPage, CloudAccountViewModel>(services);
+        AddScreen<SyncPage, SyncViewModel>(services);
         AddScreen<ChangeCredentialsPage, ChangeCredentialsViewModel>(services);
         AddScreen<ProductsPage, ProductsViewModel>(services);
         AddScreen<ProductEditPage, ProductEditViewModel>(services);
@@ -185,6 +189,7 @@ public static class MauiProgram
         AddScreen<ServiceWalletsPage, ServiceWalletsViewModel>(services);
         AddScreen<TodaysMenuPage, TodaysMenuViewModel>(services);
         AddScreen<FoodSettingsPage, FoodSettingsViewModel>(services);
+        AddScreen<CarinderiaPage, CarinderiaViewModel>(services);
         AddScreen<BackupPage, BackupViewModel>(services);
 
         return builder.Build();

@@ -28,6 +28,8 @@ public enum OrderType
 /// <param name="Returnable">Product flag (Sprint 06): the item can be taken back.</param>
 /// <param name="Note">Kitchen/customer note on the item, e.g. "walang sibuyas" or "Spicy" (Sprint 08e).</param>
 /// <param name="ParentLineNumber">For an add-on or set-meal choice: the line number of the item it belongs to.</param>
+/// <param name="Picks">Group SC/PWD by picked items (Sprint 08e Step 3): how much of the line each beneficiary ate.</param>
+/// <param name="ServiceCharge">The service charge line (Sprint 08e Step 3): takes no sale discount and no special discount.</param>
 public sealed record SaleLineDraft(
     Guid ProductId,
     string Sku,
@@ -49,15 +51,26 @@ public sealed record SaleLineDraft(
     bool Bnpc = false,
     bool Returnable = true,
     string? Note = null,
-    int? ParentLineNumber = null);
+    int? ParentLineNumber = null,
+    IReadOnlyList<SpecialPick>? Picks = null,
+    bool ServiceCharge = false);
+
+/// <summary>Part of a line that one beneficiary of a group bill ate (Sprint 08e Step 3, pick items).</summary>
+/// <param name="Beneficiary">0-based position of the beneficiary on the bill.</param>
+public sealed record SpecialPick(int Beneficiary, decimal Quantity);
+
+/// <summary>A beneficiary's part of a group SC/PWD bill, as the sale computed it.</summary>
+public sealed record BeneficiaryShare(Money Gross, Money SpecialDiscount, Money VatExemption, Money Net);
 
 /// <summary>Money handed over in one way of paying. Cash may be more than due (change); other methods may not.</summary>
 public sealed record TenderDraft(string MethodCode, string MethodName, bool IsCash, Money Given, string? Reference);
 
 /// <summary>Line money once the sale's discount is shared out and any special discount applied.</summary>
 /// <param name="VatExemption">VAT taken off a VAT-inclusive price because the line is sold VAT-exempt (SC/PWD).</param>
+/// <param name="SpecialShare">Part of the line's amount that got the special discount (1 = all; less for group bills).</param>
+/// <param name="SpecialGross">The line amount the special discount was worked out on (VAT-inclusive).</param>
 public sealed record ComputedLine(Money Gross, Money LineDiscount, Money SaleDiscountShare, Money Net, Money Vat,
-    SpecialDiscountKind? SpecialKind, Money SpecialDiscount, Money VatExemption);
+    SpecialDiscountKind? SpecialKind, Money SpecialDiscount, Money VatExemption, decimal SpecialShare = 1m, Money SpecialGross = default);
 
 /// <summary>Sale totals. <c>VatableSales + Vat + VatExemptSales + ZeroRatedSales = Total</c> always holds.</summary>
 public sealed record SaleTotals(Money Gross, Money LineDiscounts, Money SaleDiscount, Money Total, Money VatableSales, Money Vat,
@@ -90,7 +103,9 @@ public static class SaleMath
     /// <summary>
     /// Computes lines and totals. With a <paramref name="special"/> discount, qualified lines get the main rate (VAT removed
     /// first when the rule exempts them: ₱112 → ₱100 → less 20 % → ₱80) and BNPC lines the smaller rate on purchases up to
-    /// the remaining weekly cap. Special lines take no other discount (no double discount).
+    /// the remaining weekly cap. Special lines take no other discount (no double discount). On a group bill only the
+    /// beneficiaries' part of a qualified line gets it (pro-rata share, or the picked quantity); the rest of the line stays
+    /// VATable at the full price.
     /// </summary>
     public static (IReadOnlyList<ComputedLine> Lines, SaleTotals Totals) Compute(IReadOnlyList<SaleLineDraft> lines, Money saleDiscount,
         SpecialDiscountRequest? special = null)
@@ -106,17 +121,38 @@ public static class SaleMath
                 throw new DomainException($"{l.Name}: the discount is more than the line.");
             }
 
-            var w = new LineWork { Gross = gross.Amount, LineDiscount = l.LineDiscount.Amount };
-            if (special is not null && l.ScPwdQualified && special.QualifiedPercent > 0)
+            var w = new LineWork { Gross = gross.Amount, LineDiscount = l.LineDiscount.Amount, Portion = gross.Amount };
+            if (l.ServiceCharge && l.LineDiscount.Amount > 0)
+            {
+                throw new DomainException($"{l.Name}: the service charge takes no discount.");
+            }
+
+            if (l.Picks is { Count: > 0 } && (special is null || special.Split != GroupSplit.PickItems))
+            {
+                throw new DomainException($"{l.Name}: items are ticked for beneficiaries only when the group discount is by picked items.");
+            }
+
+            var share = special is null || l.ServiceCharge ? 0m
+                : special.Split == GroupSplit.PickItems ? PickShare(l, special)
+                : special.ProRataShare;
+            if (special is not null && l.ScPwdQualified && special.QualifiedPercent > 0 && share > 0)
             {
                 w.Kind = SpecialDiscountKind.Qualified;
+                w.Share = share;
+                var portion = share >= 1m ? gross.Amount : Centavos(gross.Amount * share);
                 var exempt = special.VatExempt && l.TaxKind == TaxKind.Vat && l.TaxRate > 0;
-                var baseAmount = exempt ? Centavos(gross.Amount / (1 + l.TaxRate)) : gross.Amount;
-                w.VatExemption = gross.Amount - baseAmount;
+                var baseAmount = exempt ? Centavos(portion / (1 + l.TaxRate)) : portion;
+                w.Portion = portion;
+                w.VatExemption = portion - baseAmount;
                 w.VatExempted = exempt;
                 w.Special = Centavos(baseAmount * special.QualifiedPercent / 100m);
             }
-            else if (special is not null && l.Bnpc && special.BnpcPercent > 0 && capLeft > 0 && gross.Amount > 0)
+            else if (special is not null && l.Picks is { Count: > 0 } && !l.ScPwdQualified)
+            {
+                throw new DomainException($"{l.Name} does not get the SC/PWD discount, so it can't be ticked for a beneficiary.");
+            }
+            else if (special is not null && special.Split == GroupSplit.None && !l.ServiceCharge && l.Bnpc && special.BnpcPercent > 0
+                     && capLeft > 0 && gross.Amount > 0)
             {
                 w.Kind = SpecialDiscountKind.Bnpc;
                 var covered = Math.Min(gross.Amount, capLeft);
@@ -133,7 +169,7 @@ public static class SaleMath
         }
 
         // The sale discount is shared over ordinary lines only, by line amount; the last such line takes the rounding difference.
-        var sharable = work.Select(w => w.Kind is null ? w.Gross - w.LineDiscount : 0m).ToArray();
+        var sharable = work.Select((w, i) => w.Kind is null && !lines[i].ServiceCharge ? w.Gross - w.LineDiscount : 0m).ToArray();
         var baseTotal = sharable.Sum();
         if (saleDiscount.IsNegative || saleDiscount.Amount > baseTotal)
         {
@@ -151,8 +187,8 @@ public static class SaleMath
                 continue;
             }
 
-            work[i].Share = i == lastIndex ? saleDiscount.Amount - given : Centavos(saleDiscount.Amount * sharable[i] / baseTotal);
-            given += work[i].Share;
+            work[i].SaleShare = i == lastIndex ? saleDiscount.Amount - given : Centavos(saleDiscount.Amount * sharable[i] / baseTotal);
+            given += work[i].SaleShare;
         }
 
         var computed = new List<ComputedLine>();
@@ -161,24 +197,37 @@ public static class SaleMath
         {
             var l = lines[i];
             var w = work[i];
-            var net = w.Gross - w.LineDiscount - w.Share - w.VatExemption - w.Special;
-            var lineVat = !w.VatExempted && l.TaxKind == TaxKind.Vat && l.TaxRate > 0 ? Centavos(net * l.TaxRate / (1 + l.TaxRate)) : 0m;
-            if (w.VatExempted || l.TaxKind == TaxKind.VatExempt)
+            var net = w.Gross - w.LineDiscount - w.SaleShare - w.VatExemption - w.Special;
+            decimal lineVat;
+            if (w.VatExempted)
             {
+                // The beneficiaries' part is VAT-exempt; the rest of a shared line stays VATable at the full price.
+                var rest = w.Gross - w.Portion;
+                lineVat = Centavos(rest * l.TaxRate / (1 + l.TaxRate));
+                exemptSales += net - rest;
+                vatable += rest - lineVat;
+                vat += lineVat;
+            }
+            else if (l.TaxKind == TaxKind.VatExempt)
+            {
+                lineVat = 0m;
                 exemptSales += net;
             }
             else if (l.TaxKind == TaxKind.Vat)
             {
+                lineVat = l.TaxRate > 0 ? Centavos(net * l.TaxRate / (1 + l.TaxRate)) : 0m;
                 vatable += net - lineVat;
                 vat += lineVat;
             }
             else
             {
+                lineVat = 0m;
                 zero += net;
             }
 
-            computed.Add(new ComputedLine(new Money(w.Gross), new Money(w.LineDiscount), new Money(w.Share), new Money(net), new Money(lineVat),
-                w.Kind, new Money(w.Special), new Money(w.VatExemption)));
+            computed.Add(new ComputedLine(new Money(w.Gross), new Money(w.LineDiscount), new Money(w.SaleShare), new Money(net), new Money(lineVat),
+                w.Kind, new Money(w.Special), new Money(w.VatExemption), w.Kind == SpecialDiscountKind.Qualified ? w.Share : 1m,
+                new Money(w.Kind is null ? 0m : w.Kind == SpecialDiscountKind.Qualified ? w.Portion : w.Gross)));
         }
 
         var totals = new SaleTotals(
@@ -195,13 +244,112 @@ public static class SaleMath
         return (computed, totals);
     }
 
+    /// <summary>The picked part of a line: the beneficiaries' quantities over the line quantity (0 when nothing is ticked).</summary>
+    private static decimal PickShare(SaleLineDraft l, SpecialDiscountRequest special)
+    {
+        if (l.Picks is not { Count: > 0 } picks)
+        {
+            return 0m;
+        }
+
+        if (picks.Any(p => p.Quantity <= 0 || p.Beneficiary < 0 || p.Beneficiary >= special.Beneficiaries))
+        {
+            throw new DomainException($"{l.Name}: tick a quantity more than zero for one of the beneficiaries.");
+        }
+
+        if (picks.Select(p => p.Beneficiary).Distinct().Count() != picks.Count)
+        {
+            throw new DomainException($"{l.Name}: each beneficiary is ticked once per item.");
+        }
+
+        var picked = picks.Sum(p => p.Quantity);
+        if (picked > l.Quantity.Value)
+        {
+            throw new DomainException($"{l.Name}: the beneficiaries ate more than the {l.Quantity.Value:0.###} on the bill.");
+        }
+
+        return picked / l.Quantity.Value;
+    }
+
+    /// <summary>
+    /// Splits the special discount of a group bill per beneficiary: by picked quantity, or in equal parts for pro-rata
+    /// (the last beneficiary takes the centavo differences).
+    /// </summary>
+    public static IReadOnlyList<BeneficiaryShare> SplitByBeneficiary(IReadOnlyList<SaleLineDraft> lines, IReadOnlyList<ComputedLine> computed,
+        SpecialDiscountRequest special)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(computed);
+        ArgumentNullException.ThrowIfNull(special);
+        var n = special.Beneficiaries;
+        var gross = new decimal[n];
+        var disc = new decimal[n];
+        var exempt = new decimal[n];
+        var net = new decimal[n];
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var c = computed[i];
+            if (c.SpecialKind is null)
+            {
+                continue;
+            }
+
+            // The line's special part: its discounted amount after the VAT exemption and the discount.
+            var lineNet = c.SpecialGross.Amount - c.VatExemption.Amount - c.SpecialDiscount.Amount;
+            decimal[] weights;
+            if (special.Split == GroupSplit.PickItems && lines[i].Picks is { Count: > 0 } picks)
+            {
+                weights = new decimal[n];
+                foreach (var p in picks)
+                {
+                    weights[p.Beneficiary] += p.Quantity;
+                }
+            }
+            else
+            {
+                weights = Enumerable.Repeat(1m, n).ToArray();
+            }
+
+            Allocate(c.SpecialGross.Amount, weights, gross);
+            Allocate(c.SpecialDiscount.Amount, weights, disc);
+            Allocate(c.VatExemption.Amount, weights, exempt);
+            Allocate(lineNet, weights, net);
+        }
+
+        return Enumerable.Range(0, n).Select(b => new BeneficiaryShare(new Money(gross[b]), new Money(disc[b]), new Money(exempt[b]), new Money(net[b])))
+            .ToList();
+    }
+
+    private static void Allocate(decimal amount, decimal[] weights, decimal[] into)
+    {
+        var total = weights.Sum();
+        var last = Array.FindLastIndex(weights, w => w > 0);
+        var given = 0m;
+        for (var b = 0; b < weights.Length; b++)
+        {
+            if (weights[b] <= 0)
+            {
+                continue;
+            }
+
+            var part = b == last ? amount - given : Centavos(amount * weights[b] / total);
+            into[b] += part;
+            given += part;
+        }
+    }
+
     private sealed class LineWork
     {
         public decimal Gross { get; init; }
 
         public decimal LineDiscount { get; init; }
 
-        public decimal Share { get; set; }
+        public decimal SaleShare { get; set; }
+
+        /// <summary>Part of the line amount that gets the special discount (VAT-inclusive).</summary>
+        public decimal Portion { get; set; }
+
+        public decimal Share { get; set; } = 1m;
 
         public SpecialDiscountKind? Kind { get; set; }
 
@@ -224,7 +372,20 @@ public sealed record SaleExtras(
     string? BuyerAddress = null,
     string? BuyerTinProtected = null,
     DiscountRecipient? DiscountRecipient = null,
-    OrderType OrderType = OrderType.None);
+    OrderType OrderType = OrderType.None,
+    IReadOnlyList<GroupBeneficiary>? Group = null,
+    SaleChannel? Channel = null,
+    int GuestCount = 0,
+    Guid? ServerUserId = null);
+
+/// <summary>
+/// The delivery channel of a delivery sale (Sprint 08e Step 4), typed in by hand: its name and commission % as they were at
+/// the time of sale, and the app's own order number.
+/// </summary>
+public sealed record SaleChannel(Guid Id, string Name, string? OrderId, decimal CommissionPercent);
+
+/// <summary>One beneficiary of a group SC/PWD bill, in the order entered (the first is also the sale's beneficiary).</summary>
+public sealed record GroupBeneficiary(Guid BeneficiaryId, string Name);
 
 /// <summary>
 /// Who received a cashier or manager discount (Sprint 08b): for the store's own records only, never printed. Both parts
@@ -242,6 +403,7 @@ public sealed class Sale : Entity, ITenantOwned
 
     private readonly List<SaleLine> _lines = [];
     private readonly List<SalePayment> _payments = [];
+    private readonly List<SaleBeneficiary> _beneficiaries = [];
 
     public Sale(Guid id, Guid tenantId, Guid branchId, Guid deviceId, Guid userId, string number, PriceMode priceMode, string? customerName,
         IReadOnlyList<SaleLineDraft> lines, Money saleDiscount, IReadOnlyList<TenderDraft> tenders, DateTimeOffset occurredAt, Guid? approvedBy,
@@ -291,6 +453,31 @@ public sealed class Sale : Entity, ITenantOwned
         }
 
         OrderType = extras.OrderType;
+        if (extras.Channel is { } channel)
+        {
+            if (OrderType != OrderType.Delivery)
+            {
+                throw new DomainException("A delivery channel goes only on a delivery order.");
+            }
+
+            ChannelId = Guard.NotEmpty(channel.Id, "Delivery channel");
+            ChannelName = Guard.Required(channel.Name, "Channel name", 40);
+            ChannelOrderId = Guard.Optional(channel.OrderId, "Channel order number", ChannelOrderIdMaxLength);
+            if (channel.CommissionPercent is < 0 or > 100)
+            {
+                throw new DomainException("The channel commission is 0 to 100 %.");
+            }
+
+            ChannelCommissionPercent = channel.CommissionPercent;
+        }
+
+        if (extras.GuestCount is < 0 or > 500)
+        {
+            throw new DomainException("Guests are 0 to 500.");
+        }
+
+        GuestCount = extras.GuestCount;
+        ServerUserId = extras.ServerUserId == Guid.Empty ? null : extras.ServerUserId;
 
         InvoiceNumber = Guard.Optional(extras.InvoiceNumber, "Invoice number", 20);
         var (computed, totals) = SaleMath.Compute(lines, saleDiscount, extras.Special);
@@ -306,6 +493,32 @@ public sealed class Sale : Entity, ITenantOwned
                 ? b
                 : throw new DomainException("Enter the beneficiary's name and ID for the special discount.");
             BeneficiaryName = Guard.Required(extras.BeneficiaryName ?? string.Empty, "Beneficiary name", 100);
+            extras.Special.ValidateGroup();
+            SpecialSplit = extras.Special.Split;
+            SpecialDiners = extras.Special.Split == GroupSplit.ProRata ? extras.Special.Diners : 0;
+            if (extras.Special.Split != GroupSplit.None)
+            {
+                var group = extras.Group ?? [];
+                if (group.Count != extras.Special.Beneficiaries || group[0].BeneficiaryId != BeneficiaryId)
+                {
+                    throw new DomainException("Enter each beneficiary of the group bill.");
+                }
+
+                if (group.Select(g => g.BeneficiaryId).Distinct().Count() != group.Count)
+                {
+                    throw new DomainException("A beneficiary is listed twice on this bill.");
+                }
+
+                var shares = SaleMath.SplitByBeneficiary(lines, computed, extras.Special);
+                for (var i = 0; i < group.Count; i++)
+                {
+                    _beneficiaries.Add(new SaleBeneficiary(i + 1, group[i], shares[i]));
+                }
+            }
+        }
+        else if (lines.Any(l => l.Picks is { Count: > 0 }))
+        {
+            throw new DomainException("Items are ticked for beneficiaries only with a group SC/PWD discount.");
         }
 
         BuyerName = Guard.Optional(extras.BuyerName, "Buyer name", 120);
@@ -326,6 +539,7 @@ public sealed class Sale : Entity, ITenantOwned
         ZeroRatedSales = totals.ZeroRatedSales;
         SpecialDiscounts = totals.SpecialDiscounts;
         VatExemptions = totals.VatExemptions;
+        ChannelCommission = ChannelId is null ? Money.Zero : new Money(SaleMath.Centavos(Total.Amount * ChannelCommissionPercent / 100m));
         if (extras.DiscountRecipient is { } recipient && LineDiscounts + SaleDiscount > Money.Zero)
         {
             DiscountRecipientName = Guard.Optional(recipient.Name, "Discount customer name", 100);
@@ -428,6 +642,39 @@ public sealed class Sale : Entity, ITenantOwned
 
     public IReadOnlyList<SalePayment> Payments => _payments;
 
+    /// <summary>Group SC/PWD bill (Sprint 08e Step 3): each beneficiary's part; empty for a one-beneficiary discount.</summary>
+    public IReadOnlyList<SaleBeneficiary> Beneficiaries => _beneficiaries;
+
+    /// <summary>Diners on a pro-rata group bill (0 otherwise).</summary>
+    public int SpecialDiners { get; private set; }
+
+    /// <summary>Group method of the special discount (None for a one-beneficiary discount).</summary>
+    public GroupSplit SpecialSplit { get; private set; }
+
+    public const int ChannelOrderIdMaxLength = 40;
+
+    /// <summary>Delivery channel (Sprint 08e Step 4); null for walk-in, dine-in and take-out sales.</summary>
+    public Guid? ChannelId { get; private set; }
+
+    public string? ChannelName { get; private set; }
+
+    /// <summary>The delivery app's own order number, typed in by the cashier.</summary>
+    public string? ChannelOrderId { get; private set; }
+
+    public decimal ChannelCommissionPercent { get; private set; }
+
+    /// <summary>What the channel keeps of the total (for the commissions report; the customer pays the total).</summary>
+    public Money ChannelCommission { get; private set; }
+
+    /// <summary>Guests (covers) of the open order the sale paid; counted on its first payment only.</summary>
+    public int GuestCount { get; private set; }
+
+    /// <summary>Who opened the order the sale paid (the server); null for a sale rung up straight at the till.</summary>
+    public Guid? ServerUserId { get; private set; }
+
+    /// <summary>The service charge on the sale (its service charge line, after discounts).</summary>
+    public Money ServiceChargeTotal => new(_lines.Where(l => l.PriceSource == LinePriceSource.ServiceCharge).Sum(l => l.Net.Amount));
+
     public Money CostTotal => new(_lines.Sum(l => l.CostAmount.Amount));
 
     /// <summary>Part of the total charged to the customer's account (utang).</summary>
@@ -508,6 +755,7 @@ public sealed class SaleLine
         SpecialKind = c.SpecialKind;
         SpecialDiscount = c.SpecialDiscount;
         VatExemption = c.VatExemption;
+        SpecialShare = c.SpecialKind is null ? 1m : decimal.Round(c.SpecialShare, 4);
         Returnable = d.Returnable;
         Note = Guard.Optional(d.Note, "Note", NoteMaxLength);
         ParentLineNumber = d.ParentLineNumber;
@@ -568,6 +816,9 @@ public sealed class SaleLine
 
     public Money VatExemption { get; private set; }
 
+    /// <summary>Part of the line that got the special discount (1 = all; a group bill's share or picked part, Sprint 08e Step 3).</summary>
+    public decimal SpecialShare { get; private set; } = 1m;
+
     public bool Returnable { get; private set; } = true;
 
     /// <summary>Note on the item ("walang sibuyas", "Spicy"), printed under it (Sprint 08e).</summary>
@@ -575,6 +826,39 @@ public sealed class SaleLine
 
     /// <summary>Line number of the item this add-on or set-meal choice belongs to; null for an ordinary line.</summary>
     public int? ParentLineNumber { get; private set; }
+}
+
+/// <summary>One beneficiary of a group SC/PWD bill and their part of its special discount (for the SC/PWD sales books).</summary>
+public sealed class SaleBeneficiary
+{
+    internal SaleBeneficiary(int position, GroupBeneficiary person, BeneficiaryShare share)
+    {
+        Position = position;
+        BeneficiaryId = Guard.NotEmpty(person.BeneficiaryId, "Beneficiary");
+        Name = Guard.Required(person.Name, "Beneficiary name", 100);
+        Gross = share.Gross;
+        SpecialDiscount = share.SpecialDiscount;
+        VatExemption = share.VatExemption;
+        Net = share.Net;
+    }
+
+    private SaleBeneficiary() { }
+
+    public int Position { get; private set; }
+
+    public Guid BeneficiaryId { get; private set; }
+
+    /// <summary>Name as printed on the document.</summary>
+    public string Name { get; private set; } = null!;
+
+    /// <summary>The beneficiary's part of the discounted items, before the discount (VAT-inclusive).</summary>
+    public Money Gross { get; private set; }
+
+    public Money SpecialDiscount { get; private set; }
+
+    public Money VatExemption { get; private set; }
+
+    public Money Net { get; private set; }
 }
 
 public sealed class SalePayment

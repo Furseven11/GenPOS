@@ -86,11 +86,13 @@ public static class DependencyInjection
         services.AddScoped<Purchasing.PurchaseOrderHandler>();
         services.AddScoped<Expenses.ExpenseHandler>();
         services.AddScoped<Reports.ReportsHandler>();
+        services.AddScoped<Reports.FoodReports>();
         services.AddScoped<Reports.BirReportsHandler>();
 
         // E-wallet, load and bills services (docs/SPRINT-08d.md)
         services.AddScoped<EServices.ServiceHandler>();
         services.AddScoped<Food.FoodHandler>();
+        services.AddScoped<Food.OpenOrderHandler>();
 
         // Header search over screens, settings and records
         services.AddScoped<Search.AppSearchHandler>();
@@ -98,6 +100,13 @@ public static class DependencyInjection
         // Cloud link (device side). The host registers ICloudDeviceApi, IDeviceKeyStore and IDeviceCredentialVault.
         services.TryAddSingleton<DeviceTokenProvider>();
         services.AddScoped<DeviceCloudLinkHandler>();
+
+        // Upload to the cloud (Sprint 10). The host registers ICloudSyncApi; the outbox side is in the SQLite layer.
+        services.AddScoped<MasterDataApplier>();
+        services.TryAddSingleton<SyncPushService>();
+        services.TryAddSingleton<UniversalPOS.Application.Abstractions.Sync.ISyncService>(sp => sp.GetRequiredService<SyncPushService>());
+        services.AddScoped<SyncStatusHandler>();
+        services.AddScoped<ContinueOldCounterHandler>();
         return services;
     }
 
@@ -107,11 +116,31 @@ public static class DependencyInjection
         services.TryAddSingleton<IClock, SystemClock>();
         services.TryAddSingleton<IIdGenerator, GuidV7Generator>();
         services.AddScoped<ReceivePushBatchHandler>();
+        services.AddScoped<SyncInboxProcessor>();
+        services.AddScoped<PullMasterHandler>();
+        services.AddScoped<ContinueCounterHandler>();
         services.AddScoped<CreateActivationCodeHandler>();
         services.AddScoped<EnrolDeviceHandler>();
         services.AddScoped<DeviceTokenIssuer>();
         services.AddScoped<RefreshDeviceTokenHandler>();
         services.AddScoped<RevokeDeviceHandler>();
+        services.AddScoped<RecordDeviceVersionHandler>();
+        return services;
+    }
+
+    /// <summary>Owner portal (Sprint 10 Step 2): read side plus device block and join codes; no device-facing handlers.</summary>
+    public static IServiceCollection AddUniversalPosPortalApplication(this IServiceCollection services)
+    {
+        services.TryAddSingleton<IClock, SystemClock>();
+        services.TryAddSingleton<IIdGenerator, GuidV7Generator>();
+        services.AddScoped<CreateActivationCodeHandler>();
+        services.AddScoped<RevokeDeviceHandler>();
+        services.AddScoped<Portal.PortalDashboardHandler>();
+        services.AddScoped<Portal.PortalDevicesHandler>();
+        services.AddScoped<Portal.PortalReportsHandler>();
+        services.AddScoped<Portal.PortalMonthlyExportHandler>();
+        services.AddScoped<Portal.PortalCatalogHandler>();
+        services.AddScoped<Portal.PortalPeopleHandler>();
         return services;
     }
 }

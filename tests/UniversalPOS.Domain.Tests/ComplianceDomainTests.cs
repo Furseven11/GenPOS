@@ -146,6 +146,27 @@ public sealed class ComplianceDomainTests
     }
 
     [Fact]
+    public void A_replacement_terminal_carries_the_old_grand_total_once_and_keeps_adding()
+    {
+        var carried = new TerminalCarryOver(M(5000), M(5200), M(100), M(100), M(0), M(4464.29m), M(535.71m), M(0), M(0), M(56), M(0), 40, 1, 0);
+        var balance = new TerminalTotalBalance(Guid.CreateVersion7(), Tenant, Device, Now);
+        balance.CarryOver(carried, Now);
+        balance.GrandTotal.ShouldBe(M(5000));
+        balance.Invoices.ShouldBe(40);
+        balance.EntryCount.ShouldBe(0);
+
+        var sale = NewSale([Line(2, 56)], 112);
+        var entry = balance.Apply(Guid.CreateVersion7(), Branch, "SALE", sale.Id, "0000000041", TotalsDelta.ForSale(sale), Now);
+        entry.GrandTotalAfter.ShouldBe(M(5112));
+        entry.Sequence.ShouldBe(1);
+
+        // Never twice, and never on a terminal that has its own totals.
+        Should.Throw<DomainException>(() => balance.CarryOver(carried, Now));
+        Should.Throw<DomainException>(() => new TerminalTotalBalance(Guid.CreateVersion7(), Tenant, Device, Now)
+            .CarryOver(carried with { GrandTotal = M(-1) }, Now));
+    }
+
+    [Fact]
     public void Partial_returns_refund_pro_rata_and_the_last_one_refunds_exactly_what_is_left()
     {
         var sale = NewSale([Line(3, 10)], 30);
@@ -205,4 +226,67 @@ public sealed class ComplianceDomainTests
     private static SaleReturn Return(Sale sale, decimal qty, IReadOnlyDictionary<int, ReturnedSoFar> soFar, int line = 1, DateTimeOffset? at = null) =>
         new(Guid.CreateVersion7(), Branch, Device, User, "RET-1-000001", "0000000001", sale, [new ReturnLineDraft(line, new Quantity(qty), true)],
             soFar, "CASH", "Cash", "Wrong item", 30, at ?? Now.AddHours(1), User);
+
+    [Fact]
+    public void A_pro_rata_group_discounts_only_the_beneficiaries_share_and_keeps_the_totals_whole()
+    {
+        var request = Sc() with { Split = GroupSplit.ProRata, Beneficiaries = 1, Diners = 4, BnpcPercent = 0 };
+
+        var (lines, totals) = SaleMath.Compute([Line(1, 120, qualified: true), Line(1, 25, qualified: true), Line(1, 30)], Money.Zero, request);
+
+        lines[0].SpecialShare.ShouldBe(0.25m);
+        lines[0].VatExemption.Amount.ShouldBe(3.21m);   // ₱30 share → ₱26.79
+        lines[0].SpecialDiscount.Amount.ShouldBe(5.36m);
+        lines[2].SpecialKind.ShouldBeNull();
+        (totals.VatableSales.Amount + totals.Vat.Amount + totals.VatExemptSales.Amount + totals.ZeroRatedSales.Amount).ShouldBe(totals.Total.Amount);
+        totals.Total.Amount.ShouldBe(175m - totals.SpecialDiscounts.Amount - totals.VatExemptions.Amount);
+    }
+
+    [Fact]
+    public void Picked_quantities_split_the_discount_per_beneficiary_and_more_than_the_line_is_refused()
+    {
+        var request = Sc() with { Split = GroupSplit.PickItems, Beneficiaries = 2, BnpcPercent = 0 };
+        var adobo = Line(2, 60, qualified: true) with { Picks = [new SpecialPick(0, 1), new SpecialPick(1, 1)] };
+        var tea = Line(1, 25, qualified: true) with { Picks = [new SpecialPick(1, 1)] };
+        var rice = Line(1, 15, qualified: true); // not ticked: full price
+
+        var (lines, totals) = SaleMath.Compute([adobo, tea, rice], Money.Zero, request);
+        var shares = SaleMath.SplitByBeneficiary([adobo, tea, rice], lines, request);
+
+        lines[2].SpecialKind.ShouldBeNull();
+        shares.Sum(x => x.SpecialDiscount.Amount).ShouldBe(totals.SpecialDiscounts.Amount);
+        shares[1].SpecialDiscount.Amount.ShouldBeGreaterThan(shares[0].SpecialDiscount.Amount);
+        Should.Throw<DomainException>(() => SaleMath.Compute([adobo with { Picks = [new SpecialPick(0, 3)] }], Money.Zero, request));
+        Should.Throw<DomainException>(() => SaleMath.Compute([adobo with { Picks = [new SpecialPick(2, 1)] }], Money.Zero, request));
+        Should.Throw<DomainException>(() => SaleMath.Compute([adobo], Money.Zero, Sc()));
+    }
+
+    [Fact]
+    public void The_service_charge_line_takes_no_sale_discount_and_no_special_discount()
+    {
+        var charge = Line(1, 10, qualified: true) with { ServiceCharge = true, PriceSource = LinePriceSource.ServiceCharge };
+
+        var (lines, totals) = SaleMath.Compute([Line(1, 100), charge], M(10), null);
+        lines[0].SaleDiscountShare.Amount.ShouldBe(10m);
+        lines[1].SaleDiscountShare.Amount.ShouldBe(0m);
+        totals.Total.Amount.ShouldBe(100m);
+
+        var (special, _) = SaleMath.Compute([Line(1, 112, qualified: true), charge], Money.Zero, Sc());
+        special[1].SpecialKind.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_group_bill_keeps_one_row_per_beneficiary()
+    {
+        var request = Sc() with { Split = GroupSplit.ProRata, Beneficiaries = 2, Diners = 3, BnpcPercent = 0 };
+        var a = Guid.CreateVersion7();
+        var b = Guid.CreateVersion7();
+        var sale = NewSale([Line(3, 100, qualified: true)], 300,
+            new SaleExtras("00000001", request, a, "Lola", Group: [new GroupBeneficiary(a, "Lola"), new GroupBeneficiary(b, "Lolo")]));
+
+        sale.Beneficiaries.Select(x => x.Name).ShouldBe(["Lola", "Lolo"]);
+        sale.Beneficiaries.Sum(x => x.SpecialDiscount.Amount).ShouldBe(sale.SpecialDiscounts.Amount);
+        Should.Throw<DomainException>(() => NewSale([Line(3, 100, qualified: true)], 300,
+            new SaleExtras("00000002", request, a, "Lola", Group: [new GroupBeneficiary(a, "Lola"), new GroupBeneficiary(a, "Lola")])));
+    }
 }

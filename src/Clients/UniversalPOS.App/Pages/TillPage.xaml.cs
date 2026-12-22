@@ -1,9 +1,11 @@
+using UniversalPOS.App.Services.Ui;
 using UniversalPOS.App.ViewModels;
 
 namespace UniversalPOS.App.Pages;
 
-public partial class TillPage : ContentPage
+public partial class TillPage : ContentPage, IQueryAttributable
 {
+    private bool _openOrders;
     /// <summary>Below this width (the Z108's portrait screen) the cart sits above the tiles instead of beside them.</summary>
     private const double SideBySideWidth = 900;
 
@@ -18,11 +20,24 @@ public partial class TillPage : ContentPage
         Root.SizeChanged += (_, _) => Arrange();
     }
 
+    /// <summary>The Carinderia screen opens this page as the Carinderia till, optionally on the Orders panel.</summary>
+    public void ApplyQueryAttributes(IDictionary<string, object> query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        _viewModel.SetMode(query.TryGetValue(Routes.ModeParameter, out var mode) && mode is string m && m == Routes.FoodMode);
+        _openOrders = query.TryGetValue(Routes.PanelParameter, out var panel) && panel is string p && p == Routes.OrdersPanel;
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
         ScanEntry.Focus();
         await _viewModel.LoadAsync();
+        if (_openOrders)
+        {
+            _openOrders = false;
+            await _viewModel.ShowOrdersCommand.ExecuteAsync(null);
+        }
     }
 
     protected override void OnDisappearing()

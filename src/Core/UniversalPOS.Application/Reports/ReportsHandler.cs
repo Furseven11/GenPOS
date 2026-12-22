@@ -31,6 +31,7 @@ public sealed class ReportsHandler(
     CustomerHandler customers,
     SupplierHandler suppliers,
     EServices.ServiceHandler eservices,
+    FoodReports food,
     IClock clock)
 {
     public const int TopCount = 10;
@@ -61,7 +62,18 @@ public sealed class ReportsHandler(
         new(ReportKind.ServicesIncome, "Services", "Services income (fees and commissions)", false, true),
         new(ReportKind.ServicesList, "Services", "Services list (e-wallet, load, bills)", false, true),
         new(ReportKind.ServiceWallets, "Services", "Store wallet balances", false, false),
+        new(ReportKind.FoodByOrderType, FoodGroup, "Sales by order type (dine-in, take-out, delivery)", false, true),
+        new(ReportKind.FoodByChannel, FoodGroup, "Delivery channels and commissions", false, true),
+        new(ReportKind.FoodByServer, FoodGroup, "Sales by server", false, true),
+        new(ReportKind.FoodByHour, FoodGroup, "Sales by hour, average bill and guests", false, true),
+        new(ReportKind.FoodDishes, FoodGroup, "Best and slowest dishes", false, true),
+        new(ReportKind.FoodServiceCharge, FoodGroup, "Service charge to distribute", false, true),
+        new(ReportKind.FoodKitchenCancels, FoodGroup, "Kitchen cancels", false, true),
+        new(ReportKind.FoodSoldOut, FoodGroup, "Sold-out times", false, true),
     ];
+
+    /// <summary>The group of the food service reports (shown when food service is on).</summary>
+    public const string FoodGroup = "Food";
 
     /// <summary>The store-local days of a period preset (custom uses the given days).</summary>
     public async Task<(DateOnly From, DateOnly To)> ResolveAsync(ReportPeriod period, DateOnly? from = null, DateOnly? to = null,
@@ -134,6 +146,12 @@ public sealed class ReportsHandler(
             .Has(Permissions.InventoryCostsView);
         ReportTable Table(IReadOnlyList<string> cols, IEnumerable<IReadOnlyList<string>> rows, IReadOnlyList<string>? totals = null, string? note = null) =>
             new(option.Title, from, to, cols, rows.ToList(), totals, note);
+
+        if (FoodReports.IsFood(kind))
+        {
+            var ft = await food.RunAsync(kind, actor, zone, f, t, cancellationToken);
+            return Table(ft.Columns, ft.Rows, ft.Totals, ft.Note);
+        }
 
         switch (kind)
         {

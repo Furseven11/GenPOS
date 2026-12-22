@@ -57,4 +57,66 @@ internal sealed class MenuAvailabilityRepository(LocalDbContext db) : IMenuAvail
             .ToListAsync(cancellationToken)).ToHashSet();
 
     public void Add(MenuAvailability availability) => db.MenuAvailability.Add(availability);
+
+    public void AddChange(MenuAvailabilityChange change) => db.MenuAvailabilityChanges.Add(change);
+
+    public async Task<IReadOnlyList<MenuAvailabilityChange>> ListChangesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        await db.MenuAvailabilityChanges.AsNoTracking().Where(c => c.BranchId == branchId && c.ChangedAt >= fromUtc && c.ChangedAt < toUtc)
+            .OrderBy(c => c.ChangedAt).ToListAsync(cancellationToken);
+}
+
+internal sealed class OpenOrderRepository(LocalDbContext db) : IOpenOrderRepository
+{
+    public async Task<OpenOrder?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
+        db.OpenOrders.Local.FirstOrDefault(o => o.Id == id) ?? await db.OpenOrders.FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<OpenOrder>> ListOpenAsync(Guid deviceId, CancellationToken cancellationToken = default)
+    {
+        var rows = await db.OpenOrders.AsNoTracking().Where(o => o.DeviceId == deviceId && o.Status == OpenOrderStatus.Open).ToListAsync(cancellationToken);
+        return rows.OrderBy(o => o.OpenedAt).ThenBy(o => o.Number).ToList();
+    }
+
+    public async Task<int> LastNumberAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken = default)
+    {
+        var saved = await db.OpenOrders.AsNoTracking().Where(o => o.DeviceId == deviceId && o.OpenedAt >= fromUtc)
+            .Select(o => (int?)o.Number).MaxAsync(cancellationToken) ?? 0;
+        var staged = db.OpenOrders.Local.Where(o => o.DeviceId == deviceId && o.OpenedAt >= fromUtc).Select(o => o.Number).DefaultIfEmpty(0).Max();
+        return Math.Max(saved, staged);
+    }
+
+    public void Add(OpenOrder order) => db.OpenOrders.Add(order);
+
+    public async Task<IReadOnlyDictionary<Guid, string>> OrderLabelsAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken cancellationToken = default)
+    {
+        if (orderIds.Count == 0)
+        {
+            return new Dictionary<Guid, string>();
+        }
+
+        var rows = await db.OpenOrders.AsNoTracking().Where(o => orderIds.Contains(o.Id)).ToListAsync(cancellationToken);
+        return rows.ToDictionary(o => o.Id, o => o.Label);
+    }
+}
+
+internal sealed class KitchenTicketRepository(LocalDbContext db) : IKitchenTicketRepository
+{
+    public async Task<int> LastNumberAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken = default)
+    {
+        var saved = await db.KitchenTickets.AsNoTracking().Where(t => t.DeviceId == deviceId && t.CreatedAt >= fromUtc)
+            .Select(t => (int?)t.Number).MaxAsync(cancellationToken) ?? 0;
+        var staged = db.KitchenTickets.Local.Where(t => t.DeviceId == deviceId && t.CreatedAt >= fromUtc).Select(t => t.Number).DefaultIfEmpty(0).Max();
+        return Math.Max(saved, staged);
+    }
+
+    public async Task<IReadOnlyList<KitchenTicket>> ListForOrderAsync(Guid orderId, CancellationToken cancellationToken = default) =>
+        await db.KitchenTickets.AsNoTracking().Where(t => t.OrderId == orderId).OrderBy(t => t.Number).ToListAsync(cancellationToken);
+
+    public void Add(KitchenTicket ticket) => db.KitchenTickets.Add(ticket);
+
+    public async Task<IReadOnlyList<KitchenTicket>> ListCancelsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        await db.KitchenTickets.AsNoTracking()
+            .Where(t => t.BranchId == branchId && t.Kind == KitchenTicketKind.Cancel && t.CreatedAt >= fromUtc && t.CreatedAt < toUtc)
+            .OrderBy(t => t.CreatedAt).ToListAsync(cancellationToken);
 }

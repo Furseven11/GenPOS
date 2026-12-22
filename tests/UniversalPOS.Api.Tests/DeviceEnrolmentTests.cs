@@ -21,11 +21,11 @@ public sealed class DeviceEnrolmentTests(ApiFactory factory)
             JsonDocument.Parse("{}").RootElement.Clone()),
     ]);
 
-    private async Task<HttpStatusCode> PushAsync(string accessToken, Guid deviceId)
+    private async Task<HttpStatusCode> PushAsync(string accessToken, TestDevice device)
     {
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        using var response = await client.PostAsJsonAsync("/api/sync/push", Batch(deviceId));
+        using var response = await device.PushAsync(client, Batch(device.DeviceId));
         return response.StatusCode;
     }
 
@@ -50,7 +50,7 @@ public sealed class DeviceEnrolmentTests(ApiFactory factory)
         enrolled.BranchId.ShouldBe(business.BranchId);
         enrolled.DeviceId.ShouldBe(device.DeviceId);
         (enrolled.Tokens.AccessTokenExpiresAt - DateTimeOffset.UtcNow).ShouldBeLessThanOrEqualTo(TimeSpan.FromMinutes(15));
-        (await PushAsync(enrolled.Tokens.AccessToken, device.DeviceId)).ShouldBe(HttpStatusCode.OK);
+        (await PushAsync(enrolled.Tokens.AccessToken, device)).ShouldBe(HttpStatusCode.OK);
 
         var status = await device.Api.GetStatusAsync(enrolled.Tokens.AccessToken);
         status.TenantId.ShouldBe(business.TenantId);
@@ -58,7 +58,7 @@ public sealed class DeviceEnrolmentTests(ApiFactory factory)
         // Refresh rotates the refresh token.
         var refreshed = await device.RefreshAsync(enrolled.Tokens.RefreshToken);
         refreshed.RefreshToken.ShouldNotBe(enrolled.Tokens.RefreshToken);
-        (await PushAsync(refreshed.AccessToken, device.DeviceId)).ShouldBe(HttpStatusCode.OK);
+        (await PushAsync(refreshed.AccessToken, device)).ShouldBe(HttpStatusCode.OK);
 
         // Revocation: the still-unexpired access token and the refresh token stop working at once.
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -66,7 +66,7 @@ public sealed class DeviceEnrolmentTests(ApiFactory factory)
             await scope.ServiceProvider.GetRequiredService<RevokeDeviceHandler>().HandleAsync(device.DeviceId, "lost");
         }
 
-        (await PushAsync(refreshed.AccessToken, device.DeviceId)).ShouldBe(HttpStatusCode.Unauthorized);
+        (await PushAsync(refreshed.AccessToken, device)).ShouldBe(HttpStatusCode.Unauthorized);
         var ex = await Should.ThrowAsync<CloudRequestException>(() => device.RefreshAsync(refreshed.RefreshToken));
         ex.ProblemType.ShouldBe(DeviceProblemTypes.DeviceRevoked);
     }
@@ -170,7 +170,7 @@ public sealed class DeviceEnrolmentTests(ApiFactory factory)
         joined.BranchId.ShouldBe(business.BranchId);
         joined.Business.TenantCode.ShouldBe(business.TenantCode);
         joined.Business.LegalName.ShouldBe(business.LegalName);
-        (await PushAsync(joined.Tokens.AccessToken, second.DeviceId)).ShouldBe(HttpStatusCode.OK);
+        (await PushAsync(joined.Tokens.AccessToken, second)).ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -219,7 +219,7 @@ public sealed class DeviceEnrolmentTests(ApiFactory factory)
 
         var join = await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.JoinBranch, business.TenantCode, "MAIN");
         var again = await device.EnrolAsync(join, null);
-        (await PushAsync(again.Tokens.AccessToken, device.DeviceId)).ShouldBe(HttpStatusCode.OK);
+        (await PushAsync(again.Tokens.AccessToken, device)).ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]

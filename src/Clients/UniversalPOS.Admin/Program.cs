@@ -1,34 +1,201 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Serilog;
 using UniversalPOS.Admin.Components;
+using UniversalPOS.Admin;
+using UniversalPOS.Admin.Portal;
+using UniversalPOS.Application;
+using UniversalPOS.Application.Devices;
+using UniversalPOS.Infrastructure.Postgres;
+using UniversalPOS.Infrastructure.Postgres.Portal;
 
-var builder = WebApplication.CreateBuilder(args);
+Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateBootstrapLogger();
+var isAdmin = PortalCli.IsAdminCommand(args);
 
-builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
-
-// Sprint 01: the portal only shows Cloud API health. Base URL is configuration (CloudApi:BaseUrl).
-var apiBase = builder.Configuration["CloudApi:BaseUrl"]
-    ?? throw new InvalidOperationException("CloudApi:BaseUrl is not configured.");
-builder.Services.AddHttpClient("CloudApi", c =>
+try
 {
-    c.BaseAddress = new Uri(apiBase);
-    c.Timeout = TimeSpan.FromSeconds(5);
-});
+    var builder = WebApplication.CreateBuilder(isAdmin ? [] : args);
+    builder.Services.AddSerilog((services, lc) => lc
+        .ReadFrom.Configuration(builder.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext()
+        .WriteTo.Console());
 
-var app = builder.Build();
+    // Same database as the Cloud API (ConnectionStrings__Cloud from the environment or user-secrets, never the repo).
+    var connectionString = builder.Configuration.GetConnectionString("Cloud");
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        throw new InvalidOperationException("ConnectionStrings:Cloud is not set (user-secrets or the ConnectionStrings__Cloud variable).");
+    }
 
-if (!app.Environment.IsDevelopment())
+    builder.Services.AddUniversalPosPortalApplication();
+    builder.Services.AddUniversalPosPortalData(connectionString);
+    builder.Services.AddSingleton(builder.Configuration.GetSection(DeviceTokenOptions.Section).Get<DeviceTokenOptions>() ?? new DeviceTokenOptions());
+
+    // Portal sign-in: ASP.NET Core Identity, password + authenticator app (TOTP), lockout after 5 wrong tries.
+    builder.Services.AddIdentityCore<PortalUser>(o =>
+        {
+            o.Password.RequiredLength = 12;
+            o.Password.RequireDigit = false;
+            o.Password.RequireLowercase = false;
+            o.Password.RequireUppercase = false;
+            o.Password.RequireNonAlphanumeric = false;
+            o.Lockout.MaxFailedAccessAttempts = 5;
+            o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            o.Lockout.AllowedForNewUsers = true;
+            o.User.RequireUniqueEmail = true;
+        })
+        .AddEntityFrameworkStores<PortalIdentityDbContext>()
+        .AddUserStore<PortalUserStore>()
+        .AddSignInManager()
+        .AddClaimsPrincipalFactory<PortalClaimsFactory>()
+        .AddDefaultTokenProviders();
+
+    builder.Services.Configure<SecurityStampValidatorOptions>(o => o.OnRefreshingPrincipal = PortalClaims.KeepSignInMethodAsync);
+
+    var requireHttps = builder.Configuration.GetValue("Portal:RequireHttps", true);
+    var auth = builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme);
+    auth.AddIdentityCookies(c =>
+    {
+        c.ApplicationCookie?.Configure(o =>
+        {
+            o.Cookie.Name = "tm_portal";
+            o.Cookie.HttpOnly = true;
+            o.Cookie.SameSite = SameSiteMode.Strict;
+            // Always Secure in production; plain HTTP only for the LAN test in Steps 2-3 (Portal:RequireHttps=false).
+            o.Cookie.SecurePolicy = requireHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+            o.ExpireTimeSpan = TimeSpan.FromHours(builder.Configuration.GetValue("Portal:SessionHours", 8));
+            o.SlidingExpiration = true;
+            o.LoginPath = "/login";
+            o.AccessDeniedPath = "/login";
+        });
+        c.TwoFactorUserIdCookie?.Configure(o =>
+        {
+            o.Cookie.Name = "tm_portal_2fa";
+            o.Cookie.HttpOnly = true;
+            o.Cookie.SameSite = SameSiteMode.Strict;
+            o.Cookie.SecurePolicy = requireHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+        });
+        // Holds who Google said signed in, for a few minutes, until the account is matched (Lax: Google returns cross-site).
+        c.ExternalCookie?.Configure(o =>
+        {
+            o.Cookie.Name = "tm_portal_ext";
+            o.Cookie.HttpOnly = true;
+            o.Cookie.SameSite = SameSiteMode.Lax;
+            o.Cookie.SecurePolicy = requireHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+            o.ExpireTimeSpan = TimeSpan.FromMinutes(5);
+        });
+    });
+
+    // Optional "Sign in with Google" (still asks the authenticator code). Off unless both values are set in the server's .env.
+    var google = PortalGoogle.IsConfigured(builder.Configuration);
+    if (google)
+    {
+        auth.AddPortalGoogle(builder.Configuration, requireHttps);
+    }
+
+    builder.Services.AddSingleton(new PortalFeatures(google));
+    builder.Services.AddAuthorizationBuilder()
+        .AddPolicy(PortalClaims.PasswordOnly, p => p.RequireAuthenticatedUser())
+        .AddPolicy(PortalClaims.SignedInWithCode, p => p.RequireAuthenticatedUser().RequireClaim("amr", "mfa"))
+        .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireClaim("amr", "mfa").Build());
+    builder.Services.AddCascadingAuthenticationState();
+
+    // Cookie and antiforgery keys survive restarts (a volume in Docker); otherwise everyone is signed out on update.
+    var dp = builder.Services.AddDataProtection().SetApplicationName("TindahanMate.Portal");
+    if (builder.Configuration["Portal:KeysPath"] is { Length: > 0 } keys)
+    {
+        dp.PersistKeysToFileSystem(new DirectoryInfo(keys));
+    }
+
+    builder.Services.AddHealthChecks().AddDbContextCheck<PortalIdentityDbContext>("postgres");
+    builder.Services.AddRazorComponents();
+    builder.Services.AddTrustedProxyHeaders(builder.Configuration);
+    builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddSingleton<BackupStatusReader>();
+
+    var app = builder.Build();
+
+    if (isAdmin)
+    {
+        return await PortalCli.RunAsync(app.Services, args, Console.Out);
+    }
+
+    if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<PortalIdentityDbContext>().Database.MigrateAsync();
+    }
+
+    app.UseForwardedHeaders();
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseExceptionHandler("/error", createScopeForErrors: true);
+        if (requireHttps)
+        {
+            app.UseHsts();
+        }
+    }
+
+    // Security headers: nothing from other sites, no framing, no sniffing.
+    app.Use(async (context, next) =>
+    {
+        var h = context.Response.Headers;
+        h.ContentSecurityPolicy = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; " +
+                                  "frame-ancestors 'none'; form-action 'self'; base-uri 'self'";
+        h.XContentTypeOptions = "nosniff";
+        h.XFrameOptions = "DENY";
+        h["Referrer-Policy"] = "no-referrer";
+        h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+        await next();
+    });
+
+    app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+    app.UseSerilogRequestLogging();
+    app.UseAuthentication();
+    app.UseAuthorization();
+    app.UseAntiforgery();
+
+    app.MapStaticAssets().AllowAnonymous();
+    app.MapHealthChecks("/health").AllowAnonymous();
+    app.MapPost("/logout", async (SignInManager<PortalUser> signIn) =>
+    {
+        await signIn.SignOutAsync();
+        return Results.LocalRedirect("/login");
+    }).RequireAuthorization(PortalClaims.PasswordOnly);
+    if (google)
+    {
+        app.MapPortalGoogle();
+    }
+
+    // Monthly file for the accountant (Step 2 part B). Covered by the fallback policy (signed in with 2FA), like the pages.
+    app.MapGet("/reports/monthly.csv", async (HttpContext http, UniversalPOS.Application.Portal.PortalMonthlyExportHandler export, string? month, Guid? store) =>
+    {
+        if (month is null || !DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var first) || first.Year < 2020)
+        {
+            return Results.BadRequest("Choose a month.");
+        }
+
+        var rows = await export.DaysAsync(http.User.Actor(), store, first.Year, first.Month, http.RequestAborted);
+        return Results.File(UniversalPOS.Application.Portal.PortalMonthlyExportHandler.ToCsv(rows), "text/csv; charset=utf-8", $"tindahanmate-sales-{month}.csv");
+    });
+    app.MapRazorComponents<App>();
+
+    await app.RunAsync();
+    return 0;
+}
+catch (Exception ex) when (ex is not HostAbortedException)
 {
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    app.UseHsts();
+    Log.Fatal(ex, "Portal terminated unexpectedly");
+    return 1;
+}
+finally
+{
+    await Log.CloseAndFlushAsync();
 }
 
-app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-app.UseHttpsRedirection();
-
-app.UseAntiforgery();
-
-app.MapStaticAssets();
-app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
-
-await app.RunAsync();
+/// <summary>Entry point marker for WebApplicationFactory in tests.</summary>
+public partial class Program;

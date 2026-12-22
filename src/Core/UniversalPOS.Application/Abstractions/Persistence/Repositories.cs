@@ -69,4 +69,34 @@ public static class AppSettingKeys
 
     /// <summary>"true" when daily automatic backups are on.</summary>
     public const string BackupAutomaticEnabled = "backup.automatic_enabled";
+
+    /// <summary>Sync (Sprint 10): last time an upload finished with nothing left to send or every batch accepted.</summary>
+    public const string SyncLastSuccessAt = "sync.last_success_at";
+
+    /// <summary>Last time the device tried to upload.</summary>
+    public const string SyncLastAttemptAt = "sync.last_attempt_at";
+
+    /// <summary>The last upload error in plain words; empty after a successful upload.</summary>
+    public const string SyncLastError = "sync.last_error";
+
+    /// <summary>Hours without a successful upload before the "not synced" warning shows (default 24).</summary>
+    public const string SyncWarnAfterHours = "sync.warn_after_hours";
+
+    /// <summary>Sync download (Step 3): the server sequence number of the last master-data change applied here.</summary>
+    public const string SyncPullCursor = "sync.pull_cursor";
+
+    /// <summary>Downloaded records that could not be applied yet (JSON list, tried again on every download).</summary>
+    public const string SyncPullProblems = "sync.pull_problems";
+
+    /// <summary>JSON map: the cloud's id of a system role → this device's own role of the same code (Sprint 10 Step 3b).</summary>
+    public const string SyncRoleAliases = "sync.role_aliases";
+
+    /// <summary>JSON list of portal PIN resets already carried out on this device.</summary>
+    public const string SyncPinResets = "sync.pin_resets";
+
+    /// <summary>The last terminal snapshot queued for upload (without its time), so an unchanged one isn't sent again.</summary>
+    public const string SyncTerminalStateSent = "sync.terminal_state_sent";
+
+    /// <summary>The cloud id of the counter whose numbering this counter continues (restore from the cloud).</summary>
+    public const string TerminalContinuedFrom = "terminal.continued_from";
 }

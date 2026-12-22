@@ -13,6 +13,8 @@
   <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="EFCore.NamingConventions" />
+    <!-- Portal sign-in (Sprint 10 Step 2): ASP.NET Core Identity user, lockout and authenticator stores in PostgreSQL. -->
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -22,6 +24,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="UniversalPOS.Infrastructure.Tests" />
     <InternalsVisibleTo Include="UniversalPOS.Api.Tests" />
+    <InternalsVisibleTo Include="UniversalPOS.Portal.Tests" />
   </ItemGroup>
 
 </Project>

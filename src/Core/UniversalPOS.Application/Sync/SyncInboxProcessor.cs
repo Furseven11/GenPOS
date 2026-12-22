@@ -1,0 +1,350 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Abstractions.Sync;
+using UniversalPOS.Application.Cash;
+using UniversalPOS.Application.Catalog;
+using UniversalPOS.Application.Customers;
+using UniversalPOS.Application.EServices;
+using UniversalPOS.Application.Expenses;
+using UniversalPOS.Application.Inventory;
+using UniversalPOS.Application.Purchasing;
+using UniversalPOS.Application.Sales;
+
+namespace UniversalPOS.Application.Sync;
+
+/// <summary>
+/// Server side (Sprint 10 Step 1): turns inbox events into cloud tables. Checks every event belongs to the tenant and
+/// branch of the device that sent it; anything wrong or unreadable is parked with its reason and never blocks the rest.
+/// Step 1 writes the sales table; Step 2 part B adds payments, returns, stock movements, reorder levels, products, units,
+/// categories, customers and their ledger, suppliers and their ledger, e-wallet services, expenses and Z-readings.
+/// Step 3 files master data (catalog, customers, suppliers, stores, roles, users) for the devices' download.
+/// Other record types (open orders, settings) stay in the inbox as processed.
+/// </summary>
+public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTerminalStore terminals, IClock clock)
+{
+    public const int BatchSize = 200;
+
+    /// <returns>How many inbox rows were handled (processed or parked).</returns>
+    public async Task<int> RunOnceAsync(CancellationToken cancellationToken = default)
+    {
+        var pending = await store.NextPendingAsync(BatchSize, cancellationToken);
+        foreach (var e in pending)
+        {
+            string? problem;
+            try
+            {
+                problem = await ApplyAsync(e, cancellationToken);
+            }
+            catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException or KeyNotFoundException)
+            {
+                problem = $"Unreadable record: {ex.Message}";
+            }
+
+            if (problem is null)
+            {
+                await store.MarkProcessedAsync(e.Id, clock.UtcNow, cancellationToken);
+            }
+            else
+            {
+                await store.MarkParkedAsync(e.Id, problem, clock.UtcNow, cancellationToken);
+            }
+        }
+
+        return pending.Count;
+    }
+
+    /// <returns>null when applied; otherwise why it was parked.</returns>
+    private async Task<string?> ApplyAsync(PendingInboxEvent e, CancellationToken ct)
+    {
+        if (e.TenantId is not { } tenantId || e.BranchId is not { } branchId)
+        {
+            return "Received without a device scope (sent before Sprint 10); requeue after checking the device.";
+        }
+
+        using var doc = JsonDocument.Parse(e.PayloadJson);
+        var root = doc.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return "The record is not a JSON object.";
+        }
+
+        // Tenant and branch come from the device's token; the record must agree with them.
+        if (Guid(root, "tenantId") is { } payloadTenant && payloadTenant != tenantId)
+        {
+            return "The record belongs to another account than the device that sent it.";
+        }
+
+        if (Guid(root, "branchId") is { } payloadBranch && payloadBranch != branchId)
+        {
+            return "The record belongs to another store than the device that sent it.";
+        }
+
+        switch (e.EventType)
+        {
+            case SalesEvents.SaleCompleted:
+                await store.UpsertSaleAsync(new CloudSaleRow(
+                    Guid(root, "id") ?? e.AggregateId,
+                    tenantId,
+                    branchId,
+                    Guid(root, "deviceId") ?? e.SourceDeviceId,
+                    Guid(root, "userId"),
+                    Text(root, "number") ?? string.Empty,
+                    Text(root, "invoiceNumber"),
+                    Time(root, "occurredAt") ?? e.OccurredAt,
+                    Amount(root, "gross"),
+                    Amount(root, "lineDiscounts") + Amount(root, "saleDiscount") + Amount(root, "specialDiscounts"),
+                    Amount(root, "total"),
+                    Amount(root, "vat"),
+                    Text(root, "orderType"),
+                    root.TryGetProperty("lines", out var lines) && lines.ValueKind == JsonValueKind.Array ? lines.GetArrayLength() : 0,
+                    e.Id), ct);
+                await store.SetSaleExtrasAsync(tenantId, Guid(root, "id") ?? e.AggregateId, branchId, Time(root, "occurredAt") ?? e.OccurredAt,
+                    new CloudSaleExtras(
+                        Amount(root, "specialDiscounts"),
+                        Amount(root, "vatExemptions"),
+                        Amount(root, "vatableSales"),
+                        Amount(root, "vatExemptSales"),
+                        Amount(root, "zeroRatedSales"),
+                        Items(root, "lines").Sum(l => Amount(l, "costAmount")),
+                        Guid(root, "customerId"),
+                        Text(root, "channelName"),
+                        Amount(root, "channelCommission"),
+                        Int(root, "guestCount"),
+                        Items(root, "payments").Select(p => new CloudPaymentRow(Int(p, "lineNumber") ?? 0, Text(p, "methodCode") ?? "?",
+                            Text(p, "methodName") ?? Text(p, "methodCode") ?? "?", Amount(p, "amount"))).ToList()), ct);
+                await MovementsAsync(tenantId, branchId, root, ct);
+                return null;
+
+            case SalesEvents.SaleVoided:
+                if (Guid(root, "saleId") is not { } saleId)
+                {
+                    return "The void does not say which sale it voids.";
+                }
+
+                await store.MarkSaleVoidedAsync(tenantId, saleId, Time(root, "occurredAt") ?? e.OccurredAt,
+                    Text(root, "seriesNumber") ?? Text(root, "number"), ct);
+                await MovementsAsync(tenantId, branchId, root, ct);
+                return null;
+
+            case ReturnHandler.ReturnCompleted:
+                await store.AddReturnAsync(new CloudReturnRow(Guid(root, "id") ?? e.AggregateId, tenantId, branchId,
+                    Guid(root, "deviceId") ?? e.SourceDeviceId, Guid(root, "saleId"), Text(root, "number") ?? string.Empty, Text(root, "seriesNumber"),
+                    Amount(root, "total"), Amount(root, "vat"), Items(root, "lines").Sum(l => Amount(l, "costAmount")),
+                    Time(root, "occurredAt") ?? e.OccurredAt), ct);
+                await MovementsAsync(tenantId, branchId, root, ct);
+                return null;
+
+            case InventoryEvents.DocumentPosted:
+                await MovementsAsync(tenantId, branchId, root, ct);
+                return null;
+
+            case InventoryEvents.ReorderLevelSet:
+                if (Guid(root, "productId") is not { } productId)
+                {
+                    return "The reorder level does not say which product it is for.";
+                }
+
+                await store.SetReorderLevelAsync(tenantId, branchId, productId, Amount(root, "reorderLevel"), Long(root, "rowVersion"), ct);
+                return null;
+
+            case CatalogEvents.ProductCreated:
+            case CatalogEvents.ProductUpdated:
+                await FileAsync(e, tenantId, "product", root, null);
+                await store.UpsertMasterAsync(new CloudMasterRow("product", Guid(root, "id") ?? e.AggregateId, tenantId, Long(root, "rowVersion"),
+                    Text(root, "sku") ?? string.Empty, Text(root, "name") ?? string.Empty, Text(root, "type"), null, Guid(root, "baseUnitId"),
+                    Guid(root, "categoryId"), 0, 0, Bool(root, "isActive") ?? true), ct);
+                return null;
+
+            case CatalogEvents.UnitUpserted:
+                await FileAsync(e, tenantId, "unit", root, null);
+                await store.UpsertMasterAsync(new CloudMasterRow("unit", Guid(root, "id") ?? e.AggregateId, tenantId, Long(root, "rowVersion"),
+                    Text(root, "code") ?? string.Empty, Text(root, "name") ?? string.Empty, null, null, null, null, 0, 0, true), ct);
+                return null;
+
+            case CatalogEvents.CategoryUpserted:
+                await FileAsync(e, tenantId, "category", root, null);
+                await store.UpsertMasterAsync(new CloudMasterRow("category", Guid(root, "id") ?? e.AggregateId, tenantId, Long(root, "rowVersion"),
+                    string.Empty, Text(root, "name") ?? string.Empty, null, null, null, null, 0, 0, true), ct);
+                return null;
+
+            case CatalogEvents.BrandUpserted:
+                await FileAsync(e, tenantId, "brand", root, null);
+                return null;
+
+            case CatalogEvents.PriceListCreated:
+                await FileAsync(e, tenantId, "price_list", root, null);
+                return null;
+
+            case CatalogEvents.PriceSet:
+                if (Guid(root, "productId") is not { } pricedProduct || Guid(root, "priceListId") is null || Guid(root, "unitId") is null)
+                {
+                    return "The price does not say which product, unit and price list it is for.";
+                }
+
+                await FileAsync(e, tenantId, "price", root, pricedProduct);
+                return null;
+
+            case CustomerEvents.CustomerSaved:
+                await store.UpsertMasterAsync(new CloudMasterRow("customer", Guid(root, "id") ?? e.AggregateId, tenantId, Long(root, "rowVersion"),
+                    Text(root, "code") ?? string.Empty, Text(root, "name") ?? string.Empty, Text(root, "phone"), Text(root, "status"), null, null,
+                    Amount(root, "creditLimit"), Int(root, "termsDays") ?? 0, true), ct);
+                await FileAsync(e, tenantId, "customer", root, null);
+                return null;
+
+            case PurchasingEvents.SupplierSaved:
+                await store.UpsertMasterAsync(new CloudMasterRow("supplier", Guid(root, "id") ?? e.AggregateId, tenantId, Long(root, "rowVersion"),
+                    Text(root, "code") ?? string.Empty, Text(root, "name") ?? string.Empty, null, Text(root, "status"), null, null, 0,
+                    Int(root, "termsDays") ?? 0, true), ct);
+                await FileAsync(e, tenantId, "supplier", root, null);
+                return null;
+
+            case SyncEventTypes.TerminalState:
+            {
+                // A device reports only its own numbering.
+                if (Guid(root, "deviceId") != e.SourceDeviceId)
+                {
+                    return "The terminal numbers are for another device than the one that sent them.";
+                }
+
+                await terminals.SaveStateAsync(tenantId, branchId, e.SourceDeviceId, Long(root, "snapshotNo"), root.GetRawText(), clock.UtcNow, ct);
+                return null;
+            }
+
+            case SyncEventTypes.BranchCreated:
+            case SyncEventTypes.BranchUpdated:
+                await FileAsync(e, tenantId, "branch", root, null);
+                return null;
+
+            case SyncEventTypes.RoleCreated:
+            case SyncEventTypes.RoleUpdated:
+            {
+                var roleId = Guid(root, "id") ?? e.AggregateId;
+                if (Bool(root, "isSystem") == true && await store.CanonicalSystemRoleAsync(tenantId, roleId, Text(root, "code") ?? string.Empty, ct)
+                        is { } canonical)
+                {
+                    var node = JsonNode.Parse(root.GetRawText())!.AsObject();
+                    node["id"] = canonical;
+                    await store.FileMasterAsync(new CloudMasterIn(e.Id, tenantId, "role", canonical, null, 1, node.ToJsonString(), e.SourceDeviceId,
+                        clock.UtcNow, ContentOnly: true), ct);
+                    return null;
+                }
+
+                await FileAsync(e, tenantId, "role", root, null);
+                return null;
+            }
+
+            case SyncEventTypes.UserCreated:
+            case SyncEventTypes.UserUpdated:
+            {
+                // Roles are filed under the server's id of each system role, so every device can map them to its own.
+                var aliases = await store.RoleAliasesAsync(tenantId, ct);
+                var node = JsonNode.Parse(root.GetRawText())!.AsObject();
+                if (node["roles"] is JsonArray assigned)
+                {
+                    foreach (var a in assigned.OfType<JsonObject>())
+                    {
+                        if (System.Guid.TryParse(a["roleId"]?.GetValue<string>(), out var rid) && aliases.TryGetValue(rid, out var canonical))
+                        {
+                            a["roleId"] = canonical;
+                        }
+                    }
+                }
+
+                await store.FileMasterAsync(new CloudMasterIn(e.Id, tenantId, "user", Guid(root, "id") ?? e.AggregateId, null,
+                    Math.Max(1, Long(root, "rowVersion")), node.ToJsonString(), e.SourceDeviceId, clock.UtcNow), ct);
+                return null;
+            }
+
+            case CustomerEvents.TransactionPosted:
+            case PurchasingEvents.LedgerPosted:
+            {
+                var customer = e.EventType == CustomerEvents.TransactionPosted;
+                if (Guid(root, customer ? "customerId" : "supplierId") is not { } party)
+                {
+                    return "The ledger line does not say whose account it is.";
+                }
+
+                await store.AddLedgerLineAsync(customer ? "customer" : "supplier", new CloudLedgerRow(Guid(root, "id") ?? e.AggregateId, tenantId, branchId,
+                    party, Text(root, "type") ?? string.Empty, Amount(root, "amount"), Date(root, "dueDate"), Text(root, "referenceNumber"),
+                    Time(root, "occurredAt") ?? e.OccurredAt), ct);
+                return null;
+            }
+
+            case ServiceEvents.Recorded:
+                await store.AddServiceAsync(new CloudServiceRow(Guid(root, "id") ?? e.AggregateId, tenantId, branchId,
+                    Guid(root, "deviceId") ?? e.SourceDeviceId, Text(root, "number") ?? string.Empty, Text(root, "kind") ?? string.Empty,
+                    Text(root, "providerName") ?? Text(root, "providerCode") ?? string.Empty, Amount(root, "amount"), Amount(root, "fee"),
+                    Amount(root, "commission"), Time(root, "occurredAt") ?? e.OccurredAt), ct);
+                return null;
+
+            case ServiceEvents.Voided:
+                await store.MarkServiceVoidedAsync(tenantId, Guid(root, "id") ?? e.AggregateId, Time(root, "voidedAt") ?? e.OccurredAt, ct);
+                return null;
+
+            case ExpenseEvents.Recorded:
+                await store.AddExpenseAsync(new CloudExpenseRow(Guid(root, "id") ?? e.AggregateId, tenantId, branchId,
+                    Guid(root, "deviceId") ?? e.SourceDeviceId, Text(root, "number") ?? string.Empty,
+                    Date(root, "spentOn") ?? DateOnly.FromDateTime(e.OccurredAt.UtcDateTime), Text(root, "categoryName") ?? Text(root, "categoryCode") ?? "Other",
+                    Text(root, "description"), Amount(root, "amount"), Text(root, "paidFrom") ?? string.Empty, Time(root, "occurredAt") ?? e.OccurredAt), ct);
+                return null;
+
+            case ExpenseEvents.Voided:
+                await store.MarkExpenseVoidedAsync(tenantId, Guid(root, "id") ?? e.AggregateId, Time(root, "voidedAt") ?? e.OccurredAt, ct);
+                return null;
+
+            case CashEvents.ZReading:
+                await store.AddZReadingAsync(new CloudZReadingRow(Guid(root, "id") ?? e.AggregateId, tenantId, branchId,
+                    Guid(root, "deviceId") ?? e.SourceDeviceId, Long(root, "counter"),
+                    Date(root, "businessDate") ?? DateOnly.FromDateTime(e.OccurredAt.UtcDateTime), Amount(root, "previousGrandTotal"),
+                    Amount(root, "presentGrandTotal"), Amount(root, "net"), Time(root, "now") ?? e.OccurredAt), ct);
+                return null;
+
+            default:
+                return null; // kept in the inbox; its own table comes with the screen that needs it
+        }
+    }
+
+    /// <summary>Files a catalog record in the master store the devices download from (Step 3). Prices never change: version 1.</summary>
+    private Task<MasterFileResult> FileAsync(PendingInboxEvent e, Guid tenantId, string kind, JsonElement root, Guid? parentId) =>
+        store.FileMasterAsync(new CloudMasterIn(e.Id, tenantId, kind, Guid(root, "id") ?? e.AggregateId, parentId,
+            kind is "price" or "price_list" ? 1 : Math.Max(1, Long(root, "rowVersion")), root.GetRawText(), e.SourceDeviceId, clock.UtcNow));
+
+    private Task MovementsAsync(Guid tenantId, Guid branchId, JsonElement root, CancellationToken ct)
+    {
+        var list = Items(root, "movements")
+            .Where(m => Guid(m, "id") is not null && Guid(m, "productId") is not null)
+            .Select(m => new CloudMovementRow(Guid(m, "id")!.Value, Guid(m, "productId")!.Value, Text(m, "type") ?? string.Empty,
+                Amount(m, "quantityDelta"), Amount(m, "unitCost"), Time(m, "occurredAt") ?? clock.UtcNow))
+            .ToList();
+        return list.Count == 0 ? Task.CompletedTask : store.AddMovementsAsync(tenantId, branchId, list, ct);
+    }
+
+    private static IEnumerable<JsonElement> Items(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : [];
+
+    private static int? Int(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : null;
+
+    private static long Long(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var i) ? i : 0;
+
+    private static bool? Bool(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : null;
+
+    private static DateOnly? Date(JsonElement root, string name) =>
+        Text(root, name) is { Length: >= 10 } t && DateOnly.TryParseExact(t[..10], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var d) ? d : null;
+
+    private static Guid? Guid(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && v.TryGetGuid(out var g) ? g : null;
+
+    private static string? Text(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    private static decimal Amount(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDecimal() : 0m;
+
+    private static DateTimeOffset? Time(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && v.TryGetDateTimeOffset(out var t) ? t.ToUniversalTime() : null;
+}

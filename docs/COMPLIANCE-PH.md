@@ -192,6 +192,39 @@ covered staff; bills, order slips and kitchen tickets print "THIS DOCUMENT IS NO
 4. Are order type (dine-in/take-out), table and service charge lines on the invoice a "minor" change for an
    accredited POS?
 
+### Status in the app (Sprint 08e Step 3, app 0.19.0)
+
+Built as settings, defaults pending the practitioner: service charge as a VATable line (SVCCHG product; its tax category
+can be changed), computed before the SC/PWD discount on VAT-inclusive amounts, no discount on it; group SC/PWD by
+pro-rata (beneficiaries ÷ diners of each qualified item, VAT removed then 20 %) or ticked items, one register row per
+beneficiary; take-out/delivery items ticked, at most 3 per beneficiary; bills print "BILL - NOT AN INVOICE" and the
+input-tax note with no series number; cash tips are drawer lines, not sales. One SC/PWD type per bill.
+
+### Questions for the tax practitioner (added in Sprint 08e Step 3)
+
+1. Is the service charge worked out on VAT-inclusive menu prices, or on the VAT-exclusive amount?
+2. Is "split equally" as one invoice with several payments acceptable, or must each payer get their own invoice?
+3. May a senior and a PWD share one bill (one invoice with both discounts), or should they be separate invoices?
+4. Is the take-out limit better expressed as items per beneficiary (our setting) or as a peso amount?
+5. Are cash tips recorded only in the drawer (not sales) correct when they are passed in full to staff?
+
+### Status in the app (Sprint 08e Step 4, app 0.20.0)
+
+Delivery-app orders are typed in by hand and sold at the channel's own prices (a normal invoice at the price the
+customer pays, with a "Channel" line and the app's order number); the commission is kept on the sale for reports only and
+does not change the invoice, VAT or grand total. X/Z-readings add an order-type block (amounts of completed sales, no
+voids) with delivery channels, commission, guests and service charge. A "service charge to distribute" report supports
+RA 11360 (all service charges to covered employees, at least every two weeks).
+
+### Questions for the tax practitioner (added in Sprint 08e Step 4)
+
+1. For GrabFood/foodpanda orders, who issues the invoice to the customer: the store (at the app price, as built) or the
+   platform? Is the platform's commission an expense of the store supported by the platform's own invoice?
+2. When the platform pays the store net of commission, is recording the sale at the full app price with the commission
+   as a separate expense correct?
+3. Is the order-type/channel block on the X- and Z-readings acceptable as a minor change?
+4. Is the service charge distributed under RA 11360 treated as part of gross sales for VAT (it is VATable by default)?
+
 ### Questions for the tax practitioner (added in Sprint 09)
 
 1. After a device is lost and restored from a backup older than its last sale, the app continues the series after the
@@ -266,3 +299,21 @@ BIR RR 11-2004, RR 7-2024, RR 11-2024, RMC 77-2024, RMO 24-2023, RMC 72-2025, RR
 RMC 98-2026; RA 11976 (EOPT); RA 9994; RA 10754; NPC Circulars 16-03, 2022-04, 2023-06 — via BIR, NPC,
 Supreme Court E-Library, PwC, KPMG, Grant Thornton, Forvis Mazars, Baker McKenzie and Respicio & Co.
 summaries.
+
+### Status in the app (Sprint 10 Step 3c, app 0.22.0)
+
+A replacement counter can continue a broken, lost or retired counter's invoice, void and return series, Z-counter and
+grand total from the cloud (Settings › Sync › *Continue an old counter's numbers*). The old counter must be blocked first,
+each old counter is continued once, and only by a counter that has issued nothing. The cloud knows the numbers up to the
+old counter's last upload; the replacement's e-journal records where each series continues and that later numbers are
+not known. The BIR registration (accreditation, PTU, MIN) is **not** carried over: it belongs to the machine, so the new
+counter prints `NOT AN INVOICE` until its own is entered.
+
+### Questions for the tax practitioner (added in Sprint 10 Step 3c)
+
+1. When a POS machine breaks and is replaced, should the replacement continue the old machine's series, Z-counter and
+   grand total (as built), or start its own after the new PTU, with the old machine's last numbers reported to the RDO?
+2. If the old machine issued numbers after its last upload that can't be recovered, what does the RDO need (the e-journal
+   note, a sworn statement, a report of the last known number)?
+3. Is continuing on a replacement a minor or a major change?
+

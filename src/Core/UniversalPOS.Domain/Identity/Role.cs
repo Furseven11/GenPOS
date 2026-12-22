@@ -70,6 +70,31 @@ public sealed class Role : AuditableEntity, ITenantOwned
         Touch(now);
     }
 
+    /// <summary>
+    /// Takes the cloud's copy (Sprint 10 download). System roles keep their name and are never disabled; the Owner role
+    /// keeps every permission. Permissions this app version doesn't know yet (from a newer app) are left out. Without a
+    /// version (the cloud's copy of the same system role made on another device) the local version stays.
+    /// </summary>
+    public void ApplyRemote(string name, RoleStatus status, IEnumerable<string> permissions, long? rowVersion, DateTimeOffset updatedAt)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+        if (!IsSystem)
+        {
+            Name = Guard.Required(name, "Role name", 100);
+            Status = Enum.IsDefined(status) ? status : throw new DomainException("Unknown role status.");
+        }
+
+        if (!IsOwner)
+        {
+            ReplacePermissions(permissions.Where(Permissions.IsKnown));
+        }
+
+        if (rowVersion is { } v)
+        {
+            AdoptRemoteVersion(v, updatedAt);
+        }
+    }
+
     public void Disable(DateTimeOffset now)
     {
         if (IsSystem)

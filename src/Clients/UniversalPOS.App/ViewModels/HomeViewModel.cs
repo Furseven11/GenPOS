@@ -19,9 +19,11 @@ public sealed partial class HomeViewModel : PageViewModel
     private readonly UniversalPOS.App.Services.AutoBackupService _autoBackup;
 
     public HomeViewModel(CommandRunner runner, ICloudHealthProbe health, ICurrentSession session, INavigator navigator,
-        IAppEnvironment environment, UniversalPOS.App.Services.Updates.UpdateCenter updates, UniversalPOS.App.Services.AutoBackupService autoBackup)
+        IAppEnvironment environment, UniversalPOS.App.Services.Updates.UpdateCenter updates, UniversalPOS.App.Services.AutoBackupService autoBackup,
+        UniversalPOS.App.Services.Sync.SyncCenter sync)
         : base(runner)
     {
+        Sync = sync;
         _autoBackup = autoBackup;
         Updates = updates;
         _health = health;
@@ -36,6 +38,12 @@ public sealed partial class HomeViewModel : PageViewModel
 
     /// <summary>App updates: Home banner and the Settings "App updates" card.</summary>
     public UniversalPOS.App.Services.Updates.UpdateCenter Updates { get; }
+
+    /// <summary>Upload to the cloud (Sprint 10): the Home "not synced" warning.</summary>
+    public UniversalPOS.App.Services.Sync.SyncCenter Sync { get; }
+
+    [RelayCommand]
+    private Task OpenSyncAsync() => _navigator.GoToAsync(Routes.Sync);
 
     /// <summary>Local date and time on the header, e.g. "Sat, Dec 12, 2026 · 7:12 PM"; the page ticks it.</summary>
     [ObservableProperty]

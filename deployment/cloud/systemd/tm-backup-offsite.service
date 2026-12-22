@@ -1,0 +1,10 @@
+# Weekly offsite copy of the newest encrypted backup (rclone; only when TM_OFFSITE is set) (installed by install.sh).
+[Unit]
+Description=TindahanMate weekly offsite copy
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=DOCKER_HOST=unix://%t/docker.sock
+ExecStart=/srv/tindahanmate/app/deployment/cloud/scripts/tm-backup.sh offsite
+Nice=10

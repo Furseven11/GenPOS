@@ -93,6 +93,7 @@ public static class SearchPlaces
         Setting("Backup, restore and move to another device", "backup back up restore move transfer copy usb file another device new phone recover import",
             "backup", [Permissions.BackupExport, Permissions.BackupRestore]),
         Setting("Cloud account", "cloud account link sync online backup", "cloudaccount", [Permissions.BusinessLink]),
+        Setting("Sync with the cloud", "sync upload cloud server online waiting not synced records", "sync", Everyone),
         Setting("App updates", "app update updates new version upgrade install download check for updates", "settings", Everyone),
         Setting("Change my PIN or password", "change pin password my account credentials", "changecredentials", Everyone),
     ];

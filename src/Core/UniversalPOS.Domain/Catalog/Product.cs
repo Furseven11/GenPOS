@@ -199,6 +199,54 @@ public sealed class Product : AuditableEntity, ITenantOwned
         Touch(now);
     }
 
+    /// <summary>
+    /// Sync download (server wins): takes the server's copy of the product, its pack sizes and barcodes. The photo stays as
+    /// it is on this device (photos are not synced). The base unit can't change: the stock ledger counts in it.
+    /// </summary>
+    public void ApplyRemote(RemoteProduct remote, long rowVersion, DateTimeOffset updatedAt)
+    {
+        ArgumentNullException.ThrowIfNull(remote);
+        if (remote.BaseUnitId != BaseUnitId)
+        {
+            throw new DomainException("The product's base unit can't change.");
+        }
+
+        var units = remote.Units.Where(u => u.UnitId != BaseUnitId).ToList();
+        if (units.Any(u => u.QuantityInBase <= Quantity.Zero) || units.Select(u => u.UnitId).Distinct().Count() != units.Count)
+        {
+            throw new DomainException("The product's pack sizes are not valid.");
+        }
+
+        var codes = remote.Barcodes.Select(b => (Code: BarcodeRules.Normalize(b.Code), b.UnitId)).ToList();
+        if (codes.Count > MaxBarcodes || codes.Select(c => c.Code).Distinct().Count() != codes.Count
+            || codes.Any(c => c.UnitId != BaseUnitId && units.All(u => u.UnitId != c.UnitId)))
+        {
+            throw new DomainException("The product's barcodes are not valid.");
+        }
+
+        // Validate everything before changing anything.
+        var sku = CatalogText.Sku(remote.Sku);
+        Guard.Required(remote.Name, "Product name", NameMaxLength);
+        Guard.Optional(remote.ReceiptName, "Receipt name", ReceiptNameMaxLength);
+        Guard.NotEmpty(remote.TaxCategoryId, "Tax category");
+        if (!Enum.IsDefined(remote.Type))
+        {
+            throw new DomainException("Unknown product type.");
+        }
+
+        Sku = sku;
+        SetDetails(remote.Name, remote.ReceiptName, remote.Type, remote.TaxCategoryId, remote.CategoryId, remote.BrandId, remote.AllowPriceOverride);
+        ScPwdQualified = remote.ScPwdQualified;
+        Bnpc = remote.Bnpc;
+        Returnable = remote.Returnable;
+        IsActive = remote.IsActive;
+        _units.RemoveAll(u => u.UnitId != BaseUnitId);
+        _units.AddRange(units.Select(u => new ProductUnit(u.UnitId, u.QuantityInBase)));
+        _barcodes.Clear();
+        _barcodes.AddRange(codes.Select(c => new ProductBarcode(c.Code, c.UnitId)));
+        AdoptRemoteVersion(rowVersion, updatedAt);
+    }
+
     private void SetDetails(string name, string? receiptName, ProductType type, Guid taxCategoryId, Guid? categoryId, Guid? brandId,
         bool allowPriceOverride)
     {
@@ -250,3 +298,21 @@ public sealed class ProductBarcode
 
     public Guid UnitId { get; private set; }
 }
+
+/// <summary>The server's copy of a product, as the sync download hands it to <see cref="Product.ApplyRemote"/>.</summary>
+public sealed record RemoteProduct(
+    string Sku,
+    string Name,
+    string? ReceiptName,
+    ProductType Type,
+    Guid BaseUnitId,
+    Guid TaxCategoryId,
+    Guid? CategoryId,
+    Guid? BrandId,
+    bool AllowPriceOverride,
+    bool ScPwdQualified,
+    bool Bnpc,
+    bool Returnable,
+    bool IsActive,
+    IReadOnlyList<(Guid UnitId, Quantity QuantityInBase)> Units,
+    IReadOnlyList<(string Code, Guid UnitId)> Barcodes);

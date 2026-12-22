@@ -162,6 +162,16 @@ internal sealed partial class FakeStore : ISupplierRepository, ISupplierLedgerRe
             v.Count, v.Sum(x => x.Total.Amount)));
     }
 
+    Task<IReadOnlyList<FoodSaleRow>> IReportQueries.FoodSalesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<FoodSaleRow>>(Completed(branchId, fromUtc, toUtc)
+            .Where(s => s.OrderType != OrderType.None)
+            .OrderBy(s => s.OccurredAt)
+            .Select(s => new FoodSaleRow(s.Id, s.OccurredAt, s.OrderType.ToString(), s.ChannelId, s.ChannelName, s.ServerUserId ?? s.UserId,
+                Users.FirstOrDefault(u => u.Id == (s.ServerUserId ?? s.UserId))?.DisplayName ?? "Unknown", s.GuestCount, s.Total.Amount,
+                s.ServiceChargeTotal.Amount, s.ChannelCommission.Amount))
+            .ToList());
+
     Task<IReadOnlyList<HourAggregate>> IReportQueries.SalesByHourAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
         CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<HourAggregate>>(Completed(branchId, fromUtc, toUtc)

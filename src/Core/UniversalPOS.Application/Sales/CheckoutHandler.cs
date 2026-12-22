@@ -77,7 +77,8 @@ public sealed class CheckoutHandler(
     ICustomerLedgerRepository customerLedgerRepository,
     ComplianceService compliance,
     IDiscountBeneficiaryRepository beneficiaries,
-    Cash.CashDrawer drawer)
+    Cash.CashDrawer drawer,
+    Food.OpenOrderHandler openOrders)
 {
     public const string SalePrefix = "SAL";
     public const string VoidPrefix = "VOD";
@@ -105,7 +106,18 @@ public sealed class CheckoutHandler(
             throw new ValidationException("The cart is empty.");
         }
 
-        var tenders = Tenders(priced.Settings, command.Tenders);
+        Domain.Food.OpenOrder? openOrder = null;
+        if (command.OpenOrderId is { } openOrderId)
+        {
+            openOrder = await openOrders.CheckPaymentAsync(actor, openOrderId, command.Cart, cancellationToken);
+        }
+        else if (command.Cart.Lines.Any(l => l.OrderLineId is not null))
+        {
+            throw new ValidationException("These items belong to an open order. Open the order to pay it.");
+        }
+
+        var tip = await TipAsync(actor, command, priced, cancellationToken);
+        var tenders = Tenders(priced.Settings, command.Tenders, tip);
         var charged = new Money(tenders.Where(t => t.MethodCode == PaymentMethodSetting.AccountCode).Sum(t => t.Given.Amount));
         var customerId = command.Cart.CustomerId is { } cid && cid != Guid.Empty ? cid : (Guid?)null;
         CreditCheck? credit = null;
@@ -138,8 +150,13 @@ public sealed class CheckoutHandler(
 
         var buyer = await BuyerAsync(command.Buyer, cancellationToken);
         var recipient = await RecipientAsync(command.DiscountRecipient, cancellationToken);
-        var protectedId = special is null ? null : await compliance.ProtectAsync(special.IdText, cancellationToken);
-        var protectedSpecialTin = special?.Tin is null ? null : await compliance.ProtectAsync(special.Tin, cancellationToken);
+        var protectedPeople = new List<(string Id, string? Tin)>();
+        foreach (var person in special?.People ?? [])
+        {
+            protectedPeople.Add((await compliance.ProtectAsync(person.IdText, cancellationToken),
+                person.Tin is null ? null : await compliance.ProtectAsync(person.Tin, cancellationToken)));
+        }
+
         var now = clock.UtcNow;
         var registration = await compliance.RegistrationAsync(actor.DeviceId, now, cancellationToken);
         var shift = await drawer.ShiftAsync(actor, cancellationToken);
@@ -150,33 +167,54 @@ public sealed class CheckoutHandler(
             var number = await numberer.NextAsync(actor.BranchId, actor.DeviceId, SalePrefix, ct);
             var invoiceNumber = await compliance.NextNumberAsync(actor, SeriesType.Invoice, ct);
             DiscountBeneficiary? beneficiary = null;
-            if (special is not null)
+            var group = new List<GroupBeneficiary>();
+            for (var i = 0; i < (special?.People.Count ?? 0); i++)
             {
-                beneficiary = special.Existing;
-                if (beneficiary is null)
+                var person = special!.People[i];
+                var (protectedId, protectedTin) = protectedPeople[i];
+                var b = person.Existing;
+                if (b is null)
                 {
-                    beneficiary = Rule(() => new DiscountBeneficiary(ids.NewId(), actor.TenantId, special.Rule.Code, special.Name, protectedId!,
-                        special.IdLookup, DiscountBeneficiary.Last4(special.NormalizedId), protectedSpecialTin, customer?.Id, now, actor.UserId));
-                    beneficiaries.Add(beneficiary);
+                    b = Rule(() => new DiscountBeneficiary(ids.NewId(), actor.TenantId, special.Rule.Code, person.Name, protectedId,
+                        person.IdLookup, DiscountBeneficiary.Last4(person.NormalizedId), protectedTin, i == 0 ? customer?.Id : null, now, actor.UserId));
+                    beneficiaries.Add(b);
                 }
-                else if (beneficiary.Name != special.Name || (protectedSpecialTin is not null) || (customer is not null && beneficiary.CustomerId != customer.Id))
+                else if (b.Name != person.Name || protectedTin is not null || (i == 0 && customer is not null && b.CustomerId != customer.Id))
                 {
-                    var b = beneficiary;
-                    Rule(() => b.Update(special.Name, protectedId!, DiscountBeneficiary.Last4(special.NormalizedId),
-                        protectedSpecialTin ?? b.TinProtected, customer?.Id ?? b.CustomerId));
+                    var existing = b;
+                    Rule(() => existing.Update(person.Name, protectedId, DiscountBeneficiary.Last4(person.NormalizedId),
+                        protectedTin ?? existing.TinProtected, i == 0 ? customer?.Id ?? existing.CustomerId : existing.CustomerId));
                 }
+
+                beneficiary ??= b;
+                group.Add(new GroupBeneficiary(b.Id, person.Name));
             }
 
+            var channel = priced.Channel is { } ch
+                ? new SaleChannel(ch.Id, ch.Name, string.IsNullOrWhiteSpace(command.Cart.ChannelOrderId) ? null : command.Cart.ChannelOrderId.Trim(),
+                    ch.CommissionPercent)
+                : null;
+            var (guests, server) = openOrder is null ? (0, (Guid?)null) : Food.OpenOrderHandler.Covers(openOrder);
             var extras = new SaleExtras(invoiceNumber, special?.Request, beneficiary?.Id, special?.Name, buyer.Name, buyer.Address, buyer.TinProtected, recipient,
-                command.Cart.OrderType);
+                command.Cart.OrderType, special is { IsGroup: true } ? group : null, channel, guests, server);
             var saleId = ids.NewId();
             sale = Rule(() => new Sale(saleId, actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, number, command.Cart.PriceMode,
                 customerName, priced.Drafts, priced.SaleDiscount, tenders, now, actor.ApprovedBy, customer?.Id, extras));
             sales.Add(sale);
+            if (openOrder is not null)
+            {
+                await openOrders.ClosePaidAsync(actor, openOrder, command.Cart, sale, ct);
+            }
+
             await compliance.AddTotalsAsync(actor, DocumentTypes.Sale, sale.Id, invoiceNumber, TotalsDelta.ForSale(sale), ct);
             drawer.Record(actor, shift, Domain.Cash.CashMovementKind.Sale, sale.Id, invoiceNumber,
                 sale.Payments.Select(p => new Cash.DrawerLine(p.MethodCode, p.MethodName, priced.Settings.Method(p.MethodCode)?.IsCash == true,
                     p.Amount.Amount)), now);
+            if (tip > 0)
+            {
+                drawer.RecordTip(actor, shift, sale.Id, invoiceNumber, tip, now);
+            }
+
             if (sale.ChargedAmount > Money.Zero)
             {
                 charge = await customerLedger.PostAsync(actor, customer!, CustomerTransactionType.Charge, sale.ChargedAmount,
@@ -218,6 +256,11 @@ public sealed class CheckoutHandler(
                     invoice = invoiceNumber,
                     special = sale.SpecialDiscountType,
                     specialDiscount = sale.SpecialDiscounts.Amount,
+                    beneficiaries = sale.Beneficiaries.Count == 0 ? (int?)null : sale.Beneficiaries.Count,
+                    tip = tip > 0 ? tip : (decimal?)null,
+                    openOrder = openOrder?.Label,
+                    channel = sale.ChannelName,
+                    channelOrder = sale.ChannelOrderId,
                     approvedBy = actor.ApprovedBy,
                 })), ct);
             var creditInfo = charge is not null && customer is not null
@@ -537,7 +580,29 @@ public sealed class CheckoutHandler(
         return approved;
     }
 
-    private static IReadOnlyList<TenderDraft> Tenders(SalesSettings settings, IReadOnlyList<TenderInput> tenders)
+    /// <summary>Checks a cash tip (food service with tips switched on).</summary>
+    private async Task<decimal> TipAsync(Actor actor, CompleteSaleCommand command, PricingResult priced, CancellationToken ct)
+    {
+        if (command.Tip == 0)
+        {
+            return 0m;
+        }
+
+        if (command.Tip < 0 || command.Tip != decimal.Round(command.Tip, 2) || command.Tip > 100_000m)
+        {
+            throw new ValidationException("Enter the tip in pesos and centavos.");
+        }
+
+        if (!(await pricer.FoodSettingsAsync(actor.TenantId, ct)).Tips || command.Cart.OrderType == OrderType.None)
+        {
+            throw new ValidationException("Tips are switched off (Food service settings).");
+        }
+
+        return command.Tip;
+    }
+
+    /// <summary>The payments; a cash tip is taken out of the first cash payment (the customer handed it over with the bill).</summary>
+    private static IReadOnlyList<TenderDraft> Tenders(SalesSettings settings, IReadOnlyList<TenderInput> tenders, decimal tip = 0)
     {
         ArgumentNullException.ThrowIfNull(tenders);
         var result = new List<TenderDraft>();
@@ -568,6 +633,17 @@ public sealed class CheckoutHandler(
             throw new ValidationException("Enter the payment.");
         }
 
+        if (tip > 0)
+        {
+            var cashIndex = result.FindIndex(t => t.IsCash);
+            if (cashIndex < 0 || result[cashIndex].Given.Amount <= tip)
+            {
+                throw new ValidationException("A tip is taken in cash: enter the cash handed over, tip included.");
+            }
+
+            result[cashIndex] = result[cashIndex] with { Given = new Money(result[cashIndex].Given.Amount - tip) };
+        }
+
         return result;
     }
 
@@ -589,6 +665,7 @@ public sealed class CheckoutHandler(
         // The layout is the one in force when the sale was made: a sale from before registration stays unregistered.
         registration ??= await compliance.RegistrationAsync(sale.DeviceId, sale.OccurredAt, ct);
         SpecialReceiptInfo? special = null;
+        var group = new List<SpecialReceiptInfo>();
         if (sale.SpecialDiscountType is { } type && sale.BeneficiaryId is { } bid)
         {
             beneficiary ??= await beneficiaries.GetAsync(bid, ct);
@@ -600,12 +677,24 @@ public sealed class CheckoutHandler(
                     : beneficiary.MaskedId;
             var tin = registration is not null && beneficiary is not null ? await compliance.UnprotectOrNullAsync(beneficiary.TinProtected, ct) : null;
             special = new SpecialReceiptInfo(type, rule?.Name ?? type, rule?.IdLabel ?? "ID", sale.BeneficiaryName ?? beneficiary?.Name ?? "-", idText, tin);
+            foreach (var member in sale.Beneficiaries)
+            {
+                var person = member.BeneficiaryId == bid && beneficiary is not null ? beneficiary : await beneficiaries.GetAsync(member.BeneficiaryId, ct);
+                var memberId = person is null
+                    ? "-"
+                    : registration is not null
+                        ? await compliance.UnprotectOrNullAsync(person.IdNumberProtected, ct) ?? "-"
+                        : person.MaskedId;
+                var memberTin = registration is not null && person is not null ? await compliance.UnprotectOrNullAsync(person.TinProtected, ct) : null;
+                group.Add(new SpecialReceiptInfo(type, rule?.Name ?? type, rule?.IdLabel ?? "ID", member.Name, memberId, memberTin,
+                    member.SpecialDiscount.Amount));
+            }
         }
 
         var buyerTin = await compliance.UnprotectOrNullAsync(sale.BuyerTinProtected, ct);
         var data = new ReceiptData(profile?.DisplayName ?? "Store", branch?.Name ?? string.Empty, branch?.Address, sale, cashier,
             StoreTime.ToLocal(sale.OccurredAt, zone), settings.ReceiptFooter, saleVoid?.SeriesNumber ?? saleVoid?.Number,
-            reprint ? StoreTime.ToLocal(clock.UtcNow, zone) : null, credit, registration, special, buyerTin);
+            reprint ? StoreTime.ToLocal(clock.UtcNow, zone) : null, credit, registration, special, buyerTin, group.Count > 0 ? group : null);
         return ReceiptBuilder.Build(data, width);
     }
 
@@ -650,6 +739,18 @@ public sealed class CheckoutHandler(
         s.InvoiceNumber,
         s.SpecialDiscountType,
         s.BeneficiaryId,
+        SpecialSplit = s.SpecialSplit.ToString(),
+        s.SpecialDiners,
+        Beneficiaries = s.Beneficiaries.Select(b => new
+        {
+            b.Position,
+            b.BeneficiaryId,
+            b.Name,
+            Gross = b.Gross.Amount,
+            SpecialDiscount = b.SpecialDiscount.Amount,
+            VatExemption = b.VatExemption.Amount,
+            Net = b.Net.Amount,
+        }),
         SpecialDiscounts = s.SpecialDiscounts.Amount,
         VatExemptions = s.VatExemptions.Amount,
         s.BuyerName,
@@ -658,6 +759,13 @@ public sealed class CheckoutHandler(
         s.DiscountRecipientIdLast4,
         PriceMode = s.PriceMode.ToString(),
         OrderType = s.OrderType.ToString(),
+        s.ChannelId,
+        s.ChannelName,
+        s.ChannelOrderId,
+        s.ChannelCommissionPercent,
+        ChannelCommission = s.ChannelCommission.Amount,
+        s.GuestCount,
+        s.ServerUserId,
         s.CustomerName,
         s.CustomerId,
         Charged = s.ChargedAmount.Amount,
@@ -699,6 +807,7 @@ public sealed class CheckoutHandler(
             SpecialKind = l.SpecialKind?.ToString(),
             SpecialDiscount = l.SpecialDiscount.Amount,
             VatExemption = l.VatExemption.Amount,
+            l.SpecialShare,
             l.Note,
             l.ParentLineNumber,
         }),

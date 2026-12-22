@@ -1,0 +1,59 @@
+@page "/changes"
+@inject PortalPeopleHandler Handler
+@inject IPortalQueries Queries
+
+<PageTitle>Lost edits · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Lost edits</h1>
+        <p class="muted">When a record was changed in two places before they synced, the copy here wins and every device takes it. The other change is listed here so you can redo it if it was the right one.</p>
+    </div>
+</div>
+
+<section class="card">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">When</th>
+                    <th scope="col">What</th>
+                    <th scope="col">Record</th>
+                    <th scope="col">Changed on</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Rows.Count == 0)
+                {
+                    <tr><td colspan="4" class="empty">No lost edits.</td></tr>
+                }
+                @foreach (var c in Rows)
+                {
+                    <tr>
+                        <td>@Fmt.When(c.At, Zone)</td>
+                        <td>@c.Kind</td>
+                        <td>@c.Record</td>
+                        <td>@c.Device</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="muted small">Shows the newest @PortalPeopleHandler.ConflictsShown.</p>
+</section>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    private IReadOnlyList<PortalConflictRow> Rows { get; set; } = [];
+
+    private TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        Rows = await Handler.ConflictsAsync(actor);
+        Zone = PortalPeriod.Zone((await Queries.StoresAsync(actor.TenantId)).FirstOrDefault()?.TimeZone);
+    }
+}

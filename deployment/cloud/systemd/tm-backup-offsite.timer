@@ -1,0 +1,9 @@
+[Unit]
+Description=TindahanMate offsite copy every Sunday at 04:15
+
+[Timer]
+OnCalendar=Sun *-*-* 04:15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

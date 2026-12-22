@@ -142,6 +142,34 @@ public sealed class SalesFoodTests : IDisposable
     }
 
     [Fact]
+    public async Task The_Sell_till_leaves_menu_items_to_the_Carinderia_till()
+    {
+        await SetUpAsync();
+        var m = await MenuSetUpAsync();
+
+        var store = await Till.ListTilesAsync(null, null, exceptMenu: true);
+        store.ShouldContain(t => t.ProductId == m.Coke);
+        store.ShouldNotContain(t => t.ProductId == m.Adobo || t.ProductId == m.Rice || t.ProductId == m.MealA);
+        var food = await Till.ListTilesAsync(null, null, menuOnly: true, exceptMenu: true);
+        food.ShouldNotContain(t => t.ProductId == m.Coke);
+        food.ShouldContain(t => t.ProductId == m.Adobo);
+        (await Till.ListTilesAsync("coke", null, exceptMenu: true)).Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Dine_in_take_out_and_delivery_need_food_service_on()
+    {
+        await SetUpAsync();
+        var m = await MenuSetUpAsync();
+        await Food.SaveSettingsAsync(new SaveFoodSettingsCommand(FoodSettings.Default));
+
+        var ex = await Should.ThrowAsync<ValidationException>(() =>
+            Till.PriceAsync(new CartInput(PriceMode.Auto, [new CartLineInput(m.Coke, Unit("PC"), 1)], OrderType: OrderType.DineIn)));
+        ex.Message.ShouldContain("food service");
+        (await Till.PriceAsync(new CartInput(PriceMode.Auto, [new CartLineInput(m.Coke, Unit("PC"), 1)]))).Total.ShouldBeGreaterThan(0m);
+    }
+
+    [Fact]
     public async Task Only_menu_items_can_be_ticked_sold_out()
     {
         await SetUpAsync();

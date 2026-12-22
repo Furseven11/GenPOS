@@ -44,6 +44,13 @@ public sealed record ReturnRow(DateTimeOffset OccurredAt, string Number, string?
 
 public sealed record JournalDocRow(DateTimeOffset OccurredAt, string DocumentType, string DocumentNumber, string? UserName);
 
+/// <summary>
+/// One completed food sale (order type not None) for the food reports (Sprint 08e Step 4). <paramref name="ServerUserId"/> is who
+/// opened the order, or the cashier for a sale rung up straight at the till.
+/// </summary>
+public sealed record FoodSaleRow(Guid SaleId, DateTimeOffset OccurredAt, string OrderType, Guid? ChannelId, string? ChannelName, Guid ServerUserId,
+    string ServerName, int GuestCount, decimal Total, decimal ServiceCharge, decimal Commission);
+
 /// <summary>Read-only report queries over the store's local records (SQL over indexed columns).</summary>
 public interface IReportQueries
 {
@@ -78,6 +85,9 @@ public interface IReportQueries
     Task<IReadOnlyList<VoidRow>> VoidsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ReturnRow>> ReturnsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
+
+    /// <summary>Completed food sales in a period, one row each (Sprint 08e Step 4).</summary>
+    Task<IReadOnlyList<FoodSaleRow>> FoodSalesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
 
     /// <summary>E-journal entries of a document type on a terminal (e.g. REPRINT).</summary>
     Task<IReadOnlyList<JournalDocRow>> JournalDocumentsAsync(Guid deviceId, string documentType, DateTimeOffset fromUtc, DateTimeOffset toUtc,

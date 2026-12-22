@@ -17,6 +17,7 @@ public sealed class StartupUpgradeHandler(
     IAppSettingsRepository appSettings,
     IUserRepository users,
     IRoleRepository roles,
+    IDeviceRepository devices,
     CatalogSeeder catalogSeeder,
     IUnitOfWork unitOfWork,
     IOutboxWriter outbox,
@@ -25,7 +26,8 @@ public sealed class StartupUpgradeHandler(
 {
     public const string PermissionCatalogVersionKey = "identity.permission_catalog_version";
 
-    public async Task RunAsync(CancellationToken cancellationToken = default)
+    /// <param name="appVersion">The running app's version: kept on this device's record, which linking and uploads report.</param>
+    public async Task RunAsync(string? appVersion = null, CancellationToken cancellationToken = default)
     {
         var context = await deviceContext.GetAsync(cancellationToken);
         if (context is null)
@@ -36,6 +38,12 @@ public sealed class StartupUpgradeHandler(
         await unitOfWork.ExecuteAsync(async ct =>
         {
             var now = clock.UtcNow;
+            if (!string.IsNullOrWhiteSpace(appVersion) && await devices.GetAsync(context.DeviceId, ct) is { } device
+                && device.AppVersion != appVersion)
+            {
+                device.RecordSeen(appVersion, now); // was stuck at the version the business was created with
+            }
+
             await catalogSeeder.EnsureAsync(context.TenantId, now, ct);
 
             // Roles exist only once the first user has been created; until then there is nothing to upgrade.

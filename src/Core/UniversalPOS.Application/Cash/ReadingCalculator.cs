@@ -42,11 +42,46 @@ internal static class ReadingCalculator
         CashReason.Other => "Other",
         CashReason.SupplierPayment => "Supplier payment",
         CashReason.ServiceFloat => "Service wallet",
+        CashReason.Tip => "Tip",
         _ => "No sale",
+    };
+
+    /// <summary>Order-type, delivery channel and service charge lines (Sprint 08e Step 4) from the period's sales, voided ones left out.</summary>
+    public static ReadingTotals WithFood(ReadingTotals totals, IReadOnlyList<Sale> sales)
+    {
+        var food = sales.Where(s => s.OrderType != OrderType.None && s.Status == SaleStatus.Completed).ToList();
+        if (food.Count == 0)
+        {
+            return totals;
+        }
+
+        return totals with
+        {
+            OrderTypes = food.GroupBy(s => s.OrderType).OrderBy(g => g.Key)
+                .Select(g => new OrderTypeTotal(TypeName(g.Key), g.Count(), g.Sum(s => s.Total.Amount))).ToList(),
+            ServiceCharge = food.Sum(s => s.ServiceChargeTotal.Amount),
+            Channels = food.Where(s => s.ChannelId is not null).GroupBy(s => s.ChannelId)
+                .Select(g => new ChannelTotal(g.OrderByDescending(s => s.OccurredAt).First().ChannelName!, g.Count(), g.Sum(s => s.Total.Amount),
+                    g.Sum(s => s.ChannelCommission.Amount)))
+                .OrderBy(c => c.Name, StringComparer.Ordinal).ToList(),
+            Guests = food.Sum(s => s.GuestCount),
+        };
+    }
+
+    private static string TypeName(OrderType type) => type switch
+    {
+        OrderType.DineIn => "Dine-in",
+        OrderType.TakeOut => "Take-out",
+        _ => "Delivery",
     };
 
     /// <summary>Totals of a shift from its own sales and movements.</summary>
     public static ReadingTotals Shift(CashSession shift, IReadOnlyList<CashMovement> movements, IReadOnlyList<Sale> sales,
+        IReadOnlyDictionary<Guid, string> names, string number, DateOnly businessDate, DateTimeOffset fromLocal, DateTimeOffset toLocal,
+        string preparedBy, string? approvedBy, bool soFar) =>
+        WithFood(ShiftOnly(shift, movements, sales, names, number, businessDate, fromLocal, toLocal, preparedBy, approvedBy, soFar), sales);
+
+    private static ReadingTotals ShiftOnly(CashSession shift, IReadOnlyList<CashMovement> movements, IReadOnlyList<Sale> sales,
         IReadOnlyDictionary<Guid, string> names, string number, DateOnly businessDate, DateTimeOffset fromLocal, DateTimeOffset toLocal,
         string preparedBy, string? approvedBy, bool soFar)
     {
@@ -93,6 +128,12 @@ internal static class ReadingCalculator
 
     /// <summary>Totals of a Z-reading: the terminal totals entries since the previous Z plus the shifts it closes off.</summary>
     public static ReadingTotals Day(IReadOnlyList<TerminalTotalEntry> entries, IReadOnlyList<CashSession> shifts, IReadOnlyList<CashMovement> movements,
+        IReadOnlyDictionary<Guid, string> names, string number, long zCounter, DateOnly businessDate, DateTimeOffset fromLocal, DateTimeOffset toLocal,
+        decimal previousGrandTotal, string preparedBy, string? approvedBy, IReadOnlyList<Sale>? sales = null) =>
+        WithFood(DayOnly(entries, shifts, movements, names, number, zCounter, businessDate, fromLocal, toLocal, previousGrandTotal, preparedBy, approvedBy),
+            sales ?? []);
+
+    private static ReadingTotals DayOnly(IReadOnlyList<TerminalTotalEntry> entries, IReadOnlyList<CashSession> shifts, IReadOnlyList<CashMovement> movements,
         IReadOnlyDictionary<Guid, string> names, string number, long zCounter, DateOnly businessDate, DateTimeOffset fromLocal, DateTimeOffset toLocal,
         decimal previousGrandTotal, string preparedBy, string? approvedBy)
     {

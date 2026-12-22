@@ -1,5 +1,12 @@
 # UniversalPOS — Hosting and deployment
 
+> **Update (Sprint 10, Dec 21):** the owner chose to host on **their own Ubuntu server** instead of a Hostinger VPS,
+> behind its existing Caddy, under its own user `fursevenpos` with rootless Docker. Plan: `docs/SPRINT-10.md` §3; scripts and
+> steps: `deployment/cloud/README.md`. The VPS sections below stay as the alternative.
+> **Update (Step 4, Dec 22):** reached from the internet through a free **Cloudflare Tunnel** to the POS's own front
+> (`tm-edge`), not through the shared Caddy; DNS for the domain moves to Cloudflare (free plan). Owner steps:
+> `deployment/cloud/STEP-4-INTERNET.md`.
+
 ## Decisions
 
 | Item | Decision |

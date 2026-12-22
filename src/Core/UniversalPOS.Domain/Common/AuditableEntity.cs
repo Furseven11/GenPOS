@@ -21,6 +21,21 @@ public abstract class AuditableEntity : Entity
     /// <summary>Master-data version; increments on every change. Used for server-wins conflict detection.</summary>
     public long RowVersion { get; private set; } = 1;
 
+    /// <summary>
+    /// Sync download (Sprint 10 Step 3): the record now matches the server's copy at <paramref name="rowVersion"/>, which is
+    /// higher than this device's (server wins). Only the sync applier calls the entities' ApplyRemote methods that use this.
+    /// </summary>
+    protected void AdoptRemoteVersion(long rowVersion, DateTimeOffset updatedAt)
+    {
+        if (rowVersion < 1)
+        {
+            throw new DomainException("A synced record needs a version.");
+        }
+
+        RowVersion = rowVersion;
+        UpdatedAt = Guard.Utc(updatedAt, nameof(updatedAt));
+    }
+
     protected void Touch(DateTimeOffset now)
     {
         UpdatedAt = Guard.Utc(now, nameof(now));

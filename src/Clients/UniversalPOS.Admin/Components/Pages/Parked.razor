@@ -1,0 +1,81 @@
+@page "/devices/parked"
+@inject PortalDevicesHandler Handler
+@inject IPortalQueries Queries
+
+<PageTitle>Set-aside records · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Set-aside records</h1>
+        <p class="muted">Records the server received but could not file, with the reason. They block nothing else and stay
+            on the device too. After a server fix, try them again.</p>
+    </div>
+    @if (Rows.Count > 0)
+    {
+        <form method="post" @formname="retry" @onsubmit="RetryAsync">
+            <AntiforgeryToken />
+            <button type="submit" class="btn btn-primary">Try them again</button>
+        </form>
+    }
+</div>
+
+@if (Retried is { } n)
+{
+    <p class="alert alert--info" role="status">@n record(s) put back in line. The server files them within seconds; refresh to see.</p>
+}
+
+<section class="card">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Received</th>
+                    <th scope="col">Device</th>
+                    <th scope="col">Record</th>
+                    <th scope="col">Reason</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Rows.Count == 0)
+                {
+                    <tr><td colspan="4" class="empty">Nothing set aside. Every uploaded record was filed.</td></tr>
+                }
+                @foreach (var r in Rows)
+                {
+                    <tr>
+                        <td>@Fmt.When(r.ReceivedAt, Zone)</td>
+                        <td>@r.DeviceName</td>
+                        <td><code>@r.EventType</code></td>
+                        <td>@r.Error</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    private IReadOnlyList<PortalParkedRecord> Rows { get; set; } = [];
+
+    private TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+
+    private int? Retried { get; set; }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        Zone = PortalPeriod.Zone((await Queries.StoresAsync(actor.TenantId)).FirstOrDefault()?.TimeZone);
+        Rows = await Handler.ParkedAsync(actor);
+    }
+
+    private async Task RetryAsync()
+    {
+        Retried = await Handler.RetryParkedAsync((await Auth).User.Actor());
+        await LoadAsync();
+    }
+}

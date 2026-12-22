@@ -1,0 +1,110 @@
+@page "/login"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@inject SignInManager<PortalUser> SignIn
+@inject UserManager<PortalUser> Users
+@inject IPortalAuditLog Audit
+@inject NavigationManager Nav
+@inject PortalFeatures Features
+
+<PageTitle>Sign in · TindahanMate</PageTitle>
+
+<h1 class="auth-title">Sign in</h1>
+<p class="muted">Owner access to your stores' sales and devices.</p>
+
+@if (Message is not null)
+{
+    <p class="alert alert--error" role="alert">@Message</p>
+}
+
+<EditForm Model="Input" FormName="login" OnValidSubmit="SignInAsync" method="post" class="form">
+    <DataAnnotationsValidator />
+    <label class="field">
+        <span class="field-label">Email</span>
+        <InputText @bind-Value="Input.Email" type="email" autocomplete="username" class="input" />
+        <ValidationMessage For="() => Input.Email" class="field-error" />
+    </label>
+    <label class="field">
+        <span class="field-label">Password</span>
+        <InputText @bind-Value="Input.Password" type="password" autocomplete="current-password" class="input" />
+        <ValidationMessage For="() => Input.Password" class="field-error" />
+    </label>
+    <button type="submit" class="btn btn-primary btn-block">Continue</button>
+</EditForm>
+@if (Features.Google)
+{
+    <div class="auth-or"><span>or</span></div>
+    <form method="post" action="login/google" class="form">
+        <AntiforgeryToken />
+        <input type="hidden" name="returnUrl" value="@Safe(ReturnUrl)" />
+        <button type="submit" class="btn btn-secondary btn-block">Sign in with Google</button>
+    </form>
+    <p class="muted small">Google checks who you are; your authenticator code is still asked after it.</p>
+}
+<p class="muted small">Forgot your password? It is reset on the server (<code>admin portal-user reset</code>).</p>
+
+@code {
+    [SupplyParameterFromForm(FormName = "login")]
+    private LoginInput Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    private string? Message { get; set; }
+
+    [SupplyParameterFromQuery(Name = "google")]
+    private string? GoogleResult { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+        Message ??= GoogleResult switch
+        {
+            "cancelled" => "Google sign-in was cancelled.",
+            "failed" => "Google sign-in didn't finish. Try again, or use your email and password.",
+            _ => null,
+        };
+    }
+
+    private async Task SignInAsync()
+    {
+        var user = await Users.FindByEmailAsync(Input.Email.Trim());
+        var result = await SignIn.PasswordSignInAsync(user?.UserName ?? Input.Email.Trim(), Input.Password, isPersistent: false, lockoutOnFailure: true);
+        if (result.RequiresTwoFactor)
+        {
+            Nav.NavigateTo($"login/code?returnUrl={Uri.EscapeDataString(Safe(ReturnUrl))}");
+            return;
+        }
+
+        if (result.Succeeded && user is not null)
+        {
+            // Password accepted but no authenticator yet: first-time setup is the only page this session can open.
+            Nav.NavigateTo("setup");
+            return;
+        }
+
+        if (result.IsLockedOut)
+        {
+            Message = "Too many wrong tries. This account is locked for 15 minutes.";
+            await Audit.WriteAsync(user?.TenantId, user?.Id, "portal.locked_out", Input.Email.Trim());
+            return;
+        }
+
+        Message = "Email or password is wrong.";
+        await Audit.WriteAsync(user?.TenantId, user?.Id, "portal.sign_in_failed", Input.Email.Trim());
+    }
+
+    /// <summary>Only local paths: an outside address in returnUrl is ignored (open redirect).</summary>
+    internal static string Safe(string? url) =>
+        url is { Length: > 0 } u && u.StartsWith('/') && !u.StartsWith("//", StringComparison.Ordinal) && !u.StartsWith("/\\", StringComparison.Ordinal) ? u : "/";
+
+    private sealed class LoginInput
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Type your email.")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "That is not an email address.")]
+        public string Email { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Type your password.")]
+        public string Password { get; set; } = string.Empty;
+    }
+}

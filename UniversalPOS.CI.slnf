@@ -13,7 +13,8 @@
       "tests/UniversalPOS.Api.Tests/UniversalPOS.Api.Tests.csproj",
       "tests/UniversalPOS.Application.Tests/UniversalPOS.Application.Tests.csproj",
       "tests/UniversalPOS.Domain.Tests/UniversalPOS.Domain.Tests.csproj",
-      "tests/UniversalPOS.Infrastructure.Tests/UniversalPOS.Infrastructure.Tests.csproj"
+      "tests/UniversalPOS.Infrastructure.Tests/UniversalPOS.Infrastructure.Tests.csproj",
+      "tests/UniversalPOS.Portal.Tests/UniversalPOS.Portal.Tests.csproj"
     ]
   }
 }

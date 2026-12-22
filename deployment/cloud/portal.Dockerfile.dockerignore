@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+**/appsettings.*.local.json
+**/appsettings.Development.json
+.git/
+deployment/cloud/.env

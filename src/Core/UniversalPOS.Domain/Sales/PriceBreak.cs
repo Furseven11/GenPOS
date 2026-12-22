@@ -75,6 +75,12 @@ public enum LinePriceSource
 
     /// <summary>An add-on or set-meal choice priced by the add-on group (Sprint 08e), e.g. ₱0 when included.</summary>
     AddOn = 5,
+
+    /// <summary>The service charge line (Sprint 08e Step 3), worked out from the food settings' percent.</summary>
+    ServiceCharge = 6,
+
+    /// <summary>The delivery channel's own price or marked-up price (Sprint 08e Step 4).</summary>
+    Channel = 7,
 }
 
 public sealed record ActiveBreak(Quantity MinQuantity, Money Price);

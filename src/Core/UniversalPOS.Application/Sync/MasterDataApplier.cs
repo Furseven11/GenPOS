@@ -1,0 +1,512 @@
+using System.Globalization;
+using System.Text.Json;
+using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Contracts.Sync;
+using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Customers;
+using UniversalPOS.Domain.Identity;
+using UniversalPOS.Domain.Organization;
+using UniversalPOS.Domain.Purchasing;
+
+namespace UniversalPOS.Application.Sync;
+
+/// <summary>
+/// Device side of the download (Sprint 10 Step 3): applies one server record to the local catalog. Server wins: a record
+/// is taken when this device has no copy or an older version; the same or a newer local version is left alone (a newer
+/// one is on its way up). Never writes outbox rows, so nothing pulled is uploaded again. Returns null when done, or why
+/// the record has to wait (it is kept and tried again on the next download); a returned reason never leaves anything
+/// half-changed. A broken rule throws <see cref="DomainException"/> and the caller rolls the transaction back.
+/// </summary>
+public sealed class MasterDataApplier(
+    IUnitRepository units,
+    ICategoryRepository categories,
+    IBrandRepository brands,
+    ITaxRepository taxes,
+    IPriceListRepository priceLists,
+    IPriceRepository prices,
+    IProductRepository products,
+    ICustomerRepository customers,
+    ISupplierRepository suppliers,
+    IBranchRepository branches,
+    IRoleRepository roles,
+    IUserRepository users,
+    IAppSettingsRepository settings)
+{
+    private const int MaxPinResets = 500;
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public async Task<string?> ApplyAsync(Guid tenantId, SyncChangeDto change, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        var p = change.Payload;
+        if (p.ValueKind != JsonValueKind.Object || (Id(p, "tenantId") is { } t && t != tenantId))
+        {
+            return "The record is not for this business.";
+        }
+
+        var at = Time(p, "updatedAt") ?? Time(p, "createdAt") ?? DateTimeOffset.UtcNow;
+        return change.Kind switch
+        {
+            "unit" => await UnitAsync(tenantId, change, p, at, ct),
+            "category" => await CategoryAsync(tenantId, change, p, at, ct),
+            "brand" => await BrandAsync(tenantId, change, p, at, ct),
+            "price_list" => await PriceListAsync(tenantId, change, p, at, ct),
+            "price" => await PriceAsync(tenantId, change, p, ct),
+            "product" => await ProductAsync(tenantId, change, p, at, ct),
+            "customer" => await CustomerAsync(tenantId, change, p, at, ct),
+            "supplier" => await SupplierAsync(tenantId, change, p, at, ct),
+            "branch" => await BranchAsync(tenantId, change, p, at, ct),
+            "role" => await RoleAsync(tenantId, change, p, at, ct),
+            "user" => await UserAsync(tenantId, change, p, at, ct),
+            _ => null, // a kind this app version doesn't know yet: skip it
+        };
+    }
+
+    private async Task<string?> CustomerAsync(Guid tenantId, SyncChangeDto c, JsonElement p, DateTimeOffset at, CancellationToken ct)
+    {
+        var local = await customers.GetAsync(c.Id, ct);
+        if (local is not null && local.RowVersion >= c.RowVersion)
+        {
+            return null;
+        }
+
+        var name = Text(p, "name") ?? "?";
+        var limit = new Money(Decimal(p, "creditLimit"));
+        var terms = NullableInt(p, "termsDays");
+        var status = Enum.TryParse<CustomerStatus>(Text(p, "status"), out var st) ? st : CustomerStatus.Active;
+        if (local is null)
+        {
+            var code = Text(p, "code") ?? string.Empty;
+            if (await customers.GetByCodeAsync(tenantId, code, ct) is { } other)
+            {
+                return $"Customer code {code} is already used here by {other.Name}. Change one of them on its device.";
+            }
+
+            local = new Customer(c.Id, tenantId, code, name, Text(p, "phone"), Text(p, "address"), Text(p, "notes"), limit, terms, at, null);
+            customers.Add(local);
+        }
+
+        local.ApplyRemote(name, Text(p, "phone"), Text(p, "address"), Text(p, "notes"), limit, terms, status, c.RowVersion, at);
+        return null;
+    }
+
+    private async Task<string?> SupplierAsync(Guid tenantId, SyncChangeDto c, JsonElement p, DateTimeOffset at, CancellationToken ct)
+    {
+        var local = await suppliers.GetAsync(c.Id, ct);
+        if (local is not null && local.RowVersion >= c.RowVersion)
+        {
+            return null;
+        }
+
+        var name = Text(p, "name") ?? "?";
+        var terms = NullableInt(p, "termsDays");
+        var status = Enum.TryParse<SupplierStatus>(Text(p, "status"), out var st) ? st : SupplierStatus.Active;
+        if (local is null)
+        {
+            var code = Text(p, "code") ?? string.Empty;
+            if (await suppliers.GetByCodeAsync(tenantId, code, ct) is { } other)
+            {
+                return $"Supplier code {code} is already used here by {other.Name}. Change one of them on its device.";
+            }
+
+            // The TIN is encrypted with the other device's key, so it starts empty here.
+            local = new Supplier(c.Id, tenantId, code, name, Text(p, "contactPerson"), Text(p, "phone"), Text(p, "address"), null, terms,
+                Text(p, "notes"), at, null);
+            suppliers.Add(local);
+        }
+
+        local.ApplyRemote(name, Text(p, "contactPerson"), Text(p, "phone"), Text(p, "address"), terms, Text(p, "notes"), status, c.RowVersion, at);
+        return null;
+    }
+
+    private async Task<string?> BranchAsync(Guid tenantId, SyncChangeDto c, JsonElement p, DateTimeOffset at, CancellationToken ct)
+    {
+        var local = await branches.GetAsync(c.Id, ct);
+        if (local is not null && local.RowVersion >= c.RowVersion)
+        {
+            return null;
+        }
+
+        var name = Text(p, "name") ?? "?";
+        var status = Enum.TryParse<BranchStatus>(Text(p, "status"), out var st) ? st : BranchStatus.Active;
+        if (local is null)
+        {
+            var code = Text(p, "code") ?? string.Empty;
+            if ((await branches.ListAsync(tenantId, ct)).FirstOrDefault(b => string.Equals(b.Code, code, StringComparison.OrdinalIgnoreCase)) is { } other)
+            {
+                return $"Store code {code} is already used here by {other.Name}.";
+            }
+
+            local = new Branch(c.Id, tenantId, code, name, Text(p, "address"), at, Text(p, "timeZone") ?? BusinessProfile.DefaultTimeZone);
+            branches.Add(local);
+        }
+
+        local.ApplyRemote(name, Text(p, "address"), status, c.RowVersion, at);
+        return null;
+    }
+
+    private async Task<string?> RoleAsync(Guid tenantId, SyncChangeDto c, JsonElement p, DateTimeOffset at, CancellationToken ct)
+    {
+        var permissions = Items(p, "permissions").Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToList();
+        var status = Enum.TryParse<RoleStatus>(Text(p, "status"), out var st) ? st : RoleStatus.Active;
+        var name = Text(p, "name") ?? "?";
+        var code = Text(p, "code") ?? string.Empty;
+        var local = await roles.GetAsync(c.Id, ct);
+        if (local is not null)
+        {
+            if (local.RowVersion < c.RowVersion)
+            {
+                local.ApplyRemote(name, status, permissions, c.RowVersion, at);
+            }
+
+            return null;
+        }
+
+        var all = await roles.ListAsync(tenantId, ct);
+        var sameCode = all.FirstOrDefault(r => string.Equals(r.Code, code, StringComparison.OrdinalIgnoreCase));
+        if (Bool(p, "isSystem") == true && sameCode is { IsSystem: true })
+        {
+            // Every device seeds its own system roles: the cloud's Manager is this device's Manager.
+            var aliases = await AliasesAsync(ct);
+            if (aliases.TryGetValue(c.Id, out var known) && known.Version >= c.RowVersion)
+            {
+                return null;
+            }
+
+            sameCode.ApplyRemote(name, status, permissions, null, at);
+            aliases[c.Id] = new RoleAlias(sameCode.Id, c.RowVersion);
+            await settings.SetAsync(AppSettingKeys.SyncRoleAliases, JsonSerializer.Serialize(aliases, Json), ct);
+            return null;
+        }
+
+        if (sameCode is not null)
+        {
+            return $"Role code {code} is already used here by {sameCode.Name}.";
+        }
+
+        var role = new Role(c.Id, tenantId, code, name, isSystem: false, permissions.Where(Permissions.IsKnown), at);
+        role.ApplyRemote(name, status, permissions, c.RowVersion, at);
+        roles.Add(role);
+        return null;
+    }
+
+    private async Task<string?> UserAsync(Guid tenantId, SyncChangeDto c, JsonElement p, DateTimeOffset at, CancellationToken ct)
+    {
+        var local = await users.GetAsync(c.Id, ct);
+        var resetId = Id(p, "pinResetId");
+        var resets = await PinResetsAsync(ct);
+        var resetDue = resetId is { } r && !resets.Contains(r);
+        var passwordResetId = Id(p, "passwordResetId");
+        var passwordResetDue = passwordResetId is { } pr && !resets.Contains(pr);
+        if (local is not null && local.RowVersion >= c.RowVersion && !resetDue && !passwordResetDue)
+        {
+            return null;
+        }
+
+        var aliases = await AliasesAsync(ct);
+        var localRoles = await roles.ListAsync(tenantId, ct);
+        var localBranches = (await branches.ListAsync(tenantId, ct)).Select(b => b.Id).ToHashSet();
+        var branchIds = Items(p, "branches").Select(b => b.ValueKind == JsonValueKind.String && b.TryGetGuid(out var g) ? g : Guid.Empty)
+            .Where(g => g != Guid.Empty).ToList();
+        if (branchIds.FirstOrDefault(b => !localBranches.Contains(b)) is var missingBranch && missingBranch != Guid.Empty)
+        {
+            return "Waiting for one of the user's stores.";
+        }
+
+        var assignments = new List<(Guid RoleId, Guid? BranchId)>();
+        foreach (var a in Items(p, "roles"))
+        {
+            if (Id(a, "roleId") is not { } roleId)
+            {
+                continue;
+            }
+
+            var mapped = aliases.TryGetValue(roleId, out var alias) ? alias.LocalId : roleId;
+            if (localRoles.All(x => x.Id != mapped))
+            {
+                return "Waiting for one of the user's roles.";
+            }
+
+            assignments.Add((mapped, Id(a, "branchId")));
+        }
+
+        var status = Enum.TryParse<UserStatus>(Text(p, "status"), out var st) ? st : UserStatus.Active;
+        var displayName = Text(p, "displayName") ?? "?";
+        if (local is null)
+        {
+            var username = User.NormalizeUsername(Text(p, "username"));
+            if (await users.GetByUsernameAsync(tenantId, username, ct) is { } other)
+            {
+                return $"Username {username} is already used here by {other.DisplayName}. Rename one of them on its device.";
+            }
+
+            // No PIN or password comes with the user: a manager sets them on this device (Users).
+            local = new User(c.Id, tenantId, username, displayName, at);
+            local.ApplyRemote(displayName, status, branchIds, assignments, c.RowVersion, at);
+            users.Add(local);
+        }
+        else
+        {
+            if (local.RowVersion < c.RowVersion)
+            {
+                var ownerRole = localRoles.FirstOrDefault(x => x.IsOwner)?.Id;
+                var staysOwner = status == UserStatus.Active && assignments.Any(a => a.RoleId == ownerRole);
+                if (!staysOwner && IsActiveOwner(local, ownerRole)
+                    && !(await users.ListAsync(tenantId, ct)).Any(u => u.Id != local.Id && IsActiveOwner(u, ownerRole) && u.PasswordHash is not null))
+                {
+                    return $"{local.DisplayName} is the only owner on this device; the change would leave nobody who can run it.";
+                }
+
+                local.ApplyRemote(displayName, status, branchIds, assignments, c.RowVersion, at);
+            }
+        }
+
+        if (passwordResetDue && local.PasswordHash is not null)
+        {
+            var ownerRole = localRoles.FirstOrDefault(x => x.IsOwner)?.Id;
+            if (IsActiveOwner(local, ownerRole)
+                && !(await users.ListAsync(tenantId, ct)).Any(u => u.Id != local.Id && IsActiveOwner(u, ownerRole) && u.PasswordHash is not null))
+            {
+                return $"{local.DisplayName} is the only owner with a password on this device; change it on the device instead.";
+            }
+
+            local.ClearPassword();
+        }
+
+        if (resetDue)
+        {
+            local.ClearPin();
+            resets.Add(resetId!.Value);
+        }
+
+        if (passwordResetDue)
+        {
+            resets.Add(passwordResetId!.Value);
+        }
+
+        if (resetDue || passwordResetDue)
+        {
+            await settings.SetAsync(AppSettingKeys.SyncPinResets, JsonSerializer.Serialize(resets.TakeLast(MaxPinResets), Json), ct);
+        }
+
+        return null;
+    }
+
+    private static bool IsActiveOwner(User u, Guid? ownerRole) => u.IsActive && u.RoleAssignments.Any(a => a.RoleId == ownerRole);
+
+    private async Task<Dictionary<Guid, RoleAlias>> AliasesAsync(CancellationToken ct) =>
+        await settings.GetAsync(AppSettingKeys.SyncRoleAliases, ct) is { Length: > 0 } json
+            ? JsonSerializer.Deserialize<Dictionary<Guid, RoleAlias>>(json, Json) ?? []
+            : [];
+
+    private async Task<List<Guid>> PinResetsAsync(CancellationToken ct) =>
+        await settings.GetAsync(AppSettingKeys.SyncPinResets, ct) is { Length: > 0 } json
+            ? JsonSerializer.Deserialize<List<Guid>>(json, Json) ?? []
+            : [];
+
+    private sealed record RoleAlias(Guid LocalId, long Version);
+
+    private async Task<string?> UnitAsync(Guid tenantId, SyncChangeDto c, JsonElement p, DateTimeOffset at, CancellationToken ct)
+    {
+        var local = (await units.ListAsync(tenantId, ct)).FirstOrDefault(u => u.Id == c.Id);
+        if (local is null)
+        {
+            local = new UnitOfMeasure(c.Id, tenantId, Text(p, "code") ?? "?", Text(p, "name") ?? "?", Int(p, "decimalPlaces"), at);
+            units.Add(local);
+        }
+        else if (local.RowVersion >= c.RowVersion)
+        {
+            return null;
+        }
+
+        local.ApplyRemote(Text(p, "name") ?? local.Name, Int(p, "decimalPlaces"), Bool(p, "isActive") ?? true, c.RowVersion, at);
+        return null;
+    }
+
+    private async Task<string?> CategoryAsync(Guid tenantId, SyncChangeDto c, JsonElement p, DateTimeOffset at, CancellationToken ct)
+    {
+        var all = await categories.ListAsync(tenantId, ct);
+        var local = all.FirstOrDefault(x => x.Id == c.Id);
+        if (local is not null && local.RowVersion >= c.RowVersion)
+        {
+            return null;
+        }
+
+        Category? parent = null;
+        if (Id(p, "parentId") is { } parentId && (parent = all.FirstOrDefault(x => x.Id == parentId)) is null)
+        {
+            return "Waiting for its parent category.";
+        }
+
+        var name = Text(p, "name") ?? "?";
+        if (local is null)
+        {
+            local = new Category(c.Id, tenantId, name, parent, at);
+            categories.Add(local);
+        }
+
+        local.ApplyRemote(name, parent, Bool(p, "isActive") ?? true, c.RowVersion, at);
+        return null;
+    }
+
+    private async Task<string?> BrandAsync(Guid tenantId, SyncChangeDto c, JsonElement p, DateTimeOffset at, CancellationToken ct)
+    {
+        var local = (await brands.ListAsync(tenantId, ct)).FirstOrDefault(x => x.Id == c.Id);
+        var name = Text(p, "name") ?? "?";
+        if (local is null)
+        {
+            local = new Brand(c.Id, tenantId, name, at);
+            brands.Add(local);
+        }
+        else if (local.RowVersion >= c.RowVersion)
+        {
+            return null;
+        }
+
+        local.ApplyRemote(name, Bool(p, "isActive") ?? true, c.RowVersion, at);
+        return null;
+    }
+
+    private async Task<string?> PriceListAsync(Guid tenantId, SyncChangeDto c, JsonElement p, DateTimeOffset at, CancellationToken ct)
+    {
+        // Price lists never change after they are made; ids are the same on every device (SeedIds).
+        if ((await priceLists.ListAsync(tenantId, ct)).Any(x => x.Id == c.Id))
+        {
+            return null;
+        }
+
+        priceLists.Add(new PriceList(c.Id, tenantId, Text(p, "code") ?? PriceList.DefaultCode, Text(p, "name") ?? "Prices", Id(p, "branchId"), at));
+        return null;
+    }
+
+    private async Task<string?> PriceAsync(Guid tenantId, SyncChangeDto c, JsonElement p, CancellationToken ct)
+    {
+        if (Id(p, "productId") is not { } productId || Id(p, "priceListId") is not { } listId || Id(p, "unitId") is not { } unitId)
+        {
+            return "The price does not say which product, unit and price list it is for.";
+        }
+
+        if ((await prices.ListForProductsAsync([productId], ct)).Any(x => x.Id == c.Id))
+        {
+            return null; // prices are append-only: a new price is a new row
+        }
+
+        if (await products.GetAsync(productId, ct) is null)
+        {
+            return "Waiting for its product.";
+        }
+
+        if ((await priceLists.ListAsync(tenantId, ct)).All(x => x.Id != listId))
+        {
+            return "Waiting for its price list.";
+        }
+
+        var amount = Bool(p, "usesDefault") == true || p.TryGetProperty("amount", out var a) && a.ValueKind == JsonValueKind.Null
+            ? (Money?)null
+            : new Money(Decimal(p, "amount"));
+        var created = Time(p, "createdAt") ?? DateTimeOffset.UtcNow;
+        prices.Add(new ProductPrice(c.Id, tenantId, listId, productId, unitId, amount, Time(p, "effectiveFrom") ?? created, created, Id(p, "createdBy")));
+        return null;
+    }
+
+    private async Task<string?> ProductAsync(Guid tenantId, SyncChangeDto c, JsonElement p, DateTimeOffset at, CancellationToken ct)
+    {
+        var local = await products.GetAsync(c.Id, ct);
+        if (local is not null && local.RowVersion >= c.RowVersion)
+        {
+            return null;
+        }
+
+        if (!Enum.TryParse<ProductType>(Text(p, "type"), out var type) || Id(p, "baseUnitId") is not { } baseUnit
+            || Id(p, "taxCategoryId") is not { } taxCategory)
+        {
+            return "The product record is incomplete.";
+        }
+
+        var packs = Items(p, "units").Where(u => Id(u, "unitId") is not null)
+            .Select(u => (Id(u, "unitId")!.Value, new Quantity(Decimal(u, "quantityInBase")))).ToList();
+        var codes = Items(p, "barcodes").Where(b => Text(b, "code") is not null && Id(b, "unitId") is not null)
+            .Select(b => (Text(b, "code")!, Id(b, "unitId")!.Value)).ToList();
+        var remote = new RemoteProduct(Text(p, "sku") ?? string.Empty, Text(p, "name") ?? "?", Text(p, "receiptName"), type, baseUnit, taxCategory,
+            Id(p, "categoryId"), Id(p, "brandId"), Bool(p, "allowPriceOverride") ?? false, Bool(p, "scPwdQualified") ?? false, Bool(p, "bnpc") ?? false,
+            Bool(p, "returnable") ?? true, Bool(p, "isActive") ?? true, packs, codes);
+
+        // Everything it points to must be here first (it usually is: those records come earlier in the download).
+        var unitIds = (await units.ListAsync(tenantId, ct)).Select(u => u.Id).ToHashSet();
+        if (!unitIds.Contains(baseUnit) || packs.Any(u => !unitIds.Contains(u.Item1)))
+        {
+            return "Waiting for one of its units.";
+        }
+
+        if ((await taxes.ListCategoriesAsync(tenantId, ct)).All(x => x.Id != taxCategory))
+        {
+            return "Its tax category is not on this device.";
+        }
+
+        if (remote.CategoryId is { } cat && (await categories.ListAsync(tenantId, ct)).All(x => x.Id != cat))
+        {
+            return "Waiting for its category.";
+        }
+
+        if (remote.BrandId is { } brand && (await brands.ListAsync(tenantId, ct)).All(x => x.Id != brand))
+        {
+            return "Waiting for its brand.";
+        }
+
+        var sku = CatalogText.Sku(remote.Sku);
+        if (await products.GetBySkuAsync(tenantId, sku, ct) is { } bySku && bySku.Id != c.Id)
+        {
+            return $"SKU {sku} is already used by {bySku.Name} on this device. Change one of them on the portal.";
+        }
+
+        foreach (var (code, _) in codes)
+        {
+            var normalized = BarcodeRules.Normalize(code);
+            if (await products.FindByBarcodeAsync(tenantId, normalized, ct) is { } byCode && byCode.Id != c.Id)
+            {
+                return $"Barcode {normalized} is already used by {byCode.Name} on this device. Change one of them on the portal.";
+            }
+        }
+
+        if (local is null)
+        {
+            local = new Product(c.Id, tenantId, sku, remote.Name, remote.ReceiptName, type, baseUnit, taxCategory, remote.CategoryId, remote.BrandId,
+                remote.AllowPriceOverride, Time(p, "createdAt") ?? at);
+            local.ApplyRemote(remote, c.RowVersion, at);
+            products.Add(local);
+        }
+        else
+        {
+            local.ApplyRemote(remote, c.RowVersion, at);
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<JsonElement> Items(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : [];
+
+    private static string? Text(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    private static Guid? Id(JsonElement root, string name) =>
+        Text(root, name) is { } t && Guid.TryParse(t, out var g) && g != Guid.Empty ? g : null;
+
+    private static bool? Bool(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : null;
+
+    private static int Int(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : 0;
+
+    private static int? NullableInt(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : null;
+
+    private static decimal Decimal(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDecimal() : 0m;
+
+    private static DateTimeOffset? Time(JsonElement root, string name) =>
+        Text(root, name) is { } t && DateTimeOffset.TryParse(t, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var d)
+            ? d.ToUniversalTime()
+            : null;
+}

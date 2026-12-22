@@ -1,0 +1,79 @@
+@page "/devices/{Id:guid}/block"
+@inject PortalDevicesHandler Handler
+@inject NavigationManager Nav
+
+<PageTitle>Block device · TindahanMate</PageTitle>
+
+@if (Device is null)
+{
+    <h1 class="page-title">Device not found</h1>
+    <p><a href="devices">Back to devices</a></p>
+}
+else if (Done)
+{
+    <section class="card">
+        <h1 class="page-title">@Device.Name is blocked</h1>
+        <p>Its next contact with the cloud is refused. Sales already on the device stay there and are not deleted.</p>
+        <p><a class="btn btn-secondary" href="devices">Back to devices</a></p>
+    </section>
+}
+else
+{
+    <section class="card card--narrow">
+        <h1 class="page-title">Block @Device.Name?</h1>
+        <p>Use this for a lost or stolen device. It stops syncing at once and can't link again with its old sign-in.
+            Records already uploaded stay in the cloud. To use the device again later, link it with a new code.</p>
+        <EditForm Model="Input" FormName="block" OnSubmit="BlockAsync" method="post" class="form">
+            <label class="field">
+                <span class="field-label">Reason (kept in the audit log)</span>
+                <InputText @bind-Value="Input.Reason" maxlength="200" class="input" placeholder="e.g. phone lost" />
+            </label>
+            <div class="button-row">
+                <button type="submit" class="btn btn-danger">Block this device</button>
+                <a class="btn btn-secondary" href="devices">Cancel</a>
+            </div>
+        </EditForm>
+    </section>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromForm(FormName = "block")]
+    private BlockInput Input { get; set; } = default!;
+
+    private PortalDevice? Device { get; set; }
+
+    private bool Done { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        var actor = (await Auth).User.Actor();
+        Device = (await Handler.ListAsync(actor)).FirstOrDefault(d => d.Id == Id);
+        if (Device?.IsBlocked == true)
+        {
+            Done = true;
+        }
+    }
+
+    private async Task BlockAsync()
+    {
+        if (Device is null)
+        {
+            return;
+        }
+
+        await Handler.BlockAsync((await Auth).User.Actor(), Device.Id, Input.Reason);
+        Done = true;
+    }
+
+    private sealed class BlockInput
+    {
+        public string? Reason { get; set; }
+    }
+}

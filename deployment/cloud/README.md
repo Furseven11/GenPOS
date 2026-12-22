@@ -1,0 +1,124 @@
+# TindahanMate cloud on the owner's Ubuntu server (Sprint 10, Steps 1–3: LAN only)
+
+Plan and reasons: `docs/SPRINT-10.md` §3. Using Claude Code on the server? Give it `SERVER-SETUP-FOR-CLAUDE-CODE.md`. Claude never logs in to the server: the owner (or the admin account) runs
+these commands. Nothing here holds a secret; the real `.env` is created on the server, mode 600.
+
+What runs: `tm-postgres` (PostgreSQL 17, no published port, 1 GB cap), `tm-api` (Cloud API, 512 MB cap) and
+`tm-portal` (owner portal, 512 MB cap), both read-only and non-root, under the user **`fursevenpos`** with its **own
+rootless Docker**. The root Docker, Caddy, `kwatroserv` and the other containers are not touched. On the office LAN
+only: the API at `http://<LAN IP>:5082`, the portal at `http://<LAN IP>:5083`.
+
+## One-time setup (admin account with sudo)
+
+```bash
+git clone -b claude/project-thread-mx0cnc https://github.com/Furseven11/GenPOS.git /tmp/genpos-setup   # main once PR 13 is merged
+cd /tmp/genpos-setup/deployment/cloud/scripts
+sudo bash 01-create-pos-user.sh            # user fursevenpos, rootless Docker, /srv/tindahanmate, 2.5 GB / 2-core cap
+sudo bash 02-lan-firewall.sh 192.168.0.0/24 192.168.1.0/24  # ports 5082/5083 from the two office subnets only
+sudo bash 03-hide-processes.sh posadmin  # optional: users see only their own processes
+```
+
+## Install and update (as fursevenpos)
+
+```bash
+sudo machinectl shell fursevenpos@ /bin/bash -lc 'git clone -b claude/project-thread-mx0cnc https://github.com/Furseven11/GenPOS.git /srv/tindahanmate/app'
+sudo machinectl shell fursevenpos@ /bin/bash -lc 'BRANCH=claude/project-thread-mx0cnc bash /srv/tindahanmate/app/deployment/cloud/scripts/install.sh 192.168.1.78'
+```
+
+The first run creates `/srv/tindahanmate/.env` (random database password, new token signing key). Run the same
+`install.sh` again to update; it pulls `main` (or `BRANCH=claude/... install.sh` to test a branch), rebuilds and
+restarts. Database changes apply on start. Keep a copy of `.env` somewhere safe: a new signing key signs every device
+out, and the password opens the database.
+
+Check: `curl http://192.168.1.78:5082/api/health` from the PC says `"isHealthy":true`.
+
+## Admin commands (as fursevenpos)
+
+```bash
+sudo machinectl shell fursevenpos@ /bin/bash -lc '/srv/tindahanmate/app/deployment/cloud/scripts/tm-admin.sh activation-code create --kind link-business --hours 24 --note "Office PC"'
+... tm-admin.sh device list
+... tm-admin.sh device revoke <device-id> --reason lost
+... tm-admin.sh sync status          # per device: last upload, waiting, done, parked
+... tm-admin.sh sync parked          # records the server set aside, with the reason
+... tm-admin.sh sync retry-parked    # try parked records again after a fix
+```
+
+## Owner portal (Step 2)
+
+1. After the first device is linked, find the business code: `tm-admin.sh device list` (the part before `/`).
+2. `tm-admin.sh portal-user create --tenant <CODE> --email <your email> --name "<your name>"` prints a temporary
+   password once.
+3. On a PC or phone on the office Wi-Fi open `http://192.168.1.78:5083`, sign in, choose your own password and scan
+   the QR code with a free authenticator app (Google Authenticator, Microsoft Authenticator or Aegis). From then on:
+   email, password and the 6-digit code.
+4. Forgot the password or lost the phone: `tm-admin.sh portal-user reset --email <your email>`.
+
+### Sign in with Google (optional)
+
+Google is a second way to do the first half of sign-in, for an owner account that already exists and has finished
+setup. It never creates an account, and the 6-digit authenticator code is still asked after Google. The first Google
+sign-in links that Google account (its email must be the owner email, verified by Google); `portal-user reset` unlinks it.
+
+Google only accepts return addresses on **HTTPS with a real domain**, or `localhost`. So on the office LAN address
+(`http://192.168.1.78:5083`) it can't work. Two ways:
+- **Before Step 4, to try it:** from your PC run `ssh -L 5083:192.168.1.78:5083 posadmin@192.168.1.78`, then open
+  `http://localhost:5083` on that PC.
+- **From Step 4:** `https://pos.fourseventechnology.com` (the portal is then served over HTTPS through the tunnel).
+
+Steps (free, Google Cloud Console, signed in with your own Google account):
+1. Create a project, then *Google Auth Platform › Branding*: app name TindahanMate, your support email.
+   *Audience*: External; while testing, add your own Gmail as a test user.
+2. *Clients › Create client › Web application*. Authorized redirect URIs: `http://localhost:5083/signin-google`
+   (tunnel test) and, from Step 4, `https://pos.fourseventechnology.com/signin-google`.
+3. Copy the client ID and secret into `/srv/tindahanmate/.env` as `PORTAL_GOOGLE_CLIENT_ID` and
+   `PORTAL_GOOGLE_CLIENT_SECRET` (as fursevenpos, `nano`; never paste the secret into chat), then run `install.sh` again.
+4. The sign-in page now shows **Sign in with Google**. Only the scopes `openid` and `email` are asked.
+
+The `tm-portal-keys` volume holds the keys for sign-in cookies and the encrypted authenticator secrets. Don't delete
+it; if it is lost, everyone sets up the authenticator again (step 4).
+
+## Backups to the NAS
+
+Nightly at 02:30, encrypted, to the NAS folder `LINUXServer/pos` (owner's choice, Dec 22), mounted for `fursevenpos`
+only at `/mnt/nas-tm`. Each backup is one file holding the database dump, `.env` and the portal keys volume, encrypted
+with `age` to a key whose private half is kept **off the server** (USB stick + a second safe place). 14 daily and 12
+monthly copies on the NAS, the newest one also on the server. Every Sunday a fresh dump is restored into a throwaway
+database to prove it works.
+
+1. `sudo bash 04-nas-backup-mount.sh //192.168.0.99/LINUXServer/pos` (asks for the NAS user and password; uses the
+   existing NAS user, so anything else mounting `LINUXServer` with it can see and delete, but not read, the files).
+2. As `fursevenpos`, `install.sh` again: turns on `tm-backup.timer` and `tm-backup-verify.timer`.
+3. Copy `/srv/tindahanmate/backup-key/tindahanmate-backup.key` to a USB stick and a second safe place, then
+   `tm-backup.sh run`, then `tm-backup.sh restore-test /mnt/nas-tm/daily/<file> --key <usb copy>` (first restore test),
+   then `tm-backup.sh forget-key`.
+4. Daily check: `tm-backup.sh status`. Restore: `tm-backup.sh restore <file> --key <usb copy> --yes-replace-live-data`
+   (saves the current database first, encrypted, then stops the API and portal while it restores).
+
+Losing the private key means no backup can be opened. Losing the NAS still leaves the newest copy on the server and
+every sale on the devices.
+
+## Pointing a Debug build at the server
+
+1. `src/Clients/UniversalPOS.App/appsettings.local.json` (git-ignored) on the PC: `{ "ApiBaseUrl": "http://192.168.1.78:5082/" }`.
+   **It is compiled into the app**, only in a **Debug** build. After creating or changing it: Visual Studio
+   *Build › Rebuild Solution* (Debug), then run that Debug build (F5, or the exe under `bin\Debug\…`). The installed
+   TindahanMate (Release) ignores it and keeps `https://pos.fourseventechnology.com/`, which gives **404 / can't connect**
+   until Step 4.
+2. Android Debug only: add the IP to `Platforms/Android/Resources/xml/network_security_config_debug.xml` (local change, don't commit).
+3. Settings › Cloud account › Link with the activation code, then Settings › Sync with the cloud.
+
+Release builds keep `https://pos.fourseventechnology.com/` and refuse plain HTTP; that address works from Step 4.
+
+## Internet access, offsite copy and UPS (Step 4)
+
+See [STEP-4-INTERNET.md](STEP-4-INTERNET.md): Cloudflare Tunnel to https://pos.fourseventechnology.com (no router or
+shared Caddy change), `tm-backup.sh offsite` with rclone, and `scripts/05-ups-nut.sh`.
+
+## Stop or remove
+
+```bash
+... docker compose --env-file /srv/tindahanmate/.env -f /srv/tindahanmate/app/deployment/cloud/docker-compose.yml down   # stop, data kept
+```
+
+Never add `-v` to `down` and never delete the `tm-pgdata` volume: that is the cloud copy of every sale. Devices
+keep their own records either way.

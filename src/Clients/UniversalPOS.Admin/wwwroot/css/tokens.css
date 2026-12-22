@@ -1,0 +1,78 @@
+/* TindahanMate portal design tokens. Source of truth: DESIGN.md. Use these names, never raw values. */
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("../fonts/Inter-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("../fonts/Inter-Medium.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("../fonts/Inter-SemiBold.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("../fonts/Inter-Bold.ttf") format("truetype"); }
+@font-face { font-family: "Material Symbols Rounded"; font-weight: 400; font-display: block; src: url("../fonts/MaterialSymbolsRounded.ttf") format("truetype"); }
+
+:root {
+  color-scheme: light;
+
+  /* Colour: brand */
+  --tm-primary: #155EEF;
+  --tm-primary-hover: #1047B8;
+  --tm-primary-soft: #EFF4FF;
+  --tm-teal: #0E9384;
+  --tm-teal-text: #107569;
+  --tm-attention: #F79009;
+
+  /* Colour: status (fill / text / soft background) */
+  --tm-success: #12B76A;
+  --tm-success-text: #027A48;
+  --tm-success-soft: #ECFDF3;
+  --tm-warning: #F79009;
+  --tm-warning-text: #B54708;
+  --tm-warning-soft: #FFFAEB;
+  --tm-error: #D92D20;
+  --tm-error-text: #B42318;
+  --tm-error-soft: #FEF3F2;
+  --tm-info: #2E90FA;
+  --tm-info-text: #175CD3;
+  --tm-info-soft: #EFF8FF;
+
+  /* Colour: neutrals */
+  --tm-bg: #F8FAFC;
+  --tm-surface: #FFFFFF;
+  --tm-surface-soft: #F1F5F9;
+  --tm-border: #E4E7EC;
+  --tm-border-strong: #D0D5DD;
+  --tm-text: #101828;
+  --tm-text-2: #667085;
+  --tm-heading: #0B1F3A;
+  --tm-nav: #0B1F3A;
+  --tm-nav-text: #D0D5DD;
+
+  /* Charts: at most four series, in this order */
+  --tm-series-1: #155EEF;
+  --tm-series-2: #0E9384;
+  --tm-series-3: #0B1F3A;
+  --tm-series-4: #98A2B3;
+
+  /* Typography */
+  --tm-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --tm-icon-font: "Material Symbols Rounded";
+  --tm-text-xs: 0.75rem;   --tm-leading-xs: 1rem;
+  --tm-text-sm: 0.875rem;  --tm-leading-sm: 1.25rem;
+  --tm-text-md: 1rem;      --tm-leading-md: 1.5rem;
+  --tm-text-lg: 1.125rem;  --tm-leading-lg: 1.75rem;
+  --tm-text-xl: 1.5rem;    --tm-leading-xl: 2rem;
+  --tm-text-2xl: 1.875rem; --tm-leading-2xl: 2.375rem;
+
+  /* Spacing (4 px base) */
+  --tm-space-1: 4px;  --tm-space-2: 8px;  --tm-space-3: 12px; --tm-space-4: 16px; --tm-space-5: 20px;
+  --tm-space-6: 24px; --tm-space-8: 32px; --tm-space-10: 40px; --tm-space-12: 48px;
+
+  /* Layout */
+  --tm-sidebar-width: 240px;
+  --tm-topbar-height: 56px;
+  --tm-content-max: 1280px;
+  --tm-control-height: 40px;
+  --tm-row-height: 44px;
+
+  /* Shape and depth */
+  --tm-radius-sm: 6px;
+  --tm-radius-md: 8px;
+  --tm-radius-pill: 999px;
+  --tm-shadow-pop: 0 8px 24px rgba(16, 24, 40, 0.12), 0 2px 6px rgba(16, 24, 40, 0.06);
+  --tm-focus-ring: 0 0 0 2px var(--tm-surface), 0 0 0 4px var(--tm-primary);
+}

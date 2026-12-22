@@ -29,6 +29,11 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         b.Property(x => x.InvoiceNumber).HasMaxLength(20);
         b.Property(x => x.SpecialDiscountType).HasMaxLength(20);
         b.Property(x => x.BeneficiaryName).HasMaxLength(100);
+        b.Property(x => x.SpecialSplit).HasConversion<string>().HasMaxLength(20).HasDefaultValue(Domain.Compliance.GroupSplit.None);
+        b.Property(x => x.ChannelName).HasMaxLength(40);
+        b.Property(x => x.ChannelOrderId).HasMaxLength(Sale.ChannelOrderIdMaxLength);
+        b.Property(x => x.ChannelCommissionPercent).HasConversion<DecimalToScaledLongConverter>();
+        b.Ignore(x => x.ServiceChargeTotal);
         b.Property(x => x.BuyerName).HasMaxLength(120);
         b.Property(x => x.BuyerAddress).HasMaxLength(200);
         b.Property(x => x.BuyerTinProtected).HasColumnName("buyer_tin_encrypted").HasMaxLength(500);
@@ -58,6 +63,7 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
             o.Property(x => x.TaxKind).HasConversion<string>().HasMaxLength(20);
             o.Property(x => x.TaxRate).HasConversion<DecimalToScaledLongConverter>();
             o.Property(x => x.SpecialKind).HasConversion<string>().HasMaxLength(20);
+            o.Property(x => x.SpecialShare).HasConversion<DecimalToScaledLongConverter>();
             o.Property(x => x.Note).HasMaxLength(SaleLine.NoteMaxLength);
             o.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
             o.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
@@ -77,6 +83,19 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
             o.Ignore(x => x.IsAccount);
         });
         b.Navigation(x => x.Payments).HasField("_payments").UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
+
+        // Group SC/PWD bills (Sprint 08e Step 3): each beneficiary's part, for the SC/PWD sales books.
+        b.OwnsMany(x => x.Beneficiaries, o =>
+        {
+            o.ToTable("sale_beneficiaries");
+            o.WithOwner().HasForeignKey("SaleId");
+            o.HasKey("SaleId", nameof(SaleBeneficiary.Position));
+            o.Property(x => x.Position).ValueGeneratedNever();
+            o.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            o.HasOne<Domain.Compliance.DiscountBeneficiary>().WithMany().HasForeignKey(x => x.BeneficiaryId).OnDelete(DeleteBehavior.Restrict);
+            o.HasIndex(x => x.BeneficiaryId);
+        });
+        b.Navigation(x => x.Beneficiaries).HasField("_beneficiaries").UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
     }
 }
 

@@ -24,6 +24,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.StockCount, typeof(StockCountPage));
         Routing.RegisterRoute(Routes.OpenSack, typeof(OpenSackPage));
         Routing.RegisterRoute(Routes.Till, typeof(TillPage));
+        Routing.RegisterRoute(Routes.FoodTill, typeof(TillPage));
         Routing.RegisterRoute(Routes.Sales, typeof(SalesPage));
         Routing.RegisterRoute(Routes.SaleDetails, typeof(SaleDetailsPage));
         Routing.RegisterRoute(Routes.PrinterSettings, typeof(PrinterSettingsPage));
@@ -47,6 +48,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.ServiceWallets, typeof(ServiceWalletsPage));
         Routing.RegisterRoute(Routes.TodaysMenu, typeof(TodaysMenuPage));
         Routing.RegisterRoute(Routes.FoodSettings, typeof(FoodSettingsPage));
+        Routing.RegisterRoute(Routes.Carinderia, typeof(CarinderiaPage));
         Routing.RegisterRoute(Routes.Backup, typeof(BackupPage));
         Routing.RegisterRoute(Routes.Settings, typeof(SettingsPage));
         Routing.RegisterRoute(Routes.LockedUsers, typeof(LockedUsersPage));
@@ -57,6 +59,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.SecuritySettings, typeof(SecuritySettingsPage));
         Routing.RegisterRoute(Routes.AuditLog, typeof(AuditLogPage));
         Routing.RegisterRoute(Routes.CloudAccount, typeof(CloudAccountPage));
+        Routing.RegisterRoute(Routes.Sync, typeof(SyncPage));
         Routing.RegisterRoute(Routes.ChangeCredentials, typeof(ChangeCredentialsPage));
     }
 }

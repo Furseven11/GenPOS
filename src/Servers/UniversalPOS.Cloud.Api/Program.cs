@@ -44,12 +44,17 @@ try
     builder.Services.AddUniversalPosSecurity();
     builder.Services.AddSingleton<IValidator<PushBatchRequest>, PushBatchRequestValidator>();
     builder.Services.AddDeviceAuthentication(builder.Configuration);
+    if (!isAdmin && builder.Configuration.GetValue("Sync:ProcessInbox", true))
+    {
+        builder.Services.AddHostedService<UniversalPOS.Cloud.Api.Sync.InboxProcessingService>();
+    }
 
+    builder.Services.AddTrustedProxyHeaders(builder.Configuration);
     builder.Services.AddProblemDetails();
     builder.Services.AddControllers();
     builder.Services.AddOpenApi();
     builder.Services.AddHealthChecks().AddDbContextCheck<CloudDbContext>("postgres");
-    builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 4 * 1024 * 1024);
+    builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = UniversalPOS.Cloud.Api.Controllers.SyncController.MaxBodyBytes);
 
     var app = builder.Build();
 
@@ -65,6 +70,7 @@ try
     }
 
     // Errors become ProblemDetails without stack traces; details stay in the server log.
+    app.UseForwardedHeaders();
     app.UseExceptionHandler();
     app.UseStatusCodePages();
     app.UseSerilogRequestLogging();
@@ -77,7 +83,8 @@ try
         app.MapOpenApi();
     }
 
-    // TLS is terminated by Nginx in production (docs/DEPLOYMENT.md); the Z108 talks plain HTTP to the dev PC only in Debug.
+    // TLS is terminated by the reverse proxy in production (Caddy on the owner's server, docs/SPRINT-10.md §3); Debug
+    // builds talk plain HTTP to the LAN address only.
     app.MapControllers();
 
     await app.RunAsync();

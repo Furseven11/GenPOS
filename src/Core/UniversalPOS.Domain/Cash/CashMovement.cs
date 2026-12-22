@@ -34,6 +34,9 @@ public enum CashReason
 
     /// <summary>Topping up or withdrawing a service wallet (store GCash, load wallet …) through the drawer (Sprint 08d).</summary>
     ServiceFloat = 6,
+
+    /// <summary>A cash tip taken with a food bill (Sprint 08e Step 3): not a sale, kept for the staff.</summary>
+    Tip = 7,
 }
 
 /// <summary>

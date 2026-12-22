@@ -115,6 +115,8 @@ public static class Routes
     public const string SecuritySettings = "securitysettings";
     public const string AuditLog = "auditlog";
     public const string CloudAccount = "cloudaccount";
+
+    public const string Sync = "sync";
     public const string ChangeCredentials = "changecredentials";
     public const string Products = "products";
     public const string ProductEdit = "productedit";
@@ -128,6 +130,13 @@ public static class Routes
     public const string StockCount = "stockcount";
     public const string OpenSack = "opensack";
     public const string Till = "till";
+
+    /// <summary>The Carinderia till: the same Sell screen with menu items and the food controls only (opened with <see cref="ModeParameter"/>).</summary>
+    public const string FoodTill = "foodtill";
+
+    public const string ModeParameter = "mode";
+
+    public const string FoodMode = "food";
     public const string Sales = "sales";
     public const string SaleDetails = "sale";
     public const string PrinterSettings = "printersettings";
@@ -152,6 +161,12 @@ public static class Routes
     public const string Settings = "settings";
     public const string TodaysMenu = "todaysmenu";
     public const string FoodSettings = "foodsettings";
+    public const string Carinderia = "carinderia";
+
+    /// <summary>Query parameter that opens Sell on one of its panels (<see cref="OrdersPanel"/>).</summary>
+    public const string PanelParameter = "panel";
+
+    public const string OrdersPanel = "orders";
     public const string Backup = "backup";
 
     /// <summary>Query parameter that carries the supplier of a new purchase order.</summary>

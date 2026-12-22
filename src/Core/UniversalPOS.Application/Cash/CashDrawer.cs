@@ -55,6 +55,18 @@ public sealed class CashDrawer(ICashRepository cash, ICashSettingsRepository set
         }
     }
 
+    /// <summary>A cash tip taken with a sale (Sprint 08e Step 3): a cash-in line with reason Tip, so the count still balances.</summary>
+    internal void RecordTip(Actor actor, CashSession? shift, Guid saleId, string documentNumber, decimal amount, DateTimeOffset now)
+    {
+        if (shift is null || amount <= 0)
+        {
+            return;
+        }
+
+        cash.Add(Rule(() => new CashMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, shift.Id, actor.UserId, CashMovementKind.CashIn,
+            saleId, documentNumber, "CASH", "Cash", true, new Money(amount), now, CashReason.Tip, "Tip")));
+    }
+
     private static T Rule<T>(Func<T> change)
     {
         try

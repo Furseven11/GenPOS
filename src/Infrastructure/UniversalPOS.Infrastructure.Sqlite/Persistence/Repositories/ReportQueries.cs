@@ -297,6 +297,29 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
         }
     }
 
+    public async Task<IReadOnlyList<FoodSaleRow>> FoodSalesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = new List<FoodSaleRow>();
+        await RunAsync(async connection =>
+        {
+            await using var cmd = Command(connection, Period(branchId, fromUtc, toUtc),
+                "SELECT s.id, s.occurred_at, s.order_type, s.channel_id, s.channel_name, COALESCE(s.server_user_id, s.user_id) AS sv, " +
+                "COALESCE(u.display_name, 'Unknown'), s.guest_count, s.total, " +
+                "COALESCE((SELECT SUM(l.net) FROM sale_lines l WHERE l.sale_id = s.id AND l.price_source = 'ServiceCharge'),0), s.channel_commission " +
+                "FROM sales s LEFT JOIN users u ON u.id = COALESCE(s.server_user_id, s.user_id) " +
+                "WHERE s.branch_id = $branch AND s.status = 'Completed' AND s.order_type <> 'None' AND s.occurred_at >= $from AND s.occurred_at < $to " +
+                "ORDER BY s.occurred_at");
+            await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await r.ReadAsync(cancellationToken))
+            {
+                rows.Add(new FoodSaleRow(Guid.Parse(r.GetString(0)), Time(r.GetString(1)), r.GetString(2), r.IsDBNull(3) ? null : Guid.Parse(r.GetString(3)),
+                    Text(r, 4), Guid.Parse(r.GetString(5)), r.GetString(6), r.GetInt32(7), M(r.GetInt64(8)), M(r.GetInt64(9)), M(r.GetInt64(10))));
+            }
+        }, cancellationToken);
+        return rows;
+    }
+
     private static List<SqliteParameter> Period(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc) =>
         [new("$branch", Key(branchId)), new("$from", Stamp(fromUtc)), new("$to", Stamp(toUtc))];
 

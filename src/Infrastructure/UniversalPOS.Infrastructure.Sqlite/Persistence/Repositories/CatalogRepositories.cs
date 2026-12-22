@@ -91,8 +91,9 @@ internal sealed class PriceRepository(LocalDbContext db) : IPriceRepository
 
 internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
 {
-    public Task<Product?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
-        db.Products.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+    public async Task<Product?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
+        db.Products.Local.FirstOrDefault(p => p.Id == id) // staged in this unit of work (sync download adds then prices)
+        ?? await db.Products.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 
     public async Task<Product?> GetBySkuAsync(Guid tenantId, string sku, CancellationToken cancellationToken = default) =>
         db.Products.Local.FirstOrDefault(p => p.TenantId == tenantId && p.Sku == sku)
@@ -101,6 +102,23 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
     public async Task<Product?> FindByBarcodeAsync(Guid tenantId, string barcode, CancellationToken cancellationToken = default) =>
         db.Products.Local.FirstOrDefault(p => p.TenantId == tenantId && p.Barcodes.Any(b => b.Code == barcode))
         ?? await db.Products.FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Barcodes.Any(b => b.Code == barcode), cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> ListCategoryIdsAsync(Guid tenantId, ProductType? type, ProductType? exceptType,
+        CancellationToken cancellationToken = default)
+    {
+        var q = db.Products.AsNoTracking().Where(p => p.TenantId == tenantId && p.IsActive && p.CategoryId != null);
+        if (type is { } t)
+        {
+            q = q.Where(p => p.Type == t);
+        }
+
+        if (exceptType is { } x)
+        {
+            q = q.Where(p => p.Type != x);
+        }
+
+        return await q.Select(p => p.CategoryId!.Value).Distinct().ToListAsync(cancellationToken);
+    }
 
     public async Task<IReadOnlyList<Product>> SearchAsync(ProductSearch search, CancellationToken cancellationToken = default)
     {
@@ -119,6 +137,11 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
         if (search.Type is { } type)
         {
             q = q.Where(p => p.Type == type);
+        }
+
+        if (search.ExceptType is { } except)
+        {
+            q = q.Where(p => p.Type != except);
         }
 
         var text = CatalogText.SearchKey(search.Text);

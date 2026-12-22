@@ -6,6 +6,11 @@ public static class Icons
     public const string FontFamily = "Icons";
 
     public const string Home = "\uE9B2";
+    public const string Restaurant = "\uE56C";
+    public const string RestaurantMenu = "\uE561";
+    public const string MenuBook = "\uEA19";
+    public const string ListAlt = "\uE0EE";
+    public const string Tune = "\uE429";
     public const string PointOfSale = "\uF17E";
     public const string ReceiptLong = "\uEF6E";
     public const string Inventory2 = "\uE1A1";

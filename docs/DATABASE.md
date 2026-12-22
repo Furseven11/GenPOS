@@ -155,6 +155,74 @@ stock movement) · products gain type `Menu` (no stock count, SC/PWD qualified b
 default order type, take-out container product, add-on groups with choices, min/max picks, items and categories)
 in `business_settings` (key `food`, versioned) **S8e** · built-in units ORDER, HALF, PLATE, BOWL, GLASS.
 
+**Sprint 08e step 2 (SQLite, migration `S8e2_OpenOrders`)** — `open_orders` **S8e2** (tenant, branch, device, number
+per device and day, optional name max 40, order_type, guest_count, opened/updated by and at, status
+`Open`/`Paid`/`Cancelled`/`Merged`, sale_id (unique when set), closed at/by, close_reason, `lines_json` = the order's
+items with sent time, ticket number and cancelled quantity, row version; a working document until paid) ·
+`kitchen_tickets` **S8e2** (append-only: tenant, branch, device, user, order, number per device and day, kind
+`Order`/`Cancel`, station id and name, `lines_json` snapshot, reason and approver for cancels, created at) · food
+settings gain `kitchenTickets` and `stations` (name + categories). Station printers are device Preferences, not data.
+
+**Sprint 08e step 3 (SQLite, migration `S8e3_BillSplitGroups`)** — `sale_beneficiaries` **S8e3** (owned by the sale:
+sale_id + position, beneficiary_id, name snapshot, gross, special_discount, vat_exemption, net; one row per beneficiary of
+a group SC/PWD bill, written with the sale) · `sales.special_split` (`None`/`ProRata`/`PickItems`) and
+`sales.special_diners` · `sale_lines.special_share` (part of the line that got the special discount, 1 = all; existing
+rows default to 1) · open orders' `lines_json` gains paid quantities, the split bills paid and bill print count (no
+column change) · food settings gain service charge %, order types, before/after SC/PWD, the SVCCHG product id, tips,
+take-out items per beneficiary and the default group method · `cash_movements.reason` gains `Tip`.
+
+**Sprint 08e step 4 (SQLite, migration `S8e4_DeliveryFoodReports`)** — `menu_availability_changes` **S8e4** (append-only:
+tenant, branch, product, available, changed_at, changed_by; one row per Today's menu tick; index branch + changed_at)
+· `sales.channel_id`, `channel_name` (snapshot), `channel_order_id` (the app's order number), `channel_commission_percent`
+(scaled) and `channel_commission` (money, of the total), `guest_count` (from the open order, first bill only),
+`server_user_id` (who opened the order) · index `kitchen_tickets` (branch_id, created_at) for the cancels report ·
+food settings gain the delivery channels (name, commission %, markup %, round-to, payment method code, own item prices,
+on/off) · open orders' `lines_json` gains the channel id and order number (no column change) · `sale_lines.price_source`
+gains `Channel`.
+
+**Sprint 08e Carinderia till (SQLite, migration `S8e5_TillTypeIndex`)** — index `products (tenant_id, type, category_id)`
+for the Carinderia till (menu items only) and the till category chips. No new tables: the Sell and Carinderia tills
+share `products` and `sales` (one invoice series, grand total and X/Z per terminal).
+
+**Sprint 10 Step 1 upload (SQLite, migration `S10_SyncPush`)** — `sync_outbox.next_attempt_at` (back-off: the
+upload waits until then after a failure; order is kept, so a waiting row holds back the rows behind it). App settings
+`sync.last_success_at`, `sync.last_attempt_at`, `sync.last_error`, `sync.warn_after_hours`.
+**Sprint 10 Step 1 cloud (PostgreSQL, migration `S10_SyncProcessing`)** — schema `reporting`; `sync.sync_inbox` gains
+`branch_id` (from the device token, like `tenant_id`); `reporting.sales` (id = the device's sale UUID, tenant, branch,
+device, number, occurred_at, totals as `numeric(19,4)`, `voided_at`), filled by the inbox processor with
+`INSERT … ON CONFLICT (id) DO NOTHING`. Events whose payload names another account or store are **parked** with the
+reason, never applied.
+
+**Sprint 10 Step 2 part B (PostgreSQL, migration `S10_PortalReports`)** — `reporting.sales` gains special_discounts,
+vat_exemptions, vatable_sales, vat_exempt_sales, zero_rated_sales, cost_total, customer_id, channel_name,
+channel_commission, guest_count. New `reporting` tables, each with `tenant_id` (and `branch_id` where store-owned):
+`sale_payments` (sale_id + line_number), `sale_returns`, `stock_movements` (signed, base unit), `stock_levels`
+(tenant + branch + product, reorder level, row_version), `products`, `units`, `categories`, `customers`, `suppliers`
+(master data: display fields only, highest row_version wins), `customer_ledger` and `supplier_ledger` (signed lines),
+`services` and `expenses` (set-once `voided_at`), `z_readings`. All written idempotently by the inbox processor; the
+migration requeues already-processed events of these types so earlier uploads are filed.
+
+**Sprint 10 Step 3a (PostgreSQL, migration `S10_MasterPull`)** — sequence `sync.master_seq`; `sync.master_records`
+(PK tenant_id + kind + id; parent_id = product for prices; row_version; payload jsonb in the devices' shape; seq unique per
+tenant; origin device/portal with device or user id), `sync.master_conflicts` (append-only: device id and version, the
+server's winning version, the device's payload), `sync.master_filed_events` (inbox ids already filed). Device (SQLite):
+app settings `sync.pull_cursor` and `sync.pull_problems`; no schema change.
+
+**Sprint 10 Step 3c (PostgreSQL, migration `S10_TerminalRestore`)** — `sync.terminal_states` (device_id PK, tenant, branch,
+snapshot_no, state jsonb: last number per series and accumulated totals, received_at; newest snapshot wins) and
+`sync.counter_continuations` (from_device_id PK, to_device_id unique, tenant, at). Device (SQLite): app settings
+`sync.terminal_state_sent` and `terminal.continued_from`; no schema change.
+
+**Sprint 10 Step 3b (PostgreSQL, migration `S10_MasterPeople`)** — `sync.master_aliases` (tenant_id, kind, alias_id →
+canonical_id): another device's id of a system role the server already keeps. Master kinds now also customer, supplier,
+branch, role and user (no PIN or password hashes). Device (SQLite): app settings `sync.role_aliases` and `sync.pin_resets`;
+no schema change.
+
+**Sprint 10 Step 2 portal (PostgreSQL, migration `S10_PortalUsers`, context `PortalIdentityDbContext`)** — schema
+`portal` with its own migration history: ASP.NET Core Identity tables (`AspNetUsers` with `tenant_id`, `display_name`,
+`must_finish_setup`, `created_at`; tokens hold the authenticator secret encrypted) and `audit_log` (id, tenant_id,
+user_id, action, detail, at, prev_hash, hash; append-only, SHA-256 chain).
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,
