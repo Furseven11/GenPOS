@@ -1,6 +1,6 @@
 # TindahanMate cloud on the owner's Ubuntu server (Sprint 10, Steps 1–3: LAN only)
 
-Plan and reasons: `docs/SPRINT-10.md` §3. Claude never logs in to the server: the owner (or the admin account) runs
+Plan and reasons: `docs/SPRINT-10.md` §3. Using Claude Code on the server? Give it `SERVER-SETUP-FOR-CLAUDE-CODE.md`. Claude never logs in to the server: the owner (or the admin account) runs
 these commands. Nothing here holds a secret; the real `.env` is created on the server, mode 600.
 
 What runs: `tm-postgres` (PostgreSQL 17, no published port, 1 GB cap), `tm-api` (Cloud API, 512 MB cap) and
@@ -11,7 +11,7 @@ only: the API at `http://<LAN IP>:5082`, the portal at `http://<LAN IP>:5083`.
 ## One-time setup (admin account with sudo)
 
 ```bash
-git clone https://github.com/Furseven11/GenPOS.git /tmp/genpos-setup
+git clone -b claude/project-thread-mx0cnc https://github.com/Furseven11/GenPOS.git /tmp/genpos-setup   # main once PR 13 is merged
 cd /tmp/genpos-setup/deployment/cloud/scripts
 sudo bash 01-create-tmpos-user.sh            # user tmpos, rootless Docker, /srv/tindahanmate, 2.5 GB / 2-core cap
 sudo bash 02-lan-firewall.sh 192.168.1.0/24  # port 5082 from the office LAN only
@@ -21,8 +21,8 @@ sudo bash 03-hide-processes.sh <admin-user>  # optional: users see only their ow
 ## Install and update (as tmpos)
 
 ```bash
-sudo machinectl shell tmpos@ /bin/bash -lc 'git clone https://github.com/Furseven11/GenPOS.git /srv/tindahanmate/app'
-sudo machinectl shell tmpos@ /bin/bash -lc 'bash /srv/tindahanmate/app/deployment/cloud/scripts/install.sh 192.168.1.78'
+sudo machinectl shell tmpos@ /bin/bash -lc 'git clone -b claude/project-thread-mx0cnc https://github.com/Furseven11/GenPOS.git /srv/tindahanmate/app'
+sudo machinectl shell tmpos@ /bin/bash -lc 'BRANCH=claude/project-thread-mx0cnc bash /srv/tindahanmate/app/deployment/cloud/scripts/install.sh 192.168.1.78'
 ```
 
 The first run creates `/srv/tindahanmate/.env` (random database password, new token signing key). Run the same
