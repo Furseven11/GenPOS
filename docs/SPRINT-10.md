@@ -303,6 +303,30 @@ will reject the `http://` return address. Tests: `PortalGoogleTests`.
   data goes up (§3.3). UPS with automatic safe shutdown (§3.4).
 - The `/updates` folder moves from the shared hosting to the Ubuntu server (same URL); the app does not change.
 
+#### Step 4 as built (Dec 22, server only, no app change)
+
+- **Own front, no shared Caddy change**: option B (Cloudflare Tunnel, owner's choice). Two services in the POS's own
+  compose, started only when `CLOUDFLARE_TUNNEL_TOKEN` is in `.env` (profile `internet`): `tm-edge` (Caddy 2.11, its own
+  Caddyfile `deployment/cloud/edge/Caddyfile`: `/api/*` → tm-api, `/updates/*` → files in `/srv/tindahanmate/updates`
+  read-only, the rest → tm-portal; body limits; no admin API; no published port; fixed address 172.30.10.250) and
+  `tm-tunnel` (cloudflared 2026.12.2, connects out). Nothing opened on the router or the server; the other projects'
+  Caddy and containers are untouched, and the POS user still can't see them.
+- **Real client address and https**: the API and portal read `X-Forwarded-For`/`-Proto` only from tm-edge's address
+  (`Proxy__Trusted`, `ProxyHeaders.cs`); tm-edge fills them from Cloudflare's `CF-Connecting-IP`. A LAN client on the
+  direct ports can't fake them. Rate limits and sign-in lockouts see the real address; cookies are Secure with
+  `PORTAL_REQUIRE_HTTPS=true`.
+- **Offsite copy**: `tm-backup.sh offsite` (rclone, already-encrypted file, keeps 8), weekly timer
+  `tm-backup-offsite` (Sun 04:15) when `TM_OFFSITE` is set.
+- **Backup warnings on the portal**: tm-backup.sh writes its results (no secrets) to `/srv/tindahanmate/status/backup.txt`;
+  the dashboard's *Needs attention* says when no backup finished, the nightly one is late (>30 h) or failed, or the
+  offsite copy failed or is late (>8 days), and shows the newest backup time (`BackupStatusReader`).
+- **UPS**: `scripts/05-ups-nut.sh` (NUT standalone, usbhid-ups, shutdown on low battery; keeps an existing NUT setup
+  unless `--replace`; `--test` only reads the UPS).
+- **Owner's steps**: `deployment/cloud/STEP-4-INTERNET.md` (save the update files to the server first, move DNS to
+  Cloudflare keeping every record DNS-only, create the tunnel with public hostname `pos` → `http://tm-edge:8080`, turn it
+  on, checks, optional Cloudflare Access with bypass for `/api` and `/updates`, offsite, UPS, before-real-data list).
+- Tests: `BackupStatusTests`; the edge Caddyfile was run in Docker (routes, headers, update file served).
+
 ## 3. The Ubuntu server (owner's own, always on)
 
 Survey of Dec 21 (read-only): **Ubuntu 26.04.1 LTS**, 4 CPU cores, 15 GB RAM of which about 9 GB is used by the

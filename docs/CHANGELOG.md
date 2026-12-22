@@ -16,6 +16,10 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Portal: new Staff page to change a person's name, store access and roles, disable them or reset their PIN (it then
   stops working on every device), and to change a role's permissions. New Lost edits page lists changes that lost
   against the cloud's copy.
+- Server Step 4 (no app change): optional internet access at https://pos.fourseventechnology.com through a Cloudflare
+  Tunnel and the POS's own front (`/api`, `/updates`, portal), real client address behind it, weekly offsite backup
+  copy, backup warnings on the portal dashboard, UPS safe-shutdown script. Owner steps in
+  `deployment/cloud/STEP-4-INTERNET.md`.
 - Portal Staff page: add a cashier or staff member (they appear on every device; a manager sets their PIN there) and reset
   a person's password as well as their PIN.
 - Each device now also uploads its last receipt, void, return and Z-reading numbers and its grand total. A new counter can

@@ -49,6 +49,7 @@ try
         builder.Services.AddHostedService<UniversalPOS.Cloud.Api.Sync.InboxProcessingService>();
     }
 
+    builder.Services.AddTrustedProxyHeaders(builder.Configuration);
     builder.Services.AddProblemDetails();
     builder.Services.AddControllers();
     builder.Services.AddOpenApi();
@@ -69,6 +70,7 @@ try
     }
 
     // Errors become ProblemDetails without stack traces; details stay in the server log.
+    app.UseForwardedHeaders();
     app.UseExceptionHandler();
     app.UseStatusCodePages();
     app.UseSerilogRequestLogging();

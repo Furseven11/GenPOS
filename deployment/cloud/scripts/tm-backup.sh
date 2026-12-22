@@ -7,6 +7,7 @@
 #   tm-backup.sh restore-test FILE --key KEYFILE    open an encrypted backup with the private key (USB) and test it
 #   tm-backup.sh restore FILE --key KEYFILE --yes-replace-live-data   put a backup back (stops the API and portal)
 #   tm-backup.sh forget-key             delete the private key from the server after copying it to a USB stick
+#   tm-backup.sh offsite                copy the newest backup offsite with rclone (TM_OFFSITE in .env), keep 8 there
 # Every backup is one file `tindahanmate-YYYY-MM-DD_HHMM.tar.age`, encrypted with the public key in
 # /srv/tindahanmate/backup-recipient.txt (age, X25519). Only the private key, kept OFF the server, opens it.
 # Kept: 14 daily and 12 monthly on the NAS (/mnt/nas-tm), plus the newest one on the server's own disk.
@@ -16,6 +17,9 @@ DATA=${TM_DATA:-/srv/tindahanmate}
 NAS=${TM_NAS:-/mnt/nas-tm}
 LOCAL=$DATA/backups
 STATUS=$LOCAL/status.txt
+# A copy of the results (times, OK/FAIL, file names; nothing secret) that the portal dashboard reads.
+PUBLIC_STATUS=$DATA/status/backup.txt
+KEEP_OFFSITE=8
 RECIPIENT=$DATA/backup-recipient.txt
 KEYFILE_ON_SERVER=$DATA/backup-key/tindahanmate-backup.key
 APP=$DATA/app
@@ -33,7 +37,12 @@ install -d -m 700 "$LOCAL"
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 say() { echo "[$(now)] $*"; }
-record() { printf '%s %s %s\n' "$(now)" "$1" "$2" >> "$STATUS"; tail -n 200 "$STATUS" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"; }
+record() {
+  printf '%s %s %s\n' "$(now)" "$1" "$2" >> "$STATUS"
+  tail -n 200 "$STATUS" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
+  install -d -m 755 "$(dirname "$PUBLIC_STATUS")" 2>/dev/null || return 0
+  (umask 022; tail -n 50 "$STATUS" > "$PUBLIC_STATUS.tmp" && mv "$PUBLIC_STATUS.tmp" "$PUBLIC_STATUS") || true
+}
 fail() { say "FAILED: $*"; record FAIL "$*"; exit 1; }
 db_user() { grep '^POSTGRES_USER=' "$ENV_FILE" | cut -d= -f2-; }
 
@@ -206,6 +215,30 @@ cmd_forget_key() {
   echo "Deleted. Backups still work (they only need the public key); opening one needs your USB copy."
 }
 
+cmd_offsite() {
+  local remote
+  remote=$(grep '^TM_OFFSITE=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || true)
+  [[ -n $remote ]] || { echo "Offsite copy is off (set TM_OFFSITE in $ENV_FILE, see README)."; exit 0; }
+  command -v rclone >/dev/null || { say "FAILED: rclone is not installed"; record OFFSITE_FAIL "rclone is not installed"; exit 1; }
+  local newest
+  newest=$(ls -1t "$LOCAL"/tindahanmate-*.tar.age 2>/dev/null | head -1 || true)
+  [[ -n $newest ]] || { say "FAILED: no backup on the server yet"; record OFFSITE_FAIL "no backup on the server yet"; exit 1; }
+  say "Copy $(basename "$newest") to $remote"
+  # The file is already encrypted with the backup key: the offsite service only ever sees ciphertext.
+  local name size_here size_there
+  name=$(basename "$newest")
+  size_here=$(stat -c %s "$newest")
+  rclone copyto --retries 3 --low-level-retries 5 "$newest" "$remote/$name" \
+    || { say "FAILED: offsite copy"; record OFFSITE_FAIL "copy to $remote failed"; exit 1; }
+  size_there=$(rclone lsf --format s "$remote/$name" 2>/dev/null || true)
+  [[ $size_there == "$size_here" ]] \
+    || { say "FAILED: the offsite copy doesn't match"; record OFFSITE_FAIL "size check failed at $remote"; exit 1; }
+  rclone lsf --files-only "$remote" 2>/dev/null | grep '^tindahanmate-.*\.tar\.age$' | sort -r | tail -n +$((KEEP_OFFSITE + 1)) \
+    | while read -r old; do rclone deletefile "$remote/$old" || true; done
+  record OFFSITE_OK "$(basename "$newest")"
+  say "OK: $(basename "$newest") is offsite"
+}
+
 key_arg() { # finds --key KEYFILE in the arguments
   local prev=""
   for a in "$@"; do [[ $prev == --key ]] && { echo "$a"; return; }; prev=$a; done
@@ -218,9 +251,10 @@ case ${1:-} in
   status) cmd_status ;;
   list) cmd_list ;;
   forget-key) cmd_forget_key ;;
+  offsite) cmd_offsite ;;
   restore-test) cmd_restore_test "${2:?file}" "$(key_arg "$@")" ;;
   restore)
     [[ " $* " == *" --yes-replace-live-data "* ]] || { echo "This replaces the live database. Add --yes-replace-live-data if you mean it."; exit 2; }
     cmd_restore "${2:?file}" "$(key_arg "$@")" ;;
-  *) sed -n '2,12p' "$0"; exit 2 ;;
+  *) sed -n '2,13p' "$0"; exit 2 ;;
 esac

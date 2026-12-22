@@ -1,5 +1,6 @@
 @page "/"
 @inject PortalDashboardHandler Handler
+@inject BackupStatusReader Backups
 
 <PageTitle>Dashboard · TindahanMate</PageTitle>
 
@@ -71,7 +72,7 @@
         </section>
         <section class="card">
             <h2 class="card-title">Needs attention</h2>
-            @if (v.Attention.Count == 0)
+            @if (v.Attention.Count == 0 && Backup.Problems.Count == 0)
             {
                 <p class="ok-line"><Icon Name="check_circle" /> All devices are uploading. Nothing set aside.</p>
             }
@@ -82,7 +83,15 @@
                     {
                         <li><Icon Name="warning" /> <a href="@a.Link">@a.Text</a></li>
                     }
+                    @foreach (var p in Backup.Problems)
+                    {
+                        <li><Icon Name="warning" /> @p</li>
+                    }
                 </ul>
+            }
+            @if (Backup.LastBackupAt is { } b)
+            {
+                <p class="muted small">Server backup: newest @TimeZoneInfo.ConvertTime(b, v.Zone).ToString("MMM d, h:mm tt", CultureInfo.InvariantCulture)@(Backup.LastOffsiteAt is { } o ? $" · offsite copy {TimeZoneInfo.ConvertTime(o, v.Zone).ToString("MMM d", CultureInfo.InvariantCulture)}" : string.Empty)</p>
             }
         </section>
     </div>
@@ -119,10 +128,13 @@
 
     private PortalDashboardView? View { get; set; }
 
+    private BackupHealth Backup { get; set; } = new(false, null, null, []);
+
     protected override async Task OnParametersSetAsync()
     {
         var actor = (await Auth).User.Actor();
         View = await Handler.GetAsync(actor, StoreId, PortalPeriod.Parse(Period));
+        Backup = await Backups.ReadAsync();
     }
 
     internal static string PeriodName(PortalPeriodKind kind) => kind switch

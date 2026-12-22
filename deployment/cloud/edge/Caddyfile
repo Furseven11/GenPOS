@@ -1,0 +1,52 @@
+# tm-edge: the POS's OWN small web front (docs/SPRINT-10.md Step 4). Not the shared Caddy of the other projects.
+# Reached only by tm-tunnel (cloudflared) over the private tm-net network; no port is published on the server.
+# Cloudflare does HTTPS and the certificate. Paths of https://pos.fourseventechnology.com:
+#   /api/*      -> tm-api (devices)
+#   /updates/*  -> app update files in /srv/tindahanmate/updates (read-only)
+#   everything else -> tm-portal (owner portal)
+{
+	admin off
+	auto_https off
+	persist_config off
+	log {
+		output stdout
+		format json
+	}
+}
+
+:8080 {
+	# The real client address is the one Cloudflare saw. Only tm-tunnel can reach this front, so the header is
+	# Cloudflare's; the API and portal trust X-Forwarded-* from this front's fixed address only (Proxy__Trusted).
+	@api path /api /api/*
+	handle @api {
+		request_body {
+			max_size 8MB
+		}
+		reverse_proxy tm-api:8080 {
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle_path /updates/* {
+		root * /srv/updates
+		file_server
+		header Cache-Control "no-cache"
+		header X-Content-Type-Options nosniff
+	}
+
+	handle {
+		request_body {
+			max_size 2MB
+		}
+		reverse_proxy tm-portal:8080 {
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+	}
+}

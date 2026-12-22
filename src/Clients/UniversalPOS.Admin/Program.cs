@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 using UniversalPOS.Admin.Components;
+using UniversalPOS.Admin;
 using UniversalPOS.Admin.Portal;
 using UniversalPOS.Application;
 using UniversalPOS.Application.Devices;
@@ -111,6 +112,9 @@ try
 
     builder.Services.AddHealthChecks().AddDbContextCheck<PortalIdentityDbContext>("postgres");
     builder.Services.AddRazorComponents();
+    builder.Services.AddTrustedProxyHeaders(builder.Configuration);
+    builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddSingleton<BackupStatusReader>();
 
     var app = builder.Build();
 
@@ -125,6 +129,7 @@ try
         await scope.ServiceProvider.GetRequiredService<PortalIdentityDbContext>().Database.MigrateAsync();
     }
 
+    app.UseForwardedHeaders();
     if (!app.Environment.IsDevelopment())
     {
         app.UseExceptionHandler("/error", createScopeForErrors: true);

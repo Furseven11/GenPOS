@@ -109,6 +109,11 @@ every sale on the devices.
 
 Release builds keep `https://pos.fourseventechnology.com/` and refuse plain HTTP; that address works from Step 4.
 
+## Internet access, offsite copy and UPS (Step 4)
+
+See [STEP-4-INTERNET.md](STEP-4-INTERNET.md): Cloudflare Tunnel to https://pos.fourseventechnology.com (no router or
+shared Caddy change), `tm-backup.sh offsite` with rclone, and `scripts/05-ups-nut.sh`.
+
 ## Stop or remove
 
 ```bash

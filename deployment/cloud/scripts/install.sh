@@ -10,6 +10,10 @@ DATA=/srv/tindahanmate
 APP=$DATA/app
 ENV_FILE=$DATA/.env
 COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$APP/deployment/cloud/docker-compose.yml")
+# Step 4: the internet front starts only when the tunnel token is in .env.
+if grep -q '^CLOUDFLARE_TUNNEL_TOKEN=.\+' "$ENV_FILE" 2>/dev/null; then
+  COMPOSE+=(--profile internet)
+fi
 export DOCKER_HOST=${DOCKER_HOST:-unix://$XDG_RUNTIME_DIR/docker.sock}
 
 [[ $(id -un) == fursevenpos ]] || { echo "Run as fursevenpos (see the first lines of this script)."; exit 1; }
@@ -39,6 +43,9 @@ if [[ ! -f $ENV_FILE ]]; then
   chmod 600 "$ENV_FILE"
 fi
 
+# Update files served at /updates (Step 4) and the backup results shown on the portal; neither holds secrets.
+install -d -m 755 "$DATA/updates" "$DATA/status"
+
 echo "== Start"
 "${COMPOSE[@]}" up -d --no-build
 
@@ -46,10 +53,13 @@ echo "== Start"
 if [[ -f $DATA/backup-recipient.txt ]]; then
   echo "== Backup timers"
   install -d "$HOME/.config/systemd/user"
-  cp "$APP"/deployment/cloud/systemd/tm-backup*.{service,timer} "$HOME/.config/systemd/user/"
+  cp "$APP"/deployment/cloud/systemd/tm-*.{service,timer} "$HOME/.config/systemd/user/"
   chmod +x "$APP/deployment/cloud/scripts/tm-backup.sh"
   systemctl --user daemon-reload
   systemctl --user enable --now tm-backup.timer tm-backup-verify.timer >/dev/null
+  if grep -q '^TM_OFFSITE=.\+' "$ENV_FILE"; then
+    systemctl --user enable --now tm-backup-offsite.timer >/dev/null
+  fi
   systemctl --user list-timers 'tm-backup*' --no-pager | sed -n '1,3p'
 else
   echo "(No backups yet: run 04-nas-backup-mount.sh with sudo, then install.sh again.)"
