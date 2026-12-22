@@ -232,3 +232,43 @@ internal sealed class CloudTransferEventConfiguration : IEntityTypeConfiguration
         b.HasIndex(x => new { x.TenantId, x.TransferId });
     }
 }
+
+internal sealed class CloudStoreEventConfiguration : IEntityTypeConfiguration<CloudStoreEventRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudStoreEventRecord> b)
+    {
+        b.ToTable("store_events", CloudDbContext.SyncSchema);
+        b.HasKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Seq).UseIdentityAlwaysColumn();
+        b.Property(x => x.Kind).HasMaxLength(40);
+        b.Property(x => x.Payload).HasColumnType("jsonb").IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.Seq }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.Kind, x.AggregateId });
+    }
+}
+
+internal sealed class CloudSerialEntryConfiguration : IEntityTypeConfiguration<CloudSerialEntryRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudSerialEntryRecord> b)
+    {
+        b.ToTable("serial_entries", CloudDbContext.ReportingSchema);
+        b.HasKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Serial).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Serial2).HasMaxLength(60);
+        b.Property(x => x.Type).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Payload).HasColumnType("jsonb").IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.Serial });
+        b.HasIndex(x => new { x.TenantId, x.Serial2 }).HasFilter("serial2 IS NOT NULL");
+    }
+}
+
+internal sealed class CloudSaleSalespersonConfiguration : IEntityTypeConfiguration<CloudSaleSalespersonRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudSaleSalespersonRecord> b)
+    {
+        b.ToTable("sale_salespeople", CloudDbContext.ReportingSchema);
+        b.HasKey(x => new { x.TenantId, x.SaleId, x.UserId });
+        b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.OccurredAt });
+    }
+}

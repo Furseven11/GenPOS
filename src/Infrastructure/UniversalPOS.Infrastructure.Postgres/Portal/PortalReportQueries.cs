@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Portal;
+using UniversalPOS.Application.Gadgets;
+using UniversalPOS.Application.Sync;
+using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 
 namespace UniversalPOS.Infrastructure.Postgres.Portal;
@@ -7,6 +10,47 @@ namespace UniversalPOS.Infrastructure.Postgres.Portal;
 /// <summary>Portal report tabs. Every query filters on the tenant passed by the caller (from the signed-in user).</summary>
 internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQueries
 {
+    private static readonly string[] FoldedKinds = [GadgetEvents.Job, GadgetEvents.Reservation, GadgetEvents.Installment];
+    private static readonly string[] SoldTypes = [nameof(SerialEntryType.Sold), nameof(SerialEntryType.GivenAsReplacement)];
+    private static readonly string[] InTypes = [nameof(SerialEntryType.Received), nameof(SerialEntryType.Registered), nameof(SerialEntryType.TransferIn)];
+
+    public async Task<IReadOnlyList<PortalStoreEvent>> StoreEventsAsync(Guid tenantId, Guid? storeId, DateTimeOffset sinceUtc,
+        CancellationToken cancellationToken = default) =>
+        await (from x in db.StoreEvents.AsNoTracking()
+            join b in db.Branches.AsNoTracking() on x.BranchId equals b.Id
+            where x.TenantId == tenantId && (storeId == null || x.BranchId == storeId) && FoldedKinds.Contains(x.Kind)
+                  && db.StoreEvents.Any(s => s.TenantId == tenantId && s.Kind == x.Kind && s.AggregateId == x.AggregateId && s.ReceivedAt >= sinceUtc)
+            orderby x.Seq
+            select new PortalStoreEvent(b.Name, x.Kind, x.AggregateId, x.Payload)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PortalSalespersonTotal>> SalespeopleAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await (from x in db.SaleSalespeople.AsNoTracking()
+            join s in db.Sales.AsNoTracking() on x.SaleId equals s.Id
+            where x.TenantId == tenantId && s.TenantId == tenantId && (storeId == null || x.BranchId == storeId) && x.OccurredAt >= fromUtc
+                  && x.OccurredAt < toUtc && s.VoidedAt == null
+            group x by x.UserId into g
+            select new { g.Key, Name = g.Max(x => x.Name), Sales = g.Count(), Quantity = g.Sum(x => x.Quantity), Amount = g.Sum(x => x.Amount) })
+            .ToListAsync(cancellationToken);
+        return rows.OrderByDescending(r => r.Amount).Select(r => new PortalSalespersonTotal(r.Key, r.Name!, r.Sales, r.Quantity, r.Amount)).ToList();
+    }
+
+    public async Task<IReadOnlyList<CloudSerialEntry>> SuspectSerialsAsync(Guid tenantId, int maxUnits, CancellationToken cancellationToken = default)
+    {
+        var units = db.SerialEntries.AsNoTracking().Where(x => x.TenantId == tenantId).GroupBy(x => new { x.ProductId, x.Serial })
+            .Where(g => g.Count(x => SoldTypes.Contains(x.Type)) > 1
+                || (g.Any(x => SoldTypes.Contains(x.Type)) && !g.Any(x => InTypes.Contains(x.Type))))
+            .OrderByDescending(g => g.Max(x => x.OccurredAt)).Select(g => g.Key).Take(maxUnits);
+        return await Sync.CloudGadgetStore.ReadAsync(db, from x in db.SerialEntries.AsNoTracking()
+            join u in units on new { x.ProductId, x.Serial } equals new { u.ProductId, u.Serial }
+            where x.TenantId == tenantId
+            select x, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<CloudSerialEntry>> SerialAsync(Guid tenantId, string serial, CancellationToken cancellationToken = default) =>
+        new Sync.CloudGadgetStore(db).SerialEntriesAsync(tenantId, serial, cancellationToken);
+
     public async Task<IReadOnlyList<PortalTransferEvent>> TransfersAsync(Guid tenantId, Guid? storeId, DateTimeOffset sinceUtc,
         CancellationToken cancellationToken = default) =>
         await db.TransferEvents.AsNoTracking()

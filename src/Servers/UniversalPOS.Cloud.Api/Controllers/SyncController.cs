@@ -20,6 +20,7 @@ public sealed class SyncController(
     ReceivePushBatchHandler pushHandler,
     PullMasterHandler pullHandler,
     TransferSyncHandler transfers,
+    GadgetSyncHandler gadgets,
     ContinueCounterHandler counters,
     RecordDeviceVersionHandler versions,
     IValidator<PushBatchRequest> validator,
@@ -136,6 +137,35 @@ public sealed class SyncController(
         }
 
         return Ok(await transfers.PullAsync(device.TenantId, device.BranchId, after, max, cancellationToken));
+    }
+
+    /// <summary>Sprint 14: serials, quotations, jobs, reservations and installments of this device's store, oldest first.</summary>
+    [HttpGet("pull/store")]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [ProducesResponseType<PullResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PullResponse>> PullStore([FromQuery] long after = 0, [FromQuery] int max = PullMasterHandler.MaxPage,
+        CancellationToken cancellationToken = default)
+    {
+        if (await ActiveDeviceAsync(cancellationToken) is not { } device)
+        {
+            return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        return Ok(await gadgets.PullAsync(device.TenantId, device.BranchId, after, max, cancellationToken));
+    }
+
+    /// <summary>Sprint 14: a serial number in every store of the business, without the names of the other stores' customers.</summary>
+    [HttpGet("serials")]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [ProducesResponseType<SerialLookupResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<SerialLookupResponse>> FindSerial([FromQuery] string? serial, CancellationToken cancellationToken = default)
+    {
+        if (await ActiveDeviceAsync(cancellationToken) is not { } device)
+        {
+            return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        return Ok(await gadgets.FindSerialAsync(device.TenantId, serial, cancellationToken));
     }
 
     /// <summary>
