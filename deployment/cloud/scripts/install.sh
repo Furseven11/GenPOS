@@ -41,6 +41,19 @@ fi
 
 echo "== Start"
 "${COMPOSE[@]}" up -d --no-build
+
+# Nightly backups (after 04-nas-backup-mount.sh has made the key and the NAS mount).
+if [[ -f $DATA/backup-recipient.txt ]]; then
+  echo "== Backup timers"
+  install -d "$HOME/.config/systemd/user"
+  cp "$APP"/deployment/cloud/systemd/tm-backup*.{service,timer} "$HOME/.config/systemd/user/"
+  chmod +x "$APP/deployment/cloud/scripts/tm-backup.sh"
+  systemctl --user daemon-reload
+  systemctl --user enable --now tm-backup.timer tm-backup-verify.timer >/dev/null
+  systemctl --user list-timers 'tm-backup*' --no-pager | sed -n '1,3p'
+else
+  echo "(No backups yet: run 04-nas-backup-mount.sh with sudo, then install.sh again.)"
+fi
 LAN=$(grep '^LAN_BIND=' "$ENV_FILE" | cut -d= -f2)
 for i in $(seq 1 30); do
   if curl -fsS "http://$LAN:5082/api/health" >/dev/null 2>&1; then

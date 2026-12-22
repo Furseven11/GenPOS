@@ -3,6 +3,13 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server — nightly encrypted backups to the NAS (unreleased) — minor
+
+- Every night at 02:30: database, server settings and portal keys in one file, encrypted with a key kept off the
+  server, copied to the NAS `pos` folder (14 daily + 12 monthly) and kept once on the server. Refuses to write when the
+  NAS isn't mounted. Weekly restore check into a throwaway database. Restore command saves the current state first.
+- No change to the POS app or printed documents.
+
 ## Server — Sprint 10 Step 2 part A: owner portal (unreleased) — minor
 
 - Web portal on the office LAN (port 5083): dashboard across stores (sales, discounts, voids, by hour/day, by store,

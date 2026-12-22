@@ -31,6 +31,8 @@ work and the rules.
    allowed in `ufw` from the LAN subnet only. No router changes, no DNS, no Cloudflare in these steps.
 5. **Never delete POS data.** Never run `docker compose down -v`, never remove the `tm-pgdata` or `tm-portal-keys`
    volumes, never delete `/srv/tindahanmate`. Devices keep their own copy of every sale, but the server copy matters.
+   Never run `tm-backup.sh restore` (it replaces the live database) unless the owner asks for it in so many words.
+   The **private backup key** is a secret like `.env`: never print, `cat` or copy it into the chat.
 6. **Don't change the repository.** Use the scripts as they are. If one fails, stop, show the error and explain; suggest
    a fix to the owner instead of editing files under `/srv/tindahanmate/app`. The owner can paste the error into the
    TindahanMate project chat for the developer.
@@ -71,6 +73,13 @@ Read each script before running it and summarise it for the owner (they are shor
    own processes. It edits `/etc/fstab` (backup made) and restarts `systemd-logind`. The admin user must log out and in
    again to see everything.
 
+4. **Backups to the NAS:** `sudo bash 04-nas-backup-mount.sh //192.168.0.99/LINUXServer/pos` (check the NAS address
+   with `findmnt /mnt/nas` first). It installs `cifs-utils` and `age`, asks the owner to type the NAS user and password
+   (the owner chose the existing NAS user; let the owner type it, never ask for it in the chat), mounts the folder at
+   `/mnt/nas-tm` for `fursevenpos` only, and makes the backup key. Then run `install.sh` again (section 3): it turns on
+   the nightly timer. Tell the owner to copy the private key to a USB stick and a second safe place, then run
+   `tm-backup.sh forget-key` (section 4). Don't touch `/mnt/nas` or its fstab line.
+
 Check the separation (show the output to the owner):
 
 ```bash
@@ -78,6 +87,7 @@ id fursevenpos                                   # no sudo, docker or adm in the
 sudo ls -ld /srv/tindahanmate              # drwx------ fursevenpos fursevenpos
 ls /srv/tindahanmate                       # as kwatroserv: "Permission denied" is the correct answer
 sudo machinectl shell fursevenpos@ /bin/bash -lc 'docker info --format "{{.ServerVersion}} rootless={{.SecurityOptions}}"'
+ls /mnt/nas-tm                             # as kwatroserv: "Permission denied" (after step 4)
 ```
 
 ## 3. Install the POS cloud (runs as fursevenpos)
@@ -121,6 +131,18 @@ sudo machinectl shell fursevenpos@ /bin/bash -lc '/srv/tindahanmate/app/deployme
 | Block a lost device | `device revoke <device-id> --reason "lost"` |
 | Create the owner's portal sign-in (only after a device is linked) | `portal-user create --tenant <BUSINESS-CODE> --email <owner email> --name "<owner name>"` |
 | Forgotten password / lost phone | `portal-user reset --email <owner email>` |
+
+Backups (same wrapper, but `tm-backup.sh` instead of `tm-admin.sh`):
+
+| Purpose | `tm-backup.sh <command>` |
+|---|---|
+| Last results, NAS mounted?, key still on the server? | `status` |
+| Back up now (also runs every night at 02:30) | `run` |
+| Check a fresh dump restores into a throwaway database (also every Sunday) | `verify` |
+| Backups on the NAS (14 daily, 12 monthly) | `list` |
+| Open a backup with the owner's USB key and test it (first time: before real store data) | `restore-test /mnt/nas-tm/daily/<file> --key <path on the USB stick>` |
+| Delete the private key from the server after the owner copied it | `forget-key` (asks the owner to type yes) |
+| Put a backup back: **only when the owner asks** | `restore <file> --key <usb key> --yes-replace-live-data` |
 
 Only the owner gets a portal sign-in (owner's decision, Dec 22). Don't create others.
 

@@ -1,0 +1,10 @@
+# Weekly check that a fresh database dump restores into a throwaway database (installed by install.sh).
+[Unit]
+Description=TindahanMate weekly restore check
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=DOCKER_HOST=unix://%t/docker.sock
+ExecStart=/srv/tindahanmate/app/deployment/cloud/scripts/tm-backup.sh verify
+Nice=10

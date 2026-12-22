@@ -238,6 +238,12 @@ With option B, **Cloudflare Access** (free) can also hide the portal's sign-in p
 - The script **checks the NAS is really mounted** before writing (`mountpoint -q /mnt/nas-tm`), so a dropped mount never
   fills the local disk unnoticed; a failed or missing backup shows in the portal.
 - Weekly automatic check that the newest backup restores into a scratch database. First full restore test before Step 4.
+- **Built Dec 22 (owner asked for it early):** `scripts/04-nas-backup-mount.sh`, `scripts/tm-backup.sh` (run, verify,
+  status, list, restore-test, restore, forget-key), user timers in `deployment/cloud/systemd/`. NAS folder
+  `//192.168.0.99/LINUXServer/pos`. **Owner chose the existing NAS user** instead of a POS-only NAS login: the Linux mount
+  is still private to `fursevenpos`, but other mounts of `LINUXServer` with that NAS user can see and delete (not read)
+  the encrypted files. The weekly check restores a fresh dump (the private key is not on the server); the manual
+  `restore-test` with the USB key checks a real encrypted backup. Offsite copy (rclone) and portal alerts still to do.
 - The NAS is in the same building, so a fire or theft takes both. Optional **offsite** copy: the owner's Google Drive
   free storage through the free `rclone` tool (default **on**, weekly).
 - Devices hold the first copy of every sale (plus their own one-file backups, Sprint 09); the server is a second copy,

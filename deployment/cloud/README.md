@@ -77,6 +77,26 @@ Steps (free, Google Cloud Console, signed in with your own Google account):
 The `tm-portal-keys` volume holds the keys for sign-in cookies and the encrypted authenticator secrets. Don't delete
 it; if it is lost, everyone sets up the authenticator again (step 4).
 
+## Backups to the NAS
+
+Nightly at 02:30, encrypted, to the NAS folder `LINUXServer/pos` (owner's choice, Dec 22), mounted for `fursevenpos`
+only at `/mnt/nas-tm`. Each backup is one file holding the database dump, `.env` and the portal keys volume, encrypted
+with `age` to a key whose private half is kept **off the server** (USB stick + a second safe place). 14 daily and 12
+monthly copies on the NAS, the newest one also on the server. Every Sunday a fresh dump is restored into a throwaway
+database to prove it works.
+
+1. `sudo bash 04-nas-backup-mount.sh //192.168.0.99/LINUXServer/pos` (asks for the NAS user and password; uses the
+   existing NAS user, so anything else mounting `LINUXServer` with it can see and delete, but not read, the files).
+2. As `fursevenpos`, `install.sh` again: turns on `tm-backup.timer` and `tm-backup-verify.timer`.
+3. Copy `/srv/tindahanmate/backup-key/tindahanmate-backup.key` to a USB stick and a second safe place, then
+   `tm-backup.sh run`, then `tm-backup.sh restore-test /mnt/nas-tm/daily/<file> --key <usb copy>` (first restore test),
+   then `tm-backup.sh forget-key`.
+4. Daily check: `tm-backup.sh status`. Restore: `tm-backup.sh restore <file> --key <usb copy> --yes-replace-live-data`
+   (saves the current database first, encrypted, then stops the API and portal while it restores).
+
+Losing the private key means no backup can be opened. Losing the NAS still leaves the newest copy on the server and
+every sale on the devices.
+
 ## Pointing a Debug build at the server
 
 1. `src/Clients/UniversalPOS.App/appsettings.local.json` (git-ignored) on the PC: `{ "ApiBaseUrl": "http://192.168.1.78:5082/" }`.
