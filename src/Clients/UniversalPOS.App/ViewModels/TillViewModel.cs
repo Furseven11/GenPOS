@@ -35,6 +35,9 @@ public enum TillPanel
 
     /// <summary>Split bill: choose the items of the next bill (Sprint 08e Step 3).</summary>
     Split = 7,
+
+    /// <summary>Size, meal and changes of an item on the fast order screen (docs/SPRINT-12.md §3).</summary>
+    Choices = 8,
 }
 
 /// <summary>A product tile on the till.</summary>
@@ -44,7 +47,10 @@ public sealed record TileRow(TillTile Tile, string? ImagePath)
 
     public bool HasImage => ImagePath is not null;
 
-    public string PriceText => $"{Numbers.Money(Tile.Price)} / {Tile.UnitCode}";
+    public string PriceText => Tile.HasSizes ? BoardPriceText : $"{Numbers.Money(Tile.Price)} / {Tile.UnitCode}";
+
+    /// <summary>The menu board shows the price only; an item with sizes starts at its lowest one.</summary>
+    public string BoardPriceText => Tile.Price is not { } p ? "No price yet" : Tile.HasSizes ? $"from {Numbers.Money(p)}" : Numbers.Money(p);
 
     public bool HasHint => Tile.BreakHint is not null;
 
@@ -199,7 +205,7 @@ public sealed partial class TillViewModel : PageViewModel
     public partial bool NoHeldCarts { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowTiles), nameof(ShowPayment), nameof(ShowDone), nameof(ShowHeld), nameof(CanEditCart), nameof(ShowAddOns), nameof(ShowOrders), nameof(ShowTicket), nameof(ShowSplit))]
+    [NotifyPropertyChangedFor(nameof(ShowTiles), nameof(ShowPayment), nameof(ShowDone), nameof(ShowHeld), nameof(CanEditCart), nameof(ShowAddOns), nameof(ShowOrders), nameof(ShowTicket), nameof(ShowSplit), nameof(ShowChoices), nameof(CanUseBoard), nameof(CanPayFast))]
     public partial TillPanel Panel { get; set; }
 
     public bool ShowTiles => Panel == TillPanel.Tiles;
@@ -344,12 +350,22 @@ public sealed partial class TillViewModel : PageViewModel
         _scanner.BarcodeScanned += OnBarcodeScanned;
         await RefreshShiftAsync();
         await LoadFoodAsync();
+        if (_fastMode)
+        {
+            await LoadBoardAsync(); // each time: the board, sold-out items and the ready list may have changed meanwhile
+        }
+
         if (_loaded)
         {
             return;
         }
 
         _loaded = true;
+        if (_fastMode)
+        {
+            return;
+        }
+
         var (cats, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<TillService>().ListCategoriesAsync(TileFilter));
         ErrorMessage = error;
         Categories.Clear();
@@ -433,6 +449,12 @@ public sealed partial class TillViewModel : PageViewModel
             return;
         }
 
+        if (_fastMode)
+        {
+            ErrorMessage = $"Nothing found for \"{code}\".";
+            return;
+        }
+
         // Not a code: use it as a search.
         SearchText = code;
         await LoadTilesAsync();
@@ -464,6 +486,12 @@ public sealed partial class TillViewModel : PageViewModel
 
     private async Task LoadTilesAsync()
     {
+        if (_fastMode)
+        {
+            await LoadBoardAsync();
+            return;
+        }
+
         var text = SearchText;
         var category = _categoryId;
         var which = TileFilter;
@@ -494,6 +522,18 @@ public sealed partial class TillViewModel : PageViewModel
         {
             ErrorMessage = $"{tile.Tile.Name} is sold out today. Tick it available on Today's menu to sell it.";
             return Task.CompletedTask;
+        }
+
+        if (_fastMode)
+        {
+            return tile.Tile.HasSizes || tile.Tile.HasMeals || tile.Tile.HasAddOns
+                ? OpenPickerAsync(tile.Tile.ProductId, null)
+                : AddAsync(tile.Tile.ProductId, tile.Tile.UnitId);
+        }
+
+        if (tile.Tile.HasSizes)
+        {
+            return AskSizeAsync(tile.Tile);
         }
 
         return tile.Tile.HasAddOns && FoodEnabled ? OpenAddOnsAsync(tile.Tile) : AddAsync(tile.Tile.ProductId, tile.Tile.UnitId);
@@ -748,6 +788,7 @@ public sealed partial class TillViewModel : PageViewModel
         SummaryText = string.Empty;
         ResetFood();
         OnPropertyChanged(nameof(HasLines));
+        ResetFast();
     }
 
     private CartInput? BuildCart(List<CartLineInput> lines)
@@ -760,9 +801,9 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         return new CartInput(WholesaleAll ? PriceMode.WholesaleAll : PriceMode.Auto, lines, saleDiscount, SaleDiscountPercent,
-            string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim(), _customerId, _special, FoodEnabled ? CurrentOrderType : OrderType.None,
-            FoodEnabled && CurrentOrderType == OrderType.Delivery ? _channelId : null,
-            FoodEnabled && CurrentOrderType == OrderType.Delivery ? _channelOrderId : null);
+            string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim(), _customerId, _special, UsesOrderType ? CurrentOrderType : OrderType.None,
+            UsesOrderType && CurrentOrderType == OrderType.Delivery ? _channelId : null,
+            UsesOrderType && CurrentOrderType == OrderType.Delivery ? _channelOrderId : null, FastFood: _fastMode);
     }
 
     /// <summary>Changes a copy of the lines, prices it, and keeps the change only if pricing accepts it.</summary>
@@ -843,6 +884,10 @@ public sealed partial class TillViewModel : PageViewModel
         SummaryText = string.Join(" · ", parts);
         SpecialText = _special is null ? null : SpecialSummary(priced);
         OnPropertyChanged(nameof(HasLines));
+        if (_fastMode)
+        {
+            ShowFastLines(priced);
+        }
     }
 
     // ---- Hold / resume ----
@@ -878,7 +923,7 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         HeldCarts.Clear();
-        foreach (var r in rows)
+        foreach (var r in rows.Where(r => r.FastFood == _fastMode)) // a held order opens on the screen it was made on
         {
             HeldCarts.Add(r);
         }
@@ -1168,7 +1213,7 @@ public sealed partial class TillViewModel : PageViewModel
         {
             var checkout = sp.GetRequiredService<CheckoutHandler>();
             var result = await checkout.CompleteAsync(new CompleteSaleCommand(cart,
-                tenders.Select(t => new TenderInput(t.Method.Code, t.Amount, t.Reference)).ToList(), approvalId, buyer, recipient, orderId, tip));
+                tenders.Select(t => new TenderInput(t.Method.Code, t.Amount, t.Reference)).ToList(), approvalId, buyer, recipient, orderId, tip, width));
             var receipt = await checkout.GetReceiptAsync(result.SaleId, width);
             return (result, receipt);
         });
@@ -1189,7 +1234,13 @@ public sealed partial class TillViewModel : PageViewModel
         ResetCart();
         _resumeOrderId = partOfOrder ? orderId : null;
         NextBillText = partOfOrder ? "Next bill" : "New sale";
+        ClearFastDone();
+        DoneCode = outcome.result.OrderCode;
         await PrintAsync(outcome.result.PaidWithCash);
+        if (_fastMode)
+        {
+            await ShowFastDoneAsync(outcome.result);
+        }
     }
 
     /// <summary>Prints the receipt; a failure never undoes the sale, it shows "Print again".</summary>
@@ -1295,7 +1346,7 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         var input = new SpecialDiscountInput(rule.Code, person.Name, person.IdNumber, person.Tin);
-        if (FoodEnabled && CurrentOrderType != OrderType.None)
+        if (UsesOrderType && CurrentOrderType != OrderType.None)
         {
             // Food service (Sprint 08e Step 3): one person's meal, or a group sharing the bill.
             var group = await AskGroupSplitAsync();

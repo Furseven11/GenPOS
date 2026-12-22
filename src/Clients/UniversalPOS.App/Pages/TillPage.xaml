@@ -4,6 +4,7 @@
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              xmlns:sales="clr-namespace:UniversalPOS.Application.Sales;assembly=UniversalPOS.Application"
              xmlns:cust="clr-namespace:UniversalPOS.Application.Customers;assembly=UniversalPOS.Application"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              x:Class="UniversalPOS.App.Pages.TillPage"
              xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
              x:DataType="vm:TillViewModel"
@@ -389,67 +390,8 @@
                 </ScrollView>
             </Grid>
 
-            <!-- Payment -->
-            <ScrollView IsVisible="{Binding ShowPayment}">
-                <VerticalStackLayout Spacing="10">
-                    <Label Text="Payment" Style="{StaticResource Title}" FontSize="24" />
-                    <Border Style="{StaticResource SoftPanel}">
-                        <Label Text="{Binding DueText, StringFormat='Amount due {0}'}" FontSize="30" FontFamily="InterExtraBold" TextColor="{StaticResource Heading}" />
-                    </Border>
-                    <FlexLayout BindableLayout.ItemsSource="{Binding Methods}" Wrap="Wrap">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:PaymentMethodRow">
-                                <Button Text="{Binding Title}" Style="{StaticResource Chip}" Margin="0,0,6,6" MinimumHeightRequest="52"
-                                        Command="{Binding SelectMethodCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
-                                        CommandParameter="{Binding .}">
-                                    <Button.Triggers>
-                                        <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
-                                            <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
-                                            <Setter Property="TextColor" Value="White" />
-                                        </DataTrigger>
-                                    </Button.Triggers>
-                                </Button>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </FlexLayout>
-                    <Entry Text="{Binding PayAmount}" Placeholder="Amount received" Keyboard="Numeric" FontSize="28" />
-                    <Entry Text="{Binding PayReference}" Placeholder="Reference number" IsVisible="{Binding NeedsReference}" />
-                    <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="6">
-                        <Button Text="+50" Style="{StaticResource Small}" Command="{Binding QuickTenderCommand}" CommandParameter="50" />
-                        <Button Grid.Column="1" Text="+100" Style="{StaticResource Small}" Command="{Binding QuickTenderCommand}" CommandParameter="100" />
-                        <Button Grid.Column="2" Text="+500" Style="{StaticResource Small}" Command="{Binding QuickTenderCommand}" CommandParameter="500" />
-                        <Button Grid.Column="3" Text="+1000" Style="{StaticResource Small}" Command="{Binding QuickTenderCommand}" CommandParameter="1000" />
-                        <Button Grid.Column="4" Text="Exact" Style="{StaticResource Small}" Command="{Binding ExactCommand}" />
-                    </Grid>
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Tenders}" Spacing="4">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:TenderRow">
-                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                    <Label Text="{Binding Title}" VerticalOptions="Center" />
-                                    <Label Grid.Column="1" Text="{Binding AmountText}" FontAttributes="Bold" VerticalOptions="Center" />
-                                    <Button Grid.Column="2" Text="✕" Style="{StaticResource Small}"
-                                            Command="{Binding RemoveTenderCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
-                                            CommandParameter="{Binding .}" />
-                                </Grid>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding TipsOn}">
-                        <Entry Text="{Binding TipText}" Placeholder="Tip in cash (optional)" Keyboard="Numeric" />
-                        <Label Grid.Column="1" Text="kept in the drawer, not a sale" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                    </Grid>
-                    <Button Text="Split equally…" Style="{StaticResource Small}" HorizontalOptions="Start" Command="{Binding SplitEquallyCommand}" />
-                    <Label Text="{Binding ShareText}" Style="{StaticResource Caption}" FontSize="15" IsVisible="{Binding HasShare}" />
-                    <Label Text="{Binding RemainingText}" FontSize="28" FontAttributes="Bold" TextColor="{StaticResource Primary}" />
-                    <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
-                    <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="8">
-                        <Button Text="Complete sale" FontSize="22" MinimumHeightRequest="64" Style="{StaticResource SuccessButton}" Command="{Binding CompleteCommand}"
-                                IsEnabled="{Binding IsNotBusy}" />
-                        <Button Grid.Column="1" Text="Split: add" Style="{StaticResource SecondaryButton}" Command="{Binding AddTenderCommand}" />
-                        <Button Grid.Column="2" Text="Back" Style="{StaticResource SecondaryButton}" Command="{Binding BackToTilesCommand}" />
-                    </Grid>
-                </VerticalStackLayout>
-            </ScrollView>
+            <!-- Payment (shared with the fast order screen) -->
+            <controls:PaymentPanel IsVisible="{Binding ShowPayment}" />
 
             <!-- Done -->
             <ScrollView IsVisible="{Binding ShowDone}">
