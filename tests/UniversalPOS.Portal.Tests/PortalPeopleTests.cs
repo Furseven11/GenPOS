@@ -194,7 +194,7 @@ public sealed class PortalPeopleTests(PortalFactory factory)
         await using (var scope = factory.Scope())
         {
             tenantId = await scope.ServiceProvider.GetRequiredService<PortalIdentityDbContext>().Users.Where(u => u.Email == email)
-                .Select(u => u.TenantId).SingleAsync();
+                .Select(u => u.TenantId!.Value).SingleAsync();
         }
 
         var shop = await SeedAsync(tenantId);

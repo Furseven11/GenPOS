@@ -90,6 +90,7 @@ internal static class PortalCli
                 await users.SetLockoutEndDateAsync(user, null);
                 await users.ResetAccessFailedCountAsync(user);
                 user.MustFinishSetup = true;
+                user.MustChoosePassword = true;
                 await users.UpdateAsync(user);
                 await users.UpdateSecurityStampAsync(user); // signs out every open session
                 await audit.WriteAsync(user.TenantId, user.Id, "portal_user.reset", user.Email);
@@ -102,7 +103,7 @@ internal static class PortalCli
             {
                 foreach (var u in await users.Users.AsNoTracking().OrderBy(u => u.Email).ToListAsync())
                 {
-                    output.WriteLine($"{u.Email,-36} tenant {u.TenantId}  {(u.TwoFactorEnabled ? "authenticator on" : "setup pending")}" +
+                    output.WriteLine($"{u.Email,-36} {(u.TenantId is { } t ? $"tenant {t}" : $"account {u.AccountId}, no device yet")}  {(u.TwoFactorEnabled ? "authenticator on" : "setup pending")}" +
                                      (await users.GetLoginsAsync(u)).Count switch { 0 => string.Empty, _ => "  google linked" } +
                                      (u.LockoutEnd > DateTimeOffset.UtcNow ? "  LOCKED" : string.Empty));
                 }

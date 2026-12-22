@@ -53,6 +53,13 @@ public sealed class AccountSeparationTests(PostgresFixture fixture)
                 continue;
             }
 
+            if (table is "portal.sign_ups" or "portal.sign_up_mails")
+            {
+                // No account yet, so nobody's business query sees them; only the sign-in store does (tm.identity).
+                (await RowsAsync(fixture.Database.As(role), a, $"SELECT count(*)::text FROM {table}")).ShouldBe(["0"], table);
+                continue;
+            }
+
             (await RowsAsync(fixture.Database.As(role), a, $"SELECT count(*)::text FROM {table}")).ShouldNotBe(["0"], $"{table}: its own account");
             (await RowsAsync(fixture.Database.As(role), b, $"SELECT count(*)::text FROM {table}")).ShouldBe(["0"], $"{table}: another account");
             (await RowsAsync(fixture.Database.As(role), null, $"SELECT count(*)::text FROM {table}")).ShouldBe(["0"], $"{table}: no account set");

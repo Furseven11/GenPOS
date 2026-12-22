@@ -89,6 +89,22 @@ try
         });
     });
 
+    // Sign-up (Sprint 11): closed by default, and an open one doesn't start without HTTPS, the mailbox and the robot check.
+    var smtp = builder.Configuration.GetSection("Portal:Smtp").Get<SmtpOptions>() ?? new SmtpOptions();
+    var turnstile = builder.Configuration.GetSection("Portal:Turnstile").Get<TurnstileOptions>() ?? new TurnstileOptions();
+    builder.Services.AddSingleton(smtp);
+    builder.Services.AddSingleton(turnstile);
+    builder.Services.AddSingleton(isAdmin ? new SignUpOptions() : SignUpOptions.From(builder.Configuration, smtp, turnstile, requireHttps));
+    builder.Services.AddSingleton<IMailSender, SmtpMailSender>();
+    builder.Services.AddSingleton<MailQueue>();
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<MailQueue>());
+    builder.Services.AddHostedService<SignUpHousekeeping>();
+    builder.Services.AddHttpClient<IHumanCheck, TurnstileCheck>(c => c.Timeout = TimeSpan.FromSeconds(10));
+    builder.Services.AddSingleton(sp => new SignUpCookie(sp.GetRequiredService<IDataProtectionProvider>(), requireHttps));
+    builder.Services.AddScoped<SignUpService>();
+    builder.Services.AddScoped<LinkCodeService>();
+    builder.Services.AddPortalRateLimits(builder.Configuration);
+
     // Optional "Sign in with Google" (still asks the authenticator code). Off unless both values are set in the server's .env.
     var google = PortalGoogle.IsConfigured(builder.Configuration);
     if (google)
@@ -139,11 +155,12 @@ try
         }
     }
 
-    // Security headers: nothing from other sites, no framing, no sniffing.
+    // Security headers: nothing from other sites (except the robot check, when it is on), no framing, no sniffing.
+    var robotCheck = turnstile.IsConfigured ? " " + TurnstileCheck.Host : string.Empty;
     app.Use(async (context, next) =>
     {
         var h = context.Response.Headers;
-        h.ContentSecurityPolicy = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; " +
+        h.ContentSecurityPolicy = $"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'{robotCheck}; frame-src 'self'{robotCheck}; " +
                                   "frame-ancestors 'none'; form-action 'self'; base-uri 'self'";
         h.XContentTypeOptions = "nosniff";
         h.XFrameOptions = "DENY";
@@ -154,6 +171,7 @@ try
 
     app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
     app.UseSerilogRequestLogging();
+    app.UseRateLimiter();
     app.UseAuthentication();
     app.Use(async (context, next) =>
     {
@@ -165,6 +183,7 @@ try
 
         await next();
     });
+    app.Use(UnlinkedOwners.InvokeAsync);
     app.UseAuthorization();
     app.UseAntiforgery();
 

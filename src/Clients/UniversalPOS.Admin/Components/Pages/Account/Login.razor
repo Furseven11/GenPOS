@@ -6,6 +6,9 @@
 @inject IPortalAuditLog Audit
 @inject NavigationManager Nav
 @inject PortalFeatures Features
+@inject SignUpOptions SignUps
+@inject IHumanCheck Human
+@inject IPasswordHasher<PortalUser> Hasher
 
 <PageTitle>Sign in · TindahanMate</PageTitle>
 
@@ -29,6 +32,7 @@
         <InputText @bind-Value="Input.Password" type="password" autocomplete="current-password" class="input" />
         <ValidationMessage For="() => Input.Password" class="field-error" />
     </label>
+    <HumanCheck Action="login" />
     <button type="submit" class="btn btn-primary btn-block">Continue</button>
 </EditForm>
 @if (Features.Google)
@@ -41,9 +45,27 @@
     </form>
     <p class="muted small">Google checks who you are; your authenticator code is still asked after it.</p>
 }
-<p class="muted small">Forgot your password? It is reset on the server (<code>admin portal-user reset</code>).</p>
+@if (SignUps.Open)
+{
+    <p class="muted small">New here? <a href="signup">Try it free</a></p>
+    <p class="muted small">Forgot your password or lost your phone? Write to possupport@fourseventechnology.com from your account's email address.</p>
+    <p class="muted small"><a href="terms">Terms</a> · <a href="privacy">Privacy notice</a></p>
+}
+else
+{
+    <p class="muted small">Forgot your password? It is reset on the server (<code>admin portal-user reset</code>).</p>
+}
 
 @code {
+    /// <summary>The same words for a wrong password, a locked account and an address without an account.</summary>
+    private const string Refused = "Email or password is wrong. After 5 wrong tries, an account is locked for 15 minutes.";
+
+    /// <summary>Checked when there is no account, so that answer takes as long as a wrong password.</summary>
+    private static string? _standIn;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = default!;
+
     [SupplyParameterFromForm(FormName = "login")]
     private LoginInput Input { get; set; } = default!;
 
@@ -68,7 +90,18 @@
 
     private async Task SignInAsync()
     {
+        if (!await Human.PassedAsync(Http, "login"))
+        {
+            Message = TurnstileCheck.FailedMessage;
+            return;
+        }
+
         var user = await Users.FindByEmailAsync(Input.Email.Trim());
+        if (user?.PasswordHash is null || await Users.IsLockedOutAsync(user))
+        {
+            Hasher.VerifyHashedPassword(new PortalUser(), _standIn ??= Hasher.HashPassword(new PortalUser(), Guid.NewGuid().ToString()), Input.Password);
+        }
+
         var result = await SignIn.PasswordSignInAsync(user?.UserName ?? Input.Email.Trim(), Input.Password, isPersistent: false, lockoutOnFailure: true);
         if (result.RequiresTwoFactor)
         {
@@ -85,12 +118,12 @@
 
         if (result.IsLockedOut)
         {
-            Message = "Too many wrong tries. This account is locked for 15 minutes.";
+            Message = Refused;
             await Audit.WriteAsync(user?.TenantId, user?.Id, "portal.locked_out", Input.Email.Trim());
             return;
         }
 
-        Message = "Email or password is wrong.";
+        Message = Refused;
         await Audit.WriteAsync(user?.TenantId, user?.Id, "portal.sign_in_failed", Input.Email.Trim());
     }
 

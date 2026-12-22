@@ -66,7 +66,7 @@ public sealed class PortalPlanTests(PortalFactory factory)
         var email = await PortalSetupTests.CreateUserAsync(factory);
         await PortalSetupTests.FinishSetupAsync(factory, email);
         await using var scope = factory.Scope();
-        var tenant = scope.ServiceProvider.GetRequiredService<PortalIdentityDbContext>().Users.Single(u => u.Email == email).TenantId;
+        var tenant = scope.ServiceProvider.GetRequiredService<PortalIdentityDbContext>().Users.Single(u => u.Email == email).TenantId!.Value;
         await using var db = factory.OpenAll();
         var now = DateTimeOffset.UtcNow;
         db.Accounts.Add(new CloudAccountRecord

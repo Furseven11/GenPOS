@@ -18,6 +18,8 @@ public sealed class PortalFactory : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Cloud", _database.As("tm_portal"));
         builder.UseSetting("Portal:RequireHttps", "false");
+        builder.UseSetting("Portal:Limits:SignInPer5Minutes", "10000"); // all tests come from one address
+        builder.UseSetting("Portal:Limits:SignUpPerHour", "10000");
         builder.UseSetting("Test:AllAccounts", _database.ConnectionString);
     }
 

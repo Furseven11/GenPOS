@@ -10,7 +10,7 @@
 <PageTitle>Finish setup · TindahanMate</PageTitle>
 
 <h1 class="auth-title">Finish setting up</h1>
-<p class="muted">Two things, once: your own password, and an authenticator app on your phone
+<p class="muted">@(NeedsPassword ? "Two things, once: your own password, and an authenticator app on your phone" : "Once: set up an authenticator app on your phone. It gives a new code every 30 seconds, and only you can sign in with it")
     (Google Authenticator, Microsoft Authenticator or Aegis, all free).</p>
 
 @if (Message is not null)
@@ -20,6 +20,8 @@
 
 <EditForm Model="Input" FormName="setup" OnValidSubmit="FinishAsync" method="post" class="form">
     <DataAnnotationsValidator />
+    @if (NeedsPassword)
+    {
     <h2 class="step-title"><span class="step-no">1</span> New password</h2>
     <label class="field">
         <span class="field-label">New password (at least 12 characters)</span>
@@ -31,8 +33,9 @@
         <InputText @bind-Value="Input.Confirm" type="password" autocomplete="new-password" class="input" />
         <ValidationMessage For="() => Input.Confirm" class="field-error" />
     </label>
+    }
 
-    <h2 class="step-title"><span class="step-no">2</span> Authenticator app</h2>
+    <h2 class="step-title"><span class="step-no">@(NeedsPassword ? 2 : 1)</span> Authenticator app</h2>
     <p class="small">In the app, add an account and scan this code. If you can't scan, type the key below.</p>
     <div class="qr">@((MarkupString)QrSvg)</div>
     <p class="key"><span class="field-label">Key</span> <code>@KeyText</code></p>
@@ -58,6 +61,9 @@
     private string KeyText { get; set; } = string.Empty;
 
     private PortalUser? _user;
+
+    /// <summary>Only for a temporary password from the server; owners who signed up chose their own, or use Google.</summary>
+    private bool NeedsPassword => _user?.MustChoosePassword ?? true;
 
     protected override async Task OnInitializedAsync()
     {
@@ -100,7 +106,13 @@
             return;
         }
 
-        if (Input.Password != Input.Confirm)
+        if (NeedsPassword && Input.Password.Length < 12)
+        {
+            Message = "Choose a password of at least 12 characters (a short sentence works well).";
+            return;
+        }
+
+        if (NeedsPassword && Input.Password != Input.Confirm)
         {
             Message = "The two passwords are not the same.";
             return;
@@ -113,16 +125,20 @@
             return;
         }
 
-        var token = await Users.GeneratePasswordResetTokenAsync(_user);
-        var changed = await Users.ResetPasswordAsync(_user, token, Input.Password);
-        if (!changed.Succeeded)
+        if (NeedsPassword)
         {
-            Message = string.Join(" ", changed.Errors.Select(e => e.Description));
-            return;
+            var token = await Users.GeneratePasswordResetTokenAsync(_user);
+            var changed = await Users.ResetPasswordAsync(_user, token, Input.Password);
+            if (!changed.Succeeded)
+            {
+                Message = string.Join(" ", changed.Errors.Select(e => e.Description));
+                return;
+            }
         }
 
         await Users.SetTwoFactorEnabledAsync(_user, true);
         _user.MustFinishSetup = false;
+        _user.MustChoosePassword = false;
         await Users.UpdateAsync(_user);
         await Audit.WriteAsync(_user.TenantId, _user.Id, "portal.setup_finished", null);
 
@@ -134,11 +150,8 @@
 
     private sealed class SetupInput
     {
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Choose a password.")]
-        [System.ComponentModel.DataAnnotations.MinLength(12, ErrorMessage = "Use at least 12 characters (a short sentence works well).")]
         public string Password { get; set; } = string.Empty;
 
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Type the password again.")]
         public string Confirm { get; set; } = string.Empty;
 
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Type the code from the app.")]

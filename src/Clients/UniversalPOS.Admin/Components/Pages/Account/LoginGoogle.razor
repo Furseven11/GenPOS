@@ -5,6 +5,7 @@
 @inject SignInManager<PortalUser> SignIn
 @inject UserManager<PortalUser> Users
 @inject IPortalAuditLog Audit
+@inject SignUpOptions SignUps
 
 <PageTitle>Sign in with Google · TindahanMate</PageTitle>
 
@@ -14,13 +15,17 @@
        back on a redirect chain that started at Google. Moving on from this page counts as same-site. *@
     <HeadContent><meta http-equiv="refresh" content="0;url=@Next" /></HeadContent>
     <h1 class="auth-title">Google account checked</h1>
-    <p class="muted">Next, the 6-digit code from your authenticator app.</p>
+    <p class="muted">@(SettingUp ? "Next, finish setting up your authenticator app." : "Next, the 6-digit code from your authenticator app.")</p>
     <a class="btn btn-primary btn-block" href="@Next">Continue</a>
 }
 else
 {
     <h1 class="auth-title">Couldn't sign in with Google</h1>
     <p class="alert alert--error" role="alert">@Message</p>
+    @if (NoAccount && SignUps.Open)
+    {
+        <a class="btn btn-primary btn-block" href="signup">Create an account</a>
+    }
     <a class="btn btn-secondary btn-block" href="login">Back to sign in</a>
 }
 
@@ -32,6 +37,10 @@ else
     private string? ReturnUrl { get; set; }
 
     private string? Next { get; set; }
+
+    private bool SettingUp { get; set; }
+
+    private bool NoAccount { get; set; }
 
     private string Message { get; set; } = "Google sign-in didn't finish. Try again, or use your email and password.";
 
@@ -51,7 +60,12 @@ else
                 Message = "Google hasn't verified this account's email address, so it can't be used here.";
                 return;
             case GoogleOutcome.NoAccount:
+                NoAccount = true;
                 Message = "There is no TindahanMate owner account with this Google email. Sign in with the Google account that uses your owner email.";
+                return;
+            case GoogleOutcome.ContinueSetup:
+                await SignIn.SignInAsync(match.User!, isPersistent: false); // opens first setup only, like a first password sign-in
+                (SettingUp, Next) = (true, "setup");
                 return;
             case GoogleOutcome.SetupNotFinished:
                 Message = "Finish the first setup with your email and temporary password first (new password and authenticator app). Then Google sign-in works.";
