@@ -69,6 +69,21 @@ public sealed class Customer : AuditableEntity, ITenantOwned
         Touch(now);
     }
 
+    /// <summary>Takes the cloud's copy (Sprint 10 download). The code never changes; the balance lives in the ledger.</summary>
+    public void ApplyRemote(string name, string? phone, string? address, string? notes, Money creditLimit, int? termsDays,
+        CustomerStatus status, long rowVersion, DateTimeOffset updatedAt)
+    {
+        if (!Enum.IsDefined(status))
+        {
+            throw new DomainException("Unknown customer status.");
+        }
+
+        SetDetailsCore(name, phone, address, notes);
+        SetCreditCore(creditLimit, termsDays);
+        Status = status;
+        AdoptRemoteVersion(rowVersion, updatedAt);
+    }
+
     public void SetStatus(CustomerStatus status, DateTimeOffset now)
     {
         if (!Enum.IsDefined(status))

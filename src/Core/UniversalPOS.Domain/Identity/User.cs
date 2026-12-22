@@ -196,6 +196,32 @@ public sealed partial class User : AuditableEntity, ITenantOwned
         LockedAt = null;
     }
 
+    /// <summary>
+    /// Takes the cloud's copy (Sprint 10 download): name, status, store access and roles. PIN, password, lockout and
+    /// sign-in times are this device's own and stay as they are. Same rules as <see cref="SetBranches"/>/<see cref="SetRoles"/>.
+    /// </summary>
+    public void ApplyRemote(string displayName, UserStatus status, IEnumerable<Guid> branchIds, IEnumerable<(Guid RoleId, Guid? BranchId)> roles,
+        long rowVersion, DateTimeOffset updatedAt)
+    {
+        if (!Enum.IsDefined(status))
+        {
+            throw new DomainException("Unknown user status.");
+        }
+
+        DisplayName = Guard.Required(displayName, "Display name", 100);
+        Status = status;
+        SetBranches(branchIds, updatedAt);
+        SetRoles(roles, updatedAt);
+        AdoptRemoteVersion(rowVersion, updatedAt);
+    }
+
+    /// <summary>PIN reset from the portal: the PIN stops working here until a manager sets a new one on this device.</summary>
+    public void ClearPin()
+    {
+        PinHash = null;
+        Unlock();
+    }
+
     public void Disable(DateTimeOffset now)
     {
         Status = UserStatus.Disabled;

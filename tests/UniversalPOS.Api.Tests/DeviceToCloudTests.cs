@@ -198,14 +198,15 @@ public sealed class DeviceToCloudTests(ApiFactory factory) : IAsyncLifetime
                 new UniversalPOS.Application.Catalog.CreateProductCommand("300001", "Bear Brand 33g", null, UniversalPOS.Domain.Catalog.ProductType.NonStock,
                     pc, vat, null, null, false, "4800000000019", 14.50m));
         });
-        (await device1.GetRequiredService<UniversalPOS.Application.Abstractions.Sync.ISyncService>().SyncNowAsync()).Error.ShouldBeNull();
-        await using (var scope = factory.Services.CreateAsyncScope())
+        var cashierId = await In(device1, async sp =>
         {
-            var processor = scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Sync.SyncInboxProcessor>();
-            while (await processor.RunOnceAsync() > 0)
-            {
-            }
-        }
+            var db = sp.GetRequiredService<LocalDbContext>();
+            var cashierRole = await db.Roles.Where(r => r.Code == "CASHIER").Select(r => r.Id).SingleAsync();
+            return await sp.GetRequiredService<UserManagementHandler>().CreateAsync(new CreateUserCommand("maria", "Maria", "112233", null,
+                [business.BranchId], [new RoleAssignmentInput(cashierRole, null)]));
+        });
+        (await device1.GetRequiredService<UniversalPOS.Application.Abstractions.Sync.ISyncService>().SyncNowAsync()).Error.ShouldBeNull();
+        await ProcessInboxAsync();
 
         // A second counter joins the store and downloads the catalog.
         var device2 = await NewDeviceAsync();
@@ -226,6 +227,41 @@ public sealed class DeviceToCloudTests(ApiFactory factory) : IAsyncLifetime
             (await db.ProductPrices.AsNoTracking().Where(p => p.ProductId == productId).Select(p => p.Amount).ToListAsync())
                 .ShouldContain(new UniversalPOS.Domain.Common.Money(14.50m));
         });
-        (await CountAsync("SELECT COUNT(*) FROM sync.master_conflicts WHERE tenant_id = @id", business.TenantId)).ShouldBe(0);
+
+        // The cashier made on counter 1 is on counter 2 with counter 2's own Cashier role, without a PIN (set on the counter).
+        await In(device2, async sp =>
+        {
+            var db = sp.GetRequiredService<LocalDbContext>();
+            var maria = await db.Users.AsNoTracking().SingleAsync(u => u.Id == cashierId);
+            maria.PinHash.ShouldBeNull();
+            var localCashier = await db.Roles.Where(r => r.Code == "CASHIER").Select(r => r.Id).SingleAsync();
+            maria.RoleAssignments.Single().RoleId.ShouldBe(localCashier);
+            maria.HasBranch(business.BranchId).ShouldBeTrue();
+        });
+
+        // Counter 2's own first user goes up and comes down on counter 1 with counter 1's Admin role; the server keeps one role per code.
+        (await device2.GetRequiredService<UniversalPOS.Application.Abstractions.Sync.ISyncService>().SyncNowAsync()).Error.ShouldBeNull();
+        await ProcessInboxAsync();
+        (await device1.GetRequiredService<UniversalPOS.Application.Abstractions.Sync.ISyncService>().SyncNowAsync()).Error.ShouldBeNull();
+        await In(device1, async sp =>
+        {
+            var db = sp.GetRequiredService<LocalDbContext>();
+            var olga = await db.Users.AsNoTracking().SingleAsync(u => u.Username == "owner2");
+            var localAdmin = await db.Roles.Where(r => r.Code == "ADMIN").Select(r => r.Id).SingleAsync(); // a joined counter's first user is an Admin
+            olga.RoleAssignments.Select(a => a.RoleId).ShouldContain(localAdmin);
+            olga.PasswordHash.ShouldBeNull();
+        });
+        (await CountAsync("SELECT COUNT(*) FROM sync.master_records WHERE tenant_id = @id AND kind = 'role' AND payload->>'code' = 'ADMIN'",
+            business.TenantId)).ShouldBe(1);
+        (await CountAsync("SELECT COUNT(*) FROM sync.master_conflicts WHERE tenant_id = @id AND kind <> 'role'", business.TenantId)).ShouldBe(0);
+    }
+
+    private async Task ProcessInboxAsync()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var processor = scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Sync.SyncInboxProcessor>();
+        while (await processor.RunOnceAsync() > 0)
+        {
+        }
     }
 }

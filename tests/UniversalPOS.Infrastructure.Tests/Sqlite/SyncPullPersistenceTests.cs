@@ -7,10 +7,12 @@ using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Catalog;
+using UniversalPOS.Application.Customers;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Sync;
 using UniversalPOS.Contracts.Sync;
 using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Customers;
 
 namespace UniversalPOS.Infrastructure.Tests.Sqlite;
 
@@ -121,6 +123,42 @@ public sealed class SyncPullPersistenceTests : IAsyncLifetime
         Serve("unit", tub, 1, new { id = tub, tenantId = _tenant, code = "TUB", name = "Tub", decimalPlaces = 0, isActive = true });
         (await sync.SyncNowAsync()).Error.ShouldBeNull();
         (await _db.WithDbAsync(d => d.Products.AnyAsync(p => p.Id == product))).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Customers_and_suppliers_from_other_devices_arrive_and_a_code_clash_waits()
+    {
+        var mine = await InScopeAsync(sp => sp.GetRequiredService<CustomerHandler>().AddAsync(new AddCustomerCommand("C0001", "Aling Nena", null, null, null, 500m)));
+        var sync = _db.Services.GetRequiredService<ISyncService>();
+        (await sync.SyncNowAsync()).Error.ShouldBeNull();
+
+        var other = Guid.CreateVersion7();
+        var clash = Guid.CreateVersion7();
+        var supplier = Guid.CreateVersion7();
+        var now = DateTimeOffset.UtcNow;
+        Serve("customer", mine, 4, new { id = mine, tenantId = _tenant, code = "C0001", name = "Aling Nena Cruz", creditLimit = 1000m, termsDays = 15,
+            status = "Blocked", updatedAt = now });
+        Serve("customer", other, 1, new { id = other, tenantId = _tenant, code = "C0002", name = "Mang Tonyo", creditLimit = 0m, status = "Active", updatedAt = now });
+        Serve("customer", clash, 1, new { id = clash, tenantId = _tenant, code = "C0001", name = "Other store's C0001", creditLimit = 0m, status = "Active",
+            updatedAt = now });
+        Serve("supplier", supplier, 2, new { id = supplier, tenantId = _tenant, code = "S0001", name = "Feeds Trading", contactPerson = "Ate Joy",
+            tinProtected = "not-readable-here", termsDays = 30, status = "Active", updatedAt = now });
+
+        (await sync.SyncNowAsync()).Error.ShouldBeNull();
+        var customers = await _db.WithDbAsync(d => d.Customers.AsNoTracking().ToListAsync());
+        var nena = customers.Single(c => c.Id == mine);
+        nena.Name.ShouldBe("Aling Nena Cruz");
+        nena.CreditLimit.Amount.ShouldBe(1000m);
+        nena.TermsDays.ShouldBe(15);
+        nena.Status.ShouldBe(CustomerStatus.Blocked);
+        customers.ShouldContain(c => c.Id == other && c.Name == "Mang Tonyo");
+        customers.ShouldNotContain(c => c.Id == clash);
+        var feeds = await _db.WithDbAsync(d => d.Suppliers.AsNoTracking().SingleAsync(x => x.Id == supplier));
+        feeds.ContactPerson.ShouldBe("Ate Joy");
+        feeds.TermsDays.ShouldBe(30);
+        feeds.TinProtected.ShouldBeNull(); // another device's encrypted TIN is not copied
+        (await _db.WithDbAsync(d => d.AppSettings.Where(s => s.Key == AppSettingKeys.SyncPullProblems).Select(s => s.Value).SingleAsync()))
+            .ShouldContain("Customer code C0001 is already used here by Aling Nena Cruz");
     }
 
     private sealed class PullCloud : ICloudSyncApi

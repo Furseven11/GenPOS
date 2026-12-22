@@ -87,4 +87,10 @@ public static class AppSettingKeys
 
     /// <summary>Downloaded records that could not be applied yet (JSON list, tried again on every download).</summary>
     public const string SyncPullProblems = "sync.pull_problems";
+
+    /// <summary>JSON map: the cloud's id of a system role → this device's own role of the same code (Sprint 10 Step 3b).</summary>
+    public const string SyncRoleAliases = "sync.role_aliases";
+
+    /// <summary>JSON list of portal PIN resets already carried out on this device.</summary>
+    public const string SyncPinResets = "sync.pin_resets";
 }

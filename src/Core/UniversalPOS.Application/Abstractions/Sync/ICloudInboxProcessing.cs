@@ -77,8 +77,12 @@ public sealed record DeviceSyncSummary(Guid DeviceId, string? DeviceName, Guid? 
 /// updates), so an event processed twice after a crash changes nothing.
 /// </summary>
 /// <summary>A master-data record as a device uploaded it (Sprint 10 Step 3), to file in the server's master store.</summary>
+/// <param name="ContentOnly">
+/// The device's own copy of a record the server already has under its own id (a system role every device seeds): its
+/// version means nothing here, so the same content changes nothing and any other content is a conflict the server wins.
+/// </param>
 public sealed record CloudMasterIn(Guid InboxId, Guid TenantId, string Kind, Guid Id, Guid? ParentId, long RowVersion, string PayloadJson,
-    Guid DeviceId, DateTimeOffset At);
+    Guid DeviceId, DateTimeOffset At, bool ContentOnly = false);
 
 public enum MasterFileResult
 {
@@ -149,4 +153,13 @@ public interface ICloudInboxProcessing
     /// above the device's (so devices take it on their next download) and the device's payload is logged.
     /// </summary>
     Task<MasterFileResult> FileMasterAsync(CloudMasterIn record, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// For a device's system role: the id the server already keeps for a system role of the same code (the first one
+    /// filed), remembering the device's id as an alias of it; null when the device's role is that first one.
+    /// </summary>
+    Task<Guid?> CanonicalSystemRoleAsync(Guid tenantId, Guid roleId, string code, CancellationToken cancellationToken = default);
+
+    /// <summary>Device role id → the server's id for the same system role.</summary>
+    Task<IReadOnlyDictionary<Guid, Guid>> RoleAliasesAsync(Guid tenantId, CancellationToken cancellationToken = default);
 }

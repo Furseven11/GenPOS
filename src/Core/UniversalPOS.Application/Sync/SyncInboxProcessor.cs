@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Cash;
@@ -17,7 +18,8 @@ namespace UniversalPOS.Application.Sync;
 /// branch of the device that sent it; anything wrong or unreadable is parked with its reason and never blocks the rest.
 /// Step 1 writes the sales table; Step 2 part B adds payments, returns, stock movements, reorder levels, products, units,
 /// categories, customers and their ledger, suppliers and their ledger, e-wallet services, expenses and Z-readings.
-/// Other record types (open orders, settings, users) stay in the inbox as processed.
+/// Step 3 files master data (catalog, customers, suppliers, stores, roles, users) for the devices' download.
+/// Other record types (open orders, settings) stay in the inbox as processed.
 /// </summary>
 public sealed class SyncInboxProcessor(ICloudInboxProcessing store, IClock clock)
 {
@@ -187,13 +189,60 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, IClock clock
                 await store.UpsertMasterAsync(new CloudMasterRow("customer", Guid(root, "id") ?? e.AggregateId, tenantId, Long(root, "rowVersion"),
                     Text(root, "code") ?? string.Empty, Text(root, "name") ?? string.Empty, Text(root, "phone"), Text(root, "status"), null, null,
                     Amount(root, "creditLimit"), Int(root, "termsDays") ?? 0, true), ct);
+                await FileAsync(e, tenantId, "customer", root, null);
                 return null;
 
             case PurchasingEvents.SupplierSaved:
                 await store.UpsertMasterAsync(new CloudMasterRow("supplier", Guid(root, "id") ?? e.AggregateId, tenantId, Long(root, "rowVersion"),
                     Text(root, "code") ?? string.Empty, Text(root, "name") ?? string.Empty, null, Text(root, "status"), null, null, 0,
                     Int(root, "termsDays") ?? 0, true), ct);
+                await FileAsync(e, tenantId, "supplier", root, null);
                 return null;
+
+            case SyncEventTypes.BranchCreated:
+            case SyncEventTypes.BranchUpdated:
+                await FileAsync(e, tenantId, "branch", root, null);
+                return null;
+
+            case SyncEventTypes.RoleCreated:
+            case SyncEventTypes.RoleUpdated:
+            {
+                var roleId = Guid(root, "id") ?? e.AggregateId;
+                if (Bool(root, "isSystem") == true && await store.CanonicalSystemRoleAsync(tenantId, roleId, Text(root, "code") ?? string.Empty, ct)
+                        is { } canonical)
+                {
+                    var node = JsonNode.Parse(root.GetRawText())!.AsObject();
+                    node["id"] = canonical;
+                    await store.FileMasterAsync(new CloudMasterIn(e.Id, tenantId, "role", canonical, null, 1, node.ToJsonString(), e.SourceDeviceId,
+                        clock.UtcNow, ContentOnly: true), ct);
+                    return null;
+                }
+
+                await FileAsync(e, tenantId, "role", root, null);
+                return null;
+            }
+
+            case SyncEventTypes.UserCreated:
+            case SyncEventTypes.UserUpdated:
+            {
+                // Roles are filed under the server's id of each system role, so every device can map them to its own.
+                var aliases = await store.RoleAliasesAsync(tenantId, ct);
+                var node = JsonNode.Parse(root.GetRawText())!.AsObject();
+                if (node["roles"] is JsonArray assigned)
+                {
+                    foreach (var a in assigned.OfType<JsonObject>())
+                    {
+                        if (System.Guid.TryParse(a["roleId"]?.GetValue<string>(), out var rid) && aliases.TryGetValue(rid, out var canonical))
+                        {
+                            a["roleId"] = canonical;
+                        }
+                    }
+                }
+
+                await store.FileMasterAsync(new CloudMasterIn(e.Id, tenantId, "user", Guid(root, "id") ?? e.AggregateId, null,
+                    Math.Max(1, Long(root, "rowVersion")), node.ToJsonString(), e.SourceDeviceId, clock.UtcNow), ct);
+                return null;
+            }
 
             case CustomerEvents.TransactionPosted:
             case PurchasingEvents.LedgerPosted:

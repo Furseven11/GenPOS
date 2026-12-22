@@ -224,6 +224,41 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
         }
     }
 
+    public async Task<Guid?> CanonicalSystemRoleAsync(Guid tenantId, Guid roleId, string code, CancellationToken cancellationToken = default)
+    {
+        var known = await db.Database.SqlQuery<Guid>($"""
+            SELECT canonical_id AS "Value" FROM sync.master_aliases WHERE tenant_id = {tenantId} AND kind = 'role' AND alias_id = {roleId}
+            """).ToListAsync(cancellationToken);
+        if (known.Count > 0)
+        {
+            return known[0];
+        }
+
+        var first = await db.Database.SqlQuery<Guid>($"""
+            SELECT id AS "Value" FROM sync.master_records
+            WHERE tenant_id = {tenantId} AND kind = 'role' AND id <> {roleId}
+              AND upper(payload->>'code') = upper({code}) AND (payload->>'isSystem')::boolean
+            ORDER BY seq LIMIT 1
+            """).ToListAsync(cancellationToken);
+        if (first.Count == 0)
+        {
+            return null;
+        }
+
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO sync.master_aliases (tenant_id, kind, alias_id, canonical_id) VALUES ({tenantId}, 'role', {roleId}, {first[0]})
+            ON CONFLICT DO NOTHING
+            """, cancellationToken);
+        return first[0];
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, Guid>> RoleAliasesAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        (await db.Database.SqlQuery<RoleAliasRow>($"""
+            SELECT alias_id, canonical_id FROM sync.master_aliases WHERE tenant_id = {tenantId} AND kind = 'role'
+            """).ToListAsync(cancellationToken)).ToDictionary(a => a.AliasId, a => a.CanonicalId);
+
+    private sealed record RoleAliasRow(Guid AliasId, Guid CanonicalId);
+
     private async Task<MasterFileResult> FileMasterCoreAsync(CloudMasterIn r, CancellationToken ct)
     {
         // Each inbox event is filed once, so a requeued older event can't be mistaken for a conflict.
@@ -235,7 +270,7 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
             return MasterFileResult.Unchanged;
         }
 
-        var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var inserted = r.ContentOnly ? 0 : await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO sync.master_records (tenant_id, kind, id, parent_id, row_version, payload, updated_at, origin, origin_device_id)
             VALUES ({r.TenantId}, {r.Kind}, {r.Id}, {r.ParentId}, {r.RowVersion}, {r.PayloadJson}::jsonb, {r.At}, 'device', {r.DeviceId})
             ON CONFLICT (tenant_id, kind, id) DO NOTHING
@@ -246,11 +281,17 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
         }
 
         var state = (await db.Database.SqlQuery<MasterState>($"""
-            SELECT row_version, payload = {r.PayloadJson}::jsonb AS same
+            SELECT row_version,
+                payload - 'id' - 'rowVersion' - 'updatedAt' = {r.PayloadJson}::jsonb - 'id' - 'rowVersion' - 'updatedAt' AS same
             FROM sync.master_records WHERE tenant_id = {r.TenantId} AND kind = {r.Kind} AND id = {r.Id}
             FOR UPDATE
-            """).ToListAsync(ct)).Single();
-        if (r.RowVersion > state.RowVersion)
+            """).ToListAsync(ct)).SingleOrDefault();
+        if (state is null)
+        {
+            return MasterFileResult.Unchanged; // content-only copy of a record the server no longer has: nothing to compare
+        }
+
+        if (!r.ContentOnly && r.RowVersion > state.RowVersion)
         {
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE sync.master_records SET row_version = {r.RowVersion}, payload = {r.PayloadJson}::jsonb, parent_id = {r.ParentId},
