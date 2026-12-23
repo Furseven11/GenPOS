@@ -22,6 +22,7 @@ try
         .ReadFrom.Configuration(builder.Configuration)
         .ReadFrom.Services(services)
         .Enrich.FromLogContext()
+        .WriteToFiles(builder.Configuration, "portal")
         .WriteTo.Console());
 
     // Same database as the Cloud API (ConnectionStrings__Cloud from the environment or user-secrets, never the repo).

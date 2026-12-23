@@ -81,13 +81,16 @@ echo "== Start"
 "${COMPOSE[@]}" up -d --no-build
 trap - EXIT
 
+echo "== Server check (tm-watch.sh)"
+install -d "$HOME/.config/systemd/user"
+cp "$APP"/deployment/cloud/systemd/tm-*.{service,timer} "$HOME/.config/systemd/user/"
+chmod +x "$APP"/deployment/cloud/scripts/tm-*.sh
+systemctl --user daemon-reload
+systemctl --user enable --now tm-watch.timer >/dev/null
+
 # Nightly backups (after 04-nas-backup-mount.sh has made the key and the NAS mount).
 if [[ -f $DATA/backup-recipient.txt ]]; then
   echo "== Backup timers"
-  install -d "$HOME/.config/systemd/user"
-  cp "$APP"/deployment/cloud/systemd/tm-*.{service,timer} "$HOME/.config/systemd/user/"
-  chmod +x "$APP/deployment/cloud/scripts/tm-backup.sh"
-  systemctl --user daemon-reload
   systemctl --user enable --now tm-backup.timer tm-backup-verify.timer >/dev/null
   if grep -q '^TM_OFFSITE=.\+' "$ENV_FILE"; then
     systemctl --user enable --now tm-backup-offsite.timer >/dev/null
@@ -105,6 +108,7 @@ for i in $(seq 1 30); do
       || echo "WARNING: the provider portal did not answer; see: docker logs --tail 40 tm-provider"
     echo "Provider:  http://localhost:5084/ through SSH only (README \"Provider portal\"; first sign-in: tm-admin.sh provider-user create ...)"
     "${COMPOSE[@]}" ps
+    bash "$APP/deployment/cloud/scripts/tm-watch.sh" status
     exit 0
   fi
   sleep 2

@@ -29,6 +29,7 @@ try
         .ReadFrom.Configuration(builder.Configuration)
         .ReadFrom.Services(services)
         .Enrich.FromLogContext()
+        .WriteToFiles(builder.Configuration, "api")
         .WriteTo.Console());
 
     // Connection string comes from user-secrets (dev) or the ConnectionStrings__Cloud environment variable. Never from the repo.

@@ -21,6 +21,7 @@ try
         .ReadFrom.Configuration(builder.Configuration)
         .ReadFrom.Services(services)
         .Enrich.FromLogContext()
+        .WriteToFiles(builder.Configuration, "provider")
         .WriteTo.Console());
 
     // Two logins (deployment/cloud/db-roles.sql): tm_provider can't read any client's records; tm_visit reads one client's
