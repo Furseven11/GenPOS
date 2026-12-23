@@ -1,0 +1,15 @@
+@if (PortalComparison.Change(Now, Before) is { } change)
+{
+    var rounded = Math.Round(change * 100);
+    <span class="delta @(rounded > 0 ? "delta--up" : rounded < 0 ? "delta--down" : null)">
+        <Icon Name="@(rounded > 0 ? "arrow_upward" : rounded < 0 ? "arrow_downward" : "check")" />@(rounded == 0 ? "Same" : $"{Math.Abs(rounded).ToString("N0", CultureInfo.InvariantCulture)}% {(rounded > 0 ? "up" : "down")}")
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public decimal Now { get; set; }
+
+    [Parameter, EditorRequired]
+    public decimal Before { get; set; }
+}

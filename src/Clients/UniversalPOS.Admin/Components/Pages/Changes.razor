@@ -11,7 +11,7 @@
     </div>
 </div>
 
-<section class="card">
+<section class="card card--table">
     <div class="table-wrap">
         <table class="table">
             <thead>
@@ -30,7 +30,7 @@
                 @foreach (var c in Rows)
                 {
                     <tr>
-                        <td>@Fmt.When(c.At, Zone)</td>
+                        <td class="when">@Fmt.When(c.At, Zone)</td>
                         <td>@c.Kind</td>
                         <td>@c.Record</td>
                         <td>@c.Device</td>

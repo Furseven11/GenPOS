@@ -1,15 +1,37 @@
 @inherits LayoutComponentBase
 
-<div class="auth-page">
-    <main class="auth-card">
-        <div class="brand-row">
-            <span class="brand-mark" aria-hidden="true">T</span>
+<div class="auth">
+    <aside class="auth-side">
+        <div class="brand-row brand-row--nav">
+            <span class="brand-mark" aria-hidden="true"><Icon Name="storefront" /></span>
             <div>
                 <div class="brand-name">TindahanMate POS</div>
                 <div class="brand-sub">Owner portal</div>
             </div>
         </div>
-        @Body
+        <div class="auth-pitch">
+            <p class="auth-line">See every store from one place.</p>
+            <p>Sales, stock, staff and devices, as your tills upload them.</p>
+        </div>
+        <svg class="auth-bars" viewBox="0 0 480 160" preserveAspectRatio="none" aria-hidden="true">
+            @foreach (var (h, i) in new[] { 34, 52, 46, 78, 66, 104, 92, 132 }.Select((h, i) => (h, i)))
+            {
+                <rect class="auth-bar-before" x="@(i * 60 + 4)" y="@(160 - h * 3 / 4 - 14)" width="52" height="@(h * 3 / 4 + 14)" />
+                <rect class="auth-bar-now" x="@(i * 60 + 16)" y="@(160 - h)" width="28" height="@h" />
+            }
+        </svg>
+        <p class="auth-foot">Fourseventechnology.com. Your trusted partner in every sale.</p>
+    </aside>
+    <main class="auth-main">
+        <div class="auth-card">
+            <div class="brand-row auth-brand">
+                <span class="brand-mark" aria-hidden="true"><Icon Name="storefront" /></span>
+                <div>
+                    <div class="brand-name">TindahanMate POS</div>
+                    <div class="brand-sub">Owner portal</div>
+                </div>
+            </div>
+            @Body
+        </div>
     </main>
-    <p class="auth-foot">Fourseventechnology.com · Your trusted partner in every sale.</p>
 </div>

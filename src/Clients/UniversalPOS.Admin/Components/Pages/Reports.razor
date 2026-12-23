@@ -8,41 +8,28 @@
 {
     <div class="page-head">
         <div>
-            <h1 class="page-title">Reports</h1>
-            <p class="muted">@(UsesPeriod ? v.Period.Label + " · " : string.Empty)@(v.Store?.Name ?? "All stores") · from what the devices have uploaded</p>
+            <h1 class="page-title">@TabName(v.Tab)</h1>
+            <p class="muted small">@(UsesPeriod ? v.Period.Label : "As of now"), @(v.Store?.Name ?? "all stores"). From what the devices have uploaded.</p>
         </div>
+        <PeriodStore Kind="v.Period.Kind" Stores="v.Stores" Store="v.Store" ShowPeriod="UsesPeriod" Link="(kind, store) => Link(v.Tab, kind, store)" />
     </div>
 
-    <nav class="tabs" aria-label="Report">
-        @foreach (var tab in Enum.GetValues<PortalReportTab>().Where(t => t != PortalReportTab.Transfers || v.Stores.Count > 1 || t == v.Tab))
+    <div class="with-side">
+    <nav class="side-nav" aria-label="Reports">
+        @foreach (var group in PortalMenu.Reports.Select(r => (Item: r, Tab: PortalReportsView.Parse(r.Href.Split('=')[1])))
+            .Where(r => r.Tab != PortalReportTab.Transfers || v.Stores.Count > 1 || r.Tab == v.Tab).GroupBy(r => r.Item.Group))
         {
-            <a class="tab @(tab == v.Tab ? "tab--on" : null)" href="@Link(tab, v.Period.Kind, v.Store?.Id)"
-               aria-current="@(tab == v.Tab ? "page" : null)">@TabName(tab)</a>
+            <div class="side-group">
+                <div class="side-heading">@group.Key</div>
+                @foreach (var (item, tab) in group)
+                {
+                    <a class="side-item @(tab == v.Tab ? "side-item--on" : null)" href="@Link(tab, v.Period.Kind, v.Store?.Id)"
+                       aria-current="@(tab == v.Tab ? "page" : null)"><Icon Name="@item.Icon" /> @item.Name</a>
+                }
+            </div>
         }
     </nav>
-
-    <div class="filters" role="navigation" aria-label="Period and store">
-        @if (UsesPeriod)
-        {
-            <div class="chips">
-                @foreach (var kind in Enum.GetValues<PortalPeriodKind>())
-                {
-                    <a class="chip @(kind == v.Period.Kind ? "chip--on" : null)" href="@Link(v.Tab, kind, v.Store?.Id)">@Dashboard.PeriodName(kind)</a>
-                }
-            </div>
-        }
-        @if (v.Stores.Count > 1)
-        {
-            <div class="chips">
-                <a class="chip @(v.Store is null ? "chip--on" : null)" href="@Link(v.Tab, v.Period.Kind, null)">All stores</a>
-                @foreach (var s in v.Stores)
-                {
-                    <a class="chip @(v.Store?.Id == s.Id ? "chip--on" : null)" href="@Link(v.Tab, v.Period.Kind, s.Id)">@s.Name</a>
-                }
-            </div>
-        }
-    </div>
-
+    <div class="side-page">
     @switch (v.Tab)
     {
         case PortalReportTab.Money:
@@ -123,7 +110,7 @@
                             @foreach (var z in v.Readings)
                             {
                                 <tr>
-                                    <td>@Fmt.When(z.OccurredAt, v.Zone)</td>
+                                    <td class="when">@Fmt.When(z.OccurredAt, v.Zone)</td>
                                     <td>@z.BusinessDate.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</td>
                                     @if (v.Stores.Count > 1) { <td>@z.StoreName</td> }
                                     <td>@z.DeviceName</td>
@@ -192,7 +179,7 @@
                             @foreach (var b in v.Balances)
                             {
                                 <tr>
-                                    <td>@b.Name <span class="muted">· @b.Code</span></td>
+                                    <td class="strong">@b.Name <div class="muted small">@b.Code</div></td>
                                     <td class="num">@Fmt.Peso(b.Balance)</td>
                                     @if (utang)
                                     {
@@ -205,7 +192,7 @@
                                     <td class="num">@Fmt.Peso(b.Days1To30)</td>
                                     <td class="num">@Fmt.Peso(b.Days31To60)</td>
                                     <td class="num">@Fmt.Peso(b.Over60)</td>
-                                    <td>@Fmt.When(b.LastActivity, v.Zone)</td>
+                                    <td class="when">@Fmt.When(b.LastActivity, v.Zone)</td>
                                 </tr>
                             }
                         </tbody>
@@ -382,7 +369,7 @@
                             @foreach (var t in v.Transfers)
                             {
                                 <tr>
-                                    <td>@Fmt.When(t.SentAt, v.Zone)</td>
+                                    <td class="when">@Fmt.When(t.SentAt, v.Zone)</td>
                                     <td>@t.Number</td>
                                     <td>@t.FromStore</td>
                                     <td>@t.ToStore</td>
@@ -393,7 +380,7 @@
                                     </td>
                                     <td class="num">@Fmt.Peso(t.ValueSent)</td>
                                     <td class="num">@Fmt.Peso(t.ValueLost)</td>
-                                    <td>@Fmt.When(t.LastActivity, v.Zone)</td>
+                                    <td class="when">@Fmt.When(t.LastActivity, v.Zone)</td>
                                 </tr>
                             }
                         </tbody>
@@ -472,7 +459,7 @@
                             @foreach (var j in g.Jobs)
                             {
                                 <tr>
-                                    <td>@Fmt.When(j.OpenedAt, v.Zone)</td>
+                                    <td class="when">@Fmt.When(j.OpenedAt, v.Zone)</td>
                                     <td>@j.Kind @j.Number</td>
                                     <td>@j.StoreName</td>
                                     <td>@j.ItemName@if (j.Serial is not null) { <div class="muted small">SN @j.Serial</div> }</td>
@@ -496,7 +483,7 @@
                             @if (g.Lenders.Count == 0) { <tr><td colspan="5" class="empty">Nothing is owed by lenders.</td></tr> }
                             @foreach (var l in g.Lenders)
                             {
-                                <tr><td>@l.Lender</td><td class="num">@Fmt.Count(l.Sales)</td><td>@Fmt.When(l.Oldest, v.Zone)</td><td class="num">@Fmt.Peso(l.Fees)</td><td class="num">@Fmt.Peso(l.Owed)</td></tr>
+                                <tr><td>@l.Lender</td><td class="num">@Fmt.Count(l.Sales)</td><td class="when">@Fmt.When(l.Oldest, v.Zone)</td><td class="num">@Fmt.Peso(l.Fees)</td><td class="num">@Fmt.Peso(l.Owed)</td></tr>
                             }
                         </tbody>
                     </table>
@@ -541,6 +528,8 @@
             </section>
             break;
     }
+    </div>
+    </div>
 }
 
 @code {
@@ -575,19 +564,8 @@
     private static string Link(PortalReportTab tab, PortalPeriodKind kind, Guid? store) =>
         $"reports?tab={tab.ToString().ToLowerInvariant()}&period={PortalPeriod.Key(kind)}" + (store is { } s ? $"&store={s}" : string.Empty);
 
-    private static string TabName(PortalReportTab tab) => tab switch
-    {
-        PortalReportTab.Money => "Profit & payments",
-        PortalReportTab.Readings => "Z-readings",
-        PortalReportTab.Stock => "Stock",
-        PortalReportTab.Utang => "Utang",
-        PortalReportTab.Payables => "Payables",
-        PortalReportTab.EWallet => "E-wallet & bills",
-        PortalReportTab.Expenses => "Expenses",
-        PortalReportTab.Transfers => "Transfers",
-        PortalReportTab.Gadgets => "Computers & gadgets",
-        _ => "Carinderia",
-    };
+    private static string TabName(PortalReportTab tab) =>
+        PortalMenu.Reports.First(r => PortalReportsView.Parse(r.Href.Split('=')[1]) == tab).Name;
 
     private static string TransferStatus(PortalTransferRow t) => t.Problem switch
     {

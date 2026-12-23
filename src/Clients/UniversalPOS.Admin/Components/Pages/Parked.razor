@@ -24,7 +24,7 @@
     <p class="alert alert--info" role="status">@n record(s) put back in line. The server files them within seconds; refresh to see.</p>
 }
 
-<section class="card">
+<section class="card card--table">
     <div class="table-wrap">
         <table class="table">
             <thead>
@@ -43,7 +43,7 @@
                 @foreach (var r in Rows)
                 {
                     <tr>
-                        <td>@Fmt.When(r.ReceivedAt, Zone)</td>
+                        <td class="when">@Fmt.When(r.ReceivedAt, Zone)</td>
                         <td>@r.DeviceName</td>
                         <td><code>@r.EventType</code></td>
                         <td>@r.Error</td>

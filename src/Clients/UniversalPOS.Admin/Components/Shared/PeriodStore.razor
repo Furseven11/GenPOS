@@ -1,0 +1,51 @@
+@* Period and store pickers in one row. Plain links, so they work without script and keep the address shareable. *@
+<div class="picker" role="navigation" aria-label="Period and store">
+    @if (ShowPeriod)
+    {
+        <div class="segments">
+            @foreach (var kind in Enum.GetValues<PortalPeriodKind>())
+            {
+                <a class="segment @(kind == Kind ? "segment--on" : null)" href="@Link(kind, Store?.Id)" aria-current="@(kind == Kind ? "true" : null)">@Name(kind)</a>
+            }
+        </div>
+    }
+    @if (Stores.Count > 1)
+    {
+        <details class="menu" data-menu>
+            <summary class="btn btn-secondary"><Icon Name="storefront" /> <span class="menu-label">@(Store?.Name ?? "All stores")</span> <Icon Name="expand_more" /></summary>
+            <div class="menu-pop">
+                <a class="menu-item" href="@Link(Kind, null)" aria-current="@(Store is null ? "true" : null)">All stores @if (Store is null) { <Icon Name="check" /> }</a>
+                @foreach (var s in Stores)
+                {
+                    <a class="menu-item" href="@Link(Kind, s.Id)" aria-current="@(Store?.Id == s.Id ? "true" : null)">@s.Name @if (Store?.Id == s.Id) { <Icon Name="check" /> }</a>
+                }
+            </div>
+        </details>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public PortalPeriodKind Kind { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PortalStore> Stores { get; set; } = [];
+
+    [Parameter]
+    public PortalStore? Store { get; set; }
+
+    [Parameter]
+    public bool ShowPeriod { get; set; } = true;
+
+    /// <summary>The page's address for a period and store (null = all stores).</summary>
+    [Parameter, EditorRequired]
+    public Func<PortalPeriodKind, Guid?, string> Link { get; set; } = null!;
+
+    internal static string Name(PortalPeriodKind kind) => kind switch
+    {
+        PortalPeriodKind.Yesterday => "Yesterday",
+        PortalPeriodKind.ThisWeek => "This week",
+        PortalPeriodKind.ThisMonth => "This month",
+        _ => "Today",
+    };
+}

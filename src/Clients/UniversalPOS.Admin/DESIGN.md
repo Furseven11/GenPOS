@@ -1,6 +1,6 @@
 # TindahanMate portal — design system
 
-The owner's web portal (Sprint 10 Step 2): sales across stores, devices and sync health, read-only at first.
+The owner's web portal (Sprint 10 Step 2): sales across stores, devices and sync health, plus products, staff and modules.
 It is the **same brand as the POS app** (owner's palette, `docs/SPRINT-08c.md`): someone who knows the till should
 feel at home. It is a working tool, so the look is calm and dense, not a marketing page: numbers first, colour only
 where it means something.
@@ -31,7 +31,8 @@ Always light (the app is always light too). Colour always comes with text or an 
 | `--tm-text` | `#101828` | Body text (17.8:1) |
 | `--tm-text-2` | `#667085` | Labels, captions, secondary numbers (5.0:1) |
 | `--tm-heading` | `#0B1F3A` | Page titles and KPI values |
-| `--tm-nav` | `#0B1F3A` | Navy sidebar; nav text `#D0D5DD` (11:1), active item white on `--tm-primary` |
+| `--tm-nav` | `#0B1F3A` | Navy sidebar; nav text `#D0D5DD` (11:1); active item white on a light wash with a `--tm-nav-mark` `#84ADFF` edge and icon |
+| `--tm-series-before` | `#C9D1DE` | "The period before" in the sales chart, always behind the blue bar, with a legend and a table view |
 
 **Charts**: at most four series, in this order: primary `#155EEF`, teal `#0E9384`, navy `#0B1F3A`, grey `#98A2B3`.
 More stores than four become a table, not more colours. Orange and red are never series colours; they stay status
@@ -58,35 +59,49 @@ Text blocks stay under 72 characters wide.
 
 4-px base scale: `--tm-space-1` 4, `-2` 8, `-3` 12, `-4` 16, `-5` 20, `-6` 24, `-8` 32, `-10` 40, `-12` 48.
 
-- **Shell**: navy sidebar 240 px (icons + labels; collapses to a top menu button under 960 px), white top bar 56 px
-  with page title, store picker, period picker and the signed-in owner. Content max width 1280 px, padding 24 px
-  (16 px on phones).
-- **Dashboard**: one row of 4 KPI tiles (sales, sales count, voids and returns, gross profit when allowed), then a
-  chart card and a "needs attention" card side by side, then tables. On phones everything stacks, KPIs 2 per row.
-- Gaps between cards 16 px; inside cards 20 px.
+- **Shell**: navy sidebar 240 px, places grouped as Overview, Manage and Stores (one list: `Portal/PortalMenu.cs`), with a count on
+  Set-aside records. It narrows to 68 px icons (cookie `tm_menu`) and slides in under 960 px. White top bar 56 px: business and page name,
+  quick search (Ctrl K) and the owner's menu. Content max width 1440 px, padding 24 px (16 px on phones).
+- **Page head**: title and one line on the left; period (segments) and store (menu) on the right: `PeriodStore.razor`.
+- **Dashboard**: one lead panel, the net sales figure (48 px) with its chart, next to "Needs attention" and the devices. Then one panel of
+  six totals split by hairlines, not six cards. Then payments and latest sales, then tables by store and by device.
+- **Reports**: a menu on the left by subject (Money, Stock, Accounts, By business); on narrow screens it is a row that scrolls.
+- **Edit pages**: a way back, cards in two columns, and a save bar that stays in view.
+- **Phones**: table columns marked `wide` are hidden and their main facts move under the name (`narrow`). Nothing scrolls the page sideways.
+- Gaps between cards 20 px; inside cards 20 px (16 px on phones).
 
 ## Shape and depth
 
 Radius (owner asked for little rounding): `--tm-radius-sm` 6 px for buttons, inputs, chips; `--tm-radius-md` 8 px for
 cards and tables; `--tm-radius-pill` for status badges only. Cards are flat with a 1 px `--tm-border`; the only shadow
-is `--tm-shadow-pop` for menus and dialogs.
+is `--tm-shadow-pop` for menus, the quick search and chart tips.
 
 ## Components
 
-- **Buttons** (height 40, 16 px text, 6 px radius): *primary* (blue fill, white text), *secondary* (white, strong border,
+- **Buttons** (height 40, 14 px text, 6 px radius): *primary* (blue fill, white text), *secondary* (white, strong border,
   dark text), *quiet* (text only, primary colour), *danger* (red fill, only for Block device). Hover darkens, focus
   shows a 2 px `--tm-primary` ring with 2 px offset, disabled is `--tm-surface-soft` with `--tm-text-2`.
 - **Links**: primary colour, underline on hover.
 - **Inputs and selects**: 40 px, strong border, focus ring as buttons; labels above, errors in red text under the field.
 - **Cards**: white, border, 8 px radius, title row (18 px semibold + optional action on the right).
-- **KPI tile**: caption (14 px, text-2), value (30 px bold, heading colour, tabular), change line (14 px: green "up",
-  red "down", always with an arrow icon and the word, never colour alone).
-- **Tables**: 14 px cells, 44 px rows, soft header row, numbers right-aligned, hover row soft, no zebra stripes.
+- **Totals panel** (`.kpis`): caption with a teal icon, value (24 px bold), one line that explains it.
+- **Change** (`Delta.razor`): green "12% up", red "8% down", always with arrow and word. Compared with the period before *until the same
+  time*, and the line below says so. Hidden when there is nothing to compare with.
+- **Sales chart** (`SalesChart.razor`): bars drawn on the server, this period in blue in front of the period before in grey; tip on hover,
+  "Show as a table" for every value.
+- **Quick search**: pages, reports and actions by English and Tagalog words, products by name, serial numbers. Arrow keys and Enter.
+- **Switch** for modules; ticks for lists of choices.
+- **Tables**: 14 px cells, 44 px rows, small grey header without fill, first column bold, numbers right-aligned, hover row soft, no zebra stripes.
 - **Status badge**: pill, soft background + text colour + dot: Synced (success), Waiting (warning), Parked or Blocked
   (error), Never synced (grey).
 - **Empty state**: one line of text-2 and the next action; no illustrations.
-- **Sign-in**: centred 400 px card on `--tm-bg`, logo mark and "TindahanMate POS", email, password, then the
-  authenticator-code step.
+- **Sign-in**: navy half with the brand and the sales bars, white half with the form (380 px); on phones only the form.
+
+## Script and security
+
+The Content-Security-Policy allows no inline styles or scripts: widths in bars are SVG attributes, helpers live in `wwwroot/js/portal.js`.
+Pages, filters and menus work without script. The dashboard refreshes every 2 minutes while in use and stops 30 minutes after the last
+click or key, so a portal left open still signs itself out.
 
 ## Imagery and icons
 

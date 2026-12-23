@@ -38,15 +38,22 @@
   --tm-border-strong: #D0D5DD;
   --tm-text: #101828;
   --tm-text-2: #667085;
+  --tm-text-soft: #475467;
   --tm-heading: #0B1F3A;
   --tm-nav: #0B1F3A;
   --tm-nav-text: #D0D5DD;
+  --tm-nav-text-2: #98A2B3;
+  --tm-nav-hover: rgba(255, 255, 255, 0.07);
+  --tm-nav-active: rgba(255, 255, 255, 0.12);
+  --tm-nav-mark: #84ADFF;
+  --tm-shade: rgba(11, 31, 58, 0.45);
 
   /* Charts: at most four series, in this order */
   --tm-series-1: #155EEF;
   --tm-series-2: #0E9384;
   --tm-series-3: #0B1F3A;
   --tm-series-4: #98A2B3;
+  --tm-series-before: #C9D1DE;
 
   /* Typography */
   --tm-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -57,6 +64,7 @@
   --tm-text-lg: 1.125rem;  --tm-leading-lg: 1.75rem;
   --tm-text-xl: 1.5rem;    --tm-leading-xl: 2rem;
   --tm-text-2xl: 1.875rem; --tm-leading-2xl: 2.375rem;
+  --tm-text-hero: 3rem;    --tm-leading-hero: 3.5rem;
 
   /* Spacing (4 px base) */
   --tm-space-1: 4px;  --tm-space-2: 8px;  --tm-space-3: 12px; --tm-space-4: 16px; --tm-space-5: 20px;
@@ -65,7 +73,8 @@
   /* Layout */
   --tm-sidebar-width: 240px;
   --tm-topbar-height: 56px;
-  --tm-content-max: 1280px;
+  --tm-sidebar-slim: 68px;
+  --tm-content-max: 1440px;
   --tm-control-height: 40px;
   --tm-row-height: 44px;
 
@@ -73,6 +82,7 @@
   --tm-radius-sm: 6px;
   --tm-radius-md: 8px;
   --tm-radius-pill: 999px;
+  --tm-shadow-segment: 0 1px 2px rgba(16, 24, 40, 0.12);
   --tm-shadow-pop: 0 8px 24px rgba(16, 24, 40, 0.12), 0 2px 6px rgba(16, 24, 40, 0.06);
   --tm-focus-ring: 0 0 0 2px var(--tm-surface), 0 0 0 4px var(--tm-primary);
 }

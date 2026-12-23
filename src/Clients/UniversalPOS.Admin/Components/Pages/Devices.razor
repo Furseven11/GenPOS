@@ -29,69 +29,43 @@
     <p class="alert alert--error" role="alert">@Message</p>
 }
 
-@if (Account is { } a)
-{
-    <section class="card">
-        <h2 class="card-title">Your plan: @a.Plan.Name</h2>
-        <p>@PlanText(a)</p>
-        @if (a.Suspended)
+<div class="board board--even">
+<div class="board-main">
+<section class="card card--table">
+    <h2 class="card-title">Linked devices</h2>
+    @if (Rows.Count == 0)
+    {
+        <p class="empty">No devices yet. Make a code under "Add a device" and type it on the device.</p>
+    }
+    <ul class="devices">
+        @foreach (var d in Rows)
         {
-            <p class="alert alert--error">This account is suspended. New sales are stopped on your devices; every record stays viewable and exportable.</p>
+            <li class="@(d.IsBlocked ? "device device--blocked" : "device")">
+                <span class="tile" aria-hidden="true"><Icon Name="@DeviceState.Icon(d)" /></span>
+                <div class="device-name"><strong>@d.Name</strong><span class="muted small">@d.StoreName</span></div>
+                <Badge Kind="@DeviceState.Kind(d, Clock.UtcNow)" Text="@DeviceState.Text(d, Clock.UtcNow)" />
+                <dl class="facts">
+                    <div><dt>Last upload</dt><dd>@Fmt.When(d.LastUploadAt, Zone)</dd></div>
+                    <div><dt>App</dt><dd>@d.AppVersion on @d.Platform</dd></div>
+                    <div><dt>Records received</dt><dd>@Fmt.Count(d.Done + d.Waiting)</dd></div>
+                    <div><dt>Set aside</dt><dd>@if (d.Parked > 0) { <a href="devices/parked">@Fmt.Count(d.Parked)</a> } else { <text>0</text> }</dd></div>
+                </dl>
+                <div class="device-action">
+                    @if (!d.IsBlocked)
+                    {
+                        <a class="btn btn-secondary btn-small" href="@($"devices/{d.Id}/block")">Block</a>
+                    }
+                </div>
+            </li>
         }
-        else if (a.EndsAt is { } ends)
-        {
-            <p class="small muted">Ends @Fmt.When(ends, Zone), then @a.Plan.GraceDays more days to sell. After that, new sales stop until you upgrade; every record stays viewable and exportable, and nothing is deleted.</p>
-        }
-    </section>
-}
-
-<section class="card">
-    <div class="table-wrap">
-        <table class="table">
-            <thead>
-                <tr>
-                    <th scope="col">Device</th>
-                    <th scope="col">Store</th>
-                    <th scope="col">App</th>
-                    <th scope="col">Last upload</th>
-                    <th scope="col" class="num">Received</th>
-                    <th scope="col" class="num">Set aside</th>
-                    <th scope="col">Status</th>
-                    <th scope="col"><span class="sr-only">Actions</span></th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (Rows.Count == 0)
-                {
-                    <tr><td colspan="8" class="empty">No devices yet. Link the first one with a code from the server.</td></tr>
-                }
-                @foreach (var d in Rows)
-                {
-                    <tr>
-                        <td>@d.Name<div class="small muted">@d.Platform</div></td>
-                        <td>@d.StoreName</td>
-                        <td>@d.AppVersion</td>
-                        <td>@Fmt.When(d.LastUploadAt, Zone)</td>
-                        <td class="num">@Fmt.Count(d.Done + d.Waiting)</td>
-                        <td class="num">@(d.Parked == 0 ? "0" : d.Parked.ToString(CultureInfo.InvariantCulture))</td>
-                        <td><Badge Kind="@StatusKind(d)" Text="@StatusText(d)" /></td>
-                        <td class="actions">
-                            @if (!d.IsBlocked)
-                            {
-                                <a class="btn btn-quiet" href="@($"devices/{d.Id}/block")">Block</a>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
+    </ul>
 </section>
-
-<section class="card">
+</div>
+<div class="board-side">
+<section class="card" id="add">
     <h2 class="card-title">Add a device to a store</h2>
     <p class="small muted">Makes a one-time code. The new device joins the store you pick and starts uploading.</p>
-    <EditForm Model="Input" FormName="code" OnValidSubmit="CreateAsync" method="post" class="form form--inline">
+    <EditForm Model="Input" FormName="code" OnValidSubmit="CreateAsync" method="post" class="form">
         <label class="field">
             <span class="field-label">Store</span>
             <InputSelect @bind-Value="Input.StoreId" class="input">
@@ -109,13 +83,31 @@
                 <option value="72">3 days</option>
             </InputSelect>
         </label>
-        <label class="field field--grow">
+        <label class="field">
             <span class="field-label">Note (optional)</span>
             <InputText @bind-Value="Input.Note" maxlength="100" class="input" placeholder="e.g. Counter 2 phone" />
         </label>
         <button type="submit" class="btn btn-primary" disabled="@(Stores.Count == 0)">Make code</button>
     </EditForm>
 </section>
+
+@if (Account is { } a)
+{
+    <section class="card">
+        <h2 class="card-title">Your plan: @a.Plan.Name</h2>
+        <p>@PlanText(a)</p>
+        @if (a.Suspended)
+        {
+            <p class="alert alert--error">This account is suspended. New sales are stopped on your devices; every record stays viewable and exportable.</p>
+        }
+        else if (a.EndsAt is { } ends)
+        {
+            <p class="small muted">Ends @Fmt.When(ends, Zone), then @a.Plan.GraceDays more days to sell. After that, new sales stop until you upgrade; every record stays viewable and exportable, and nothing is deleted.</p>
+        }
+    </section>
+}
+</div>
+</div>
 
 @code {
     [CascadingParameter]
@@ -170,18 +162,6 @@
         $"{Limit(a.Plan.MaxStores, "store")}, {Limit(a.Plan.MaxDevices, "device")}.";
 
     private static string Limit(int? max, string what) => max is { } n ? $"{n} {what}{(n == 1 ? "" : "s")}" : $"Any number of {what}s";
-
-    private string StatusKind(PortalDevice d) => d.IsBlocked ? "error"
-        : d.Parked > 0 ? "error"
-        : d.LastUploadAt is null ? "neutral"
-        : Clock.UtcNow - d.LastUploadAt > PortalDashboardHandler.QuietDevice ? "warning"
-        : "success";
-
-    private string StatusText(PortalDevice d) => d.IsBlocked ? "Blocked"
-        : d.Parked > 0 ? "Records set aside"
-        : d.LastUploadAt is null ? "Never uploaded"
-        : Clock.UtcNow - d.LastUploadAt > PortalDashboardHandler.QuietDevice ? "Not uploading"
-        : "Uploading";
 
     private sealed class CodeInput
     {

@@ -1,0 +1,177 @@
+// Small helpers for the portal's shell. Pages work without them: every filter and menu is a link, form or <details>.
+// Listeners sit on the document because Blazor swaps pages without a full load ("enhancedload").
+(function () {
+    'use strict';
+    const quick = () => document.querySelector('[data-quick]');
+
+    // Narrow menu: the server reads the cookie, so the next page is drawn right at once.
+    function toggleSlim(button) {
+        const slim = document.querySelector('[data-shell]').classList.toggle('shell--slim');
+        document.cookie = 'tm_menu=' + (slim ? 'slim' : 'wide') + ';path=/;max-age=31536000;samesite=strict';
+        button.setAttribute('aria-pressed', String(slim));
+        button.querySelector('.icon').textContent = slim ? 'left_panel_open' : 'left_panel_close';
+    }
+
+    // Quick search (Ctrl K)
+    function openQuick() {
+        const box = quick();
+        if (!box || box.open) { return; }
+        const input = box.querySelector('[data-quick-input]');
+        input.value = '';
+        filterQuick('');
+        box.showModal();
+        input.focus();
+    }
+
+    function visibleItems() {
+        return Array.from(quick().querySelectorAll('.quick-item')).filter(function (a) { return a.offsetParent !== null; });
+    }
+
+    function choose(item) {
+        quick().querySelectorAll('.quick-item--on').forEach(function (a) { a.classList.remove('quick-item--on'); });
+        if (item) {
+            item.classList.add('quick-item--on');
+            item.scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    function filterQuick(typed) {
+        const box = quick(), words = typed.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        box.querySelectorAll('[data-quick-group]').forEach(function (group) {
+            let any = false;
+            group.querySelectorAll('.quick-item').forEach(function (a) {
+                const hit = words.every(function (w) { return (' ' + a.dataset.words).includes(' ' + w); });
+                a.hidden = !hit;
+                any = any || hit;
+            });
+            group.hidden = !any;
+        });
+        const find = box.querySelector('[data-quick-find]');
+        find.hidden = words.length === 0;
+        find.querySelectorAll('[data-find]').forEach(function (a) {
+            a.href = a.dataset.find + encodeURIComponent(typed.trim());
+            a.querySelector('[data-typed]').textContent = typed.trim();
+        });
+        choose(visibleItems()[0]);
+    }
+
+    document.addEventListener('click', function (e) {
+        const slim = e.target.closest('[data-slim]');
+        if (slim) { toggleSlim(slim); }
+        if (e.target.closest('[data-quick-open]')) { openQuick(); }
+        if (e.target === quick() || e.target.closest('.quick-item')) { quick().close(); }
+        if (e.target.closest('.sidebar a')) { closeDrawer(); }
+        document.querySelectorAll('details[data-menu][open]').forEach(function (menu) {
+            if (!menu.contains(e.target) || e.target.closest('.menu-item')) { menu.open = false; }
+        });
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && quick()) {
+            e.preventDefault();
+            openQuick();
+            return;
+        }
+
+        if (e.key === 'Escape') {
+            document.querySelectorAll('details[data-menu][open]').forEach(function (menu) {
+                menu.open = false;
+                menu.querySelector('summary').focus();
+            });
+            closeDrawer();
+        }
+
+        if (e.target.matches && e.target.matches('[data-quick-input]')) {
+            const items = visibleItems(), at = items.findIndex(function (a) { return a.classList.contains('quick-item--on'); });
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                choose(items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]);
+            } else if (e.key === 'Enter' && at >= 0) {
+                e.preventDefault();
+                items[at].click();
+            }
+        }
+    });
+
+    document.addEventListener('input', function (e) {
+        if (e.target.matches('[data-quick-input]')) { filterQuick(e.target.value); }
+        if (e.target.matches('[data-filter-rows]')) { filterRows(e.target); }
+    });
+
+    function closeDrawer() {
+        const toggle = document.getElementById('nav-toggle');
+        if (toggle) { toggle.checked = false; }
+    }
+
+    // Filter the rows already on the page
+    function filterRows(input) {
+        const words = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const table = document.getElementById(input.dataset.filterRows);
+        let shown = 0;
+        table.querySelectorAll('tbody tr:not([data-none])').forEach(function (row) {
+            const text = row.textContent.toLowerCase();
+            row.hidden = !words.every(function (w) { return text.includes(w); });
+            shown += row.hidden ? 0 : 1;
+        });
+        table.querySelectorAll('[data-none]').forEach(function (row) { row.hidden = shown > 0; });
+    }
+
+    // Chart tooltip
+    let tip = null;
+    function line(className, name, value) {
+        const row = document.createElement('div');
+        const key = document.createElement('i');
+        key.className = 'swatch ' + className;
+        const strong = document.createElement('strong');
+        strong.textContent = value;
+        row.append(key, strong, ' ' + name);
+        return row;
+    }
+
+    document.addEventListener('pointerover', function (e) {
+        const slot = e.target.closest && e.target.closest('.chart-slot');
+        if (!slot) {
+            if (tip) { tip.remove(); tip = null; }
+            return;
+        }
+
+        if (!tip) {
+            tip = document.createElement('div');
+            tip.className = 'chart-tip';
+            tip.setAttribute('role', 'status');
+            document.body.append(tip);
+        }
+
+        const title = document.createElement('div');
+        title.className = 'chart-tip-title';
+        title.textContent = slot.dataset.tip;
+        tip.replaceChildren(title);
+        if (slot.dataset.now) { tip.append(line('swatch--now', slot.dataset.name, slot.dataset.now)); }
+        if (slot.dataset.before) { tip.append(line('swatch--before', slot.dataset.beforeName, slot.dataset.before)); }
+        const at = slot.querySelector('.chart-hit').getBoundingClientRect(), size = tip.getBoundingClientRect();
+        const left = at.right + 8 + size.width > window.innerWidth ? at.left - size.width - 8 : at.right + 8;
+        tip.style.left = Math.max(8, left) + 'px';
+        tip.style.top = Math.max(8, at.top + 12) + 'px';
+    });
+
+    // Refresh a page marked data-refresh (seconds) while someone is using it. It stops 30 minutes after the last click or key,
+    // so a portal left open still signs itself out.
+    let lastUse = Date.now(), lastLoad = Date.now();
+    ['pointerdown', 'keydown', 'wheel'].forEach(function (name) {
+        document.addEventListener(name, function () { lastUse = Date.now(); }, { passive: true });
+    });
+    setInterval(function () {
+        const page = document.querySelector('[data-refresh]');
+        if (!page || document.hidden || Date.now() - lastUse > 30 * 60000 || Date.now() - lastLoad < page.dataset.refresh * 1000) { return; }
+        if (document.querySelector('dialog[open], details[open]') || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) { return; }
+        lastLoad = Date.now();
+        window.Blazor.navigateTo(location.href, { replaceHistoryEntry: true });
+    }, 5000);
+
+    if (window.Blazor && window.Blazor.addEventListener) {
+        window.Blazor.addEventListener('enhancedload', function () {
+            lastLoad = Date.now();
+            if (tip) { tip.remove(); tip = null; }
+        });
+    }
+})();

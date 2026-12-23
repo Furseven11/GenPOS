@@ -48,6 +48,45 @@ public sealed class PeriodTests
         buckets.Sum(b => b.NetSales).ShouldBe(125m);
     }
 
+    [Fact]
+    public void Today_is_compared_with_yesterday_until_the_same_time()
+    {
+        var now = new DateTimeOffset(2026, 12, 22, 4, 0, 0, TimeSpan.Zero); // noon in Manila
+        var today = PortalPeriod.For(PortalPeriodKind.Today, now, Manila);
+        var yesterday = today.Before(Manila);
+        yesterday.To.ShouldBe(today.From);
+        var sales = new List<(DateTimeOffset, decimal)> { (yesterday.From.AddHours(9), 100m), (yesterday.From.AddHours(15), 900m) };
+
+        var before = PortalDashboardHandler.Compare(sales, yesterday, today, Manila, now);
+        before.NetSales.ShouldBe(100m); // the 3 PM sale is still to come today
+        before.SalesCount.ShouldBe(1);
+        before.Chart.Sum(b => b.NetSales).ShouldBe(1000m); // the chart shows the whole day
+        PortalComparison.Change(150m, before.NetSales).ShouldBe(0.5m);
+        PortalComparison.Change(150m, 0m).ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_finished_day_is_compared_with_the_whole_day_before()
+    {
+        var now = new DateTimeOffset(2026, 12, 22, 4, 0, 0, TimeSpan.Zero);
+        var yesterday = PortalPeriod.For(PortalPeriodKind.Yesterday, now, Manila);
+        var before = yesterday.Before(Manila);
+        PortalDashboardHandler.Compare([(before.From.AddHours(20), 70m)], before, yesterday, Manila, now).NetSales.ShouldBe(70m);
+    }
+
+    [Fact]
+    public void The_period_before_is_a_whole_week_or_calendar_month()
+    {
+        var now = new DateTimeOffset(2026, 12, 31, 2, 0, 0, TimeSpan.Zero);
+        var week = PortalPeriod.For(PortalPeriodKind.ThisWeek, now, Manila);
+        (week.From - week.Before(Manila).From).ShouldBe(TimeSpan.FromDays(7));
+        var month = PortalPeriod.For(PortalPeriodKind.ThisMonth, now, Manila);
+        var november = month.Before(Manila);
+        PortalDashboardHandler.Buckets([], november, Manila, now).Count.ShouldBe(30);
+        // Dec 31 has no day in November to match: the total stops at the end of November and December 1 is not counted.
+        PortalDashboardHandler.Compare([(november.To, 5m), (november.To.AddMinutes(-1), 7m)], november, month, Manila, now).NetSales.ShouldBe(7m);
+    }
+
     [Theory]
     [InlineData("/", "/")]
     [InlineData("/sales?period=week", "/sales?period=week")]

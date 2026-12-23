@@ -20,7 +20,7 @@
             @foreach (var r in Rows)
             {
                 <tr>
-                    <td>@r.Name <span class="muted">· @r.Sku</span></td>
+                    <td class="strong">@r.Name<div class="muted small">@r.Sku</div></td>
                     @if (ShowStore)
                     {
                         <td>@r.StoreName</td>

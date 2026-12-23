@@ -1,47 +1,81 @@
 @inherits LayoutComponentBase
 @inject UniversalPOS.Application.Abstractions.Devices.IAccountStore Accounts
+@inject IPortalQueries Queries
 @inject NavigationManager Nav
 
-<div class="shell">
+<a class="skip-link" href="@(Nav.ToBaseRelativePath(Nav.Uri).Split('#')[0])#content">Skip to the page</a>
+<div class="shell @(Slim ? "shell--slim" : null)" data-shell>
     <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Open menu" />
     <aside class="sidebar">
-        <label for="nav-toggle" class="icon-button nav-close" aria-label="Close menu"><Icon Name="close" /></label>
         <div class="brand-row brand-row--nav">
-            <span class="brand-mark" aria-hidden="true">T</span>
-            <div>
+            <span class="brand-mark" aria-hidden="true"><Icon Name="storefront" /></span>
+            <div class="nav-text">
                 <div class="brand-name">TindahanMate</div>
                 <div class="brand-sub">Owner portal</div>
             </div>
+            <label for="nav-toggle" class="icon-button nav-close" aria-label="Close menu"><Icon Name="close" /></label>
         </div>
         <nav class="nav" aria-label="Main">
-            <NavLink class="nav-item" href="" Match="NavLinkMatch.All"><Icon Name="dashboard" /> Dashboard</NavLink>
-            <NavLink class="nav-item" href="sales"><Icon Name="receipt_long" /> Sales</NavLink>
-            <NavLink class="nav-item" href="reports"><Icon Name="bar_chart" /> Reports</NavLink>
-            @if (Central)
+            @foreach (var group in PortalMenu.Pages.Where(Shown).GroupBy(p => p.Group))
             {
-                <NavLink class="nav-item" href="products"><Icon Name="inventory_2" /> Products</NavLink>
-                <NavLink class="nav-item" href="staff"><Icon Name="badge" /> Staff</NavLink>
+                <div class="nav-group">
+                    <div class="nav-heading nav-text">@group.Key</div>
+                    @foreach (var item in group)
+                    {
+                        <a class="nav-item @(item == Here ? "active" : null)" href="@item.Href" title="@(Slim ? item.Name : null)" aria-current="@(item == Here ? "page" : null)">
+                            <Icon Name="@item.Icon" /><span class="nav-text">@item.Name</span>
+                            @if (item.Href == "devices/parked" && Parked > 0)
+                            {
+                                <span class="nav-count" aria-label="@($"{Parked} to look at")">@(Parked > 99 ? "99+" : Parked)</span>
+                            }
+                        </a>
+                    }
+                </div>
             }
-            <NavLink class="nav-item" href="modules"><Icon Name="storefront" /> Stores and modules</NavLink>
-            <NavLink class="nav-item" href="devices" Match="NavLinkMatch.All"><Icon Name="point_of_sale" /> Devices</NavLink>
-            <NavLink class="nav-item" href="devices/parked"><Icon Name="report" /> Set-aside records</NavLink>
         </nav>
-        <div class="nav-foot">@(Central ? "Products, prices and staff changed here reach every device on its next sync." : "Products, prices and staff are changed on your device.")</div>
+        <div class="nav-foot">
+            <p class="nav-note nav-text">@(Central ? "Changes made here reach every device on its next sync." : "Products, prices and staff are changed on your device.")</p>
+            <button type="button" class="nav-item nav-slim" data-slim aria-pressed="@(Slim ? "true" : "false")" title="@(Slim ? "Widen the menu" : null)">
+                <Icon Name="@(Slim ? "left_panel_open" : "left_panel_close")" /><span class="nav-text">Narrow the menu</span>
+            </button>
+        </div>
     </aside>
+    <label for="nav-toggle" class="nav-shade" aria-hidden="true"></label>
     <div class="main">
         <header class="topbar">
             <label for="nav-toggle" class="icon-button nav-open" aria-label="Menu"><Icon Name="menu" /></label>
-            <div class="topbar-spacer"></div>
-            <div class="topbar-user">
-                <Icon Name="account_circle" />
-                <span class="topbar-name">@UserName</span>
-                <form method="post" action="logout">
-                    <AntiforgeryToken />
-                    <button type="submit" class="btn btn-quiet">Sign out</button>
-                </form>
+            <div class="crumbs">
+                <span class="crumb-business">@Business</span>
+                @if (Here is not null)
+                {
+                    <Icon Name="chevron_right" />
+                    <span class="crumb-page">@Here.Name</span>
+                }
             </div>
+            <button type="button" class="quick-open" data-quick-open aria-haspopup="dialog">
+                <Icon Name="search" /><span>Search or go to</span><kbd>Ctrl K</kbd>
+            </button>
+            <details class="menu menu--right" data-menu>
+                <summary class="user-button" aria-label="Your account">
+                    <span class="avatar" aria-hidden="true">@PortalMenu.Initials(UserName)</span>
+                    <span class="topbar-name">@UserName</span>
+                    <Icon Name="expand_more" />
+                </summary>
+                <div class="menu-pop">
+                    <div class="menu-head">
+                        <strong>@UserName</strong>
+                        @if (Email.Length > 0 && Email != UserName) { <span class="muted small">@Email</span> }
+                        @if (PlanName is not null) { <span class="muted small">Plan: @PlanName</span> }
+                    </div>
+                    <a class="menu-item" href="devices">Plan and devices</a>
+                    <form method="post" action="logout">
+                        <AntiforgeryToken />
+                        <button type="submit" class="menu-item"><Icon Name="logout" /> Sign out</button>
+                    </form>
+                </div>
+            </details>
         </header>
-        <main class="content">
+        <main class="content" id="content" tabindex="-1">
             @if (!Loaded)
             {
                 @* The page starts after the plan is read: both use the request's one database connection. *@
@@ -60,20 +94,65 @@
         </main>
     </div>
 </div>
+<dialog class="quick" data-quick aria-label="Search or go to">
+    <div class="quick-field">
+        <Icon Name="search" />
+        <input type="text" data-quick-input placeholder="Type a page, report or product" autocomplete="off" spellcheck="false" aria-label="Search or go to" />
+        <kbd>Esc</kbd>
+    </div>
+    <div class="quick-list" data-quick-list>
+        @foreach (var group in PortalMenu.Pages.Concat(PortalMenu.Actions).Concat(PortalMenu.Reports.Select(r => r with { Group = "Reports" })).Where(Shown).GroupBy(p => p.Group))
+        {
+            <div class="quick-group" data-quick-group>
+                <div class="quick-heading">@group.Key</div>
+                @foreach (var item in group)
+                {
+                    <a class="quick-item" href="@item.Href" data-words="@($"{item.Name} {item.Words}".ToLowerInvariant())"><Icon Name="@item.Icon" /> @item.Name</a>
+                }
+            </div>
+        }
+        <div class="quick-group" data-quick-find hidden>
+            <div class="quick-heading">Find</div>
+            @if (Central)
+            {
+                <a class="quick-item" href="products?q=" data-find="products?q="><Icon Name="inventory_2" /> <span>Products with “<span data-typed></span>”</span></a>
+            }
+            <a class="quick-item" href="reports?tab=gadgets" data-find="reports?tab=gadgets&serial="><Icon Name="computer" /> <span>Serial number “<span data-typed></span>”</span></a>
+        </div>
+    </div>
+</dialog>
 
 @code {
     [CascadingParameter]
     private Task<AuthenticationState>? Auth { get; set; }
 
+    [CascadingParameter]
+    private HttpContext? Http { get; set; }
+
     private string UserName { get; set; } = string.Empty;
+
+    private string Email { get; set; } = string.Empty;
+
+    private string Business { get; set; } = "Your business";
 
     private bool Central { get; set; } = true;
 
     private string? PlanName { get; set; }
 
+    private int Parked { get; set; }
+
     private bool Loaded { get; set; }
 
-    private bool IsCentralPage => Nav.ToBaseRelativePath(Nav.Uri).Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "staff" or "changes";
+    /// <summary>The narrow menu is remembered in a cookie so the page is drawn right the first time (js/portal.js sets it).</summary>
+    private bool Slim => Http?.Request.Cookies["tm_menu"] == "slim";
+
+    private string Path => Nav.ToBaseRelativePath(Nav.Uri);
+
+    private PortalMenuItem? Here => PortalMenu.For(Path);
+
+    private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "staff" or "changes";
+
+    private bool Shown(PortalMenuItem item) => Central || !item.Central;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -81,11 +160,14 @@
         {
             var user = (await Auth).User;
             UserName = user.FindFirstValue("tm_name") ?? user.Identity?.Name ?? string.Empty;
+            Email = user.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
             if (Guid.TryParse(user.FindFirstValue(PortalClaims.Tenant), out var tenant) && tenant != Guid.Empty)
             {
                 var account = await Accounts.ForTenantAsync(tenant);
                 Central = PortalPlan.HasCentral(account);
                 PlanName = account?.Plan.Name;
+                Business = await Queries.BusinessNameAsync(tenant) ?? Business;
+                Parked = (await Queries.ParkedAsync(tenant, 100)).Count;
             }
         }
 

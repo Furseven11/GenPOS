@@ -10,25 +10,25 @@
 }
 else if (Product is { } p)
 {
+    <a class="back" href="products"><Icon Name="arrow_back" /> Products</a>
     <div class="page-head">
         <div>
             <h1 class="page-title">@p.Name</h1>
-            <p class="muted">SKU @p.Sku · devices take your changes on their next sync. Barcodes, units, photos, serial numbers and warranty are changed on a device.</p>
+            <p class="muted">SKU @p.Sku. Devices take your changes on their next sync. Barcodes, units, photos, serial numbers and warranty are changed on a device.</p>
         </div>
-        <a class="btn btn-secondary" href="products">Back to products</a>
     </div>
 
     @if (Saved)
     {
-        <p class="ok-line" role="status"><Icon Name="check_circle" /> Saved. Devices update on their next sync.</p>
+        <p class="alert alert--ok" role="status"><Icon Name="check_circle" /> Saved. Devices update on their next sync.</p>
     }
 
     @if (Error is not null)
     {
-        <p class="field-error" role="alert">@Error</p>
+        <p class="alert alert--error" role="alert">@Error</p>
     }
 
-    <form method="post" @formname="product" @onsubmit="SaveAsync" class="form">
+    <form method="post" @formname="product" @onsubmit="SaveAsync" class="form form--page form--split">
         <AntiforgeryToken />
         <input type="hidden" name="version" value="@p.RowVersion" />
         <section class="card card--narrow">
@@ -86,7 +86,7 @@ else if (Product is { } p)
                 </table>
             </div>
         </section>
-        <div class="button-row">
+        <div class="button-row savebar">
             <button type="submit" class="btn btn-primary">Save changes</button>
             <a class="btn btn-secondary" href="products">Cancel</a>
         </div>

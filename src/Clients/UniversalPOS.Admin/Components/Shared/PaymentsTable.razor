@@ -5,7 +5,7 @@
                 <th scope="col">Method</th>
                 <th scope="col" class="num">Sales</th>
                 <th scope="col" class="num">Amount</th>
-                <th scope="col" class="num">Share</th>
+                <th scope="col">Share</th>
             </tr>
         </thead>
         <tbody>
@@ -19,7 +19,7 @@
                     <td>@r.MethodName</td>
                     <td class="num">@Fmt.Count(r.Count)</td>
                     <td class="num">@Fmt.Peso(r.Amount)</td>
-                    <td class="num">@(Total == 0 ? "0%" : (r.Amount / Total).ToString("P0", CultureInfo.InvariantCulture))</td>
+                    <td><span class="share"><ShareBar Share="Total == 0 ? 0 : r.Amount / Total" /> @(Total == 0 ? "0%" : Math.Round(r.Amount / Total * 100).ToString("0", CultureInfo.InvariantCulture) + "%")</span></td>
                 </tr>
             }
         </tbody>

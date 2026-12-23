@@ -10,25 +10,25 @@
 }
 else if (User is { } u)
 {
+    <a class="back" href="staff"><Icon Name="arrow_back" /> Cashiers and staff</a>
     <div class="page-head">
         <div>
             <h1 class="page-title">@u.DisplayName</h1>
-            <p class="muted">Username @u.Username · devices take your changes on their next sync.</p>
+            <p class="muted">Username @u.Username. Devices take your changes on their next sync.</p>
         </div>
-        <a class="btn btn-secondary" href="staff">Back</a>
     </div>
 
     @if (Saved)
     {
-        <p class="ok-line" role="status"><Icon Name="check_circle" /> Saved. Devices update on their next sync.</p>
+        <p class="alert alert--ok" role="status"><Icon Name="check_circle" /> Saved. Devices update on their next sync.</p>
     }
 
     @if (Error is not null)
     {
-        <p class="field-error" role="alert">@Error</p>
+        <p class="alert alert--error" role="alert">@Error</p>
     }
 
-    <form method="post" @formname="user" @onsubmit="SaveAsync" class="form">
+    <form method="post" @formname="user" @onsubmit="SaveAsync" class="form form--page form--split">
         <AntiforgeryToken />
         <input type="hidden" name="version" value="@u.RowVersion" />
         <section class="card card--narrow">
@@ -97,7 +97,7 @@ else if (User is { } u)
                 <span>Reset the password: it stops working on every device, and a manager sets a new one there. An owner's password can be reset here only when another owner still has one.</span>
             </label>
         </section>
-        <div class="button-row">
+        <div class="button-row savebar">
             <button type="submit" class="btn btn-primary">Save changes</button>
             <a class="btn btn-secondary" href="staff">Cancel</a>
         </div>
