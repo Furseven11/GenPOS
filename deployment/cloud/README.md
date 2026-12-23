@@ -104,10 +104,24 @@ SSH key for this server.
 
 1. Once, on the server, make your sign-in (it prints a temporary password once):
    `... tm-admin.sh provider-user create --email <your email> --name "<your name>"`
-2. On the office PC (PowerShell) or the tablet (Termux), open the tunnel and leave it open:
+2. Once, on the server as posadmin: let SSH pass this one port and nothing else. Without it the tunnel says
+   `administratively prohibited: open failed` when the server's SSH settings block forwarding.
+
+   ```bash
+   sudo tee /etc/ssh/sshd_config.d/60-provider-portal.conf >/dev/null <<'EOF'
+   Match User posadmin
+       AllowTcpForwarding local
+       PermitOpen 127.0.0.1:5084
+   EOF
+   sudo sshd -t && sudo systemctl reload ssh
+   sudo sshd -T -C user=posadmin,host=localhost,addr=127.0.0.1 | grep -iE 'allowtcpforwarding|permitopen'   # local, 127.0.0.1:5084
+   ```
+
+   Keep the SSH window you have open until a second one signs in. To undo: delete the file and reload ssh again.
+3. On the office PC (PowerShell) or the tablet (Termux), open the tunnel and leave it open:
    `ssh -N -L 5084:127.0.0.1:5084 posadmin@192.168.1.78`
-3. On the same device open `http://localhost:5084`. The first time, choose your own password and scan the QR code with an authenticator app.
-4. Finished: sign out, then close the tunnel with Ctrl+C.
+4. On the same device open `http://localhost:5084`. The first time, choose your own password and scan the QR code with an authenticator app.
+5. Finished: sign out, then close the tunnel with Ctrl+C.
 
 Lost the password or phone: `tm-admin.sh provider-user reset --email <your email>`. Someone leaves: `provider-user disable`.
 Never publish port 5084 on another address, and never add `tm-provider` to Caddy or the tunnel.
