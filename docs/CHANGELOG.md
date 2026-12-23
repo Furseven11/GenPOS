@@ -8,6 +8,7 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - **A new device joined with a device code shows the owner's own name and username.** The owner only chooses a PIN and password for that device
   and is the Owner there too. Before, it asked for a new store admin with another username. PINs and passwords still never leave a device.
 - Products and staff download before the first sign-in. The sign-in screen says when someone has no PIN on this device yet; the owner sets it in *Users*.
+- Only an owner can reset an owner's PIN. Before, a store admin could.
 - Fixed: a set-up screen left open for a while could end with "This device already has users" and no way to sign in, and a large product list
   could be downloaded incompletely. A device stuck there can be set up after this update.
 - No server update, no migration. `com.universalpos.app` 0.28.0 (31).

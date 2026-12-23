@@ -195,6 +195,11 @@ public sealed class UserManagementHandler(
         ArgumentNullException.ThrowIfNull(command);
         var actor = await authorization.EnsureAsync(Permissions.UsersManage, command.ApprovalId, cancellationToken);
         var user = await GetUserAsync(actor, command.UserId, cancellationToken);
+        if (!actor.IsOwner && IsOwner(user, await roles.ListAsync(actor.TenantId, cancellationToken)))
+        {
+            throw new ForbiddenException(Permissions.UsersManage, "Only an owner can change an owner's PIN.");
+        }
+
         var settings = await securitySettings.GetAsync(actor.TenantId, cancellationToken);
         Validate(() => settings.ValidatePin(command.NewPin));
 
