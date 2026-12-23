@@ -9,6 +9,10 @@ public partial class AppShell : Shell
     {
         InitializeComponent();
 
+        // The menu follows the screen that is really open, also after Back or a cancelled move.
+        Navigated += (_, e) => AppChrome.Current?.SetActive(
+            e.Current?.Location?.OriginalString.TrimEnd('/').Split('/').LastOrDefault());
+
         // Screens pushed on top of Home or First run (back button returns).
         Routing.RegisterRoute(Routes.JoinAccount, typeof(JoinAccountPage));
         Routing.RegisterRoute(Routes.Users, typeof(UsersPage));
