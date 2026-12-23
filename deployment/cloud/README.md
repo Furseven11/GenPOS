@@ -3,7 +3,7 @@
 Plan and reasons: `docs/SPRINT-10.md` §3. Using Claude Code on the server? Give it `SERVER-SETUP-FOR-CLAUDE-CODE.md`. Claude never logs in to the server: the owner (or the admin account) runs
 these commands. Nothing here holds a secret; the real `.env` is created on the server, mode 600.
 
-What runs: `tm-postgres` (PostgreSQL 17, no published port, 1 GB cap), `tm-api` (Cloud API, 512 MB cap) and
+What runs: `tm-provider` (provider portal, on the server itself only, see below), `tm-postgres` (PostgreSQL 17, no published port, 1 GB cap), `tm-api` (Cloud API, 512 MB cap) and
 `tm-portal` (owner portal, 512 MB cap), both read-only and non-root, under the user **`fursevenpos`** with its **own
 rootless Docker**. The root Docker, Caddy, `kwatroserv` and the other containers are not touched. On the office LAN
 only: the API at `http://<LAN IP>:5082`, the portal at `http://<LAN IP>:5083`.
@@ -52,6 +52,8 @@ Each command runs in its own short-lived container and is written to the audit l
 | `tm_api` | tm-api | read and write rows of the signed-in device's business only |
 | `tm_portal` | tm-portal | read and write rows of the signed-in owner's business only |
 | `tm_migrate` | `install.sh` only | change tables |
+| `tm_provider` | tm-provider | manage clients' plans, modules, devices and sign-in links; **no** client table |
+| `tm_visit` | tm-provider | read some report columns of one business, only while its owner allows it |
 | `tm_support` | `tm-admin.sh` only | see every business, for support |
 | `POSTGRES_USER` | backups and `tm-db-roles.sh` | everything (superuser) |
 
@@ -94,6 +96,23 @@ Steps (free, Google Cloud Console, signed in with your own Google account):
 
 The `tm-portal-keys` volume holds the keys for sign-in cookies and the encrypted authenticator secrets. Don't delete
 it; if it is lost, everyone sets up the authenticator again (step 4).
+
+## Provider portal
+
+Your own portal over all clients (`docs/SPRINT-16.md`). It is not on the internet or the office network: it opens only on a device that has an
+SSH key for this server.
+
+1. Once, on the server, make your sign-in (it prints a temporary password once):
+   `... tm-admin.sh provider-user create --email <your email> --name "<your name>"`
+2. On the office PC (PowerShell) or the tablet (Termux), open the tunnel and leave it open:
+   `ssh -N -L 5084:127.0.0.1:5084 posadmin@192.168.1.78`
+3. On the same device open `http://localhost:5084`. The first time, choose your own password and scan the QR code with an authenticator app.
+4. Finished: sign out, then close the tunnel with Ctrl+C.
+
+Lost the password or phone: `tm-admin.sh provider-user reset --email <your email>`. Someone leaves: `provider-user disable`.
+Never publish port 5084 on another address, and never add `tm-provider` to Caddy or the tunnel.
+
+Emailed links for owners need the mailbox in `.env` (`SMTP_USER`, `SMTP_PASSWORD`, see [SIGN-UP.md](SIGN-UP.md)); sign-up can stay closed.
 
 ## Owner sign-up, trials and plans (Sprint 11)
 

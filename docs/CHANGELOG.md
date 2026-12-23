@@ -3,6 +3,16 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Provider portal (unreleased) — minor
+
+- **A portal for the provider** over all clients: client numbers, search, trials and end dates, plans, modules, limits, devices, owners' sign-ins,
+  notes and an activity log. Opened through SSH only, never from the internet.
+- **Clients' records stay closed** to the provider. The owner can allow a look for 1 hour in *Support access* (owner portal), sees every page
+  opened and can stop it.
+- **New owners** choose their own password with a one-time link; a reset is emailed to the owner only.
+- `tm-admin.sh account list` shows the client number and the client's own device limit.
+- Server only: migrations `S16_*`, two new database logins, one new container. No app update, no change to records, totals, numbering or tax.
+
 ## Portal redesign (unreleased) — minor
 
 - **New look for the owner portal**: grouped menu that can be narrowed, quick search (Ctrl K) for pages, reports, products and serial numbers,

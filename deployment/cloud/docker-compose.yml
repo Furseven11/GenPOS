@@ -17,7 +17,7 @@ services:
     volumes:
       - tm-pgdata:/var/lib/postgresql/data
     # No published port: only the containers here reach the database, over the private network below.
-    networks: [tm-net]
+    networks: [tm-net, tm-provider-net]
     mem_limit: 1g
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d tindahanmate"]
@@ -149,6 +149,51 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
 
+  # The provider's own portal over all clients (Sprint 16, README "Provider portal"). Answers only on the server itself
+  # (127.0.0.1): you open it through SSH. Never add it to tm-net, tm-edge or the tunnel: it must not be reachable from
+  # the internet. Its two logins can't read clients' records unless the client's owner allows it (db-roles.sql).
+  tm-provider:
+    build:
+      context: ../..
+      dockerfile: deployment/cloud/provider.Dockerfile
+    image: tindahanmate/provider:local
+    container_name: tm-provider
+    restart: unless-stopped
+    depends_on:
+      tm-postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Provider: "Host=tm-postgres;Port=5432;Database=tindahanmate;Maximum Pool Size=5;Username=tm_provider;Password=${DB_PROVIDER_PASSWORD:?run install.sh}"
+      ConnectionStrings__Visit: "Host=tm-postgres;Port=5432;Database=tindahanmate;Maximum Pool Size=3;Username=tm_visit;Password=${DB_VISIT_PASSWORD:?run install.sh}"
+      Provider__KeysPath: /keys
+    volumes:
+      - tm-provider-keys:/keys
+    networks: [tm-provider-net]
+    ports:
+      - "127.0.0.1:5084:8080"
+    mem_limit: 512m
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # Makes and resets the provider's sign-ins (tm-admin.sh provider-user ...). The website itself can't.
+  tm-provider-admin:
+    image: tindahanmate/provider:local
+    profiles: [tools]
+    environment:
+      ConnectionStrings__Provider: "Host=tm-postgres;Port=5432;Database=tindahanmate;Username=tm_support;Password=${DB_SUPPORT_PASSWORD:?run install.sh}"
+      Provider__KeysPath: /keys
+      Serilog__MinimumLevel__Default: Warning
+    volumes:
+      - tm-provider-keys:/keys
+    networks: [tm-provider-net]
+    mem_limit: 512m
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
   # ---- Step 4: reach the server from the internet, only when the owner turns it on (profile "internet") ----
   # install.sh starts these when CLOUDFLARE_TUNNEL_TOKEN is set in .env. No port is opened on the server or the router.
   tm-edge:
@@ -199,9 +244,13 @@ networks:
     ipam:
       config:
         - subnet: 172.30.10.0/24
+  tm-provider-net:
+    name: tm-provider-net
 
 volumes:
   tm-pgdata:
     name: tm-pgdata
   tm-portal-keys:
     name: tm-portal-keys
+  tm-provider-keys:
+    name: tm-provider-keys

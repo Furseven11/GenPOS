@@ -33,6 +33,7 @@ echo "Version: $(git -C "$APP" log -1 --format='%h %s')"
 echo "== Image"
 docker build -q -t tindahanmate/api:local -f "$APP/deployment/cloud/api.Dockerfile" "$APP" >/dev/null
 docker build -q -t tindahanmate/portal:local -f "$APP/deployment/cloud/portal.Dockerfile" "$APP" >/dev/null
+docker build -q -t tindahanmate/provider:local -f "$APP/deployment/cloud/provider.Dockerfile" "$APP" >/dev/null
 
 if [[ ! -f $ENV_FILE ]]; then
   LAN=${1:?First install: give the server LAN IP, e.g. install.sh 192.168.1.78}
@@ -49,7 +50,7 @@ fi
 
 # One database login per part (Sprint 11). Added here for servers installed before it.
 [[ -z $(tail -c1 "$ENV_FILE") ]] || echo >> "$ENV_FILE"
-for name in DB_MIGRATE_PASSWORD DB_API_PASSWORD DB_PORTAL_PASSWORD DB_SUPPORT_PASSWORD; do
+for name in DB_MIGRATE_PASSWORD DB_API_PASSWORD DB_PORTAL_PASSWORD DB_SUPPORT_PASSWORD DB_PROVIDER_PASSWORD DB_VISIT_PASSWORD; do
   grep -q "^$name=.\+" "$ENV_FILE" || echo "$name=$(openssl rand -hex 24)" >> "$ENV_FILE"
 done
 
@@ -58,7 +59,7 @@ install -d -m 755 "$DATA/updates" "$DATA/status"
 
 echo "== Database"
 "${COMPOSE[@]}" up -d --no-build --wait tm-postgres
-"${COMPOSE[@]}" stop tm-api tm-portal >/dev/null 2>&1 || true   # nothing reads or writes while the tables change
+"${COMPOSE[@]}" stop tm-api tm-portal tm-provider >/dev/null 2>&1 || true   # nothing reads or writes while the tables change
 bash "$APP/deployment/cloud/scripts/tm-db-roles.sh"
 "${COMPOSE[@]}" run --rm -T tm-migrate
 bash "$APP/deployment/cloud/scripts/tm-db-roles.sh"   # again: rights on the tables the update added
@@ -86,6 +87,7 @@ for i in $(seq 1 30); do
   if curl -fsS "http://$LAN:5082/api/health" >/dev/null 2>&1; then
     echo "API is up: http://$LAN:5082/api/health"
     echo "Portal:    http://$LAN:5083/  (first owner: tm-admin.sh portal-user create ...)"
+    echo "Provider:  http://localhost:5084/ through SSH only (README \"Provider portal\"; first sign-in: tm-admin.sh provider-user create ...)"
     "${COMPOSE[@]}" ps
     exit 0
   fi

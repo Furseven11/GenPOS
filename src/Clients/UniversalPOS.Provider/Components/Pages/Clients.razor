@@ -33,7 +33,7 @@
                 <tr>
                     <th scope="col">No.</th>
                     <th scope="col">Business and owner</th>
-                    <th scope="col">Plan</th>
+                    <th scope="col" class="wide">Plan</th>
                     <th scope="col" class="num wide">Stores</th>
                     <th scope="col" class="num wide">Devices</th>
                     <th scope="col" class="wide">Ends</th>
@@ -51,7 +51,7 @@
                     <tr>
                         <td>@c.Number</td>
                         <td><a class="row-link" href="@($"clients/{c.AccountId}")">@c.Name</a><div class="muted small">@c.OwnerEmail</div></td>
-                        <td>@c.PlanName</td>
+                        <td class="wide">@c.PlanName</td>
                         <td class="num wide">@Say.Of(c.Stores, c.StoreLimit)</td>
                         <td class="num wide">@Say.Of(c.Devices, c.DeviceLimit)</td>
                         <td class="when wide">@Say.Ends(c)</td>
