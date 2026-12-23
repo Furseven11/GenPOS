@@ -10,10 +10,10 @@
         <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
             <controls:BrandHeader />
             <Label Text="Join an existing business" Style="{StaticResource Title}" />
-            <Label Text="Ask the owner for a one-time activation code for this store. This needs an internet connection once; after that the device works offline."
+            <Label Text="The owner makes a one-time device code on the portal, under Devices, and sets up this device. Your products, staff and owner details are filled in. This needs the internet once; after that the device works offline."
                    Style="{StaticResource Caption}" />
 
-            <Label Text="Activation code" />
+            <Label Text="Device code" />
             <Entry Text="{Binding ActivationCode}" Placeholder="XXXX-XXXX-XXXX" Keyboard="Text"
                    IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
             <Label Text="Device name" />

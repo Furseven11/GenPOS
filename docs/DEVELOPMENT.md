@@ -89,7 +89,8 @@ account** instead; its business data is kept.
    The screen then shows "Linked". **Check connection with the cloud** refreshes the token and asks the API.
 4. A second device joins the same store with a join-branch code:
    `dotnet run -- admin activation-code create --kind join-branch --tenant <BUSINESS-CODE> --branch <STORE-CODE>`,
-   then on the new device's first run choose **Link to account**. It then asks for a store admin account.
+   then on the new device's first run choose **Link to account**. It then shows the owner's name and username (0.28.0) and asks
+   for a PIN and password for this device. The first device must have uploaded once; without an owner in the cloud it asks for a store admin.
 5. `dotnet run -- admin device list` shows enrolled devices; `dotnet run -- admin device revoke <device-id> --reason lost`
    removes one. The device keeps its data, shows a warning, and becomes read-only after the grace period
    (Security settings, default 24 hours).

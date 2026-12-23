@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<CurrentUserProfileHandler>();
         services.AddScoped<IdentitySeeder>();
         services.AddScoped<FirstUserHandler>();
+        services.AddScoped<JoinedOwnerHandler>();
         services.AddScoped<UserManagementHandler>();
         services.AddScoped<RoleManagementHandler>();
         services.AddScoped<BusinessAdministrationHandler>();

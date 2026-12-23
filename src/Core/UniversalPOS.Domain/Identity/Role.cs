@@ -95,6 +95,21 @@ public sealed class Role : AuditableEntity, ITenantOwned
         }
     }
 
+    /// <summary>
+    /// Repairs a built-in role that an app before 0.28.0 saved as a custom one: it was downloaded before this device had made
+    /// its own built-in roles. Without this the Owner role would not count as Owner.
+    /// </summary>
+    public void RestoreSystem()
+    {
+        if (!SystemRoles.Defaults.Any(d => d.Code == Code))
+        {
+            throw new DomainException("Only a built-in role can be a system role.");
+        }
+
+        IsSystem = true;
+        Status = RoleStatus.Active;
+    }
+
     public void Disable(DateTimeOffset now)
     {
         if (IsSystem)
