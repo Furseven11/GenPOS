@@ -300,7 +300,7 @@ public sealed partial class PortalSignUpTests(PortalFactory factory)
             {"schema":1,"releases":{"android":{"version":"0.23.0","file":"app.apk","sha256":"0","size":1},
              "windows":{"version":"0.23.0","file":"https://elsewhere.example/setup.exe","sha256":"0","size":1}}}
             """);
-        (await downloads.ReadAsync()).ShouldBe([new AppDownload("Android phone or POS terminal", "0.23.0", "/updates/app.apk")]);
+        (await downloads.ReadAsync()).ShouldBe([new AppDownload("android", "Android phone or POS terminal", "0.23.0", "app.apk", 1, "0")]);
         Directory.Delete(folder, true);
     }
 

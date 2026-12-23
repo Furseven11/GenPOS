@@ -1,0 +1,107 @@
+@page "/install"
+@using UniversalPOS.Contracts.Updates
+@inject AppDownloads Apps
+@inject IPortalQueries Queries
+@inject NavigationManager Nav
+
+<PageTitle>Install the app · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Install the app</h1>
+        <p class="muted">Put TindahanMate POS on a new phone, POS terminal or PC. A device that already has the app offers new versions by itself.</p>
+    </div>
+</div>
+
+<div class="halves halves--top">
+    <section class="card installer" id="android">
+        <h2 class="card-title installer-title"><span class="tile"><Icon Name="smartphone" /></span> Android phone or POS terminal</h2>
+        @if (Android is { } a)
+        {
+            <a class="btn btn-primary" href="@a.Url" download data-enhance-nav="false"><Icon Name="download" /> Download for Android</a>
+            @Facts(a)
+            <div class="installer-scan wide">
+                <div class="qr">@((MarkupString)Qr.Svg(Nav.ToAbsoluteUri(a.Url).ToString(), 148, "QR code of the Android download"))</div>
+                <p class="small">Reading this on a computer? Point the phone's camera at the code to download the app there. No sign-in needed.</p>
+            </div>
+            <ol class="steps small">
+                <li>Open the downloaded file on the device.</li>
+                <li>If Android asks, allow your browser to <strong>install unknown apps</strong>, then go back.</li>
+                <li>Tap <strong>Install</strong>, then <strong>Open</strong>.</li>
+            </ol>
+            <p class="small muted">Needs Android 8 or newer.</p>
+            @Check(a)
+        }
+        else
+        {
+            <p class="empty">The Android installer is not on the server yet.</p>
+        }
+    </section>
+
+    <section class="card installer" id="windows">
+        <h2 class="card-title installer-title"><span class="tile"><Icon Name="computer" /></span> Windows PC</h2>
+        @if (Windows is { } w)
+        {
+            <a class="btn btn-primary" href="@w.Url" download data-enhance-nav="false"><Icon Name="download" /> Download for Windows</a>
+            @Facts(w)
+            <ol class="steps small">
+                <li>Open the downloaded file on the PC.</li>
+                <li>Windows may say it <strong>protected your PC</strong>, because the installer has no paid certificate yet. If you downloaded it from this
+                    page, choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+                <li>Follow the setup, then open <strong>TindahanMate POS</strong> from the Start menu.</li>
+            </ol>
+            <p class="small muted">Needs 64-bit Windows 10 (version 1809) or newer.</p>
+            @Check(w)
+        }
+        else
+        {
+            <p class="empty">The Windows installer is not on the server yet.</p>
+        }
+    </section>
+</div>
+
+<section class="card">
+    <h2 class="card-title">After installing</h2>
+    <p class="small">Make a device code, open the app and choose <strong>Link to account</strong>, then type the code. The device joins the store you picked.</p>
+    <a class="btn btn-secondary" href="devices#add">Make a device code</a>
+</section>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    private AppDownload? Android { get; set; }
+
+    private AppDownload? Windows { get; set; }
+
+    private TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var apps = await Apps.ReadAsync();
+        Android = apps.FirstOrDefault(a => a.Platform == UpdateManifest.Android);
+        Windows = apps.FirstOrDefault(a => a.Platform == UpdateManifest.Windows);
+        Zone = PortalPeriod.Zone((await Queries.StoresAsync((await Auth).User.Actor().TenantId)).FirstOrDefault()?.TimeZone);
+    }
+
+    private RenderFragment Facts(AppDownload app) =>
+        @<dl class="facts">
+            <div><dt>Version</dt><dd>@app.Version</dd></div>
+            <div><dt>Size</dt><dd>@Fmt.FileSize(app.Size)</dd></div>
+            @if (app.PublishedAt is not null)
+            {
+                <div><dt>Released</dt><dd>@Fmt.When(app.PublishedAt, Zone)</dd></div>
+            }
+            @if (!string.IsNullOrWhiteSpace(app.Notes))
+            {
+                <div class="installer-notes"><dt>What's new</dt><dd>@app.Notes</dd></div>
+            }
+        </dl>;
+
+    private static RenderFragment Check(AppDownload app) =>
+        @<details class="small">
+            <summary>Check the file (for technicians)</summary>
+            <p>SHA-256 of @app.File:</p>
+            <code class="key">@app.Sha256</code>
+        </details>;
+}

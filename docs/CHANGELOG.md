@@ -12,6 +12,9 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - **Reports** are grouped as Money, Stock, Accounts and By business. **Sales** has a filter and a total.
 - **A report page for each business**: Store, Carinderia, Fast food & café, and Computers & gadgets each show their own net sales, profit, what
   sold and stock, by the same rules as the app. Fast food orders no longer count under Carinderia.
+- **Install the app** (menu *Stores*): the current Android and Windows installers with version, size and what's new, a QR code to download on the
+  phone, and the install steps. It follows `manifest.json` in the updates folder, so a new release shows by itself; an installer that is missing
+  or only partly copied is not offered.
 - Server only: migration `S15_BusinessReports` (sale and return lines, order code), filled from what the devices already uploaded. No app
   update, no change to records, totals, numbering or tax.
 
