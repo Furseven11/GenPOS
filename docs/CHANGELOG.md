@@ -3,6 +3,17 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.29.0: the 20 things that keep an app from breaking (unreleased) — minor
+
+- **App**: errors inside the app reach the provider's *Problems* page as names of code only, never a message or a record. A Wi-Fi with a
+  sign-in page gives a message that says so.
+- **Uploads**: a record with a damaged character no longer stops every upload after it.
+- **Portals**: changed or cut addresses no longer fail; a refused form says why; unknown addresses are *not found* for everybody; forms are sent
+  once; a bar shows while a page is on its way; a page while the portal restarts; limits on reading and on the size of forms.
+- **Provider portal**: *Extend* can't add the days twice.
+- **Server**: `tm-logs.sh` searches 30 days of logs, `tm-watch.sh` emails when something stops or a backup fails. Three new log volumes.
+- No migration, no change to records, totals, numbering or tax (docs/SPRINT-18.md).
+
 ## Provider portal: the 12 things of an admin page (unreleased) — minor
 
 - **Client list** shows when each client joined and when they last signed in, can be sorted, and finds a client by mobile number too.

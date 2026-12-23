@@ -122,6 +122,9 @@ permission checks in the Application layer for every command; denials and approv
 - Problems and the off switch (Sprint 17, `docs/SPRINT-17.md`): the provider sees which client an error happened to, but only a fixed word or the
   page's route and the kind of error, never its message. Switching a feature off for everyone needs the authenticator code; the database refuses
   it for ways of selling.
+- App errors (Sprint 18, `docs/SPRINT-18.md`): a device reports class, method, error type and app version only. `AppProblemDto.IsClean` checks that
+  on the device and again on the server; the text of an error never leaves the device. `tm-watch.sh` emails the owner when the server or a
+  backup fails. The log files of 30 days are one volume per part, so the owner portal can't read the provider portal's.
 - Device licence (Sprint 11): signed with the ES256 device-token key over `upos-licence-v1`, bound to device and tenant. It limits
   what a plan includes; it is not copy protection. Someone who controls the device can remove it, and an unlinked install has none.
 - The machine id for "one trial per device" leaves the device only as a SHA-256 hash and is used for nothing else.

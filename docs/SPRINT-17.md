@@ -29,7 +29,7 @@ Only the provider can open it: through SSH, password and authenticator code (Spr
 - **No client data.** The text of an error can hold a value out of a record. For uploads the database turns it into one of five fixed words
   before the portal gets it. For failed pages only the route as written in the code and the kind of error are stored, one row a day per
   client, page and kind.
-- Not known here: errors inside the app on a device. The app keeps those in its own crash log.
+- Errors inside the app on a device are here too since app 0.29.0 (docs/SPRINT-18.md §2).
 
 ## 3. The off switch
 

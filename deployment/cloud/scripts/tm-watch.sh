@@ -32,7 +32,7 @@ runs() { [[ $(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null) == true ]
 # Each check says nothing when all is well, or one line about what is wrong.
 check_api() { answers "http://$LAN:5082/api/health" || echo "The API does not answer. Tills keep selling, but nothing is uploaded."; }
 check_portal() { answers "http://$LAN:5083/health" || echo "The owner portal does not answer."; }
-check_provider() { answers "http://127.0.0.1:5084/health" || echo "The provider portal does not answer."; }
+check_provider() { answers "http://localhost:5084/health" || echo "The provider portal does not answer."; }
 check_database() { docker exec tm-postgres pg_isready -q -d tindahanmate 2>/dev/null || echo "The database does not answer."; }
 check_internet() {
   [[ -n $(setting CLOUDFLARE_TUNNEL_TOKEN) ]] || return 0
