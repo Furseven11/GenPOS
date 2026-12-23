@@ -349,8 +349,7 @@ public sealed partial class HomeViewModel : PageViewModel
 
         CloudWarning = loaded.link switch
         {
-            { IsReadOnly: true } => "This device was removed from the cloud account. It is now read-only. Contact the owner.",
-            { RevokedAt: not null } => "This device was removed from the cloud account. It becomes read-only soon. Contact the owner.",
+            { RevokedAt: not null } link => CloudAccountViewModel.RefusedText(link),
             _ => null,
         };
 

@@ -3,6 +3,17 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.26.1 — reconnect a device to the cloud (unreleased) — minor
+
+- **Reconnect**: a device the cloud no longer accepts can be put back in *Settings › Cloud account* with a device code from the portal and the
+  owner password, also when it is already read-only. Records, receipt numbers and waiting uploads stay. Not possible when another counter
+  already continues its receipt numbers.
+- Home and *Cloud account* say why the device is refused and the date and time it becomes read-only.
+- A lost connection or a closed app during the sign-in renewal no longer locks a device out of the cloud (server).
+- Windows: only one copy of the app can be open. Two copies shared one cloud sign-in and could lock the device out.
+- Home: "Needs attention" is no longer cut off on the right; the menu highlight follows the screen that is open.
+- Server and app both change; update the server first. No migration. `com.universalpos.app` 0.26.1 (29).
+
 ## 0.26.0 — computers and gadgets (unreleased) — minor (to confirm, docs/COMPLIANCE-PH.md)
 
 - **New module Computers and gadgets**, off until switched on: serial numbers and IMEIs from delivery to sale, on transfers and returns, with a

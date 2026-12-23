@@ -14,9 +14,18 @@ public sealed partial class CloudAccountViewModel(CommandRunner runner) : PageVi
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNotLinked))]
+    [NotifyPropertyChangedFor(nameof(CanCheck))]
     public partial bool IsLinked { get; set; }
 
-    public bool IsNotLinked => !IsLinked;
+    /// <summary>The business is in the cloud, but this device needs a new device code to sign in again.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNotLinked))]
+    [NotifyPropertyChangedFor(nameof(CanCheck))]
+    public partial bool NeedsReconnect { get; set; }
+
+    public bool IsNotLinked => !IsLinked && !NeedsReconnect;
+
+    public bool CanCheck => IsLinked && !NeedsReconnect;
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = string.Empty;
@@ -45,15 +54,47 @@ public sealed partial class CloudAccountViewModel(CommandRunner runner) : PageVi
         var plan = await RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Licensing.LicenceStatusHandler>().GetAsync());
         PlanText = plan is null ? null : plan.Summary + (plan.Notice is null ? string.Empty : $"\n{plan.NoticeTitle}. {plan.Notice}");
         IsLinked = status.IsLinked;
+        NeedsReconnect = status.NeedsReconnect;
         StatusText = status switch
         {
-            { IsReadOnly: true } => "This device was removed from the cloud account and is read-only.",
-            { RevokedAt: { } revoked } => $"This device was removed from the cloud account on {revoked.ToLocalTime():g}.",
+            { RevokedAt: { } refused } => $"{RefusedText(status)}\nFirst refused {refused.ToLocalTime():MMM d, h:mm tt}.",
+            { NeedsReconnect: true } => "This device's cloud sign-in has ended. Selling still works. Reconnect it to upload again.",
             { IsLinked: true } => $"Linked{(status.JoinedExistingAccount ? " (joined an existing business)" : string.Empty)}"
                                   + (status.LinkedAt is { } at ? $" since {at.ToLocalTime():g}" : string.Empty)
                                   + (status.LastTokenRefreshAt is { } seen ? $". Last contact {seen.ToLocalTime():g}." : "."),
             _ => "Not linked. The business works offline on this device only.",
         };
+    }
+
+    /// <summary>Why the cloud refuses this device and until when it can sell (also on Home).</summary>
+    public static string RefusedText(CloudLinkStatus status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        var why = status.SignInBroken
+            ? "This device's cloud sign-in stopped working."
+            : "This device was removed from the cloud account.";
+        return status switch
+        {
+            { IsReadOnly: true } => $"{why} It is read-only until the owner reconnects it.",
+            { ReadOnlyAt: { } at } => $"{why} Reconnect it before {at.ToLocalTime():MMM d, h:mm tt}, or it becomes read-only.",
+            _ => why,
+        };
+    }
+
+    [RelayCommand]
+    private async Task ReconnectAsync()
+    {
+        var code = ActivationCode;
+        var password = OwnerPassword;
+        var ok = await RunAsync((sp, _) =>
+            sp.GetRequiredService<DeviceCloudLinkHandler>().ReconnectAsync(new ReconnectDeviceCommand(code, password)));
+        OwnerPassword = string.Empty;
+        if (ok)
+        {
+            ActivationCode = string.Empty;
+            await LoadAsync();
+            Notify.Show(NoticeKind.Success, "Reconnected. Waiting records will upload when the device is online.");
+        }
     }
 
     [RelayCommand]

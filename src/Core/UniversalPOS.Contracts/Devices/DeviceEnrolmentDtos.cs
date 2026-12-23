@@ -29,8 +29,13 @@ public static class DeviceProblemTypes
 /// SHA-256 of the machine's own id (never the id itself), so one device can't take the free trial twice. Left out of the JSON
 /// when null, because apps before 0.23.0 sign the request without it.
 /// </param>
+/// <param name="ExpectedBranchId">
+/// Set only when a device that already holds a store's records reconnects (0.26.1): the code must be for that same store.
+/// Left out of the JSON when null, like the hash.
+/// </param>
 public sealed record DeviceInfoDto(Guid DeviceId, string DeviceName, string Platform, string AppVersion,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? HardwareHash = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? HardwareHash = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ExpectedBranchId = null);
 
 /// <summary>The business records a device sends when linking an offline business, or receives when joining.</summary>
 public sealed record BusinessSnapshotDto(

@@ -6,6 +6,7 @@ public partial class App : MauiWinUIApplication
 {
     public App()
     {
+        SingleInstance.EnsureOrExit();
         StartupCrashLog.HookUnhandledExceptions();
         UnhandledException += (_, e) => StartupCrashLog.Write("WinUI.UnhandledException", e.Exception);
         InitializeComponent();

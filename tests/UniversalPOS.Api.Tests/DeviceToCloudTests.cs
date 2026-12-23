@@ -184,6 +184,93 @@ public sealed partial class DeviceToCloudTests(ApiFactory factory) : IAsyncLifet
         (await In(device1, sp => sp.GetRequiredService<GetCurrentBusinessHandler>().HandleAsync())).ShouldNotBeNull(); // data kept
     }
 
+    private async Task<(ServiceProvider Device, string Code, CreateLocalBusinessResultIds Ids)> LinkedBusinessAsync(string prefix)
+    {
+        var device = await NewDeviceAsync();
+        var code = $"{prefix}-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+        var business = await In(device, sp => sp.GetRequiredService<CreateLocalBusinessHandler>().HandleAsync(new CreateLocalBusinessCommand(
+            code, "Reconnect Trading", "Reconnect Mart", "MAIN", "Main Store", null, "Counter 1", DevicePlatform.Windows, "0.26.1",
+            new FirstUserInput("owner", "Olivia", "135790", "owner-password-1"))));
+        await In(device, sp => sp.GetRequiredService<SignInHandler>().SignInWithPinAsync("owner", "135790"));
+        var linkCode = await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.LinkBusiness);
+        await In(device, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().LinkBusinessAsync(new LinkBusinessCommand(linkCode, "owner-password-1")));
+        return (device, code, new CreateLocalBusinessResultIds(business.TenantId, business.BranchId, business.DeviceId));
+    }
+
+    private sealed record CreateLocalBusinessResultIds(Guid TenantId, Guid BranchId, Guid DeviceId);
+
+    private static Task<CloudLinkStatus> StatusAsync(ServiceProvider device) =>
+        In(device, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().GetStatusAsync());
+
+    private static Task ReconnectAsync(ServiceProvider device, string code) =>
+        In(device, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().ReconnectAsync(new ReconnectDeviceCommand(code, "owner-password-1")));
+
+    private async Task BlockAsync(Guid deviceId)
+    {
+        await using var scope = factory.SupportScope();
+        await scope.ServiceProvider.GetRequiredService<RevokeDeviceHandler>().HandleAsync(deviceId, "blocked in the portal");
+    }
+
+    [Fact]
+    public async Task A_blocked_device_reconnects_with_a_code_for_its_store_and_uploads_what_waited()
+    {
+        var (device, code, ids) = await LinkedBusinessAsync("RB");
+        await BlockAsync(ids.DeviceId);
+        await Should.ThrowAsync<CloudRequestException>(() => In(device, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().VerifyAsync()));
+        var refused = await StatusAsync(device);
+        refused.NeedsReconnect.ShouldBeTrue();
+        refused.SignInBroken.ShouldBeFalse();
+        var sync = device.GetRequiredService<UniversalPOS.Application.Abstractions.Sync.ISyncService>();
+        (await sync.SyncNowAsync()).Error.ShouldNotBeNull();
+
+        await ReconnectAsync(device, await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.JoinBranch, code, "MAIN"));
+
+        var status = await StatusAsync(device);
+        status.IsLinked.ShouldBeTrue();
+        status.RevokedAt.ShouldBeNull();
+        status.NeedsReconnect.ShouldBeFalse();
+        var run = await sync.SyncNowAsync();
+        run.Error.ShouldBeNull();
+        run.Pushed.ShouldBeGreaterThan(0);
+        (await In(device, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().VerifyAsync()))!.DeviceId.ShouldBe(ids.DeviceId); // same device
+    }
+
+    [Fact]
+    public async Task A_device_with_a_broken_sign_in_reconnects_without_being_blocked_first()
+    {
+        var (device, code, ids) = await LinkedBusinessAsync("RS");
+        var vault = device.GetRequiredService<IDeviceCredentialVault>();
+        var old = (await vault.GetAsync())!;
+        var link = await In(device, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().VerifyAsync());
+        link.ShouldNotBeNull();
+        await In(device, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().VerifyAsync());
+        await vault.SaveAsync(old); // an old copy of the sign-in comes back
+        (await Should.ThrowAsync<CloudRequestException>(() => In(device, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().VerifyAsync())))
+            .ProblemType.ShouldBe(DeviceProblemTypes.TokenReuse);
+        var refused = await StatusAsync(device);
+        refused.SignInBroken.ShouldBeTrue();
+        refused.NeedsReconnect.ShouldBeTrue();
+
+        await ReconnectAsync(device, await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.JoinBranch, code, "MAIN"));
+
+        (await In(device, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().VerifyAsync()))!.DeviceId.ShouldBe(ids.DeviceId);
+    }
+
+    [Fact]
+    public async Task Reconnect_refuses_a_code_of_another_business()
+    {
+        var (device, code, ids) = await LinkedBusinessAsync("RX");
+        var (_, otherCode, _) = await LinkedBusinessAsync("RY");
+        await BlockAsync(ids.DeviceId);
+        await Should.ThrowAsync<CloudRequestException>(() => In(device, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().VerifyAsync()));
+
+        var wrong = await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.JoinBranch, otherCode, "MAIN");
+        (await Should.ThrowAsync<CloudRequestException>(() => ReconnectAsync(device, wrong))).ProblemType.ShouldBe(DeviceProblemTypes.Conflict);
+
+        (await StatusAsync(device)).NeedsReconnect.ShouldBeTrue();
+        await ReconnectAsync(device, await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.JoinBranch, code, "MAIN")); // the right one still works
+    }
+
     [Fact]
     public async Task A_product_made_on_one_device_reaches_the_other_device_of_the_store()
     {
@@ -348,6 +435,12 @@ public sealed partial class DeviceToCloudTests(ApiFactory factory) : IAsyncLifet
         // Counter 2 has sold now, so it can't continue anything again, and counter 1 is continued once.
         await Should.ThrowAsync<UniversalPOS.Application.Common.ValidationException>(() => AsOlga(h => h.ContinueAsync(device1Id)));
         (await CountAsync("SELECT COUNT(*) FROM sync.counter_continuations WHERE tenant_id = @id", business.TenantId)).ShouldBe(1);
+
+        // Counter 1 can't come back: both would print the same receipt numbers.
+        await Should.ThrowAsync<CloudRequestException>(() => In(device1, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().VerifyAsync()));
+        (await Should.ThrowAsync<CloudRequestException>(async () =>
+            await ReconnectAsync(device1, await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.JoinBranch, code, "MAIN"))))
+            .Message.ShouldContain("receipt numbers");
     }
 
     private async Task ProcessInboxAsync()

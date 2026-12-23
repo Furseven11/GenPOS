@@ -123,14 +123,31 @@ public sealed class DeviceEnrolmentTests(ApiFactory factory)
         using var device = new TestDevice(factory);
         var enrolled = await device.EnrolAsync(await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.LinkBusiness), TestDevice.NewBusiness());
         var second = await device.RefreshAsync(enrolled.Tokens.RefreshToken);
+        var third = await device.RefreshAsync(second.RefreshToken);
 
-        // An attacker replays the first (already rotated) refresh token.
+        // The first refresh token comes back although the device already moved on: someone copied it.
         var reuse = await Should.ThrowAsync<CloudRequestException>(() => device.RefreshAsync(enrolled.Tokens.RefreshToken));
         reuse.ProblemType.ShouldBe(DeviceProblemTypes.TokenReuse);
 
         // The legitimate newest token is now dead too.
-        var after = await Should.ThrowAsync<CloudRequestException>(() => device.RefreshAsync(second.RefreshToken));
+        var after = await Should.ThrowAsync<CloudRequestException>(() => device.RefreshAsync(third.RefreshToken));
         after.ProblemType.ShouldBe(DeviceProblemTypes.TokenReuse);
+    }
+
+    [Fact]
+    public async Task A_device_that_never_got_the_answer_to_its_refresh_can_ask_again()
+    {
+        using var device = new TestDevice(factory);
+        var enrolled = await device.EnrolAsync(await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.LinkBusiness), TestDevice.NewBusiness());
+        var lost = await device.RefreshAsync(enrolled.Tokens.RefreshToken); // the answer is lost on the way
+        await device.RefreshAsync(enrolled.Tokens.RefreshToken); // lost again
+        var received = await device.RefreshAsync(enrolled.Tokens.RefreshToken);
+
+        var next = await device.RefreshAsync(received.RefreshToken);
+        next.RefreshToken.ShouldNotBe(received.RefreshToken);
+
+        // The token that went missing never works, and trying it ends the sign-in.
+        (await Should.ThrowAsync<CloudRequestException>(() => device.RefreshAsync(lost.RefreshToken))).ProblemType.ShouldBe(DeviceProblemTypes.TokenReuse);
     }
 
     [Fact]
