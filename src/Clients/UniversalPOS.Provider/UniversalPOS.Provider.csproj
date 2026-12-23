@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- TindahanMate provider portal (Sprint 16): the provider's own website over all clients. Reached only through SSH, never
+       from the internet. Its own process, sign-in, cookies, keys and database logins. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <UserSecretsId>universalpos-provider</UserSecretsId>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <PackageReference Include="ZXing.Net" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Core/UniversalPOS.Application/UniversalPOS.Application.csproj" />
+    <ProjectReference Include="../../Infrastructure/UniversalPOS.Infrastructure.Postgres/UniversalPOS.Infrastructure.Postgres.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../UniversalPOS.Admin/Portal/Fmt.cs" Link="Portal/Fmt.cs" />
+    <Compile Include="../UniversalPOS.Admin/Portal/Qr.cs" Link="Portal/Qr.cs" />
+  </ItemGroup>
+
+  <!-- The same look as the owner portal (UniversalPOS.Admin/DESIGN.md): its files are copied here at build and not kept in git.
+       Linked files are not enough: static web assets are only served from the project's own wwwroot. -->
+  <Target Name="TakeOwnerPortalLook" BeforeTargets="ResolveProjectStaticWebAssets;AssignTargetPaths">
+    <ItemGroup>
+      <OwnerPortalLook Include="../UniversalPOS.Admin/wwwroot/**" />
+    </ItemGroup>
+    <Copy SourceFiles="@(OwnerPortalLook)" DestinationFiles="@(OwnerPortalLook->'wwwroot/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <Content Remove="@(OwnerPortalLook->'wwwroot/%(RecursiveDir)%(Filename)%(Extension)')" />
+      <Content Include="@(OwnerPortalLook->'wwwroot/%(RecursiveDir)%(Filename)%(Extension)')" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="UniversalPOS.Provider.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,61 @@
+@page "/login"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@inject SignInManager<ProviderUser> SignIn
+@inject UserManager<ProviderUser> Users
+@inject IPasswordHasher<ProviderUser> Hasher
+@inject IProviderStore Store
+@inject NavigationManager Nav
+
+<PageTitle>Sign in · Provider portal</PageTitle>
+
+<h1 class="auth-title">Sign in</h1>
+<p class="muted">For the provider only. Store owners sign in at their own portal.</p>
+@if (Message is not null)
+{
+    <p class="alert alert--error" role="alert">@Message</p>
+}
+<form method="post" @formname="login" @onsubmit="SignInAsync" class="form">
+    <AntiforgeryToken />
+    <label class="field">
+        <span class="field-label">Email</span>
+        <input type="email" name="email" value="@Http.Request.Query["email"]" autocomplete="username" maxlength="256" required class="input" />
+    </label>
+    <label class="field">
+        <span class="field-label">Password</span>
+        <input type="password" name="password" autocomplete="current-password" maxlength="128" required class="input" />
+    </label>
+    <button type="submit" class="btn btn-primary btn-block">Continue</button>
+</form>
+<p class="muted small">Lost your password or phone? On the server: <code>tm-admin.sh provider-user reset</code></p>
+
+@code {
+    /// <summary>Checked when there is no account, so that answer takes as long as a wrong password.</summary>
+    private static string? _standIn;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = default!;
+
+    private string? Message { get; set; }
+
+    private async Task SignInAsync()
+    {
+        var (email, password) = (Http.Request.Form["email"].ToString().Trim(), Http.Request.Form["password"].ToString());
+        var user = await Users.FindByEmailAsync(email);
+        if (user?.PasswordHash is null || await Users.IsLockedOutAsync(user))
+        {
+            Hasher.VerifyHashedPassword(new ProviderUser(), _standIn ??= Hasher.HashPassword(new ProviderUser(), Guid.NewGuid().ToString()), password);
+        }
+
+        var result = user is null ? SignInResult.Failed : await SignIn.PasswordSignInAsync(user, password, isPersistent: false, lockoutOnFailure: true);
+        if (result.RequiresTwoFactor || result.Succeeded)
+        {
+            Nav.NavigateTo(result.Succeeded ? "setup" : "login/code");
+            return;
+        }
+
+        // The same words for a wrong password, a locked account and an address without one.
+        Message = "Email or password is wrong. After 5 wrong tries, an account is locked for 15 minutes.";
+        await Store.AuditAsync(null, user?.Id ?? Guid.Empty, result.IsLockedOut ? "provider.locked_out" : "provider.sign_in_failed", "- " + email);
+    }
+}

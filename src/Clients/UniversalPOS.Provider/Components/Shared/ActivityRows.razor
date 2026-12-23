@@ -1,0 +1,22 @@
+@if (Rows.Count == 0)
+{
+    <p class="empty">Nothing yet.</p>
+}
+<ul class="rows">
+    @foreach (var a in Rows)
+    {
+        <li>
+            <span class="rows-main"><strong>@Say.Action(a.Action)</strong><span class="muted small">@(ShowClient && !a.Detail.StartsWith('-') ? a.Detail : Say.Detail(a.Detail))</span></span>
+            <span class="muted small">@Fmt.When(a.At, Say.Manila)</span>
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ProviderActivity> Rows { get; set; } = [];
+
+    /// <summary>With the client number in front.</summary>
+    [Parameter]
+    public bool ShowClient { get; set; }
+}

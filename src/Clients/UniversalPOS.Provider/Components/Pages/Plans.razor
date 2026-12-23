@@ -1,0 +1,39 @@
+@page "/plans"
+@inject IProviderStore Store
+
+<PageTitle>Plans · Provider portal</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Plans</h1>
+        <p class="muted">What each plan gives. A client can have more or less than their plan; set that on the client's page.</p>
+    </div>
+</div>
+<section class="card card--table">
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th scope="col">Plan</th><th scope="col">Modules</th><th scope="col" class="num">Stores</th><th scope="col" class="num">Devices</th><th scope="col" class="num">Days</th><th scope="col" class="num">Grace days</th><th scope="col" class="num">Clients</th></tr></thead>
+            <tbody>
+                @foreach (var p in Rows)
+                {
+                    <tr>
+                        <td class="strong">@p.Name<div class="muted small">@p.Code</div></td>
+                        <td>@(p.Features.Contains(PlanFeatures.Everything) ? "All" : string.Join(", ", new[] { PlanFeatures.Store }.Union(p.Features).Select(PlanFeatures.Describe)))</td>
+                        <td class="num">@(p.MaxStores?.ToString(CultureInfo.InvariantCulture) ?? "No limit")</td>
+                        <td class="num">@(p.MaxDevices?.ToString(CultureInfo.InvariantCulture) ?? "No limit")</td>
+                        <td class="num">@(p.DurationDays?.ToString(CultureInfo.InvariantCulture) ?? "No end")</td>
+                        <td class="num">@p.GraceDays</td>
+                        <td class="num">@p.Clients</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+<p class="small muted">Changing a plan changes it for every client on it, so it is done on the server: <code>tm-admin.sh plan set</code></p>
+
+@code {
+    private IReadOnlyList<ProviderPlan> Rows { get; set; } = [];
+
+    protected override async Task OnInitializedAsync() => Rows = await Store.PlansAsync();
+}

@@ -1,0 +1,117 @@
+@page "/setup"
+@layout AuthLayout
+@attribute [Authorize(Policy = ProviderClaims.PasswordOnly)]
+@inject UserManager<ProviderUser> Users
+@inject SignInManager<ProviderUser> SignIn
+@inject ProviderCodes Codes
+@inject IProviderStore Store
+@inject NavigationManager Nav
+
+<PageTitle>Finish setup · Provider portal</PageTitle>
+
+@if (_user is not null)
+{
+    <h1 class="auth-title">Finish setting up</h1>
+    <p class="muted">Once: your own password, and an authenticator app on your phone (Google Authenticator, Microsoft Authenticator or Aegis, all free).</p>
+    @if (Message is not null)
+    {
+        <p class="alert alert--error" role="alert">@Message</p>
+    }
+    <form method="post" @formname="setup" @onsubmit="FinishAsync" class="form">
+        <AntiforgeryToken />
+        <h2 class="step-title"><span class="step-no">1</span> New password</h2>
+        <label class="field">
+            <span class="field-label">New password (at least 14 characters)</span>
+            <input type="password" name="password" autocomplete="new-password" minlength="14" maxlength="128" required class="input" />
+        </label>
+        <label class="field">
+            <span class="field-label">Type it again</span>
+            <input type="password" name="confirm" autocomplete="new-password" maxlength="128" required class="input" />
+        </label>
+        <h2 class="step-title"><span class="step-no">2</span> Authenticator app</h2>
+        <p class="small">In the app, add an account and scan this code. If you can't scan, type the key below.</p>
+        <div class="qr">@((MarkupString)QrSvg)</div>
+        <p class="key"><span class="field-label">Key</span> <code>@KeyText</code></p>
+        <CodeField />
+        <button type="submit" class="btn btn-primary btn-block">Finish and open the portal</button>
+    </form>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = default!;
+
+    private string? Message { get; set; }
+
+    private string QrSvg { get; set; } = string.Empty;
+
+    private string KeyText { get; set; } = string.Empty;
+
+    private ProviderUser? _user;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var principal = (await Auth).User;
+        if (principal.HasClaim("amr", "mfa"))
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+
+        // Only while setup is open: a session with just the password must never read the key of a finished account.
+        var user = await Users.GetUserAsync(principal);
+        if (user is null || !user.MustFinishSetup || user.TwoFactorEnabled)
+        {
+            await SignIn.SignOutAsync();
+            Nav.NavigateTo("login");
+            return;
+        }
+
+        var key = await Users.GetAuthenticatorKeyAsync(user);
+        if (string.IsNullOrEmpty(key))
+        {
+            // Not ResetAuthenticatorKeyAsync: that signs this session out before setup is done.
+            key = Users.GenerateNewAuthenticatorKey();
+            await Users.SetAuthenticationTokenAsync(user, "[AspNetUserStore]", "AuthenticatorKey", key);
+        }
+
+        _user = user;
+        KeyText = string.Join(' ', key.ToLowerInvariant().Chunk(4).Select(c => new string(c)));
+        QrSvg = Qr.Svg($"otpauth://totp/{Uri.EscapeDataString("TindahanMate Provider:" + user.Email)}?secret={key}&issuer={Uri.EscapeDataString("TindahanMate Provider")}&digits=6&period=30");
+    }
+
+    private async Task FinishAsync()
+    {
+        if (_user is null)
+        {
+            return;
+        }
+
+        var (password, confirm) = (Http.Request.Form["password"].ToString(), Http.Request.Form["confirm"].ToString());
+        Message = password.Length < 14 ? "Choose a password of at least 14 characters (a short sentence works well)."
+            : password != confirm ? "The two passwords are not the same."
+            : await Users.CheckPasswordAsync(_user, password) ? "Choose another password than the temporary one."
+            : await Codes.CheckAsync(_user, Http.Request.Form["code"]);
+        if (Message is not null)
+        {
+            return;
+        }
+
+        var changed = await Users.ResetPasswordAsync(_user, await Users.GeneratePasswordResetTokenAsync(_user), password);
+        if (!changed.Succeeded)
+        {
+            Message = string.Join(" ", changed.Errors.Select(e => e.Description));
+            return;
+        }
+
+        _user.MustFinishSetup = false;
+        await Users.SetTwoFactorEnabledAsync(_user, true); // saves both
+        await Store.AuditAsync(null, _user.Id, "provider.setup_finished", "- " + _user.Email);
+        await SignIn.SignOutAsync();
+        await SignIn.SignInWithClaimsAsync(_user, isPersistent: false, [new Claim("amr", "mfa")]);
+        Nav.NavigateTo("/", forceLoad: true);
+    }
+}

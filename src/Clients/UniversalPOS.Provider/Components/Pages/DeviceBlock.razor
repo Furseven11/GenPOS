@@ -1,0 +1,26 @@
+@page "/devices/{Id:guid}/block"
+@inject IProviderStore Store
+@inject ProviderClientsHandler Handler
+
+<PageTitle>Block device · Provider portal</PageTitle>
+
+<a class="back" href="devices"><Icon Name="arrow_back" /> Devices</a>
+@if (Device is { Blocked: false } d)
+{
+    <ConfirmForm Title="@($"Block {d.Name}?")" Button="Block this device" Back="@($"clients/{d.AccountId}")" Do="(actor, reason) => Handler.BlockDeviceAsync(actor, d, reason)">
+        <p>A device of @d.Business, at @d.Store. For a lost or stolen device. Its next contact with the cloud is refused; what is on it stays there. The owner can link it again with a new code from their portal.</p>
+    </ConfirmForm>
+}
+else
+{
+    <h1 class="page-title">@(Device is null ? "Device not found" : $"{Device.Name} is blocked")</h1>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private ProviderDevice? Device { get; set; }
+
+    protected override async Task OnInitializedAsync() => Device = (await Store.DevicesAsync()).FirstOrDefault(d => d.Id == Id);
+}

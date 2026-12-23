@@ -1,0 +1,27 @@
+@page "/clients/{Id:guid}/owners/{OwnerId:guid}/reset"
+@inject IProviderStore Store
+@inject ProviderClientsHandler Handler
+
+<PageTitle>Reset sign-in · Provider portal</PageTitle>
+
+<a class="back" href="@($"clients/{Id}")"><Icon Name="arrow_back" /> Client</a>
+@if (Owner is { } o)
+{
+    <ConfirmForm Title="Reset this owner's sign-in?" Button="Email the owner a link" Danger="false" AskReason="false" Back="@($"clients/{Id}")" Do="(actor, _) => Handler.ResetOwnerAsync(actor, Id, OwnerId)">
+        <p>For an owner who lost their password or phone. First make sure you are talking to the real owner, for example by calling the number you know.</p>
+        <p>A link goes to <strong>@o.Email</strong> only; you don't see it. When they use it, they choose a new password and set up a new authenticator, Google is unlinked, and every
+            open session is signed out. Until then nothing changes.</p>
+    </ConfirmForm>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [Parameter]
+    public Guid OwnerId { get; set; }
+
+    private ProviderOwner? Owner { get; set; }
+
+    protected override async Task OnInitializedAsync() => Owner = (await Store.OwnersAsync(Id)).FirstOrDefault(o => o.Id == OwnerId);
+}

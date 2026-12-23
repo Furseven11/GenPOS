@@ -1,0 +1,20 @@
+@page "/error"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+
+<PageTitle>Something went wrong · TindahanMate</PageTitle>
+
+<h1 class="auth-title">Something went wrong</h1>
+<p class="muted">The page could not be shown. Nothing was changed; try again in a moment.</p>
+@if (RequestId is not null)
+{
+    <p class="small muted">Reference for the server log: <code>@RequestId</code></p>
+}
+<p><a class="btn btn-secondary" href="/">Back to the overview</a></p>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId => System.Diagnostics.Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

@@ -1,0 +1,4 @@
+# Copied from UniversalPOS.Admin/wwwroot at build. Only provider.css belongs here.
+*
+!.gitignore
+!provider.css

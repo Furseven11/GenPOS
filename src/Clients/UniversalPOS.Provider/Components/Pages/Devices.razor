@@ -1,0 +1,21 @@
+@page "/devices"
+@inject IProviderStore Store
+@inject IClock Clock
+
+<PageTitle>Devices · Provider portal</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Devices</h1>
+        <p class="muted">Every client's tills and how their uploads are going. Owners add devices themselves, with a code from their own portal.</p>
+    </div>
+</div>
+<section class="card">
+    <DeviceRows Rows="Rows" Now="Clock.UtcNow" ShowClient="true" Empty="No client has linked a device yet." />
+</section>
+
+@code {
+    private IReadOnlyList<ProviderDevice> Rows { get; set; } = [];
+
+    protected override async Task OnInitializedAsync() => Rows = await Store.DevicesAsync();
+}

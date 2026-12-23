@@ -1,0 +1,28 @@
+@page "/clients/{Id:guid}/suspend"
+@inject IProviderStore Store
+@inject ProviderClientsHandler Handler
+
+<PageTitle>Suspend · Provider portal</PageTitle>
+
+<a class="back" href="@($"clients/{Id}")"><Icon Name="arrow_back" /> @(Client?.Name ?? "Client")</a>
+@if (Client is { Suspended: false } c)
+{
+    <ConfirmForm Title="@($"Suspend {c.Name}?")" Button="Suspend this client" Back="@($"clients/{Id}")" Do="(actor, reason) => Handler.SetSuspendedAsync(actor, Id, true, reason)">
+        <p>Their devices stop making new sales after their next contact with the cloud, and no device can be added. Everything they recorded stays, can still be seen and exported by them, and keeps uploading.</p>
+    </ConfirmForm>
+}
+else if (Client is not null)
+{
+    <ConfirmForm Title="@($"Resume {Client.Name}?")" Button="Resume this client" Danger="false" Back="@($"clients/{Id}")" Do="(actor, reason) => Handler.SetSuspendedAsync(actor, Id, false, reason)">
+        <p>Their devices can sell again after their next contact with the cloud.</p>
+    </ConfirmForm>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private ProviderClient? Client { get; set; }
+
+    protected override async Task OnInitializedAsync() => Client = await Store.ClientAsync(Id);
+}

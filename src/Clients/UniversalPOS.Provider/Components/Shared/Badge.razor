@@ -1,0 +1,10 @@
+<span class="badge badge--@Kind"><span class="badge-dot" aria-hidden="true"></span>@Text</span>
+
+@code {
+    /// <summary>success, warning, error or neutral.</summary>
+    [Parameter]
+    public string Kind { get; set; } = "neutral";
+
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+}

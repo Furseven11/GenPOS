@@ -1,0 +1,18 @@
+@page "/activity"
+@inject IProviderStore Store
+
+<PageTitle>Activity log · Provider portal</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Activity log</h1>
+        <p class="muted">Everything done on this portal, newest first. Lines can't be changed or removed.</p>
+    </div>
+</div>
+<section class="card"><ActivityRows Rows="Rows" ShowClient="true" /></section>
+
+@code {
+    private IReadOnlyList<ProviderActivity> Rows { get; set; } = [];
+
+    protected override async Task OnInitializedAsync() => Rows = await Store.ActivityAsync(null, 300);
+}

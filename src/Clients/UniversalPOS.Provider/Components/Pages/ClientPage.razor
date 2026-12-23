@@ -1,0 +1,237 @@
+@page "/clients/{Id:guid}"
+@inject IProviderStore Store
+@inject ProviderClientsHandler Handler
+@inject IConfiguration Config
+@inject IClock Clock
+
+<PageTitle>@(Client is null ? "Client" : $"{Client.Number} {Client.Name}") · Provider portal</PageTitle>
+
+<a class="back" href="clients"><Icon Name="arrow_back" /> Clients</a>
+@if (Client is not { } c)
+{
+    <h1 class="page-title">Client not found</h1>
+}
+else
+{
+    var state = Say.State(c, Now);
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">@c.Name</h1>
+            <p class="muted">Client no. @c.Number, since @Say.Date(c.CreatedAt)@(c.BusinessCode is null ? null : $", business code {c.BusinessCode}")</p>
+        </div>
+        <div class="button-row">
+            @if (c.TenantId is not null)
+            {
+                <a class="btn btn-secondary" href="@($"clients/{Id}/records")"><Icon Name="receipt_long" /> Their records</a>
+            }
+            <a class="btn btn-secondary" href="@($"clients/{Id}/suspend")">@(c.Suspended ? "Resume" : "Suspend")</a>
+        </div>
+    </div>
+    @if (Message is not null)
+    {
+        <p class="alert @(Failed ? "alert--error" : "alert--ok")" role="@(Failed ? "alert" : "status")">@Message</p>
+    }
+    @if (Link is not null)
+    {
+        <section class="card card--info" role="status">
+            <h2 class="card-title">Send this link to the owner</h2>
+            <p class="link-box">@Link</p>
+            <p class="small">Shown once, works once, for 3 days. Older links stopped working.</p>
+        </section>
+    }
+    <div class="board board--even">
+        <div class="board-main stack">
+            <section class="card">
+                <div class="card-head"><h2 class="card-title">Service</h2><Badge Kind="@state.Kind" Text="@state.Text" /></div>
+                <dl class="kv">
+                    <dt>Plan</dt><dd>@c.PlanName</dd>
+                    <dt>Ends</dt><dd>@Say.Ends(c)@(c.EndsAt is not null ? $", then {c.GraceDays} grace days" : null)</dd>
+                    <dt>Stores</dt><dd>@Say.Of(c.Stores, c.StoreLimit)</dd>
+                    <dt>Devices</dt><dd>@Say.Of(c.Devices, c.DeviceLimit)</dd>
+                </dl>
+                <div class="button-row">
+                    @if (c.EndsAt is not null)
+                    {
+                        <form method="post" @formname="extend" @onsubmit="ExtendAsync" class="inline-form">
+                            <AntiforgeryToken />
+                            <label for="days">Extend by</label>
+                            <input id="days" type="number" name="days" value="30" min="1" max="3660" required class="input input--days" />
+                            <span class="small">days</span>
+                            <button type="submit" class="btn btn-primary">Extend</button>
+                        </form>
+                    }
+                    <a class="btn btn-secondary" href="@($"clients/{Id}/service")">@(c.IsTrial ? "Move to a paid plan" : "Change plan or limits")</a>
+                </div>
+            </section>
+            <section class="card">
+                <h2 class="card-title">Devices</h2>
+                <DeviceRows Rows="Devices" Now="Now" Empty="No device yet. The owner links the first one from their own portal." />
+            </section>
+            <section class="card">
+                <h2 class="card-title">What you did for this client</h2>
+                <ActivityRows Rows="Activity" />
+            </section>
+        </div>
+        <div class="board-side">
+            <section class="card">
+                <h2 class="card-title">Owner</h2>
+                @if (Notes.OwnerName.Length + Notes.Phone.Length > 0)
+                {
+                    <p><strong>@Notes.OwnerName</strong><br /><span class="muted small">@Notes.Phone</span></p>
+                }
+                <ul class="rows">
+                    @foreach (var o in Owners)
+                    {
+                        <li>
+                            <span class="rows-main"><strong>@o.Email</strong>
+                                <span class="muted small">@(o.Authenticator ? "Authenticator on" : "Setup not finished")@(o.Google ? ", Google linked" : null)@(o.Locked ? ", locked for some minutes" : null)</span>
+                                <span class="muted small">Last sign-in: @Fmt.When(o.LastSignIn, Say.Manila)</span>
+                            </span>
+                            <a class="btn btn-secondary btn-small" href="@($"clients/{Id}/owners/{o.Id}/reset")">Reset</a>
+                        </li>
+                    }
+                </ul>
+                @foreach (var i in Invites)
+                {
+                    <p class="small muted">@(i.ByEmail ? i.SentAt is { } sent ? $"A link was emailed to {i.Email} on {Fmt.When(sent, Say.Manila)}." : $"A link for {i.Email} waits to be emailed. If this stays, the server's mailbox is not set up."
+                        : $"A sign-in link is out until {Fmt.When(i.ExpiresAt, Say.Manila)}.")</p>
+                }
+                @if (Owners.Count == 0)
+                {
+                    <p class="small">@(c.OwnerEmail ?? "No email address.") has no sign-in yet.</p>
+                    @if (c.OwnerEmail is not null)
+                    {
+                        <form method="post" @formname="invite" @onsubmit="InviteAsync">
+                            <AntiforgeryToken />
+                            <button type="submit" class="btn btn-secondary btn-small">@(c.TenantId is null ? "Make a sign-in link" : "Email a sign-in link")</button>
+                        </form>
+                    }
+                }
+            </section>
+            <section class="card">
+                <h2 class="card-title">Modules</h2>
+                <form method="post" @formname="modules" @onsubmit="ModulesAsync" class="form">
+                    <AntiforgeryToken />
+                    @foreach (var m in Modules)
+                    {
+                        <label class="switch-row">
+                            <span class="tile" aria-hidden="true"><Icon Name="@Say.ModuleIcon(m.Module)" /></span>
+                            <input type="checkbox" class="switch" name="module" value="@m.Module" checked="@m.On" />
+                            <span>@PlanFeatures.Describe(m.Module)
+                                @if (m.On && m.EndsAt is { } until)
+                                {
+                                    <span class="small muted">until @Say.Date(until)</span>
+                                }
+                            </span>
+                        </label>
+                    }
+                    <button type="submit" class="btn btn-primary">Save modules</button>
+                </form>
+            </section>
+            <section class="card">
+                <h2 class="card-title">Your notes</h2>
+                <form method="post" @formname="notes" @onsubmit="NotesAsync" class="form">
+                    <AntiforgeryToken />
+                    <label class="field"><span class="field-label">Business name before linking</span><input name="business" value="@Notes.BusinessName" maxlength="200" class="input" /></label>
+                    <label class="field"><span class="field-label">Owner's name</span><input name="owner" value="@Notes.OwnerName" maxlength="120" class="input" /></label>
+                    <label class="field"><span class="field-label">Mobile number</span><input type="tel" name="phone" value="@Notes.Phone" maxlength="40" class="input" /></label>
+                    <label class="field"><span class="field-label">Note (only you see this)</span><textarea name="note" maxlength="1000" class="input input--text">@Notes.Note</textarea></label>
+                    <button type="submit" class="btn btn-secondary">Save notes</button>
+                </form>
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private ProviderClient? Client { get; set; }
+
+    private IReadOnlyList<ProviderDevice> Devices { get; set; } = [];
+
+    private IReadOnlyList<ProviderOwner> Owners { get; set; } = [];
+
+    private IReadOnlyList<ProviderInvite> Invites { get; set; } = [];
+
+    private IReadOnlyList<ClientModule> Modules { get; set; } = [];
+
+    private IReadOnlyList<ProviderActivity> Activity { get; set; } = [];
+
+    private ProviderNotes Notes { get; set; } = ProviderNotes.Empty;
+
+    private DateTimeOffset Now { get; set; }
+
+    private string? Message { get; set; }
+
+    private bool Failed { get; set; }
+
+    private string? Link { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        Now = Clock.UtcNow;
+        Client = await Store.ClientAsync(Id);
+        if (Client is null)
+        {
+            return;
+        }
+
+        Devices = await Store.DevicesAsync(Id);
+        Owners = await Store.OwnersAsync(Id);
+        Invites = await Store.InvitesAsync(Id);
+        Modules = await Handler.ModulesAsync(Client);
+        Activity = await Store.ActivityAsync(Client.Number, 15);
+        Notes = await Store.NotesAsync(Id);
+    }
+
+    private Task ExtendAsync() => DoAsync(async actor =>
+    {
+        await Handler.ExtendAsync(actor, Id, int.TryParse(Http.Request.Form["days"], NumberStyles.None, CultureInfo.InvariantCulture, out var days) ? days : 0);
+        return "Extended. Their devices take the new date with their next upload.";
+    });
+
+    private Task ModulesAsync() => DoAsync(async actor =>
+    {
+        // A module that stays on keeps its end date; one whose date has passed starts again without one.
+        var ends = Modules.Where(m => m.EndsAt > Now).ToDictionary(m => m.Module, m => m.EndsAt);
+        await Handler.SetModulesAsync(actor, Id, Http.Request.Form["module"].OfType<string>().ToHashSet(), ends);
+        return "Modules saved. Their devices change with their next upload.";
+    });
+
+    private Task NotesAsync() => DoAsync(async actor =>
+    {
+        var f = Http.Request.Form;
+        await Handler.SaveNotesAsync(actor, Id, new(f["business"].ToString(), f["owner"].ToString(), f["phone"].ToString(), f["note"].ToString()));
+        return "Notes saved.";
+    });
+
+    private Task InviteAsync() => DoAsync(async actor =>
+    {
+        Link = OwnerLinks.For(Config, await Handler.InviteAsync(actor, Id));
+        return Link is null ? "The link will be emailed to the owner. You don't see it, because this client already has records." : null;
+    });
+
+    private async Task DoAsync(Func<ProviderActor, Task<string?>> work)
+    {
+        try
+        {
+            Message = await work((await Auth).User.Actor());
+        }
+        catch (ProviderException ex)
+        {
+            (Message, Failed) = (ex.Message, true);
+        }
+
+        await LoadAsync();
+    }
+}
