@@ -206,6 +206,7 @@ public sealed partial class ProviderClientTests(ProviderFactory factory)
                     'Unreadable record: The input string ''Juan dela Cruz'' was not in a correct format.');
             SELECT platform.log_error('portal', '{tenant}', '/reports/sales', 'TimeoutException')::text;
             SELECT platform.log_error('portal', '{tenant}', '/reports/sales', 'TimeoutException')::text;
+            SELECT platform.log_error('app', '{tenant}', 'SaveSaleHandler.HandleAsync, app 0.29.0', 'NullReferenceException')::text;
             """);
         foreach (var path in new[] { "/problems", $"/clients/{account}" })
         {
@@ -213,10 +214,13 @@ public sealed partial class ProviderClientTests(ProviderFactory factory)
             page.ShouldContain("1 upload was set aside");
             page.ShouldContain("The server could not read what was sent");
             page.ShouldContain("A page of the owner portal failed 2 times");
+            page.ShouldContain("The app on a device had an error");
+            page.ShouldContain("SaveSaleHandler.HandleAsync, app 0.29.0, NullReferenceException");
             page.ShouldNotContain("Juan");
         }
 
         (await client.GetStringAsync("/problems")).ShouldContain(business);
+        (await client.GetStringAsync("/problems?show=app")).ShouldContain(business);
         (await client.GetStringAsync("/problems?show=owners")).ShouldNotContain(business);
         var (other, _, _) = await factory.ClientAsync();
         (await client.GetStringAsync($"/clients/{other}")).ShouldNotContain("set aside</strong>");

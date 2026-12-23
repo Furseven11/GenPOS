@@ -19,10 +19,10 @@
     </div>
     <div class="problem-list"><ProblemRows Rows="All.Where(p => In(p, Show!)).ToList()" Now="Clock.UtcNow" ShowClient="true" /></div>
 </section>
-<p class="small muted">Only the page and the kind of error are shown, never what a client typed or recorded. Errors on a device that has no internet are not known here.</p>
+<p class="small muted">Only the page and the kind of error are shown, never what a client typed or recorded. A device tells its app errors with its next upload.</p>
 
 @code {
-    private static readonly (string Key, string Name)[] Filters = [("all", "All"), ("devices", "Devices"), ("errors", "Server errors"), ("owners", "Owners")];
+    private static readonly (string Key, string Name)[] Filters = [("all", "All"), ("devices", "Devices"), ("app", "App errors"), ("errors", "Server errors"), ("owners", "Owners")];
 
     [SupplyParameterFromQuery]
     private string? Show { get; set; }
@@ -38,6 +38,7 @@
     private static bool In(ProviderProblem p, string show) => show switch
     {
         "devices" => p.Kind is "upload" or "quiet",
+        "app" => p.Kind is "app",
         "errors" => p.Kind is "portal" or "cloud",
         "owners" => p.Kind is "email" or "locked",
         _ => true,

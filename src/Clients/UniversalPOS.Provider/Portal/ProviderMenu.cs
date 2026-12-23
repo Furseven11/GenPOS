@@ -86,6 +86,7 @@ public static class Say
         } + $" Kind of record: {p.What}."),
         "portal" => ("error", "error", "A page of the owner portal failed" + Times(p.Count), $"{p.What}, {p.Reason}"),
         "cloud" => ("error", "error", "A request from a device failed" + Times(p.Count), $"{p.What}, {p.Reason}"),
+        "app" => ("error", "error", "The app on a device had an error" + Times(p.Count), $"{p.What}, {p.Reason}"),
         "email" => ("warning", "mail", "A sign-in link could not be emailed", $"To {p.What}. Check the server's mailbox."),
         "locked" => ("warning", "lock", "An owner is locked out for some minutes", $"{p.What} typed a wrong password or code too often."),
         _ => ("warning", "cloud_off", "A device stopped uploading", p.What),

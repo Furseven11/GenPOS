@@ -16,6 +16,7 @@ public sealed class CommandRunner(
     IApprovalPrompt approvals,
     ISessionScreens sessionScreens,
     INotifier notifier,
+    IAppProblemLog problems,
     ILogger<CommandRunner> logger)
 {
     /// <summary>Toasts and confirmations, shared by every screen (see <see cref="INotifier"/>).</summary>
@@ -76,6 +77,7 @@ public sealed class CommandRunner(
             catch (Exception ex)
             {
                 logger.LogError(ex, "Command failed");
+                problems.Add(ex);
                 return (default, UnexpectedErrorMessage);
             }
         }

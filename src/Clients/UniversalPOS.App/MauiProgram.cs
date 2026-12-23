@@ -130,6 +130,7 @@ public static class MauiProgram
         services.AddSingleton<SessionScreens>();
         services.AddSingleton<ISessionScreens>(sp => sp.GetRequiredService<SessionScreens>());
         services.AddSingleton<InactivityMonitor>();
+        services.AddSingleton(UniversalPOS.App.Services.StartupCrashLog.Problems);
         services.AddSingleton<CommandRunner>();
         services.AddSingleton<AppChrome>();
 

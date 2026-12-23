@@ -1,7 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using System.Text.Json;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Contracts.Devices;
@@ -12,8 +10,6 @@ namespace UniversalPOS.Infrastructure.Cloud;
 /// <summary>Device side: <c>POST /api/sync/push</c> with the signed body (Sprint 10). The token comes from <see cref="DeviceAuthHandler"/>.</summary>
 public sealed class CloudSyncClient(HttpClient http) : ICloudSyncApi
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-
     public async Task<PushBatchResponse> PushAsync(byte[] body, string signatureBase64, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(body);
@@ -43,23 +39,10 @@ public sealed class CloudSyncClient(HttpClient http) : ICloudSyncApi
         {
             if (response.IsSuccessStatusCode)
             {
-                return await response.Content.ReadFromJsonAsync<PushBatchResponse>(Json, cancellationToken)
-                       ?? throw new CloudRequestException(string.Empty, 502, "The cloud sent an empty answer.");
+                return await CloudRequests.ReadAsync<PushBatchResponse>(response, cancellationToken);
             }
 
-            string type = string.Empty;
-            string? detail = null;
-            try
-            {
-                using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
-                type = doc.RootElement.TryGetProperty("type", out var t) ? t.GetString() ?? string.Empty : string.Empty;
-                detail = doc.RootElement.TryGetProperty("detail", out var d) ? d.GetString() : null;
-            }
-            catch (JsonException)
-            {
-                // Not a ProblemDetails body (e.g. a proxy error page): use the status code below.
-            }
-
+            var (type, detail) = await CloudRequests.ReadProblemAsync(response, cancellationToken);
             throw new CloudRequestException(type, (int)response.StatusCode, detail ?? response.StatusCode switch
             {
                 HttpStatusCode.TooManyRequests => "The cloud is busy. The upload will try again shortly.",
@@ -92,8 +75,7 @@ public sealed class CloudSyncClient(HttpClient http) : ICloudSyncApi
         {
             if (response.IsSuccessStatusCode)
             {
-                return await response.Content.ReadFromJsonAsync<PullResponse>(Json, cancellationToken)
-                       ?? throw new CloudRequestException(string.Empty, 502, "The cloud sent an empty answer.");
+                return await CloudRequests.ReadAsync<PullResponse>(response, cancellationToken);
             }
 
             throw new CloudRequestException(string.Empty, (int)response.StatusCode, response.StatusCode switch

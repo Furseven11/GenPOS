@@ -58,7 +58,7 @@ public sealed partial class ReceivePushBatchHandler(ISyncInboxStore inbox, IIdGe
     /// PostgreSQL can't keep the character U+0000, which a damaged barcode or paste can leave in a name. Refusing the record would
     /// make the device send the same batch for ever and hold up everything after it, so only that character is left out.
     /// </summary>
-    internal static string WithoutNulls(string json) =>
+    public static string WithoutNulls(string json) =>
         json.Contains(@"\u0000", StringComparison.Ordinal) ? EscapedNull().Replace(json, "$1") : json;
 
     // An even number of backslashes in front means the text really says "\u0000" and is left alone.
