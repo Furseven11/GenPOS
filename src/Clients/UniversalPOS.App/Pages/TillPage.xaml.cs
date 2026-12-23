@@ -6,6 +6,8 @@ namespace UniversalPOS.App.Pages;
 public partial class TillPage : ContentPage, IQueryAttributable
 {
     private bool _openOrders;
+    private (Guid? Quotation, Guid? Reservation, Guid? Job) _agreed;
+
     /// <summary>Below this width (the Z108's portrait screen) the cart sits above the tiles instead of beside them.</summary>
     private const double SideBySideWidth = 900;
 
@@ -26,6 +28,8 @@ public partial class TillPage : ContentPage, IQueryAttributable
         ArgumentNullException.ThrowIfNull(query);
         _viewModel.SetMode(query.TryGetValue(Routes.ModeParameter, out var mode) && mode is string m && m == Routes.FoodMode);
         _openOrders = query.TryGetValue(Routes.PanelParameter, out var panel) && panel is string p && p == Routes.OrdersPanel;
+        Guid? Id(string key) => query.TryGetValue(key, out var value) && value is Guid id ? id : null;
+        _agreed = (Id(Routes.QuotationParameter), Id(Routes.ReservationParameter), Id(Routes.JobParameter));
     }
 
     protected override async void OnAppearing()
@@ -37,6 +41,13 @@ public partial class TillPage : ContentPage, IQueryAttributable
         {
             _openOrders = false;
             await _viewModel.ShowOrdersCommand.ExecuteAsync(null);
+        }
+
+        if (_agreed != default)
+        {
+            var (quotation, reservation, job) = _agreed;
+            _agreed = default;
+            await _viewModel.OpenAgreedAsync(quotation, reservation, job);
         }
     }
 

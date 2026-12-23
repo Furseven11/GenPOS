@@ -148,11 +148,10 @@ public sealed partial class ReservationViewModel(
         Heading = preOrder ? "New pre-order" : "New reservation";
         if (quotationId is { } qid && await RunAsync((sp, _) => sp.GetRequiredService<QuotationHandler>().GetAsync(qid)) is { } q)
         {
-            // A package stays open for the next customer; its prices are today's.
-            _quotationId = q.Row.IsPackage ? null : qid;
+            _quotationId = qid;
             ShowCustomer(q.CustomerId, q.Row.CustomerName, q.Phone);
             Notes = q.Row.Title;
-            await ShowLinesAsync(q.Lines, keepPrices: q.PricesHold && !q.Row.IsPackage);
+            await ShowLinesAsync(q.Lines, keepPrices: q.PricesHold);
         }
     }
 

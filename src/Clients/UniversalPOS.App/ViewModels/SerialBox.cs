@@ -89,6 +89,13 @@ public sealed partial class SerialBox : ObservableObject
         Refresh();
     }
 
+    /// <summary>Units to tap, when they are known only after the box is open.</summary>
+    public void Offer(IReadOnlyList<string> choices)
+    {
+        _choices = choices;
+        ShowChoices();
+    }
+
     public void Close() => Open(SerialTracking.None);
 
     [RelayCommand]

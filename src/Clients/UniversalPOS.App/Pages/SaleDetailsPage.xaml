@@ -14,11 +14,16 @@
                    IsVisible="{Binding VoidText, Converter={StaticResource IsNotNullConverter}}" />
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding LineRows}" Spacing="6">
                 <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="vm:ListRow">
-                        <VerticalStackLayout>
-                            <Label Text="{Binding Title}" FontAttributes="Bold" />
-                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
-                        </VerticalStackLayout>
+                    <DataTemplate x:DataType="vm:SaleLineRow">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout>
+                                <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Text="Warranty claim" Style="{StaticResource Small}" VerticalOptions="Start" IsVisible="{Binding CanClaim}"
+                                    Command="{Binding ClaimCommand, Source={RelativeSource AncestorType={x:Type vm:SaleDetailsViewModel}}, x:DataType=vm:SaleDetailsViewModel}"
+                                    CommandParameter="{Binding .}" />
+                        </Grid>
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>

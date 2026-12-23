@@ -2,6 +2,7 @@
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              x:Class="UniversalPOS.App.Pages.CatalogSetupPage"
              x:DataType="vm:CatalogSetupViewModel"
              Title="Categories, brands and units">
@@ -32,6 +33,9 @@
                     <Stepper Minimum="0" Maximum="3" Increment="1" Value="{Binding DecimalPlaces}" />
                 </HorizontalStackLayout>
                 <Picker Title="Parent category" ItemsSource="{Binding Parents}" SelectedItem="{Binding SelectedParent, Mode=TwoWay}" IsVisible="{Binding IsCategories}" />
+                <VerticalStackLayout IsVisible="{Binding ShowWarranty}">
+                    <controls:WarrantyEntryView BindingContext="{Binding Warranty}" />
+                </VerticalStackLayout>
                 <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                     <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
                     <Button Grid.Column="1" Text="New" Style="{StaticResource SecondaryButton}" Command="{Binding NewCommand}" />

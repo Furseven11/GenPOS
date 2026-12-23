@@ -4,11 +4,12 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Catalog;
+using UniversalPOS.Domain.Gadgets;
 
 namespace UniversalPOS.App.ViewModels;
 
 public sealed record CatalogItemRow(Guid Id, string Title, string Detail, bool IsActive, Guid? ParentId, string? Code, int DecimalPlaces, string Name,
-    int Depth = 0);
+    int Depth = 0, WarrantyTerms? Warranty = null);
 
 /// <summary>Categories, brands and units of measure: list, add, rename, deactivate.</summary>
 public sealed partial class CatalogSetupViewModel(CommandRunner runner, INavigator navigator) : PageViewModel(runner)
@@ -26,7 +27,7 @@ public sealed partial class CatalogSetupViewModel(CommandRunner runner, INavigat
     public ObservableCollection<Option> Parents { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCategories), nameof(IsUnits))]
+    [NotifyPropertyChangedFor(nameof(IsCategories), nameof(IsUnits), nameof(ShowWarranty))]
     public partial Option? SelectedKind { get; set; }
 
     public bool IsCategories => Kind == CatalogItemKind.Category;
@@ -44,12 +45,17 @@ public sealed partial class CatalogSetupViewModel(CommandRunner runner, INavigat
     public partial CatalogItemRow? SelectedItem { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FormTitle), nameof(IsEditing))]
+    [NotifyPropertyChangedFor(nameof(FormTitle), nameof(IsEditing), nameof(ShowWarranty))]
     public partial Guid? EditingId { get; set; }
 
     public bool IsEditing => EditingId is not null;
 
     public string FormTitle => EditingId is null ? "Add new" : "Edit selected";
+
+    /// <summary>Warranty of the selected category, for its products that have none of their own (docs/SPRINT-14.md §2).</summary>
+    public WarrantyEntry Warranty { get; } = new();
+
+    public bool ShowWarranty => IsCategories && IsEditing && AppChrome.Current?.Modules.Gadgets == true;
 
     [ObservableProperty]
     public partial string ItemName { get; set; } = string.Empty;
@@ -91,6 +97,7 @@ public sealed partial class CatalogSetupViewModel(CommandRunner runner, INavigat
         ItemName = value.Name;
         ItemCode = value.Code ?? string.Empty;
         DecimalPlaces = value.DecimalPlaces;
+        Warranty.Show(value.Warranty);
         SelectedParent = Parents.FirstOrDefault(p => p.Id == (value.ParentId ?? Guid.Empty)) ?? Parents.FirstOrDefault();
     }
 
@@ -112,7 +119,7 @@ public sealed partial class CatalogSetupViewModel(CommandRunner runner, INavigat
                 default:
                     var categories = await setup.ListCategoriesAsync();
                     return categories.Select(c => new CatalogItemRow(c.Id, c.Path, $"level {c.Depth}{State(c.IsActive)}", c.IsActive, c.ParentId,
-                        null, 0, c.Name, c.Depth)).ToList();
+                        null, 0, c.Name, c.Depth, c.Warranty)).ToList();
             }
         });
         if (rows is null)
@@ -157,6 +164,13 @@ public sealed partial class CatalogSetupViewModel(CommandRunner runner, INavigat
         var code = ItemCode;
         var decimals = (int)DecimalPlaces;
         var parent = SelectedParent?.IdOrNull;
+        if (!Warranty.TryRead(out var days, out var months, out var by) && ShowWarranty)
+        {
+            ErrorMessage = "Type the warranty days and months as whole numbers, or leave them blank.";
+            return;
+        }
+
+        var warranty = ShowWarranty;
         var ok = await RunAsync(async (sp, approvalId) =>
         {
             var setup = sp.GetRequiredService<CatalogSetupHandler>();
@@ -170,6 +184,11 @@ public sealed partial class CatalogSetupViewModel(CommandRunner runner, INavigat
                     break;
                 default:
                     await setup.SaveCategoryAsync(new SaveCategoryCommand(id, name, parent, approvalId));
+                    if (warranty && id is { } category)
+                    {
+                        await setup.SetCategoryWarrantyAsync(new SetCategoryWarrantyCommand(category, days, months, by, approvalId));
+                    }
+
                     break;
             }
         });

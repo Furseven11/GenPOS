@@ -9,13 +9,15 @@ using UniversalPOS.App.Services.Sync;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Catalog;
+using UniversalPOS.Application.Gadgets;
 using UniversalPOS.Application.Inventory;
+using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Domain.Inventory;
 
 namespace UniversalPOS.App.ViewModels;
 
 /// <summary>An item of a draft.</summary>
-public sealed record TransferDraftRow(Guid ProductId, Guid UnitId, decimal Quantity, string Title, string Detail);
+public sealed record TransferDraftRow(Guid ProductId, Guid UnitId, decimal Quantity, string Title, string Detail, IReadOnlyList<string>? Serials = null);
 
 /// <summary>An item being counted in or settled. The count is typed in the unit the sender chose.</summary>
 public sealed partial class TransferCountRow(StockTransferLineView line, string detail) : ObservableObject
@@ -41,7 +43,44 @@ public sealed partial class TransferCountRow(StockTransferLineView line, string 
 
     public bool IsEmpty => string.IsNullOrWhiteSpace(Counted);
 
-    public void All() => Counted = _allText;
+    /// <summary>The units on their way: scan or tap the ones that are here (docs/SPRINT-14.md §1).</summary>
+    public SerialBox Serials { get; } = OpenBox(line);
+
+    private static SerialBox OpenBox(StockTransferLineView line)
+    {
+        var box = new SerialBox();
+        if (line.SerialsOpen is { Count: > 0 } open)
+        {
+            // The kind only matters for new serials; here they come from the sender's list.
+            box.Open(SerialTracking.Serial, null, open, onlyChoices: true);
+        }
+
+        return box;
+    }
+
+    /// <summary>The count follows the scanned units.</summary>
+    public void FollowSerials()
+    {
+        var counted = TryRead(out var q) ? q : 0;
+        if (counted < Serials.Items.Count || counted == Serials.Items.Count + 1)
+        {
+            Counted = Numbers.Quantity(Serials.Items.Count / line.UnitSize);
+        }
+    }
+
+    public bool HasSerial(string code) => line.SerialsOpen?.Any(s => s.Split(UnitSerial.Pair).Contains(code, StringComparer.OrdinalIgnoreCase)) == true;
+
+    public void All()
+    {
+        Counted = _allText;
+        foreach (var serial in line.SerialsOpen ?? [])
+        {
+            if (Serials.Items.All(i => i.Text != serial))
+            {
+                Serials.Add(serial);
+            }
+        }
+    }
 
     /// <summary>Adds a scanned pack to the count.</summary>
     public void Add(decimal quantityInBase)
@@ -95,6 +134,9 @@ public sealed partial class TransferViewModel(
     public ObservableCollection<Option> Stores { get; } = [];
 
     public ObservableCollection<TransferDraftRow> Lines { get; } = [];
+
+    /// <summary>Serials of the item being added to the draft.</summary>
+    public SerialBox LineSerials { get; } = new();
 
     public ObservableCollection<ListRow> SentLines { get; } = [];
 
@@ -233,7 +275,7 @@ public sealed partial class TransferViewModel(
         {
             if (IsDraft)
             {
-                Lines.Add(Draft(l.ProductId, l.UnitId, l.Sent / l.UnitSize, l.Name, l.Sku, l.UnitCode));
+                Lines.Add(Draft(l.ProductId, l.UnitId, l.Sent / l.UnitSize, l.Name, l.Sku, l.UnitCode, l.Serials));
                 continue;
             }
 
@@ -243,7 +285,7 @@ public sealed partial class TransferViewModel(
                 l.Received != 0 ? "arrived " + l.Text(l.Received) : string.Empty,
                 l.PutBack > 0 ? "put back " + l.Text(l.PutBack) : string.Empty,
                 l.Lost > 0 ? "lost " + l.Text(l.Lost) : string.Empty,
-            }.Where(x => x.Length > 0))));
+            }.Where(x => x.Length > 0)) + (l.Serials is { Count: > 0 } ? "\nSN " + string.Join(", ", l.Serials.Select(s => SerialItem.From(s).Display)) : string.Empty)));
             if (IsCounting && l.Open > 0)
             {
                 var row = new TransferCountRow(l, (CanReceive ? "Expected " : "Missing ") + l.Text(l.Open));
@@ -252,6 +294,7 @@ public sealed partial class TransferViewModel(
                     row.All();
                 }
 
+                row.Serials.Changed += (_, _) => row.FollowSerials();
                 Counts.Add(row);
             }
         }
@@ -286,7 +329,40 @@ public sealed partial class TransferViewModel(
     [RelayCommand]
     private Task ChooseResultAsync(ListRow row) => ChooseAsync(Picker, row);
 
-    protected override void OnChosen(StockProductPicker picker) => LineQuantity = string.Empty;
+    protected override void OnChosen(StockProductPicker picker)
+    {
+        LineQuantity = string.Empty;
+        _ = OpenSerialsAsync(picker.Product!);
+    }
+
+    private async Task OpenSerialsAsync(ProductDetails product)
+    {
+        if (AppChrome.Current?.Modules.Gadgets != true || product.SerialTracking == SerialTracking.None)
+        {
+            LineSerials.Close();
+            return;
+        }
+
+        LineSerials.Changed -= OnSerialsChanged;
+        LineSerials.Changed += OnSerialsChanged;
+        LineSerials.Open(product.SerialTracking);
+        Picker.SelectedUnit = Picker.Units.FirstOrDefault(u => u.Id == product.BaseUnitId) ?? Picker.SelectedUnit;
+        var (units, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<SerialHandler>().InStockAsync(product.Id));
+        if (Picker.Product?.Id == product.Id)
+        {
+            LineSerials.Offer(units ?? []);
+        }
+    }
+
+    private void OnSerialsChanged(object? sender, EventArgs e)
+    {
+        var size = Picker.Product?.Units.FirstOrDefault(u => u.UnitId == Picker.SelectedUnit?.Id)?.QuantityInBase ?? 1;
+        var units = Math.Ceiling(LineSerials.Items.Count / size);
+        if (!Numbers.TryParse(LineQuantity, out var now) || now < units || now == units + 1)
+        {
+            LineQuantity = units == 0 ? string.Empty : Numbers.Quantity(units);
+        }
+    }
 
     [RelayCommand]
     private void AddLine()
@@ -304,16 +380,19 @@ public sealed partial class TransferViewModel(
             return;
         }
 
-        Lines.Add(Draft(product.Id, unit.Id, qty, product.Name, product.Sku, Picker.UnitCode(unit.Id)));
+        Lines.Add(Draft(product.Id, unit.Id, qty, product.Name, product.Sku, Picker.UnitCode(unit.Id), LineSerials.IsOn ? LineSerials.Texts : null));
         Picker.Clear();
+        LineSerials.Close();
         LineQuantity = string.Empty;
     }
 
     [RelayCommand]
     private void RemoveLine(TransferDraftRow row) => Lines.Remove(row);
 
-    private static TransferDraftRow Draft(Guid productId, Guid unitId, decimal qty, string name, string sku, string unitCode) =>
-        new(productId, unitId, qty, name, $"{sku} · {Numbers.Quantity(qty)} {unitCode}");
+    private static TransferDraftRow Draft(Guid productId, Guid unitId, decimal qty, string name, string sku, string unitCode,
+        IReadOnlyList<string>? serials = null) =>
+        new(productId, unitId, qty, name, $"{sku} · {Numbers.Quantity(qty)} {unitCode}"
+            + (serials is { Count: > 0 } ? "\nSN " + string.Join(", ", serials.Select(s => SerialItem.From(s).Display)) : string.Empty), serials);
 
     [RelayCommand]
     private Task SaveDraftAsync() => SaveAsync(send: false);
@@ -349,7 +428,7 @@ public sealed partial class TransferViewModel(
         }
 
         var command = new EditStockTransferCommand(TransferId, store.Id, Notes,
-            Lines.Select(l => new TransferLineInput(l.ProductId, l.UnitId, l.Quantity)).ToList(), send);
+            Lines.Select(l => new TransferLineInput(l.ProductId, l.UnitId, l.Quantity, l.Serials)).ToList(), send);
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<StockTransferHandler>().SaveAsync(command with { ApprovalId = approvalId }))
             is not { } saved)
         {
@@ -390,6 +469,13 @@ public sealed partial class TransferViewModel(
         ScanText = string.Empty;
         if (code.Length == 0)
         {
+            return;
+        }
+
+        if (Counts.FirstOrDefault(c => c.HasSerial(code)) is { } unitRow)
+        {
+            ErrorMessage = unitRow.Serials.Add(code) ? null : unitRow.Serials.Error;
+            InfoMessage = HasError ? null : $"{unitRow.Title}: {unitRow.Counted} {unitRow.UnitCode}";
             return;
         }
 
@@ -545,7 +631,8 @@ public sealed partial class TransferViewModel(
 
             if (quantity > 0)
             {
-                list.Add(new TransferQuantityInput(row.LineNumber, quantity));
+                list.Add(new TransferQuantityInput(row.LineNumber, quantity,
+                    row.Serials.Items.Count == 0 ? null : row.Serials.Texts));
             }
         }
 

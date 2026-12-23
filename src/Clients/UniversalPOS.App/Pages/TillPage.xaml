@@ -93,6 +93,10 @@
                             <Label Text="{Binding OrderDetail}" Style="{StaticResource Caption}" FontSize="14" />
                         </VerticalStackLayout>
                     </Border>
+                    <!-- What is being sold from a quotation, reservation or repair (docs/SPRINT-14.md) -->
+                    <Border Style="{StaticResource SoftPanel}" IsVisible="{Binding HasAgreedText}" Padding="10,8">
+                        <Label Text="{Binding AgreedText}" FontFamily="InterBold" TextColor="{StaticResource Primary}" />
+                    </Border>
                     <Label Text="Scan an item or tap a tile to start." Style="{StaticResource Caption}" Padding="4,12"
                            IsVisible="{Binding HasLines, Converter={StaticResource InvertedBoolConverter}}" />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" Spacing="4">
@@ -121,6 +125,9 @@
                                             <Label Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="14" />
                                             <Label Text="{Binding Line.StockWarning}" TextColor="{StaticResource Danger}" FontSize="14"
                                                    IsVisible="{Binding HasWarning}" />
+                                            <Label Text="{Binding UnitText}" Style="{StaticResource Caption}" FontSize="13" IsVisible="{Binding HasUnitText}" />
+                                            <Label Text="{Binding MissingText}" TextColor="{StaticResource WarningText}" FontAttributes="Bold" FontSize="14"
+                                                   IsVisible="{Binding HasMissing}" />
                                             <Label Text="{Binding KitchenText}" TextColor="{StaticResource Teal}" FontSize="13"
                                                    IsVisible="{Binding HasKitchenText}" />
                                         </VerticalStackLayout>
@@ -168,6 +175,7 @@
                                     <Entry Text="{Binding EditAmount}" Keyboard="Numeric" Placeholder="e.g. 100" ReturnCommand="{Binding ApplyLineCommand}" />
                                 </VerticalStackLayout>
                             </Grid>
+                            <controls:SerialBoxView BindingContext="{Binding EditSerials}" />
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                                 <VerticalStackLayout>
                                     <Label Text="Discount" Style="{StaticResource Caption}" />
@@ -251,6 +259,8 @@
                                 IsEnabled="{Binding CanEditCart}" />
                     </Grid>
                 </VerticalStackLayout>
+                <Button Text="{Binding SalespersonText}" Style="{StaticResource Small}" HorizontalOptions="Start" LineBreakMode="TailTruncation"
+                        Command="{Binding ChooseSalespersonCommand}" IsVisible="{Binding GadgetsOn}" IsEnabled="{Binding CanEditCart}" />
                 <!-- Open orders: eat first, pay later (Sprint 08e Step 2). -->
                 <FlexLayout Wrap="Wrap" Margin="0,0,-8,-8" IsVisible="{Binding FoodEnabled}">
                     <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Save order" Style="{StaticResource Small}" LineBreakMode="NoWrap"

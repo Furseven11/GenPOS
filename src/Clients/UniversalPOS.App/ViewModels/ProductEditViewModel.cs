@@ -9,6 +9,7 @@ using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Sales;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Gadgets;
 using Permissions = UniversalPOS.Domain.Identity.Permissions;
 
 namespace UniversalPOS.App.ViewModels;
@@ -327,6 +328,10 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         ScPwdQualified = d.ScPwdQualified;
         Bnpc = d.Bnpc;
         Returnable = d.Returnable;
+        SerialKindIndex = (int)d.SerialTracking;
+        Specs = d.Specs ?? string.Empty;
+        Warranty.Show(d.Warranty);
+        ShowGadget = AppChrome.Current?.Modules.Gadgets == true;
         IsActive = d.IsActive;
         PhotoPath = photos.PathFor(d.ImageFile);
 
@@ -622,6 +627,45 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
                 new RemovePackSizeCommand(id, row.UnitId, approvalId))))
         {
             await ReloadAsync();
+        }
+    }
+
+    // ---- Computers and gadgets (docs/SPRINT-14.md §1 and §2) -----------------------------------------------------------
+
+    [ObservableProperty]
+    public partial bool ShowGadget { get; set; }
+
+    /// <summary>In the order of <see cref="SerialTracking"/>.</summary>
+    public IReadOnlyList<string> SerialKinds { get; } =
+        ["No serial numbers", "Serial number per unit", "Phone or tablet with one IMEI", "Phone with two IMEIs"];
+
+    [ObservableProperty]
+    public partial int SerialKindIndex { get; set; }
+
+    [ObservableProperty]
+    public partial string Specs { get; set; } = string.Empty;
+
+    /// <summary>Blank = the warranty of the category.</summary>
+    public WarrantyEntry Warranty { get; } = new();
+
+    [RelayCommand]
+    private async Task SaveGadgetAsync()
+    {
+        if (ProductId is not { } id)
+        {
+            return;
+        }
+
+        if (!Warranty.TryRead(out var days, out var months, out var by))
+        {
+            ErrorMessage = "Type the warranty days and months as whole numbers, or leave them blank.";
+            return;
+        }
+
+        var command = new SetProductGadgetCommand(id, (SerialTracking)Math.Max(0, SerialKindIndex), Specs, days, months, by);
+        if (await RunAsync((sp, approvalId) => sp.GetRequiredService<ProductManagementHandler>().SetGadgetAsync(command with { ApprovalId = approvalId })))
+        {
+            Notify.Show(NoticeKind.Success, "Serial numbers, specs and warranty saved.");
         }
     }
 

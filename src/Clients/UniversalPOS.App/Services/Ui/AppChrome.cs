@@ -33,6 +33,9 @@ public sealed partial class AppChrome : ObservableObject
     /// <summary>Carinderia was switched off (e.g. on the portal) while orders were still open: they can be finished.</summary>
     private bool _openOrdersLeft;
 
+    /// <summary>Computers and gadgets was switched off while claims or deposits were still open: they can be finished.</summary>
+    private bool _gadgetsLeft;
+
     public AppChrome(ICurrentSession session, CommandRunner runner, IAppEnvironment environment, INavigator navigator)
     {
         _session = session;
@@ -51,7 +54,7 @@ public sealed partial class AppChrome : ObservableObject
             new NavItem(Icons.Restaurant, "Carinderia", Routes.Carinderia, _ => _modules.Food || _openOrdersLeft),
 
             // Computers and gadgets (Sprint 14): serials, claims, quotations, deposits and installments.
-            new NavItem(Icons.Smartphone, "Computers & gadgets", Routes.Gadgets, s => _modules.Gadgets && s.Has(Permissions.SalesSell)),
+            new NavItem(Icons.Smartphone, "Computers & gadgets", Routes.Gadgets, s => (_modules.Gadgets || _gadgetsLeft) && s.Has(Permissions.SalesSell)),
             new NavItem(Icons.Inventory2, "Products", Routes.Products, _ => true),
             new NavItem(Icons.StackedBarChart, "Stock", Routes.Stock, s => s.Has(Permissions.InventoryView)),
             new NavItem(Icons.Group, "Customers & utang", Routes.Customers, s => s.Has(Permissions.CustomersView)),
@@ -177,6 +180,15 @@ public sealed partial class AppChrome : ObservableObject
         {
             var (orders, _) = await _runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Food.OpenOrderHandler>().ListAsync());
             _openOrdersLeft = orders is { Count: > 0 };
+        }
+
+        _gadgetsLeft = false;
+        if (!_modules.Gadgets && current.Has(Permissions.SalesSell))
+        {
+            var (left, _) = await _runner.RunAsync<object>(async (sp, _) =>
+                (await sp.GetRequiredService<UniversalPOS.Application.Gadgets.JobHandler>().ListAsync(take: 1)).Count > 0
+                || (await sp.GetRequiredService<UniversalPOS.Application.Gadgets.ReservationHandler>().ListAsync(take: 1)).Count > 0);
+            _gadgetsLeft = left is true;
         }
 
         foreach (var item in Items)

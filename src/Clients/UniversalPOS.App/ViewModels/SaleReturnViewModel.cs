@@ -7,6 +7,7 @@ using UniversalPOS.App.Hardware;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Sales;
+using UniversalPOS.Domain.Gadgets;
 
 namespace UniversalPOS.App.ViewModels;
 
@@ -23,6 +24,34 @@ public sealed partial class ReturnLineRow(ReturnableLine line) : ObservableObjec
             : $"Sold {Numbers.Quantity(Line.Sold)} {Line.UnitCode}"
               + (Line.Returned > 0 ? $" · returned {Numbers.Quantity(Line.Returned)}" : string.Empty)
               + $" · {Numbers.Money(Line.NetPerUnit)} each";
+
+    /// <summary>The units still with the customer: scan or tap the ones that come back.</summary>
+    public SerialBox Serials { get; } = new();
+
+    /// <summary>Opens the scan box and lets the quantity follow it.</summary>
+    public void OpenSerials()
+    {
+        if (!CanReturn || Line.Serials is not { Count: > 0 } units)
+        {
+            return;
+        }
+
+        Serials.Open(SerialTracking.Serial, null, units, onlyChoices: true);
+        Serials.Changed += (_, _) => QuantityText = Serials.Items.Count == 0 ? string.Empty : Numbers.Quantity(Serials.Items.Count);
+    }
+
+    public void All()
+    {
+        foreach (var unit in Line.Serials ?? [])
+        {
+            if (Serials.IsOn && Serials.Items.All(i => i.Text != unit))
+            {
+                Serials.Add(unit);
+            }
+        }
+
+        QuantityText = Numbers.Quantity(Line.Left);
+    }
 
     public bool CanReturn => Line.Returnable && Line.Left > 0;
 
@@ -94,7 +123,9 @@ public sealed partial class SaleReturnViewModel(
         LineRows.Clear();
         foreach (var l in p.Lines)
         {
-            LineRows.Add(new ReturnLineRow(l));
+            var row = new ReturnLineRow(l);
+            row.OpenSerials();
+            LineRows.Add(row);
         }
 
         Methods.Clear();
@@ -111,7 +142,7 @@ public sealed partial class SaleReturnViewModel(
     {
         foreach (var row in LineRows.Where(r => r.CanReturn))
         {
-            row.QuantityText = Numbers.Quantity(row.Line.Left);
+            row.All();
         }
     }
 
@@ -135,7 +166,8 @@ public sealed partial class SaleReturnViewModel(
 
             if (quantity > 0)
             {
-                lines.Add(new ReturnLineInput(row.Line.LineNumber, quantity, row.Restock || !row.Line.TracksStock));
+                lines.Add(new ReturnLineInput(row.Line.LineNumber, quantity, row.Restock || !row.Line.TracksStock,
+                    row.Serials.Items.Count == 0 ? null : row.Serials.Texts));
             }
         }
 
