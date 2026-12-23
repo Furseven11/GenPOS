@@ -1,0 +1,45 @@
+@page "/problems"
+@inject ProviderClientsHandler Handler
+@inject IClock Clock
+
+<PageTitle>Problems · Provider portal</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Problems</h1>
+        <p class="muted">What went wrong and which client it happened to, newest first. Failed pages and requests stay here for 30 days.</p>
+    </div>
+</div>
+<section class="card">
+    <div class="segments problem-segments" role="navigation" aria-label="Show">
+        @foreach (var (key, name) in Filters)
+        {
+            <a class="segment @(key == Show ? "segment--on" : null)" href="@($"problems?show={key}")" aria-current="@(key == Show ? "true" : null)">@name (@All.Count(p => In(p, key)))</a>
+        }
+    </div>
+    <div class="problem-list"><ProblemRows Rows="All.Where(p => In(p, Show!)).ToList()" Now="Clock.UtcNow" ShowClient="true" /></div>
+</section>
+<p class="small muted">Only the page and the kind of error are shown, never what a client typed or recorded. Errors on a device that has no internet are not known here.</p>
+
+@code {
+    private static readonly (string Key, string Name)[] Filters = [("all", "All"), ("devices", "Devices"), ("errors", "Server errors"), ("owners", "Owners")];
+
+    [SupplyParameterFromQuery]
+    private string? Show { get; set; }
+
+    private IReadOnlyList<ProviderProblem> All { get; set; } = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Show = Filters.Any(f => f.Key == Show) ? Show : "all";
+        All = await Handler.ProblemsAsync();
+    }
+
+    private static bool In(ProviderProblem p, string show) => show switch
+    {
+        "devices" => p.Kind is "upload" or "quiet",
+        "errors" => p.Kind is "portal" or "cloud",
+        "owners" => p.Kind is "email" or "locked",
+        _ => true,
+    };
+}

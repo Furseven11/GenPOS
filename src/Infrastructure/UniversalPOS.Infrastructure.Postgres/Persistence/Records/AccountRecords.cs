@@ -93,3 +93,37 @@ public sealed class CloudStoreModuleRecord
     public bool Enabled { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
+
+/// <summary>
+/// <c>platform.stopped_features</c>: a feature the provider switched off for every client for now (Sprint 17). A row = off.
+/// Changed only through <c>provider.set_feature_stopped</c>.
+/// </summary>
+public sealed class CloudStoppedFeatureRecord
+{
+    public string Module { get; set; } = null!;
+    public DateTimeOffset StoppedAt { get; set; }
+}
+
+/// <summary>
+/// <c>platform.server_errors</c>: which page or request failed for which client, counted per day (Sprint 17). Never the
+/// message, an address or what was typed: those can hold a client's data and stay in the server's own log.
+/// </summary>
+public sealed class CloudServerErrorRecord
+{
+    public Guid Id { get; set; }
+    public DateOnly Day { get; set; }
+
+    /// <summary>portal or cloud.</summary>
+    public string Source { get; set; } = null!;
+
+    /// <summary>Null when nobody was signed in.</summary>
+    public Guid? TenantId { get; set; }
+
+    /// <summary>The route as written in the code, such as <c>/reports/{id}</c>, without its values.</summary>
+    public string Place { get; set; } = null!;
+
+    /// <summary>The kind of error only, such as <c>TimeoutException</c>.</summary>
+    public string Kind { get; set; } = null!;
+    public int Count { get; set; }
+    public DateTimeOffset LastAt { get; set; }
+}

@@ -82,3 +82,27 @@ internal sealed class CloudSupportVisitConfiguration : IEntityTypeConfiguration<
         b.HasOne<Domain.Organization.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class CloudStoppedFeatureConfiguration : IEntityTypeConfiguration<CloudStoppedFeatureRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudStoppedFeatureRecord> b)
+    {
+        b.ToTable("stopped_features", CloudDbContext.PlatformSchema);
+        b.HasKey(x => x.Module);
+        b.Property(x => x.Module).HasMaxLength(20);
+    }
+}
+
+internal sealed class CloudServerErrorConfiguration : IEntityTypeConfiguration<CloudServerErrorRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudServerErrorRecord> b)
+    {
+        b.ToTable("server_errors", CloudDbContext.PlatformSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Source).HasMaxLength(10).IsRequired();
+        b.Property(x => x.Place).HasMaxLength(120).IsRequired();
+        b.Property(x => x.Kind).HasMaxLength(80).IsRequired();
+        b.HasIndex(x => new { x.Day, x.Source, x.TenantId, x.Place, x.Kind }).IsUnique().AreNullsDistinct(false).HasDatabaseName("ux_server_errors_one_a_day");
+    }
+}

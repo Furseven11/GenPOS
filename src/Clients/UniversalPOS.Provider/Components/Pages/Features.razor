@@ -1,0 +1,42 @@
+@page "/features"
+@inject IProviderStore Store
+
+<PageTitle>Features · Provider portal</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Features</h1>
+        <p class="muted">The off switch: if a feature breaks, turn it off for every client until it is fixed. Each change asks your code.</p>
+    </div>
+</div>
+<section class="card card--narrow">
+    <h2 class="card-title">For all clients</h2>
+    <ul class="rows">
+        @foreach (var module in PlanFeatures.Stoppable)
+        {
+            var off = Stopped.FirstOrDefault(f => f.Module == module);
+            var name = PlanFeatures.Describe(module);
+            <li>
+                <span class="tile" aria-hidden="true"><Icon Name="@Say.ModuleIcon(module)" /></span>
+                <span class="rows-main"><strong>@name</strong>
+                    @if (off is not null)
+                    {
+                        <span class="muted small">Off since @Fmt.When(off.StoppedAt, Say.Manila)</span>
+                    }
+                </span>
+                <span class="flip-word">@(off is null ? "On" : "Off")</span>
+                <a class="flip @(off is null ? "flip--on" : null)" href="@($"features/{module}")" aria-label="@(off is null ? $"Turn off {name}" : $"Turn on {name}")"></a>
+            </li>
+        }
+    </ul>
+</section>
+<section class="card card--narrow gap-top">
+    <h2 class="card-title">Only for one client at a time</h2>
+    <p class="small">@string.Join(", ", PlanFeatures.SellingModules.Select(PlanFeatures.Describe)) are ways of selling. Turning one off for everyone would stop stores that have only that one, so it is changed on each client's page.</p>
+</section>
+
+@code {
+    private IReadOnlyList<StoppedFeature> Stopped { get; set; } = [];
+
+    protected override async Task OnInitializedAsync() => Stopped = await Store.StoppedFeaturesAsync();
+}

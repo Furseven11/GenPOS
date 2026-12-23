@@ -50,8 +50,13 @@ public sealed class AccountSeparationTests(PostgresFixture fixture)
             {
                 // Nobody reads which devices had a trial or what the provider wrote down, and the API can't open the portal's tables
                 // or the support visits at all.
-                (table == "platform.trial_devices" || table.StartsWith("provider.", StringComparison.Ordinal) || (role == "tm_api" && table == "platform.support_visits") || (role == "tm_api" && table.StartsWith("portal.", StringComparison.Ordinal))).ShouldBeTrue(table);
+                (table is "platform.trial_devices" or "platform.server_errors" || table.StartsWith("provider.", StringComparison.Ordinal) || (role == "tm_api" && table == "platform.support_visits") || (role == "tm_api" && table.StartsWith("portal.", StringComparison.Ordinal))).ShouldBeTrue(table);
                 continue;
+            }
+
+            if (table == "platform.stopped_features")
+            {
+                continue; // which features are off is the same for everyone and belongs to no account; ProviderSeparationTests checks who writes it
             }
 
             if (table is "portal.sign_ups" or "portal.sign_up_mails" or "portal.owner_invites")

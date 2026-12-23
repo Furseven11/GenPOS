@@ -7,7 +7,8 @@ namespace UniversalPOS.Application.Portal;
 
 /// <param name="Bought">False: shown as "Not bought" and can't be switched on.</param>
 /// <param name="EndsAt">The day an added module ends; null = no end.</param>
-public sealed record PortalModule(string Module, string Name, bool Bought, DateTimeOffset? EndsAt);
+/// <param name="Stopped">Switched off by the provider for every client for now (Sprint 17). Each store keeps its own switch.</param>
+public sealed record PortalModule(string Module, string Name, bool Bought, DateTimeOffset? EndsAt, bool Stopped = false);
 
 public sealed record PortalStoreModules(Guid StoreId, string StoreName, string StoreCode, IReadOnlySet<string> Off);
 
@@ -24,8 +25,8 @@ public sealed class PortalModulesHandler(IPortalQueries queries, IAccountStore a
         ArgumentNullException.ThrowIfNull(actor);
         var account = await accounts.ForTenantAsync(actor.TenantId, cancellationToken);
         var now = clock.UtcNow;
-        var modules = PlanFeatures.StoreModules.Select(m => new PortalModule(m, PlanFeatures.Describe(m), account?.Includes(m, now) ?? true,
-            account?.ModuleList.FirstOrDefault(x => x.Module == m) is { } own && own.IsActive(now) ? own.EndsAt : null)).ToList();
+        var modules = PlanFeatures.StoreModules.Select(m => new PortalModule(m, PlanFeatures.Describe(m), account?.Bought(m, now) ?? true,
+            account?.ModuleList.FirstOrDefault(x => x.Module == m) is { } own && own.IsActive(now) ? own.EndsAt : null, account?.IsStopped(m) == true)).ToList();
         var off = (await accounts.StoreModulesOffAsync(actor.TenantId, cancellationToken)).ToLookup(x => x.BranchId, x => x.Module);
         var stores = (await queries.StoresAsync(actor.TenantId, cancellationToken))
             .Select(s => new PortalStoreModules(s.Id, s.Name, s.Code, off[s.Id].ToHashSet(StringComparer.Ordinal))).ToList();
@@ -38,7 +39,7 @@ public sealed class PortalModulesHandler(IPortalQueries queries, IAccountStore a
         ArgumentNullException.ThrowIfNull(on);
         var view = await GetAsync(actor, cancellationToken);
         var store = view.Stores.FirstOrDefault(s => s.StoreId == storeId) ?? throw new PortalNotFoundException("That store is not in your business.");
-        var bought = view.Modules.Where(m => m.Bought).Select(m => m.Module).ToList();
+        var bought = view.Modules.Where(m => m.Bought && !m.Stopped).Select(m => m.Module).ToList();
         if (!PlanFeatures.SellingModules.Any(m => bought.Contains(m) && on.Contains(m)))
         {
             throw new PortalCatalogException($"{store.StoreName} needs at least one kind of selling switched on.");

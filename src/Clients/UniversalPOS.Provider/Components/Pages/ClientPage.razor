@@ -19,13 +19,7 @@ else
             <h1 class="page-title">@c.Name</h1>
             <p class="muted">Client no. @c.Number, since @Say.Date(c.CreatedAt)@(c.BusinessCode is null ? null : $", business code {c.BusinessCode}")</p>
         </div>
-        <div class="button-row">
-            @if (c.TenantId is not null)
-            {
-                <a class="btn btn-secondary" href="@($"clients/{Id}/records")"><Icon Name="receipt_long" /> Their records</a>
-            }
-            <a class="btn btn-secondary" href="@($"clients/{Id}/suspend")">@(c.Suspended ? "Resume" : "Suspend")</a>
-        </div>
+        <Badge Kind="@state.Kind" Text="@state.Text" />
     </div>
     @if (Message is not null)
     {
@@ -42,8 +36,10 @@ else
     <div class="board board--even">
         <div class="board-main stack">
             <section class="card">
-                <div class="card-head"><h2 class="card-title">Service</h2><Badge Kind="@state.Kind" Text="@state.Text" /></div>
+                <h2 class="card-title">Service</h2>
                 <dl class="kv">
+                    <dt>Joined</dt><dd>@Say.Date(c.CreatedAt)</dd>
+                    <dt>Last sign-in</dt><dd>@Say.Ago(c.LastSignIn, Now)</dd>
                     <dt>Plan</dt><dd>@c.PlanName</dd>
                     <dt>Ends</dt><dd>@Say.Ends(c)@(c.EndsAt is not null ? $", then {c.GraceDays} grace days" : null)</dd>
                     <dt>Stores</dt><dd>@Say.Of(c.Stores, c.StoreLimit)</dd>
@@ -63,6 +59,13 @@ else
                     <a class="btn btn-secondary" href="@($"clients/{Id}/service")">@(c.IsTrial ? "Move to a paid plan" : "Change plan or limits")</a>
                 </div>
             </section>
+            @if (Problems.Count > 0)
+            {
+                <section class="card">
+                    <h2 class="card-title">Problems</h2>
+                    <ProblemRows Rows="Problems" Now="Now" />
+                </section>
+            }
             <section class="card">
                 <h2 class="card-title">Devices</h2>
                 <DeviceRows Rows="Devices" Now="Now" Empty="No device yet. The owner links the first one from their own portal." />
@@ -73,6 +76,35 @@ else
             </section>
         </div>
         <div class="board-side">
+            <section class="card">
+                <h2 class="card-title">Quick actions</h2>
+                <ul class="acts">
+                    @foreach (var o in Owners)
+                    {
+                        <li><a class="act" href="@($"clients/{Id}/owners/{o.Id}/reset")"><Icon Name="key" /><span class="act-main">Send a sign-in reset
+                            @if (Owners.Count > 1)
+                            {
+                                <span class="muted small">@o.Email</span>
+                            }
+                        </span>
+                            @if (Invites.Any(i => i.UserId == o.Id))
+                            {
+                                <span class="act-state"><Icon Name="schedule" /> @(Invites.Any(i => i.UserId == o.Id && i.SentAt is not null) ? "Sent" : "Waiting")</span>
+                            }
+                        </a></li>
+                    }
+                    @if (c.TenantId is not null)
+                    {
+                        <li><a class="act" href="@($"clients/{Id}/records")"><Icon Name="visibility" /><span class="act-main">See what they see<span class="muted small">Only when the owner allows it</span></span></a></li>
+                    }
+                    <li><a class="act @(c.Suspended ? "act--on" : null)" href="@($"clients/{Id}/suspend")"><Icon Name="@(c.Suspended ? "check_circle" : "block")" /><span class="act-main">@(c.Suspended ? "Resume this client" : "Suspend this client")</span>
+                        @if (c.Suspended)
+                        {
+                            <span class="act-state act-state--error"><Icon Name="block" /> Suspended</span>
+                        }
+                    </a></li>
+                </ul>
+            </section>
             <section class="card">
                 <h2 class="card-title">Owner</h2>
                 @if (Notes.OwnerName.Length + Notes.Phone.Length > 0)
@@ -87,7 +119,6 @@ else
                                 <span class="muted small">@(o.Authenticator ? "Authenticator on" : "Setup not finished")@(o.Google ? ", Google linked" : null)@(o.Locked ? ", locked for some minutes" : null)</span>
                                 <span class="muted small">Last sign-in: @Fmt.When(o.LastSignIn, Say.Manila)</span>
                             </span>
-                            <a class="btn btn-secondary btn-small" href="@($"clients/{Id}/owners/{o.Id}/reset")">Reset</a>
                         </li>
                     }
                 </ul>
@@ -118,6 +149,10 @@ else
                             <span class="tile" aria-hidden="true"><Icon Name="@Say.ModuleIcon(m.Module)" /></span>
                             <input type="checkbox" class="switch" name="module" value="@m.Module" checked="@m.On" />
                             <span>@PlanFeatures.Describe(m.Module)
+                                @if (m.On && Stopped.Contains(m.Module))
+                                {
+                                    <Badge Kind="warning" Text="Off for everyone now" />
+                                }
                                 @if (m.On && m.EndsAt is { } until)
                                 {
                                     <span class="small muted">until @Say.Date(until)</span>
@@ -167,6 +202,10 @@ else
 
     private ProviderNotes Notes { get; set; } = ProviderNotes.Empty;
 
+    private IReadOnlyList<ProviderProblem> Problems { get; set; } = [];
+
+    private HashSet<string> Stopped { get; set; } = [];
+
     private DateTimeOffset Now { get; set; }
 
     private string? Message { get; set; }
@@ -192,6 +231,8 @@ else
         Modules = await Handler.ModulesAsync(Client);
         Activity = await Store.ActivityAsync(Client.Number, 15);
         Notes = await Store.NotesAsync(Id);
+        Problems = await Handler.ProblemsAsync(Id);
+        Stopped = (await Store.StoppedFeaturesAsync()).Select(f => f.Module).ToHashSet();
     }
 
     private Task ExtendAsync() => DoAsync(async actor =>

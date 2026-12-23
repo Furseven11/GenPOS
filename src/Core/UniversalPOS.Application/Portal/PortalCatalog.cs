@@ -44,7 +44,9 @@ public static class PortalPlan
         var account = await accounts.ForTenantAsync(actor.TenantId, cancellationToken);
         if (!HasCentral(account))
         {
-            throw new PortalCatalogException($"Changing products and staff on the portal is not in the {account!.Plan.Name} plan. Change them on your device.");
+            throw new PortalCatalogException(account!.IsStopped(PlanFeatures.Central)
+                ? "Changing products and staff on the portal is paused by your provider for now. Change them on your device."
+                : $"Changing products and staff on the portal is not in the {account!.Plan.Name} plan. Change them on your device.");
         }
     }
 }

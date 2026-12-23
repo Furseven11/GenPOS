@@ -2,10 +2,11 @@
 {
     <p class="empty">Nothing yet.</p>
 }
-<ul class="rows">
+<ul class="rows log">
     @foreach (var a in Rows)
     {
         <li>
+            <span class="log-dot" aria-hidden="true"><Icon Name="@Say.ActionIcon(a.Action)" /></span>
             <span class="rows-main"><strong>@Say.Action(a.Action)</strong><span class="muted small">@(ShowClient && !a.Detail.StartsWith('-') ? a.Detail : Say.Detail(a.Detail))</span></span>
             <span class="muted small">@Fmt.When(a.At, Say.Manila)</span>
         </li>

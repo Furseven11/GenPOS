@@ -118,6 +118,9 @@ permission checks in the Application layer for every command; denials and approv
   code, asked again for risky changes. `tm_provider` has no right on client tables; `tm_visit` reads report columns of one business only
   while `platform.visit_open()` is true, which only that business's owner can start. `ProviderSeparationTests` lists every right: a new one
   fails the test and is a privacy decision. Client reset links are made and emailed by the owner portal; the provider never sees them.
+- Problems and the off switch (Sprint 17, `docs/SPRINT-17.md`): the provider sees which client an error happened to, but only a fixed word or the
+  page's route and the kind of error, never its message. Switching a feature off for everyone needs the authenticator code; the database refuses
+  it for ways of selling.
 - Device licence (Sprint 11): signed with the ES256 device-token key over `upos-licence-v1`, bound to device and tenant. It limits
   what a plan includes; it is not copy protection. Someone who controls the device can remove it, and an unlinked install has none.
 - The machine id for "one trial per device" leaves the device only as a SHA-256 hash and is used for nothing else.

@@ -151,11 +151,84 @@ public sealed partial class ProviderClientTests(ProviderFactory factory)
     }
 
     [Fact]
+    public async Task The_list_shows_when_each_client_joined_and_last_signed_in_and_finds_them_by_mobile_number()
+    {
+        var (client, _) = await factory.SignedInAsync();
+        var (account, tenant, business) = await factory.ClientAsync();
+        (await client.GetStringAsync("/clients?q=" + business)).ShouldContain("Never");
+        await factory.RowsAsync($"""
+            INSERT INTO portal."AspNetUsers" (id, tenant_id, user_name, normalized_user_name, email, normalized_email, email_confirmed, phone_number_confirmed, two_factor_enabled,
+                lockout_enabled, access_failed_count, must_finish_setup, must_choose_password, display_name, created_at, account_id)
+                VALUES ('{tenant}', '{tenant}', '{tenant}', '{tenant}', '{tenant:N}@example.com', '{tenant:N}@EXAMPLE.COM', true, false, true, true, 0, false, false, 'Owner', now(), '{account}');
+            SET session_replication_role = replica;
+            INSERT INTO portal.audit_log (tenant_id, user_id, action, at, prev_hash, hash) VALUES ('{tenant}', '{tenant}', 'portal.signed_in', now() - interval '3 days', '', '{tenant}');
+            """);
+        await PostAsync(client, $"/clients/{account}", new() { ["business"] = "", ["owner"] = "Nena", ["phone"] = "0918" + tenant.ToString("N")[^6..], ["note"] = "" }, "notes");
+        foreach (var sort in new[] { "number", "name", "joined", "seen", "plan", "nonsense" })
+        {
+            var page = await client.GetStringAsync($"/clients?sort={sort}&q=0918{tenant.ToString("N")[^6..]}");
+            page.ShouldContain(business);
+            page.ShouldContain("3 days ago");
+        }
+    }
+
+    [Fact]
+    public async Task Problems_name_the_client_but_never_what_was_in_the_record()
+    {
+        var (client, _) = await factory.SignedInAsync();
+        var (account, tenant, business) = await factory.ClientAsync();
+        await factory.RowsAsync($"""
+            SET session_replication_role = replica;
+            INSERT INTO sync.sync_inbox (id, event_id, tenant_id, branch_id, source_device_id, event_type, aggregate_type, aggregate_id, schema_version, payload, occurred_at, received_at, processing_status, error)
+                VALUES (gen_random_uuid(), gen_random_uuid(), '{tenant}', '{tenant}', '{tenant}', 'sales.sale.completed', 'sale', gen_random_uuid(), 1, '[]', now(), now(), 'parked',
+                    'Unreadable record: The input string ''Juan dela Cruz'' was not in a correct format.');
+            SELECT platform.log_error('portal', '{tenant}', '/reports/sales', 'TimeoutException')::text;
+            SELECT platform.log_error('portal', '{tenant}', '/reports/sales', 'TimeoutException')::text;
+            """);
+        foreach (var path in new[] { "/problems", $"/clients/{account}" })
+        {
+            var page = await client.GetStringAsync(path);
+            page.ShouldContain("1 upload was set aside");
+            page.ShouldContain("The server could not read what was sent");
+            page.ShouldContain("A page of the owner portal failed 2 times");
+            page.ShouldNotContain("Juan");
+        }
+
+        (await client.GetStringAsync("/problems")).ShouldContain(business);
+        (await client.GetStringAsync("/problems?show=owners")).ShouldNotContain(business);
+        var (other, _, _) = await factory.ClientAsync();
+        (await client.GetStringAsync($"/clients/{other}")).ShouldNotContain("set aside</strong>");
+    }
+
+    [Fact]
+    public async Task The_off_switch_needs_the_code_and_never_stops_a_way_of_selling()
+    {
+        var (client, email) = await factory.SignedInAsync();
+        async Task<List<string>> OffAsync() => await factory.RowsAsync("SELECT module FROM platform.stopped_features ORDER BY 1");
+        const string path = "/features/eservices";
+        (await (await PostAsync(client, path, new() { ["reason"] = "x", ["code"] = "000000" })).Content.ReadAsStringAsync()).ShouldContain("not right");
+        (await OffAsync()).ShouldBeEmpty();
+        PathOf(await PostAsync(client, path, new() { ["reason"] = "wrong fees", ["code"] = await factory.CodeAsync(email) })).ShouldBe("/features");
+        (await OffAsync()).ShouldBe(["eservices"]);
+        (await client.GetStringAsync("/")).ShouldContain("off for every client");
+        var log = await client.GetStringAsync("/activity");
+        log.ShouldContain("Feature switched off for everyone");
+        log.ShouldContain("wrong fees");
+        factory.Forget(email);
+        PathOf(await PostAsync(client, path, new() { ["reason"] = "", ["code"] = await factory.CodeAsync(email) })).ShouldBe("/features");
+        (await OffAsync()).ShouldBeEmpty();
+        foreach (var no in new[] { "store", "food", "fastfood", "gadgets", "nonsense" })
+        {
+            (await client.GetStringAsync("/features/" + no)).ShouldContain("Feature not found");
+        }
+    }
+
+    [Fact]
     public async Task Every_page_opens_with_nothing_blocked_by_the_page_rules()
     {
         var (client, _) = await factory.SignedInAsync();
         var (account, tenant, _) = await factory.ClientAsync();
-        foreach (var path in new[] { "/", "/clients", "/clients/new", $"/clients/{account}", $"/clients/{account}/service", $"/clients/{account}/suspend", $"/devices/{tenant}/block", "/devices", "/plans", "/activity" })
+        foreach (var path in new[] { "/", "/clients", "/clients/new", $"/clients/{account}", $"/clients/{account}/service", $"/clients/{account}/suspend", $"/devices/{tenant}/block", "/devices", "/plans", "/activity", "/problems", "/problems?show=errors", "/features", "/features/eservices", "/clients?sort=seen" })
         {
             var response = await client.GetAsync(path);
             response.StatusCode.ShouldBe(HttpStatusCode.OK, path);

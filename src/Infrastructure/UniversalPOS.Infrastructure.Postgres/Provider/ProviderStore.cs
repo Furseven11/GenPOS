@@ -9,10 +9,10 @@ namespace UniversalPOS.Infrastructure.Postgres.Provider;
 internal sealed class ProviderStore(ProviderDbContext db, IClock clock) : IProviderStore
 {
     public async Task<IReadOnlyList<ProviderClient>> ClientsAsync(CancellationToken cancellationToken = default) =>
-        await db.Database.SqlQuery<ProviderClient>($"SELECT * FROM provider.client_list() ORDER BY client_number").ToListAsync(cancellationToken);
+        await db.Database.SqlQuery<ProviderClient>($"SELECT l.*, c.last_sign_in, c.owner_name, c.phone FROM provider.client_list() l JOIN provider.client_contacts() c ON c.account_id = l.account_id ORDER BY client_number").ToListAsync(cancellationToken);
 
     public async Task<ProviderClient?> ClientAsync(Guid accountId, CancellationToken cancellationToken = default) =>
-        (await db.Database.SqlQuery<ProviderClient>($"SELECT * FROM provider.client_list() WHERE account_id = {accountId}").ToListAsync(cancellationToken)).SingleOrDefault();
+        (await db.Database.SqlQuery<ProviderClient>($"SELECT l.*, c.last_sign_in, c.owner_name, c.phone FROM provider.client_list() l JOIN provider.client_contacts() c ON c.account_id = l.account_id WHERE l.account_id = {accountId}").ToListAsync(cancellationToken)).SingleOrDefault();
 
     public async Task<IReadOnlyList<ProviderDevice>> DevicesAsync(Guid? accountId = null, CancellationToken cancellationToken = default) =>
         await db.Database.SqlQuery<ProviderDevice>(
@@ -37,6 +37,15 @@ internal sealed class ProviderStore(ProviderDbContext db, IClock clock) : IProvi
     public async Task<IReadOnlyList<ProviderActivity>> ActivityAsync(string? clientNumber, int max, CancellationToken cancellationToken = default) =>
         await db.Database.SqlQuery<ProviderActivity>($"SELECT id, action, coalesce(detail, '') AS detail, at FROM provider.activity({clientNumber}, {max}) ORDER BY id DESC")
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ProviderProblem>> ProblemsAsync(CancellationToken cancellationToken = default) =>
+        await db.Database.SqlQuery<ProviderProblem>($"SELECT * FROM provider.problem_list() ORDER BY at DESC LIMIT 500").ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<StoppedFeature>> StoppedFeaturesAsync(CancellationToken cancellationToken = default) =>
+        await db.Database.SqlQuery<StoppedFeature>($"SELECT * FROM provider.stopped_features()").ToListAsync(cancellationToken);
+
+    public Task<bool> SetFeatureStoppedAsync(string module, bool stopped, CancellationToken cancellationToken = default) =>
+        CallAsync<bool>($"SELECT provider.set_feature_stopped({module}, {stopped}) AS \"Value\"", cancellationToken);
 
     public async Task<ProviderNotes> NotesAsync(Guid accountId, CancellationToken cancellationToken = default) =>
         await db.Clients.AsNoTracking().Where(c => c.AccountId == accountId).Select(c => new ProviderNotes(c.BusinessName, c.OwnerName, c.Phone, c.Note))

@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Application.Portal;
@@ -50,6 +51,47 @@ public sealed class PortalPlanTests(PortalFactory factory)
         await Should.ThrowAsync<PortalCatalogException>(() => products.SaveAsync(actor, new PortalProductSave(Guid.NewGuid(), 1, "x", null, null, true,
             new Dictionary<string, decimal?>())));
         (await Should.ThrowAsync<CloudRequestException>(() => devices.CreateJoinCodeAsync(actor, branch, 24, null))).Message.ShouldContain("1 device");
+    }
+
+    [Fact]
+    public async Task A_feature_the_provider_paused_is_off_on_the_portal_and_says_so()
+    {
+        var (_, email) = await TrialAsync("UNLIMITED");
+        var client = await SignedInAsync(email);
+        await using var db = factory.OpenAll();
+        db.StoppedFeatures.Add(new CloudStoppedFeatureRecord { Module = "central", StoppedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync();
+        try
+        {
+            var page = await client.GetStringAsync("/products");
+            page.ShouldContain("Paused by your provider");
+            page.ShouldNotContain("Not in your plan");
+        }
+        finally
+        {
+            db.StoppedFeatures.RemoveRange(db.StoppedFeatures);
+            await db.SaveChangesAsync();
+        }
+
+        (await client.GetStringAsync("/products")).ShouldNotContain("Paused by your provider");
+    }
+
+    [Fact]
+    public async Task A_page_that_fails_is_counted_for_the_provider_without_its_message()
+    {
+        var (tenant, email) = await TrialAsync("UNLIMITED");
+        await using var broken = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+            s.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalReportQueries>(_ => throw new TimeoutException("Juan dela Cruz"))));
+        var client = await SignedInAsync(email, broken);
+        for (var i = 0; i < 2; i++)
+        {
+            (await client.GetAsync("/")).StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+        }
+
+        await using var db = factory.OpenAll();
+        var row = db.ServerErrors.Where(e => e.TenantId == tenant).ToList().ShouldHaveSingleItem();
+        (row.Source, row.Kind, row.Count).ShouldBe(("portal", "TimeoutException", 2));
+        row.Place.ShouldNotContain("Juan");
     }
 
     [Fact]
@@ -129,9 +171,9 @@ public sealed class PortalPlanTests(PortalFactory factory)
         return branch.Id;
     }
 
-    private async Task<HttpClient> SignedInAsync(string email)
+    private async Task<HttpClient> SignedInAsync(string email, WebApplicationFactory<Program>? portal = null)
     {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var client = (portal ?? factory).CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         await PortalSetupTests.PostAsync(client, "/login", await client.GetStringAsync("/login"),
             new() { ["Input.Email"] = email, ["Input.Password"] = "temporary password 1" });
         (await PortalSetupTests.PostAsync(client, "/login/code", await client.GetStringAsync("/login/code"),

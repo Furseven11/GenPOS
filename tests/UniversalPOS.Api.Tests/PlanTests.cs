@@ -94,6 +94,25 @@ public sealed class PlanTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_feature_switched_off_for_everyone_is_off_in_every_licence_and_comes_back()
+    {
+        using var device = new TestDevice(factory);
+        var enrolled = await device.EnrolAsync(await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.LinkBusiness), TestDevice.NewBusiness());
+        await SqlAsync("INSERT INTO platform.stopped_features (module, stopped_at) VALUES ('eservices', now())");
+        try
+        {
+            var off = await LicenceAsync(enrolled.Tokens.AccessToken);
+            off.Off.ShouldBe(["eservices"]);
+        }
+        finally
+        {
+            await SqlAsync("DELETE FROM platform.stopped_features");
+        }
+
+        (await LicenceAsync(enrolled.Tokens.AccessToken)).Off.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task A_join_code_made_before_the_limit_was_reached_does_not_get_around_it()
     {
         using var first = new TestDevice(factory);

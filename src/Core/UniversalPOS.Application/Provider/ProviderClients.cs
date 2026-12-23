@@ -173,6 +173,42 @@ public sealed class ProviderClientsHandler(IProviderStore store, IIdGenerator id
             }, cancellationToken);
     }
 
+    /// <summary>
+    /// The off switch (Sprint 17): takes a feature away from every client until it is switched on again, for when it breaks. What
+    /// each client bought and each store's own switches stay as they are.
+    /// </summary>
+    public async Task SetFeatureStoppedAsync(ProviderActor actor, string module, bool stopped, string? reason, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        if (!PlanFeatures.Stoppable.Contains(module))
+        {
+            throw new ProviderException("That can't be switched off for everyone. A way of selling is changed on each client's own page.");
+        }
+
+        await store.ExecuteAsync(async ct =>
+        {
+            if (!await store.SetFeatureStoppedAsync(module, stopped, ct))
+            {
+                throw new ProviderException($"{PlanFeatures.Describe(module)} is already {(stopped ? "off" : "on")}.");
+            }
+
+            await store.AuditAsync(null, actor.UserId, stopped ? "provider.feature_stopped" : "provider.feature_started",
+                $"- {PlanFeatures.Describe(module)}: {Short(reason, "no reason given")}", ct);
+        }, cancellationToken);
+    }
+
+    /// <summary>Everything that needs a look, newest first: what the server logged, and devices that stopped uploading.</summary>
+    /// <param name="accountId">One client's only.</param>
+    public async Task<IReadOnlyList<ProviderProblem>> ProblemsAsync(Guid? accountId = null, CancellationToken cancellationToken = default)
+    {
+        var now = clock.UtcNow;
+        var quiet = (await store.DevicesAsync(accountId, cancellationToken))
+            .Where(d => !d.Blocked && d.LastUploadAt is { } last && now - last > Portal.PortalDashboardHandler.QuietDevice)
+            .Select(d => new ProviderProblem("quiet", d.AccountId, d.ClientNumber, d.Business, d.Name, d.Store, string.Empty, 1, d.LastUploadAt!.Value));
+        return (await store.ProblemsAsync(cancellationToken)).Where(p => accountId is null || p.AccountId == accountId).Concat(quiet)
+            .OrderByDescending(p => p.At).ToList();
+    }
+
     /// <summary>Blocks one device: its next contact with the cloud is refused. What is on the device stays there.</summary>
     public async Task BlockDeviceAsync(ProviderActor actor, ProviderDevice device, string? reason, CancellationToken cancellationToken = default)
     {

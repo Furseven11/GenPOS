@@ -283,6 +283,10 @@ reused), max_stores and max_devices (empty = the plan's); new `platform.support_
 `portal.owner_invites` (only the hash of a link's code). Schema `provider`: its own sign-in tables, `clients` (the provider's notes) and the
 functions `tm_provider` may call. Rights: `deployment/cloud/db-roles.sql`.
 
+**Sprint 17 cloud (PostgreSQL)** — migration `S17_AdminPage`: `platform.stopped_features` (module, stopped_at; a row = off for every client) and
+`platform.server_errors` (day, source, tenant, route, kind of error, count, last time; no message or value, gone after 90 days). Both are written
+through functions only. `S17_ProviderAdminPage`: four functions for `tm_provider` (docs/SPRINT-17.md §4).
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

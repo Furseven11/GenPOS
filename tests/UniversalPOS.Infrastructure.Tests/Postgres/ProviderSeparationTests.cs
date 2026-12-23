@@ -232,6 +232,22 @@ public sealed class ProviderSeparationTests(PostgresFixture fixture)
         (await store.InvitesAsync(id)).Single().Email.ShouldBe(email);
     }
 
+    [Fact]
+    public async Task Stopping_a_way_of_selling_is_refused_by_the_database_and_clients_can_not_touch_the_switch()
+    {
+        (await Should.ThrowAsync<PostgresException>(() => RowsAsync("tm_provider", null, "SELECT provider.set_feature_stopped('store', true)::text")))
+            .MessageText.ShouldContain("way of selling");
+        foreach (var role in new[] { "tm_api", "tm_portal" })
+        {
+            await RefusedAsync(role, null, "INSERT INTO platform.stopped_features (module, stopped_at) VALUES ('credit', now())");
+            await RefusedAsync(role, null, "SELECT count(*)::text FROM platform.server_errors");
+            await RefusedAsync(role, null, "SELECT provider.set_feature_stopped('credit', true)::text");
+        }
+
+        await RefusedAsync("tm_provider", null, "SELECT count(*)::text FROM platform.server_errors");
+        await RefusedAsync("tm_provider", null, "SELECT platform.log_error('portal', null, 'x', 'y')::text");
+    }
+
     private static NewClient New(string email, string plan, params string[] modules) =>
         new("Test store", "Owner", email, "0917", "note", new(plan, null, null, null), modules);
 

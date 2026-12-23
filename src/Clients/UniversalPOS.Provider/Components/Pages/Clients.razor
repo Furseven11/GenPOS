@@ -16,13 +16,14 @@
     <div class="toolbar">
         <form method="get" action="clients" role="search" class="search">
             <Icon Name="search" />
-            <input type="search" name="q" value="@Q" class="input" placeholder="Name, client number or email" aria-label="Find a client" />
+            <input type="search" name="q" value="@Q" class="input" placeholder="Name, number, email or mobile" aria-label="Find a client" />
             <input type="hidden" name="show" value="@Show" />
+            <input type="hidden" name="sort" value="@Sort" />
         </form>
         <div class="segments" role="navigation" aria-label="Show">
             @foreach (var (key, name) in Filters)
             {
-                <a class="segment @(key == Show ? "segment--on" : null)" href="@Link(key)" aria-current="@(key == Show ? "true" : null)">@name</a>
+                <a class="segment @(key == Show ? "segment--on" : null)" href="@Link(key, Sort!)" aria-current="@(key == Show ? "true" : null)">@name</a>
             }
         </div>
         <p class="toolbar-note"><strong>@Rows.Count</strong> @(Rows.Count == 1 ? "client" : "clients")</p>
@@ -31,13 +32,19 @@
         <table class="table">
             <thead>
                 <tr>
-                    <th scope="col">No.</th>
-                    <th scope="col">Business and owner</th>
-                    <th scope="col" class="wide">Plan</th>
-                    <th scope="col" class="num wide">Stores</th>
-                    <th scope="col" class="num wide">Devices</th>
-                    <th scope="col" class="wide">Ends</th>
-                    <th scope="col">State</th>
+                    @foreach (var (key, name, css) in Columns)
+                    {
+                        <th scope="col" class="@css" aria-sort="@(key == Sort ? key is "joined" or "seen" ? "descending" : "ascending" : null)">
+                            @if (key is null)
+                            {
+                                @name
+                            }
+                            else
+                            {
+                                <a class="sort @(key == Sort ? "sort--on" : null)" href="@Link(Show!, key)">@name<Icon Name="@(key is "joined" or "seen" ? "arrow_downward" : "arrow_upward")" /></a>
+                            }
+                        </th>
+                    }
                 </tr>
             </thead>
             <tbody>
@@ -50,11 +57,11 @@
                     var s = Say.State(c, Clock.UtcNow);
                     <tr>
                         <td>@c.Number</td>
-                        <td><a class="row-link" href="@($"clients/{c.AccountId}")">@c.Name</a><div class="muted small">@c.OwnerEmail</div></td>
-                        <td class="wide">@c.PlanName</td>
-                        <td class="num wide">@Say.Of(c.Stores, c.StoreLimit)</td>
-                        <td class="num wide">@Say.Of(c.Devices, c.DeviceLimit)</td>
-                        <td class="when wide">@Say.Ends(c)</td>
+                        <td><span class="who"><span class="avatar" aria-hidden="true">@Say.Initial(c.Name)</span><span><a class="row-link" href="@($"clients/{c.AccountId}")">@c.Name</a><span class="muted small">@c.OwnerEmail</span></span></span></td>
+                        <td class="when wide">@Say.Date(c.CreatedAt)</td>
+                        <td class="when wide">@Say.Ago(c.LastSignIn, Clock.UtcNow)</td>
+                        <td class="wide">@c.PlanName<div class="muted small">@(c.EndsAt is null ? Say.Ends(c) : "until " + Say.Ends(c))</div></td>
+                        <td class="num wide">@Say.Of(c.Devices, c.DeviceLimit)<div class="muted small">@(c.Stores == 1 ? "1 store" : $"{c.Stores} stores")</div></td>
                         <td><Badge Kind="@s.Kind" Text="@s.Text" /></td>
                     </tr>
                 }
@@ -66,6 +73,14 @@
 @code {
     private static readonly (string Key, string Name)[] Filters =
         [("all", "All"), ("active", "Active"), ("trial", "Trials"), ("ending", "Ending"), ("waiting", "Not started"), ("suspended", "Suspended")];
+
+    // The sorts by date start with the newest. Without a key a column doesn't sort.
+    private static readonly (string? Key, string Name, string? Css)[] Columns =
+        [("number", "No.", null), ("name", "Business and owner", null), ("joined", "Joined", "wide"), ("seen", "Last sign-in", "wide"), ("plan", "Plan", "wide"),
+         (null, "Devices", "num wide"), (null, "State", null)];
+
+    [SupplyParameterFromQuery]
+    private string? Sort { get; set; }
 
     [SupplyParameterFromQuery]
     private string? Q { get; set; }
@@ -80,12 +95,22 @@
     protected override async Task OnParametersSetAsync()
     {
         Show = Filters.Any(f => f.Key == Show) ? Show : "all";
+        Sort = Columns.Any(c => c.Key is not null && c.Key == Sort) ? Sort : "number";
         var clients = await Store.ClientsAsync();
         All = clients.Count;
         var words = (Q ?? string.Empty).Trim();
         Rows = clients.Where(c => Matches(c, Clock.UtcNow) && (words.Length == 0
-            || new[] { c.Number, c.Name, c.OwnerEmail, c.BusinessCode }.Any(t => t?.Contains(words, StringComparison.OrdinalIgnoreCase) == true)
-            || (int.TryParse(words, out var n) && n == c.ClientNumber))).ToList();
+            || new[] { c.Number, c.Name, c.OwnerEmail, c.BusinessCode, c.OwnerName, c.Phone }.Any(t => t?.Contains(words, StringComparison.OrdinalIgnoreCase) == true)
+            || (int.TryParse(words, out var n) && n == c.ClientNumber)))
+            .ToList();
+        Rows = Sort switch
+        {
+            "name" => Rows.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+            "joined" => Rows.OrderByDescending(c => c.CreatedAt).ToList(),
+            "seen" => Rows.OrderByDescending(c => c.LastSignIn.HasValue).ThenByDescending(c => c.LastSignIn).ToList(),
+            "plan" => Rows.OrderBy(c => c.PlanName, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.EndsAt ?? DateTimeOffset.MaxValue).ToList(),
+            _ => Rows,
+        };
     }
 
     private bool Matches(ProviderClient c, DateTimeOffset now) => (Show, ProviderClientsHandler.StateOf(c, now)) switch
@@ -98,5 +123,5 @@
         _ => true,
     };
 
-    private string Link(string show) => $"clients?show={show}" + (string.IsNullOrWhiteSpace(Q) ? string.Empty : "&q=" + Uri.EscapeDataString(Q));
+    private string Link(string show, string sort) => $"clients?show={show}&sort={sort}" + (string.IsNullOrWhiteSpace(Q) ? string.Empty : "&q=" + Uri.EscapeDataString(Q));
 }
