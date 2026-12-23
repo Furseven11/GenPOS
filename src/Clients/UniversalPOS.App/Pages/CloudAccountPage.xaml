@@ -21,8 +21,18 @@
                 <Button Text="Link business" Command="{Binding LinkCommand}" IsEnabled="{Binding IsNotBusy}" />
             </VerticalStackLayout>
 
+            <VerticalStackLayout IsVisible="{Binding NeedsReconnect}" Spacing="10">
+                <Label Text="Make a device code for this store on the owner portal (Devices), then type it here. All records, receipt numbers and waiting uploads on this device are kept."
+                       Style="{StaticResource Caption}" />
+                <Label Text="Device code" />
+                <Entry Text="{Binding ActivationCode}" Placeholder="XXXX-XXXX-XXXX" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                <Label Text="Owner password" />
+                <Entry Text="{Binding OwnerPassword}" IsPassword="True" />
+                <Button Text="Reconnect this device" Command="{Binding ReconnectCommand}" IsEnabled="{Binding IsNotBusy}" />
+            </VerticalStackLayout>
+
             <Button Text="Check connection with the cloud" Style="{StaticResource SecondaryButton}"
-                    Command="{Binding VerifyCommand}" IsVisible="{Binding IsLinked}" />
+                    Command="{Binding VerifyCommand}" IsVisible="{Binding CanCheck}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
             <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />

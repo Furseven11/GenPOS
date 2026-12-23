@@ -99,7 +99,8 @@ public static class Permissions
         new(RolesManage, "Create roles and change their permissions", Approvable: true),
         new(BranchesManage, "Add, edit and close stores", Approvable: true),
         new(BusinessEdit, "Edit the business profile", Approvable: true),
-        new(BusinessLink, "Link this business to a cloud account", Approvable: false),
+        // Allowed while read-only, or a removed device could never be reconnected.
+        new(BusinessLink, "Link this business to a cloud account", Approvable: false, ReadOnly: true),
         new(SettingsEdit, "Change security and device settings", Approvable: true),
         new(SecurityUnlockUser, "Unlock users locked out after wrong PINs", Approvable: true),
         new(AuditView, "View the audit log", Approvable: true, ReadOnly: true),

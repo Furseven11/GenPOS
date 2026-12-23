@@ -137,7 +137,18 @@ public sealed partial class EnrolDeviceHandler(
                 throw Conflict("This device id belongs to another business.");
             }
 
+            if (request.Device.ExpectedBranchId is { } expected && expected != branch.Id)
+            {
+                throw Conflict("This code is for another store. Make a code for this device's own store.");
+            }
+
             var device = await store.GetDeviceAsync(request.Device.DeviceId, ct);
+            if (device is not null && await store.IsContinuedByAnotherCounterAsync(device.Id, ct))
+            {
+                // Two devices must never issue the same receipt numbers.
+                throw Conflict("Another counter already continues this device's receipt numbers, so it can't be connected again.");
+            }
+
             if (device is null)
             {
                 device = Try(() => new Device(request.Device.DeviceId, branch, request.Device.DeviceName, ParsePlatform(request.Device.Platform),
@@ -154,12 +165,14 @@ public sealed partial class EnrolDeviceHandler(
             {
                 store.Add(new DeviceCredential(ids.NewId(), device.Id, tenant.Id, branch.Id, request.PublicKey, DeviceSigning.Algorithm, now));
             }
-            else if (credential.IsActive)
+            else if (credential.IsActive && await store.HasLiveRefreshTokenAsync(device.Id, now, ct))
             {
                 throw Conflict("This device is already enrolled. Revoke it first to enrol it again.");
             }
             else
             {
+                // Blocked, or still allowed but with no sign-in left that works (reuse or expiry): only a new code helps.
+                credential.Revoke("sign-in ended; connected again", now);
                 credential.Reactivate(request.PublicKey, branch.Id, now);
                 await store.RevokeRefreshTokensAsync(device.Id, null, now, ct);
             }
@@ -350,9 +363,19 @@ public sealed partial class RefreshDeviceTokenHandler(
                 return;
             }
 
+            if (token is { UsedAt: not null, RevokedAt: null } && now < token.ExpiresAt && !await store.WasFamilyUsedAfterAsync(token, ct))
+            {
+                // The answer to the last refresh never arrived (connection lost, app closed), so the device still holds the
+                // old token. The signature above proves it is the enrolled device: replace the token it never received.
+                await store.RevokeUnusedTokensAsync(token.FamilyId, now, ct);
+                LogAnswerLost(logger, request.DeviceId);
+                result = tokens.Issue(credential.DeviceId, credential.TenantId, credential.BranchId, token.FamilyId, now);
+                return;
+            }
+
             if (token.IsSpent)
             {
-                // A rotated token came back: it was copied. Kill the whole family (docs/SECURITY.md §3).
+                // An older rotated token came back: it was copied. Kill the whole family (docs/SECURITY.md §3).
                 await store.RevokeRefreshTokensAsync(request.DeviceId, token.FamilyId, now, ct);
                 LogReuse(logger, request.DeviceId, token.FamilyId);
                 failure = new(DeviceProblemTypes.TokenReuse, 401, "This sign-in was already used. The device must be linked again.");
@@ -389,6 +412,9 @@ public sealed partial class RefreshDeviceTokenHandler(
 
     private static CloudRequestException Revoked() =>
         new(DeviceProblemTypes.DeviceRevoked, 401, "This device was revoked by the business owner.");
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Device {DeviceId} never got its last sign-in answer; issued a new one")]
+    private static partial void LogAnswerLost(ILogger logger, Guid deviceId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Refresh token reuse for device {DeviceId}; family {FamilyId} revoked")]
     private static partial void LogReuse(ILogger logger, Guid deviceId, Guid familyId);

@@ -95,6 +95,27 @@ internal sealed class CloudDeviceStore(CloudDbContext db) : ICloudDeviceStore
         }
     }
 
+    public Task<bool> WasFamilyUsedAfterAsync(DeviceRefreshToken token, CancellationToken cancellationToken = default) =>
+        db.DeviceRefreshTokens.AnyAsync(t => t.FamilyId == token.FamilyId && t.Id != token.Id && t.UsedAt != null && t.UsedAt >= token.UsedAt,
+            cancellationToken);
+
+    public async Task RevokeUnusedTokensAsync(Guid familyId, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        foreach (var t in await db.DeviceRefreshTokens.Where(t => t.FamilyId == familyId && t.UsedAt == null && t.RevokedAt == null)
+                     .ToListAsync(cancellationToken))
+        {
+            t.Revoke(now);
+        }
+    }
+
+    public Task<bool> HasLiveRefreshTokenAsync(Guid deviceId, DateTimeOffset now, CancellationToken cancellationToken = default) =>
+        db.DeviceRefreshTokens.AnyAsync(t => t.DeviceId == deviceId && t.UsedAt == null && t.RevokedAt == null && t.ExpiresAt > now, cancellationToken);
+
+    public async Task<bool> IsContinuedByAnotherCounterAsync(Guid deviceId, CancellationToken cancellationToken = default) =>
+        (await db.Database.SqlQuery<bool>(
+            $"SELECT EXISTS (SELECT 1 FROM sync.counter_continuations WHERE from_device_id = {deviceId}) AS \"Value\"")
+            .ToListAsync(cancellationToken)).Single();
+
     public Task<DeviceNonce?> FindNonceAsync(Guid deviceId, string nonceHash, CancellationToken cancellationToken = default) =>
         db.DeviceNonces.FirstOrDefaultAsync(n => n.DeviceId == deviceId && n.NonceHash == nonceHash, cancellationToken);
 

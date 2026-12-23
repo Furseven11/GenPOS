@@ -126,5 +126,17 @@ public sealed class CloudLinkTests : IDisposable
         _app.Clock.Advance(TimeSpan.FromHours(25));
         (await _app.Get<DeviceCloudLinkHandler>().GetStatusAsync()).IsReadOnly.ShouldBeTrue();
         _app.Store.Tenants.ShouldHaveSingleItem(); // local data kept
+
+        // Read-only must not stop the owner from putting the device back.
+        var store = _app.Store.Branches.Single();
+        _app.Cloud.FailWith = null;
+        _app.Cloud.JoinSnapshot = _app.Cloud.Enrolments.Single().Business;
+        await _app.Get<DeviceCloudLinkHandler>().ReconnectAsync(new ReconnectDeviceCommand("abcd-efgh-jkmn", "owner-password-1"));
+        _app.Cloud.Enrolments[^1].Business.ShouldBeNull();
+        _app.Cloud.Enrolments[^1].Device.ExpectedBranchId.ShouldBe(store.Id);
+        var back = await _app.Get<DeviceCloudLinkHandler>().GetStatusAsync();
+        back.RevokedAt.ShouldBeNull();
+        back.IsReadOnly.ShouldBeFalse();
+        back.NeedsReconnect.ShouldBeFalse();
     }
 }

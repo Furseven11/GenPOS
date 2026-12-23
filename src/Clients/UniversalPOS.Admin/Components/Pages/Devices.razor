@@ -18,7 +18,8 @@
     <section class="card card--info" role="status">
         <h2 class="card-title">New device code</h2>
         <p class="code-big">@c.Code</p>
-        <p class="small">Type it on the new device under Settings › Cloud account › Link. Single use, valid until
+        <p class="small">On a new device, type it under "Link to account" at first start. To reconnect a device of this store that was blocked
+            or signed out, type it there under Settings › Cloud account. Single use, valid until
             @Fmt.When(c.ExpiresAt, Zone). It is not stored in readable form, so write it down now.</p>
     </section>
 }

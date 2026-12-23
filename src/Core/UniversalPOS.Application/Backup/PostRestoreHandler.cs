@@ -62,7 +62,8 @@ public sealed class PostRestoreHandler(
         await unitOfWork.ExecuteAsync(async ct =>
         {
             var ctx = await deviceContext.GetRequiredAsync(ct);
-            foreach (var key in new[] { AppSettingKeys.CloudLinkedAt, AppSettingKeys.CloudRevokedAt, AppSettingKeys.CloudLastTokenRefreshAt,
+            foreach (var key in new[] { AppSettingKeys.CloudLinkedAt, AppSettingKeys.CloudRevokedAt, AppSettingKeys.CloudRevokedReason,
+                         AppSettingKeys.CloudLastTokenRefreshAt,
                          AppSettingKeys.DeviceMovedAt })
             {
                 await settings.SetAsync(key, string.Empty, ct);

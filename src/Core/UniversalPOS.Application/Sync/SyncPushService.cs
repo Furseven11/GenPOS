@@ -74,7 +74,7 @@ public sealed class SyncPushService(
         var api = sp.GetRequiredService<ICloudSyncApi>(); // typed HTTP client: resolved per run, never held by this singleton
         if (await sp.GetRequiredService<DeviceAccessState>().GetRevokedAtAsync(ct) is not null)
         {
-            return new SyncRunResult(0, 0, 0, "The cloud blocked this device. Ask the owner to check it in the portal.");
+            return new SyncRunResult(0, 0, 0, "The cloud no longer accepts this device. The owner can reconnect it in Settings › Cloud account.");
         }
 
         await RecordAsync(sp, AppSettingKeys.SyncLastAttemptAt, Now(), ct);

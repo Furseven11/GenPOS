@@ -55,6 +55,9 @@ public static class AppSettingKeys
     public const string JoinedExistingAccount = "cloud.joined_existing_account";
     public const string CloudLinkedAt = "cloud.linked_at";
     public const string CloudRevokedAt = "cloud.revoked_at";
+
+    /// <summary>The server's reason (a DeviceProblemTypes value) for <see cref="CloudRevokedAt"/>.</summary>
+    public const string CloudRevokedReason = "cloud.revoked_reason";
     public const string CloudLastTokenRefreshAt = "cloud.last_token_refresh_at";
 
     /// <summary>The letter in front of this device's fast order numbers ("A27"), so two devices never call the same number.</summary>

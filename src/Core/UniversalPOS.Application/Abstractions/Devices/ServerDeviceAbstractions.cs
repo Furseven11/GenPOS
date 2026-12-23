@@ -51,6 +51,18 @@ public interface ICloudDeviceStore
     /// <summary>Revokes every unrevoked token of the family, or of the device when <paramref name="familyId"/> is null.</summary>
     Task RevokeRefreshTokensAsync(Guid deviceId, Guid? familyId, DateTimeOffset now, CancellationToken cancellationToken = default);
 
+    /// <summary>True when a token issued after this one was already used: the device got its answer, so this one is an old copy.</summary>
+    Task<bool> WasFamilyUsedAfterAsync(DeviceRefreshToken token, CancellationToken cancellationToken = default);
+
+    /// <summary>Revokes the family's tokens that were issued but never used.</summary>
+    Task RevokeUnusedTokensAsync(Guid familyId, DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    /// <summary>True while the device holds a sign-in that still works.</summary>
+    Task<bool> HasLiveRefreshTokenAsync(Guid deviceId, DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    /// <summary>True when another counter took over this device's receipt numbers (Sprint 10 Step 3c).</summary>
+    Task<bool> IsContinuedByAnotherCounterAsync(Guid deviceId, CancellationToken cancellationToken = default);
+
     Task<DeviceNonce?> FindNonceAsync(Guid deviceId, string nonceHash, CancellationToken cancellationToken = default);
 
     void Add(DeviceNonce nonce);

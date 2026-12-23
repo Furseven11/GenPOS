@@ -106,6 +106,11 @@ public sealed class DeviceTokenProvider(
             }
 
             await settings.SetAsync(key, clock.UtcNow.ToString("O", CultureInfo.InvariantCulture), c);
+            if (key == AppSettingKeys.CloudRevokedAt)
+            {
+                await settings.SetAsync(AppSettingKeys.CloudRevokedReason, problemType ?? string.Empty, c);
+            }
+
             if (problemType is not null && context is not null)
             {
                 await audit.AppendAsync(new AuditEntry("device.revoked_by_cloud", "device", context.DeviceId, context.TenantId,
@@ -115,15 +120,24 @@ public sealed class DeviceTokenProvider(
     }
 }
 
+/// <param name="ReadOnlyAt">When a refused device becomes (or became) read-only.</param>
+/// <param name="SignInBroken">Refused because its sign-in got out of step, not because someone removed it.</param>
+/// <param name="NeedsReconnect">The business is in the cloud but this device can't sign in any more: reconnect it with a device code.</param>
 public sealed record CloudLinkStatus(
     bool IsLinked,
     bool JoinedExistingAccount,
     DateTimeOffset? LinkedAt,
     DateTimeOffset? RevokedAt,
     DateTimeOffset? LastTokenRefreshAt,
-    bool IsReadOnly);
+    bool IsReadOnly,
+    DateTimeOffset? ReadOnlyAt = null,
+    bool SignInBroken = false,
+    bool NeedsReconnect = false);
 
 public sealed record LinkBusinessCommand(string ActivationCode, string OwnerPassword);
+
+/// <param name="ActivationCode">A code for a device of this store, from the portal's Devices page.</param>
+public sealed record ReconnectDeviceCommand(string ActivationCode, string OwnerPassword);
 
 public sealed record JoinAccountCommand(string ActivationCode, string DeviceName, DevicePlatform Platform, string AppVersion);
 
@@ -156,13 +170,20 @@ public sealed class DeviceCloudLinkHandler(
         var context = await deviceContext.GetAsync(cancellationToken);
         var linkedAt = await ReadTimeAsync(AppSettingKeys.CloudLinkedAt, cancellationToken);
         var revokedAt = await accessState.GetRevokedAtAsync(cancellationToken);
+        var stored = await vault.GetAsync(cancellationToken);
+        var isLinked = linkedAt is not null && stored is not null;
+        var inCloud = context is not null && await tenants.GetAsync(context.TenantId, cancellationToken) is { IsLinkedToCloud: true };
+        var moved = await accessState.GetMovedAtAsync(cancellationToken) is not null;
         return new CloudLinkStatus(
-            linkedAt is not null && await vault.GetAsync(cancellationToken) is not null,
+            isLinked,
             await settings.GetAsync(AppSettingKeys.JoinedExistingAccount, cancellationToken) == "true",
             linkedAt,
             revokedAt,
             await ReadTimeAsync(AppSettingKeys.CloudLastTokenRefreshAt, cancellationToken),
-            context is not null && await accessState.IsReadOnlyAsync(context.TenantId, cancellationToken));
+            context is not null && await accessState.IsReadOnlyAsync(context.TenantId, cancellationToken),
+            context is null ? null : await accessState.GetReadOnlyAtAsync(context.TenantId, cancellationToken),
+            revokedAt is not null && await settings.GetAsync(AppSettingKeys.CloudRevokedReason, cancellationToken) == DeviceProblemTypes.TokenReuse,
+            inCloud && !moved && (revokedAt is not null || !isLinked || stored!.RefreshTokenExpiresAt <= clock.UtcNow));
     }
 
     /// <summary>Checks the cloud still accepts this device (refreshes the token, calls <c>GET /api/devices/me</c>).</summary>
@@ -176,13 +197,7 @@ public sealed class DeviceCloudLinkHandler(
     public async Task LinkBusinessAsync(LinkBusinessCommand command, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var actor = await authorization.EnsureAsync(Permissions.BusinessLink, null, cancellationToken);
-        var user = await users.GetAsync(actor.UserId, cancellationToken);
-        if (user?.PasswordHash is null || hasher.Verify(user.PasswordHash, command.OwnerPassword ?? string.Empty) == CredentialCheck.Failed)
-        {
-            throw new ValidationException("The owner password is wrong.");
-        }
-
+        var actor = await EnsureOwnerAsync(command.OwnerPassword, cancellationToken);
         var tenant = await tenants.GetAsync(actor.TenantId, cancellationToken) ?? throw new ValidationException("Business not found.");
         var profile = await profiles.GetByTenantAsync(actor.TenantId, cancellationToken) ?? throw new ValidationException("Business profile not found.");
         var branch = await branches.GetAsync(actor.BranchId, cancellationToken) ?? throw new ValidationException("Store not found.");
@@ -204,14 +219,61 @@ public sealed class DeviceCloudLinkHandler(
                 tenant.MarkLinkedToCloud(clock.UtcNow);
             }
 
-            await settings.SetAsync(AppSettingKeys.CloudLinkedAt, Now(), ct);
-            await settings.SetAsync(AppSettingKeys.CloudLastTokenRefreshAt, Now(), ct);
-            await settings.SetAsync(AppSettingKeys.CloudRevokedAt, string.Empty, ct);
+            await MarkLinkedAsync(ct);
             await KeepLicenceAsync(response, ct);
             await auditLog.AppendAsync(new AuditEntry("business.linked_to_cloud", "tenant", tenant.Id, tenant.Id, branch.Id, device.Id,
                 actor.UserId, NewValues: AuditJson.Of(new { response.TenantId, response.BranchId, response.DeviceId })), ct);
         }, cancellationToken);
         session.ApplyPlan(await licences.NotInPlanAsync(cancellationToken));
+    }
+
+    /// <summary>
+    /// Puts a device the cloud no longer accepts back on its account with a device code for its own store. The device keeps
+    /// its records, receipt numbers and waiting uploads; it gets a new key and sign-in. Works while the device is read-only.
+    /// </summary>
+    public async Task ReconnectAsync(ReconnectDeviceCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await EnsureOwnerAsync(command.OwnerPassword, cancellationToken);
+        if (await GetStatusAsync(cancellationToken) is not { NeedsReconnect: true })
+        {
+            throw new ValidationException("This device does not need to be reconnected.");
+        }
+
+        var device = await devices.GetAsync(actor.DeviceId, cancellationToken) ?? throw new ValidationException("Device not found.");
+        var response = await EnrolAsync(command.ActivationCode, device.Id, device.DeviceName, device.Platform, device.AppVersion, null,
+            cancellationToken, actor.BranchId);
+
+        await unitOfWork.ExecuteAsync(async ct =>
+        {
+            await MarkLinkedAsync(ct);
+            await KeepLicenceAsync(response, ct);
+            await auditLog.AppendAsync(new AuditEntry("device.reconnected", "device", device.Id, actor.TenantId, actor.BranchId, device.Id,
+                actor.UserId), ct);
+        }, cancellationToken);
+        session.ApplyPlan(await licences.NotInPlanAsync(cancellationToken));
+    }
+
+    private async Task<Actor> EnsureOwnerAsync(string? ownerPassword, CancellationToken ct)
+    {
+        var actor = await authorization.EnsureAsync(Permissions.BusinessLink, null, ct);
+        if (await accessState.GetMovedAtAsync(ct) is not null)
+        {
+            throw new ValidationException("This device's data was moved to another device, so it can't be linked again.");
+        }
+
+        var user = await users.GetAsync(actor.UserId, ct);
+        return user?.PasswordHash is null || hasher.Verify(user.PasswordHash, ownerPassword ?? string.Empty) == CredentialCheck.Failed
+            ? throw new ValidationException("The owner password is wrong.")
+            : actor;
+    }
+
+    private async Task MarkLinkedAsync(CancellationToken ct)
+    {
+        await settings.SetAsync(AppSettingKeys.CloudLinkedAt, Now(), ct);
+        await settings.SetAsync(AppSettingKeys.CloudLastTokenRefreshAt, Now(), ct);
+        await settings.SetAsync(AppSettingKeys.CloudRevokedAt, string.Empty, ct);
+        await settings.SetAsync(AppSettingKeys.CloudRevokedReason, string.Empty, ct);
     }
 
     /// <summary>
@@ -265,7 +327,7 @@ public sealed class DeviceCloudLinkHandler(
     }
 
     private async Task<EnrolDeviceResponse> EnrolAsync(string code, Guid deviceId, string deviceName, DevicePlatform platform,
-        string appVersion, BusinessSnapshotDto? snapshot, CancellationToken ct)
+        string appVersion, BusinessSnapshotDto? snapshot, CancellationToken ct, Guid? expectedBranchId = null)
     {
         if (string.IsNullOrWhiteSpace(code) || DeviceSigning.NormalizeCode(code).Length != 12)
         {
@@ -273,7 +335,7 @@ public sealed class DeviceCloudLinkHandler(
         }
 
         var publicKey = await keys.CreateKeyAsync(ct);
-        var unsigned = new EnrolDeviceRequest(code, new DeviceInfoDto(deviceId, deviceName, platform.ToString(), appVersion, hardware.Hash), snapshot,
+        var unsigned = new EnrolDeviceRequest(code, new DeviceInfoDto(deviceId, deviceName, platform.ToString(), appVersion, hardware.Hash, expectedBranchId), snapshot,
             publicKey, string.Empty);
         var signature = await keys.SignAsync(DeviceSigning.EnrolmentPayload(unsigned), ct);
         var response = await api.EnrolAsync(unsigned with { Signature = Convert.ToBase64String(signature) }, ct);

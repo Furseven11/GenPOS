@@ -25,11 +25,6 @@
             <Setter Property="FlexLayout.Grow" Value="1" />
             <Setter Property="FlexLayout.Basis" Value="180" />
         </Style>
-        <Style x:Key="Half" TargetType="Border" BasedOn="{StaticResource Card}">
-            <Setter Property="FlexLayout.Grow" Value="1" />
-            <Setter Property="FlexLayout.Basis" Value="380" />
-            <Setter Property="Margin" Value="0,0,12,12" />
-        </Style>
     </ContentPage.Resources>
 
     <ScrollView>
@@ -156,9 +151,10 @@
                 </FlexLayout>
             </VerticalStackLayout>
 
-            <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Start" Margin="0,0,-12,-12">
+            <!-- A Grid, not a FlexLayout: FlexLayout lets a long line set the card's width, which cut off its right side. -->
+            <Grid x:Name="LowerCards" ColumnSpacing="12" RowSpacing="12" RowDefinitions="Auto,Auto">
                 <!-- Needs attention: every colour has an icon and words. -->
-                <Border Style="{StaticResource Half}">
+                <Border Style="{StaticResource Card}" VerticalOptions="Start">
                     <VerticalStackLayout Spacing="10">
                         <Label Text="Needs attention" FontFamily="InterSemiBold" FontSize="18" TextColor="{StaticResource Heading}" />
                         <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Attention}">
@@ -188,7 +184,7 @@
                 </Border>
 
                 <!-- Best sellers today. -->
-                <Border Style="{StaticResource Half}" IsVisible="{Binding HasKpis}">
+                <Border x:Name="TopProductsCard" Style="{StaticResource Card}" VerticalOptions="Start" IsVisible="{Binding HasKpis}">
                     <VerticalStackLayout Spacing="10">
                         <Label Text="Top products today" FontFamily="InterSemiBold" FontSize="18" TextColor="{StaticResource Heading}" />
                         <Label Text="No sales yet today." Style="{StaticResource Caption}" IsVisible="{Binding HasTopProducts, Converter={StaticResource InvertedBoolConverter}}" />
@@ -211,7 +207,7 @@
                         </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>
-            </FlexLayout>
+            </Grid>
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

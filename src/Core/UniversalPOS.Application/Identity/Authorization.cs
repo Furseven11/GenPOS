@@ -105,7 +105,7 @@ public sealed class AuthorizationService(
             await AuditDeniedAsync(actor, permission, "device_read_only", cancellationToken);
             throw new ForbiddenException(permission, await access.GetMovedAtAsync(cancellationToken) is not null
                 ? "This device's data was moved to another device, so it is now read-only. You can still view and export records."
-                : "This device was revoked and is now read-only. Re-link it with a new activation code.");
+                : "The cloud no longer accepts this device, so it is now read-only. The owner can reconnect it in Settings › Cloud account.");
         }
 
         // Before roles and approvals: no manager can approve what the plan leaves out.
@@ -165,6 +165,12 @@ public sealed class DeviceAccessState(IAppSettingsRepository settings, ISecurity
             ? at.ToUniversalTime()
             : null;
 
+    /// <summary>When a device the cloud no longer accepts becomes (or became) read-only; null while it is accepted.</summary>
+    public async Task<DateTimeOffset?> GetReadOnlyAtAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        await GetRevokedAtAsync(cancellationToken) is { } revokedAt
+            ? revokedAt.AddHours((await securitySettings.GetAsync(tenantId, cancellationToken)).RevokedGraceHours)
+            : null;
+
     public async Task<bool> IsReadOnlyAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
         if (await GetMovedAtAsync(cancellationToken) is not null)
@@ -172,13 +178,6 @@ public sealed class DeviceAccessState(IAppSettingsRepository settings, ISecurity
             return true;
         }
 
-        var revokedAt = await GetRevokedAtAsync(cancellationToken);
-        if (revokedAt is null)
-        {
-            return false;
-        }
-
-        var grace = (await securitySettings.GetAsync(tenantId, cancellationToken)).RevokedGraceHours;
-        return clock.UtcNow >= revokedAt.Value.AddHours(grace);
+        return await GetReadOnlyAtAsync(tenantId, cancellationToken) is { } readOnlyAt && clock.UtcNow >= readOnlyAt;
     }
 }
