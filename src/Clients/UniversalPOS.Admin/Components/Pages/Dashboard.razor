@@ -161,7 +161,7 @@
     private string? Period { get; set; }
 
     [SupplyParameterFromQuery(Name = "store")]
-    private Guid? StoreId { get; set; }
+    private string? StoreId { get; set; }
 
     private PortalDashboardView? View { get; set; }
 
@@ -174,7 +174,7 @@
     protected override async Task OnParametersSetAsync()
     {
         var actor = (await Auth).User.Actor();
-        View = await Handler.GetAsync(actor, StoreId, PortalPeriod.Parse(Period));
+        View = await Handler.GetAsync(actor, Address.Id(StoreId), PortalPeriod.Parse(Period));
         Recent = await Queries.SalesAsync(actor.TenantId, View.Store?.Id, View.Period.From, View.Period.To, 6);
         Tills = (await Queries.DevicesAsync(actor.TenantId)).Where(d => !d.IsBlocked && (View.Store is null || d.StoreId == View.Store.Id)).ToList();
         Backup = await Backups.ReadAsync();

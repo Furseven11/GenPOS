@@ -43,12 +43,14 @@ public sealed partial class StockProductPicker : ObservableObject
     /// <summary>Unit code by unit id for the chosen product.</summary>
     public string UnitCode(Guid unitId) => Product?.Units.FirstOrDefault(u => u.UnitId == unitId)?.UnitCode ?? "?";
 
-    public void ShowResults(IReadOnlyList<ProductListItem> list)
+    /// <param name="area">Items of other businesses are marked, because receiving one brings it into this business.</param>
+    public void ShowResults(IReadOnlyList<ProductListItem> list, BusinessArea? area = null)
     {
         Results.Clear();
         foreach (var p in list.Where(p => p.IsActive))
         {
-            Results.Add(new ListRow(p.Id, p.Name, $"{p.Sku} · {p.UnitCode}"));
+            Results.Add(new ListRow(p.Id, p.Name, $"{p.Sku} · {p.UnitCode}"
+                + (area is { } a && (p.Areas & a) == 0 ? $" · from {string.Join(", ", BusinessAreas.Each(p.Areas).Select(BusinessAreas.Title))}" : string.Empty)));
         }
 
         OnPropertyChanged(nameof(HasResults));
@@ -87,8 +89,24 @@ public sealed partial class StockProductPicker : ObservableObject
 }
 
 /// <summary>Screens that pick stock items: runs the picker's search, barcode lookup and choice.</summary>
-public abstract class StockPickerViewModel(CommandRunner runner) : PageViewModel(runner)
+public abstract partial class StockPickerViewModel(CommandRunner runner) : PageViewModel(runner)
 {
+    /// <summary>The business the screen was opened for: its items come first in every search.</summary>
+    [ObservableProperty]
+    public partial BusinessArea? Area { get; set; }
+
+    private static async Task<List<ProductListItem>> SearchAsync(ProductLookup lookup, string text, int take, BusinessArea? area)
+    {
+        var list = (await lookup.SearchAsync(text, null, false, take, area: area)).ToList();
+        if (area is { } a && list.Count < take)
+        {
+            var known = list.Select(p => p.Id).ToHashSet();
+            list.AddRange((await lookup.SearchAsync(text, null, false, take, exceptArea: a)).Where(p => !known.Contains(p.Id)).Take(take - list.Count));
+        }
+
+        return list;
+    }
+
     /// <summary>A scanned barcode chooses the item at once; other text lists matches.</summary>
     protected async Task FindAsync(StockProductPicker picker)
     {
@@ -99,12 +117,13 @@ public abstract class StockPickerViewModel(CommandRunner runner) : PageViewModel
             return;
         }
 
+        var area = Area;
         var found = await RunAsync(async (sp, _) =>
         {
             var lookup = sp.GetRequiredService<ProductLookup>();
             var hit = text.Length >= 6 && !text.Contains(' ', StringComparison.Ordinal) ? await lookup.FindByBarcodeAsync(text) : null;
             return hit is null
-                ? new Found(null, null, await lookup.SearchAsync(text, null, false, 50))
+                ? new Found(null, null, await SearchAsync(lookup, text, 50, area))
                 : new Found(await lookup.GetDetailsAsync(hit.ProductId), hit.UnitId, []);
         });
         if (found is null)
@@ -118,7 +137,7 @@ public abstract class StockPickerViewModel(CommandRunner runner) : PageViewModel
             return;
         }
 
-        picker.ShowResults(found.List);
+        picker.ShowResults(found.List, area);
         if (found.List.Count == 0)
         {
             ErrorMessage = "No item matches.";
@@ -144,16 +163,17 @@ public abstract class StockPickerViewModel(CommandRunner runner) : PageViewModel
             return;
         }
 
+        var area = Area;
         picker.SuggestionNote = "Searching…";
         var (list, error) = await Runner.RunAsync(async (sp, _) =>
         {
             var lookup = sp.GetRequiredService<ProductLookup>();
-            var results = (await lookup.SearchAsync(text, null, false, 20)).ToList();
+            var results = await SearchAsync(lookup, text, 20, area);
             if (text.Length >= 6 && !text.Contains(' ', StringComparison.Ordinal)
                 && await lookup.FindByBarcodeAsync(text) is { } hit && results.All(r => r.Id != hit.ProductId))
             {
                 // Name/SKU search does not look at barcodes; put the exact barcode match first.
-                results.Insert(0, new ProductListItem(hit.ProductId, hit.Sku, hit.Name, hit.UnitCode, hit.Price, hit.IsActive));
+                results.Insert(0, new ProductListItem(hit.ProductId, hit.Sku, hit.Name, hit.UnitCode, hit.Price, hit.IsActive, area ?? BusinessArea.All));
             }
 
             return (IReadOnlyList<ProductListItem>)results;
@@ -169,7 +189,7 @@ public abstract class StockPickerViewModel(CommandRunner runner) : PageViewModel
             return;
         }
 
-        picker.ShowResults(list ?? []);
+        picker.ShowResults(list ?? [], area);
         picker.SuggestionNote = picker.HasResults ? string.Empty : "No item matches. Check the spelling, or press Enter to search again.";
     }
 

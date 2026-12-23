@@ -45,7 +45,7 @@ public sealed class PortalCatalogTests(PortalFactory factory)
         return new Shop(t, branch.Id, product, unit, category);
     }
 
-    private async Task<Guid> SeedProductForAsync(Guid t)
+    internal static async Task<Guid> SeedProductForAsync(PortalFactory factory, Guid t)
     {
         await using var db = factory.OpenAll();
         var now = DateTimeOffset.UtcNow;
@@ -144,7 +144,7 @@ public sealed class PortalCatalogTests(PortalFactory factory)
                 .Select(u => u.TenantId!.Value).SingleAsync();
         }
 
-        var product = await SeedProductForAsync(tenantId);
+        var product = await SeedProductForAsync(factory, tenantId);
         var page = await client.GetStringAsync($"/products/{product}");
         page.ShouldContain("Coke 1L");
         page.ShouldContain("All stores");

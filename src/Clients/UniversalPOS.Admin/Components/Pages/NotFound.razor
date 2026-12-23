@@ -2,8 +2,15 @@
 @layout AuthLayout
 @attribute [AllowAnonymous]
 
-<PageTitle>Not found · TindahanMate</PageTitle>
+<PageTitle>@Problem.Title · TindahanMate</PageTitle>
 
-<h1 class="auth-title">Page not found</h1>
-<p class="muted">That address is not part of the portal.</p>
+<h1 class="auth-title">@Problem.Title</h1>
+<p class="muted">@Problem.Text</p>
 <p><a class="btn btn-secondary" href="/">Back to the dashboard</a></p>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private (string Title, string Text) Problem => UniversalPOS.Web.PageProblems.Describe(HttpContext?.Response.StatusCode ?? StatusCodes.Status404NotFound);
+}

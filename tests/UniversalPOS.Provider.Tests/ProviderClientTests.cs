@@ -56,6 +56,28 @@ public sealed partial class ProviderClientTests(ProviderFactory factory)
     }
 
     [Fact]
+    public async Task Pressing_extend_twice_adds_the_days_once()
+    {
+        var (client, _) = await factory.SignedInAsync();
+        var (account, tenant, _) = await factory.ClientAsync();
+        var page = await client.GetStringAsync($"/clients/{account}");
+        var fields = Regex.Matches(page, "<input type=\"hidden\" name=\"(?<n>__RequestVerificationToken|ends)\" value=\"(?<v>[^\"]*)\"")
+            .DistinctBy(m => m.Groups["n"].Value).ToDictionary(m => m.Groups["n"].Value, m => WebUtility.HtmlDecode(m.Groups["v"].Value));
+        fields.Keys.ShouldContain("ends");
+        (fields["days"], fields["_handler"]) = ("30", "extend");
+
+        (await SendAsync()).ShouldContain("Extended.");
+        (await SendAsync()).ShouldContain("Not extended");
+        (await factory.RowsAsync($"SELECT count(*) FROM portal.audit_log WHERE action = 'provider.extended' AND tenant_id = '{tenant}'")).ShouldBe(["1"]);
+
+        async Task<string> SendAsync()
+        {
+            using var form = new FormUrlEncodedContent(fields);
+            return await (await client.PostAsync(new Uri($"/clients/{account}", UriKind.Relative), form)).Content.ReadAsStringAsync();
+        }
+    }
+
+    [Fact]
     public async Task Suspending_and_blocking_need_the_code_again()
     {
         var (client, email) = await factory.SignedInAsync();
@@ -184,6 +206,7 @@ public sealed partial class ProviderClientTests(ProviderFactory factory)
                     'Unreadable record: The input string ''Juan dela Cruz'' was not in a correct format.');
             SELECT platform.log_error('portal', '{tenant}', '/reports/sales', 'TimeoutException')::text;
             SELECT platform.log_error('portal', '{tenant}', '/reports/sales', 'TimeoutException')::text;
+            SELECT platform.log_error('app', '{tenant}', 'SaveSaleHandler.HandleAsync, app 0.29.0', 'NullReferenceException')::text;
             """);
         foreach (var path in new[] { "/problems", $"/clients/{account}" })
         {
@@ -191,10 +214,13 @@ public sealed partial class ProviderClientTests(ProviderFactory factory)
             page.ShouldContain("1 upload was set aside");
             page.ShouldContain("The server could not read what was sent");
             page.ShouldContain("A page of the owner portal failed 2 times");
+            page.ShouldContain("The app on a device had an error");
+            page.ShouldContain("SaveSaleHandler.HandleAsync, app 0.29.0, NullReferenceException");
             page.ShouldNotContain("Juan");
         }
 
         (await client.GetStringAsync("/problems")).ShouldContain(business);
+        (await client.GetStringAsync("/problems?show=app")).ShouldContain(business);
         (await client.GetStringAsync("/problems?show=owners")).ShouldNotContain(business);
         var (other, _, _) = await factory.ClientAsync();
         (await client.GetStringAsync($"/clients/{other}")).ShouldNotContain("set aside</strong>");

@@ -270,6 +270,10 @@ products `serial_tracking`, `specs` and warranty terms, categories warranty term
 transfer and return lines `serials`. Stock movement types `WarrantyOut`, `WarrantyIn`. Business setting `gadgets`. Status and balances are always
 worked out from the entries.
 
+**Sprint 15 (SQLite, migration `S15_ProductAreas`)** — `products.areas` (integer flags: 1 store, 2 carinderia, 4 fast food, 8 gadgets; never 0) says
+which businesses list the product. The migration sets it from the product type, serial tracking and recipes. PostgreSQL has no change: `areas` is a
+field of the product payload (docs/SPRINT-15.md §4).
+
 **Sprint 14 (PostgreSQL, migration `S14_Gadgets`)** — `sync.store_events` (append-only log each device of a store downloads), `serial_entries` and
 `sale_salespeople` for the portal's serial search and reports; row-level security on all three.
 

@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<CurrentUserProfileHandler>();
         services.AddScoped<IdentitySeeder>();
         services.AddScoped<FirstUserHandler>();
+        services.AddScoped<JoinedOwnerHandler>();
         services.AddScoped<UserManagementHandler>();
         services.AddScoped<RoleManagementHandler>();
         services.AddScoped<BusinessAdministrationHandler>();
@@ -48,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<CatalogSeeder>();
         services.AddScoped<StartupUpgradeHandler>();
         services.AddScoped<CatalogSetupHandler>();
+        services.AddScoped<BusinessAreas>();
         services.AddScoped<ProductLookup>();
         services.AddScoped<ProductManagementHandler>();
         services.AddScoped<PriceManagementHandler>();

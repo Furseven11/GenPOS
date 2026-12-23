@@ -1,0 +1,29 @@
+using System.Xml.Linq;
+
+namespace UniversalPOS.Application.Tests;
+
+/// <summary>
+/// The server builds each website from only the files its Dockerfile copies. A file shared by a link in the project but not
+/// copied stops the owner's update (it happened in Sprint 17), and nothing else notices: every other build sees the whole repository.
+/// </summary>
+public class ServerImageTests
+{
+    [Theory]
+    [InlineData("api", "src/Servers/UniversalPOS.Cloud.Api")]
+    [InlineData("portal", "src/Clients/UniversalPOS.Admin")]
+    [InlineData("provider", "src/Clients/UniversalPOS.Provider")]
+    public void Every_file_a_project_borrows_is_copied_into_its_image(string image, string project)
+    {
+        var root = ComplianceGuardTests.FindRepoRoot();
+        var copied = File.ReadLines(Path.Combine(root, "deployment", "cloud", image + ".Dockerfile"))
+            .Where(l => l.StartsWith("COPY ", StringComparison.Ordinal) && !l.Contains("--from", StringComparison.Ordinal))
+            .SelectMany(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1..^1]).ToList();
+        var folder = Path.Combine(root, project);
+        var borrowed = XDocument.Load(Directory.GetFiles(folder, "*.csproj").Single()).Descendants()
+            .Where(e => e.Name.LocalName is "Compile" or "ProjectReference").Select(e => (string?)e.Attribute("Include")).OfType<string>()
+            .Select(i => Path.GetRelativePath(root, Path.GetFullPath(Path.Combine(folder, i))).Replace('\\', '/')).ToList();
+
+        borrowed.ShouldNotBeEmpty();
+        borrowed.Where(f => !copied.Any(c => c == f || (c.EndsWith('/') && f.StartsWith(c, StringComparison.Ordinal)))).ShouldBeEmpty();
+    }
+}

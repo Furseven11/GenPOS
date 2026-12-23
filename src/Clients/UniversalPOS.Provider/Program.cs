@@ -9,6 +9,7 @@ using UniversalPOS.Infrastructure.Postgres;
 using UniversalPOS.Infrastructure.Postgres.Provider;
 using UniversalPOS.Provider.Components;
 using UniversalPOS.Provider.Portal;
+using UniversalPOS.Web;
 
 Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateBootstrapLogger();
 var isAdmin = args is ["admin", ..];
@@ -20,6 +21,7 @@ try
         .ReadFrom.Configuration(builder.Configuration)
         .ReadFrom.Services(services)
         .Enrich.FromLogContext()
+        .WriteToFiles(builder.Configuration, "provider")
         .WriteTo.Console());
 
     // Two logins (deployment/cloud/db-roles.sql): tm_provider can't read any client's records; tm_visit reads one client's
@@ -94,6 +96,9 @@ try
     builder.Services.AddRazorComponents();
     builder.Services.AddAntiforgery(o => Protect(o.Cookie, "tm_provider_form"));
 
+    // The largest form here is a few pages of text; nothing is uploaded.
+    builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 1024 * 1024);
+
     var app = builder.Build();
     if (isAdmin)
     {
@@ -115,10 +120,11 @@ try
         h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
         await next();
     });
-    app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+    app.UsePageProblems();
     app.UseSerilogRequestLogging();
     app.UseRateLimiter();
     app.UseAuthentication();
+    app.UseRealNotFound();
     app.UseAuthorization();
     app.UseAntiforgery();
     app.Use(async (context, next) =>

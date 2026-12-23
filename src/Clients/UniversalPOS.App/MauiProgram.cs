@@ -130,6 +130,7 @@ public static class MauiProgram
         services.AddSingleton<SessionScreens>();
         services.AddSingleton<ISessionScreens>(sp => sp.GetRequiredService<SessionScreens>());
         services.AddSingleton<InactivityMonitor>();
+        services.AddSingleton(UniversalPOS.App.Services.StartupCrashLog.Problems);
         services.AddSingleton<CommandRunner>();
         services.AddSingleton<AppChrome>();
 
@@ -165,7 +166,6 @@ public static class MauiProgram
         AddScreen<StockDocumentsPage, StockDocumentsViewModel>(services);
         AddScreen<TransfersPage, TransfersViewModel>(services);
         AddScreen<TransferPage, TransferViewModel>(services);
-        AddScreen<GadgetsPage, GadgetsViewModel>(services);
         AddScreen<SerialsPage, SerialsViewModel>(services);
         AddScreen<JobsPage, JobsViewModel>(services);
         AddScreen<JobPage, JobViewModel>(services);
@@ -210,7 +210,10 @@ public static class MauiProgram
         AddScreen<ServiceWalletsPage, ServiceWalletsViewModel>(services);
         AddScreen<TodaysMenuPage, TodaysMenuViewModel>(services);
         AddScreen<FoodSettingsPage, FoodSettingsViewModel>(services);
-        AddScreen<CarinderiaPage, CarinderiaViewModel>(services);
+        AddScreen<StoreHubPage, BusinessHubViewModel>(services);
+        AddScreen<CarinderiaHubPage, BusinessHubViewModel>(services);
+        AddScreen<FastFoodHubPage, BusinessHubViewModel>(services);
+        AddScreen<GadgetsHubPage, BusinessHubViewModel>(services);
         AddScreen<StoreModulesPage, StoreModulesViewModel>(services);
         AddScreen<BackupPage, BackupViewModel>(services);
 

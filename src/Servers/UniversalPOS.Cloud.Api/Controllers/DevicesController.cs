@@ -16,6 +16,7 @@ public sealed class DevicesController(
     EnrolDeviceHandler enrol,
     RefreshDeviceTokenHandler refresh,
     DeviceLicenceIssuer licences,
+    IServerErrorLog problems,
     IClock clock) : ControllerBase
 {
     /// <summary>Enrols a device with a one-time activation code.</summary>
@@ -49,6 +50,7 @@ public sealed class DevicesController(
     [HttpPost("token/nonce")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Token)]
+    [RequestSizeLimit(16 * 1024)]
     [ProducesResponseType<TokenNonceResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<TokenNonceResponse>> Nonce([FromBody] TokenNonceRequest request, CancellationToken cancellationToken)
@@ -67,6 +69,7 @@ public sealed class DevicesController(
     [HttpPost("token")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Token)]
+    [RequestSizeLimit(16 * 1024)]
     [ProducesResponseType<TokenResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<TokenResponse>> Token([FromBody] RefreshTokenRequest request, CancellationToken cancellationToken)
@@ -89,6 +92,7 @@ public sealed class DevicesController(
     /// <summary>What the business's plan allows on this device, signed. The device keeps it for when it is offline (Sprint 11).</summary>
     [HttpGet("licence")]
     [Authorize(Policy = DeviceAuthorization.DevicePolicy)]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
     [ProducesResponseType<SignedLicence>(StatusCodes.Status200OK)]
     public async Task<ActionResult<SignedLicence>> Licence(CancellationToken cancellationToken)
     {
@@ -107,9 +111,39 @@ public sealed class DevicesController(
         }
     }
 
+    /// <summary>
+    /// Sprint 18: what went wrong inside the app on this device, for the provider's Problems page. Only names of code are taken
+    /// (<see cref="AppProblemDto.IsClean"/>), so no record or typed text can get there this way.
+    /// </summary>
+    [HttpPost("problems")]
+    [Authorize(Policy = DeviceAuthorization.DevicePolicy)]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [RequestSizeLimit(16 * 1024)]
+    [ProducesResponseType<ReportAppProblemsRequest>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<ReportAppProblemsRequest>> Problems([FromBody] ReportAppProblemsRequest request, CancellationToken cancellationToken)
+    {
+        if (DeviceClaims.Read(User) is not { } device)
+        {
+            return Unauthorized();
+        }
+
+        if (request?.Problems is not { Count: > 0 and <= AppProblemDto.MaxPerReport } reported || reported.Any(p => p is null || !p.IsClean()))
+        {
+            return Problem(detail: "The report is not in the right form.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        foreach (var p in reported)
+        {
+            await problems.WriteAsync("app", device.TenantId, $"{p.Place}, app {p.AppVersion}", p.Kind, cancellationToken);
+        }
+
+        return Ok(request);
+    }
+
     /// <summary>The authenticated device as the server sees it.</summary>
     [HttpGet("me")]
     [Authorize(Policy = DeviceAuthorization.DevicePolicy)]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
     [ProducesResponseType<DeviceStatusResponse>(StatusCodes.Status200OK)]
     public ActionResult<DeviceStatusResponse> Me()
     {

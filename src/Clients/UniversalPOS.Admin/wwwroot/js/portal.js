@@ -168,8 +168,52 @@
         window.Blazor.navigateTo(location.href, { replaceHistoryEntry: true });
     }, 5000);
 
+    // A form is sent once: a second press while the first is on its way does nothing. Buttons are switched off after the browser
+    // has read the form, because the pressed button's own value belongs to it.
+    let waiting = null;
+    function busy() {
+        document.documentElement.dataset.busy = '1';
+        clearTimeout(waiting);
+        waiting = setTimeout(ready, 30000); // no answer: let them try again
+    }
+
+    function ready() {
+        clearTimeout(waiting);
+        delete document.documentElement.dataset.busy;
+        document.querySelectorAll('form[data-sent]').forEach(function (form) {
+            delete form.dataset.sent;
+            form.querySelectorAll('button[data-held]').forEach(function (b) { b.disabled = false; delete b.dataset.held; });
+        });
+    }
+
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (form.method !== 'post') { return; }
+        if (form.dataset.sent) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            return;
+        }
+        if (e.defaultPrevented) { return; }
+        form.dataset.sent = '1';
+        busy();
+        setTimeout(function () {
+            form.querySelectorAll('button:not([type=button]):not(:disabled)').forEach(function (b) { b.dataset.held = '1'; b.disabled = true; });
+        });
+    }, true);
+
+    // The thin bar on top while the next page is on its way (it shows after a moment, so quick pages don't blink).
+    document.addEventListener('click', function (e) {
+        const a = e.target.closest && e.target.closest('a[href]');
+        if (!a || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.target || a.hasAttribute('download')) { return; }
+        if (a.origin !== location.origin || /\.(csv|apk|exe)$/.test(a.pathname) || (a.hash && a.pathname === location.pathname)) { return; }
+        if (a.href !== location.href) { busy(); }
+    });
+    window.addEventListener('pageshow', ready); // also when the Back button brings the old page back
+
     if (window.Blazor && window.Blazor.addEventListener) {
         window.Blazor.addEventListener('enhancedload', function () {
+            ready();
             lastLoad = Date.now();
             if (tip) { tip.remove(); tip = null; }
         });

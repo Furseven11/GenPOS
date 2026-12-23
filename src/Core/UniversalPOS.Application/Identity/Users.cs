@@ -22,7 +22,8 @@ public sealed record UserSummary(
     IReadOnlyList<Guid> BranchIds,
     IReadOnlyList<RoleAssignmentInput> Roles);
 
-public sealed record SignInUser(Guid Id, string Username, string DisplayName, bool IsLocked);
+/// <param name="HasPin">False for someone whose account came from the cloud and who has no PIN on this device yet.</param>
+public sealed record SignInUser(Guid Id, string Username, string DisplayName, bool IsLocked, bool HasPin = true);
 
 public sealed record CreateUserCommand(
     string Username,
@@ -101,7 +102,7 @@ public sealed class UserManagementHandler(
         return list
             .Where(u => u.IsActive && (u.HasBranch(context.BranchId) || u.RoleAssignments.Any(a => ownerRoleIds.Contains(a.RoleId))))
             .OrderBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase)
-            .Select(u => new SignInUser(u.Id, u.Username, u.DisplayName, u.IsLocked))
+            .Select(u => new SignInUser(u.Id, u.Username, u.DisplayName, u.IsLocked, u.PinHash is not null))
             .ToList();
     }
 
@@ -194,6 +195,11 @@ public sealed class UserManagementHandler(
         ArgumentNullException.ThrowIfNull(command);
         var actor = await authorization.EnsureAsync(Permissions.UsersManage, command.ApprovalId, cancellationToken);
         var user = await GetUserAsync(actor, command.UserId, cancellationToken);
+        if (!actor.IsOwner && IsOwner(user, await roles.ListAsync(actor.TenantId, cancellationToken)))
+        {
+            throw new ForbiddenException(Permissions.UsersManage, "Only an owner can change an owner's PIN.");
+        }
+
         var settings = await securitySettings.GetAsync(actor.TenantId, cancellationToken);
         Validate(() => settings.ValidatePin(command.NewPin));
 

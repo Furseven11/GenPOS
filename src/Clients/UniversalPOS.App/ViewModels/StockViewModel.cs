@@ -6,6 +6,7 @@ using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Inventory;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Inventory;
 using Permissions = UniversalPOS.Domain.Identity.Permissions;
 
@@ -29,6 +30,13 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
     public ObservableCollection<Option> Categories { get; } = [];
 
     public ObservableCollection<Option> Filters { get; } = new(FilterOptions);
+
+    /// <summary>The business this screen was opened for; null lists the whole store.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Heading))]
+    public partial BusinessArea? Area { get; set; }
+
+    public string Heading => AreaQuery.Heading(Area, "Stock on hand");
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
@@ -99,8 +107,9 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
         SelectedItem = null;
         var text = SearchText.Trim();
         var category = SelectedCategory?.IdOrNull;
+        var area = Area;
         var filter = (StockFilter)Math.Max(0, Array.IndexOf(FilterOptions, SelectedFilter ?? FilterOptions[0]));
-        var result = await RunAsync((sp, _) => sp.GetRequiredService<InventoryQueries>().ListStockAsync(text, category, filter));
+        var result = await RunAsync((sp, _) => sp.GetRequiredService<InventoryQueries>().ListStockAsync(text, category, filter, area: area));
         if (result is null)
         {
             return;
@@ -149,11 +158,11 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
     }
 
     [RelayCommand]
-    private Task DocumentsAsync() => navigator.GoToAsync(Routes.StockDocuments);
+    private Task DocumentsAsync() => navigator.GoToAsync(Routes.StockDocuments, AreaQuery.With(Area));
 
     [RelayCommand]
     private Task ReceiveAsync() => navigator.GoToAsync(Routes.StockDocument,
-        new Dictionary<string, object> { [Routes.TypeParameter] = StockDocumentType.Delivery });
+        AreaQuery.With(Area, (Routes.TypeParameter, StockDocumentType.Delivery)));
 
     [RelayCommand]
     private Task OpenSackAsync() => navigator.GoToAsync(Routes.OpenSack);

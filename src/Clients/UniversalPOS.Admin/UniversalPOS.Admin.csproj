@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <Compile Include="../../Servers/UniversalPOS.Cloud.Api/ServerErrors.cs" Link="Portal/ServerErrors.cs" />
+    <Compile Include="../../Servers/UniversalPOS.Cloud.Api/LogFiles.cs" Link="Portal/LogFiles.cs" />
   </ItemGroup>
 
   <ItemGroup>

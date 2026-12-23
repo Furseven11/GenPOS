@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.Reflection;
+using UniversalPOS.Application.Devices;
+using UniversalPOS.Infrastructure.Cloud;
 
 namespace UniversalPOS.App.Services;
 
@@ -17,8 +20,16 @@ public static class StartupCrashLog
         }
     }
 
+    /// <summary>The same problems as names only, for the provider (sent with the next upload).</summary>
+    public static IAppProblemLog Problems { get; } = new AppProblemFile(Path.Combine(Path.GetDirectoryName(LogPath)!, "problems.json"), VersionOfApp());
+
     public static void Write(string stage, Exception? ex)
     {
+        if (ex is not null)
+        {
+            Problems.Add(ex);
+        }
+
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
@@ -33,6 +44,10 @@ public static class StartupCrashLog
         {
         }
     }
+
+    // Read from the program itself: a crash can come before MAUI is ready to say it.
+    private static string VersionOfApp() =>
+        typeof(StartupCrashLog).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0";
 
     public static void HookUnhandledExceptions()
     {

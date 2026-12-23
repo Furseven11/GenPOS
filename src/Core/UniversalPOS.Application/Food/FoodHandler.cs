@@ -29,6 +29,7 @@ public sealed class FoodHandler(
     IOutboxWriter outbox,
     IAuditLog auditLog,
     IIdGenerator ids,
+    Catalog.BusinessAreas areas,
     IClock clock)
 {
     public const int MaxMenuItems = 1000;
@@ -173,10 +174,12 @@ public sealed class FoodHandler(
     }
 
     /// <summary>The menu items with their price and whether they are available today at this store, by category and name.</summary>
-    public async Task<IReadOnlyList<MenuItemRow>> ListMenuAsync(string? text = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<MenuItemRow>> ListMenuAsync(string? text = null, CancellationToken cancellationToken = default,
+        BusinessArea? area = null)
     {
         var actor = authorization.RequireSignedIn();
-        var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, false, MaxMenuItems, ProductType.Menu), cancellationToken);
+        var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, false, MaxMenuItems, ProductType.Menu,
+            Area: await areas.FilterAsync(actor.TenantId, area, cancellationToken)), cancellationToken);
         if (menu.Count == 0)
         {
             return [];

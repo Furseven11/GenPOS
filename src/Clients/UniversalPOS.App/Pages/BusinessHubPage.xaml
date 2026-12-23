@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.BusinessHubPage"
+             x:DataType="vm:BusinessHubViewModel"
+             Title="{Binding Title}">
+    <ScrollView>
+        <VerticalStackLayout Spacing="14" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="900">
+            <VerticalStackLayout Spacing="2">
+                <Label Text="{Binding Title}" Style="{StaticResource Title}" />
+                <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" />
+            </VerticalStackLayout>
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Border Style="{StaticResource Card}" IsVisible="{Binding IsOff}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding Title, StringFormat='{0} is off for this store'}" FontAttributes="Bold" />
+                    <Label Text="Nothing new can be started. What is still open can be finished here." Style="{StaticResource Caption}" />
+                    <Button Text="What does this store sell?" Command="{Binding ModulesCommand}" HorizontalOptions="Start" />
+                </VerticalStackLayout>
+            </Border>
+            <controls:TileSections Sections="{Binding Sections}" OpenCommand="{Binding OpenCommand}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

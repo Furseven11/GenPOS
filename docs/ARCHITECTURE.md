@@ -181,6 +181,7 @@ its acceptance criteria. Standing rule: **no paid tools or subscriptions**. Biga
 | 9f | 4e | **Modules, and fast food & café**: what a store sells is switched on per account and store; menu board, pay-first orders with a number, sizes, meals, ready list, recipes and ingredient stock (owner asked Dec 22, 2026) | 12 (built, app 0.24.0; owner test open) |
 | 9g | 4f | **Stock transfers between stores**: send, slip, receive by count, differences, cancel; each device changes only its own stock and the server passes the records on (owner approved Dec 23, 2026) | 13 (built, app 0.25.0; owner test open) |
 | 9h | 4g | **Computers and gadgets** (module): serial numbers and IMEIs, warranty claims and repairs as job orders, quotations and PC builds, reservations with deposits, installments owed by lenders, salesperson per item (owner approved Dec 23, 2026) | 14 (built, app 0.26.0; owner test open) |
+| 9i | 4h | **One place per business**: each business has a screen with its selling, products, stock, reports and settings; products say which businesses use them (docs/SPRINT-15.md) | 15 (built, app 0.27.0; owner test open) |
 | 10 | 5 | Offline hardening: **one-file encrypted backup, move to another device, restore as the same or a new terminal, import products into another business** (no internet), automatic daily backup; integrity checks, crash safety, upgrade tests for the APK and Windows installer | 09 (backup/restore/move built Dec 17, app 0.16.0) |
 
 **Server track (after the offline app)**

@@ -1,3 +1,4 @@
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Inventory;
 
 namespace UniversalPOS.Application.Abstractions.Persistence;
@@ -6,7 +7,8 @@ namespace UniversalPOS.Application.Abstractions.Persistence;
 /// Light read model of an active stock-type product: what stock screens need, without loading the whole product.
 /// <paramref name="PackUnitId"/>/<paramref name="PackSize"/> is the product's largest pack size, if any.
 /// </summary>
-public sealed record StockItem(Guid ProductId, string Sku, string Name, Guid BaseUnitId, Guid? CategoryId, Guid? PackUnitId, decimal PackSize);
+public sealed record StockItem(Guid ProductId, string Sku, string Name, Guid BaseUnitId, Guid? CategoryId, Guid? PackUnitId, decimal PackSize,
+    BusinessArea Areas = BusinessArea.Store);
 
 public enum StockStatusFilter
 {
@@ -23,7 +25,8 @@ public sealed record StockQuery(
     string? Text,
     IReadOnlyCollection<Guid>? CategoryIds,
     StockStatusFilter Status,
-    int Take);
+    int Take,
+    AreaFilter? Area = null);
 
 public sealed record StockQueryRow(StockItem Item, decimal OnHand, decimal AverageCost, decimal Value, decimal ReorderLevel);
 
@@ -65,7 +68,9 @@ public interface IStockDocumentRepository
     Task<StockDocument?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>Newest first. Drafts of every device of the store are local, so only this device's drafts exist here.</summary>
-    Task<IReadOnlyList<StockDocument>> ListAsync(Guid branchId, bool includePosted, int take, CancellationToken cancellationToken = default);
+    /// <param name="area">Only documents with an item this business lists, or without items; null = all.</param>
+    Task<IReadOnlyList<StockDocument>> ListAsync(Guid branchId, bool includePosted, int take, AreaFilter? area = null,
+        CancellationToken cancellationToken = default);
 
     void Add(StockDocument document);
 

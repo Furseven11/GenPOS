@@ -60,6 +60,37 @@ public sealed class SyncPushService(
         }
     }
 
+    public async Task<SyncRunResult> DownloadAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken); // two downloads at once would add the same records twice
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var sp = scope.ServiceProvider;
+            if (await vault.GetAsync(cancellationToken) is not { } credential
+                || await sp.GetRequiredService<IDeviceRepository>().GetAsync(credential.DeviceId, cancellationToken) is not { } self)
+            {
+                return new SyncRunResult(0, 0, 0, "This device is not linked to a cloud account.");
+            }
+
+            var api = sp.GetRequiredService<ICloudSyncApi>();
+            var pulled = 0;
+            while (true)
+            {
+                var (count, error) = await SyncPullRunner.RunAsync(scopes, api, self.TenantId, clock.UtcNow, cancellationToken);
+                pulled += count;
+                if (error is not null || count < SyncPullRunner.PageSize * SyncPullRunner.MaxPagesPerRun)
+                {
+                    return new SyncRunResult(0, 0, pulled, error);
+                }
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     private async Task<SyncRunResult> RunAsync(CancellationToken ct)
     {
         var credential = await vault.GetAsync(ct);
@@ -171,6 +202,7 @@ public sealed class SyncPushService(
 
         await RecordAsync(sp, AppSettingKeys.SyncLastSuccessAt, Now(), ct);
         await RecordAsync(sp, AppSettingKeys.SyncLastError, string.Empty, ct);
+        await ReportProblemsAsync(sp, ct);
         return new SyncRunResult(pushed, rejected, pulled, null);
     }
 
@@ -212,6 +244,35 @@ public sealed class SyncPushService(
         }
 
         sp.GetRequiredService<ICurrentSession>().ApplyPlan(await gate.NotInPlanAsync(ct));
+    }
+
+    /// <summary>Tells the provider what went wrong inside the app (Sprint 18). The records went first, and a failure here changes nothing for them.</summary>
+    private static async Task ReportProblemsAsync(IServiceProvider sp, CancellationToken ct)
+    {
+        if (sp.GetService<IAppProblemLog>() is not { } log || log.Read() is not { Count: > 0 } problems)
+        {
+            return;
+        }
+
+        try
+        {
+            if (await sp.GetRequiredService<DeviceTokenProvider>().GetAccessTokenAsync(false, ct) is not { } token)
+            {
+                return;
+            }
+
+            await sp.GetRequiredService<ICloudDeviceApi>().ReportProblemsAsync(token, new ReportAppProblemsRequest(problems), ct);
+        }
+        catch (CloudRequestException ex) when (ex.StatusCode is not (400 or 404))
+        {
+            return; // sent with a later upload
+        }
+        catch (CloudRequestException)
+        {
+            // A server that doesn't know these reports: they would be refused every time.
+        }
+
+        log.Remove(problems.Count);
     }
 
     private static SyncEventDto ToDto(OutboxItem item)

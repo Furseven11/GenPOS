@@ -3,6 +3,17 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.29.0: the 20 things that keep an app from breaking (unreleased) — minor
+
+- **App**: errors inside the app reach the provider's *Problems* page as names of code only, never a message or a record. A Wi-Fi with a
+  sign-in page gives a message that says so.
+- **Uploads**: a record with a damaged character no longer stops every upload after it.
+- **Portals**: changed or cut addresses no longer fail; a refused form says why; unknown addresses are *not found* for everybody; forms are sent
+  once; a bar shows while a page is on its way; a page while the portal restarts; limits on reading and on the size of forms.
+- **Provider portal**: *Extend* can't add the days twice.
+- **Server**: `tm-logs.sh` searches 30 days of logs, `tm-watch.sh` emails when something stops or a backup fails. Three new log volumes.
+- No migration, no change to records, totals, numbering or tax (docs/SPRINT-18.md).
+
 ## Provider portal: the 12 things of an admin page (unreleased) — minor
 
 - **Client list** shows when each client joined and when they last signed in, can be sorted, and finds a client by mobile number too.
@@ -37,6 +48,27 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
   or only partly copied is not offered.
 - Server only: migration `S15_BusinessReports` (sale and return lines, order code), filled from what the devices already uploaded. No app
   update, no change to records, totals, numbering or tax.
+
+## 0.28.0 — the owner sets up a new device (unreleased) — minor
+
+- **A new device joined with a device code shows the owner's own name and username.** The owner only chooses a PIN and password for that device
+  and is the Owner there too. Before, it asked for a new store admin with another username. PINs and passwords still never leave a device.
+- Products and staff download before the first sign-in. The sign-in screen says when someone has no PIN on this device yet; the owner sets it in *Users*.
+- Only an owner can reset an owner's PIN. Before, a store admin could.
+- Fixed: a set-up screen left open for a while could end with "This device already has users" and no way to sign in, and a large product list
+  could be downloaded incompletely. A device stuck there can be set up after this update.
+- No server update, no migration. `com.universalpos.app` 0.28.0 (31).
+
+## 0.27.0 — one place per business (unreleased) — minor
+
+- **Each business has its own screen**: Store, Carinderia, Fast food & café and Computers & gadgets each hold their selling, products or menu and
+  supplies, stock (receive, adjust, count), reports and settings.
+- **Used in** on a product says which businesses use it. Lists, stock counts and reports opened from a business show only its items. Stock,
+  prices, receipt numbers, cash and X/Z stay shared.
+- The menu is shorter and grouped. A store with one business sees only that one. *Settings* now has set-up only, in groups.
+- Home shows a card per business with its Sell button.
+- The product file has an optional `used_in` column.
+- Local migration `S15_ProductAreas`; the app backs up first. No server update. `com.universalpos.app` 0.27.0 (30).
 
 ## 0.26.1 — reconnect a device to the cloud (unreleased) — minor
 

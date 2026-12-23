@@ -116,6 +116,17 @@ public sealed partial class User : AuditableEntity, ITenantOwned
         }
     }
 
+    /// <summary>
+    /// Sets the PIN and password this user has on this device only. The shared record does not change, so its version stays
+    /// and nothing has to be uploaded.
+    /// </summary>
+    public void SetDeviceCredentials(string pinHash, string passwordHash)
+    {
+        PinHash = Guard.Required(pinHash, nameof(pinHash), 512);
+        PasswordHash = Guard.Required(passwordHash, nameof(passwordHash), 512);
+        Unlock();
+    }
+
     /// <summary>Sets the branches this user can work in. At least one is required.</summary>
     public void SetBranches(IEnumerable<Guid> branchIds, DateTimeOffset now)
     {

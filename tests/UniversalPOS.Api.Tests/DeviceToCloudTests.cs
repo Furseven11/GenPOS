@@ -58,6 +58,7 @@ public sealed partial class DeviceToCloudTests(ApiFactory factory) : IAsyncLifet
         services.AddUniversalPosSqlite(new SqliteDatabaseOptions { DatabasePath = Path.Combine(dir, "universalpos.db") });
         services.AddSingleton<ILocalKeyStore, InMemoryLocalKeyStore>();
         services.AddSingleton<ICloudDeviceApi>(new CloudDeviceClient(factory.CreateClient()));
+        services.AddSingleton<IAppProblemLog>(new AppProblemFile(Path.Combine(dir, "problems.json"), "0.29.0+abc"));
         services.AddSingleton<IDeviceKeyStore, SoftwareDeviceKeyStore>();
         services.AddSingleton<IDeviceCredentialVault, InMemoryDeviceCredentialVault>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudSyncApi>(sp =>
@@ -441,6 +442,99 @@ public sealed partial class DeviceToCloudTests(ApiFactory factory) : IAsyncLifet
         (await Should.ThrowAsync<CloudRequestException>(async () =>
             await ReconnectAsync(device1, await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.JoinBranch, code, "MAIN"))))
             .Message.ShouldContain("receipt numbers");
+    }
+
+    /// <summary>A linked business with a cashier in the cloud, and a second device that joined with a device code.</summary>
+    private async Task<(ServiceProvider Device1, ServiceProvider Device2, CreateLocalBusinessResultIds Ids)> JoinedSecondDeviceAsync(string prefix)
+    {
+        var (device1, code, ids) = await LinkedBusinessAsync(prefix);
+        await In(device1, async sp =>
+        {
+            var cashier = await sp.GetRequiredService<LocalDbContext>().Roles.Where(r => r.Code == "CASHIER").Select(r => r.Id).SingleAsync();
+            await sp.GetRequiredService<UserManagementHandler>().CreateAsync(new CreateUserCommand("maria", "Maria", "112233", null,
+                [ids.BranchId], [new RoleAssignmentInput(cashier, null)]));
+        });
+        (await device1.GetRequiredService<UniversalPOS.Application.Abstractions.Sync.ISyncService>().SyncNowAsync()).Error.ShouldBeNull();
+        await ProcessInboxAsync();
+
+        var device2 = await NewDeviceAsync();
+        var joinCode = await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.JoinBranch, code, "MAIN");
+        await In(device2, sp => sp.GetRequiredService<DeviceCloudLinkHandler>()
+            .JoinAccountAsync(new JoinAccountCommand(joinCode, "Tablet", DevicePlatform.Android, "0.28.0")));
+        return (device1, device2, ids);
+    }
+
+    private static Task<IReadOnlyList<JoinedOwner>> LoadOwnersAsync(ServiceProvider device) =>
+        In(device, sp => sp.GetRequiredService<JoinedOwnerHandler>().LoadAsync());
+
+    private static Task SetOwnerAsync(ServiceProvider device, Guid userId) => In(device, sp => sp.GetRequiredService<JoinedOwnerHandler>()
+        .SetCredentialsAsync(new SetOwnerCredentialsCommand(userId, "246801", "tablet-password-1")));
+
+    private static Task<StartupState> StateAsync(ServiceProvider device) =>
+        In(device, sp => sp.GetRequiredService<FirstUserHandler>().GetStartupStateAsync());
+
+    [Fact]
+    public async Task The_owner_sets_up_a_joined_device_with_their_own_account_and_then_the_staff()
+    {
+        var (device1, device2, _) = await JoinedSecondDeviceAsync("OW");
+        var ownerId = await In(device1, sp => sp.GetRequiredService<LocalDbContext>().Users.Where(u => u.Username == "owner").Select(u => u.Id).SingleAsync());
+
+        // Name and username come from the cloud; the PIN and password are chosen on the device.
+        var owner = (await LoadOwnersAsync(device2)).Single();
+        owner.ShouldBe(new JoinedOwner(ownerId, "Olivia", "owner"));
+        (await StateAsync(device2)).ShouldBe(StartupState.NeedsFirstUser);
+        await Should.ThrowAsync<UniversalPOS.Application.Common.ValidationException>(() => // nobody else can take the first place
+            In(device2, sp => sp.GetRequiredService<FirstUserHandler>().CreateAsync(new FirstUserInput("other", "Other", "246801", "other-password-1"))));
+        var mariaId = await In(device2, sp => sp.GetRequiredService<LocalDbContext>().Users.Where(u => u.Username == "maria").Select(u => u.Id).SingleAsync());
+        await Should.ThrowAsync<UniversalPOS.Application.Common.ValidationException>(() => SetOwnerAsync(device2, mariaId));
+
+        await SetOwnerAsync(device2, ownerId);
+
+        (await StateAsync(device2)).ShouldBe(StartupState.Ready);
+        await Should.ThrowAsync<UniversalPOS.Application.Common.ValidationException>(() => SetOwnerAsync(device2, ownerId)); // once only
+        (await In(device2, sp => sp.GetRequiredService<SignInHandler>().SignInWithPinAsync("owner", "246801"))).IsOwner.ShouldBeTrue();
+
+        // The owner gives Maria a PIN here; then she can switch in.
+        var tiles = await In(device2, sp => sp.GetRequiredService<UserManagementHandler>().ListForSignInAsync());
+        tiles.Single(t => t.Id == mariaId).HasPin.ShouldBeFalse();
+        tiles.Single(t => t.Id == ownerId).HasPin.ShouldBeTrue();
+        await In(device2, sp => sp.GetRequiredService<UserManagementHandler>().ResetPinAsync(new ResetUserPinCommand(mariaId, "445566")));
+        (await In(device2, sp => sp.GetRequiredService<SignInHandler>().SignInWithPinAsync("maria", "445566"))).IsOwner.ShouldBeFalse();
+
+        // Nothing about the owner went back up, and the PIN on the first device is unchanged.
+        (await device2.GetRequiredService<UniversalPOS.Application.Abstractions.Sync.ISyncService>().SyncNowAsync()).Error.ShouldBeNull();
+        await ProcessInboxAsync();
+        (await device1.GetRequiredService<UniversalPOS.Application.Abstractions.Sync.ISyncService>().SyncNowAsync()).Error.ShouldBeNull();
+        (await In(device1, sp => sp.GetRequiredService<LocalDbContext>().Users.CountAsync())).ShouldBe(2);
+        (await In(device1, sp => sp.GetRequiredService<SignInHandler>().SignInWithPinAsync("owner", "135790"))).IsOwner.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_device_that_joined_with_an_older_app_and_downloaded_too_early_can_still_be_set_up()
+    {
+        // Before 0.28.0 the background download ran while the set-up screen was open: staff arrived without PINs and the built-in
+        // roles were saved as custom ones, so nobody could sign in and the owner was not an Owner.
+        var (_, device2, _) = await JoinedSecondDeviceAsync("EA");
+        (await device2.GetRequiredService<UniversalPOS.Application.Abstractions.Sync.ISyncService>().SyncNowAsync()).Error.ShouldBeNull();
+        await In(device2, sp => sp.GetRequiredService<LocalDbContext>().Roles.ExecuteUpdateAsync(s => s.SetProperty(r => r.IsSystem, false)));
+
+        (await StateAsync(device2)).ShouldBe(StartupState.NeedsFirstUser);
+        var owner = (await LoadOwnersAsync(device2)).Single();
+        await SetOwnerAsync(device2, owner.UserId);
+
+        (await In(device2, sp => sp.GetRequiredService<SignInHandler>().SignInWithPinAsync("owner", "246801"))).IsOwner.ShouldBeTrue();
+        (await In(device2, sp => sp.GetRequiredService<LocalDbContext>().Roles.CountAsync(r => r.IsSystem))).ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task Owner_details_that_cannot_be_downloaded_give_a_message_and_no_other_way_in()
+    {
+        var (_, device2, _) = await JoinedSecondDeviceAsync("OF");
+        await BlockAsync((await device2.GetRequiredService<IDeviceCredentialVault>().GetAsync())!.DeviceId);
+
+        (await Should.ThrowAsync<UniversalPOS.Application.Common.ValidationException>(() => LoadOwnersAsync(device2)))
+            .Message.ShouldContain("could not be downloaded");
+        (await StateAsync(device2)).ShouldBe(StartupState.NeedsFirstUser);
     }
 
     private async Task ProcessInboxAsync()

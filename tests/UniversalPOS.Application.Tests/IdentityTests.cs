@@ -184,6 +184,27 @@ public sealed class IdentityTests : IDisposable
     }
 
     [Fact]
+    public async Task Store_admin_resets_a_cashiers_pin_but_not_the_owners()
+    {
+        await SetUpAsync();
+        await SignIn.SignInWithPinAsync("owner", OwnerPin);
+        var owner = Store.Users.Single(u => u.Username == "owner");
+        var adminRole = Store.Roles.Single(r => r.Code == SystemRoles.Admin).Id;
+        await Users.CreateAsync(new CreateUserCommand("ada", "Ada Admin", "778899", "admin-password-1",
+            owner.Branches.Select(b => b.BranchId).ToList(), [new RoleAssignmentInput(adminRole, null)]));
+        await SignIn.SignOutAsync();
+        await SignIn.SignInWithPinAsync("ada", "778899");
+
+        (await Should.ThrowAsync<ForbiddenException>(() => Users.ResetPinAsync(new ResetUserPinCommand(owner.Id, "998877"))))
+            .Message.ShouldContain("Only an owner");
+        await Users.ResetPinAsync(new ResetUserPinCommand(_cashierId, "445566"));
+
+        await SignIn.SignOutAsync();
+        await SignIn.SignInWithPinAsync("owner", OwnerPin); // unchanged
+        await Users.ResetPinAsync(new ResetUserPinCommand(owner.Id, "998877")); // an owner can
+    }
+
+    [Fact]
     public async Task Disabled_user_cannot_sign_in()
     {
         await SetUpAsync();

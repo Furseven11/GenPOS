@@ -132,6 +132,20 @@ Emailed links for owners need the mailbox in `.env` (`SMTP_USER`, `SMTP_PASSWORD
 
 Closed by default. [SIGN-UP.md](SIGN-UP.md): what to fill in before opening it, how to try it, and the commands for trials and plans.
 
+## Alerts and logs (Sprint 18)
+
+```bash
+... tm-watch.sh status       # database, API, portals, internet, disk, backup: fine or not
+... tm-watch.sh test-mail    # after filling SMTP_PASSWORD and ALERT_EMAIL in .env
+... tm-logs.sh               # warnings and errors of the last 24 hours
+... tm-logs.sh <reference>   # everything about one request, by the reference on an error page
+... tm-logs.sh --help
+```
+
+`install.sh` turns the check on (`tm-watch.timer`, every 5 minutes). A server that is off can't email: also make one free check from outside
+on `https://pos.fourseventechnology.com/api/health`, for example with UptimeRobot. Logs are kept 30 days in the volumes `tm-api-logs`,
+`tm-portal-logs` and `tm-provider-logs`. They hold addresses and technical errors, so treat them as private.
+
 ## Backups to the NAS
 
 Nightly at 02:30, encrypted, to the NAS folder `LINUXServer/pos` (owner's choice, Dec 22), mounted for `fursevenpos`

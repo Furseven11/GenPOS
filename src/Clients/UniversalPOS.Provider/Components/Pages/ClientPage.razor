@@ -50,6 +50,7 @@ else
                     {
                         <form method="post" @formname="extend" @onsubmit="ExtendAsync" class="inline-form">
                             <AntiforgeryToken />
+                            <input type="hidden" name="ends" value="@c.EndsAt.Value.ToString("O", CultureInfo.InvariantCulture)" />
                             <label for="days">Extend by</label>
                             <input id="days" type="number" name="days" value="30" min="1" max="3660" required class="input input--days" />
                             <span class="small">days</span>
@@ -237,7 +238,8 @@ else
 
     private Task ExtendAsync() => DoAsync(async actor =>
     {
-        await Handler.ExtendAsync(actor, Id, int.TryParse(Http.Request.Form["days"], NumberStyles.None, CultureInfo.InvariantCulture, out var days) ? days : 0);
+        await Handler.ExtendAsync(actor, Id, int.TryParse(Http.Request.Form["days"], NumberStyles.None, CultureInfo.InvariantCulture, out var days) ? days : 0,
+            DateTimeOffset.TryParseExact(Http.Request.Form["ends"], "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var ends) ? ends : null);
         return "Extended. Their devices take the new date with their next upload.";
     });
 

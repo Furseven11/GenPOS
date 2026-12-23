@@ -64,7 +64,7 @@ public sealed partial class TurnstileCheck(HttpClient client, TurnstileOptions o
 }
 
 /// <summary>
-/// Limits how often one address may send the sign-in and sign-up forms. Limits per email address are in
+/// Limits how often one address may send the sign-in and sign-up forms, and how fast it may read pages. Limits per email address are in
 /// <see cref="SignUpService"/>, and five wrong passwords or codes lock an account (Identity).
 /// </summary>
 internal static class PortalRateLimits
@@ -72,34 +72,39 @@ internal static class PortalRateLimits
     public static void AddPortalRateLimits(this IServiceCollection services, IConfiguration configuration)
     {
         var signIn = configuration.GetValue("Portal:Limits:SignInPer5Minutes", 30);
+        var reads = configuration.GetValue("Portal:Limits:ReadsPerMinute", 900);
         var signUp = configuration.GetValue("Portal:Limits:SignUpPerHour", 15);
         services.AddRateLimiter(o =>
         {
             o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
             {
-                if (!HttpMethods.IsPost(http.Request.Method))
+                var path = http.Request.Path;
+                if (path.StartsWithSegments("/health") || path == UniversalPOS.Web.PageProblems.Path)
                 {
-                    return RateLimitPartition.GetNoLimiter("read");
+                    return RateLimitPartition.GetNoLimiter("free");
                 }
 
-                var path = http.Request.Path;
+                // Generous: a page with its pictures and fonts is about 10 requests the first time, and an office shares one address.
                 var from = Client(http.Connection.RemoteIpAddress);
+                if (!HttpMethods.IsPost(http.Request.Method))
+                {
+                    return Window("read|" + from, reads, TimeSpan.FromMinutes(1));
+                }
+
                 return path.StartsWithSegments("/signup", StringComparison.OrdinalIgnoreCase) ? Window("up|" + from, signUp, TimeSpan.FromHours(1))
                     : path.StartsWithSegments("/login", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/link", StringComparison.OrdinalIgnoreCase)
                       || path.StartsWithSegments("/setup", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/welcome", StringComparison.OrdinalIgnoreCase) ? Window("in|" + from, signIn, TimeSpan.FromMinutes(5))
-                    : RateLimitPartition.GetNoLimiter("other");
+                    : Window("form|" + from, reads, TimeSpan.FromMinutes(1));
             });
-            o.OnRejected = async (context, ct) =>
+            o.RejectionStatusCode = StatusCodes.Status429TooManyRequests; // PageProblems shows the page
+            o.OnRejected = (context, _) =>
             {
-                var response = context.HttpContext.Response;
-                response.StatusCode = StatusCodes.Status429TooManyRequests;
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait))
                 {
-                    response.Headers.RetryAfter = ((long)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    context.HttpContext.Response.Headers.RetryAfter = ((long)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
                 }
 
-                response.ContentType = "text/plain; charset=utf-8";
-                await response.WriteAsync("Too many tries from your connection. Please wait a while, then go back and try again.", ct);
+                return ValueTask.CompletedTask;
             };
         });
     }

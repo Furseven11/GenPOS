@@ -41,6 +41,9 @@ public interface ICloudDeviceApi
 
     /// <summary>The plan of this device's business, signed (Sprint 11).</summary>
     Task<SignedLicence> GetLicenceAsync(string accessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>What went wrong inside the app since the last report (Sprint 18).</summary>
+    Task ReportProblemsAsync(string accessToken, ReportAppProblemsRequest request, CancellationToken cancellationToken = default);
 }
 
 /// <summary>This machine's own id as a SHA-256, so the server can tell a device that already had a free trial. Null if there is none.</summary>

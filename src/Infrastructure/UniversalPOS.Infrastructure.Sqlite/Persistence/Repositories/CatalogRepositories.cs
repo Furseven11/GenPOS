@@ -103,7 +103,7 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
         db.Products.Local.FirstOrDefault(p => p.TenantId == tenantId && p.Barcodes.Any(b => b.Code == barcode))
         ?? await db.Products.FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Barcodes.Any(b => b.Code == barcode), cancellationToken);
 
-    public async Task<IReadOnlyList<Guid>> ListCategoryIdsAsync(Guid tenantId, ProductType? type, ProductType? exceptType,
+    public async Task<IReadOnlyList<Guid>> ListCategoryIdsAsync(Guid tenantId, ProductType? type, ProductType? exceptType, AreaFilter? area = null,
         CancellationToken cancellationToken = default)
     {
         var q = db.Products.AsNoTracking().Where(p => p.TenantId == tenantId && p.IsActive && p.CategoryId != null);
@@ -115,6 +115,11 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
         if (exceptType is { } x)
         {
             q = q.Where(p => p.Type != x);
+        }
+
+        if (area is not null)
+        {
+            q = q.Where(p => (p.Areas & area.Show) != 0 || (p.Areas & area.Active) == 0);
         }
 
         return await q.Select(p => p.CategoryId!.Value).Distinct().ToListAsync(cancellationToken);
@@ -142,6 +147,16 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
         if (search.ExceptType is { } except)
         {
             q = q.Where(p => p.Type != except);
+        }
+
+        if (search.Area is { } area)
+        {
+            q = q.Where(p => (p.Areas & area.Show) != 0 || (p.Areas & area.Active) == 0);
+        }
+
+        if (search.ExceptArea is not BusinessArea.None and var notIn)
+        {
+            q = q.Where(p => (p.Areas & notIn) == 0);
         }
 
         var text = CatalogText.SearchKey(search.Text);

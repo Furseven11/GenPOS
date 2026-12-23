@@ -7,7 +7,7 @@
              x:DataType="vm:ProductsViewModel"
              Title="Products">
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="700">
-        <Label Text="Products and prices" Style="{StaticResource Title}" />
+        <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
         <SearchBar Grid.Row="1" Text="{Binding SearchText}" Placeholder="Name, SKU or scan a barcode"
                    SearchCommand="{Binding SearchCommand}" />
         <HorizontalStackLayout Grid.Row="2" Spacing="8">
@@ -16,6 +16,7 @@
         </HorizontalStackLayout>
         <VerticalStackLayout Grid.Row="3">
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding Hint}" IsVisible="{Binding HasHint}" />
             <Label Text="{Binding ResultInfo}" Style="{StaticResource Caption}" />
         </VerticalStackLayout>
         <CollectionView Grid.Row="4" ItemsSource="{Binding Products}" SelectionMode="Single"
@@ -32,8 +33,9 @@
         <controls:SkeletonList Grid.Row="4" BackgroundColor="{StaticResource PageBackground}" VerticalOptions="Start"
                                IsLoading="{Binding IsBusy}" ItemCount="{Binding Products.Count}" />
         <Grid Grid.Row="5" ColumnDefinitions="*,*" ColumnSpacing="8">
-            <Button Text="Add product" Command="{Binding AddCommand}" IsVisible="{Binding CanManage}" />
-            <Button Grid.Column="1" Text="Print labels for this list" Style="{StaticResource SecondaryButton}" Command="{Binding PrintLabelsCommand}" />
+            <Button Text="{Binding AddText}" Command="{Binding AddCommand}" IsVisible="{Binding CanAdd}" />
+            <Button Grid.Column="1" Text="Print labels for this list" Style="{StaticResource SecondaryButton}" Command="{Binding PrintLabelsCommand}"
+                    IsVisible="{Binding CanPrintLabels}" />
         </Grid>
     </Grid>
 </ContentPage>

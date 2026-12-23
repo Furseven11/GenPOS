@@ -22,7 +22,8 @@ public sealed record PriceCheckResult(
     decimal TaxRate,
     bool IsActive);
 
-public sealed record ProductListItem(Guid Id, string Sku, string Name, string UnitCode, decimal? Price, bool IsActive);
+public sealed record ProductListItem(Guid Id, string Sku, string Name, string UnitCode, decimal? Price, bool IsActive,
+    BusinessArea Areas = BusinessArea.Store);
 
 public sealed record ScheduledPrice(decimal? Amount, DateTimeOffset EffectiveFrom, bool StoreList);
 
@@ -62,7 +63,16 @@ public sealed record ProductDetails(
     bool Returnable = true,
     Domain.Gadgets.SerialTracking SerialTracking = Domain.Gadgets.SerialTracking.None,
     string? Specs = null,
-    Domain.Gadgets.WarrantyTerms? Warranty = null);
+    Domain.Gadgets.WarrantyTerms? Warranty = null,
+    BusinessArea Areas = BusinessArea.Store);
+
+/// <summary>Menu items apart from the goods and supplies a store counts.</summary>
+public enum ProductKind
+{
+    Any = 0,
+    MenuItems = 1,
+    Goods = 2,
+}
 
 /// <summary>Reads for the product screens and the till: scan lookup, search, details. Any signed-in user.</summary>
 public sealed class ProductLookup(
@@ -72,6 +82,7 @@ public sealed class ProductLookup(
     ITaxRepository taxes,
     IPriceListRepository priceLists,
     IPriceRepository prices,
+    BusinessAreas areas,
     IClock clock)
 {
     public async Task<PriceCheckResult?> FindByBarcodeAsync(string barcode, CancellationToken cancellationToken = default)
@@ -103,11 +114,17 @@ public sealed class ProductLookup(
             resolved?.Amount.Amount, resolved?.Source, kind, rate, product.IsActive);
     }
 
+    /// <param name="area">Only what this business lists; null = every product.</param>
+    /// <param name="kind">Only menu items, or only everything else (supplies and goods).</param>
+    /// <param name="exceptArea">Leaves out what already belongs to this business (to bring in existing products).</param>
     public async Task<IReadOnlyList<ProductListItem>> SearchAsync(string? text, Guid? categoryId = null, bool includeInactive = false,
-        int take = 50, CancellationToken cancellationToken = default)
+        int take = 50, CancellationToken cancellationToken = default, BusinessArea? area = null, ProductKind kind = ProductKind.Any,
+        BusinessArea exceptArea = BusinessArea.None)
     {
         var actor = authorization.RequireSignedIn();
-        var found = await products.SearchAsync(new ProductSearch(actor.TenantId, text, categoryId, includeInactive, Math.Clamp(take, 1, 500)),
+        var found = await products.SearchAsync(new ProductSearch(actor.TenantId, text, categoryId, includeInactive, Math.Clamp(take, 1, 500),
+                kind == ProductKind.MenuItems ? ProductType.Menu : null, kind == ProductKind.Goods ? ProductType.Menu : null,
+                await areas.FilterAsync(actor.TenantId, area, cancellationToken), exceptArea),
             cancellationToken);
         if (found.Count == 0)
         {
@@ -122,7 +139,7 @@ public sealed class ProductLookup(
         return found.Select(p => new ProductListItem(p.Id, p.Sku, p.Name,
                 unitList.FirstOrDefault(u => u.Id == p.BaseUnitId)?.Code ?? "?",
                 defaultList is null ? null : PriceResolver.Resolve(productPrices[(p.Id, p.BaseUnitId)], defaultList.Id, storeList?.Id, now)?.Amount.Amount,
-                p.IsActive))
+                p.IsActive, p.Areas))
             .ToList();
     }
 
@@ -195,7 +212,8 @@ public sealed class ProductLookup(
 
         return new ProductDetails(product.Id, product.Sku, product.Name, product.ReceiptName, product.Type, product.BaseUnitId,
             product.TaxCategoryId, product.CategoryId, product.BrandId, product.AllowPriceOverride, product.IsActive, unitDetails, barcodes,
-            product.ImageFile, product.ScPwdQualified, product.Bnpc, product.Returnable, product.SerialTracking, product.Specs, product.Warranty);
+            product.ImageFile, product.ScPwdQualified, product.Bnpc, product.Returnable, product.SerialTracking, product.Specs, product.Warranty,
+            product.Areas);
     }
 
     internal async Task<(PriceList? Default, PriceList? Store)> ListsAsync(Actor actor, CancellationToken ct)

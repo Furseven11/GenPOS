@@ -1,0 +1,10 @@
+# Checks the POS server and emails when something stops (user service of fursevenpos; installed by install.sh).
+[Unit]
+Description=TindahanMate server check
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=DOCKER_HOST=unix://%t/docker.sock
+ExecStart=/srv/tindahanmate/app/deployment/cloud/scripts/tm-watch.sh run
+TimeoutStartSec=4min

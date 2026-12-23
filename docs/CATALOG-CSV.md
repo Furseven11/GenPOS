@@ -35,6 +35,7 @@ or Google Sheets. Export first to get a file in the right shape.
 | `opening_qty` | no | Opening stock in **this row's unit** at the device's store, e.g. `4` on the SACK row = 4 sacks. Stock items only; on one row per SKU. Ignored (and listed as skipped) when the item already has stock movements at this store. |
 | `opening_cost` | no | Cost of **one unit of this row** for the opening stock, e.g. `1250.00` per sack. Blank = 0. |
 | `reorder_level` | no | Reorder level in the **base unit** at the device's store; Low status at or below it. `0` clears it. |
+| `used_in` | no | Businesses that use the product, separated by `\|`: `store`, `carinderia`, `fastfood`, `gadgets`. On the first row of a SKU. Blank keeps the current ones; a new product then goes by its type. |
 
 The three stock columns are imported after the catalog part, as a second all-or-nothing step: if a stock value
 is wrong, the products are still imported and the stock columns are not; fix the file and import it again

@@ -112,7 +112,8 @@ public sealed class ProviderClientsHandler(IProviderStore store, IIdGenerator id
     }
 
     /// <summary>Adds days to the end date; a service that already ended gets them from today.</summary>
-    public async Task ExtendAsync(ProviderActor actor, Guid accountId, int days, CancellationToken cancellationToken = default)
+    /// <param name="shownEnd">The end date the page showed. Pressing the button twice, or an old page, then can't add the days twice.</param>
+    public async Task ExtendAsync(ProviderActor actor, Guid accountId, int days, DateTimeOffset? shownEnd, CancellationToken cancellationToken = default)
     {
         if (days is < 1 or > 3660)
         {
@@ -123,6 +124,11 @@ public sealed class ProviderClientsHandler(IProviderStore store, IIdGenerator id
         if (c.EndsAt is not { } ends)
         {
             throw new ProviderException(c.StartedAt is null ? "Their days start with their first device." : "This client has no end date.");
+        }
+
+        if (shownEnd != ends)
+        {
+            throw new ProviderException($"Not extended: the end date changed since you opened this page. It is now {Day(ends)}. Check it, then extend again if you still want to.");
         }
 
         var now = clock.UtcNow;

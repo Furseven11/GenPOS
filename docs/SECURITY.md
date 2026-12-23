@@ -71,6 +71,7 @@ marked *later*.
 | Item | Implementation |
 |---|---|
 | Activation codes | `XXXX-XXXX-XXXX` from a 31-character alphabet, stored only as SHA-256, single use, default 24 h. Kinds: `link-business` (owner links an offline business) and `join-branch` (new device joins a store). Created with the server-side `admin` CLI until the portal exists (Phase 8). |
+| First user of a joined device | From 0.28.0 the device downloads the Owner's record and the person holding the device code sets the Owner's PIN and password for that device (`JoinedOwnerHandler`). The code is the proof: only the owner's portal sign-in (password + 2FA) or the server's admin command makes one. **Whoever uses a device code becomes Owner on that device**, so the owner uses it personally and never sends it to staff. Works only while nobody ever had a PIN or password or signed in there; a PIN or password reset from the portal does not reopen it. Audited as `user.owner_set_up_on_device`. No credential or hash is downloaded. |
 | Device key | ECDSA P-256. Android Keystore (`SHA256withECDSA`, non-exportable); Windows CNG software KSP, non-exportable, current user. Public key sent as SPKI; enrolment request signed (DER) over a canonical JSON payload. |
 | Access token | ES256 JWT, 10 min, issuer `universalpos-cloud`, audience `universalpos-device`, claims `device_id`, `tenant_id`, `branch_id`. Device status checked on every request, so revocation is immediate. |
 | Refresh token | 256-bit random, stored as SHA-256 on the server, 30 days, rotated on every use. Refresh needs a server nonce signed by the device key (proof of possession). Reusing a spent token revokes the whole token family, with one exception (0.26.1): if no later token was ever used, the answer was lost on the way, so the device (proved by its key) gets a new token and the unused one is revoked. |
@@ -121,6 +122,9 @@ permission checks in the Application layer for every command; denials and approv
 - Problems and the off switch (Sprint 17, `docs/SPRINT-17.md`): the provider sees which client an error happened to, but only a fixed word or the
   page's route and the kind of error, never its message. Switching a feature off for everyone needs the authenticator code; the database refuses
   it for ways of selling.
+- App errors (Sprint 18, `docs/SPRINT-18.md`): a device reports class, method, error type and app version only. `AppProblemDto.IsClean` checks that
+  on the device and again on the server; the text of an error never leaves the device. `tm-watch.sh` emails the owner when the server or a
+  backup fails. The log files of 30 days are one volume per part, so the owner portal can't read the provider portal's.
 - Device licence (Sprint 11): signed with the ES256 device-token key over `upos-licence-v1`, bound to device and tenant. It limits
   what a plan includes; it is not copy protection. Someone who controls the device can remove it, and an unlinked install has none.
 - The machine id for "one trial per device" leaves the device only as a SHA-256 hash and is used for nothing else.

@@ -49,7 +49,11 @@ public static class SearchPlaces
         // Menu screens
         Screen("Home", "home dashboard start overview greeting", Home, Everyone),
         Screen("Sell", "till checkout cashier cart benta tinda pos register scan barcode order", "till", [Permissions.SalesSell]),
-        Screen("Fast food & café", "fast food burger coffee cafe kape order counter pay first meal combo", "fastorder", [Permissions.SalesSell]),
+        Screen("Store", "store grocery sari-sari tindahan business goods products stock reports setup", "store", Everyone),
+        Screen("Carinderia", "carinderia restaurant food ulam karinderya business menu supplies stock orders reports setup", "carinderia", Everyone),
+        Screen("Fast food & café", "fast food burger coffee cafe kape business menu supplies stock reports setup", "fastfood", Everyone),
+        Screen("Computers & gadgets", "computers gadgets laptop phone cellphone business serials claims quotations stock reports setup", "gadgets", Everyone),
+        Screen("Fast food order", "fast food burger coffee cafe kape order counter pay first meal combo", "fastorder", [Permissions.SalesSell]),
         Screen("Ready list", "ready list preparing claimed pick up order number late orders", "readylist", [Permissions.SalesSell]),
         Screen("Sales", "sales history receipts transactions benta today's sales void return refund reprint", "sales", [Permissions.SalesSell]),
         Screen("E-wallet & bills", "e-wallet ewallet gcash maya paymaya cash in cash out load eload prepaid bills payment bayad meralco water internet bank transfer instapay pesonet services padala",

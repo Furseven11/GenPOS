@@ -42,6 +42,7 @@ public sealed class Product : AuditableEntity, ITenantOwned
         BaseUnitId = Guard.NotEmpty(baseUnitId, "Base unit");
         _units.Add(new ProductUnit(baseUnitId, Quantity.One));
         IsActive = true;
+        Areas = DefaultAreas(type, SerialTracking.None);
         SetDetails(name, receiptName, type, taxCategoryId, categoryId, brandId, allowPriceOverride);
 
         // Food in a carinderia or restaurant gets the SC/PWD 20 % by default (RA 9994, RA 10754); the owner can switch it off.
@@ -94,6 +95,30 @@ public sealed class Product : AuditableEntity, ITenantOwned
         Touch(now);
     }
 
+    /// <summary>The businesses of the store that list this product (Sprint 15); never empty.</summary>
+    public BusinessArea Areas { get; private set; }
+
+    /// <summary>Where a product belongs until someone says otherwise.</summary>
+    public static BusinessArea DefaultAreas(ProductType type, SerialTracking serials) =>
+        type == ProductType.Menu ? BusinessArea.Carinderia | BusinessArea.FastFood
+        : serials != SerialTracking.None ? BusinessArea.Gadgets
+        : BusinessArea.Store;
+
+    public void SetAreas(BusinessArea areas, DateTimeOffset now)
+    {
+        CheckAreas(areas);
+        Areas = areas;
+        Touch(now);
+    }
+
+    private static void CheckAreas(BusinessArea areas)
+    {
+        if (areas == BusinessArea.None || (areas & ~BusinessArea.All) != 0)
+        {
+            throw new DomainException("Choose at least one business for this product.");
+        }
+    }
+
     /// <summary>Whether each unit is known by its own serial or IMEI (Sprint 14).</summary>
     public SerialTracking SerialTracking { get; private set; }
 
@@ -129,6 +154,7 @@ public sealed class Product : AuditableEntity, ITenantOwned
         }
 
         Specs = Guard.Optional(specs, "Specs", SpecsMaxLength);
+        FollowDefault(Type, serials);
         SerialTracking = serials;
         WarrantyReplaceDays = warranty?.ReplaceDays;
         WarrantyMonths = warranty?.Months;
@@ -285,6 +311,11 @@ public sealed class Product : AuditableEntity, ITenantOwned
             throw new DomainException("Unknown product type.");
         }
 
+        if (remote.Areas is { } remoteAreas)
+        {
+            CheckAreas(remoteAreas);
+        }
+
         Sku = sku;
         SetDetails(remote.Name, remote.ReceiptName, remote.Type, remote.TaxCategoryId, remote.CategoryId, remote.BrandId, remote.AllowPriceOverride);
         ScPwdQualified = remote.ScPwdQualified;
@@ -295,12 +326,22 @@ public sealed class Product : AuditableEntity, ITenantOwned
             SetGadget(gadget.Serials, gadget.Specs, gadget.Warranty);
         }
 
+        Areas = remote.Areas ?? Areas;
         IsActive = remote.IsActive;
         _units.RemoveAll(u => u.UnitId != BaseUnitId);
         _units.AddRange(units.Select(u => new ProductUnit(u.UnitId, u.QuantityInBase)));
         _barcodes.Clear();
         _barcodes.AddRange(codes.Select(c => new ProductBarcode(c.Code, c.UnitId)));
         AdoptRemoteVersion(rowVersion, updatedAt);
+    }
+
+    /// <summary>A product still in its default place moves to the default place of its new type; a chosen place stays.</summary>
+    private void FollowDefault(ProductType type, SerialTracking serials)
+    {
+        if (Areas == DefaultAreas(Type, SerialTracking))
+        {
+            Areas = DefaultAreas(type, serials);
+        }
     }
 
     private void SetDetails(string name, string? receiptName, ProductType type, Guid taxCategoryId, Guid? categoryId, Guid? brandId,
@@ -314,6 +355,7 @@ public sealed class Product : AuditableEntity, ITenantOwned
         Name = Guard.Required(name, "Product name", NameMaxLength);
         var receipt = Guard.Optional(receiptName, "Receipt name", ReceiptNameMaxLength);
         ReceiptName = receipt ?? (Name.Length <= ReceiptNameMaxLength ? Name : Name[..ReceiptNameMaxLength].TrimEnd());
+        FollowDefault(type, type == ProductType.Stock ? SerialTracking : SerialTracking.None);
         Type = type;
         if (type != ProductType.Stock)
         {
@@ -361,6 +403,7 @@ public sealed class ProductBarcode
 }
 
 /// <summary>The server's copy of a product, as the sync download hands it to <see cref="Product.ApplyRemote"/>.</summary>
+/// <param name="Areas">Null in a copy written by an app from before Sprint 15, which changes nothing.</param>
 public sealed record RemoteProduct(
     string Sku,
     string Name,
@@ -377,7 +420,8 @@ public sealed record RemoteProduct(
     bool IsActive,
     IReadOnlyList<(Guid UnitId, Quantity QuantityInBase)> Units,
     IReadOnlyList<(string Code, Guid UnitId)> Barcodes,
-    RemoteGadget? Gadget = null);
+    RemoteGadget? Gadget = null,
+    BusinessArea? Areas = null);
 
 /// <summary>Serials, specs and warranty from the server; a copy written by an app from before Sprint 14 has none and changes nothing.</summary>
 public sealed record RemoteGadget(SerialTracking Serials, string? Specs, WarrantyTerms? Warranty);

@@ -83,7 +83,7 @@
     private string? Period { get; set; }
 
     [SupplyParameterFromQuery(Name = "store")]
-    private Guid? StoreId { get; set; }
+    private string? StoreId { get; set; }
 
     private PortalPeriodKind Kind { get; set; }
 
@@ -99,7 +99,7 @@
     {
         var actor = (await Auth).User.Actor();
         Stores = await Queries.StoresAsync(actor.TenantId);
-        Store = StoreId is { } id ? Stores.FirstOrDefault(s => s.Id == id) : null;
+        Store = Address.Id(StoreId) is { } id ? Stores.FirstOrDefault(s => s.Id == id) : null;
         Zone = PortalPeriod.Zone(Store?.TimeZone ?? Stores.FirstOrDefault()?.TimeZone);
         Kind = PortalPeriod.Parse(Period);
         var period = PortalPeriod.For(Kind, Clock.UtcNow, Zone);

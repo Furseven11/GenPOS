@@ -22,6 +22,8 @@
 
   <ItemGroup>
     <Compile Include="../UniversalPOS.Admin/Portal/Fmt.cs" Link="Portal/Fmt.cs" />
+    <Compile Include="../../Servers/UniversalPOS.Cloud.Api/LogFiles.cs" Link="Portal/LogFiles.cs" />
+    <Compile Include="../UniversalPOS.Admin/Portal/PageProblems.cs" Link="Portal/PageProblems.cs" />
     <Compile Include="../UniversalPOS.Admin/Portal/Qr.cs" Link="Portal/Qr.cs" />
   </ItemGroup>
 

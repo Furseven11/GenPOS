@@ -12,6 +12,8 @@ RUN dotnet publish src/Servers/UniversalPOS.Cloud.Api/UniversalPOS.Cloud.Api.csp
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
+# The log files are on the tm-api-logs volume.
+RUN mkdir /logs && chown app:app /logs
 # Built-in non-root user of the .NET images.
 USER app
 ENV ASPNETCORE_URLS=http://+:8080 \

@@ -1,7 +1,9 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Cloud.Api.Auth;
 using UniversalPOS.Contracts.System;
 
 namespace UniversalPOS.Cloud.Api.Controllers;
@@ -15,6 +17,7 @@ public sealed class HealthController(HealthCheckService healthChecks, IClock clo
 
     /// <summary>API + PostgreSQL health. Used by devices to decide whether the cloud is reachable.</summary>
     [HttpGet("api/health")]
+    [EnableRateLimiting(RateLimitPolicies.Open)]
     [ProducesResponseType<HealthResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<HealthResponse>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<HealthResponse>> Get(CancellationToken cancellationToken)

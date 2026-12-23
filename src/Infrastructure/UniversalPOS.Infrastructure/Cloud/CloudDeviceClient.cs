@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
 using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Contracts.Devices;
@@ -25,6 +24,14 @@ public sealed class CloudDeviceClient(HttpClient http) : ICloudDeviceApi
 
     public Task<SignedLicence> GetLicenceAsync(string accessToken, CancellationToken cancellationToken = default) =>
         GetAsync<SignedLicence>("api/devices/licence", accessToken, cancellationToken);
+
+    public async Task ReportProblemsAsync(string accessToken, ReportAppProblemsRequest request, CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri("api/devices/problems", UriKind.Relative)) { Content = JsonContent.Create(request) };
+        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        await SendAsync<ReportAppProblemsRequest>(message, cancellationToken); // the server says back what it wrote down
+    }
 
     private async Task<T> GetAsync<T>(string path, string accessToken, CancellationToken ct)
     {
@@ -57,32 +64,16 @@ public sealed class CloudDeviceClient(HttpClient http) : ICloudDeviceApi
         {
             if (response.IsSuccessStatusCode)
             {
-                return await response.Content.ReadFromJsonAsync<T>(ct)
-                       ?? throw new CloudRequestException(string.Empty, 502, "The cloud sent an empty answer.");
+                return await CloudRequests.ReadAsync<T>(response, ct);
             }
 
-            var (type, detail) = await ReadProblemAsync(response, ct);
+            var (type, detail) = await CloudRequests.ReadProblemAsync(response, ct);
             throw new CloudRequestException(type, (int)response.StatusCode, detail ?? response.StatusCode switch
             {
                 HttpStatusCode.TooManyRequests => "Too many attempts. Wait a minute and try again.",
                 HttpStatusCode.Unauthorized => "The cloud refused this device.",
                 _ => $"The cloud refused the request ({(int)response.StatusCode}).",
             });
-        }
-    }
-
-    private static async Task<(string Type, string? Detail)> ReadProblemAsync(HttpResponseMessage response, CancellationToken ct)
-    {
-        try
-        {
-            using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-            var root = doc.RootElement;
-            return (root.TryGetProperty("type", out var t) ? t.GetString() ?? string.Empty : string.Empty,
-                root.TryGetProperty("detail", out var d) ? d.GetString() : null);
-        }
-        catch (JsonException)
-        {
-            return (string.Empty, null);
         }
     }
 
