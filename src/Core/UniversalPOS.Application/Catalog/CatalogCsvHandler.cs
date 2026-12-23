@@ -55,7 +55,7 @@ public sealed class CatalogCsvHandler(
 
     public static readonly IReadOnlyList<string> Columns =
         ["sku", "name", "receipt_name", "type", "category", "brand", "unit", "qty_in_base", "barcodes", "price", "tax", "active", "sc_pwd", "bnpc",
-            "returnable"];
+            "returnable", "used_in"];
 
     /// <summary>The whole catalog with today's default prices. Needs catalog.manage (it lists every price).</summary>
     public async Task<string> ExportAsync(CancellationToken cancellationToken = default)
@@ -113,6 +113,7 @@ public sealed class CatalogCsvHandler(
                     first ? (p.ScPwdQualified ? "yes" : "no") : "",
                     first ? (p.Bnpc ? "yes" : "no") : "",
                     first ? (p.Returnable ? "yes" : "no") : "",
+                    first ? AreasText(p.Areas) : "",
                 ]);
                 first = false;
             }
@@ -206,6 +207,26 @@ public sealed class CatalogCsvHandler(
         return plan.Summary;
     }
 
+    private static string AreasText(BusinessArea areas) =>
+        string.Join('|', BusinessAreas.Each(areas).Select(a => a.ToString().ToLowerInvariant()));
+
+    private static BusinessArea? ParseAreas(string text)
+    {
+        var result = BusinessArea.None;
+        foreach (var part in text.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var match = BusinessAreas.Each(BusinessArea.All).FirstOrDefault(a => string.Equals(a.ToString(), part, StringComparison.OrdinalIgnoreCase));
+            if (match == BusinessArea.None)
+            {
+                return null;
+            }
+
+            result |= match;
+        }
+
+        return result == BusinessArea.None ? null : result;
+    }
+
     private static void Apply(ProductChange change, DateTimeOffset now)
     {
         var p = change.Existing!;
@@ -223,6 +244,11 @@ public sealed class CatalogCsvHandler(
         if (p.ScPwdQualified != t.ScPwdQualified || p.Bnpc != t.Bnpc || p.Returnable != t.Returnable)
         {
             p.SetComplianceFlags(t.ScPwdQualified, t.Bnpc, t.Returnable, now);
+        }
+
+        if (p.Areas != t.Areas)
+        {
+            p.SetAreas(t.Areas, now);
         }
 
         foreach (var u in t.Units.Where(u => !p.HasUnit(u.UnitId)))
@@ -396,6 +422,13 @@ public sealed class CatalogCsvHandler(
                 }
             }
 
+            var areasText = first.Get("used_in");
+            BusinessArea? areas = null;
+            if (areasText.Length > 0 && (areas = ParseAreas(areasText)) is null)
+            {
+                Error(first, $"used_in '{areasText}' should be store, carinderia, fastfood or gadgets, with | between them.");
+            }
+
             ProductType type = existing?.Type ?? ProductType.Stock;
             if (typeText.Length > 0 && !TryParseType(typeText, out type))
             {
@@ -540,6 +573,12 @@ public sealed class CatalogCsvHandler(
 
                 target.SetComplianceFlags(flagValues["sc_pwd"], flagValues["bnpc"], flagValues["returnable"], now);
 
+                // Blank keeps the current place; a product still in its default place follows its new type.
+                var keep = existing is null || existing.Areas == Product.DefaultAreas(existing.Type, existing.SerialTracking)
+                    ? Product.DefaultAreas(type, type == ProductType.Stock ? existing?.SerialTracking ?? default : default)
+                    : existing.Areas;
+                target.SetAreas(areas ?? keep, now);
+
                 foreach (var u in existing?.Units.Where(u => u.UnitId != existing.BaseUnitId) ?? [])
                 {
                     target.AddPackSize(u.UnitId, u.QuantityInBase, now);
@@ -642,6 +681,7 @@ public sealed class CatalogCsvHandler(
                                   || existing.BrandId != target.BrandId);
             var changed = existing is null || detailsChanged || existing.IsActive != target.IsActive
                           || existing.ScPwdQualified != target.ScPwdQualified || existing.Bnpc != target.Bnpc || existing.Returnable != target.Returnable
+                          || existing.Areas != target.Areas
                           || existing.Units.Count != target.Units.Count || newBarcodes > 0;
             changes.Add(new ProductChange(existing, target, detailsChanged, changed, newBarcodes));
         }

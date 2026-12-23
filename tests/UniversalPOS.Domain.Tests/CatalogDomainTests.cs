@@ -171,4 +171,41 @@ public class CatalogDomainTests
 
         Should.Throw<DomainException>(() => Price(defaultList, -1m, Now));
     }
+
+    [Fact]
+    public void A_product_keeps_a_chosen_business_and_otherwise_follows_its_type()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var (tax, unit) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        Product Make(ProductType type) => new(Guid.CreateVersion7(), Guid.CreateVersion7(), "A1", "Item", null, type, unit, tax, null, null, false, now);
+        var item = Make(ProductType.Stock);
+        item.Areas.ShouldBe(BusinessArea.Store);
+        item.SetGadgetDetails(Domain.Gadgets.SerialTracking.Serial, null, null, now);
+        item.Areas.ShouldBe(BusinessArea.Gadgets);
+        item.Update("Item", null, ProductType.Menu, tax, null, null, false, now);
+        item.Areas.ShouldBe(BusinessArea.Carinderia | BusinessArea.FastFood);
+        item.SetAreas(BusinessArea.Store, now);
+        item.Update("Item", null, ProductType.Service, tax, null, null, false, now);
+        item.Areas.ShouldBe(BusinessArea.Store);
+        Should.Throw<DomainException>(() => item.SetAreas(BusinessArea.None, now));
+        Should.Throw<DomainException>(() => item.SetAreas((BusinessArea)16, now));
+
+        // A copy from the cloud: an app from before Sprint 15 says nothing about it and changes nothing.
+        RemoteProduct Remote(BusinessArea? areas) => new("A1", "Item", null, ProductType.Stock, unit, tax, null, null, false, false, false, true, true, [], [], null, areas);
+        var mine = Make(ProductType.Stock);
+        mine.SetAreas(BusinessArea.Carinderia, now);
+        mine.ApplyRemote(Remote(null), 5, now);
+        mine.Areas.ShouldBe(BusinessArea.Carinderia);
+        mine.ApplyRemote(Remote(BusinessArea.Store | BusinessArea.FastFood), 6, now);
+        mine.Areas.ShouldBe(BusinessArea.Store | BusinessArea.FastFood);
+    }
+
+    [Fact]
+    public void A_business_lists_its_own_products_and_those_of_a_business_that_is_off()
+    {
+        var filter = new AreaFilter(BusinessArea.Carinderia, BusinessArea.Carinderia | BusinessArea.Store);
+        filter.Includes(BusinessArea.Carinderia | BusinessArea.Store).ShouldBeTrue();
+        filter.Includes(BusinessArea.Store).ShouldBeFalse();
+        filter.Includes(BusinessArea.Gadgets).ShouldBeTrue();
+    }
 }

@@ -12,6 +12,7 @@ using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Purchasing;
 using UniversalPOS.Application.Sales;
 using UniversalPOS.Domain.Cash;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Expenses;
 using UniversalPOS.Domain.Identity;
 
@@ -33,6 +34,7 @@ public sealed class ReportsHandler(
     EServices.ServiceHandler eservices,
     FoodReports food,
     GadgetReports gadgets,
+    Catalog.BusinessAreas areas,
     IClock clock)
 {
     public const int TopCount = 10;
@@ -152,19 +154,50 @@ public sealed class ReportsHandler(
             profit);
     }
 
-    public async Task<ReportTable> RunAsync(ReportKind kind, DateOnly from, DateOnly to, Guid? approvalId = null, CancellationToken cancellationToken = default)
+    /// <summary>The reports of one business, in the order its screen shows them (docs/SPRINT-15.md).</summary>
+    public static IReadOnlyList<ReportOption> OptionsFor(BusinessArea area)
     {
-        var option = Options.FirstOrDefault(o => o.Kind == kind) ?? throw new ValidationException("Unknown report.");
+        ReportKind[] goods =
+        [
+            ReportKind.SalesByProduct, ReportKind.SalesByCategory, ReportKind.ProfitByProduct, ReportKind.ProfitByCategory, ReportKind.StockOnHand,
+            ReportKind.LowStock, ReportKind.SlowMovers, ReportKind.StockMovements, ReportKind.PurchasesBySupplier, ReportKind.PurchasesByProduct,
+        ];
+        ReportKind[] own = area switch
+        {
+            BusinessArea.Carinderia =>
+            [
+                ReportKind.FoodDishes, ReportKind.FoodByOrderType, ReportKind.FoodByChannel, ReportKind.FoodByServer, ReportKind.FoodByHour,
+                ReportKind.FoodServiceCharge, ReportKind.FoodKitchenCancels, ReportKind.FoodSoldOut, ReportKind.IngredientsUsed, ReportKind.FoodCost,
+            ],
+            BusinessArea.FastFood =>
+            [
+                ReportKind.FastSizes, ReportKind.FastMeals, ReportKind.FastLateOrders, ReportKind.FoodByOrderType, ReportKind.FoodByHour,
+                ReportKind.FoodSoldOut, ReportKind.IngredientsUsed, ReportKind.FoodCost,
+            ],
+            BusinessArea.Gadgets => [.. Options.Where(o => o.Group == GadgetGroup).Select(o => o.Kind)],
+            _ => [],
+        };
+        ReportKind[] order = area == BusinessArea.Store ? goods : [.. own, .. goods];
+        return order.Select(k => Options.First(o => o.Kind == k)).ToList();
+    }
+
+    /// <param name="area">Only one business; takes a report of <see cref="OptionsFor"/>.</param>
+    public async Task<ReportTable> RunAsync(ReportKind kind, DateOnly from, DateOnly to, Guid? approvalId = null, CancellationToken cancellationToken = default,
+        BusinessArea? area = null)
+    {
+        var option = (area is { } only ? OptionsFor(only) : Options).FirstOrDefault(o => o.Kind == kind) ?? throw new ValidationException("Unknown report.");
         var actor = await authorization.EnsureAsync(option.NeedsProfit ? Permissions.ReportsProfit : Permissions.ReportsView, approvalId, cancellationToken);
         var (zone, f, t) = await BoundsAsync(actor, from, to, cancellationToken);
         var costs = (await permissionResolver.ResolveAsync(actor.ApprovedBy ?? actor.UserId, actor.BranchId, cancellationToken))
             .Has(Permissions.InventoryCostsView);
+        var filter = await areas.FilterAsync(actor.TenantId, area, cancellationToken);
+        var title = area is { } named ? $"{Catalog.BusinessAreas.Title(named)}: {option.Title}" : option.Title;
         ReportTable Table(IReadOnlyList<string> cols, IEnumerable<IReadOnlyList<string>> rows, IReadOnlyList<string>? totals = null, string? note = null) =>
-            new(option.Title, from, to, cols, rows.ToList(), totals, note);
+            new(title, from, to, cols, rows.ToList(), totals, note);
 
         if (FoodReports.IsFood(kind))
         {
-            var ft = await food.RunAsync(kind, actor, zone, f, t, costs, cancellationToken);
+            var ft = await food.RunAsync(kind, actor, zone, f, t, costs, filter, cancellationToken);
             return Table(ft.Columns, ft.Rows, ft.Totals, ft.Note);
         }
 
@@ -206,8 +239,8 @@ public sealed class ReportsHandler(
             {
                 var rows = kind switch
                 {
-                    ReportKind.SalesByProduct or ReportKind.ProfitByProduct => await queries.SalesByProductAsync(actor.BranchId, f, t, cancellationToken),
-                    ReportKind.SalesByCategory or ReportKind.ProfitByCategory => await queries.SalesByCategoryAsync(actor.BranchId, f, t, cancellationToken),
+                    ReportKind.SalesByProduct or ReportKind.ProfitByProduct => await queries.SalesByProductAsync(actor.BranchId, f, t, cancellationToken, filter),
+                    ReportKind.SalesByCategory or ReportKind.ProfitByCategory => await queries.SalesByCategoryAsync(actor.BranchId, f, t, cancellationToken, filter),
                     _ => await queries.SalesByCashierAsync(actor.BranchId, f, t, cancellationToken),
                 };
                 var name = kind switch
@@ -258,7 +291,7 @@ public sealed class ReportsHandler(
             case ReportKind.LowStock:
             case ReportKind.SlowMovers:
             {
-                var stock = await queries.StockAsync(actor.TenantId, actor.BranchId, kind != ReportKind.LowStock, cancellationToken);
+                var stock = await queries.StockAsync(actor.TenantId, actor.BranchId, kind != ReportKind.LowStock, cancellationToken, filter);
                 var cutoff = clock.UtcNow.AddDays(-SlowMoverDays);
                 var rows = kind switch
                 {
@@ -290,7 +323,7 @@ public sealed class ReportsHandler(
 
             case ReportKind.StockMovements:
             {
-                var rows = await queries.MovementsAsync(actor.BranchId, f, t, cancellationToken);
+                var rows = await queries.MovementsAsync(actor.BranchId, f, t, cancellationToken, filter);
                 var cols = new List<string> { "SKU", "Product", "Type", "Reason", "Quantity", "Times" };
                 if (costs)
                 {
@@ -353,7 +386,7 @@ public sealed class ReportsHandler(
             case ReportKind.PurchasesByProduct:
             {
                 var byProduct = kind == ReportKind.PurchasesByProduct;
-                var rows = await queries.PurchasesAsync(actor.BranchId, f, t, byProduct, cancellationToken);
+                var rows = await queries.PurchasesAsync(actor.BranchId, f, t, byProduct, cancellationToken, filter);
                 return byProduct
                     ? Table(["Product", "Supplier", "Quantity", "Deliveries", "Cost"],
                         rows.OrderBy(r => r.Product).Select(r => Row(r.Product ?? string.Empty, r.Supplier, Q(r.Quantity), Count(r.Deliveries), M(r.Cost))),
@@ -417,11 +450,13 @@ public sealed class ReportsHandler(
     }
 
     /// <summary>The report as CSV (needs reports.export).</summary>
-    public async Task<ExportFile> ExportAsync(ReportKind kind, DateOnly from, DateOnly to, Guid? approvalId = null, CancellationToken cancellationToken = default)
+    public async Task<ExportFile> ExportAsync(ReportKind kind, DateOnly from, DateOnly to, Guid? approvalId = null, CancellationToken cancellationToken = default,
+        BusinessArea? area = null)
     {
         await authorization.EnsureAsync(Permissions.ReportsExport, approvalId, cancellationToken);
-        var table = await RunAsync(kind, from, to, null, cancellationToken);
-        return ToCsv(table, $"report-{kind.ToString().ToLowerInvariant()}");
+        var table = await RunAsync(kind, from, to, null, cancellationToken, area);
+        var prefix = area is { } a ? $"{a.ToString().ToLowerInvariant()}-" : string.Empty;
+        return ToCsv(table, $"report-{prefix}{kind.ToString().ToLowerInvariant()}");
     }
 
     internal static ExportFile ToCsv(ReportTable table, string name)

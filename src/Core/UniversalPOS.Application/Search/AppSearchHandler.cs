@@ -54,6 +54,10 @@ public sealed class AppSearchHandler(
         bool Shown(string screen) => screen switch
         {
             "till" => modules.Sell,
+            "store" => modules.Store,
+            "carinderia" => modules.Food,
+            "fastfood" => modules.FastFood,
+            "gadgets" => modules.Gadgets,
             "serials" or "jobs" or "quotations" or "reservations" or "installments" or "gadgetsettings" => modules.Gadgets,
             "services" or "servicewallets" => modules.EServices,
             "fastorder" or "readylist" or "fastsetup" or "menuboard" or "meals" => modules.FastFood,

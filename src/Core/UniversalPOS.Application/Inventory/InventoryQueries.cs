@@ -117,12 +117,13 @@ public sealed class InventoryQueries(
     ICategoryRepository categories,
     IUserRepository users,
     PermissionResolver permissions,
-    IStockTransferRepository transfers)
+    IStockTransferRepository transfers,
+    Catalog.BusinessAreas areas)
 {
     public const int MaxRows = 500;
 
     public async Task<StockListResult> ListStockAsync(string? text, Guid? categoryId = null, StockFilter filter = StockFilter.All,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, BusinessArea? area = null)
     {
         var actor = await authorization.EnsureAsync(Permissions.InventoryView, null, cancellationToken);
         var showCost = await CanSeeCostsAsync(cancellationToken);
@@ -134,7 +135,8 @@ public sealed class InventoryQueries(
             StockFilter.NeedsReorder => StockStatusFilter.LowOrOut,
             _ => StockStatusFilter.All,
         };
-        var result = await stock.QueryStockAsync(new StockQuery(actor.TenantId, actor.BranchId, text, categoryIds, status, MaxRows),
+        var result = await stock.QueryStockAsync(new StockQuery(actor.TenantId, actor.BranchId, text, categoryIds, status, MaxRows,
+                await areas.FilterAsync(actor.TenantId, area, cancellationToken)),
             cancellationToken);
         var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
         var rows = result.Rows.Select(r => new StockRow(r.Item.ProductId, r.Item.Sku, r.Item.Name,
@@ -208,11 +210,13 @@ public sealed class InventoryQueries(
             row.ReorderLevel, row.AverageCost, row.Value, history);
     }
 
+    /// <param name="area">Only documents with an item of this business (and drafts without items yet); null = all.</param>
     public async Task<IReadOnlyList<StockDocumentRow>> ListDocumentsAsync(bool includePosted = true, int take = 100,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, BusinessArea? area = null)
     {
         var actor = await authorization.EnsureAsync(Permissions.InventoryView, null, cancellationToken);
-        var list = await documents.ListAsync(actor.BranchId, includePosted, Math.Clamp(take, 1, 500), cancellationToken);
+        var list = await documents.ListAsync(actor.BranchId, includePosted, Math.Clamp(take, 1, 500),
+            await areas.FilterAsync(actor.TenantId, area, cancellationToken), cancellationToken);
         return list.Select(d =>
             {
                 var title = TypeTitle(d.Type) + (d.ReversalOfId is not null ? " reversal" : string.Empty);

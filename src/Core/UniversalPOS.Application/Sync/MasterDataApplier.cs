@@ -444,7 +444,8 @@ public sealed class MasterDataApplier(
         var remote = new RemoteProduct(Text(p, "sku") ?? string.Empty, Text(p, "name") ?? "?", Text(p, "receiptName"), type, baseUnit, taxCategory,
             Id(p, "categoryId"), Id(p, "brandId"), Bool(p, "allowPriceOverride") ?? false, Bool(p, "scPwdQualified") ?? false, Bool(p, "bnpc") ?? false,
             Bool(p, "returnable") ?? true, Bool(p, "isActive") ?? true, packs, codes,
-            Enum.TryParse<SerialTracking>(Text(p, "serialTracking"), out var serials) ? new RemoteGadget(serials, Text(p, "specs"), Warranty(p)) : null);
+            Enum.TryParse<SerialTracking>(Text(p, "serialTracking"), out var serials) ? new RemoteGadget(serials, Text(p, "specs"), Warranty(p)) : null,
+            Enum.TryParse<BusinessArea>(Text(p, "areas"), out var areas) ? areas : null);
 
         // Everything it points to must be here first (it usually is: those records come earlier in the download).
         var unitIds = (await units.ListAsync(tenantId, ct)).Select(u => u.Id).ToHashSet();

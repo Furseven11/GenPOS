@@ -14,6 +14,7 @@ namespace UniversalPOS.Application.Catalog;
 
 /// <param name="Barcode">Optional first barcode for the base unit.</param>
 /// <param name="Price">Optional default price of the base unit (needs prices.manage too).</param>
+/// <param name="Areas">The businesses that list it; null = by its type.</param>
 public sealed record CreateProductCommand(
     string Sku,
     string Name,
@@ -26,7 +27,8 @@ public sealed record CreateProductCommand(
     bool AllowPriceOverride,
     string? Barcode = null,
     decimal? Price = null,
-    Guid? ApprovalId = null);
+    Guid? ApprovalId = null,
+    BusinessArea? Areas = null);
 
 public sealed record UpdateProductCommand(
     Guid ProductId,
@@ -47,6 +49,12 @@ public sealed record SetProductComplianceFlagsCommand(Guid ProductId, bool ScPwd
 /// <summary>Serial numbers, specs and warranty (Sprint 14). No replacement days and no months = the category's warranty applies.</summary>
 public sealed record SetProductGadgetCommand(Guid ProductId, SerialTracking Serials, string? Specs, int? WarrantyReplaceDays, int? WarrantyMonths,
     WarrantyBy? WarrantyBy, Guid? ApprovalId = null);
+
+/// <summary>The businesses of the store that list this product (docs/SPRINT-15.md).</summary>
+public sealed record SetProductAreasCommand(Guid ProductId, BusinessArea Areas, Guid? ApprovalId = null);
+
+/// <summary>Lists existing products in one more business; they stay where they already are.</summary>
+public sealed record AddToAreaCommand(IReadOnlyCollection<Guid> ProductIds, BusinessArea Area, Guid? ApprovalId = null);
 
 public sealed record AddPackSizeCommand(Guid ProductId, Guid UnitId, decimal QuantityInBase, Guid? ApprovalId = null);
 
@@ -94,6 +102,11 @@ public sealed class ProductManagementHandler(
         var now = clock.UtcNow;
         var product = Rule(() => new Product(ids.NewId(), actor.TenantId, command.Sku, command.Name, command.ReceiptName, command.Type,
             command.BaseUnitId, command.TaxCategoryId, command.CategoryId, command.BrandId, command.AllowPriceOverride, now, actor.UserId));
+        if (command.Areas is { } areas)
+        {
+            Rule(() => product.SetAreas(areas, now));
+        }
+
         if (await products.GetBySkuAsync(actor.TenantId, product.Sku, cancellationToken) is not null)
         {
             throw new ValidationException($"SKU {product.Sku} is already used by another product.");
@@ -146,6 +159,7 @@ public sealed class ProductManagementHandler(
                 Type = product.Type.ToString(),
                 product.BaseUnitId,
                 product.TaxCategoryId,
+                Areas = product.Areas.ToString(),
                 Barcodes = product.Barcodes.Select(b => b.Code),
                 Price = command.Price,
             }), ct);
@@ -207,6 +221,53 @@ public sealed class ProductManagementHandler(
         Rule(() => product.SetGadgetDetails(command.Serials, specs, warranty, clock.UtcNow));
         await SaveAsync(actor, product, "product.gadget_updated", new { Serials = command.Serials.ToString(), specs, command.WarrantyReplaceDays,
             command.WarrantyMonths, By = command.WarrantyBy?.ToString() }, old, cancellationToken);
+    }
+
+    public async Task SetAreasAsync(SetProductAreasCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.CatalogManage, command.ApprovalId, cancellationToken);
+        var product = await LoadAsync(actor, command.ProductId, cancellationToken);
+        if (product.Areas == command.Areas)
+        {
+            return;
+        }
+
+        var old = new { Areas = product.Areas.ToString() };
+        Rule(() => product.SetAreas(command.Areas, clock.UtcNow));
+        await SaveAsync(actor, product, "product.areas_updated", new { Areas = command.Areas.ToString() }, old, cancellationToken);
+    }
+
+    /// <summary>Returns how many products were added to the business (those already in it are left alone).</summary>
+    public async Task<int> AddToAreaAsync(AddToAreaCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.CatalogManage, command.ApprovalId, cancellationToken);
+        var changed = new List<Product>();
+        foreach (var id in command.ProductIds.Distinct())
+        {
+            var product = await LoadAsync(actor, id, cancellationToken);
+            if ((product.Areas & command.Area) != command.Area)
+            {
+                Rule(() => product.SetAreas(product.Areas | command.Area, clock.UtcNow));
+                changed.Add(product);
+            }
+        }
+
+        if (changed.Count == 0)
+        {
+            return 0;
+        }
+
+        await unitOfWork.ExecuteAsync(async ct =>
+        {
+            foreach (var product in changed)
+            {
+                await outbox.EnqueueAsync(CatalogEvents.ProductUpdated, "product", product.Id, CatalogPayloads.Product(product), ct);
+                await auditLog.AppendAsync(Audit(actor, "product.areas_updated", "product", product.Id, new { Areas = product.Areas.ToString() }), ct);
+            }
+        }, cancellationToken);
+        return changed.Count;
     }
 
     public async Task AddPackSizeAsync(AddPackSizeCommand command, CancellationToken cancellationToken = default)

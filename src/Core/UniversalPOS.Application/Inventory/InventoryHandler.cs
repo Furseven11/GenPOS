@@ -67,7 +67,8 @@ public sealed record DeleteStockDraftCommand(Guid DocumentId, Guid? ApprovalId =
 
 public sealed record ReverseStockDocumentCommand(Guid DocumentId, Guid? ApprovalId = null);
 
-public sealed record StartCountCommand(Guid? CategoryId, bool Blind, Guid? ApprovalId = null);
+/// <param name="Area">Count only the items this business lists; null = everything.</param>
+public sealed record StartCountCommand(Guid? CategoryId, bool Blind, Guid? ApprovalId = null, BusinessArea? Area = null);
 
 /// <param name="Counted">Counted quantity in the product's base unit; null clears the line.</param>
 public sealed record SetCountedCommand(Guid DocumentId, Guid ProductId, decimal? Counted, Guid? ApprovalId = null);
@@ -104,7 +105,8 @@ public sealed class InventoryHandler(
     IAuditLog auditLog,
     IIdGenerator ids,
     IClock clock,
-    Gadgets.SerialLedger serials)
+    Gadgets.SerialLedger serials,
+    Catalog.BusinessAreas areas)
 {
     /// <summary>Permission needed to create, edit and post each document type (counts post with inventory.adjust).</summary>
     public static string EditPermission(StockDocumentType type) => type switch
@@ -275,7 +277,9 @@ public sealed class InventoryHandler(
         var actor = await authorization.EnsureAsync(Permissions.InventoryCount, command.ApprovalId, cancellationToken);
         var now = clock.UtcNow;
         var categoryIds = command.CategoryId is { } c ? await WithDescendantsAsync(actor.TenantId, c, cancellationToken) : null;
+        var area = await areas.FilterAsync(actor.TenantId, command.Area, cancellationToken);
         var toCount = (await stock.ListStockItemsAsync(actor.TenantId, null, cancellationToken))
+            .Where(p => area is null || area.Includes(p.Areas))
             .Where(p => categoryIds is null || (p.CategoryId is { } pc && categoryIds.Contains(pc)))
             .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();

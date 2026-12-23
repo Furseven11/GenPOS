@@ -41,6 +41,11 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
             where.Append(names.Count == 0 ? " AND 0" : $" AND p.category_id IN ({string.Join(", ", names)})");
         }
 
+        if (query.Area is { } area)
+        {
+            where.Append(CultureInfo.InvariantCulture, $" AND {AreaSql(area)}");
+        }
+
         const string onHand = "COALESCE(b.on_hand, 0)";
         const string reorder = "COALESCE(b.reorder_level, 0)";
         const string isOut = $"{onHand} <= 0";
@@ -125,6 +130,10 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
         }
     }
 
+    /// <summary>The products (alias p) a business lists; the flags are numbers, never user text.</summary>
+    internal static string AreaSql(AreaFilter area) => string.Create(CultureInfo.InvariantCulture,
+        $"((p.areas & {(int)area.Show}) <> 0 OR (p.areas & {(int)area.Active}) = 0)");
+
     private static DbCommand Command(DbConnection connection, List<SqliteParameter> parameters, string sql)
     {
         var cmd = connection.CreateCommand();
@@ -145,13 +154,13 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
     {
         var products = db.Products.AsNoTracking().IgnoreAutoIncludes()
             .Where(p => p.TenantId == tenantId && p.IsActive && p.Type == ProductType.Stock);
-        var rows = new List<(Guid Id, string Sku, string Name, Guid BaseUnitId, Guid? CategoryId)>();
+        var rows = new List<(Guid Id, string Sku, string Name, Guid BaseUnitId, Guid? CategoryId, BusinessArea Areas)>();
         var packs = new List<(Guid ProductId, Guid UnitId, Quantity Size, Guid BaseUnitId)>();
         foreach (var chunk in productIds is null ? [null] : productIds.Distinct().Chunk(500).Select(c => (Guid[]?)c))
         {
             var query = chunk is null ? products : products.Where(p => chunk.Contains(p.Id));
-            rows.AddRange((await query.Select(p => new { p.Id, p.Sku, p.Name, p.BaseUnitId, p.CategoryId }).ToListAsync(cancellationToken))
-                .Select(p => (p.Id, p.Sku, p.Name, p.BaseUnitId, p.CategoryId)));
+            rows.AddRange((await query.Select(p => new { p.Id, p.Sku, p.Name, p.BaseUnitId, p.CategoryId, p.Areas }).ToListAsync(cancellationToken))
+                .Select(p => (p.Id, p.Sku, p.Name, p.BaseUnitId, p.CategoryId, p.Areas)));
             packs.AddRange((await query.SelectMany(p => p.Units, (p, u) => new { p.Id, u.UnitId, u.QuantityInBase, p.BaseUnitId })
                     .ToListAsync(cancellationToken))
                 .Select(u => (u.Id, u.UnitId, u.QuantityInBase, u.BaseUnitId)));
@@ -162,8 +171,8 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
         return rows
             .OrderBy(p => p.Name, StringComparer.Ordinal)
             .Select(p => largest.TryGetValue(p.Id, out var pack)
-                ? new StockItem(p.Id, p.Sku, p.Name, p.BaseUnitId, p.CategoryId, pack.UnitId, pack.Size.Value)
-                : new StockItem(p.Id, p.Sku, p.Name, p.BaseUnitId, p.CategoryId, null, 0m))
+                ? new StockItem(p.Id, p.Sku, p.Name, p.BaseUnitId, p.CategoryId, pack.UnitId, pack.Size.Value, p.Areas)
+                : new StockItem(p.Id, p.Sku, p.Name, p.BaseUnitId, p.CategoryId, null, 0m, p.Areas))
             .ToList();
     }
 
@@ -226,13 +235,19 @@ internal sealed class StockDocumentRepository(LocalDbContext db) : IStockDocumen
         db.StockDocuments.Local.FirstOrDefault(d => d.Id == id)
         ?? await db.StockDocuments.FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
 
-    public async Task<IReadOnlyList<StockDocument>> ListAsync(Guid branchId, bool includePosted, int take,
+    public async Task<IReadOnlyList<StockDocument>> ListAsync(Guid branchId, bool includePosted, int take, AreaFilter? area = null,
         CancellationToken cancellationToken = default)
     {
         var query = db.StockDocuments.AsNoTracking().IgnoreAutoIncludes().Where(d => d.BranchId == branchId);
         if (!includePosted)
         {
             query = query.Where(d => d.Status == StockDocumentStatus.Draft);
+        }
+
+        if (area is not null)
+        {
+            query = query.Where(d => !d.Lines.Any() || d.Lines.Any(l => db.Products.Any(p => p.Id == l.ProductId
+                && ((p.Areas & area.Show) != 0 || (p.Areas & area.Active) == 0))));
         }
 
         return await query.OrderByDescending(d => d.UpdatedAt).Take(take).ToListAsync(cancellationToken);
