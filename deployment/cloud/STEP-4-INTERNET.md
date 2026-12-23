@@ -33,6 +33,7 @@ server, so the files must be there first.
    rm -rf /tmp/tm-updates
    ```
 From now on, a new release is uploaded to `/srv/tindahanmate/updates` the same way (installers first, `manifest.json` last).
+The portal page **Install the app** then offers the new version by itself; no restart is needed.
 
 ## 1. Cloudflare account and the domain (about 15 minutes, then waiting)
 

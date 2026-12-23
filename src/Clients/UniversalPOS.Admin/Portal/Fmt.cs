@@ -16,6 +16,9 @@ public static class Fmt
 
     public static string Count(int value) => value.ToString("N0", Inv);
 
+    /// <summary>Download sizes: "62 MB" (never 0).</summary>
+    public static string FileSize(long bytes) => Math.Max(1, Math.Round(bytes / 1_000_000m)).ToString("N0", Inv) + " MB";
+
     public static string When(DateTimeOffset? utc, TimeZoneInfo zone) => utc is { } v
         ? TimeZoneInfo.ConvertTime(v, zone).ToString("MMM d, yyyy · h:mm tt", Inv)
         : "Never";

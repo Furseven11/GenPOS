@@ -212,6 +212,7 @@ try
         var rows = await export.DaysAsync(http.User.Actor(), store, first.Year, first.Month, http.RequestAborted);
         return Results.File(UniversalPOS.Application.Portal.PortalMonthlyExportHandler.ToCsv(rows), "text/csv; charset=utf-8", $"tindahanmate-sales-{month}.csv");
     });
+    app.MapGet("/updates/{file}", (string file, AppDownloads apps, CancellationToken stop) => apps.SendAsync(file, stop)).AllowAnonymous();
     app.MapRazorComponents<App>();
 
     await app.RunAsync();
