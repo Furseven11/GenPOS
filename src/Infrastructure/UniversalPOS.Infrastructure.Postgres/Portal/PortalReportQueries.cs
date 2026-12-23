@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Gadgets;
 using UniversalPOS.Application.Sync;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
+using UniversalPOS.Infrastructure.Postgres.Persistence.Records;
 
 namespace UniversalPOS.Infrastructure.Postgres.Portal;
 
@@ -192,12 +194,83 @@ internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQuer
             .Select(x => new PortalExpenseTotal(x.Key, x.Count, x.Amount))
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<PortalFoodTotal>> FoodAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+    private sealed record ProductAreaRow(Guid Id, string? Areas, string? Type, string? SerialTracking);
+
+    public async Task<IReadOnlyList<PortalProductArea>> ProductAreasAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        (await db.Database.SqlQuery<ProductAreaRow>($"""
+            SELECT id, payload->>'areas' AS areas, payload->>'type' AS type, payload->>'serialTracking' AS serial_tracking
+            FROM sync.master_records WHERE tenant_id = {tenantId} AND kind = 'product'
+            """).ToListAsync(cancellationToken)).Select(r => new PortalProductArea(r.Id, r.Areas, r.Type, r.SerialTracking)).ToList();
+
+    public async Task<(int Sales, IReadOnlyList<PortalSoldProduct> Products)> SoldAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc,
+        DateTimeOffset toUtc, PortalSoldBy by, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        var sales = SoldBy(by, db.Sales.AsNoTracking().Where(s => s.TenantId == tenantId && s.VoidedAt == null));
+        var sold = from l in db.SaleLines.AsNoTracking()
+                   join s in sales on l.SaleId equals s.Id
+                   where l.TenantId == tenantId && (storeId == null || s.BranchId == storeId) && s.OccurredAt >= fromUtc && s.OccurredAt < toUtc
+                   select new { s.BranchId, l.SaleId, l.ProductId, l.Sku, l.Name, l.Quantity, l.Net, l.Vat, l.Cost };
+        var returned = from l in db.SaleReturnLines.AsNoTracking()
+                       join r in db.SaleReturns.AsNoTracking() on l.ReturnId equals r.Id
+                       join s in sales on r.SaleId equals s.Id
+                       where l.TenantId == tenantId && r.TenantId == tenantId && (storeId == null || r.BranchId == storeId)
+                             && r.OccurredAt >= fromUtc && r.OccurredAt < toUtc
+                       select new { s.BranchId, l.ProductId, l.Sku, l.Quantity, l.Net, l.Vat, l.Cost };
+        if (by.Business is BusinessArea.Store or BusinessArea.Gadgets)
+        {
+            var split = by.SplitStores;
+            var products = by.GadgetProducts;
+            var wanted = by.Business == BusinessArea.Gadgets;
+            sold = sold.Where(x => !split.Contains(x.BranchId) || products.Contains(x.ProductId) == wanted);
+            returned = returned.Where(x => !split.Contains(x.BranchId) || products.Contains(x.ProductId) == wanted);
+        }
+
+        var count = await sold.Select(x => x.SaleId).Distinct().CountAsync(cancellationToken);
+        var plus = await sold.GroupBy(x => x.ProductId)
+            .Select(g => new { g.Key, Sku = g.Max(x => x.Sku), Name = g.Max(x => x.Name), Quantity = g.Sum(x => x.Quantity), Net = g.Sum(x => x.Net),
+                Vat = g.Sum(x => x.Vat), Cost = g.Sum(x => x.Cost) })
+            .ToListAsync(cancellationToken);
+        var minus = await returned.GroupBy(x => x.ProductId)
+            .Select(g => new { g.Key, Sku = g.Max(x => x.Sku), Quantity = g.Sum(x => x.Quantity), Net = g.Sum(x => x.Net), Vat = g.Sum(x => x.Vat),
+                Cost = g.Sum(x => x.Cost) })
+            .ToListAsync(cancellationToken);
+
+        // A return line carries no name, and its product may not have been sold in this period.
+        var known = plus.Select(p => p.Key).ToHashSet();
+        var missing = minus.Where(m => !known.Contains(m.Key)).Select(m => m.Key).ToArray();
+        var names = missing.Length == 0 ? [] : await db.Products.AsNoTracking().Where(p => p.TenantId == tenantId && missing.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
+        var rows = plus.Select(p => new PortalSoldProduct(p.Key, p.Sku!, p.Name!, p.Quantity, p.Net, p.Vat, p.Cost))
+            .Concat(minus.Select(m => new PortalSoldProduct(m.Key, m.Sku!, names.GetValueOrDefault(m.Key) ?? m.Sku!, -m.Quantity, -m.Net, -m.Vat, -m.Cost)))
+            .GroupBy(r => r.ProductId)
+            .Select(g => g.First() with { Quantity = g.Sum(r => r.Quantity), Net = g.Sum(r => r.Net), Vat = g.Sum(r => r.Vat), Cost = g.Sum(r => r.Cost) })
+            .OrderByDescending(r => r.Net).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        return (count, rows);
+    }
+
+    /// <summary>The sales a business can have lines on: food by the order on the sale, goods by what the store sells.</summary>
+    private static IQueryable<CloudSaleRecord> SoldBy(PortalSoldBy by, IQueryable<CloudSaleRecord> sales)
+    {
+        var gadgetsOnly = by.GadgetsOnlyStores;
+        var split = by.SplitStores;
+        return by.Business switch
+        {
+            BusinessArea.Carinderia => sales.Where(s => s.OrderType != null && s.OrderType != "None" && s.OrderCode == null),
+            BusinessArea.FastFood => sales.Where(s => s.OrderCode != null),
+            BusinessArea.Gadgets => sales.Where(s => (s.OrderType == null || s.OrderType == "None")
+                                                     && (gadgetsOnly.Contains(s.BranchId) || split.Contains(s.BranchId))),
+            _ => sales.Where(s => (s.OrderType == null || s.OrderType == "None") && !gadgetsOnly.Contains(s.BranchId)),
+        };
+    }
+
+    public async Task<IReadOnlyList<PortalFoodTotal>> FoodAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc, bool fast,
         CancellationToken cancellationToken = default)
     {
         var sales = db.Sales.AsNoTracking().Where(s => s.TenantId == tenantId && (storeId == null || s.BranchId == storeId)
                                                         && s.OccurredAt >= fromUtc && s.OccurredAt < toUtc && s.VoidedAt == null
-                                                        && s.OrderType != null && s.OrderType != "None");
+                                                        && s.OrderType != null && s.OrderType != "None" && (s.OrderCode != null) == fast);
         var types = await sales.GroupBy(s => s.OrderType!)
             .Select(g => new PortalFoodTotal("Order type", g.Key, g.Count(), g.Sum(s => s.Total), g.Sum(s => s.ChannelCommission),
                 g.Sum(s => s.GuestCount ?? 0)))

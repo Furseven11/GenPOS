@@ -1,0 +1,10 @@
+@* A part of a whole. An SVG because the portal allows no inline styles (Content-Security-Policy). *@
+<svg class="share-bar" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="share-track" width="100" height="6" /><rect class="share-fill" width="@Width" height="6" /></svg>
+
+@code {
+    /// <summary>0 to 1.</summary>
+    [Parameter, EditorRequired]
+    public decimal Share { get; set; }
+
+    private string Width => (Math.Clamp(Share, 0m, 1m) * 100).ToString("0.#", CultureInfo.InvariantCulture);
+}

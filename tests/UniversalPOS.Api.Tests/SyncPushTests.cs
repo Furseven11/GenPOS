@@ -310,14 +310,14 @@ public sealed class SyncPushTests(ApiFactory factory)
             Event("sales.sale.completed", saleId, new
             {
                 id = saleId, tenantId = t, branchId = b, deviceId, number = "S-1", occurredAt = now, gross = 200m, lineDiscounts = 0m, saleDiscount = 0m,
-                specialDiscounts = 0m, total = 200m, vat = 21.43m, vatableSales = 178.57m, orderType = "TakeOut", guestCount = 2, customerId,
+                specialDiscounts = 0m, total = 200m, vat = 21.43m, vatableSales = 178.57m, orderType = "TakeOut", orderCode = "A12", guestCount = 2, customerId,
                 channelName = "Foodpanda", channelCommission = 20m,
-                lines = new[] { new { lineNumber = 1, costAmount = 100m } },
+                lines = new[] { new { lineNumber = 1, productId, sku = "000001", name = "Rice 25kg", quantityInBase = 2m, net = 200m, vat = 21.43m, costAmount = 100m } },
                 payments = new[] { new { lineNumber = 1, methodCode = "CASH", methodName = "Cash", amount = 150m }, new { lineNumber = 2, methodCode = "ACCOUNT", methodName = "Utang", amount = 50m } },
                 movements = new[] { new { id = Guid.CreateVersion7(), productId, type = "Sale", quantityDelta = -2m, unitCost = 50m, occurredAt = now } },
             }),
             Event("sales.return.completed", Guid.CreateVersion7(), new { tenantId = t, branchId = b, saleId, number = "R-1", total = 100m, vat = 10.71m,
-                lines = new[] { new { costAmount = 50m } },
+                lines = new[] { new { lineNumber = 1, productId, sku = "000001", quantityInBase = 1m, amount = 100m, vat = 10.71m, costAmount = 50m } },
                 movements = new[] { new { id = Guid.CreateVersion7(), productId, type = "Return", quantityDelta = 1m, unitCost = 50m, occurredAt = now } } }),
             Event("customers.customer.saved", customerId, new { id = customerId, tenantId = t, code = "C001", name = "Aling Nena", creditLimit = 500m, termsDays = 15, status = "Active", rowVersion = 1 }),
             Event("customers.transaction.posted", Guid.CreateVersion7(), new { id = Guid.CreateVersion7(), tenantId = t, branchId = b, customerId, type = "Charge", amount = 50m, occurredAt = now }),
@@ -370,6 +370,9 @@ public sealed class SyncPushTests(ApiFactory factory)
         (await One("SELECT reorder_level FROM reporting.stock_levels WHERE tenant_id = @t")).ShouldBe(9m);
         (await One("SELECT cost_total FROM reporting.sales WHERE tenant_id = @t")).ShouldBe(100m);
         (await One("SELECT channel_name || '/' || guest_count FROM reporting.sales WHERE tenant_id = @t")).ShouldBe("Foodpanda/2");
+        (await One("SELECT order_code FROM reporting.sales WHERE tenant_id = @t")).ShouldBe("A12");
+        (await One("SELECT SUM(net) FROM reporting.sale_lines WHERE tenant_id = @t")).ShouldBe(200m);
+        (await One("SELECT SUM(net) FROM reporting.sale_return_lines WHERE tenant_id = @t")).ShouldBe(100m);
         (await One("SELECT COUNT(*) FROM reporting.sale_payments WHERE tenant_id = @t")).ShouldBe(2L);
         (await One("SELECT cost_total FROM reporting.sale_returns WHERE tenant_id = @t")).ShouldBe(50m);
         (await One("SELECT SUM(amount) FROM reporting.customer_ledger WHERE tenant_id = @t")).ShouldBe(50m);

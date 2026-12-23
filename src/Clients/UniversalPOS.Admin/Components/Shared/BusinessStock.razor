@@ -1,0 +1,20 @@
+@{ var low = Business.Stock.Where(s => s.ReorderLevel > 0 && s.OnHand <= s.ReorderLevel).ToList(); }
+@if (low.Count > 0)
+{
+    <section class="card">
+        <h2 class="card-title">Low stock (@low.Count)</h2>
+        <StockTable Rows="low" ShowStore="ShowStore" />
+    </section>
+}
+<section class="card">
+    <h2 class="card-title">On hand now (@Business.Stock.Count)</h2>
+    <StockTable Rows="Business.Stock" ShowStore="ShowStore" Empty="No stock items in this business yet." />
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public PortalBusinessView Business { get; set; } = null!;
+
+    [Parameter]
+    public bool ShowStore { get; set; }
+}

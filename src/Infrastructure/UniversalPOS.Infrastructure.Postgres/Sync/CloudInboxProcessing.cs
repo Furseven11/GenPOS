@@ -67,7 +67,7 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
             UPDATE reporting.sales SET special_discounts = {x.SpecialDiscounts}, vat_exemptions = {x.VatExemptions},
                 vatable_sales = {x.VatableSales}, vat_exempt_sales = {x.VatExemptSales}, zero_rated_sales = {x.ZeroRatedSales},
                 cost_total = {x.CostTotal}, customer_id = {x.CustomerId}, channel_name = {x.ChannelName},
-                channel_commission = {x.ChannelCommission}, guest_count = {x.GuestCount}
+                channel_commission = {x.ChannelCommission}, guest_count = {x.GuestCount}, order_code = {Cut(x.OrderCode, 20)}
             WHERE id = {saleId} AND tenant_id = {tenantId}
             """, cancellationToken);
         foreach (var p in x.Payments)
@@ -78,15 +78,34 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
                 ON CONFLICT (sale_id, line_number) DO NOTHING
                 """, cancellationToken);
         }
+
+        foreach (var l in x.Lines)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO reporting.sale_lines (tenant_id, sale_id, line_number, product_id, sku, name, quantity, net, vat, cost)
+                VALUES ({tenantId}, {saleId}, {l.LineNumber}, {l.ProductId}, {Cut(l.Sku, 40)}, {Cut(l.Name, 200)}, {l.Quantity}, {l.Net}, {l.Vat}, {l.Cost})
+                ON CONFLICT (tenant_id, sale_id, line_number) DO NOTHING
+                """, cancellationToken);
+        }
     }
 
-    public Task AddReturnAsync(CloudReturnRow r, CancellationToken cancellationToken = default) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+    public async Task AddReturnAsync(CloudReturnRow r, CancellationToken cancellationToken = default)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO reporting.sale_returns (id, tenant_id, branch_id, device_id, sale_id, number, series_number, total, vat, cost_total, occurred_at)
             VALUES ({r.Id}, {r.TenantId}, {r.BranchId}, {r.DeviceId}, {r.SaleId}, {Cut(r.Number, 40)}, {r.SeriesNumber}, {r.Total}, {r.Vat},
                     {r.CostTotal}, {r.OccurredAt})
             ON CONFLICT (id) DO NOTHING
             """, cancellationToken);
+        foreach (var l in r.Lines)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO reporting.sale_return_lines (tenant_id, return_id, line_number, product_id, sku, quantity, net, vat, cost)
+                VALUES ({r.TenantId}, {r.Id}, {l.LineNumber}, {l.ProductId}, {Cut(l.Sku, 40)}, {l.Quantity}, {l.Net}, {l.Vat}, {l.Cost})
+                ON CONFLICT (tenant_id, return_id, line_number) DO NOTHING
+                """, cancellationToken);
+        }
+    }
 
     public async Task AddMovementsAsync(Guid tenantId, Guid branchId, IReadOnlyList<CloudMovementRow> movements,
         CancellationToken cancellationToken = default)

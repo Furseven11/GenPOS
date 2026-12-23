@@ -1,57 +1,118 @@
-@* Net sales per hour (one day) or per day. Server-drawn SVG: no script, no chart library. Axis starts at zero. *@
+@* Net sales per hour (one day) or per day, in front of the period before. Server-drawn SVG: no chart library. Axis starts at zero. *@
 <figure class="chart" aria-label="@Caption">
-    @if (Buckets.Count == 0 || Max == 0)
+    @if (Max == 0)
     {
         <p class="empty">No sales in this period yet.</p>
     }
     else
     {
-        <div class="chart-scroll"><svg viewBox="0 0 @W @H" class="chart-svg" role="img">
+        <div class="chart-legend">
+            <span><i class="swatch swatch--now"></i>@Name</span>
+            @if (Before.Count > 0)
+            {
+                <span><i class="swatch swatch--before"></i>@BeforeName</span>
+            }
+        </div>
+        <div class="chart-scroll"><svg viewBox="0 0 @W @H" class="chart-svg" role="img" data-chart>
             <title>@Caption</title>
             @for (var i = 0; i <= 4; i++)
             {
                 var y = Top + PlotH - PlotH * i / 4.0;
                 <line x1="@Left" x2="@W" y1="@N(y)" y2="@N(y)" class="chart-grid" />
-                @SvgText(Left - 6, y + 4, "end", Fmt.PesoShort(Max * i / 4))
+                @SvgText(Left - 8, y + 4, "end", Fmt.PesoShort(Max * i / 4))
             }
-            @for (var i = 0; i < Buckets.Count; i++)
+            @for (var i = 0; i < Slots; i++)
             {
-                var b = Buckets[i];
-                var slot = (W - Left) / (double)Buckets.Count;
-                var h = (double)(b.NetSales / Max) * PlotH;
-                var x = Left + slot * i + slot * 0.18;
-                <rect x="@N(x)" y="@N(Top + PlotH - h)" width="@N(slot * 0.64)" height="@N(h)" rx="2" class="chart-bar">
-                    <title>@Label(b): @Fmt.Peso(b.NetSales) · @b.SalesCount sale(s)</title>
-                </rect>
+                var now = i < Buckets.Count ? Buckets[i] : null;
+                var before = i < Before.Count ? Before[i] : null;
+                var middle = Left + Slot * i + Slot / 2;
+                <g class="chart-slot" data-tip="@Label(i)" data-now="@(now is null ? null : $"{Fmt.Peso(now.NetSales)} in {Fmt.Count(now.SalesCount)} sale(s)")"
+                   data-before="@(before is null ? null : Fmt.Peso(before.NetSales))" data-name="@Name" data-before-name="@BeforeName">
+                    <rect x="@N(Left + Slot * i)" y="@Top" width="@N(Slot)" height="@PlotH" class="chart-hit" />
+                    @if (before is { NetSales: > 0 })
+                    {
+                        <path d="@Bar(middle, Math.Min(Slot * 0.78, 40), before.NetSales)" class="chart-before" />
+                    }
+                    @if (now is { NetSales: > 0 })
+                    {
+                        <path d="@Bar(middle, Math.Min(Slot * 0.46, 24), now.NetSales)" class="chart-now" />
+                    }
+                </g>
                 @if (i % Every == 0)
                 {
-                    @SvgText(Left + slot * i + slot / 2, H - 4, "middle", Label(b))
+                    @SvgText(middle, H - 6, "middle", Label(i))
                 }
             }
         </svg></div>
+        <details class="chart-table">
+            <summary>Show as a table</summary>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th scope="col">@(ByHour ? "Hour" : "Day")</th><th scope="col" class="num">@Name</th><th scope="col" class="num">Sales</th>@if (Before.Count > 0) { <th scope="col" class="num">@BeforeName</th> }</tr></thead>
+                    <tbody>
+                        @for (var i = 0; i < Slots; i++)
+                        {
+                            <tr>
+                                <td>@Label(i)</td>
+                                <td class="num">@(i < Buckets.Count ? Fmt.Peso(Buckets[i].NetSales) : "—")</td>
+                                <td class="num">@(i < Buckets.Count ? Fmt.Count(Buckets[i].SalesCount) : "—")</td>
+                                @if (Before.Count > 0) { <td class="num">@(i < Before.Count ? Fmt.Peso(Before[i].NetSales) : "—")</td> }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </details>
     }
-    <figcaption class="sr-only">@Caption</figcaption>
 </figure>
 
 @code {
     [Parameter, EditorRequired]
     public IReadOnlyList<PortalSalesBucket> Buckets { get; set; } = [];
 
+    /// <summary>The period before, slot by slot (hour 9 with hour 9, Monday with Monday). Empty = not shown.</summary>
+    [Parameter]
+    public IReadOnlyList<PortalSalesBucket> Before { get; set; } = [];
+
     [Parameter]
     public bool ByHour { get; set; }
 
     [Parameter]
+    public string Name { get; set; } = "Net sales";
+
+    [Parameter]
+    public string BeforeName { get; set; } = "Before";
+
+    [Parameter]
     public string Caption { get; set; } = "Net sales";
 
-    private const int W = 720, H = 240, Left = 48, Top = 8, PlotH = 200;
+    private const int W = 760, H = 250, Left = 48, Top = 8, PlotH = 210;
 
-    private decimal Max => NiceMax(Buckets.Count == 0 ? 0 : Buckets.Max(b => b.NetSales));
+    private int Slots => Math.Max(Buckets.Count, Before.Count);
 
-    private int Every => ByHour ? 3 : Buckets.Count > 14 ? 5 : 1;
+    private double Slot => (W - Left) / (double)Slots;
 
-    private string Label(PortalSalesBucket b) => ByHour
-        ? b.Start.ToString("h tt", CultureInfo.InvariantCulture).ToLowerInvariant()
-        : b.Start.ToString("MMM d", CultureInfo.InvariantCulture);
+    private decimal Max => NiceMax(Buckets.Concat(Before).Select(b => b.NetSales).DefaultIfEmpty().Max());
+
+    private int Every => ByHour ? 3 : Slots > 14 ? 5 : 1;
+
+    /// <summary>Days still to come have no bucket, so their labels are counted from the first one.</summary>
+    private string Label(int slot)
+    {
+        var first = Buckets.Count > 0 ? Buckets[0].Start : Before[0].Start;
+        return ByHour
+            ? first.AddHours(slot).ToString("h tt", CultureInfo.InvariantCulture).ToLowerInvariant()
+            : first.AddDays(slot).ToString(Slots <= 7 ? "ddd d" : "MMM d", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>A bar with a rounded top, standing on the axis.</summary>
+    private string Bar(double middle, double width, decimal value)
+    {
+        var h = Math.Max(1.5, (double)(value / Max) * PlotH);
+        var r = Math.Min(Math.Min(4, width / 2), h);
+        var (x1, x2, y, b) = (middle - width / 2, middle + width / 2, Top + PlotH - h, (double)(Top + PlotH));
+        return $"M{N(x1)} {N(b)}V{N(y + r)}Q{N(x1)} {N(y)} {N(x1 + r)} {N(y)}H{N(x2 - r)}Q{N(x2)} {N(y)} {N(x2)} {N(y + r)}V{N(b)}Z";
+    }
 
     private static MarkupString SvgText(double x, double y, string anchor, string text) =>
         new($"<text x=\"{N(x)}\" y=\"{N(y)}\" class=\"chart-axis\" text-anchor=\"{anchor}\">{System.Net.WebUtility.HtmlEncode(text)}</text>");

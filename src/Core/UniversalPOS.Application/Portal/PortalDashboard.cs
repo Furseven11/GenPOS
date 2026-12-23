@@ -49,6 +49,20 @@ public sealed record PortalPeriod(PortalPeriodKind Kind, DateTimeOffset From, Da
         return new PortalPeriod(kind, ToUtc(start, zone), ToUtc(endExclusive, zone), endExclusive.DayNumber - start.DayNumber == 1, label);
     }
 
+    /// <summary>The whole period before this one: the day before, last week (Monday to Sunday) or last month.</summary>
+    public PortalPeriod Before(TimeZoneInfo zone)
+    {
+        var start = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(From, zone).DateTime);
+        var (from, label) = Kind switch
+        {
+            PortalPeriodKind.Yesterday => (start.AddDays(-1), "The day before"),
+            PortalPeriodKind.ThisWeek => (start.AddDays(-7), "Last week"),
+            PortalPeriodKind.ThisMonth => (start.AddMonths(-1), "Last month"),
+            _ => (start.AddDays(-1), "Yesterday"),
+        };
+        return new PortalPeriod(Kind, ToUtc(from, zone), ToUtc(start, zone), ByHour, label);
+    }
+
     public static DateTimeOffset ToUtc(DateOnly day, TimeZoneInfo zone)
     {
         var local = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
@@ -71,6 +85,18 @@ public sealed record PortalPeriod(PortalPeriodKind Kind, DateTimeOffset From, Da
 /// <summary>Something on the dashboard that needs the owner (orange): a device not uploading, parked records, a block.</summary>
 public sealed record PortalAttention(string Kind, string Text, string Link);
 
+/// <summary>
+/// The period before, to compare with. The totals stop at the same point in time (yesterday until this hour, last week until
+/// this weekday), so a day that has just started is not shown as a drop. The chart has the whole earlier period.
+/// </summary>
+public sealed record PortalComparison(string Label, decimal NetSales, int SalesCount, IReadOnlyList<PortalSalesBucket> Chart)
+{
+    public decimal AverageSale => SalesCount == 0 ? 0m : Math.Round(NetSales / SalesCount, 2);
+
+    /// <summary>Change as a fraction (0.12 = 12% up); null when there is nothing to compare with.</summary>
+    public static decimal? Change(decimal now, decimal before) => before <= 0 ? null : (now - before) / before;
+}
+
 public sealed record PortalDashboardView(
     string BusinessName,
     IReadOnlyList<PortalStore> Stores,
@@ -88,7 +114,8 @@ public sealed record PortalDashboardView(
     IReadOnlyList<PortalSalesBucket> Chart,
     IReadOnlyList<PortalAttention> Attention,
     PortalProfit Profit,
-    IReadOnlyList<PortalPaymentTotal> Payments);
+    IReadOnlyList<PortalPaymentTotal> Payments,
+    PortalComparison Before);
 
 /// <summary>Owner dashboard (read-only): totals, per store, per device, a chart and what needs attention.</summary>
 public sealed class PortalDashboardHandler(IPortalQueries queries, IPortalReportQueries reports, IClock clock)
@@ -109,6 +136,8 @@ public sealed class PortalDashboardHandler(IPortalQueries queries, IPortalReport
         var byStore = await queries.SalesByStoreAsync(actor.TenantId, scope, period.From, period.To, cancellationToken);
         var byDevice = await queries.SalesByDeviceAsync(actor.TenantId, scope, period.From, period.To, cancellationToken);
         var times = await queries.SaleTimesAsync(actor.TenantId, scope, period.From, period.To, cancellationToken);
+        var earlier = period.Before(zone);
+        var earlierTimes = await queries.SaleTimesAsync(actor.TenantId, scope, earlier.From, earlier.To, cancellationToken);
         var devices = await queries.DevicesAsync(actor.TenantId, cancellationToken);
         var parked = devices.Sum(d => d.Parked);
         var (fromDay, toDay) = PortalReportsHandler.Days(period, zone);
@@ -149,7 +178,16 @@ public sealed class PortalDashboardHandler(IPortalQueries queries, IPortalReport
             await queries.BusinessNameAsync(actor.TenantId, cancellationToken) ?? "Your business",
             stores, store, period, zone, count, net, byStore.Sum(s => s.Discounts), byStore.Sum(s => s.VoidCount),
             byStore.Sum(s => s.VoidAmount), count == 0 ? 0m : Math.Round(net / count, 2), byStore, byDevice,
-            Buckets(times, period, zone, now), attention, profit, payments);
+            Buckets(times, period, zone, now), attention, profit, payments,
+            Compare(earlierTimes, earlier, period, zone, now));
+    }
+
+    public static PortalComparison Compare(IReadOnlyList<(DateTimeOffset OccurredAt, decimal Total)> earlierSales, PortalPeriod earlier,
+        PortalPeriod current, TimeZoneInfo zone, DateTimeOffset nowUtc)
+    {
+        var until = nowUtc >= current.To ? earlier.To : earlier.From + (nowUtc - current.From);
+        var same = earlierSales.Where(s => s.OccurredAt < until && s.OccurredAt < earlier.To).ToList();
+        return new PortalComparison(earlier.Label, same.Sum(s => s.Total), same.Count, Buckets(earlierSales, earlier, zone, nowUtc));
     }
 
     /// <summary>Hourly buckets for a single day, daily otherwise; empty buckets are kept so the chart has no gaps.</summary>

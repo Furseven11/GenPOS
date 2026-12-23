@@ -42,6 +42,9 @@ public sealed class CloudSaleRecord
     public decimal Total { get; set; }
     public decimal Vat { get; set; }
     public string? OrderType { get; set; }
+
+    /// <summary>Only on fast food and café orders (letter and number called out to the customer).</summary>
+    public string? OrderCode { get; set; }
     public int LineCount { get; set; }
     public Guid InboxEventId { get; set; }
     public DateTimeOffset? VoidedAt { get; set; }

@@ -1,4 +1,5 @@
 @page "/modules"
+@using UniversalPOS.Domain.Licensing
 @inject PortalModulesHandler Handler
 
 <PageTitle>Stores and modules · TindahanMate</PageTitle>
@@ -12,7 +13,7 @@
 
 @if (Saved is not null)
 {
-    <p class="ok-line" role="status"><Icon Name="check_circle" /> Saved for @Saved. Its devices change on their next upload.</p>
+    <p class="alert alert--ok" role="status"><Icon Name="check_circle" /> Saved for @Saved. Its devices change on their next upload.</p>
 }
 
 @if (Error is not null)
@@ -26,17 +27,19 @@
     {
         <section class="card"><p class="empty">No stores yet. They appear here after your first device is linked.</p></section>
     }
+    <div class="halves halves--top">
     @foreach (var s in v.Stores)
     {
-        <section class="card card--narrow">
-            <h2 class="card-title">@s.StoreName <span class="small muted">(@s.StoreCode)</span></h2>
+        <section class="card">
+            <h2 class="card-title">@s.StoreName <span class="small muted">@s.StoreCode</span></h2>
             <form method="post" @formname="@($"modules-{s.StoreId}")" @onsubmit="SaveAsync" class="form">
                 <AntiforgeryToken />
                 <input type="hidden" name="store" value="@s.StoreId" />
                 @foreach (var m in v.Modules)
                 {
-                    <label class="check">
-                        <input type="checkbox" name="module" value="@m.Module" checked="@(m.Bought && !s.Off.Contains(m.Module))" disabled="@(!m.Bought)" />
+                    <label class="switch-row @(m.Bought ? null : "switch-row--off")">
+                        <span class="tile" aria-hidden="true"><Icon Name="@ModuleIcon(m.Module)" /></span>
+                        <input type="checkbox" class="switch" name="module" value="@m.Module" checked="@(m.Bought && !s.Off.Contains(m.Module))" disabled="@(!m.Bought)" />
                         <span>@m.Name
                             @if (!m.Bought)
                             {
@@ -49,15 +52,29 @@
                         </span>
                     </label>
                 }
-                <button type="submit" class="btn btn-primary">Save @s.StoreName</button>
+                <div class="button-row"><button type="submit" class="btn btn-primary">Save @s.StoreName</button></div>
             </form>
         </section>
     }
+    </div>
     <p class="small muted">Switching a module off hides its screens and stops new sales of that kind in the store. Past records stay, and
         switching it back on brings everything back. To buy another module, contact us.</p>
 }
 
 @code {
+    private static string ModuleIcon(string module) => module switch
+    {
+        PlanFeatures.Store => "shopping_basket",
+        PlanFeatures.Food => "restaurant",
+        PlanFeatures.FastFood => "lunch_dining",
+        PlanFeatures.Gadgets => "computer",
+        PlanFeatures.EServices => "smartphone",
+        PlanFeatures.Credit => "group",
+        PlanFeatures.Suppliers => "local_shipping",
+        PlanFeatures.Recipes => "list_alt",
+        _ => "check",
+    };
+
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
 

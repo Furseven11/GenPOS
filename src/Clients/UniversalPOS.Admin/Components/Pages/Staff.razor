@@ -6,23 +6,23 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">Cashiers and staff</h1>
-        <p class="muted">The people who sign in on your tills. Changes reach every device on its next sync. PINs and passwords stay on the devices and are never sent here.</p>
+        <p class="muted">The people who sign in on your tills. Changes reach every device on its next sync. PINs and passwords stay on the devices.</p>
     </div>
     <div class="button-row">
-        <a class="btn btn-primary" href="staff/new">Add a person</a>
-        <a class="btn btn-secondary" href="changes">Lost edits</a>
+        <a class="btn btn-secondary" href="changes"><Icon Name="history" /> Lost edits</a>
+        <a class="btn btn-primary" href="staff/new"><Icon Name="person_add" /> Add a person</a>
     </div>
 </div>
 
-<section class="card">
+<section class="card card--table">
     <h2 class="card-title">People</h2>
     <div class="table-wrap">
         <table class="table">
             <thead>
                 <tr>
                     <th scope="col">Name</th>
-                    <th scope="col">Username</th>
-                    <th scope="col">Stores</th>
+                    <th scope="col" class="wide">Username</th>
+                    <th scope="col" class="wide">Stores</th>
                     <th scope="col">Roles</th>
                     <th scope="col">Status</th>
                     <th scope="col" class="actions"><span class="sr-only">Edit</span></th>
@@ -36,9 +36,9 @@
                 @foreach (var u in Users)
                 {
                     <tr>
-                        <td>@u.DisplayName</td>
-                        <td>@u.Username</td>
-                        <td>@u.Stores</td>
+                        <td><a class="person row-link" href="staff/@u.Id"><span class="avatar" aria-hidden="true">@PortalMenu.Initials(u.DisplayName)</span> @u.DisplayName</a></td>
+                        <td class="muted wide">@u.Username</td>
+                        <td class="wide">@u.Stores</td>
                         <td>@u.Roles</td>
                         <td>@if (u.IsActive) { <Badge Kind="success" Text="Active" /> } else { <Badge Kind="neutral" Text="Disabled" /> }</td>
                         <td class="actions"><a class="btn btn-quiet" href="staff/@u.Id">Edit</a></td>
@@ -50,7 +50,7 @@
     <p class="muted small">A person added here or on a device appears on every device without a PIN: a manager sets it there once (Settings › Users).</p>
 </section>
 
-<section class="card">
+<section class="card card--table">
     <h2 class="card-title">Roles</h2>
     <div class="table-wrap">
         <table class="table">
@@ -66,7 +66,7 @@
                 @foreach (var r in Roles)
                 {
                     <tr>
-                        <td>@r.Name</td>
+                        <td class="strong">@r.Name</td>
                         <td>@(r.IsSystem ? "Built-in" : "Your own")</td>
                         <td class="num">@(r.IsOwner ? "All" : Fmt.Count(r.Permissions))</td>
                         <td class="actions">@if (!r.IsOwner) { <a class="btn btn-quiet" href="staff/roles/@r.Id">Edit</a> }</td>

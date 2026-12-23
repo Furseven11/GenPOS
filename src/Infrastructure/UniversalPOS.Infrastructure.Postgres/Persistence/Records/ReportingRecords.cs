@@ -17,6 +17,35 @@ public sealed class CloudSalePaymentRecord
     public DateTimeOffset OccurredAt { get; set; }
 }
 
+/// <summary>One line of a completed sale (Sprint 15): what each business sold. Quantity is in the product's base unit.</summary>
+public sealed class CloudSaleLineRecord
+{
+    public Guid TenantId { get; set; }
+    public Guid SaleId { get; set; }
+    public int LineNumber { get; set; }
+    public Guid ProductId { get; set; }
+    public string Sku { get; set; } = null!;
+    public string Name { get; set; } = null!;
+    public decimal Quantity { get; set; }
+    public decimal Net { get; set; }
+    public decimal Vat { get; set; }
+    public decimal Cost { get; set; }
+}
+
+/// <summary>One line of a return, with positive amounts.</summary>
+public sealed class CloudSaleReturnLineRecord
+{
+    public Guid TenantId { get; set; }
+    public Guid ReturnId { get; set; }
+    public int LineNumber { get; set; }
+    public Guid ProductId { get; set; }
+    public string Sku { get; set; } = null!;
+    public decimal Quantity { get; set; }
+    public decimal Net { get; set; }
+    public decimal Vat { get; set; }
+    public decimal Cost { get; set; }
+}
+
 /// <summary>A return/refund against a sale (its own series on the device).</summary>
 public sealed class CloudSaleReturnRecord
 {

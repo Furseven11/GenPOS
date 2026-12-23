@@ -26,6 +26,8 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
     public DbSet<DeviceNonce> DeviceNonces => Set<DeviceNonce>();
     public DbSet<CloudSaleRecord> Sales => Set<CloudSaleRecord>();
     public DbSet<CloudSalePaymentRecord> SalePayments => Set<CloudSalePaymentRecord>();
+    public DbSet<CloudSaleLineRecord> SaleLines => Set<CloudSaleLineRecord>();
+    public DbSet<CloudSaleReturnLineRecord> SaleReturnLines => Set<CloudSaleReturnLineRecord>();
     public DbSet<CloudSaleReturnRecord> SaleReturns => Set<CloudSaleReturnRecord>();
     public DbSet<CloudStockMovementRecord> StockMovements => Set<CloudStockMovementRecord>();
     public DbSet<CloudStockLevelRecord> StockLevels => Set<CloudStockLevelRecord>();

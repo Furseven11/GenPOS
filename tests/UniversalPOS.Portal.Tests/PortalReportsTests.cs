@@ -8,6 +8,7 @@ using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Gadgets;
 using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Portal;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Devices;
 using UniversalPOS.Domain.Gadgets;
@@ -270,6 +271,87 @@ public sealed class PortalReportsTests(PortalFactory factory)
         file.Content.Headers.ContentType!.MediaType.ShouldBe("text/csv");
         (await client.GetAsync("/reports/monthly.csv?month=nope")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
+
+    [Fact]
+    public async Task Each_business_reports_only_what_it_sold()
+    {
+        var mine = await SeedAsync(); // one carinderia delivery of 1000 without lines
+        var other = await SeedAsync();
+        var now = DateTimeOffset.UtcNow;
+        Guid adobo = Guid.CreateVersion7(), phone = Guid.CreateVersion7();
+        Guid gadgetShop;
+        await using (var db = factory.OpenAll())
+        {
+            var branch = new Branch(Guid.CreateVersion7(), mine.TenantId, "B2", "Gadget shop", null, now);
+            gadgetShop = branch.Id;
+            db.Add(branch);
+
+            void Master(Guid id, object payload) => db.MasterRecords.Add(new CloudMasterRecord
+            {
+                TenantId = mine.TenantId, Kind = "product", Id = id, RowVersion = 1, Payload = JsonSerializer.Serialize(payload), UpdatedAt = now, Origin = "device",
+            });
+            Master(mine.ProductId, new { type = "Stock", areas = "Store, Carinderia" });
+            Master(adobo, new { type = "Menu", serialTracking = "None" });
+            Master(phone, new { type = "Stock", serialTracking = "Imei" }); // from an app without areas
+
+            Guid Sale(Guid tenant, Guid store, string type, string? code, bool voided, params (Guid Product, decimal Net, decimal Cost)[] lines)
+            {
+                var id = Guid.CreateVersion7();
+                db.Sales.Add(new CloudSaleRecord
+                {
+                    Id = id, TenantId = tenant, BranchId = store, DeviceId = mine.DeviceId, Number = "B-" + id.ToString("N")[^8..], OccurredAt = now.AddSeconds(-30),
+                    Total = lines.Sum(l => l.Net), LineCount = lines.Length, InboxEventId = Guid.CreateVersion7(), OrderType = type, OrderCode = code,
+                    VoidedAt = voided ? now : null,
+                });
+                db.SaleLines.AddRange(lines.Select((l, i) => new CloudSaleLineRecord
+                {
+                    TenantId = tenant, SaleId = id, LineNumber = i + 1, ProductId = l.Product, Sku = "X", Name = "Item", Quantity = 2, Net = l.Net, Cost = l.Cost,
+                }));
+                return id;
+            }
+
+            Sale(mine.TenantId, mine.StoreId, "DineIn", null, false, (adobo, 100, 40), (mine.ProductId, 20, 5));
+            Sale(mine.TenantId, mine.StoreId, "TakeOut", "A12", false, (adobo, 300, 100));
+            Sale(mine.TenantId, mine.StoreId, "TakeOut", "A13", true, (adobo, 999, 0));
+            var goods = Sale(mine.TenantId, mine.StoreId, "None", null, false, (mine.ProductId, 50, 30), (phone, 8000, 7000));
+            Sale(mine.TenantId, gadgetShop, "None", null, false, (mine.ProductId, 70, 0));
+            Sale(other.TenantId, other.StoreId, "None", null, false, (other.ProductId, 12345, 0));
+            var back = Guid.CreateVersion7();
+            db.SaleReturns.Add(new CloudSaleReturnRecord { Id = back, TenantId = mine.TenantId, BranchId = mine.StoreId, DeviceId = mine.DeviceId, SaleId = goods, Number = "R-2", Total = 25, OccurredAt = now });
+            db.SaleReturnLines.Add(new CloudSaleReturnLineRecord { TenantId = mine.TenantId, ReturnId = back, LineNumber = 1, ProductId = mine.ProductId, Sku = "X", Quantity = 1, Net = 25, Cost = 15 });
+            db.StoreModules.Add(new CloudStoreModuleRecord { TenantId = mine.TenantId, BranchId = gadgetShop, Module = "store", Enabled = false });
+            await db.SaveChangesAsync();
+        }
+
+        var store = (await ViewAsync(mine, PortalReportTab.Store)).Business!;
+        (store.Sales, store.Net, store.GrossProfit).ShouldBe((1, 25m, 10m)); // 50 less the return of 25; the phone is not here
+        store.Products.Single().Quantity.ShouldBe(1m);
+        store.Stock.Select(s => s.Name).ShouldBe(["Rice", "Sugar"]);
+
+        var gadgets = (await ViewAsync(mine, PortalReportTab.Gadgets)).Business!;
+        (gadgets.Sales, gadgets.Net).ShouldBe((2, 8070m)); // the phone, and everything the gadget shop sells
+        gadgets.Stock.ShouldBeEmpty();
+
+        var food = await ViewAsync(mine, PortalReportTab.Food);
+        food.Food.Where(f => f.Group == "Order type").Select(f => (f.Label, f.Count)).ShouldBe([("Delivery", 1), ("DineIn", 1)]); // no fast food order
+        (food.Business!.Sales, food.Business.Net, food.Business.Commission).ShouldBe((1, 120m, 50m));
+        food.Business.Stock.Select(s => s.Name).ShouldBe(["Rice"]);
+
+        var fast = await ViewAsync(mine, PortalReportTab.FastFood);
+        fast.Food.Single().Label.ShouldBe("TakeOut");
+        (fast.Business!.Sales, fast.Business.Net, fast.Business.GrossProfit).ShouldBe((1, 300m, 200m));
+
+        (await ViewAsync(other, PortalReportTab.Store)).Business!.Net.ShouldBe(12345m);
+    }
+
+    [Theory]
+    [InlineData("Store, Gadgets", "Stock", "None", BusinessArea.Store | BusinessArea.Gadgets)]
+    [InlineData("FastFood", "Menu", "None", BusinessArea.FastFood)]
+    [InlineData(null, "Menu", null, BusinessArea.Carinderia | BusinessArea.FastFood)]
+    [InlineData(null, "Stock", "Serial", BusinessArea.Gadgets)]
+    [InlineData("Something newer", "Stock", null, BusinessArea.Store)]
+    public void A_product_goes_by_its_businesses_or_by_its_type(string? areas, string type, string? serials, BusinessArea expected) =>
+        PortalBusinesses.AreasOf(new PortalProductArea(Guid.NewGuid(), areas, type, serials)).ShouldBe(expected);
 
     [Fact]
     public async Task Transfers_show_what_is_on_the_way_late_missing_and_received_twice()

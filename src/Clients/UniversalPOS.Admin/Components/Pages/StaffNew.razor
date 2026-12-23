@@ -3,27 +3,27 @@
 
 <PageTitle>Add a person · TindahanMate</PageTitle>
 
-<div class="page-head">
+<a class="back" href="staff"><Icon Name="arrow_back" /> Cashiers and staff</a>
+    <div class="page-head">
     <div>
         <h1 class="page-title">Add a person</h1>
         <p class="muted">A cashier or staff member for your tills. They appear on every device of their stores after the next sync, without a PIN: a manager sets it on each device they use (Settings › Users). This does not give them a portal sign-in.</p>
     </div>
-    <a class="btn btn-secondary" href="staff">Back</a>
 </div>
 
 @if (AddedId is { } added)
 {
-    <p class="ok-line" role="status"><Icon Name="check_circle" /> Added. Devices get them on their next sync. <a href="@($"staff/{added}")">Open</a> · <a href="staff">Back to the list</a></p>
+    <p class="alert alert--ok" role="status"><Icon Name="check_circle" /> Added. Devices get them on their next sync. <a href="@($"staff/{added}")">Open</a> · <a href="staff">Back to the list</a></p>
 }
 
 @if (Error is not null)
 {
-    <p class="field-error" role="alert">@Error</p>
+    <p class="alert alert--error" role="alert">@Error</p>
 }
 
 @if (Form is { } f)
 {
-    <form method="post" @formname="newuser" @onsubmit="AddAsync" class="form">
+    <form method="post" @formname="newuser" @onsubmit="AddAsync" class="form form--page form--split">
         <AntiforgeryToken />
         <section class="card card--narrow">
             <h2 class="card-title">Details</h2>
@@ -79,7 +79,7 @@
                 </table>
             </div>
         </section>
-        <div class="button-row">
+        <div class="button-row savebar">
             <button type="submit" class="btn btn-primary">Add</button>
             <a class="btn btn-secondary" href="staff">Cancel</a>
         </div>

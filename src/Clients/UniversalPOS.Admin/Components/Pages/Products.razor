@@ -6,28 +6,31 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">Products</h1>
-        <p class="muted">Change a name, category or price here and every device of your business takes it on its next sync (about every 2 minutes while online).</p>
+        <p class="muted">A change made here reaches every device on its next sync, about every 2 minutes while online.</p>
     </div>
 </div>
 
-<form method="get" action="products" class="inline-form" role="search">
-    <label for="q" class="sr-only">Search</label>
-    <input id="q" name="q" class="input" value="@Search" placeholder="Name or SKU" maxlength="60" />
-    <button type="submit" class="btn btn-secondary"><Icon Name="search" /> Search</button>
-</form>
-
 @if (View is { } v)
 {
-    <section class="card">
+    <section class="card card--table">
+        <div class="toolbar">
+            <form method="get" action="products" class="search" role="search">
+                <Icon Name="search" />
+                <label for="q" class="sr-only">Search products</label>
+                <input id="q" name="q" type="search" class="input" value="@Search" placeholder="Name or SKU" maxlength="60" />
+                <button type="submit" class="btn btn-secondary">Search</button>
+            </form>
+            <p class="toolbar-note"><strong>@Fmt.Count(v.Total)</strong> @(v.Search is null ? "products" : $"found for “{v.Search}”") @if (v.Search is not null) { <a href="products">Show all</a> }</p>
+        </div>
         <div class="table-wrap">
             <table class="table">
                 <thead>
                     <tr>
                         <th scope="col">Product</th>
-                        <th scope="col">SKU</th>
-                        <th scope="col">Category</th>
+                        <th scope="col" class="wide">SKU</th>
+                        <th scope="col" class="wide">Category</th>
                         <th scope="col" class="num">Price (all stores)</th>
-                        <th scope="col">Status</th>
+                        <th scope="col" class="wide">Status</th>
                         <th scope="col" class="actions"><span class="sr-only">Edit</span></th>
                     </tr>
                 </thead>
@@ -39,11 +42,11 @@
                     @foreach (var p in v.Rows)
                     {
                         <tr>
-                            <td>@p.Name</td>
-                            <td>@p.Sku</td>
-                            <td>@(p.CategoryName ?? "—")</td>
+                            <td><a class="row-link" href="products/@p.Id">@p.Name</a><div class="narrow muted small">@p.Sku@(p.IsActive ? string.Empty : ", hidden")</div></td>
+                            <td class="muted wide">@p.Sku</td>
+                            <td class="wide">@(p.CategoryName ?? "—")</td>
                             <td class="num">@(p.Price is { } price ? Fmt.Peso(price) + (p.Unit is null ? string.Empty : " / " + p.Unit) : "—")</td>
-                            <td>@if (p.IsActive) { <Badge Kind="success" Text="On sale" /> } else { <Badge Kind="neutral" Text="Hidden" /> }</td>
+                            <td class="wide">@if (p.IsActive) { <Badge Kind="success" Text="On sale" /> } else { <Badge Kind="neutral" Text="Hidden" /> }</td>
                             <td class="actions"><a class="btn btn-quiet" href="products/@p.Id">Edit</a></td>
                         </tr>
                     }
@@ -54,7 +57,7 @@
         {
             var pages = (v.Total + v.PageSize - 1) / v.PageSize;
             <nav class="pager" aria-label="Pages">
-                <span class="muted small">@Fmt.Count(v.Total) products · page @v.Page of @pages</span>
+                <span class="muted small">Page @v.Page of @pages</span>
                 @if (v.Page > 1) { <a class="btn btn-secondary" href="@PageLink(v.Page - 1)">Previous</a> }
                 @if (v.Page < pages) { <a class="btn btn-secondary" href="@PageLink(v.Page + 1)">Next</a> }
             </nav>

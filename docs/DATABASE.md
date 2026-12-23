@@ -273,6 +273,11 @@ worked out from the entries.
 **Sprint 14 (PostgreSQL, migration `S14_Gadgets`)** — `sync.store_events` (append-only log each device of a store downloads), `serial_entries` and
 `sale_salespeople` for the portal's serial search and reports; row-level security on all three.
 
+**Sprint 15 cloud (PostgreSQL, migration `S15_BusinessReports`)** — `reporting.sales` gains order_code (fast food orders only). New
+`reporting.sale_lines` and `reporting.sale_return_lines` (product, name snapshot, base quantity, net, VAT, cost; row-level security) for the
+portal's reports per business. The migration files uploaded sales and returns again from the inbox to fill them; nothing is counted twice.
+Which business a product belongs to is read from the product's newest copy in `sync.master_records` (`areas`, or its type before app 0.27.0).
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,
