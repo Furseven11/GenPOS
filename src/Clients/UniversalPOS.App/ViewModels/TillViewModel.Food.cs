@@ -195,7 +195,8 @@ public sealed partial class TillViewModel
     }
 
     [RelayCommand]
-    private Task OpenTodaysMenuAsync() => _navigator.GoToAsync(Routes.TodaysMenu);
+    private Task OpenTodaysMenuAsync() => _navigator.GoToAsync(Routes.TodaysMenu,
+        AreaQuery.With(UniversalPOS.Domain.Catalog.BusinessArea.Carinderia));
 
     // ---- Add-on panel ----
     private async Task OpenAddOnsAsync(TillTile tile)

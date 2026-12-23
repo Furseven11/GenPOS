@@ -39,7 +39,8 @@ public sealed record UpdateProductCommand(
     Guid? CategoryId,
     Guid? BrandId,
     bool AllowPriceOverride,
-    Guid? ApprovalId = null);
+    Guid? ApprovalId = null,
+    BusinessArea? Areas = null);
 
 public sealed record SetProductActiveCommand(Guid ProductId, bool Active, Guid? ApprovalId = null);
 
@@ -176,6 +177,11 @@ public sealed class ProductManagementHandler(
         var old = Snapshot(product);
         Rule(() => product.Update(command.Name, command.ReceiptName, command.Type, command.TaxCategoryId, command.CategoryId,
             command.BrandId, command.AllowPriceOverride, clock.UtcNow));
+        if (command.Areas is { } areas && areas != product.Areas)
+        {
+            Rule(() => product.SetAreas(areas, clock.UtcNow));
+        }
+
         await SaveAsync(actor, product, "product.updated", Snapshot(product), old, cancellationToken);
     }
 

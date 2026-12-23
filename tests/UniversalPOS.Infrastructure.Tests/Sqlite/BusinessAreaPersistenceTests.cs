@@ -114,6 +114,12 @@ public sealed class BusinessAreaPersistenceTests : IAsyncLifetime
         (await InScopeAsync(sp => sp.GetRequiredService<ProductManagementHandler>().AddToAreaAsync(new AddToAreaCommand([soap, pork], BusinessArea.Carinderia)))).ShouldBe(1);
         (await StockAsync(BusinessArea.Carinderia)).ShouldBe(["COLA", "PORK", "SOAP"]);
         (await StockAsync(BusinessArea.Store)).ShouldBe(["COLA", "SOAP"]);
+
+        // The product screen saves the details and the businesses together.
+        await DoAsync(sp => sp.GetRequiredService<ProductManagementHandler>().UpdateAsync(
+            new UpdateProductCommand(soap, "Soap bar", null, ProductType.Stock, _vat, null, null, false, Areas: BusinessArea.Carinderia)));
+        (await StockAsync(BusinessArea.Store)).ShouldBe(["COLA"]);
+        (await StockAsync(BusinessArea.Carinderia)).ShouldBe(["COLA", "PORK", "SOAP"]);
     }
 
     [Fact]

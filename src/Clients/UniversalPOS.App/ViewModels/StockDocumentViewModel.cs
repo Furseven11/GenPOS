@@ -12,9 +12,11 @@ using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Purchasing;
 using UniversalPOS.Application.Sales;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Domain.Inventory;
 using UniversalPOS.Domain.Sales;
+using Permissions = UniversalPOS.Domain.Identity.Permissions;
 
 namespace UniversalPOS.App.ViewModels;
 
@@ -29,6 +31,7 @@ public sealed record StockLineRow(Guid ProductId, Guid UnitId, decimal Quantity,
 public sealed partial class StockDocumentViewModel(
     CommandRunner runner,
     INavigator navigator,
+    ICurrentSession session,
     IPrinterSettingsStore printerSettings,
     IReceiptPrinterService printer,
     ILogger<StockDocumentViewModel> logger) : StockPickerViewModel(runner)
@@ -143,7 +146,7 @@ public sealed partial class StockDocumentViewModel(
 
     public string Heading => Number is { } n
         ? $"{InventoryQueries.TypeTitle(Type)} {n}"
-        : $"New {InventoryQueries.TypeTitle(Type).ToLowerInvariant()}";
+        : AreaQuery.Heading(Area, $"New {InventoryQueries.TypeTitle(Type).ToLowerInvariant()}");
 
     public bool IsDraft => Status == StockDocumentStatus.Draft;
 
@@ -399,6 +402,11 @@ public sealed partial class StockDocumentViewModel(
             Status = StockDocumentStatus.Posted;
             InfoMessage = $"Posted as {number}. Stock is updated."
                           + (SupplierId is not null && payment is null ? " Added to what we owe the supplier." : string.Empty);
+            if (HasCost && Area is { } area)
+            {
+                await BringIntoAsync(area, [.. command.Lines.Select(l => l.ProductId).Distinct()]);
+            }
+
             OnPropertyChanged(nameof(ShowPayment));
             if (result.CashSlip is { } slip)
             {
@@ -410,6 +418,21 @@ public sealed partial class StockDocumentViewModel(
         else
         {
             Notify.Show(NoticeKind.Success, "Draft saved on this device.");
+        }
+    }
+
+    /// <summary>What a business received belongs to it from now on. The delivery is already posted, so a refusal only leaves a note.</summary>
+    private async Task BringIntoAsync(BusinessArea area, IReadOnlyList<Guid> products)
+    {
+        if (session.Current?.Has(Permissions.CatalogManage) != true)
+        {
+            return;
+        }
+
+        var (_, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<ProductManagementHandler>().AddToAreaAsync(new AddToAreaCommand(products, area)));
+        if (error is not null)
+        {
+            Notify.Show(NoticeKind.Warning, error, $"Not listed in {BusinessAreas.Title(area)} yet");
         }
     }
 

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Identity;
+using UniversalPOS.Domain.Catalog;
 using Permissions = UniversalPOS.Domain.Identity.Permissions;
 
 namespace UniversalPOS.App.ViewModels;
@@ -19,6 +20,43 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
 
     public ObservableCollection<ListRow> Products { get; } = [];
 
+    /// <summary>The business this screen was opened for; null lists the whole store.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Heading))]
+    public partial BusinessArea? Area { get; set; }
+
+    /// <summary>Menu items only, or goods and supplies only.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Heading), nameof(AddText))]
+    public partial ProductKind Kind { get; set; }
+
+    /// <summary>Lists the products <see cref="Area"/> does not have yet; a tap brings one in.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Heading), nameof(CanAdd), nameof(CanPrintLabels), nameof(Hint), nameof(HasHint))]
+    public partial bool Picking { get; set; }
+
+    public string Heading => Picking && Area is { } a ? $"Use in {BusinessAreas.Title(a)}" : AreaQuery.Heading(Area, Kind switch
+    {
+        ProductKind.MenuItems => "Menu items and prices",
+        ProductKind.Goods when Area is BusinessArea.Carinderia or BusinessArea.FastFood => "Supplies",
+        _ => "Products and prices",
+    });
+
+    public string AddText => Kind switch
+    {
+        ProductKind.MenuItems => "Add menu item",
+        ProductKind.Goods => "Add supply",
+        _ => "Add product",
+    };
+
+    public string? Hint => Picking ? "Tap a product to use it here too. It stays where it is now, with the same stock." : null;
+
+    public bool HasHint => Hint is not null;
+
+    public bool CanAdd => CanManage && !Picking;
+
+    public bool CanPrintLabels => !Picking;
+
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
 
@@ -29,6 +67,7 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
     public partial ListRow? SelectedProduct { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAdd))]
     public partial bool CanManage { get; set; }
 
     [ObservableProperty]
@@ -48,6 +87,7 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
         SelectedProduct = null;
         var text = SearchText.Trim();
         var showInactive = ShowInactive;
+        var (area, kind, picking) = (Area, Kind, Picking);
         var showStock = session.Current?.Has(Permissions.InventoryView) == true;
         var result = await RunAsync(async (sp, _) =>
         {
@@ -57,7 +97,8 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
             var byBarcode = text.Length >= 6 && !text.Contains(' ', StringComparison.Ordinal)
                 ? await lookup.FindByBarcodeAsync(text)
                 : null;
-            var list = byBarcode is null ? await lookup.SearchAsync(text, null, showInactive, 200) : [];
+            var list = byBarcode is null ? await lookup.SearchAsync(text, null, showInactive, 200,
+                area: picking ? null : area, kind: kind, exceptArea: picking && area is { } a ? a : BusinessArea.None) : [];
             var stock = showStock && list.Count > 0
                 ? await sp.GetRequiredService<UniversalPOS.Application.Inventory.InventoryQueries>().OnHandAsync(list.Select(p => p.Id).ToList())
                 : new Dictionary<Guid, UniversalPOS.Application.Inventory.OnHandSummary>();
@@ -66,7 +107,7 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
         if (result.byBarcode is { } hit)
         {
             SearchText = string.Empty;
-            await navigator.GoToAsync(Routes.ProductEdit, new Dictionary<string, object> { [Routes.IdParameter] = hit.ProductId });
+            await OpenOrUseAsync(hit.ProductId, hit.Name);
             return;
         }
 
@@ -91,7 +132,8 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
         ResultInfo = result.list.Count switch
         {
             0 when text.Length > 0 => "No product matches.",
-            0 => "No products yet.",
+            0 when picking => "Every product is already here.",
+            0 => "Nothing here yet.",
             200 => "Showing the first 200. Type more to narrow the list.",
             _ => $"{result.list.Count} product(s)",
         };
@@ -103,12 +145,31 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
         if (SelectedProduct is { } row)
         {
             SelectedProduct = null;
-            await navigator.GoToAsync(Routes.ProductEdit, new Dictionary<string, object> { [Routes.IdParameter] = row.Id });
+            await OpenOrUseAsync(row.Id, row.Title);
         }
     }
 
     [RelayCommand]
-    private Task AddAsync() => navigator.GoToAsync(Routes.ProductEdit);
+    private Task AddAsync() => Kind == ProductKind.Any
+        ? navigator.GoToAsync(Routes.ProductEdit, AreaQuery.With(Area))
+        : navigator.GoToAsync(Routes.ProductEdit, AreaQuery.With(Area, (Routes.TypeParameter, Kind == ProductKind.MenuItems ? ProductType.Menu : ProductType.Stock)));
+
+    private async Task OpenOrUseAsync(Guid id, string name)
+    {
+        if (!Picking || Area is not { } area)
+        {
+            await navigator.GoToAsync(Routes.ProductEdit, AreaQuery.With(Area, (Routes.IdParameter, id)));
+            return;
+        }
+
+        var added = await RunAsync<object>(async (sp, approvalId) =>
+            await sp.GetRequiredService<ProductManagementHandler>().AddToAreaAsync(new AddToAreaCommand([id], area, approvalId)));
+        if (added is int count)
+        {
+            Notify.Show(NoticeKind.Success, count > 0 ? $"{name} is now in {BusinessAreas.Title(area)} too." : $"{name} is already in {BusinessAreas.Title(area)}.");
+            await SearchAsync();
+        }
+    }
 
     /// <summary>Prints a barcode label for every product in the list (search first to pick them).</summary>
     [RelayCommand]

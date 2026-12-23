@@ -7,7 +7,7 @@
              x:DataType="vm:StockViewModel"
              Title="Stock">
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="700">
-        <Label Text="Stock on hand" Style="{StaticResource Title}" />
+        <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
         <SearchBar Grid.Row="1" Text="{Binding SearchText}" Placeholder="Name or SKU" SearchCommand="{Binding SearchCommand}" />
         <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
             <Picker Title="Category" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" />
@@ -34,9 +34,9 @@
         <controls:SkeletonList Grid.Row="4" BackgroundColor="{StaticResource PageBackground}" VerticalOptions="Start"
                                IsLoading="{Binding IsBusy}" ItemCount="{Binding Items.Count}" />
         <Grid Grid.Row="5" ColumnDefinitions="*,*,*" ColumnSpacing="8">
-            <Button Text="Receive delivery" Command="{Binding ReceiveCommand}" IsVisible="{Binding CanReceive}" />
+            <Button Text="Receive stock" Command="{Binding ReceiveCommand}" IsVisible="{Binding CanReceive}" />
             <Button Grid.Column="1" Text="Open sack" Style="{StaticResource SecondaryButton}" Command="{Binding OpenSackCommand}" IsVisible="{Binding CanAdjust}" />
-            <Button Grid.Column="2" Text="Documents" Style="{StaticResource SecondaryButton}" Command="{Binding DocumentsCommand}" IsVisible="{Binding CanUseDocuments}" />
+            <Button Grid.Column="2" Text="Count and history" Style="{StaticResource SecondaryButton}" Command="{Binding DocumentsCommand}" IsVisible="{Binding CanUseDocuments}" />
         </Grid>
     </Grid>
 </ContentPage>

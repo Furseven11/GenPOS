@@ -190,7 +190,7 @@ public sealed class ChromeLayout : Grid
         var stack = Shell.Current?.Navigation?.NavigationStack;
         _backButton.IsVisible = stack is { Count: > 1 };
         var location = Shell.Current?.CurrentState?.Location?.OriginalString ?? string.Empty;
-        AppChrome.Current?.SetActive(location.TrimEnd('/').Split('/').LastOrDefault());
+        AppChrome.Current?.SetActive(location);
         AppChrome.Current?.StartClock(Dispatcher);
         if (AppChrome.Current is { } chrome)
         {
@@ -701,7 +701,6 @@ public sealed class ChromeLayout : Grid
         grid.Add(icon, 0);
         grid.Add(text, 1);
         row.Content = grid;
-        row.SetBinding(IsVisibleProperty, static (NavItem i) => i.IsVisible);
 
         var active = new DataTrigger(typeof(Border)) { Binding = BindingBase.Create(static (NavItem i) => i.IsActive), Value = true };
         active.Setters.Add(new Setter { Property = BackgroundColorProperty, Value = Res("Primary") });
@@ -717,7 +716,15 @@ public sealed class ChromeLayout : Grid
         tap.SetBinding(TapGestureRecognizer.CommandParameterProperty, static (NavItem i) => i);
         tap.Tapped += (_, _) => SetMenu(false);
         row.GestureRecognizers.Add(tap);
-        return row;
+
+        // The first row of a group carries its name ("Your businesses", "Whole business").
+        var heading = new Label { FontFamily = "InterSemiBold", FontSize = 11, CharacterSpacing = 0.6, TextTransform = TextTransform.Uppercase,
+                                  TextColor = Res("SidebarMuted"), Margin = new Thickness(12, 14, 8, 6) };
+        heading.SetBinding(Label.TextProperty, static (NavItem i) => i.Heading);
+        heading.SetBinding(IsVisibleProperty, static (NavItem i) => i.HasHeading);
+        var item = new VerticalStackLayout { Spacing = 0, Children = { heading, row } };
+        item.SetBinding(IsVisibleProperty, static (NavItem i) => i.IsVisible);
+        return item;
     }
 
     private static Label IconButton(string glyph, Action action)
