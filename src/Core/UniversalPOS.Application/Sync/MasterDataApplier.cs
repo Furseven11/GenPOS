@@ -195,7 +195,9 @@ public sealed class MasterDataApplier(
             return $"Role code {code} is already used here by {sameCode.Name}.";
         }
 
-        var role = new Role(c.Id, tenantId, code, name, isSystem: false, permissions.Where(Permissions.IsKnown), at);
+        // A built-in role stays built-in, also when it arrives before this device made its own.
+        var builtIn = Bool(p, "isSystem") == true && SystemRoles.Defaults.Any(d => d.Code == code);
+        var role = new Role(c.Id, tenantId, code, name, builtIn, permissions.Where(Permissions.IsKnown), at);
         role.ApplyRemote(name, status, permissions, c.RowVersion, at);
         roles.Add(role);
         return null;
@@ -444,7 +446,8 @@ public sealed class MasterDataApplier(
         var remote = new RemoteProduct(Text(p, "sku") ?? string.Empty, Text(p, "name") ?? "?", Text(p, "receiptName"), type, baseUnit, taxCategory,
             Id(p, "categoryId"), Id(p, "brandId"), Bool(p, "allowPriceOverride") ?? false, Bool(p, "scPwdQualified") ?? false, Bool(p, "bnpc") ?? false,
             Bool(p, "returnable") ?? true, Bool(p, "isActive") ?? true, packs, codes,
-            Enum.TryParse<SerialTracking>(Text(p, "serialTracking"), out var serials) ? new RemoteGadget(serials, Text(p, "specs"), Warranty(p)) : null);
+            Enum.TryParse<SerialTracking>(Text(p, "serialTracking"), out var serials) ? new RemoteGadget(serials, Text(p, "specs"), Warranty(p)) : null,
+            Enum.TryParse<BusinessArea>(Text(p, "areas"), out var areas) ? areas : null);
 
         // Everything it points to must be here first (it usually is: those records come earlier in the download).
         var unitIds = (await units.ListAsync(tenantId, ct)).Select(u => u.Id).ToHashSet();

@@ -3,7 +3,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
+using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Food;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Food;
 
 namespace UniversalPOS.App.ViewModels;
@@ -97,11 +99,12 @@ public sealed partial class FastSetupViewModel(CommandRunner runner, INavigator 
     private Task RecipesAsync() => navigator.GoToAsync(Routes.Recipes);
 
     [RelayCommand]
-    private Task SoldOutAsync() => navigator.GoToAsync(Routes.TodaysMenu);
+    private Task SoldOutAsync() => navigator.GoToAsync(Routes.TodaysMenu, AreaQuery.With(BusinessArea.FastFood));
 
     [RelayCommand]
-    private Task ProductsAsync() => navigator.GoToAsync(Routes.Products);
+    private Task ProductsAsync() => navigator.GoToAsync(Routes.Products,
+        AreaQuery.With(BusinessArea.FastFood, (Routes.KindParameter, ProductKind.MenuItems)));
 
     [RelayCommand]
-    private Task ReportsAsync() => navigator.GoToAsync(Routes.Reports, new Dictionary<string, object> { [Routes.TypeParameter] = ReportsViewModel.FoodMode });
+    private Task ReportsAsync() => navigator.GoToAsync(Routes.Reports, AreaQuery.With(BusinessArea.FastFood));
 }

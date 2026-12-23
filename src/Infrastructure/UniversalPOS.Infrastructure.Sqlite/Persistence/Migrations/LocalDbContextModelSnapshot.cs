@@ -536,6 +536,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("allow_price_override");
 
+                    b.Property<int>("Areas")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("areas");
+
                     b.Property<Guid>("BaseUnitId")
                         .HasColumnType("TEXT")
                         .HasColumnName("base_unit_id");

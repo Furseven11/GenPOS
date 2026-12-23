@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Inventory;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Inventory;
 using Permissions = UniversalPOS.Domain.Identity.Permissions;
 
@@ -17,6 +18,13 @@ public sealed partial class StockDocumentsViewModel(CommandRunner runner, INavig
     private readonly Dictionary<Guid, StockDocumentType> _types = [];
 
     public ObservableCollection<ListRow> Documents { get; } = [];
+
+    /// <summary>The business this screen was opened for; null lists the whole store.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Heading))]
+    public partial BusinessArea? Area { get; set; }
+
+    public string Heading => AreaQuery.Heading(Area, "Receive, count and history");
 
     [ObservableProperty]
     public partial ListRow? SelectedDocument { get; set; }
@@ -54,8 +62,8 @@ public sealed partial class StockDocumentsViewModel(CommandRunner runner, INavig
     [RelayCommand]
     private async Task RefreshAsync()
     {
-        var showPosted = ShowPosted;
-        var list = await RunAsync((sp, _) => sp.GetRequiredService<InventoryQueries>().ListDocumentsAsync(showPosted, 200));
+        var (showPosted, area) = (ShowPosted, Area);
+        var list = await RunAsync((sp, _) => sp.GetRequiredService<InventoryQueries>().ListDocumentsAsync(showPosted, 200, area: area));
         if (list is null)
         {
             return;
@@ -80,12 +88,12 @@ public sealed partial class StockDocumentsViewModel(CommandRunner runner, INavig
 
         SelectedDocument = null;
         var route = _types.GetValueOrDefault(row.Id) == StockDocumentType.Count ? Routes.StockCount : Routes.StockDocument;
-        await navigator.GoToAsync(route, new Dictionary<string, object> { [Routes.IdParameter] = row.Id });
+        await navigator.GoToAsync(route, AreaQuery.With(Area, (Routes.IdParameter, row.Id)));
     }
 
     [RelayCommand]
     private Task NewAsync(string type) => navigator.GoToAsync(Routes.StockDocument,
-        new Dictionary<string, object> { [Routes.TypeParameter] = Enum.Parse<StockDocumentType>(type) });
+        AreaQuery.With(Area, (Routes.TypeParameter, Enum.Parse<StockDocumentType>(type))));
 
     [RelayCommand]
     private Task OpenSackAsync() => navigator.GoToAsync(Routes.OpenSack);
@@ -105,9 +113,9 @@ public sealed partial class StockDocumentsViewModel(CommandRunner runner, INavig
             return;
         }
 
-        var blind = CountBlind;
+        var (blind, area) = (CountBlind, Area);
         var id = await RunAsync((sp, approvalId) =>
-            sp.GetRequiredService<InventoryHandler>().StartCountAsync(new StartCountCommand(null, blind, approvalId)));
+            sp.GetRequiredService<InventoryHandler>().StartCountAsync(new StartCountCommand(null, blind, approvalId, area)));
         if (id != Guid.Empty)
         {
             await navigator.GoToAsync(Routes.StockCount, new Dictionary<string, object> { [Routes.IdParameter] = id });

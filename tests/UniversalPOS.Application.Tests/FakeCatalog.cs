@@ -80,11 +80,11 @@ internal sealed partial class FakeStore : IUnitRepository, ICategoryRepository, 
     public Task<Product?> FindByBarcodeAsync(Guid tenantId, string barcode, CancellationToken cancellationToken = default) =>
         Task.FromResult(Products.FirstOrDefault(p => p.TenantId == tenantId && p.Barcodes.Any(b => b.Code == barcode)));
 
-    public Task<IReadOnlyList<Guid>> ListCategoryIdsAsync(Guid tenantId, ProductType? type, ProductType? exceptType,
+    public Task<IReadOnlyList<Guid>> ListCategoryIdsAsync(Guid tenantId, ProductType? type, ProductType? exceptType, AreaFilter? area = null,
         CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Guid>>(Products
             .Where(p => p.TenantId == tenantId && p.IsActive && p.CategoryId is not null)
-            .Where(p => (type is null || p.Type == type) && (exceptType is null || p.Type != exceptType))
+            .Where(p => (type is null || p.Type == type) && (exceptType is null || p.Type != exceptType) && area?.Includes(p.Areas) != false)
             .Select(p => p.CategoryId!.Value).Distinct().ToList());
 
     public Task<IReadOnlyList<Product>> SearchAsync(ProductSearch search, CancellationToken cancellationToken = default)
@@ -95,6 +95,7 @@ internal sealed partial class FakeStore : IUnitRepository, ICategoryRepository, 
             .Where(p => search.CategoryId is null || p.CategoryId == search.CategoryId)
             .Where(p => search.Type is null || p.Type == search.Type)
             .Where(p => search.ExceptType is null || p.Type != search.ExceptType)
+            .Where(p => search.Area?.Includes(p.Areas) != false && (p.Areas & search.ExceptArea) == 0)
             .Where(p => string.IsNullOrEmpty(text) || p.SearchKey.Contains(text, StringComparison.Ordinal))
             .OrderBy(p => p.Name, StringComparer.Ordinal)
             .Take(search.Take)

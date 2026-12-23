@@ -159,6 +159,8 @@ public sealed class DeviceCloudLinkHandler(
     DeviceTokenProvider tokenProvider,
     IHardwareIdentity hardware,
     LicenceGate licences,
+    IdentitySeeder identitySeeder,
+    Catalog.CatalogSeeder catalogSeeder,
     ICurrentSession session,
     IUnitOfWork unitOfWork,
     IAuditLog auditLog,
@@ -278,7 +280,7 @@ public sealed class DeviceCloudLinkHandler(
 
     /// <summary>
     /// "Link to account" at first run: enrols a brand-new device into an existing store and stores the business
-    /// snapshot locally. The next step is creating this device's admin user (<see cref="FirstUserHandler"/>).
+    /// snapshot locally. The next step is the owner's PIN and password for this device (<see cref="JoinedOwnerHandler"/>).
     /// </summary>
     public async Task JoinAccountAsync(JoinAccountCommand command, CancellationToken cancellationToken = default)
     {
@@ -313,7 +315,11 @@ public sealed class DeviceCloudLinkHandler(
                 throw new ValidationException(ex.Message, ex);
             }
 
-            // These records already exist in the cloud, so no outbox events are written for them.
+            // The built-in roles, units and taxes must be here before the first download: records that need them would wait.
+            await identitySeeder.EnsureAsync(s.TenantId, now, null, ct);
+            await catalogSeeder.EnsureAsync(s.TenantId, now, ct);
+
+            // The business, store and device already exist in the cloud, so no outbox events are written for them.
             await settings.SetAsync(AppSettingKeys.CurrentTenantId, s.TenantId.ToString(), ct);
             await settings.SetAsync(AppSettingKeys.CurrentBranchId, s.BranchId.ToString(), ct);
             await settings.SetAsync(AppSettingKeys.CurrentDeviceId, deviceId.ToString(), ct);

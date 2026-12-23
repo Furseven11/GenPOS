@@ -1,3 +1,5 @@
+using UniversalPOS.Domain.Catalog;
+
 namespace UniversalPOS.Application.Abstractions.Persistence;
 
 /// <summary>Totals of completed (not voided) sales, and of returns, in a period. Amounts as stored (VAT-inclusive totals).</summary>
@@ -51,10 +53,10 @@ public sealed record JournalDocRow(DateTimeOffset OccurredAt, string DocumentTyp
 
 /// <summary>
 /// One completed food sale (order type not None) for the food reports (Sprint 08e Step 4). <paramref name="ServerUserId"/> is who
-/// opened the order, or the cashier for a sale rung up straight at the till.
+/// opened the order, or the cashier for a sale rung up straight at the till. <paramref name="Fast"/> marks a fast food order.
 /// </summary>
 public sealed record FoodSaleRow(Guid SaleId, DateTimeOffset OccurredAt, string OrderType, Guid? ChannelId, string? ChannelName, Guid ServerUserId,
-    string ServerName, int GuestCount, decimal Total, decimal ServiceCharge, decimal Commission);
+    string ServerName, int GuestCount, decimal Total, decimal ServiceCharge, decimal Commission, bool Fast = false);
 
 /// <summary>Read-only report queries over the store's local records (SQL over indexed columns).</summary>
 public interface IReportQueries
@@ -64,11 +66,13 @@ public interface IReportQueries
     Task<IReadOnlyList<HourAggregate>> SalesByHourAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
         CancellationToken cancellationToken = default);
 
+    /// <param name="area">Only what this business sold: the Carinderia till, fast orders, or its own items on the Sell till; null = all.</param>
     Task<IReadOnlyList<GroupAggregate>> SalesByProductAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, AreaFilter? area = null);
 
+    /// <param name="area">Only what this business sold: the Carinderia till, fast orders, or its own items on the Sell till; null = all.</param>
     Task<IReadOnlyList<GroupAggregate>> SalesByCategoryAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, AreaFilter? area = null);
 
     Task<IReadOnlyList<GroupAggregate>> SalesByCashierAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
         CancellationToken cancellationToken = default);
@@ -82,14 +86,15 @@ public interface IReportQueries
         CancellationToken cancellationToken = default);
 
     /// <summary>Stock items of the store with balance and, when asked (it reads all sale lines), the last time each was sold.</summary>
-    Task<IReadOnlyList<StockAggregate>> StockAsync(Guid tenantId, Guid branchId, bool withLastSold, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<StockAggregate>> StockAsync(Guid tenantId, Guid branchId, bool withLastSold, CancellationToken cancellationToken = default,
+        AreaFilter? area = null);
 
     Task<IReadOnlyList<MovementAggregate>> MovementsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, AreaFilter? area = null);
 
     /// <summary>Posted deliveries (reversals netted) by supplier and product.</summary>
     Task<IReadOnlyList<PurchaseAggregate>> PurchasesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, bool byProduct,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, AreaFilter? area = null);
 
     Task<IReadOnlyList<VoidRow>> VoidsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
 

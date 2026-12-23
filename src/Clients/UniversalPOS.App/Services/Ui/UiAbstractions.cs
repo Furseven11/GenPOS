@@ -186,7 +186,20 @@ public static class Routes
     public const string Settings = "settings";
     public const string TodaysMenu = "todaysmenu";
     public const string FoodSettings = "foodsettings";
+
+    // One screen per business (docs/SPRINT-15.md), with Gadgets above.
+    public const string Store = "store";
     public const string Carinderia = "carinderia";
+    public const string FastFood = "fastfood";
+
+    /// <summary>Query parameter (a <c>BusinessArea</c>) that keeps a shared screen to the items of one business.</summary>
+    public const string AreaParameter = "area";
+
+    /// <summary>Query parameter (a <c>ProductKind</c>) that keeps the product list to menu items or to goods and supplies.</summary>
+    public const string KindParameter = "kind";
+
+    /// <summary>Value of <see cref="ModeParameter"/>: the product list lets the user bring existing products into the business.</summary>
+    public const string PickMode = "pick";
 
     /// <summary>"What does this store sell?" (docs/SPRINT-12.md).</summary>
     public const string StoreModules = "storemodules";

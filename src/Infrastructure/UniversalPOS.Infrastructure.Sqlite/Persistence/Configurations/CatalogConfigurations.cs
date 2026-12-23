@@ -132,6 +132,9 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.Property(x => x.Specs).HasMaxLength(Product.SpecsMaxLength);
         b.Property(x => x.WarrantyBy).HasConversion<string>().HasMaxLength(20);
         b.Ignore(x => x.Warranty);
+
+        // Flags as a number, so one query finds the products of a business (docs/SPRINT-15.md).
+        b.Property(x => x.Areas).HasConversion<int>();
         b.Property(x => x.RowVersion).IsConcurrencyToken();
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.BaseUnitId).OnDelete(DeleteBehavior.Restrict);

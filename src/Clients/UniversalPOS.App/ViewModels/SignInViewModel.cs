@@ -57,6 +57,11 @@ public sealed partial class SignInViewModel : PageViewModel
 
     public bool HasAutoHint => AutoHint.Length > 0;
 
+    /// <summary>Staff from the cloud have no PIN on this device until it is set here once.</summary>
+    partial void OnSelectedUserChanged(SignInUser? value) => InfoMessage = value is { HasPin: false }
+        ? $"{value.DisplayName} has no PIN on this device yet. Sign in as the owner first, then set it in Users."
+        : null;
+
     partial void OnAutoHintChanged(string value) => OnPropertyChanged(nameof(HasAutoHint));
 
     partial void OnPasswordChanged(string value) => OnSecretTyped(value, SecuritySettings.MinPasswordLength);
