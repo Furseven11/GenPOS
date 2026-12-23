@@ -7,6 +7,8 @@ COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/Core/ src/Core/
 COPY src/Infrastructure/ src/Infrastructure/
 COPY src/Clients/UniversalPOS.Admin/ src/Clients/UniversalPOS.Admin/
+# The code that writes down server errors is shared with the Cloud API.
+COPY src/Servers/UniversalPOS.Cloud.Api/ServerErrors.cs src/Servers/UniversalPOS.Cloud.Api/
 RUN dotnet publish src/Clients/UniversalPOS.Admin/UniversalPOS.Admin.csproj -c Release -o /app -p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
