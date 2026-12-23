@@ -3,6 +3,16 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Provider portal: the 12 things of an admin page (unreleased) — minor
+
+- **Client list** shows when each client joined and when they last signed in, can be sorted, and finds a client by mobile number too.
+- **Quick actions** on a client's page: send a sign-in reset, see what they see (only when the owner allows it), suspend.
+- **Problems**: set-aside uploads, quiet devices, failed pages and requests, links that can't be emailed and locked sign-ins, each with the
+  client it happened to. Only the page and the kind of error, never a message or a value.
+- **Features**: one switch that turns a feature off for every client until it is switched on again. Ways of selling can't be switched off
+  for everyone. The owner portal says "Paused by your provider".
+- Server only: migrations `S17_*`. No app update, no change to records, totals, numbering or tax.
+
 ## Provider portal (unreleased) — minor
 
 - **A portal for the provider** over all clients: client numbers, search, trials and end dates, plans, modules, limits, devices, owners' sign-ins,

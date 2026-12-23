@@ -6,7 +6,7 @@ namespace UniversalPOS.Application.Abstractions.Provider;
 public sealed record ProviderClient(Guid AccountId, int ClientNumber, Guid? TenantId, string? BusinessCode, string? Business, string? OwnerEmail,
     string PlanCode, string PlanName, bool IsTrial, int GraceDays, int? PlanDays, int? PlanMaxStores, int? PlanMaxDevices, int? MaxStores, int? MaxDevices,
     bool Suspended, DateTimeOffset CreatedAt, DateTimeOffset? StartedAt, DateTimeOffset? EndsAt, int Stores, int Devices, int Parked,
-    DateTimeOffset? LastUploadAt, bool HasOwner)
+    DateTimeOffset? LastUploadAt, bool HasOwner, DateTimeOffset? LastSignIn, string? OwnerName, string? Phone)
 {
     /// <summary>"0001".</summary>
     public string Number => ClientNumber.ToString("D4", System.Globalization.CultureInfo.InvariantCulture);
@@ -43,6 +43,19 @@ public sealed record ProviderVisit(Guid Id, string Reason, string RequestedBy, D
 
 public sealed record ProviderActivity(long Id, string Action, string Detail, DateTimeOffset At);
 
+/// <summary>
+/// Something that went wrong and the client it happened to (Sprint 17). Never the message of an error or anything out of a record.
+/// </summary>
+/// <param name="Kind">upload, portal, cloud, email, locked or quiet.</param>
+/// <param name="AccountId">Null when nobody was signed in.</param>
+/// <param name="What">The kind of record, or the page's route.</param>
+/// <param name="Reason">A short code (upload) or the kind of error.</param>
+public sealed record ProviderProblem(string Kind, Guid? AccountId, int? ClientNumber, string? Business, string? Device, string What, string Reason,
+    int Count, DateTimeOffset At);
+
+/// <summary>A feature that is off for every client now.</summary>
+public sealed record StoppedFeature(string Module, DateTimeOffset StoppedAt);
+
 /// <summary>The provider's own notes about a client.</summary>
 public sealed record ProviderNotes(string BusinessName, string OwnerName, string Phone, string Note)
 {
@@ -72,6 +85,14 @@ public interface IProviderStore
     Task<IReadOnlyList<ProviderVisit>> VisitsAsync(Guid accountId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ProviderActivity>> ActivityAsync(string? clientNumber, int max, CancellationToken cancellationToken = default);
+
+    /// <summary>What the server knows went wrong: set-aside uploads, failed pages, links that can't be emailed, locked sign-ins.</summary>
+    Task<IReadOnlyList<ProviderProblem>> ProblemsAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<StoppedFeature>> StoppedFeaturesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>False when it already was that way.</summary>
+    Task<bool> SetFeatureStoppedAsync(string module, bool stopped, CancellationToken cancellationToken = default);
 
     Task<ProviderNotes> NotesAsync(Guid accountId, CancellationToken cancellationToken = default);
 

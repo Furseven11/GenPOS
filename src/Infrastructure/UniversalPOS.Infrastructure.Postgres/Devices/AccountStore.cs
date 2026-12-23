@@ -76,7 +76,8 @@ internal sealed class AccountStore(CloudDbContext db) : IAccountStore
 
         var modules = await db.AccountModules.AsNoTracking().Where(m => m.AccountId == row.a.Id).OrderBy(m => m.Module)
             .Select(m => new AccountModule(m.Module, m.Included, m.EndsAt)).ToListAsync(ct);
-        return Map(row.a, row.p) with { Modules = modules };
+        var stopped = await db.StoppedFeatures.AsNoTracking().OrderBy(f => f.Module).Select(f => f.Module).ToListAsync(ct);
+        return Map(row.a, row.p) with { Modules = modules, StoppedForAll = stopped };
     }
 
     internal static AccountInfo Map(CloudAccountRecord a, CloudPlanRecord p) =>

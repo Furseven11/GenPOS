@@ -1,0 +1,34 @@
+@page "/features/{Module}"
+@inject IProviderStore Store
+@inject ProviderClientsHandler Handler
+
+<PageTitle>Feature · Provider portal</PageTitle>
+
+<a class="back" href="features"><Icon Name="arrow_back" /> Features</a>
+@if (!PlanFeatures.Stoppable.Contains(Module))
+{
+    <h1 class="page-title">Feature not found</h1>
+}
+else if (Off)
+{
+    <ConfirmForm Title="@($"Turn on {Name} again?")" Button="Turn on for everyone" Danger="false" Back="features" Do="(actor, reason) => Handler.SetFeatureStoppedAsync(actor, Module, false, reason)">
+        <p>Every client who has it gets it back after their devices' next contact with the cloud, with their own switches as they were.</p>
+    </ConfirmForm>
+}
+else
+{
+    <ConfirmForm Title="@($"Turn off {Name} for every client?")" Button="Turn off for everyone" Back="features" Do="(actor, reason) => Handler.SetFeatureStoppedAsync(actor, Module, true, reason)">
+        <p>Its screens go away on every client's devices after their next contact with the cloud. A device without internet keeps it until then. Nothing they recorded is deleted, and what they bought doesn't change.</p>
+    </ConfirmForm>
+}
+
+@code {
+    [Parameter]
+    public string Module { get; set; } = string.Empty;
+
+    private string Name => PlanFeatures.Describe(Module);
+
+    private bool Off { get; set; }
+
+    protected override async Task OnInitializedAsync() => Off = (await Store.StoppedFeaturesAsync()).Any(f => f.Module == Module);
+}

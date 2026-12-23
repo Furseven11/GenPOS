@@ -9,6 +9,7 @@ using UniversalPOS.Cloud.Api.Validation;
 using UniversalPOS.Contracts.Sync;
 using UniversalPOS.Infrastructure.Postgres;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
+using UniversalPOS.Web;
 
 Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateBootstrapLogger();
 
@@ -83,6 +84,7 @@ try
     app.UseExceptionHandler();
     app.UseStatusCodePages();
     app.UseSerilogRequestLogging();
+    app.UseServerErrorLog("cloud", user => DeviceClaims.Read(user)?.TenantId);
     app.UseAuthentication();
     app.UseRateLimiter();
     app.UseAuthorization();

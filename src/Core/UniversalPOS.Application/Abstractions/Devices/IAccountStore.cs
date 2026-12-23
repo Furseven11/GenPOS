@@ -11,12 +11,19 @@ public sealed record PlanInfo(string Code, string Name, int? MaxStores, int? Max
 
 /// <summary>An account and its plan. <see cref="TenantId"/> is null until its first device is linked.</summary>
 public sealed record AccountInfo(Guid Id, Guid? TenantId, PlanInfo Plan, bool Suspended, string? OwnerEmail, DateTimeOffset CreatedAt,
-    DateTimeOffset? StartedAt, DateTimeOffset? EndsAt, IReadOnlyList<AccountModule>? Modules = null)
+    DateTimeOffset? StartedAt, DateTimeOffset? EndsAt, IReadOnlyList<AccountModule>? Modules = null,
+    IReadOnlyList<string>? StoppedForAll = null)
 {
     public IReadOnlyList<AccountModule> ModuleList => Modules ?? [];
 
+    /// <summary>Switched off by the provider for every client for now (Sprint 17). What the client bought doesn't change.</summary>
+    public bool IsStopped(string feature) => StoppedForAll?.Contains(feature) == true;
+
+    /// <summary>What the account can use now: bought and not switched off for every client.</summary>
+    public bool Includes(string feature, DateTimeOffset now) => !IsStopped(feature) && Bought(feature, now);
+
     /// <summary>What the account has: its own added or removed modules first, then its plan. Store selling is in every plan.</summary>
-    public bool Includes(string feature, DateTimeOffset now) =>
+    public bool Bought(string feature, DateTimeOffset now) =>
         ModuleList.FirstOrDefault(m => m.Module == feature) is { } own && (!own.Included || own.IsActive(now))
             ? own.Included
             : feature == PlanFeatures.Store || Plan.Includes(feature);

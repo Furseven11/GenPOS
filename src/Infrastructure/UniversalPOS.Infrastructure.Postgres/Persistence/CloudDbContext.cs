@@ -59,6 +59,10 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
 
     public DbSet<CloudStoreModuleRecord> StoreModules => Set<CloudStoreModuleRecord>();
 
+    public DbSet<CloudStoppedFeatureRecord> StoppedFeatures => Set<CloudStoppedFeatureRecord>();
+
+    public DbSet<CloudServerErrorRecord> ServerErrors => Set<CloudServerErrorRecord>();
+
     public DbSet<CloudSupportVisitRecord> SupportVisits => Set<CloudSupportVisitRecord>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

@@ -16,7 +16,7 @@ public sealed class DeviceLicenceIssuer(IAccountStore accounts, ILicenceSigner s
         var now = clock.UtcNow;
         var added = account.ModuleList.Where(m => m.IsActive(now)).ToList();
         var ends = added.Where(m => m.EndsAt is not null && !plan.Includes(m.Module)).ToDictionary(m => m.Module, m => m.EndsAt!.Value);
-        var off = account.ModuleList.Where(m => !m.Included).Select(m => m.Module).ToList();
+        var off = account.ModuleList.Where(m => !m.Included).Select(m => m.Module).Union(account.StoppedForAll ?? []).ToList();
         var storeOff = (await accounts.StoreModulesOffAsync(tenantId, cancellationToken)).Where(s => s.BranchId == branchId).Select(s => s.Module).ToList();
         return signer.Sign(new LicencePayload(deviceId, tenantId, plan.Code, plan.Name, plan.Features.Union(added.Select(m => m.Module)).ToList(),
             plan.MaxStores, plan.MaxDevices, account.Suspended, account.EndsAt, plan.GraceDays, now,

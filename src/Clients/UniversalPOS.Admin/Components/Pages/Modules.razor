@@ -37,13 +37,17 @@
                 <input type="hidden" name="store" value="@s.StoreId" />
                 @foreach (var m in v.Modules)
                 {
-                    <label class="switch-row @(m.Bought ? null : "switch-row--off")">
+                    <label class="switch-row @(m.Bought && !m.Stopped ? null : "switch-row--off")">
                         <span class="tile" aria-hidden="true"><Icon Name="@ModuleIcon(m.Module)" /></span>
-                        <input type="checkbox" class="switch" name="module" value="@m.Module" checked="@(m.Bought && !s.Off.Contains(m.Module))" disabled="@(!m.Bought)" />
+                        <input type="checkbox" class="switch" name="module" value="@m.Module" checked="@(m.Bought && !s.Off.Contains(m.Module))" disabled="@(!m.Bought || m.Stopped)" />
                         <span>@m.Name
                             @if (!m.Bought)
                             {
                                 <Badge Kind="neutral" Text="Not bought" />
+                            }
+                            else if (m.Stopped)
+                            {
+                                <Badge Kind="warning" Text="Paused by your provider" />
                             }
                             else if (m.EndsAt is { } ends)
                             {
@@ -57,6 +61,10 @@
         </section>
     }
     </div>
+    @if (v.Modules.Any(m => m.Bought && m.Stopped))
+    {
+        <p class="small muted">A paused module is off for everyone while your provider fixes something. Your records are safe, and it comes back by itself with your own switches as they were.</p>
+    }
     <p class="small muted">Switching a module off hides its screens and stops new sales of that kind in the store. Past records stay, and
         switching it back on brings everything back. To buy another module, contact us.</p>
 }

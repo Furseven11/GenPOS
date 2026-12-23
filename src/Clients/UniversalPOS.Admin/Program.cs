@@ -10,6 +10,7 @@ using UniversalPOS.Application;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Infrastructure.Postgres;
 using UniversalPOS.Infrastructure.Postgres.Portal;
+using UniversalPOS.Web;
 
 Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateBootstrapLogger();
 var isAdmin = PortalCli.IsAdminCommand(args);
@@ -174,6 +175,7 @@ try
 
     app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
     app.UseSerilogRequestLogging();
+    app.UseServerErrorLog("portal", user => Guid.TryParse(user.FindFirst(PortalClaims.Tenant)?.Value, out var id) ? id : null);
     app.UseRateLimiter();
     app.UseAuthentication();
     app.Use(async (context, next) =>

@@ -1,5 +1,6 @@
 @page "/"
 @inject IProviderStore Store
+@inject ProviderClientsHandler Handler
 @inject IClock Clock
 
 <PageTitle>Overview · Provider portal</PageTitle>
@@ -12,11 +13,16 @@
     <a class="btn btn-primary" href="clients/new"><Icon Name="person_add" /> Add a client</a>
 </div>
 
+@if (Stopped.Count > 0)
+{
+    <p class="alert alert--warning" role="status">@string.Join(", ", Stopped.Select(f => PlanFeatures.Describe(f.Module))) @(Stopped.Count == 1 ? "is" : "are") off for every client. <a href="features">See features</a></p>
+}
+
 <div class="kpis kpis--four">
     <div class="kpi"><div class="kpi-label"><Icon Name="group" /> Clients</div><p class="kpi-value">@Clients.Count</p><div class="kpi-note">@Count(ClientState.Waiting) not started yet</div></div>
     <div class="kpi"><div class="kpi-label"><Icon Name="storefront" /> Free trials</div><p class="kpi-value">@Clients.Count(c => c.IsTrial)</p><div class="kpi-note">@Clients.Count(c => c.IsTrial && c.StartedAt is not null) running or ended</div></div>
     <div class="kpi"><div class="kpi-label"><Icon Name="history" /> Ending soon</div><p class="kpi-value">@Count(ClientState.EndingSoon)</p><div class="kpi-note">in the next @ProviderClientsHandler.SoonDays days</div></div>
-    <div class="kpi"><div class="kpi-label"><Icon Name="point_of_sale" /> Devices</div><p class="kpi-value">@Devices.Count(d => !d.Blocked)</p><div class="kpi-note">@Trouble.Count need a look</div></div>
+    <div class="kpi"><div class="kpi-label"><Icon Name="point_of_sale" /> Devices</div><p class="kpi-value">@Devices.Count(d => !d.Blocked)</p><div class="kpi-note">@(Problems.Count == 0 ? "no problems" : Problems.Count == 1 ? "1 problem to look at" : $"{Problems.Count} problems to look at")</div></div>
 </div>
 
 <div class="halves halves--top">
@@ -38,24 +44,11 @@
         </ul>
     </section>
     <section class="card">
-        <h2 class="card-title">Devices to look at</h2>
-        @if (Trouble.Count == 0)
+        <h2 class="card-title">Problems</h2>
+        <ProblemRows Rows="Problems.Take(6).ToList()" Now="Now" ShowClient="true" />
+        @if (Problems.Count > 6)
         {
-            <p class="ok-line"><Icon Name="check_circle" /> All devices are uploading.</p>
-        }
-        <ul class="rows">
-            @foreach (var d in Trouble.Take(10))
-            {
-                var s = Say.Device(d, Now);
-                <li>
-                    <span class="rows-main"><a class="row-link" href="@($"clients/{d.AccountId}")">@d.Name</a><span class="muted small">@d.ClientNumber.ToString("D4", CultureInfo.InvariantCulture) @d.Business, last upload @Fmt.When(d.LastUploadAt, Say.Manila)</span></span>
-                    <Badge Kind="@s.Kind" Text="@s.Text" />
-                </li>
-            }
-        </ul>
-        @if (Trouble.Count > 10)
-        {
-            <p class="card-note small"><a href="devices">See all @Trouble.Count</a></p>
+            <p class="card-note small"><a href="problems">See all @Problems.Count</a></p>
         }
     </section>
 </div>
@@ -70,7 +63,9 @@
     private List<ProviderClient> Ending => Clients.Where(c => ProviderClientsHandler.StateOf(c, Now) is ClientState.EndingSoon or ClientState.Grace or ClientState.Ended)
         .OrderBy(c => c.EndsAt).ToList();
 
-    private List<ProviderDevice> Trouble => Devices.Where(d => !d.Blocked && (Say.Device(d, Now).Kind is "error" or "warning")).ToList();
+    private IReadOnlyList<ProviderProblem> Problems { get; set; } = [];
+
+    private IReadOnlyList<StoppedFeature> Stopped { get; set; } = [];
 
     private int Count(ClientState state) => Clients.Count(c => ProviderClientsHandler.StateOf(c, Now) == state);
 
@@ -79,5 +74,7 @@
         Now = Clock.UtcNow;
         Clients = await Store.ClientsAsync();
         Devices = await Store.DevicesAsync();
+        Problems = await Handler.ProblemsAsync();
+        Stopped = await Store.StoppedFeaturesAsync();
     }
 }

@@ -1,0 +1,40 @@
+@if (Rows.Count == 0)
+{
+    <p class="ok-line"><Icon Name="check_circle" /> Nothing went wrong. All devices are uploading.</p>
+}
+<ul class="rows problems">
+    @foreach (var p in Rows)
+    {
+        var s = Say.Problem(p);
+        <li>
+            <span class="problem-icon problem-icon--@s.Kind" aria-hidden="true"><Icon Name="@s.Icon" /></span>
+            <span class="rows-main"><strong>@s.Title</strong><span class="muted small">@s.Text</span></span>
+            <span class="rows-end">
+                @if (ShowClient)
+                {
+                    @if (p.AccountId is { } id)
+                    {
+                        <a class="chip" href="@($"clients/{id}")"><span class="avatar" aria-hidden="true">@Say.Initial(p.Business ?? "?")</span>@(p.Business ?? p.ClientNumber?.ToString("D4", CultureInfo.InvariantCulture))</a>
+                    }
+                    else
+                    {
+                        <span class="muted small">Nobody signed in</span>
+                    }
+                }
+                <span class="muted small">@(p.Device is null ? null : p.Device + ", ")@(p.Kind == "locked" ? "now" : p.Kind == "quiet" ? "last upload " + Say.Ago(p.At, Now).ToLowerInvariant() : Fmt.When(p.At, Say.Manila))</span>
+            </span>
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ProviderProblem> Rows { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public DateTimeOffset Now { get; set; }
+
+    /// <summary>With the client it happened to.</summary>
+    [Parameter]
+    public bool ShowClient { get; set; }
+}

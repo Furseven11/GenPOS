@@ -65,7 +65,8 @@ BEGIN
        OR to_regprocedure('platform.current_account()') IS NULL
        OR to_regprocedure('platform.open_trial(uuid, text, timestamptz)') IS NULL OR to_regclass('portal.sign_ups') IS NULL
        OR to_regclass('platform.store_modules') IS NULL
-       OR to_regprocedure('platform.visit_open()') IS NULL OR to_regclass('portal.owner_invites') IS NULL OR to_regclass('provider.clients') IS NULL THEN
+       OR to_regprocedure('platform.visit_open()') IS NULL OR to_regclass('portal.owner_invites') IS NULL OR to_regclass('provider.clients') IS NULL
+       OR to_regclass('platform.server_errors') IS NULL THEN
         RETURN;
     END IF;
 
@@ -120,6 +121,13 @@ BEGIN
     REVOKE ALL ON platform.support_visits FROM tm_api;
     REVOKE INSERT, UPDATE ON platform.support_visits FROM tm_support;
     GRANT EXECUTE ON FUNCTION platform.answer_visit(uuid, uuid, boolean), platform.end_visit(uuid) TO tm_portal;
+
+    -- Features off for everyone and the count of errors (docs/SPRINT-17.md): written only through functions. Clients' logins can see
+    -- what is off, never the errors.
+    REVOKE INSERT, UPDATE ON platform.stopped_features FROM tm_api, tm_support;
+    REVOKE ALL ON platform.server_errors FROM tm_api, tm_portal;
+    REVOKE INSERT, UPDATE ON platform.server_errors FROM tm_support;
+    GRANT EXECUTE ON FUNCTION platform.log_error(text, uuid, text, text) TO tm_api, tm_portal;
 
     -- The provider portal: its own sign-in and notes, and the functions in its schema. Accounts of its people are made on the
     -- server (tm-admin.sh provider-user), so a break-in there can't add one.

@@ -37,6 +37,12 @@ public static class PlanFeatures
     /// <summary>Kinds of selling: a store keeps at least one of these.</summary>
     public static IReadOnlyList<string> SellingModules { get; } = [Store, Food, FastFood, Gadgets];
 
+    /// <summary>
+    /// The ones the provider can switch off for all clients at once (Sprint 17). Never a kind of selling: a client who has only
+    /// that one could not sell at all.
+    /// </summary>
+    public static IReadOnlyList<string> Stoppable { get; } = All.Except(SellingModules).ToList();
+
     public static string Describe(string feature) => feature switch
     {
         Store => "Grocery and store selling",

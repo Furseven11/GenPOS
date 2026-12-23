@@ -91,6 +91,12 @@
             {
                 @Body
             }
+            else if (Paused)
+            {
+                <PageTitle>Paused · TindahanMate</PageTitle>
+                <h1 class="page-title">Paused by your provider</h1>
+                <p class="muted">Changing products, prices and staff on the portal is off for everyone for now. You can still change them on your device.</p>
+            }
             else
             {
                 <PageTitle>Not in your plan · TindahanMate</PageTitle>
@@ -158,6 +164,9 @@
 
     private string Path => Nav.ToBaseRelativePath(Nav.Uri);
 
+    /// <summary>Off for every client by the provider's off switch (Sprint 17), not missing from the plan.</summary>
+    private bool Paused { get; set; }
+
     private PortalMenuItem? Here => PortalMenu.For(Path);
 
     private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "staff" or "changes";
@@ -175,6 +184,7 @@
             {
                 var account = await Accounts.ForTenantAsync(tenant);
                 Central = PortalPlan.HasCentral(account);
+                Paused = account?.IsStopped(UniversalPOS.Domain.Licensing.PlanFeatures.Central) == true;
                 PlanName = account?.Plan.Name;
                 Business = await Queries.BusinessNameAsync(tenant) ?? Business;
                 Parked = (await Queries.ParkedAsync(tenant, 100)).Count;

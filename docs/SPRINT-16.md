@@ -58,11 +58,11 @@ Use a made-up client, not a real one.
 4. *Add a client* with an email of yours, plan Free trial. Copy the link, open it in a private window, choose a password, set up the authenticator.
    The link must not open a second time.
 5. On the client's page: extend by 5 days, switch a module on, save a note. Check *Activity log*.
-6. *Their records* of your own business: ask with a reason. Nothing may show yet.
+6. *See what they see* on your own business: ask with a reason. Nothing may show yet.
 7. On the owner portal: the notice shows on top. *Support access* › *Allow for 1 hour*. The records open on the provider portal.
 8. On the owner portal: *Stop now*. Refresh the provider page: closed.
-9. *Suspend* the made-up client: it asks the code. Then *Resume*.
-10. *Reset* its owner: the email arrives at that address (needs `SMTP_PASSWORD` on the server; without it the page says the link waits).
+9. *Suspend this client* (Quick actions) on the made-up client: it asks the code. Then *Resume*.
+10. *Send a sign-in reset* (Quick actions) to its owner: the email arrives at that address (needs `SMTP_PASSWORD` on the server; without it the page says the link waits).
 
 ## 6. Before the first paying client
 
