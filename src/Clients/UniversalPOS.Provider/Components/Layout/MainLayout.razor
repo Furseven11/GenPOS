@@ -1,0 +1,72 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Nav
+
+<a class="skip-link" href="@(Path.Split('#')[0])#content">Skip to the page</a>
+<div class="shell" data-shell>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Open menu" />
+    <aside class="sidebar">
+        <div class="brand-row brand-row--nav">
+            <span class="brand-mark" aria-hidden="true"><Icon Name="storefront" /></span>
+            <div class="nav-text">
+                <div class="brand-name">TindahanMate</div>
+                <div class="brand-sub">Provider portal</div>
+            </div>
+            <label for="nav-toggle" class="icon-button nav-close" aria-label="Close menu"><Icon Name="close" /></label>
+        </div>
+        <nav class="nav" aria-label="Main">
+            @foreach (var group in ProviderMenu.Pages.GroupBy(p => p.Group))
+            {
+                <div class="nav-group">
+                    <div class="nav-heading nav-text">@group.Key</div>
+                    @foreach (var item in group)
+                    {
+                        <a class="nav-item @(item == Here ? "active" : null)" href="@item.Href" aria-current="@(item == Here ? "page" : null)">
+                            <Icon Name="@item.Icon" /><span class="nav-text">@item.Name</span></a>
+                    }
+                </div>
+            }
+        </nav>
+        <div class="nav-foot">
+            <p class="nav-note nav-text">Changes reach a client's devices on their next sync.</p>
+        </div>
+    </aside>
+    <label for="nav-toggle" class="nav-shade" aria-hidden="true"></label>
+    <div class="main">
+        <header class="topbar">
+            <label for="nav-toggle" class="icon-button nav-open" aria-label="Menu"><Icon Name="menu" /></label>
+            <div class="crumbs"><span class="crumb-page">@(Here?.Name ?? "Provider portal")</span></div>
+            <form method="get" action="clients" role="search" class="search">
+                <Icon Name="search" />
+                <input type="search" name="q" class="input" placeholder="Find a client" aria-label="Find a client" />
+            </form>
+            <details class="menu menu--right topbar-end" data-menu>
+                <summary class="user-button" aria-label="Your account">
+                    <span class="avatar" aria-hidden="true">@UserName[..1].ToUpperInvariant()</span>
+                    <span class="topbar-name">@UserName</span>
+                    <Icon Name="expand_more" />
+                </summary>
+                <div class="menu-pop">
+                    <form method="post" action="logout">
+                        <AntiforgeryToken />
+                        <button type="submit" class="menu-item"><Icon Name="logout" /> Sign out</button>
+                    </form>
+                </div>
+            </details>
+        </header>
+        <main class="content" id="content" tabindex="-1">@Body</main>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    private string UserName { get; set; } = "Provider";
+
+    private string Path => Nav.ToBaseRelativePath(Nav.Uri);
+
+    private ProviderMenuItem? Here => ProviderMenu.For(Path);
+
+    protected override async Task OnParametersSetAsync() =>
+        UserName = (await Auth).User.FindFirstValue(ProviderClaims.Name) is { Length: > 0 } name ? name : "Provider";
+}

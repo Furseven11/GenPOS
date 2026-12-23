@@ -10,7 +10,8 @@ value() { grep "^$1=" "$ENV_FILE" | tail -n1 | cut -d= -f2-; }
 
 {
   cat "$(dirname "${BASH_SOURCE[0]}")/../db-roles.sql"
-  for pair in tm_migrate:DB_MIGRATE_PASSWORD tm_api:DB_API_PASSWORD tm_portal:DB_PORTAL_PASSWORD tm_support:DB_SUPPORT_PASSWORD; do
+  for pair in tm_migrate:DB_MIGRATE_PASSWORD tm_api:DB_API_PASSWORD tm_portal:DB_PORTAL_PASSWORD tm_support:DB_SUPPORT_PASSWORD \
+    tm_provider:DB_PROVIDER_PASSWORD tm_visit:DB_VISIT_PASSWORD; do
     password=$(value "${pair#*:}")
     [[ $password =~ ^[A-Za-z0-9]{24,}$ ]] || { echo "${pair#*:} in $ENV_FILE is missing or has other characters than letters and digits." >&2; exit 1; }
     echo "ALTER ROLE ${pair%%:*} PASSWORD '$password';"

@@ -41,7 +41,32 @@ public static class DependencyInjection
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalQueries, Portal.PortalQueries>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalAuditLog, Portal.PortalAuditLog>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalReportQueries, Portal.PortalReportQueries>();
+        services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalVisits, Portal.PortalVisits>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalCatalogStore, Portal.PortalCatalogStore>();
+        return services;
+    }
+
+    /// <summary>Provider portal (Sprint 16): its own users and notes, and the provider functions. No access to clients' tables.</summary>
+    public static IServiceCollection AddUniversalPosProviderData(this IServiceCollection services, string connectionString)
+    {
+        services.AddDbContext<Provider.ProviderDbContext>(o => Provider.ProviderDbContext.Configure(o, connectionString));
+        services.AddScoped<UniversalPOS.Application.Abstractions.Provider.IProviderStore, Provider.ProviderStore>();
+        return services;
+    }
+
+    /// <summary>
+    /// One client's reports during a support visit, with the read-only login tm_visit. Only the queries that need no customers,
+    /// staff or uploads work with it; PostgreSQL refuses the rest, and everything without the owner's running permission.
+    /// </summary>
+    public static IServiceCollection AddUniversalPosVisitData(this IServiceCollection services, string connectionString)
+    {
+        services.TryAddScoped<ITenantScope, TenantScope>();
+        services.AddDbContext<CloudDbContext>((sp, o) => o
+            .UseNpgsql(connectionString)
+            .UseSnakeCaseNamingConvention()
+            .AddInterceptors(new TenantSession(sp.GetRequiredService<ITenantScope>())));
+        services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalQueries, Portal.PortalQueries>();
+        services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalReportQueries, Portal.PortalReportQueries>();
         return services;
     }
 }

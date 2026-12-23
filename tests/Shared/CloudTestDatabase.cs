@@ -3,6 +3,7 @@ using Npgsql;
 using Testcontainers.PostgreSql;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 using UniversalPOS.Infrastructure.Postgres.Portal;
+using UniversalPOS.Infrastructure.Postgres.Provider;
 
 namespace UniversalPOS.TestSupport;
 
@@ -50,6 +51,13 @@ public sealed class CloudTestDatabase : IAsyncDisposable
             await portal.Database.MigrateAsync();
         }
 
+        await using (var provider = new ProviderDbContext(new DbContextOptionsBuilder<ProviderDbContext>()
+            .UseNpgsql(As("tm_migrate"), n => n.MigrationsHistoryTable("__ef_migrations_history", ProviderDbContext.Schema))
+            .UseSnakeCaseNamingConvention().Options))
+        {
+            await provider.Database.MigrateAsync();
+        }
+
         await ApplyRolesAsync();
     }
 
@@ -72,7 +80,7 @@ public sealed class CloudTestDatabase : IAsyncDisposable
     {
         using var reader = new StreamReader(typeof(CloudTestDatabase).Assembly.GetManifestResourceStream("db-roles.sql")!);
         var sql = await reader.ReadToEndAsync();
-        foreach (var role in new[] { "tm_migrate", "tm_api", "tm_portal", "tm_support" })
+        foreach (var role in new[] { "tm_migrate", "tm_api", "tm_portal", "tm_support", "tm_provider", "tm_visit" })
         {
             sql += $"\nALTER ROLE {role} PASSWORD '{Password}';";
         }

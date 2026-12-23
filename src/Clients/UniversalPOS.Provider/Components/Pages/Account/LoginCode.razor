@@ -1,0 +1,56 @@
+@page "/login/code"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@using Microsoft.AspNetCore.Authentication
+@inject SignInManager<ProviderUser> SignIn
+@inject ProviderCodes Codes
+@inject IProviderStore Store
+@inject NavigationManager Nav
+
+<PageTitle>Authenticator code · Provider portal</PageTitle>
+
+<h1 class="auth-title">Authenticator code</h1>
+<p class="muted">Type the 6-digit code for TindahanMate Provider.</p>
+@if (Message is not null)
+{
+    <p class="alert alert--error" role="alert">@Message</p>
+}
+<form method="post" @formname="code" @onsubmit="VerifyAsync" class="form">
+    <AntiforgeryToken />
+    <CodeField />
+    <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+</form>
+<p class="muted small"><a href="login">Back to email and password</a></p>
+
+@code {
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = default!;
+
+    private string? Message { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await SignIn.GetTwoFactorAuthenticationUserAsync() is null)
+        {
+            Nav.NavigateTo("login");
+        }
+    }
+
+    private async Task VerifyAsync()
+    {
+        if (await SignIn.GetTwoFactorAuthenticationUserAsync() is not { } user)
+        {
+            Nav.NavigateTo("login");
+            return;
+        }
+
+        Message = await Codes.CheckAsync(user, Http.Request.Form["code"]);
+        if (Message is null)
+        {
+            await Http.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+            await SignIn.SignInWithClaimsAsync(user, isPersistent: false, [new Claim("amr", "mfa")]);
+            await Store.AuditAsync(null, user.Id, "provider.signed_in", "- " + user.Email);
+            Nav.NavigateTo("/", forceLoad: true);
+        }
+    }
+}

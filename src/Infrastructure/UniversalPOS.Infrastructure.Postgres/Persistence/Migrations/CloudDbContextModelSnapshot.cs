@@ -22,6 +22,8 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence<int>("client_numbers", "platform");
+
             modelBuilder.HasSequence("master_seq", "sync");
 
             modelBuilder.Entity("UniversalPOS.Domain.Devices.ActivationCode", b =>
@@ -528,6 +530,12 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("ClientNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("client_number")
+                        .HasDefaultValueSql("nextval('platform.client_numbers')");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -539,6 +547,14 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                     b.Property<DateTimeOffset?>("EndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
+
+                    b.Property<int?>("MaxDevices")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_devices");
+
+                    b.Property<int?>("MaxStores")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_stores");
 
                     b.Property<string>("OwnerEmail")
                         .HasMaxLength(256)
@@ -567,6 +583,10 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_accounts");
+
+                    b.HasIndex("ClientNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_accounts_client_number");
 
                     b.HasIndex("OwnerEmail")
                         .IsUnique()
@@ -1896,6 +1916,75 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                     b.ToTable("suppliers", "reporting");
                 });
 
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudSupportVisitRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool?>("Allowed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allowed");
+
+                    b.Property<DateTimeOffset?>("AnsweredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("answered_at");
+
+                    b.Property<Guid?>("AnsweredBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("answered_by");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<string>("EndedBy")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("ended_by");
+
+                    b.Property<DateTimeOffset?>("OpenUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("open_until");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("RequestEndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("request_ends_at");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("requested_by");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_support_visits");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_support_visits_one_at_a_time")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.HasIndex("TenantId", "RequestedAt")
+                        .HasDatabaseName("ix_support_visits_tenant_id_requested_at");
+
+                    b.ToTable("support_visits", "platform");
+                });
+
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudTransferEventRecord", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -2194,6 +2283,16 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_store_modules_branches_branch_id");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudSupportVisitRecord", b =>
+                {
+                    b.HasOne("UniversalPOS.Domain.Organization.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_support_visits_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudTrialDeviceRecord", b =>

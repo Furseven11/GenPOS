@@ -1,0 +1,76 @@
+@* One risky change on its own page: what happens, a reason, and the authenticator code again. *@
+<section class="card card--narrow">
+    <h1 class="page-title">@Title</h1>
+    @ChildContent
+    @if (Message is not null)
+    {
+        <p class="alert alert--error" role="alert">@Message</p>
+    }
+    <form method="post" @formname="confirm" @onsubmit="ConfirmAsync" class="form">
+        <AntiforgeryToken />
+        @if (AskReason)
+        {
+            <label class="field"><span class="field-label">Reason (kept in the log)</span><input name="reason" value="@(Http.Request.HasFormContentType ? Http.Request.Form["reason"].ToString() : null)" maxlength="200" class="input" /></label>
+        }
+        <CodeField />
+        <div class="button-row"><button type="submit" class="btn @(Danger ? "btn-danger" : "btn-primary")">@Button</button><a class="btn btn-secondary" href="@Back">Cancel</a></div>
+    </form>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Button { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Back { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool Danger { get; set; } = true;
+
+    [Parameter]
+    public bool AskReason { get; set; } = true;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Runs only after the code was right.</summary>
+    [Parameter, EditorRequired]
+    public Func<ProviderActor, string?, Task> Do { get; set; } = null!;
+
+    [Inject]
+    private ProviderCodes Codes { get; set; } = null!;
+
+    [Inject]
+    private NavigationManager Nav { get; set; } = null!;
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private string? Message { get; set; }
+
+    private async Task ConfirmAsync()
+    {
+        var user = (await Auth).User;
+        Message = await Codes.CheckAsync(user, Http.Request.Form["code"]);
+        if (Message is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            await Do(user.Actor(), Http.Request.Form["reason"]);
+            Nav.NavigateTo(Back);
+        }
+        catch (ProviderException ex)
+        {
+            Message = ex.Message;
+        }
+    }
+}

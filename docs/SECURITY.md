@@ -114,6 +114,10 @@ permission checks in the Application layer for every command; denials and approv
 - Separate DB logins (Sprint 11, `deployment/cloud/db-roles.sql`): `tm_migrate` (DDL), `tm_api` and `tm_portal` (rows only,
   RLS forced, can't switch it off), `tm_support` (all accounts, only in the short-lived container of `tm-admin.sh`, every
   command audited). No service uses the superuser.
+- Provider portal (Sprint 16, `docs/SPRINT-16.md`): a separate site on 127.0.0.1, opened through SSH, with password + single-use authenticator
+  code, asked again for risky changes. `tm_provider` has no right on client tables; `tm_visit` reads report columns of one business only
+  while `platform.visit_open()` is true, which only that business's owner can start. `ProviderSeparationTests` lists every right: a new one
+  fails the test and is a privacy decision. Client reset links are made and emailed by the owner portal; the provider never sees them.
 - Device licence (Sprint 11): signed with the ES256 device-token key over `upos-licence-v1`, bound to device and tenant. It limits
   what a plan includes; it is not copy protection. Someone who controls the device can remove it, and an unlinked install has none.
 - The machine id for "one trial per device" leaves the device only as a SHA-256 hash and is used for nothing else.
@@ -169,6 +173,7 @@ device/token revocation tools.
   deleted after use. The automatic-backup passphrase is kept in SecureStorage. A restore keeps a safety copy of the
   replaced database and field key; the old device's cloud token is never restored. A moved device is read-only.
   Restore/move need `backup.restore` (Owner/Admin); on a device not yet set up, the passphrase is the gate.
+- **Sprint 16**: provider portal without access to clients' records; support visits the client's owner allows, 1 hour, logged per page.
 - **Phase 6–7**: signed sync, RLS, rate limiting, revocation.
 - **Phase 8**: portal MFA, security headers. **Phase 10**: signed releases, accredited channel.
 - **Before any real business use**: run the MASVS/ASVS checklists, a dependency audit, a restore test,

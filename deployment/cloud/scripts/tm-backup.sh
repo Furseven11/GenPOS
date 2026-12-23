@@ -29,6 +29,7 @@ ENV_FILE=$DATA/.env
 PG=${TM_PG_CONTAINER:-tm-postgres}
 PG_IMAGE=postgres:17
 KEYS_VOLUME=${TM_KEYS_VOLUME:-tm-portal-keys}
+PROVIDER_KEYS_VOLUME=${TM_PROVIDER_KEYS_VOLUME:-tm-provider-keys}
 KEEP_DAILY=14
 KEEP_MONTHLY=12
 export DOCKER_HOST=${DOCKER_HOST:-unix://${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/docker.sock}
@@ -99,11 +100,13 @@ cmd_run() {
   cp "$ENV_FILE" "$WORK/b/env"
   docker run --rm --network none -v "$KEYS_VOLUME:/k:ro" --entrypoint tar "$PG_IMAGE" -C /k -cf - . > "$WORK/b/portal-keys.tar" \
     || fail "could not read the portal keys volume"
+  docker run --rm --network none -v "$PROVIDER_KEYS_VOLUME:/k:ro" --entrypoint tar "$PG_IMAGE" -C /k -cf - . > "$WORK/b/provider-keys.tar" \
+    || fail "could not read the provider portal keys volume"
   {
     echo "made_at=$(now)"
     echo "host=$(hostname)"
     echo "app_commit=$(git -C "$APP" log -1 --format=%h 2>/dev/null || echo unknown)"
-    (cd "$WORK/b" && sha256sum database.dump env portal-keys.tar)
+    (cd "$WORK/b" && sha256sum database.dump env portal-keys.tar provider-keys.tar)
   } > "$WORK/b/manifest.txt"
 
   say "Encrypt"
@@ -169,8 +172,8 @@ cmd_restore() {
   [[ ${TM_NO_COMPOSE:-0} == 1 ]] && compose=(true)   # tests only: no API/portal containers to stop
   say "Saving the CURRENT state first (in case this restore is a mistake)"
   cmd_run_quiet_snapshot
-  say "Stopping the API and the portal"
-  "${compose[@]}" stop tm-api tm-portal
+  say "Stopping the API and the portals"
+  "${compose[@]}" stop tm-api tm-portal tm-provider
   say "Database"
   bash "$APP/deployment/cloud/scripts/tm-db-roles.sh" || fail "restore: could not set up the database logins"
   docker exec -i "$PG" pg_restore -U "$(db_user)" -d tindahanmate --clean --if-exists --no-owner --exit-on-error \
@@ -178,11 +181,14 @@ cmd_restore() {
   bash "$APP/deployment/cloud/scripts/tm-db-roles.sh" || fail "restore: could not set the rights on the restored tables (API and portal are stopped)"
   say "Portal keys"
   docker run --rm -i --network none -v "$KEYS_VOLUME:/k" --entrypoint tar "$PG_IMAGE" -C /k -xf - < "$WORK/b/portal-keys.tar"
+  if [[ -f $WORK/b/provider-keys.tar ]]; then   # backups from before Sprint 16 have none
+    docker run --rm -i --network none -v "$PROVIDER_KEYS_VOLUME:/k" --entrypoint tar "$PG_IMAGE" -C /k -xf - < "$WORK/b/provider-keys.tar"
+  fi
   if ! cmp -s "$WORK/b/env" "$ENV_FILE"; then
     cp "$WORK/b/env" "$ENV_FILE.from-backup"
     say "NOTE: the backup's .env differs from the current one; saved as $ENV_FILE.from-backup (not swapped in)."
   fi
-  "${compose[@]}" start tm-api tm-portal
+  "${compose[@]}" start tm-api tm-portal tm-provider
   record RESTORED "$(basename "$1")"
   say "If the backup is from an older version, run install.sh now to update its tables."
   say "Restored $(basename "$1"). Check: tm-admin.sh sync status, and sign in to the portal."
@@ -209,7 +215,7 @@ cmd_restore_account() { # $1 = file, $2 = key file, $3 = business code
       # The account's own security rule picks its rows, so the backup is read exactly as the account would see it.
       "${old[@]}" <<< "set tm.tenant_id = '$tenant';
         select format('copy (select %s from %s where %s) to stdout', '$columns', '$table', qual) from pg_policies
-        where format('%I.%I', schemaname, tablename) = '$table' and qual is not null limit 1 \gexec"
+        where format('%I.%I', schemaname, tablename) = '$table' and qual is not null and permissive = 'PERMISSIVE' limit 1 \gexec"
       echo '\.'
       echo "with put as (insert into $table ($columns) overriding system value select $columns from back on conflict do nothing returning 1)
         select '$table: ' || count(*) || ' put back' from put having count(*) > 0;"

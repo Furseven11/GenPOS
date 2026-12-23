@@ -1,0 +1,102 @@
+@page "/clients"
+@inject IProviderStore Store
+@inject IClock Clock
+
+<PageTitle>Clients · Provider portal</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Clients</h1>
+        <p class="muted">Every business that uses your service, numbered in the order they joined.</p>
+    </div>
+    <a class="btn btn-primary" href="clients/new"><Icon Name="person_add" /> Add a client</a>
+</div>
+
+<section class="card card--table">
+    <div class="toolbar">
+        <form method="get" action="clients" role="search" class="search">
+            <Icon Name="search" />
+            <input type="search" name="q" value="@Q" class="input" placeholder="Name, client number or email" aria-label="Find a client" />
+            <input type="hidden" name="show" value="@Show" />
+        </form>
+        <div class="segments" role="navigation" aria-label="Show">
+            @foreach (var (key, name) in Filters)
+            {
+                <a class="segment @(key == Show ? "segment--on" : null)" href="@Link(key)" aria-current="@(key == Show ? "true" : null)">@name</a>
+            }
+        </div>
+        <p class="toolbar-note"><strong>@Rows.Count</strong> @(Rows.Count == 1 ? "client" : "clients")</p>
+    </div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">No.</th>
+                    <th scope="col">Business and owner</th>
+                    <th scope="col" class="wide">Plan</th>
+                    <th scope="col" class="num wide">Stores</th>
+                    <th scope="col" class="num wide">Devices</th>
+                    <th scope="col" class="wide">Ends</th>
+                    <th scope="col">State</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Rows.Count == 0)
+                {
+                    <tr><td colspan="7" class="empty">@(All == 0 ? "No clients yet. Add your first one." : "No client matches.")</td></tr>
+                }
+                @foreach (var c in Rows)
+                {
+                    var s = Say.State(c, Clock.UtcNow);
+                    <tr>
+                        <td>@c.Number</td>
+                        <td><a class="row-link" href="@($"clients/{c.AccountId}")">@c.Name</a><div class="muted small">@c.OwnerEmail</div></td>
+                        <td class="wide">@c.PlanName</td>
+                        <td class="num wide">@Say.Of(c.Stores, c.StoreLimit)</td>
+                        <td class="num wide">@Say.Of(c.Devices, c.DeviceLimit)</td>
+                        <td class="when wide">@Say.Ends(c)</td>
+                        <td><Badge Kind="@s.Kind" Text="@s.Text" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@code {
+    private static readonly (string Key, string Name)[] Filters =
+        [("all", "All"), ("active", "Active"), ("trial", "Trials"), ("ending", "Ending"), ("waiting", "Not started"), ("suspended", "Suspended")];
+
+    [SupplyParameterFromQuery]
+    private string? Q { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Show { get; set; }
+
+    private int All { get; set; }
+
+    private List<ProviderClient> Rows { get; set; } = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Show = Filters.Any(f => f.Key == Show) ? Show : "all";
+        var clients = await Store.ClientsAsync();
+        All = clients.Count;
+        var words = (Q ?? string.Empty).Trim();
+        Rows = clients.Where(c => Matches(c, Clock.UtcNow) && (words.Length == 0
+            || new[] { c.Number, c.Name, c.OwnerEmail, c.BusinessCode }.Any(t => t?.Contains(words, StringComparison.OrdinalIgnoreCase) == true)
+            || (int.TryParse(words, out var n) && n == c.ClientNumber))).ToList();
+    }
+
+    private bool Matches(ProviderClient c, DateTimeOffset now) => (Show, ProviderClientsHandler.StateOf(c, now)) switch
+    {
+        ("active", var s) => s is ClientState.Active or ClientState.Trial or ClientState.EndingSoon,
+        ("trial", _) => c.IsTrial,
+        ("ending", var s) => s is ClientState.EndingSoon or ClientState.Grace or ClientState.Ended,
+        ("waiting", var s) => s == ClientState.Waiting,
+        ("suspended", var s) => s == ClientState.Suspended,
+        _ => true,
+    };
+
+    private string Link(string show) => $"clients?show={show}" + (string.IsNullOrWhiteSpace(Q) ? string.Empty : "&q=" + Uri.EscapeDataString(Q));
+}

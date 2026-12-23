@@ -103,6 +103,8 @@ try
     builder.Services.AddSingleton(sp => new SignUpCookie(sp.GetRequiredService<IDataProtectionProvider>(), requireHttps));
     builder.Services.AddScoped<SignUpService>();
     builder.Services.AddScoped<LinkCodeService>();
+    builder.Services.AddScoped<OwnerInviteService>();
+    builder.Services.AddHostedService<OwnerInviteMailer>();
     builder.Services.AddSingleton<AppDownloads>();
     builder.Services.AddPortalRateLimits(builder.Configuration);
 

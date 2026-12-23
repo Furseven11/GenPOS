@@ -173,17 +173,17 @@ internal static class AccountCli
                           join p in db.Plans on a.PlanCode equals p.Code
                           join t in db.Tenants on a.TenantId equals (Guid?)t.Id into ts
                           from t in ts.DefaultIfEmpty()
-                          orderby a.CreatedAt
+                          orderby a.ClientNumber
                           select new
                           {
                               a, p, Code = (string?)t.Code, Name = (string?)t.Name,
                               Devices = db.DeviceCredentials.Count(c => c.TenantId == a.TenantId && c.Status == DeviceCredentialStatus.Active),
                           }).ToListAsync(ct);
-        output.WriteLine("Business              Plan        State           Ends (PH)         Devices  Owner / name");
+        output.WriteLine("No.   Business              Plan        State           Ends (PH)         Devices  Owner / name");
         foreach (var r in rows)
         {
-            output.WriteLine($"{r.Code ?? "(no device yet)",-20}  {r.a.PlanCode,-10}  {State(r.a, r.p, now),-14}  " +
-                             $"{(r.a.EndsAt is { } e ? Local(e) : "-"),-16}  {$"{r.Devices}/{r.p.MaxDevices?.ToString(CultureInfo.InvariantCulture) ?? "any"}",-7}  " +
+            output.WriteLine($"{r.a.ClientNumber:D4}  {r.Code ?? "(no device yet)",-20}  {r.a.PlanCode,-10}  {State(r.a, r.p, now),-14}  " +
+                             $"{(r.a.EndsAt is { } e ? Local(e) : "-"),-16}  {$"{r.Devices}/{(r.a.MaxDevices ?? r.p.MaxDevices)?.ToString(CultureInfo.InvariantCulture) ?? "any"}",-7}  " +
                              string.Join("  ", new[] { r.a.OwnerEmail, r.Name }.Where(x => x is not null)));
         }
 

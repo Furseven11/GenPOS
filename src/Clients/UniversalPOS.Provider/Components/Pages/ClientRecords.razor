@@ -1,0 +1,282 @@
+@page "/clients/{Id:guid}/records"
+@using UniversalPOS.Application.Abstractions.Devices
+@using UniversalPOS.Application.Abstractions.Portal
+@using UniversalPOS.Application.Portal
+@inject IProviderStore Store
+@inject ProviderClientsHandler Handler
+@inject ITenantScope Scope
+@inject IServiceProvider Services
+@inject IClock Clock
+
+<PageTitle>Records · Provider portal</PageTitle>
+
+<a class="back" href="@($"clients/{Id}")"><Icon Name="arrow_back" /> @(Client?.Name ?? "Client")</a>
+@if (Client is null)
+{
+    <h1 class="page-title">Client not found</h1>
+}
+else if (Open is { } visit)
+{
+    <section class="card visit-card">
+        <div class="visit">
+            <Icon Name="visibility" />
+            <span>You are viewing <strong>@Client.Number @Client.Name</strong>. View only, closes in @Math.Max(1, (int)Math.Ceiling((visit.OpenUntil!.Value - Clock.UtcNow).TotalMinutes)) minutes.
+                Reason: @visit.Reason. The owner sees each page you open.</span>
+            <form method="post" @formname="close" @onsubmit="CloseAsync"><AntiforgeryToken /><button type="submit" class="btn btn-secondary btn-small">Close records</button></form>
+        </div>
+    </section>
+    <div class="page-head">
+        <h1 class="page-title">@TabName</h1>
+        <div class="picker">
+            <div class="segments" role="navigation" aria-label="Page">
+                @foreach (var (key, name) in Tabs)
+                {
+                    <a class="segment @(key == Tab ? "segment--on" : null)" href="@Link(key, Kind)" aria-current="@(key == Tab ? "true" : null)">@name</a>
+                }
+            </div>
+            @if (Tab != "stock")
+            {
+                <div class="segments" role="navigation" aria-label="Period">
+                    @foreach (var kind in Enum.GetValues<PortalPeriodKind>())
+                    {
+                        <a class="segment @(kind == Kind ? "segment--on" : null)" href="@Link(Tab!, kind)" aria-current="@(kind == Kind ? "true" : null)">@PeriodName(kind)</a>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+    @if (Tab == "summary" && Money is { } m)
+    {
+        <div class="kpis kpis--four">
+            <div class="kpi"><div class="kpi-label">Sales</div><p class="kpi-value">@Fmt.Peso(m.SalesTotal)</p><div class="kpi-note">@Totals.Sum(t => t.SalesCount) receipts</div></div>
+            <div class="kpi"><div class="kpi-label">Returns</div><p class="kpi-value">@Fmt.Peso(m.ReturnTotal)</p><div class="kpi-note">@m.ReturnCount returns</div></div>
+            <div class="kpi"><div class="kpi-label">Voids</div><p class="kpi-value">@Fmt.Peso(Totals.Sum(t => t.VoidAmount))</p><div class="kpi-note">@Totals.Sum(t => t.VoidCount) receipts</div></div>
+            <div class="kpi"><div class="kpi-label">Expenses</div><p class="kpi-value">@Fmt.Peso(m.Expenses)</p><div class="kpi-note">@m.ExpenseCount entries</div></div>
+        </div>
+        <div class="halves halves--top">
+            <section class="card">
+                <h2 class="card-title">By store</h2>
+                <ul class="rows">@foreach (var t in Totals) { <li><span class="rows-main">@t.Name</span><span class="num strong">@Fmt.Peso(t.NetSales)</span></li> }</ul>
+            </section>
+            <section class="card">
+                <h2 class="card-title">By payment</h2>
+                <ul class="rows">@foreach (var p in Payments) { <li><span class="rows-main">@p.MethodName</span><span class="num strong">@Fmt.Peso(p.Amount)</span></li> }</ul>
+            </section>
+        </div>
+    }
+    else if (Tab == "sales")
+    {
+        <section class="card card--table"><div class="table-wrap"><table class="table">
+            <thead><tr><th scope="col">Time</th><th scope="col">Number</th><th scope="col">Store</th><th scope="col" class="wide">Device</th><th scope="col" class="num wide">Discount</th><th scope="col" class="num">Total</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+                @if (Sales.Count == 0) { <tr><td colspan="7" class="empty">No sales in this period.</td></tr> }
+                @foreach (var s in Sales)
+                {
+                    <tr><td class="when">@Fmt.When(s.OccurredAt, Zone)</td><td class="strong">@(s.SeriesNumber ?? s.Number)</td><td>@s.StoreName</td><td class="wide">@s.DeviceName</td><td class="num wide">@Fmt.Peso(s.Discounts)</td>
+                        <td class="num strong">@Fmt.Peso(s.Total)</td><td><Badge Kind="@(s.VoidedAt is null ? "success" : "error")" Text="@(s.VoidedAt is null ? "Completed" : "Voided")" /></td></tr>
+                }
+            </tbody></table></div></section>
+    }
+    else if (Tab == "readings")
+    {
+        <section class="card card--table"><div class="table-wrap"><table class="table">
+            <thead><tr><th scope="col">Day</th><th scope="col">Store</th><th scope="col">Device</th><th scope="col" class="num">Z no.</th><th scope="col" class="num">Net</th><th scope="col" class="num wide">Grand total before</th><th scope="col" class="num wide">Grand total after</th></tr></thead>
+            <tbody>
+                @if (Readings.Count == 0) { <tr><td colspan="7" class="empty">No end-of-day readings in this period.</td></tr> }
+                @foreach (var z in Readings)
+                {
+                    <tr><td class="when">@z.BusinessDate.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</td><td>@z.StoreName</td><td>@z.DeviceName</td><td class="num">@z.Counter</td><td class="num strong">@Fmt.Peso(z.Net)</td><td class="num wide">@Fmt.Peso(z.PreviousGrandTotal)</td><td class="num wide">@Fmt.Peso(z.PresentGrandTotal)</td></tr>
+                }
+            </tbody></table></div></section>
+    }
+    else if (Tab == "stock")
+    {
+        <section class="card card--table"><div class="table-wrap"><table class="table">
+            <thead><tr><th scope="col">Product</th><th scope="col">Store</th><th scope="col" class="num">On hand</th><th scope="col" class="num">Reorder at</th></tr></thead>
+            <tbody>
+                @if (Stock.Count == 0) { <tr><td colspan="4" class="empty">No stock records.</td></tr> }
+                @foreach (var s in Stock)
+                {
+                    <tr><td class="strong">@s.Name<div class="muted small">@s.Sku</div></td><td>@s.StoreName</td><td class="num">@s.OnHand.ToString("#,##0.###", CultureInfo.InvariantCulture) @s.Unit</td><td class="num">@s.ReorderLevel.ToString("#,##0.###", CultureInfo.InvariantCulture)</td></tr>
+                }
+            </tbody></table></div></section>
+    }
+}
+else
+{
+    <section class="card card--narrow">
+        <h1 class="page-title">@Client.Name's records are closed</h1>
+        @if (Message is not null)
+        {
+            <p class="alert alert--error" role="alert">@Message</p>
+        }
+        @if (Client.TenantId is null)
+        {
+            <p>This client has no records yet.</p>
+        }
+        else if (Waiting is { } w)
+        {
+            <p>You asked on @Fmt.When(w.RequestedAt, Say.Manila): <strong>@w.Reason</strong></p>
+            <p>The owner answers in their own portal, under <strong>Support access</strong>. Nothing opens until they allow it. The request ends on @Fmt.When(w.RequestEndsAt, Say.Manila).</p>
+            <div class="button-row"><a class="btn btn-primary" href="@($"clients/{Id}/records")">Check again</a>
+                <form method="post" @formname="close" @onsubmit="CloseAsync"><AntiforgeryToken /><button type="submit" class="btn btn-secondary">Take the request back</button></form></div>
+        }
+        else
+        {
+            <p>Only the owner can open them. Ask, and they get your reason in their own portal. If they allow it, you can look for 1 hour: sales, stock and end-of-day readings, view only.
+                You never see their customers, staff or passwords. They see every page you open and can stop it at any time.</p>
+            <form method="post" @formname="ask" @onsubmit="AskAsync" class="form">
+                <AntiforgeryToken />
+                <label class="field"><span class="field-label">Why do you need to look? The owner reads this.</span><textarea name="reason" maxlength="300" required class="input input--text"></textarea></label>
+                <div class="button-row"><button type="submit" class="btn btn-primary">Ask the owner</button></div>
+            </form>
+        }
+    </section>
+}
+@* A button pressed after the hour ended still gets an answer instead of an empty error page. *@
+@if (Client is not null && Open is null && Waiting is null)
+{
+    <form method="post" hidden @formname="close" @onsubmit="CloseAsync"></form>
+}
+
+@code {
+    private static readonly (string Key, string Name)[] Tabs = [("summary", "Totals"), ("sales", "Sales"), ("readings", "End of day"), ("stock", "Stock")];
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [SupplyParameterFromQuery]
+    private string? Tab { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Period { get; set; }
+
+    private ProviderClient? Client { get; set; }
+
+    /// <summary>The visit the owner allowed, while it runs.</summary>
+    private ProviderVisit? Open { get; set; }
+
+    private ProviderVisit? Waiting { get; set; }
+
+    private string? Message { get; set; }
+
+    private PortalPeriodKind Kind { get; set; }
+
+    private TimeZoneInfo Zone { get; set; } = Say.Manila;
+
+    private IReadOnlyList<PortalSalesTotals> Totals { get; set; } = [];
+
+    private IReadOnlyList<PortalPaymentTotal> Payments { get; set; } = [];
+
+    private IReadOnlyList<PortalSaleRow> Sales { get; set; } = [];
+
+    private IReadOnlyList<PortalZRow> Readings { get; set; } = [];
+
+    private IReadOnlyList<PortalStockRow> Stock { get; set; } = [];
+
+    private PortalMoneyTotals? Money { get; set; }
+
+    private string TabName => Tabs.First(t => t.Key == Tab).Name;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Tab = Tabs.Any(t => t.Key == Tab) ? Tab : "summary";
+        Kind = PortalPeriod.Parse(Period);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        (Open, Waiting) = (null, null);
+        Client = await Store.ClientAsync(Id);
+        if (Client?.TenantId is not { } tenant)
+        {
+            return;
+        }
+
+        var visits = await Store.VisitsAsync(Id);
+        Waiting = visits.FirstOrDefault(v => v.IsWaiting(Clock.UtcNow));
+        if (Http.Request.Method != HttpMethods.Get || !visits.Any(v => v.IsOpen(Clock.UtcNow)))
+        {
+            return; // forms on this page only ask or close; the records are read by opening the page
+        }
+
+        // The line in the log comes first: no page of a client is ever read without the owner being able to see it.
+        ProviderVisit visit;
+        try
+        {
+            visit = await Handler.EnterRecordsAsync((await Auth).User.Actor(), Client, Tab == "stock" ? "Stock" : $"{TabName}, {PeriodName(Kind).ToLowerInvariant()}");
+        }
+        catch (ProviderException ex)
+        {
+            Message = ex.Message; // it ended between the two looks
+            return;
+        }
+
+        Scope.Enter(tenant);
+        var queries = Services.GetRequiredService<IPortalQueries>();
+        var reports = Services.GetRequiredService<IPortalReportQueries>();
+        Zone = PortalPeriod.Zone((await queries.StoresAsync(tenant)).FirstOrDefault()?.TimeZone);
+        var period = PortalPeriod.For(Kind, Clock.UtcNow, Zone);
+        switch (Tab)
+        {
+            case "sales":
+                Sales = await queries.SalesAsync(tenant, null, period.From, period.To, 500);
+                break;
+            case "readings":
+                Readings = await reports.ZReadingsAsync(tenant, null, period.From, period.To, 200);
+                break;
+            case "stock":
+                Stock = await reports.StockAsync(tenant, null);
+                break;
+            default:
+                var (first, after) = (DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(period.From, Zone).DateTime), DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(period.To, Zone).DateTime));
+                Totals = await queries.SalesByStoreAsync(tenant, null, period.From, period.To);
+                Payments = await reports.PaymentsAsync(tenant, null, period.From, period.To);
+                Money = await reports.MoneyAsync(tenant, null, period.From, period.To, first, after);
+                break;
+        }
+
+        Open = visit;
+    }
+
+    private async Task AskAsync()
+    {
+        try
+        {
+            await Handler.RequestVisitAsync((await Auth).User.Actor(), Id, Http.Request.Form["reason"]);
+        }
+        catch (ProviderException ex)
+        {
+            Message = ex.Message;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task CloseAsync()
+    {
+        if (Waiting is not null || (await Store.VisitsAsync(Id)).Any(v => v.IsOpen(Clock.UtcNow)))
+        {
+            await Handler.EndVisitAsync((await Auth).User.Actor(), Id);
+        }
+
+        await LoadAsync();
+    }
+
+    private string Link(string tab, PortalPeriodKind kind) => $"clients/{Id}/records?tab={tab}&period={PortalPeriod.Key(kind)}";
+
+    private static string PeriodName(PortalPeriodKind kind) => kind switch
+    {
+        PortalPeriodKind.Yesterday => "Yesterday",
+        PortalPeriodKind.ThisWeek => "This week",
+        PortalPeriodKind.ThisMonth => "This month",
+        _ => "Today",
+    };
+}

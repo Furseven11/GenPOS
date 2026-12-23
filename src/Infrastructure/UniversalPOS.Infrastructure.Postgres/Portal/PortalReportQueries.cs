@@ -129,6 +129,7 @@ internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQuer
                               select new { p.Id, p.Sku, p.Name, p.IsActive, Unit = u == null ? null : u.Code })
             .ToDictionaryAsync(p => p.Id, cancellationToken);
         var stores = await db.Branches.AsNoTracking().Where(b => b.TenantId == tenantId && (storeId == null || b.Id == storeId))
+            .Select(b => new { b.Id, b.Name }) // no other column: a support visit may not read them
             .ToDictionaryAsync(b => b.Id, b => b.Name, cancellationToken);
 
         var keys = onHand.Select(o => (o.BranchId, o.ProductId)).Union(levels.Select(l => (l.BranchId, l.ProductId))).Distinct();

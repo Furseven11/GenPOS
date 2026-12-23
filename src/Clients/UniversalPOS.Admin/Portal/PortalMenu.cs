@@ -19,6 +19,7 @@ public static class PortalMenu
         new("Stores", "Stores and modules", "modules", "storefront", Words: "carinderia fast food computers gadgets switch on off"),
         new("Stores", "Devices", "devices", "point_of_sale", Words: "tills phones plan code block"),
         new("Stores", "Install the app", "install", "download", Words: "installer download setup apk android windows exe phone pc update"),
+        new("Stores", "Support access", "support-access", "visibility", Words: "provider help allow privacy records"),
         new("Stores", "Set-aside records", "devices/parked", "report", Words: "problems errors"),
     ];
 

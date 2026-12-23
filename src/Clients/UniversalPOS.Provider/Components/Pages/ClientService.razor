@@ -1,0 +1,78 @@
+@page "/clients/{Id:guid}/service"
+@inject IProviderStore Store
+@inject ProviderClientsHandler Handler
+@inject NavigationManager Nav
+
+<PageTitle>Plan and limits · Provider portal</PageTitle>
+
+<a class="back" href="@($"clients/{Id}")"><Icon Name="arrow_back" /> @(Client?.Name ?? "Client")</a>
+@if (Client is { } c)
+{
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">Plan and limits</h1>
+            <p class="muted">Their records stay as they are, also when a trial becomes a paid plan. Devices take the change with their next upload.</p>
+        </div>
+    </div>
+    @if (Message is not null)
+    {
+        <p class="alert alert--error" role="alert">@Message</p>
+    }
+    <section class="card card--narrow">
+        <form method="post" @formname="service" @onsubmit="SaveAsync" class="form">
+            <AntiforgeryToken />
+            <div class="pair">
+                <label class="field"><span class="field-label">Plan</span>
+                    <select name="plan" class="input">
+                        @foreach (var p in Plans)
+                        {
+                            <option value="@p.Code" selected="@(p.Code == c.PlanCode)">@p.Name</option>
+                        }
+                    </select>
+                </label>
+                <label class="field"><span class="field-label">Ends (empty = no end date)</span><input type="date" name="ends" value="@Say.DateField(c.EndsAt)" class="input" /></label>
+            </div>
+            <div class="pair">
+                <label class="field"><span class="field-label">Stores (empty = as the plan)</span><input type="number" name="stores" value="@c.MaxStores" min="1" max="10000" class="input" /></label>
+                <label class="field"><span class="field-label">Devices (empty = as the plan)</span><input type="number" name="devices" value="@c.MaxDevices" min="1" max="10000" class="input" /></label>
+            </div>
+            <div class="button-row"><button type="submit" class="btn btn-primary">Save</button><a class="btn btn-secondary" href="@($"clients/{Id}")">Cancel</a></div>
+        </form>
+    </section>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private ProviderClient? Client { get; set; }
+
+    private IReadOnlyList<ProviderPlan> Plans { get; set; } = [];
+
+    private string? Message { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Client = await Store.ClientAsync(Id);
+        Plans = await Store.PlansAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            await Handler.SetServiceAsync((await Auth).User.Actor(), Id, ServiceForm.Read(Http.Request.Form, Client));
+            Nav.NavigateTo($"clients/{Id}");
+        }
+        catch (ProviderException ex)
+        {
+            Message = ex.Message;
+        }
+    }
+}

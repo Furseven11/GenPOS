@@ -1,0 +1,45 @@
+@if (Rows.Count == 0)
+{
+    <p class="empty">@Empty</p>
+}
+<ul class="devices">
+    @foreach (var d in Rows)
+    {
+        var s = Say.Device(d, Now);
+        <li class="@(d.Blocked ? "device device--blocked" : "device")">
+            <span class="tile" aria-hidden="true"><Icon Name="@(d.Platform == "Windows" ? "computer" : "point_of_sale")" /></span>
+            <div class="device-name"><strong>@d.Name</strong><span class="muted small">
+                @if (ShowClient)
+                {
+                    <a href="@($"clients/{d.AccountId}")">@d.ClientNumber.ToString("D4", CultureInfo.InvariantCulture) @d.Business</a><text>, </text>
+                }
+                @d.Store</span></div>
+            <Badge Kind="@s.Kind" Text="@s.Text" />
+            <dl class="facts">
+                <div><dt>Last upload</dt><dd>@Fmt.When(d.LastUploadAt, Say.Manila)</dd></div>
+                <div><dt>App</dt><dd>@d.AppVersion on @d.Platform</dd></div>
+                <div><dt>Set aside</dt><dd>@Fmt.Count(d.Parked)</dd></div>
+            </dl>
+            <div class="device-action">
+                @if (!d.Blocked)
+                {
+                    <a class="btn btn-secondary btn-small" href="@($"devices/{d.Id}/block")">Block</a>
+                }
+            </div>
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ProviderDevice> Rows { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public DateTimeOffset Now { get; set; }
+
+    [Parameter]
+    public bool ShowClient { get; set; }
+
+    [Parameter]
+    public string Empty { get; set; } = "No devices.";
+}

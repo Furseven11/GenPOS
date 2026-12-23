@@ -23,6 +23,8 @@ internal sealed class CloudAccountConfiguration : IEntityTypeConfiguration<Cloud
         b.ToTable("accounts", CloudDbContext.PlatformSchema);
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.ClientNumber).HasDefaultValueSql("nextval('platform.client_numbers')");
+        b.HasIndex(x => x.ClientNumber).IsUnique();
         b.Property(x => x.PlanCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.Status).HasMaxLength(16).IsRequired();
         b.Property(x => x.OwnerEmail).HasMaxLength(256);
@@ -62,5 +64,21 @@ internal sealed class CloudStoreModuleConfiguration : IEntityTypeConfiguration<C
         b.HasKey(x => new { x.TenantId, x.BranchId, x.Module });
         b.Property(x => x.Module).HasMaxLength(20);
         b.HasOne<Domain.Organization.Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class CloudSupportVisitConfiguration : IEntityTypeConfiguration<CloudSupportVisitRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudSupportVisitRecord> b)
+    {
+        b.ToTable("support_visits", CloudDbContext.PlatformSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Reason).HasMaxLength(300).IsRequired();
+        b.Property(x => x.RequestedBy).HasMaxLength(120).IsRequired();
+        b.Property(x => x.EndedBy).HasMaxLength(10);
+        b.HasIndex(x => x.TenantId).IsUnique().HasFilter("ended_at IS NULL").HasDatabaseName("ux_support_visits_one_at_a_time");
+        b.HasIndex(x => new { x.TenantId, x.RequestedAt });
+        b.HasOne<Domain.Organization.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }

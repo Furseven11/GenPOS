@@ -2,6 +2,7 @@
   <Folder Name="/src/" />
   <Folder Name="/src/Clients/">
     <Project Path="src/Clients/UniversalPOS.Admin/UniversalPOS.Admin.csproj" />
+    <Project Path="src/Clients/UniversalPOS.Provider/UniversalPOS.Provider.csproj" />
     <Project Path="src/Clients/UniversalPOS.App/UniversalPOS.App.csproj" />
   </Folder>
   <Folder Name="/src/Core/">
@@ -20,6 +21,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/UniversalPOS.Api.Tests/UniversalPOS.Api.Tests.csproj" />
     <Project Path="tests/UniversalPOS.Portal.Tests/UniversalPOS.Portal.Tests.csproj" />
+    <Project Path="tests/UniversalPOS.Provider.Tests/UniversalPOS.Provider.Tests.csproj" />
     <Project Path="tests/UniversalPOS.Application.Tests/UniversalPOS.Application.Tests.csproj" />
     <Project Path="tests/UniversalPOS.Domain.Tests/UniversalPOS.Domain.Tests.csproj" />
     <Project Path="tests/UniversalPOS.Infrastructure.Tests/UniversalPOS.Infrastructure.Tests.csproj" />

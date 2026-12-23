@@ -1,0 +1,159 @@
+@page "/support-access"
+@inject IPortalVisits Visits
+@inject IPortalQueries Queries
+@inject UniversalPOS.Application.Abstractions.IClock Clock
+
+<PageTitle>Support access · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Support access</h1>
+        <p class="muted">Your records are closed to your provider. They can look only when you allow it here.</p>
+    </div>
+</div>
+
+@if (Message is not null)
+{
+    <p class="alert alert--info" role="status">@Message</p>
+}
+
+@if (Current is { } v && v.IsWaiting(Now))
+{
+    <section class="card card--info card--narrow">
+        <h2 class="card-title">Your provider asks to look at your reports</h2>
+        <p><strong>Reason:</strong> @v.Reason</p>
+        <p class="small muted">@v.RequestedBy asked on @Fmt.When(v.RequestedAt, Zone). If you didn't talk to your provider about this, refuse it.</p>
+        <p class="small">If you allow it, they can see your sales, stock and end-of-day readings for <strong>1 hour</strong>. They can't change anything, and they
+            don't see your customers, staff or passwords. You can stop it at any time.</p>
+        <form method="post" @formname="answer" @onsubmit="AnswerAsync" class="button-row">
+            <AntiforgeryToken />
+            <input type="hidden" name="visit" value="@v.Id" />
+            <button type="submit" name="answer" value="allow" class="btn btn-primary">Allow for 1 hour</button>
+            <button type="submit" name="answer" value="refuse" class="btn btn-secondary">Refuse</button>
+        </form>
+    </section>
+}
+else if (Current is { } open && open.IsOpen(Now))
+{
+    <section class="card card--info card--narrow">
+        <h2 class="card-title">Your provider can see your reports now</h2>
+        <p><strong>Reason:</strong> @open.Reason</p>
+        <p class="small muted">It closes by itself at @Fmt.Time(open.OpenUntil!.Value, Zone).</p>
+        <form method="post" @formname="stop" @onsubmit="StopAsync" class="button-row">
+            <AntiforgeryToken />
+            <input type="hidden" name="visit" value="@open.Id" />
+            <button type="submit" class="btn btn-danger">Stop now</button>
+        </form>
+    </section>
+}
+else
+{
+    <section class="card card--narrow">
+        <p class="ok-line"><Icon Name="lock" /> Closed. Nobody at your provider can see your records.</p>
+    </section>
+}
+
+@* A button pressed after the request or the hour ended still gets an answer instead of an empty error page. *@
+@if (Current?.IsWaiting(Now) != true)
+{
+    <form method="post" hidden @formname="answer" @onsubmit="AnswerAsync"></form>
+}
+@if (Current?.IsOpen(Now) != true)
+{
+    <form method="post" hidden @formname="stop" @onsubmit="StopAsync"></form>
+}
+
+<div class="halves halves--top">
+    <section class="card">
+        <h2 class="card-title">Requests</h2>
+        @if (List.Count == 0)
+        {
+            <p class="empty">Your provider has never asked.</p>
+        }
+        <ul class="rows">
+            @foreach (var r in List)
+            {
+                <li>
+                    <span class="rows-main"><strong>@r.Reason</strong><span class="muted small">@Fmt.When(r.RequestedAt, Zone)</span></span>
+                    <Badge Kind="@(r.IsOpen(Now) ? "warning" : r.Allowed == true ? "success" : "neutral")" Text="@Outcome(r)" />
+                </li>
+            }
+        </ul>
+    </section>
+    <section class="card">
+        <h2 class="card-title">What they opened</h2>
+        @if (Pages.Count == 0)
+        {
+            <p class="empty">Nothing.</p>
+        }
+        <ul class="rows">
+            @foreach (var p in Pages)
+            {
+                <li><span class="rows-main">@p.Page</span><span class="muted small">@Fmt.When(p.At, Zone)</span></li>
+            }
+        </ul>
+    </section>
+</div>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private IReadOnlyList<PortalVisit> List { get; set; } = [];
+
+    private IReadOnlyList<PortalVisitPage> Pages { get; set; } = [];
+
+    private PortalVisit? Current => List.FirstOrDefault(v => v.IsWaiting(Now) || v.IsOpen(Now));
+
+    private TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+
+    private DateTimeOffset Now { get; set; }
+
+    private string? Message { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Zone = PortalPeriod.Zone((await Queries.StoresAsync((await Auth).User.Actor().TenantId)).FirstOrDefault()?.TimeZone);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var tenant = (await Auth).User.Actor().TenantId;
+        Now = Clock.UtcNow;
+        List = await Visits.ListAsync(tenant, 20);
+        Pages = await Visits.PagesAsync(tenant, 50);
+    }
+
+    private async Task AnswerAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        var allow = Http.Request.Form["answer"] == "allow"; // anything else refuses
+        Message = !Guid.TryParse(Http.Request.Form["visit"], out var id) || !await Visits.AnswerAsync(actor.TenantId, actor.UserId, id, allow)
+            ? "That request is no longer waiting. Nothing was changed."
+            : allow ? "Allowed for 1 hour." : "Refused. Your records stay closed.";
+        await LoadAsync();
+    }
+
+    private async Task StopAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        Message = Guid.TryParse(Http.Request.Form["visit"], out var id) && await Visits.EndAsync(actor.TenantId, actor.UserId, id)
+            ? "Stopped. Your records are closed." : "It was already closed.";
+        await LoadAsync();
+    }
+
+    private string Outcome(PortalVisit v) => v switch
+    {
+        _ when v.IsWaiting(Now) => "Waiting for you",
+        _ when v.IsOpen(Now) => "Open now",
+        { Allowed: true, EndedBy: "owner" } => "Allowed, you stopped it",
+        { Allowed: true } => "Allowed, closed",
+        { Allowed: false } => "Refused",
+        { EndedBy: "provider" } => "Taken back",
+        _ => "Not answered",
+    };
+}

@@ -19,7 +19,7 @@ public sealed class AccountSeparationTests(PostgresFixture fixture)
     private static readonly string[] SharedTables =
     [
         "platform.__ef_migrations_history", "portal.__ef_migrations_history", "portal.AspNetRoles", "portal.AspNetRoleClaims",
-        "platform.plans",
+        "platform.plans", "provider.__ef_migrations_history",
     ];
 
     private static readonly DateTimeOffset Now = new(2026, 12, 22, 0, 0, 0, TimeSpan.Zero);
@@ -48,12 +48,13 @@ public sealed class AccountSeparationTests(PostgresFixture fixture)
         {
             if ((await RowsAsync(fixture.Database.ConnectionString, null, $"SELECT has_table_privilege('{role}', '{table}', 'SELECT')::text"))[0] == "false")
             {
-                // Nobody reads which devices had a trial, and the API can't open the portal's tables at all.
-                (table == "platform.trial_devices" || (role == "tm_api" && table.StartsWith("portal.", StringComparison.Ordinal))).ShouldBeTrue(table);
+                // Nobody reads which devices had a trial or what the provider wrote down, and the API can't open the portal's tables
+                // or the support visits at all.
+                (table == "platform.trial_devices" || table.StartsWith("provider.", StringComparison.Ordinal) || (role == "tm_api" && table == "platform.support_visits") || (role == "tm_api" && table.StartsWith("portal.", StringComparison.Ordinal))).ShouldBeTrue(table);
                 continue;
             }
 
-            if (table is "portal.sign_ups" or "portal.sign_up_mails")
+            if (table is "portal.sign_ups" or "portal.sign_up_mails" or "portal.owner_invites")
             {
                 // No account yet, so nobody's business query sees them; only the sign-in store does (tm.identity).
                 (await RowsAsync(fixture.Database.As(role), a, $"SELECT count(*)::text FROM {table}")).ShouldBe(["0"], table);

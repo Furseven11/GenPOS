@@ -278,6 +278,11 @@ worked out from the entries.
 portal's reports per business. The migration files uploaded sales and returns again from the inbox to fill them; nothing is counted twice.
 Which business a product belongs to is read from the product's newest copy in `sync.master_records` (`areas`, or its type before app 0.27.0).
 
+**Sprint 16 cloud (PostgreSQL)** — migration `S16_ProviderPortal`: `platform.accounts` gains client_number (from sequence `client_numbers`, never
+reused), max_stores and max_devices (empty = the plan's); new `platform.support_visits` (reason, answer, open until, ended by). `S16_OwnerInvites`:
+`portal.owner_invites` (only the hash of a link's code). Schema `provider`: its own sign-in tables, `clients` (the provider's notes) and the
+functions `tm_provider` may call. Rights: `deployment/cloud/db-roles.sql`.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

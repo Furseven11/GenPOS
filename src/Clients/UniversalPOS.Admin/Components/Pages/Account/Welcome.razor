@@ -1,0 +1,100 @@
+@page "/welcome"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@inject OwnerInviteService Invites
+@inject SignInManager<PortalUser> SignIn
+@inject NavigationManager Nav
+
+<PageTitle>Choose your password · TindahanMate</PageTitle>
+
+@if (Invite is null)
+{
+    <h1 class="auth-title">This link doesn't work</h1>
+    <p class="muted">It was already used, it has ended, or a newer one replaced it. Ask your provider for a new link. If you already chose a password, sign in.</p>
+    <a class="btn btn-secondary btn-block" href="login">Go to sign in</a>
+}
+else
+{
+    <h1 class="auth-title">@(Invite.UserId is null ? "Welcome to TindahanMate" : "Set up your sign-in again")</h1>
+    <p class="muted">Choose a password for <strong>@Invite.Email</strong>. Only you know it; nobody at TindahanMate can see it. Next, you set up an authenticator app on your phone.</p>
+
+    @if (Message is not null)
+    {
+        <p class="alert alert--error" role="alert">@Message</p>
+    }
+
+    <EditForm Model="Input" FormName="welcome" OnValidSubmit="SaveAsync" method="post" class="form">
+        <DataAnnotationsValidator />
+        <input type="hidden" name="username" autocomplete="username" value="@Invite.Email" />
+        <label class="field">
+            <span class="field-label">Password (at least 12 characters)</span>
+            <InputText @bind-Value="Input.Password" type="password" autocomplete="new-password" maxlength="128" class="input" />
+            <ValidationMessage For="() => Input.Password" class="field-error" />
+        </label>
+        <label class="field">
+            <span class="field-label">Type it again</span>
+            <InputText @bind-Value="Input.Confirm" type="password" autocomplete="new-password" maxlength="128" class="input" />
+            <ValidationMessage For="() => Input.Confirm" class="field-error" />
+        </label>
+        @if (Invite.UserId is null)
+        {
+            <TermsBox />
+        }
+        <button type="submit" class="btn btn-primary btn-block">Continue</button>
+    </EditForm>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "code")]
+    private string? Code { get; set; }
+
+    [SupplyParameterFromForm(FormName = "welcome")]
+    private WelcomeInput Input { get; set; } = default!;
+
+    private Infrastructure.Postgres.Portal.PortalOwnerInvite? Invite { get; set; }
+
+    private string? Message { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        Invite = await Invites.FindAsync(Code);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Invite is null)
+        {
+            return;
+        }
+
+        if (Invite.UserId is null && Http.Request.Form["terms"] != "yes")
+        {
+            Message = "Accept the terms to go on.";
+            return;
+        }
+
+        var (user, problem) = await Invites.AcceptAsync(Code, Input.Password);
+        if (user is null)
+        {
+            Message = problem;
+            return;
+        }
+
+        await SignIn.SignInAsync(user, isPersistent: false); // opens first setup only: no page works before the authenticator is on
+        Nav.NavigateTo("setup");
+    }
+
+    private sealed class WelcomeInput
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Choose a password.")]
+        [System.ComponentModel.DataAnnotations.StringLength(128, MinimumLength = 12, ErrorMessage = "Use at least 12 characters (a short sentence works well).")]
+        public string Password { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Compare(nameof(Password), ErrorMessage = "The two passwords are not the same.")]
+        public string Confirm { get; set; } = string.Empty;
+    }
+}

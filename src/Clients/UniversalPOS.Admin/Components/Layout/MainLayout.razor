@@ -1,6 +1,8 @@
 @inherits LayoutComponentBase
 @inject UniversalPOS.Application.Abstractions.Devices.IAccountStore Accounts
 @inject IPortalQueries Queries
+@inject IPortalVisits Visits
+@inject UniversalPOS.Application.Abstractions.IClock Clock
 @inject NavigationManager Nav
 
 <a class="skip-link" href="@(Nav.ToBaseRelativePath(Nav.Uri).Split('#')[0])#content">Skip to the page</a>
@@ -76,6 +78,11 @@
             </details>
         </header>
         <main class="content" id="content" tabindex="-1">
+            @if (Loaded && Visit is not null && Here?.Href != "support-access")
+            {
+                <p class="alert alert--info" role="status">@(Visit.AnsweredAt is null ? "Your provider asks to look at your reports." : "Your provider can see your reports now.")
+                    <a href="support-access">@(Visit.AnsweredAt is null ? "Answer" : "See or stop it")</a></p>
+            }
             @if (!Loaded)
             {
                 @* The page starts after the plan is read: both use the request's one database connection. *@
@@ -141,6 +148,9 @@
 
     private int Parked { get; set; }
 
+    /// <summary>A support request that waits for an answer, or a visit that is open now: shown on every page.</summary>
+    private PortalVisit? Visit { get; set; }
+
     private bool Loaded { get; set; }
 
     /// <summary>The narrow menu is remembered in a cookie so the page is drawn right the first time (js/portal.js sets it).</summary>
@@ -168,6 +178,7 @@
                 PlanName = account?.Plan.Name;
                 Business = await Queries.BusinessNameAsync(tenant) ?? Business;
                 Parked = (await Queries.ParkedAsync(tenant, 100)).Count;
+                Visit = (await Visits.ListAsync(tenant, 1)).FirstOrDefault(v => v.IsWaiting(Clock.UtcNow) || v.IsOpen(Clock.UtcNow));
             }
         }
 

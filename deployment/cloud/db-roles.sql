@@ -4,10 +4,13 @@
 --   tm_api      the Cloud API: reads and writes rows of the signed-in device's account
 --   tm_portal   the owner portal: reads rows of the signed-in owner's account, writes only what the portal changes
 --   tm_support  the server's own admin commands (tm-admin.sh): sees every account, each command is audited
+--   tm_provider the provider portal (docs/SPRINT-16.md): no rights on any client's table, only its own functions
+--   tm_visit    the provider looking at one client's reports, read only, and only while that client's owner allows it
+SET client_min_messages = warning;
 DO $$
 DECLARE r text;
 BEGIN
-    FOREACH r IN ARRAY ARRAY['tm_migrate', 'tm_api', 'tm_portal', 'tm_support'] LOOP
+    FOREACH r IN ARRAY ARRAY['tm_migrate', 'tm_api', 'tm_portal', 'tm_support', 'tm_provider', 'tm_visit'] LOOP
         IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
             EXECUTE format('CREATE ROLE %I', r);
         END IF;
@@ -18,11 +21,14 @@ ALTER ROLE tm_migrate LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BY
 ALTER ROLE tm_support LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;
 ALTER ROLE tm_api     LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ALTER ROLE tm_portal  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE tm_provider LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 6;
+ALTER ROLE tm_visit   LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 4;
+ALTER ROLE tm_visit   SET default_transaction_read_only = on;
 
 DO $$ BEGIN
     EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database());
     EXECUTE format('GRANT CONNECT, CREATE ON DATABASE %I TO tm_migrate', current_database());
-    EXECUTE format('GRANT CONNECT ON DATABASE %I TO tm_api, tm_portal, tm_support', current_database());
+    EXECUTE format('GRANT CONNECT ON DATABASE %I TO tm_api, tm_portal, tm_support, tm_provider, tm_visit', current_database());
 END $$;
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 
@@ -30,12 +36,12 @@ REVOKE ALL ON SCHEMA public FROM PUBLIC;
 DO $$
 DECLARE o record;
 BEGIN
-    FOR o IN SELECT nspname FROM pg_namespace WHERE nspname IN ('platform', 'organization', 'identity', 'sync', 'reporting', 'portal') LOOP
+    FOR o IN SELECT nspname FROM pg_namespace WHERE nspname IN ('platform', 'organization', 'identity', 'sync', 'reporting', 'portal', 'provider') LOOP
         EXECUTE format('ALTER SCHEMA %I OWNER TO tm_migrate', o.nspname);
     END LOOP;
     FOR o IN
         SELECT n.nspname, c.relname, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname IN ('platform', 'organization', 'identity', 'sync', 'reporting', 'portal') AND c.relkind IN ('r', 'S')
+        WHERE n.nspname IN ('platform', 'organization', 'identity', 'sync', 'reporting', 'portal', 'provider') AND c.relkind IN ('r', 'S')
           -- a sequence that belongs to a column follows its table
           AND NOT (c.relkind = 'S' AND EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.classid = 'pg_class'::regclass
                                                                               AND d.deptype IN ('a', 'i')))
@@ -44,7 +50,7 @@ BEGIN
     END LOOP;
     FOR o IN
         SELECT p.oid::regprocedure AS signature FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-        WHERE n.nspname IN ('platform', 'organization', 'identity', 'sync', 'reporting', 'portal')
+        WHERE n.nspname IN ('platform', 'organization', 'identity', 'sync', 'reporting', 'portal', 'provider')
     LOOP
         EXECUTE format('ALTER FUNCTION %s OWNER TO tm_migrate', o.signature);
     END LOOP;
@@ -58,18 +64,23 @@ BEGIN
        OR to_regprocedure('portal.lock_audit()') IS NULL
        OR to_regprocedure('platform.current_account()') IS NULL
        OR to_regprocedure('platform.open_trial(uuid, text, timestamptz)') IS NULL OR to_regclass('portal.sign_ups') IS NULL
-       OR to_regclass('platform.store_modules') IS NULL THEN
+       OR to_regclass('platform.store_modules') IS NULL
+       OR to_regprocedure('platform.visit_open()') IS NULL OR to_regclass('portal.owner_invites') IS NULL OR to_regclass('provider.clients') IS NULL THEN
         RETURN;
     END IF;
 
-    FOREACH s IN ARRAY ARRAY['platform', 'organization', 'identity', 'sync', 'reporting', 'portal'] LOOP
-        EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA %I FROM tm_api, tm_portal, tm_support', s);
-        EXECUTE format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA %I FROM tm_api, tm_portal, tm_support', s);
-        EXECUTE format('GRANT USAGE ON SCHEMA %I TO tm_portal, tm_support', s);
+    FOREACH s IN ARRAY ARRAY['platform', 'organization', 'identity', 'sync', 'reporting', 'portal', 'provider'] LOOP
+        EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA %I FROM tm_api, tm_portal, tm_support, tm_provider, tm_visit', s);
+        EXECUTE format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA %I FROM tm_api, tm_portal, tm_support, tm_provider, tm_visit', s);
+        EXECUTE format('REVOKE ALL ON ALL FUNCTIONS IN SCHEMA %I FROM tm_provider, tm_visit', s);
+        EXECUTE format('GRANT USAGE ON SCHEMA %I TO tm_support', s);
         EXECUTE format('GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA %I TO tm_support', s);
         EXECUTE format('GRANT USAGE ON ALL SEQUENCES IN SCHEMA %I TO tm_support', s);
         EXECUTE format('GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA %I TO tm_support', s);
-        IF s <> 'portal' THEN
+        IF s <> 'provider' THEN
+            EXECUTE format('GRANT USAGE ON SCHEMA %I TO tm_portal', s);
+        END IF;
+        IF s NOT IN ('portal', 'provider') THEN
             EXECUTE format('GRANT USAGE ON SCHEMA %I TO tm_api', s);
             EXECUTE format('GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA %I TO tm_api', s);
             EXECUTE format('GRANT SELECT ON ALL TABLES IN SCHEMA %I TO tm_portal', s);
@@ -88,7 +99,7 @@ BEGIN
     GRANT EXECUTE ON FUNCTION platform.open_trial(uuid, text, timestamptz), platform.take_end_notices(timestamptz, integer) TO tm_portal;
 
     -- Nobody but tm_migrate touches the migration history; the audit log only grows, through append_audit.
-    REVOKE ALL ON platform.__ef_migrations_history, portal.__ef_migrations_history FROM tm_api, tm_portal, tm_support;
+    REVOKE ALL ON platform.__ef_migrations_history, portal.__ef_migrations_history, provider.__ef_migrations_history FROM tm_api, tm_portal, tm_support;
     REVOKE INSERT, UPDATE ON portal.audit_log FROM tm_support;
 
     GRANT USAGE ON SEQUENCE sync.master_seq TO tm_api, tm_portal;
@@ -104,4 +115,39 @@ BEGIN
     REVOKE INSERT, UPDATE, DELETE ON portal.audit_log FROM tm_portal;
     GRANT USAGE ON ALL SEQUENCES IN SCHEMA portal TO tm_portal;
     GRANT EXECUTE ON FUNCTION portal.lock_audit(), portal.append_audit(uuid, uuid, text, text, timestamptz, text, text) TO tm_portal;
+
+    -- Support visits (docs/SPRINT-16.md): the owner answers through the functions; nobody writes the table, also not support.
+    REVOKE ALL ON platform.support_visits FROM tm_api;
+    REVOKE INSERT, UPDATE ON platform.support_visits FROM tm_support;
+    GRANT EXECUTE ON FUNCTION platform.answer_visit(uuid, uuid, boolean), platform.end_visit(uuid) TO tm_portal;
+
+    -- The provider portal: its own sign-in and notes, and the functions in its schema. Accounts of its people are made on the
+    -- server (tm-admin.sh provider-user), so a break-in there can't add one.
+    GRANT USAGE ON SCHEMA provider, portal TO tm_provider;
+    GRANT SELECT, UPDATE ON provider."AspNetUsers" TO tm_provider;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON provider."AspNetUserTokens" TO tm_provider;
+    GRANT SELECT ON provider."AspNetUserClaims", provider."AspNetUserLogins" TO tm_provider;
+    GRANT SELECT, INSERT, UPDATE ON provider.clients TO tm_provider;
+    GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA provider TO tm_provider;
+    GRANT EXECUTE ON FUNCTION portal.lock_audit() TO tm_provider;
+    GRANT DELETE ON provider."AspNetUserClaims", provider."AspNetUserLogins", provider."AspNetUserTokens" TO tm_support;
+
+    -- Looking at one client's reports: these columns only. No customers, staff, uploads, prices or keys.
+    GRANT USAGE ON SCHEMA platform, organization, identity, reporting TO tm_visit;
+    GRANT EXECUTE ON FUNCTION platform.current_tenant(), platform.visit_open() TO tm_visit;
+    GRANT SELECT (id, tenant_id, code, name, time_zone, status) ON organization.branches TO tm_visit;
+    GRANT SELECT (id, tenant_id, branch_id, device_name) ON identity.devices TO tm_visit;
+    GRANT SELECT (id, tenant_id, branch_id, device_id, number, series_number, occurred_at, gross, discounts, total, vat, order_type, line_count,
+        voided_at, void_number, cost_total, channel_commission) ON reporting.sales TO tm_visit;
+    GRANT SELECT ON reporting.sale_payments, reporting.sale_returns, reporting.stock_movements, reporting.stock_levels, reporting.z_readings,
+        reporting.units TO tm_visit;
+    GRANT SELECT (id, tenant_id, branch_id, spent_on, amount, voided_at) ON reporting.expenses TO tm_visit;
+    GRANT SELECT (id, tenant_id, sku, name, type, base_unit_id, is_active) ON reporting.products TO tm_visit;
+    -- On top of "own business only": nothing at all without an allowed, running visit. Every table of this login gets it.
+    FOR s IN SELECT format('%I.%I', n.nspname, c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE c.relkind = 'r' AND n.nspname <> 'pg_catalog' AND n.nspname <> 'information_schema'
+               AND has_any_column_privilege('tm_visit', c.oid, 'SELECT') LOOP
+        EXECUTE format('DROP POLICY IF EXISTS owner_allows_visit ON %s', s);
+        EXECUTE format('CREATE POLICY owner_allows_visit ON %s AS RESTRICTIVE TO tm_visit USING ((SELECT platform.visit_open()))', s);
+    END LOOP;
 END $$;

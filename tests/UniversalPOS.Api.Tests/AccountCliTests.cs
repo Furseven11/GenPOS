@@ -102,5 +102,5 @@ public sealed class AccountCliTests(ApiFactory factory)
         (await AccountCli.TryRunAsync(scope.ServiceProvider, ["admin", "account", "delete"], TextWriter.Null, default)).ShouldBeNull();
     }
 
-    private static string Line(string output, string business) => output.Split('\n').Single(l => l.StartsWith(business, StringComparison.Ordinal));
+    private static string Line(string output, string business) => output.Split('\n').Single(l => l.Contains($"  {business} ", StringComparison.Ordinal)); // after the client number
 }

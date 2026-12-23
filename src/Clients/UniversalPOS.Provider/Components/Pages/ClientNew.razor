@@ -1,0 +1,111 @@
+@page "/clients/new"
+@inject IProviderStore Store
+@inject ProviderClientsHandler Handler
+@inject IConfiguration Config
+
+<PageTitle>Add a client · Provider portal</PageTitle>
+
+<a class="back" href="clients"><Icon Name="arrow_back" /> Clients</a>
+@if (Added is { } added)
+{
+    <div class="page-head"><h1 class="page-title">Client @added.Number.ToString("D4", CultureInfo.InvariantCulture) is added</h1></div>
+    <section class="card card--info card--narrow" role="status">
+        <h2 class="card-title">Send this link to the owner</h2>
+        <p class="link-box">@Link</p>
+        <p class="small">It is shown once and works once, for 3 days. The owner chooses their own password there, sets up an authenticator app, and
+            gets the code that links their first device. You never see the password. After their first device is linked this link stops working, and you can only have one emailed to them.</p>
+        <div class="button-row"><a class="btn btn-secondary" href="@($"clients/{added.AccountId}")">Go to the client</a></div>
+    </section>
+}
+else
+{
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">Add a client</h1>
+            <p class="muted">They get the next client number. The owner makes their own sign-in with a link you send them.</p>
+        </div>
+    </div>
+    @if (Message is not null)
+    {
+        <p class="alert alert--error" role="alert">@Message</p>
+    }
+    <form method="post" @formname="add" @onsubmit="AddAsync" class="form form--page form--split">
+        <AntiforgeryToken />
+        <section class="card form">
+            <h2 class="card-title">Business and owner</h2>
+            <label class="field"><span class="field-label">Business name</span><input name="business" value="@F("business")" maxlength="200" required class="input" /></label>
+            <label class="field"><span class="field-label">Owner's name</span><input name="owner" value="@F("owner")" maxlength="120" class="input" /></label>
+            <div class="pair">
+                <label class="field"><span class="field-label">Owner's email</span><input type="email" name="email" value="@F("email")" maxlength="256" required class="input" /></label>
+                <label class="field"><span class="field-label">Mobile number</span><input type="tel" name="phone" value="@F("phone")" maxlength="40" class="input" /></label>
+            </div>
+            <label class="field"><span class="field-label">Note (only you see this)</span><textarea name="note" maxlength="1000" class="input input--text">@F("note")</textarea></label>
+        </section>
+        <section class="card form">
+            <h2 class="card-title">What they get</h2>
+            @foreach (var m in PlanFeatures.All)
+            {
+                <label class="switch-row">
+                    <span class="tile" aria-hidden="true"><Icon Name="@Say.ModuleIcon(m)" /></span>
+                    <input type="checkbox" class="switch" name="module" value="@m" checked="@On(m)" />
+                    <span>@PlanFeatures.Describe(m)</span>
+                </label>
+            }
+            <div class="pair">
+                <label class="field"><span class="field-label">Plan</span>
+                    <select name="plan" class="input">
+                        @foreach (var p in Plans)
+                        {
+                            <option value="@p.Code" selected="@(p.Code == F("plan"))">@p.Name</option>
+                        }
+                    </select>
+                </label>
+                <label class="field"><span class="field-label">Ends (empty = as the plan)</span><input type="date" name="ends" value="@F("ends")" class="input" /></label>
+            </div>
+            <div class="pair">
+                <label class="field"><span class="field-label">Stores (empty = as the plan)</span><input type="number" name="stores" value="@F("stores")" min="1" max="10000" class="input" /></label>
+                <label class="field"><span class="field-label">Devices (empty = as the plan)</span><input type="number" name="devices" value="@F("devices")" min="1" max="10000" class="input" /></label>
+            </div>
+            <p class="small muted">A free trial's days start when the first device is linked, not today.</p>
+        </section>
+        <div class="savebar button-row"><button type="submit" class="btn btn-primary">Add client</button><a class="btn btn-secondary" href="clients">Cancel</a></div>
+    </form>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private IReadOnlyList<ProviderPlan> Plans { get; set; } = [];
+
+    private (Guid AccountId, int Number)? Added { get; set; }
+
+    private string? Link { get; set; }
+
+    private string? Message { get; set; }
+
+    protected override async Task OnInitializedAsync() => Plans = await Store.PlansAsync();
+
+    private async Task AddAsync()
+    {
+        try
+        {
+            var actor = (await Auth).User.Actor();
+            var made = await Handler.AddAsync(actor, new NewClient(F("business"), F("owner"), F("email"), F("phone"), F("note"), ServiceForm.Read(Http.Request.Form, null),
+                Http.Request.Form["module"].OfType<string>().ToHashSet()));
+            Link = OwnerLinks.For(Config, await Handler.InviteAsync(actor, made.AccountId));
+            Added = made;
+        }
+        catch (ProviderException ex)
+        {
+            Message = ex.Message;
+        }
+    }
+
+    private string F(string name) => Http.Request.HasFormContentType ? Http.Request.Form[name].ToString() : string.Empty;
+
+    private bool On(string module) => Http.Request.HasFormContentType ? Http.Request.Form["module"].Contains(module) : module == PlanFeatures.Store;
+}
