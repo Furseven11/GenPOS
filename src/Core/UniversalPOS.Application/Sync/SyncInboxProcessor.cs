@@ -141,7 +141,9 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                         Amount(root, "channelCommission"),
                         Int(root, "guestCount"),
                         Items(root, "payments").Select(p => new CloudPaymentRow(Int(p, "lineNumber") ?? 0, Text(p, "methodCode") ?? "?",
-                            Text(p, "methodName") ?? Text(p, "methodCode") ?? "?", Amount(p, "amount"))).ToList()), ct);
+                            Text(p, "methodName") ?? Text(p, "methodCode") ?? "?", Amount(p, "amount"))).ToList(),
+                        Text(root, "orderCode"),
+                        Lines(root, "net")), ct);
                 await SalespeopleAsync(tenantId, branchId, Guid(root, "id") ?? e.AggregateId, Time(root, "occurredAt") ?? e.OccurredAt, root, ct);
                 await MovementsAsync(tenantId, branchId, root, ct);
                 return null;
@@ -161,7 +163,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                 await store.AddReturnAsync(new CloudReturnRow(Guid(root, "id") ?? e.AggregateId, tenantId, branchId,
                     Guid(root, "deviceId") ?? e.SourceDeviceId, Guid(root, "saleId"), Text(root, "number") ?? string.Empty, Text(root, "seriesNumber"),
                     Amount(root, "total"), Amount(root, "vat"), Items(root, "lines").Sum(l => Amount(l, "costAmount")),
-                    Time(root, "occurredAt") ?? e.OccurredAt), ct);
+                    Time(root, "occurredAt") ?? e.OccurredAt, Lines(root, "amount")), ct);
                 await MovementsAsync(tenantId, branchId, root, ct);
                 return null;
 
@@ -408,6 +410,13 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
             .ToList();
         return list.Count == 0 ? Task.CompletedTask : store.AddMovementsAsync(tenantId, branchId, list, ct);
     }
+
+    /// <summary>The lines that say which product they are for (every line an app writes does).</summary>
+    private static List<CloudSaleLineRow> Lines(JsonElement root, string net) => Items(root, "lines")
+        .Where(l => Guid(l, "productId") is not null && Int(l, "lineNumber") is not null)
+        .Select(l => new CloudSaleLineRow(Int(l, "lineNumber")!.Value, Guid(l, "productId")!.Value, Text(l, "sku") ?? string.Empty,
+            Text(l, "name") ?? string.Empty, Amount(l, "quantityInBase"), Amount(l, net), Amount(l, "vat"), Amount(l, "costAmount")))
+        .ToList();
 
     private static IEnumerable<JsonElement> Items(JsonElement root, string name) =>
         root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : [];

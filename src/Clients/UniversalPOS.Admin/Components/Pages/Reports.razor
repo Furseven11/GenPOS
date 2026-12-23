@@ -292,7 +292,14 @@
             </section>
             break;
 
+        case PortalReportTab.Store:
+            <BusinessSales Business="v.Business!" />
+            <BusinessStock Business="v.Business!" ShowStore="v.Stores.Count > 1" />
+            break;
+
         case PortalReportTab.Food:
+        case PortalReportTab.FastFood:
+            <BusinessSales Business="v.Business!" />
             foreach (var group in new[] { "Order type", "Channel" })
             {
                 var rows = v.Food.Where(f => f.Group == group).ToList();
@@ -312,7 +319,7 @@
                             <tbody>
                                 @if (rows.Count == 0)
                                 {
-                                    <tr><td colspan="5" class="empty">@(group == "Channel" ? "No delivery-app orders in this period." : "No carinderia orders in this period.")</td></tr>
+                                    <tr><td colspan="5" class="empty">@(group == "Channel" ? "No delivery-app orders in this period." : "No orders in this period.")</td></tr>
                                 }
                                 @foreach (var f in rows)
                                 {
@@ -329,6 +336,7 @@
                     </div>
                 </section>
             }
+            <BusinessStock Business="v.Business!" ShowStore="v.Stores.Count > 1" />
             break;
 
         case PortalReportTab.Transfers:
@@ -391,6 +399,7 @@
             break;
 
         case PortalReportTab.Gadgets when v.Gadgets is { } g:
+            <BusinessSales Business="v.Business!" />
             <section class="kpis" aria-label="Totals">
                 <div class="kpi">
                     <div class="kpi-label"><Icon Name="account_balance" /> Lenders owe</div>
@@ -526,6 +535,7 @@
                 </div>
                 <p class="muted small">A manager marks a unit as checked on the device, in Serial numbers.</p>
             </section>
+            <BusinessStock Business="v.Business!" ShowStore="v.Stores.Count > 1" />
             break;
     }
     </div>

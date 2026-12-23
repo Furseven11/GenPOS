@@ -42,12 +42,17 @@ public sealed record CloudSaleExtras(
     string? ChannelName,
     decimal ChannelCommission,
     int? GuestCount,
-    IReadOnlyList<CloudPaymentRow> Payments);
+    IReadOnlyList<CloudPaymentRow> Payments,
+    string? OrderCode,
+    IReadOnlyList<CloudSaleLineRow> Lines);
+
+/// <summary>One line of a sale or a return. Quantity is in the product's base unit.</summary>
+public sealed record CloudSaleLineRow(int LineNumber, Guid ProductId, string Sku, string Name, decimal Quantity, decimal Net, decimal Vat, decimal Cost);
 
 public sealed record CloudPaymentRow(int LineNumber, string MethodCode, string MethodName, decimal Amount);
 
 public sealed record CloudReturnRow(Guid Id, Guid TenantId, Guid BranchId, Guid DeviceId, Guid? SaleId, string Number, string? SeriesNumber,
-    decimal Total, decimal Vat, decimal CostTotal, DateTimeOffset OccurredAt);
+    decimal Total, decimal Vat, decimal CostTotal, DateTimeOffset OccurredAt, IReadOnlyList<CloudSaleLineRow> Lines);
 
 public sealed record CloudMovementRow(Guid Id, Guid ProductId, string Type, decimal QuantityDelta, decimal UnitCost, DateTimeOffset OccurredAt);
 

@@ -10,7 +10,10 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - **Dashboard**: net sales with the chart in one panel, compared with the period before until the same time; device health; latest sales. It
   refreshes by itself every 2 minutes while someone uses it.
 - **Reports** are grouped as Money, Stock, Accounts and By business. **Sales** has a filter and a total.
-- Portal only: no migration, no app update, no change to records, totals, numbering or tax.
+- **A report page for each business**: Store, Carinderia, Fast food & café, and Computers & gadgets each show their own net sales, profit, what
+  sold and stock, by the same rules as the app. Fast food orders no longer count under Carinderia.
+- Server only: migration `S15_BusinessReports` (sale and return lines, order code), filled from what the devices already uploaded. No app
+  update, no change to records, totals, numbering or tax.
 
 ## 0.26.1 — reconnect a device to the cloud (unreleased) — minor
 

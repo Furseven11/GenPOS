@@ -1087,6 +1087,62 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                     b.ToTable("products", "reporting");
                 });
 
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudSaleLineRecord", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("SaleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sale_id");
+
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_number");
+
+                    b.Property<decimal>("Cost")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("cost");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("Net")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("net");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("sku");
+
+                    b.Property<decimal>("Vat")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("vat");
+
+                    b.HasKey("TenantId", "SaleId", "LineNumber")
+                        .HasName("pk_sale_lines");
+
+                    b.ToTable("sale_lines", "reporting");
+                });
+
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudSalePaymentRecord", b =>
                 {
                     b.Property<Guid>("SaleId")
@@ -1200,6 +1256,11 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
 
+                    b.Property<string>("OrderCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("order_code");
+
                     b.Property<string>("OrderType")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
@@ -1272,6 +1333,56 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasDatabaseName("ix_sales_tenant_id_branch_id_occurred_at");
 
                     b.ToTable("sales", "reporting");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudSaleReturnLineRecord", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("ReturnId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("return_id");
+
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_number");
+
+                    b.Property<decimal>("Cost")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("cost");
+
+                    b.Property<decimal>("Net")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("net");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("sku");
+
+                    b.Property<decimal>("Vat")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("vat");
+
+                    b.HasKey("TenantId", "ReturnId", "LineNumber")
+                        .HasName("pk_sale_return_lines");
+
+                    b.ToTable("sale_return_lines", "reporting");
                 });
 
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudSaleReturnRecord", b =>

@@ -19,6 +19,27 @@ internal sealed class CloudSalePaymentConfiguration : IEntityTypeConfiguration<C
     }
 }
 
+internal sealed class CloudSaleLineConfiguration : IEntityTypeConfiguration<CloudSaleLineRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudSaleLineRecord> b)
+    {
+        b.ToTable("sale_lines", CloudDbContext.ReportingSchema);
+        b.HasKey(x => new { x.TenantId, x.SaleId, x.LineNumber });
+        b.Property(x => x.Sku).HasMaxLength(40).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(200).IsRequired();
+    }
+}
+
+internal sealed class CloudSaleReturnLineConfiguration : IEntityTypeConfiguration<CloudSaleReturnLineRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudSaleReturnLineRecord> b)
+    {
+        b.ToTable("sale_return_lines", CloudDbContext.ReportingSchema);
+        b.HasKey(x => new { x.TenantId, x.ReturnId, x.LineNumber });
+        b.Property(x => x.Sku).HasMaxLength(40).IsRequired();
+    }
+}
+
 internal sealed class CloudSaleReturnConfiguration : IEntityTypeConfiguration<CloudSaleReturnRecord>
 {
     public void Configure(EntityTypeBuilder<CloudSaleReturnRecord> b)

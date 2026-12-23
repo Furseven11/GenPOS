@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Text;
 using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Abstractions.Portal;
+using UniversalPOS.Domain.Catalog;
 
 namespace UniversalPOS.Application.Portal;
 
@@ -17,6 +19,8 @@ public enum PortalReportTab
     Food,
     Transfers,
     Gadgets,
+    Store,
+    FastFood,
 }
 
 /// <summary>Gross profit as the device computes it: sales less VAT less cost, minus returns (total less VAT less cost).</summary>
@@ -52,14 +56,15 @@ public sealed record PortalReportsView(
     IReadOnlyList<PortalExpenseTotal> Expenses,
     IReadOnlyList<PortalFoodTotal> Food,
     IReadOnlyList<PortalTransferRow> Transfers,
-    PortalGadgetsView? Gadgets = null)
+    PortalGadgetsView? Gadgets = null,
+    PortalBusinessView? Business = null)
 {
     public static PortalReportTab Parse(string? value) =>
         Enum.TryParse<PortalReportTab>(value, ignoreCase: true, out var tab) && Enum.IsDefined(tab) ? tab : PortalReportTab.Money;
 }
 
 /// <summary>Owner portal report tabs (read-only). The tenant always comes from the signed-in portal user.</summary>
-public sealed class PortalReportsHandler(IPortalQueries queries, IPortalReportQueries reports, IClock clock)
+public sealed class PortalReportsHandler(IPortalQueries queries, IPortalReportQueries reports, IAccountStore accounts, IClock clock)
 {
     public const int MaxReadings = 300;
 
@@ -111,7 +116,8 @@ public sealed class PortalReportsHandler(IPortalQueries queries, IPortalReportQu
                 expenses = await reports.ExpensesAsync(t, scope, fromDay, toDay, ct);
                 break;
             case PortalReportTab.Food:
-                food = await reports.FoodAsync(t, scope, period.From, period.To, ct);
+            case PortalReportTab.FastFood:
+                food = await reports.FoodAsync(t, scope, period.From, period.To, tab == PortalReportTab.FastFood, ct);
                 break;
             case PortalReportTab.Transfers:
                 transfers = PortalTransfers.Fold(await reports.TransfersAsync(t, scope, now - PortalTransfers.LookBack, ct), now);
@@ -124,8 +130,27 @@ public sealed class PortalReportsHandler(IPortalQueries queries, IPortalReportQu
                 break;
         }
 
+        var business = PortalBusinesses.Of(tab) is { } area
+            ? await BusinessAsync(t, stores, scope, period, area, food.Where(f => f.Group == "Order type").Sum(f => f.Commission), now, ct)
+            : null;
+
         return new PortalReportsView(await queries.BusinessNameAsync(t, ct) ?? "Your business", stores, store, period, zone, tab, profit, payments,
-            readings, stock, balances, services, expenses, food, transfers, gadgets);
+            readings, stock, balances, services, expenses, food, transfers, gadgets, business);
+    }
+
+    private async Task<PortalBusinessView> BusinessAsync(Guid tenantId, IReadOnlyList<PortalStore> stores, Guid? scope, PortalPeriod period,
+        BusinessArea area, decimal commission, DateTimeOffset now, CancellationToken ct)
+    {
+        var account = await accounts.ForTenantAsync(tenantId, ct);
+        var off = (await accounts.StoreModulesOffAsync(tenantId, ct)).ToLookup(x => x.BranchId, x => x.Module);
+        var active = stores.ToDictionary(s => s.Id,
+            s => PortalBusinesses.Active(m => (account?.Includes(m, now) ?? true) && !off[s.Id].Contains(m, StringComparer.Ordinal)));
+        var products = (await reports.ProductAreasAsync(tenantId, ct)).ToDictionary(p => p.Id, PortalBusinesses.AreasOf);
+        var (sales, sold) = await reports.SoldAsync(tenantId, scope, period.From, period.To, PortalBusinesses.SoldBy(area, active, products), ct);
+        var stock = (await reports.StockAsync(tenantId, scope, ct))
+            .Where(s => new AreaFilter(area, active.GetValueOrDefault(s.StoreId)).Includes(products.GetValueOrDefault(s.ProductId, BusinessArea.Store)))
+            .ToList();
+        return new PortalBusinessView(area, sales, sold.Sum(p => p.Net), sold.Sum(p => p.Vat), sold.Sum(p => p.Cost), commission, sold, stock);
     }
 
     /// <summary>Store-local first day and the day after the last day of a period.</summary>

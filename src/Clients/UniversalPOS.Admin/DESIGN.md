@@ -66,6 +66,7 @@ Text blocks stay under 72 characters wide.
 - **Dashboard**: one lead panel, the net sales figure (48 px) with its chart, next to "Needs attention" and the devices. Then one panel of
   six totals split by hairlines, not six cards. Then payments and latest sales, then tables by store and by device.
 - **Reports**: a menu on the left by subject (Money, Stock, Accounts, By business); on narrow screens it is a row that scrolls.
+  Every business page has the same order: totals, what sold, its own tables, low stock, on hand.
 - **Edit pages**: a way back, cards in two columns, and a save bar that stays in view.
 - **Phones**: table columns marked `wide` are hidden and their main facts move under the name (`narrow`). Nothing scrolls the page sideways.
 - Gaps between cards 20 px; inside cards 20 px (16 px on phones).

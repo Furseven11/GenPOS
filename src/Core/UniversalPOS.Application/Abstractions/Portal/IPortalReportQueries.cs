@@ -1,3 +1,5 @@
+using UniversalPOS.Domain.Catalog;
+
 namespace UniversalPOS.Application.Abstractions.Portal;
 
 // Sprint 10 Step 2 part B: the portal's report tabs. Like IPortalQueries, every method takes the tenant from the signed-in
@@ -33,7 +35,7 @@ public sealed record PortalServiceTotal(string Kind, string Provider, int Count,
 
 public sealed record PortalExpenseTotal(string Category, int Count, decimal Amount);
 
-/// <summary>Carinderia totals by order type or delivery channel ("Group" says which).</summary>
+/// <summary>Food totals by order type or delivery channel ("Group" says which).</summary>
 public sealed record PortalFoodTotal(string Group, string Label, int Count, decimal Total, decimal Commission, int Guests);
 
 /// <summary>One sale for the monthly file (grouped by the store's local day by the caller).</summary>
@@ -50,8 +52,27 @@ public sealed record PortalStoreEvent(string StoreName, string Kind, Guid Aggreg
 
 public sealed record PortalSalespersonTotal(Guid UserId, string Name, int Sales, decimal Quantity, decimal Amount);
 
+/// <summary>What the newest copy of a product says about its business. <paramref name="Areas"/> is null from an app before 0.27.0.</summary>
+public sealed record PortalProductArea(Guid Id, string? Areas, string? Type, string? SerialTracking);
+
+/// <summary>Which sale lines one business sold. The last three only matter for Store and for Computers and gadgets.</summary>
+/// <param name="GadgetsOnlyStores">Stores that sell gadgets and no other goods: everything on their Sell till is gadgets.</param>
+/// <param name="SplitStores">Stores that sell both on the Sell till: there the product decides.</param>
+/// <param name="GadgetProducts">For Computers and gadgets the products it lists; for Store the products only gadgets lists.</param>
+public sealed record PortalSoldBy(BusinessArea Business, Guid[] GadgetsOnlyStores, Guid[] SplitStores, Guid[] GadgetProducts);
+
+/// <summary>What one business sold of a product, less returns.</summary>
+public sealed record PortalSoldProduct(Guid ProductId, string Sku, string Name, decimal Quantity, decimal Net, decimal Vat, decimal Cost);
+
 public interface IPortalReportQueries
 {
+    /// <summary>Every product of the business with the businesses it belongs to.</summary>
+    Task<IReadOnlyList<PortalProductArea>> ProductAreasAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>Products sold by one business, highest amount first, and how many sales they were on.</summary>
+    Task<(int Sales, IReadOnlyList<PortalSoldProduct> Products)> SoldAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        PortalSoldBy by, CancellationToken cancellationToken = default);
+
     /// <summary>All steps of the jobs, reservations and installments with something uploaded since <paramref name="sinceUtc"/>.</summary>
     Task<IReadOnlyList<PortalStoreEvent>> StoreEventsAsync(Guid tenantId, Guid? storeId, DateTimeOffset sinceUtc,
         CancellationToken cancellationToken = default);
@@ -93,7 +114,8 @@ public interface IPortalReportQueries
     Task<IReadOnlyList<PortalExpenseTotal>> ExpensesAsync(Guid tenantId, Guid? storeId, DateOnly fromDay, DateOnly toDayExclusive,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<PortalFoodTotal>> FoodAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+    /// <param name="fast">True: fast food and café orders; false: carinderia bills.</param>
+    Task<IReadOnlyList<PortalFoodTotal>> FoodAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc, bool fast,
         CancellationToken cancellationToken = default);
 
     Task<(IReadOnlyList<PortalSaleFacts> Sales, IReadOnlyList<PortalReturnFacts> Returns)> MonthFactsAsync(Guid tenantId, Guid? storeId,

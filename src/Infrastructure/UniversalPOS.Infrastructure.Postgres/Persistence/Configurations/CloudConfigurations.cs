@@ -110,6 +110,7 @@ internal sealed class CloudSaleConfiguration : IEntityTypeConfiguration<CloudSal
         b.Property(x => x.Number).HasMaxLength(40).IsRequired();
         b.Property(x => x.SeriesNumber).HasMaxLength(40);
         b.Property(x => x.OrderType).HasMaxLength(20);
+        b.Property(x => x.OrderCode).HasMaxLength(20);
         b.Property(x => x.VoidNumber).HasMaxLength(40);
         b.Property(x => x.ChannelName).HasMaxLength(60);
         b.HasIndex(x => new { x.TenantId, x.BranchId, x.OccurredAt });
