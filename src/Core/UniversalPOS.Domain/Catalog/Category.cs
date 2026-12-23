@@ -1,4 +1,5 @@
 using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Gadgets;
 
 namespace UniversalPOS.Domain.Catalog;
 
@@ -29,6 +30,28 @@ public sealed class Category : AuditableEntity, ITenantOwned
 
     public bool IsActive { get; private set; }
 
+    /// <summary>Warranty of its products, unless a product or a sub-category has its own (Sprint 14).</summary>
+    public int? WarrantyReplaceDays { get; private set; }
+
+    public int? WarrantyMonths { get; private set; }
+
+    public WarrantyBy? WarrantyBy { get; private set; }
+
+    public WarrantyTerms? Warranty => WarrantyTerms.From(WarrantyReplaceDays, WarrantyMonths, WarrantyBy);
+
+    public void SetWarranty(WarrantyTerms? warranty, DateTimeOffset now)
+    {
+        TakeWarranty(warranty);
+        Touch(now);
+    }
+
+    private void TakeWarranty(WarrantyTerms? warranty)
+    {
+        WarrantyReplaceDays = warranty?.ReplaceDays;
+        WarrantyMonths = warranty?.Months;
+        WarrantyBy = warranty?.By;
+    }
+
     public void Rename(string name, DateTimeOffset now)
     {
         Name = Guard.Required(name, "Category name", 100);
@@ -54,8 +77,15 @@ public sealed class Category : AuditableEntity, ITenantOwned
     }
 
     /// <summary>Sync download: takes the server's copy of name, parent and active.</summary>
-    public void ApplyRemote(string name, Category? parent, bool isActive, long rowVersion, DateTimeOffset updatedAt)
+    /// <param name="hasWarranty">False when the copy comes from an app from before Sprint 14: the terms here stay.</param>
+    public void ApplyRemote(string name, Category? parent, bool isActive, long rowVersion, DateTimeOffset updatedAt, bool hasWarranty = false,
+        WarrantyTerms? warranty = null)
     {
+        if (hasWarranty)
+        {
+            TakeWarranty(warranty);
+        }
+
         Name = Guard.Required(name, "Category name", 100);
         SetParentCore(parent);
         IsActive = isActive;

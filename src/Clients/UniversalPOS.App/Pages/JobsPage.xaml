@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             x:Class="UniversalPOS.App.Pages.JobsPage"
+             x:DataType="vm:JobsViewModel"
+             Title="Claims and repairs">
+    <Grid RowDefinitions="Auto,Auto,*" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="700">
+        <VerticalStackLayout Spacing="4">
+            <Label Text="Claims and repairs" Style="{StaticResource Title}" />
+            <Label Text="Units customers brought in. A warranty claim should be finished within 30 days." Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Text="New warranty claim" Command="{Binding NewClaimCommand}" />
+            <Button Grid.Column="1" Text="New repair" Style="{StaticResource SecondaryButton}" Command="{Binding NewRepairCommand}" />
+        </Grid>
+        <controls:RecordListView Grid.Row="2" />
+    </Grid>
+</ContentPage>

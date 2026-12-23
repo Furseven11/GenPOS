@@ -66,6 +66,8 @@ public sealed partial class DeviceToCloudTests(ApiFactory factory) : IAsyncLifet
             new CloudCounterClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudTransferApi>(sp =>
             new CloudTransferClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudGadgetApi>(sp =>
+            new CloudGadgetClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         await provider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
         _devices.Add((provider, dir));

@@ -6,6 +6,7 @@ using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Domain.Identity;
 using static UniversalPOS.Application.Catalog.CatalogGuard;
 
@@ -42,6 +43,10 @@ public sealed record SetProductActiveCommand(Guid ProductId, bool Active, Guid? 
 
 /// <summary>Sprint 06 product flags: SC/PWD 20 % qualified, basic necessity / prime commodity, can be returned.</summary>
 public sealed record SetProductComplianceFlagsCommand(Guid ProductId, bool ScPwdQualified, bool Bnpc, bool Returnable, Guid? ApprovalId = null);
+
+/// <summary>Serial numbers, specs and warranty (Sprint 14). No replacement days and no months = the category's warranty applies.</summary>
+public sealed record SetProductGadgetCommand(Guid ProductId, SerialTracking Serials, string? Specs, int? WarrantyReplaceDays, int? WarrantyMonths,
+    WarrantyBy? WarrantyBy, Guid? ApprovalId = null);
 
 public sealed record AddPackSizeCommand(Guid ProductId, Guid UnitId, decimal QuantityInBase, Guid? ApprovalId = null);
 
@@ -184,6 +189,24 @@ public sealed class ProductManagementHandler(
         product.SetComplianceFlags(command.ScPwdQualified, command.Bnpc, command.Returnable, clock.UtcNow);
         await SaveAsync(actor, product, "product.flags_updated", new { command.ScPwdQualified, command.Bnpc, command.Returnable }, old,
             cancellationToken);
+    }
+
+    public async Task SetGadgetAsync(SetProductGadgetCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var actor = await authorization.EnsureAsync(Permissions.CatalogManage, command.ApprovalId, cancellationToken);
+        var product = await LoadAsync(actor, command.ProductId, cancellationToken);
+        var warranty = Rule(() => WarrantyTerms.From(command.WarrantyReplaceDays, command.WarrantyMonths, command.WarrantyBy));
+        var specs = string.IsNullOrWhiteSpace(command.Specs) ? null : command.Specs.Trim();
+        if (product.SerialTracking == command.Serials && product.Specs == specs && product.Warranty == warranty)
+        {
+            return;
+        }
+
+        var old = new { Serials = product.SerialTracking.ToString(), product.Specs, product.WarrantyReplaceDays, product.WarrantyMonths };
+        Rule(() => product.SetGadgetDetails(command.Serials, specs, warranty, clock.UtcNow));
+        await SaveAsync(actor, product, "product.gadget_updated", new { Serials = command.Serials.ToString(), specs, command.WarrantyReplaceDays,
+            command.WarrantyMonths, By = command.WarrantyBy?.ToString() }, old, cancellationToken);
     }
 
     public async Task AddPackSizeAsync(AddPackSizeCommand command, CancellationToken cancellationToken = default)

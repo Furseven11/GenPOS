@@ -5,16 +5,19 @@ using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Devices;
+using UniversalPOS.Application.Gadgets;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Contracts.Sync;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Domain.Identity;
 using UniversalPOS.Domain.Inventory;
 
 namespace UniversalPOS.Application.Inventory;
 
-public sealed record TransferLineInput(Guid ProductId, Guid UnitId, decimal Quantity);
+/// <param name="Serials">Serial numbers of the units sent (Sprint 14); may be fewer than units.</param>
+public sealed record TransferLineInput(Guid ProductId, Guid UnitId, decimal Quantity, IReadOnlyList<string>? Serials = null);
 
 /// <summary>Creates the draft when <paramref name="TransferId"/> is null, replaces its contents, and sends it when <paramref name="Send"/> is set.</summary>
 public sealed record EditStockTransferCommand(Guid? TransferId, Guid ToBranchId, string? Notes, IReadOnlyList<TransferLineInput> Lines, bool Send,
@@ -28,7 +31,8 @@ public sealed record DeleteTransferDraftCommand(Guid TransferId, Guid? ApprovalI
 public sealed record CancelStockTransferCommand(Guid TransferId, Guid? ApprovalId = null);
 
 /// <param name="QuantityInBase">In the item's base unit.</param>
-public sealed record TransferQuantityInput(int LineNumber, decimal QuantityInBase);
+/// <param name="Serials">Which units, when not all of what is still open.</param>
+public sealed record TransferQuantityInput(int LineNumber, decimal QuantityInBase, IReadOnlyList<string>? Serials = null);
 
 /// <param name="MoreComing">The rest is coming in another trip; otherwise what is not counted is missing.</param>
 public sealed record ReceiveStockTransferCommand(Guid TransferId, IReadOnlyList<TransferQuantityInput> Lines, bool MoreComing, string? Note = null,
@@ -61,7 +65,8 @@ public sealed class StockTransferHandler(
     IOutboxQueries sentRecords,
     IAuditLog auditLog,
     IIdGenerator ids,
-    IClock clock)
+    IClock clock,
+    Gadgets.SerialLedger serials)
 {
     public const string NumberPrefix = "TRF";
 
@@ -115,6 +120,9 @@ public sealed class StockTransferHandler(
                 }
             });
             costs[line.LineNumber] = cost;
+            var units = line.Serials.Select(GadgetSales.Split).ToList();
+            await serials.EnsureCanLeaveAsync(actor.BranchId, line.ProductId, line.ProductName, units, null, cancellationToken);
+            work.Units.AddRange(Units(line, line.Serials, SerialEntryType.TransferOut, transfer, to.Name));
             work.Movements.Add(Movement(work, line, StockMovementType.TransferOut, -line.QuantityInBase, cost));
         }
 
@@ -128,7 +136,7 @@ public sealed class StockTransferHandler(
                 transfers.Add(transfer);
             }
 
-            Stage(work);
+            await StageAsync(work, number, ct);
             await outbox.EnqueueAsync(StockTransferEvents.Sent, "stock_transfer", transfer.Id, TransferSentPayload.From(transfer, work.Movements), ct);
             await AuditAsync(work, transfer, "stock.transfer_sent",
                 new { number, to = to.Name, lines = transfer.Lines.Count, value = transfer.ValueSent.Amount, approvedBy = actor.ApprovedBy }, ct);
@@ -194,6 +202,7 @@ public sealed class StockTransferHandler(
         foreach (var line in transfer.Lines)
         {
             await PutBackAsync(work, line, line.QuantityInBase, cancellationToken);
+            work.Units.AddRange(Units(line, line.Serials, SerialEntryType.TransferBack, transfer, transfer.ToStoreName, "Transfer cancelled"));
         }
 
         await RecordAsync(work, transfer, entry, "stock.transfer_cancelled", cancellationToken);
@@ -210,7 +219,7 @@ public sealed class StockTransferHandler(
             throw new ValidationException($"This transfer is for {transfer.ToStoreName}. Only that store can receive it.");
         }
 
-        var counted = Quantities(command.Lines);
+        var counted = WithSerials(transfer, command.Lines);
         Rule(() => transfer.CheckReceipt(counted, command.MoreComing));
         var now = clock.UtcNow;
         var userName = await UserNameAsync(actor, cancellationToken);
@@ -229,6 +238,8 @@ public sealed class StockTransferHandler(
             var balance = await BalanceAsync(work, line.ProductId, cancellationToken);
             Rule(() => balance.ReceiveIn(got.QuantityInBase, line.UnitCost, now));
             work.Movements.Add(Movement(work, line, StockMovementType.TransferIn, got.QuantityInBase, line.UnitCost));
+            await serials.EnsureNotHereAsync(actor.BranchId, line.ProductId, line.ProductName, got.Serials.Select(GadgetSales.Split), cancellationToken);
+            work.Units.AddRange(Units(line, got.Serials, SerialEntryType.TransferIn, transfer, transfer.FromStoreName));
         }
 
         await RecordAsync(work, transfer, entry, "stock.transfer_received", cancellationToken);
@@ -245,13 +256,19 @@ public sealed class StockTransferHandler(
             throw new ValidationException("Put the goods back on the device that sent them, so they go back into its stock.");
         }
 
-        var missing = Quantities(command.Lines);
+        var missing = WithSerials(transfer, command.Lines);
         Rule(() => transfer.CheckSettlement(missing));
         var now = clock.UtcNow;
         var userName = await UserNameAsync(actor, cancellationToken);
         var entry = Rule(() => new StockTransferEntry(ids.NewId(), command.PutBack ? StockTransferEntryType.PutBack : StockTransferEntryType.Loss,
             actor.BranchId, actor.DeviceId, actor.UserId, userName, actor.ApprovedBy, false, null, command.Note, now, missing));
         var work = new StockWork(actor, transfer.Id, now);
+        foreach (var l in entry.Lines)
+        {
+            work.Units.AddRange(Units(transfer.Lines.Single(x => x.LineNumber == l.LineNumber), l.Serials,
+                command.PutBack ? SerialEntryType.TransferBack : SerialEntryType.Removed, transfer, transfer.ToStoreName, command.PutBack ? null : "Lost in transfer"));
+        }
+
         if (command.PutBack)
         {
             foreach (var back in entry.Lines)
@@ -278,7 +295,7 @@ public sealed class StockTransferHandler(
         var now = clock.UtcNow;
         var userName = await UserNameAsync(actor, cancellationToken);
         var entry = Rule(() => new StockTransferEntry(ids.NewId(), StockTransferEntryType.ReceiptReversal, actor.BranchId, actor.DeviceId, actor.UserId,
-            userName, actor.ApprovedBy, false, receipt.Id, null, now, receipt.Lines.Select(l => new StockTransferEntryLine(l.LineNumber, l.QuantityInBase))));
+            userName, actor.ApprovedBy, false, receipt.Id, null, now, receipt.Lines.Select(l => new StockTransferEntryLine(l.LineNumber, l.QuantityInBase, l.Serials))));
         var work = new StockWork(actor, transfer.Id, now);
         foreach (var got in entry.Lines)
         {
@@ -296,6 +313,7 @@ public sealed class StockTransferHandler(
                 }
             });
             work.Movements.Add(Movement(work, line, StockMovementType.TransferIn, -got.QuantityInBase, line.UnitCost));
+            work.Units.AddRange(Units(line, got.Serials, SerialEntryType.Removed, transfer, transfer.FromStoreName, "Receipt taken back"));
         }
 
         await RecordAsync(work, transfer, entry, "stock.transfer_receipt_reversed", cancellationToken);
@@ -306,7 +324,7 @@ public sealed class StockTransferHandler(
         Rule(() => transfer.Apply(entry, work.Now));
         return unitOfWork.ExecuteAsync(async ct =>
         {
-            Stage(work);
+            await StageAsync(work, transfer.Number, ct);
             await outbox.EnqueueAsync(StockTransferEvents.Entry, "stock_transfer", transfer.Id, TransferEntryPayload.From(transfer, entry, work.Movements), ct);
             await AuditAsync(work, transfer, action, new
             {
@@ -324,11 +342,41 @@ public sealed class StockTransferHandler(
         auditLog.AppendAsync(new AuditEntry(action, "stock_transfer", transfer.Id, work.Actor.TenantId, work.Actor.BranchId, work.Actor.DeviceId,
             work.Actor.UserId, null, AuditJson.Of(values)), ct);
 
-    private void Stage(StockWork work)
+    private async Task StageAsync(StockWork work, string? number, CancellationToken ct)
     {
         work.NewBalances.ForEach(stock.Add);
         work.Movements.ForEach(stock.Add);
+        await serials.RecordAsync(work.Actor, work.Now, work.Units.Select(u => u with { DocumentNumber = number }).ToList(), ct);
     }
+
+    private static IEnumerable<SerialChange> Units(StockTransferLine line, IEnumerable<string> units, SerialEntryType type, StockTransfer transfer,
+        string? otherStore, string? note = null) =>
+        units.Select(s => new SerialChange(line.ProductId, line.Sku, line.ProductName, GadgetSales.Split(s), type, transfer.Id, Party: otherStore, Note: note));
+
+    /// <summary>Which units an entry is about: all that are open, or the ones chosen, checked against the line.</summary>
+    private static List<StockTransferEntryLine> WithSerials(StockTransfer transfer, IReadOnlyList<TransferQuantityInput>? inputs) =>
+        (inputs ?? []).Select(i =>
+        {
+            var quantity = Rule(() => new Quantity(i.QuantityInBase));
+            var line = transfer.Lines.FirstOrDefault(l => l.LineNumber == i.LineNumber);
+            var open = line is null ? [] : transfer.SerialsOpen(line.LineNumber);
+            if (line is null || open.Count == 0)
+            {
+                return Rule(() => new StockTransferEntryLine(i.LineNumber, quantity));
+            }
+
+            var given = (i.Serials ?? []).Select(s => Rule(() => UnitSerial.Normalize(s.Split(UnitSerial.Pair)[0]))).Distinct().ToList();
+            var units = given.Count == 0 && quantity >= line.Open ? open
+                : given.Select(s => open.FirstOrDefault(o => o.Split(UnitSerial.Pair).Contains(s))
+                                    ?? throw new ValidationException($"{line.ProductName} {s} is not in this transfer or was already counted.")).Distinct().ToList();
+            var without = Math.Max(0, line.Open.Value - open.Count);
+            if (units.Count > quantity.Value || units.Count < quantity.Value - without)
+            {
+                throw new ValidationException($"{line.ProductName}: scan the serial number of each unit counted.");
+            }
+
+            return Rule(() => new StockTransferEntryLine(i.LineNumber, quantity, units));
+        }).ToList();
 
     private async Task PutBackAsync(StockWork work, StockTransferLine line, Quantity quantity, CancellationToken ct)
     {
@@ -376,19 +424,20 @@ public sealed class StockTransferHandler(
                 throw new ValidationException($"{product.Name} is not a stock item, so it can't be transferred.");
             }
 
+            var serialized = product.SerialTracking == SerialTracking.None ? []
+                : await serials.ReadAsync(actor.BranchId, product.Id, product.Name, product.SerialTracking, input.Serials, ct);
             lines.Add(Rule(() =>
             {
                 var size = product.QuantityInBase(input.UnitId);
+                var quantity = new Quantity(new Quantity(input.Quantity).Value * size.Value);
+                SerialLedger.CheckCount(product.Name, serialized.Count, quantity.Value, exact: false);
                 return new StockTransferLine(product.Id, product.Sku, product.Name, input.UnitId, codes.GetValueOrDefault(input.UnitId, "?"), size,
-                    codes.GetValueOrDefault(product.BaseUnitId, "?"), new Quantity(new Quantity(input.Quantity).Value * size.Value), Money.Zero);
+                    codes.GetValueOrDefault(product.BaseUnitId, "?"), quantity, Money.Zero, serialized.Select(s => s.Text).ToList());
             }));
         }
 
         return lines;
     }
-
-    private static List<StockTransferEntryLine> Quantities(IReadOnlyList<TransferQuantityInput>? inputs) =>
-        Rule(() => (inputs ?? []).Select(i => new StockTransferEntryLine(i.LineNumber, new Quantity(i.QuantityInBase))).ToList());
 
     private static StockTransferEntry Entry(Guid id, StockTransferEntryType type, Actor actor, string? userName, DateTimeOffset now,
         IEnumerable<StockTransferEntryLine> lines) =>
@@ -446,5 +495,8 @@ public sealed class StockTransferHandler(
         public List<StockBalance> NewBalances { get; } = [];
 
         public List<StockMovement> Movements { get; } = [];
+
+        /// <summary>What happens to the units with serial numbers.</summary>
+        public List<SerialChange> Units { get; } = [];
     }
 }

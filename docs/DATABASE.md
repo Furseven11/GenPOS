@@ -263,6 +263,16 @@ the transfer. Events `inventory.transfer.sent` and `inventory.transfer.entry`; a
 store, kind, entry type, device, payload jsonb): append-only log each store downloads its own part of; row-level security. Stores added on a
 device now also become `organization.branches` rows, within the plan's store limit.
 
+**Sprint 14 computers and gadgets (SQLite, migration `S14_Gadgets`)** — `serial_units` + `serial_entries` (one row per unit with where it is now;
+entries append-only) · `job_orders` + `job_order_entries` (claims and repairs) · `quotations` (also packages; lines as JSON, newest version wins) ·
+`reservations` + `reservation_entries` (deposits, refunds, pick-up) · `installments` + `installment_entries` (what a lender owes) · columns:
+products `serial_tracking`, `specs` and warranty terms, categories warranty terms, sale lines `serials`, warranty dates and salesperson, stock document,
+transfer and return lines `serials`. Stock movement types `WarrantyOut`, `WarrantyIn`. Business setting `gadgets`. Status and balances are always
+worked out from the entries.
+
+**Sprint 14 (PostgreSQL, migration `S14_Gadgets`)** — `sync.store_events` (append-only log each device of a store downloads), `serial_entries` and
+`sale_salespeople` for the portal's serial search and reports; row-level security on all three.
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,

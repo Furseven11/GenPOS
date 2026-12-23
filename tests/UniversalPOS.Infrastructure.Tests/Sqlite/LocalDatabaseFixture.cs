@@ -50,6 +50,7 @@ internal sealed class LocalDatabase : IAsyncDisposable
         services.AddUniversalPosSecurity();
         services.AddUniversalPosCloudClient(null);
         services.AddTransient<UniversalPOS.Application.Abstractions.Sync.ICloudTransferApi, NoTransfersApi>();
+        services.AddTransient<UniversalPOS.Application.Abstractions.Sync.ICloudGadgetApi, NoGadgetsApi>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.IDeviceKeyStore, UniversalPOS.Infrastructure.Security.SoftwareDeviceKeyStore>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.IDeviceCredentialVault, UniversalPOS.Infrastructure.Security.InMemoryDeviceCredentialVault>();
         services.AddUniversalPosSqlite(new SqliteDatabaseOptions { DatabasePath = Path.Combine(directory, "universalpos.db") });
@@ -120,5 +121,15 @@ internal sealed class NoTransfersApi : UniversalPOS.Application.Abstractions.Syn
 
     public Task<UniversalPOS.Contracts.Sync.CancelTransferResponse> CancelAsync(Guid transferId, UniversalPOS.Contracts.Sync.CancelTransferRequest request,
         CancellationToken cancellationToken = default) =>
+        throw new UniversalPOS.Application.Devices.CloudRequestException(string.Empty, 404, "Not found.");
+}
+
+/// <summary>A server from before Computers and gadgets (404); the real one is used in the API's end-to-end tests.</summary>
+internal sealed class NoGadgetsApi : UniversalPOS.Application.Abstractions.Sync.ICloudGadgetApi
+{
+    public Task<UniversalPOS.Contracts.Sync.PullResponse> PullAsync(long after, int max, CancellationToken cancellationToken = default) =>
+        throw new UniversalPOS.Application.Devices.CloudRequestException(string.Empty, 404, "Not found.");
+
+    public Task<UniversalPOS.Contracts.Sync.SerialLookupResponse> FindSerialAsync(string serial, CancellationToken cancellationToken = default) =>
         throw new UniversalPOS.Application.Devices.CloudRequestException(string.Empty, 404, "Not found.");
 }

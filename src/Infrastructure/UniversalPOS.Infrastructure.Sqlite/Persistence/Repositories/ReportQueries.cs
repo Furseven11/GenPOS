@@ -114,6 +114,19 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
             "LEFT JOIN users u ON u.id = x.user_id WHERE x.branch_id = $branch AND x.occurred_at >= $from AND x.occurred_at < $to GROUP BY x.user_id",
             cancellationToken);
 
+    public Task<IReadOnlyList<GroupAggregate>> SalesBySalespersonAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default) =>
+        GroupAsync(branchId, fromUtc, toUtc,
+            "SELECT l.salesperson_id AS k, MAX(l.salesperson_name) AS n, NULL AS d, SUM(l.quantity_in_base) AS q, SUM(l.net) AS a, SUM(l.vat_amount) AS v, " +
+            "SUM(l.cost_amount) AS c, COUNT(DISTINCT s.id) AS cnt FROM sale_lines l JOIN sales s ON s.id = l.sale_id " +
+            "WHERE s.branch_id = $branch AND s.status = 'Completed' AND s.occurred_at >= $from AND s.occurred_at < $to " +
+            "AND l.salesperson_id IS NOT NULL GROUP BY l.salesperson_id",
+            "SELECT o.salesperson_id AS k, MAX(o.salesperson_name) AS n, NULL AS d, SUM(l.quantity_in_base) AS q, SUM(l.amount) AS a, SUM(l.vat) AS v, " +
+            "SUM(l.cost_amount) AS c, 0 AS cnt FROM sale_return_lines l JOIN sale_returns x ON x.id = l.sale_return_id " +
+            "JOIN sale_lines o ON o.sale_id = x.sale_id AND o.line_number = l.sale_line_number " +
+            "WHERE x.branch_id = $branch AND x.occurred_at >= $from AND x.occurred_at < $to AND o.salesperson_id IS NOT NULL GROUP BY o.salesperson_id",
+            cancellationToken);
+
     public async Task<IReadOnlyList<MethodAggregate>> SalesByMethodAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
         CancellationToken cancellationToken = default)
     {

@@ -2,6 +2,7 @@
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              x:Class="UniversalPOS.App.Pages.TransferPage"
              x:DataType="vm:TransferViewModel"
              Title="Transfer">
@@ -41,6 +42,7 @@
                             <Entry Text="{Binding LineQuantity}" Placeholder="Quantity" Keyboard="Numeric" ReturnCommand="{Binding AddLineCommand}" />
                             <Picker Grid.Column="1" Title="Unit" ItemsSource="{Binding Picker.Units}" SelectedItem="{Binding Picker.SelectedUnit, Mode=TwoWay}" />
                         </Grid>
+                        <controls:SerialBoxView BindingContext="{Binding LineSerials}" />
                         <Button Text="Add item" Style="{StaticResource SecondaryButton}" Command="{Binding AddLineCommand}" />
                     </VerticalStackLayout>
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" Spacing="8">
@@ -87,13 +89,14 @@
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Counts}" Spacing="8">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:TransferCountRow">
-                                <Grid ColumnDefinitions="*,110,Auto" ColumnSpacing="8">
+                                <Grid ColumnDefinitions="*,110,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
                                     <VerticalStackLayout>
                                         <Label Text="{Binding Title}" FontAttributes="Bold" />
                                         <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
                                     </VerticalStackLayout>
                                     <Entry Grid.Column="1" Text="{Binding Counted, Mode=TwoWay}" Placeholder="0" Keyboard="Numeric" />
                                     <Label Grid.Column="2" Text="{Binding UnitCode}" VerticalOptions="Center" />
+                                    <controls:SerialBoxView Grid.Row="1" Grid.ColumnSpan="3" BindingContext="{Binding Serials}" />
                                 </Grid>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>

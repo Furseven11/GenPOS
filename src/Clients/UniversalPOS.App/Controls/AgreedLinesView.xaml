@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             x:Class="UniversalPOS.App.Controls.AgreedLinesView"
+             x:DataType="vm:AgreedLinesViewModel">
+    <Border Padding="16" StrokeShape="RoundRectangle 8">
+        <VerticalStackLayout Spacing="8">
+            <Label Text="Items" FontAttributes="Bold" />
+            <Picker Title="Part of the PC (optional)" ItemsSource="{Binding Slots}" SelectedItem="{Binding SelectedSlot, Mode=TwoWay}" IsVisible="{Binding HasSlots}" />
+            <SearchBar Text="{Binding Picker.SearchText}" Placeholder="Scan a barcode, or type a name or SKU" SearchCommand="{Binding FindProductCommand}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Picker.Results}" Spacing="4">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ListRow">
+                        <Button Text="{Binding Title}" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
+                                Command="{Binding ChooseResultCommand, Source={RelativeSource AncestorType={x:Type vm:AgreedLinesViewModel}}, x:DataType=vm:AgreedLinesViewModel}" />
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="12">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AgreedRow">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="{Binding Title}" FontAttributes="Bold" />
+                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                            <Grid ColumnDefinitions="80,*,Auto,Auto" ColumnSpacing="8">
+                                <Entry Text="{Binding QuantityText, Mode=TwoWay}" Keyboard="Numeric" Placeholder="Qty" SemanticProperties.Description="Quantity" />
+                                <Entry Grid.Column="1" Text="{Binding PriceText, Mode=TwoWay}" Keyboard="Numeric" Placeholder="Price each" SemanticProperties.Description="Price each" />
+                                <Label Grid.Column="2" Text="{Binding TotalText}" VerticalOptions="Center" FontAttributes="Bold" />
+                                <Button Grid.Column="3" Text="Remove" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
+                                        Command="{Binding RemoveRowCommand, Source={RelativeSource AncestorType={x:Type vm:AgreedLinesViewModel}}, x:DataType=vm:AgreedLinesViewModel}" />
+                            </Grid>
+                            <controls:SerialBoxView BindingContext="{Binding Serials}" />
+                        </VerticalStackLayout>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Button Text="{Binding ServiceText}" Style="{StaticResource SecondaryButton}" Command="{Binding AddServiceCommand}" IsVisible="{Binding HasService}" />
+            <Label Text="{Binding TotalText, StringFormat='Total {0}'}" FontAttributes="Bold" FontSize="18" HorizontalTextAlignment="End" IsVisible="{Binding HasRows}" />
+        </VerticalStackLayout>
+    </Border>
+</ContentView>

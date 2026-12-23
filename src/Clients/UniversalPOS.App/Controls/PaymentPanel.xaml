@@ -42,6 +42,15 @@
             </FlexLayout>
             <Entry Text="{Binding PayAmount}" Placeholder="Amount received" Keyboard="Numeric" FontSize="28" />
             <Entry Text="{Binding PayReference}" Placeholder="Reference number" IsVisible="{Binding NeedsReference}" />
+            <!-- Installment: the bank or lender approved it on its own app or terminal (docs/SPRINT-14.md §5) -->
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsInstallment}">
+                <Picker Title="Bank or lender" ItemsSource="{Binding Lenders}" SelectedItem="{Binding SelectedLender, Mode=TwoWay}" />
+                <Grid ColumnDefinitions="*,2*" ColumnSpacing="8">
+                    <Entry Text="{Binding InstallmentMonths, Mode=TwoWay}" Placeholder="Months" Keyboard="Numeric" MaxLength="3" />
+                    <Entry Grid.Column="1" Text="{Binding ApprovalCode, Mode=TwoWay}" Placeholder="Approval code" MaxLength="40" />
+                </Grid>
+                <Label Text="Collect the down payment with another way to pay: tap Split: add after this amount." Style="{StaticResource Caption}" />
+            </VerticalStackLayout>
             <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="6">
                 <Button Text="+50" Style="{StaticResource Small}" Command="{Binding QuickTenderCommand}" CommandParameter="50" />
                 <Button Grid.Column="1" Text="+100" Style="{StaticResource Small}" Command="{Binding QuickTenderCommand}" CommandParameter="100" />

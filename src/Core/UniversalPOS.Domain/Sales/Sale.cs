@@ -55,7 +55,13 @@ public sealed record SaleLineDraft(
     IReadOnlyList<SpecialPick>? Picks = null,
     bool ServiceCharge = false,
     string? MealName = null,
-    Money RecipeCost = default);
+    Money RecipeCost = default,
+    SaleLineGadget? Gadget = null);
+
+/// <summary>Sprint 14: the units sold by serial, their warranty from the day of sale, and who sold the item.</summary>
+/// <param name="Serials">Each unit's serial as <see cref="Gadgets.UnitSerial.Text"/>.</param>
+public sealed record SaleLineGadget(IReadOnlyList<string>? Serials = null, Gadgets.WarrantyDates? Warranty = null, Guid? SalespersonId = null,
+    string? SalespersonName = null);
 
 /// <summary>Part of a line that one beneficiary of a group bill ate (Sprint 08e Step 3, pick items).</summary>
 /// <param name="Beneficiary">0-based position of the beneficiary on the bill.</param>
@@ -768,6 +774,24 @@ public sealed class SaleLine
         Note = Guard.Optional(d.Note, "Note", NoteMaxLength);
         ParentLineNumber = d.ParentLineNumber;
         MealName = Guard.Optional(d.MealName, "Meal", MealNameMaxLength);
+        if (d.Gadget is { } gadget)
+        {
+            if (gadget.Serials is { Count: > 0 } serials)
+            {
+                if (serials.Count != d.QuantityInBase.Value)
+                {
+                    throw new DomainException($"{Name}: scan one serial number for each unit.");
+                }
+
+                SerialText = string.Join('\n', serials);
+            }
+
+            ReplaceUntil = gadget.Warranty?.ReplaceUntil;
+            WarrantyUntil = gadget.Warranty?.Until;
+            WarrantyBy = gadget.Warranty?.By;
+            SalespersonId = gadget.SalespersonId == Guid.Empty ? null : gadget.SalespersonId;
+            SalespersonName = SalespersonId is null ? null : Guard.Optional(gadget.SalespersonName, "Salesperson", 100);
+        }
     }
 
     public const int NoteMaxLength = 100;
@@ -839,6 +863,26 @@ public sealed class SaleLine
 
     /// <summary>The meal this item was sold as ("Burger meal"), with its parts as the lines under it (Sprint 12).</summary>
     public string? MealName { get; private set; }
+
+    /// <summary>The serial of each unit, one per row (Sprint 14).</summary>
+    public string? SerialText { get; private set; }
+
+    public IReadOnlyList<string> Serials => SerialText?.Split('\n') ?? [];
+
+    /// <summary>Warranty of the item as it was on the day of sale (Sprint 14).</summary>
+    public DateOnly? ReplaceUntil { get; private set; }
+
+    public DateOnly? WarrantyUntil { get; private set; }
+
+    public Gadgets.WarrantyBy? WarrantyBy { get; private set; }
+
+    public Gadgets.WarrantyDates? Warranty => ReplaceUntil is null && WarrantyUntil is null ? null
+        : new Gadgets.WarrantyDates(ReplaceUntil, WarrantyUntil, WarrantyBy ?? Gadgets.WarrantyBy.Store);
+
+    /// <summary>Who sold the item, when that is not simply the cashier (Sprint 14).</summary>
+    public Guid? SalespersonId { get; private set; }
+
+    public string? SalespersonName { get; private set; }
 }
 
 /// <summary>One beneficiary of a group SC/PWD bill and their part of its special discount (for the SC/PWD sales books).</summary>
@@ -884,7 +928,7 @@ public sealed class SalePayment
         Amount = amount;
         Tendered = tendered;
         Change = change;
-        Reference = Guard.Optional(reference, "Reference", 60);
+        Reference = Guard.Optional(reference, "Reference", 120);
     }
 
     private SalePayment() { }

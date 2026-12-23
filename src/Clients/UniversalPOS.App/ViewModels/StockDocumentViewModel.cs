@@ -6,10 +6,13 @@ using Microsoft.Extensions.Logging;
 using UniversalPOS.App.Hardware;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Abstractions.Hardware;
+using UniversalPOS.Application.Catalog;
+using UniversalPOS.Application.Gadgets;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Purchasing;
 using UniversalPOS.Application.Sales;
+using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Domain.Inventory;
 using UniversalPOS.Domain.Sales;
 
@@ -17,7 +20,7 @@ namespace UniversalPOS.App.ViewModels;
 
 /// <summary>A line being entered on a stock document.</summary>
 public sealed record StockLineRow(Guid ProductId, Guid UnitId, decimal Quantity, decimal? UnitCost, StockLineDirection Direction,
-    string Title, string Detail);
+    string Title, string Detail, IReadOnlyList<string>? Serials = null);
 
 /// <summary>
 /// Opening stock, delivery or adjustment: header, lines entered by scan or search, save as draft, post, delete, reverse.
@@ -44,6 +47,9 @@ public sealed partial class StockDocumentViewModel(
     public StockProductPicker Picker { get; } = new();
 
     public ObservableCollection<StockLineRow> Lines { get; } = [];
+
+    /// <summary>Serials of the item being added (docs/SPRINT-14.md §1): each scan is one unit.</summary>
+    public SerialBox LineSerials { get; } = new();
 
     public ObservableCollection<Option> Reasons { get; } =
         new(ReasonValues.Select((r, i) => new Option(new Guid(i + 1, 0, 0, new byte[8]), InventoryText.ReasonTitle(r))));
@@ -190,7 +196,7 @@ public sealed partial class StockDocumentViewModel(
         Lines.Clear();
         foreach (var l in d.Lines)
         {
-            Lines.Add(Row(l.ProductId, l.UnitId, l.Quantity, l.UnitCost, l.Direction, l.Name, l.UnitCode, l.Sku));
+            Lines.Add(Row(l.ProductId, l.UnitId, l.Quantity, l.UnitCost, l.Direction, l.Name, l.UnitCode, l.Sku, l.Serials));
         }
 
         UpdateTotal();
@@ -248,7 +254,47 @@ public sealed partial class StockDocumentViewModel(
     [RelayCommand]
     private Task ChooseResultAsync(ListRow row) => ChooseAsync(Picker, row);
 
-    protected override void OnChosen(StockProductPicker picker) => LineQuantity = string.Empty;
+    protected override void OnChosen(StockProductPicker picker)
+    {
+        LineQuantity = string.Empty;
+        _ = OpenSerialsAsync(picker.Product!);
+    }
+
+    /// <summary>The scan box opens for items with serial numbers; an adjustment also lists the units in stock to tap.</summary>
+    private async Task OpenSerialsAsync(ProductDetails product)
+    {
+        if (AppChrome.Current?.Modules.Gadgets != true || product.SerialTracking == SerialTracking.None)
+        {
+            LineSerials.Close();
+            return;
+        }
+
+        LineSerials.Changed -= OnSerialsChanged;
+        LineSerials.Changed += OnSerialsChanged;
+        LineSerials.Open(product.SerialTracking);
+
+        // Serials are of single pieces, so the line starts with the base unit.
+        Picker.SelectedUnit = Picker.Units.FirstOrDefault(u => u.Id == product.BaseUnitId) ?? Picker.SelectedUnit;
+        if (IsAdjustment)
+        {
+            var (units, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<SerialHandler>().InStockAsync(product.Id));
+            if (Picker.Product?.Id == product.Id)
+            {
+                LineSerials.Offer(units ?? []);
+            }
+        }
+    }
+
+    /// <summary>One scan is one unit, so the quantity follows; it can still be typed higher when some are scanned later.</summary>
+    private void OnSerialsChanged(object? sender, EventArgs e)
+    {
+        var size = Picker.Product?.Units.FirstOrDefault(u => u.UnitId == Picker.SelectedUnit?.Id)?.QuantityInBase ?? 1;
+        var units = Math.Ceiling(LineSerials.Items.Count / size);
+        if (!Numbers.TryParse(LineQuantity, out var now) || now < units || now == units + 1)
+        {
+            LineQuantity = units == 0 ? string.Empty : Numbers.Quantity(units);
+        }
+    }
 
     [RelayCommand]
     private void AddLine()
@@ -284,8 +330,10 @@ public sealed partial class StockDocumentViewModel(
             direction = StockLineDirection.In;
         }
 
-        Lines.Add(Row(product.Id, unit.Id, qty, cost, direction, product.Name, Picker.UnitCode(unit.Id), product.Sku));
+        Lines.Add(Row(product.Id, unit.Id, qty, cost, direction, product.Name, Picker.UnitCode(unit.Id), product.Sku,
+            LineSerials.IsOn ? LineSerials.Texts : null));
         Picker.Clear();
+        LineSerials.Close();
         LineQuantity = string.Empty;
         LineCost = string.Empty;
         UpdateTotal();
@@ -334,7 +382,7 @@ public sealed partial class StockDocumentViewModel(
 
         var command = new EditStockDocumentCommand(DocumentId, Type, Supplier, Reference,
             IsAdjustment && SelectedReason is { } r ? ReasonValues[Reasons.IndexOf(r)] : null, Notes,
-            Lines.Select(l => new StockLineInput(l.ProductId, l.UnitId, l.Quantity, l.UnitCost, l.Direction)).ToList(), post,
+            Lines.Select(l => new StockLineInput(l.ProductId, l.UnitId, l.Quantity, l.UnitCost, l.Direction, l.Serials)).ToList(), post,
             SupplierId: IsDelivery ? SupplierId : null, PurchaseOrderId: IsDelivery ? PurchaseOrderId : null, Payment: payment,
             Width: printerSettings.Get().PaperWidth);
         var result = await RunAsync((sp, approvalId) =>
@@ -406,11 +454,12 @@ public sealed partial class StockDocumentViewModel(
     }
 
     private StockLineRow Row(Guid productId, Guid unitId, decimal qty, decimal? cost, StockLineDirection direction, string name,
-        string unitCode, string sku)
+        string unitCode, string sku, IReadOnlyList<string>? serials = null)
     {
         var sign = IsAdjustment ? (direction == StockLineDirection.In ? "+" : "−") : string.Empty;
         var costText = cost is { } c && CanSeeCosts ? $" × {Numbers.Money(c)} = {Numbers.Money(c * qty)}" : string.Empty;
-        return new StockLineRow(productId, unitId, qty, cost, direction, name, $"{sku} · {sign}{Numbers.Quantity(qty)} {unitCode}{costText}");
+        return new StockLineRow(productId, unitId, qty, cost, direction, name, $"{sku} · {sign}{Numbers.Quantity(qty)} {unitCode}{costText}"
+            + (serials is { Count: > 0 } ? "\nSN " + string.Join(", ", serials.Select(s => SerialItem.From(s).Display)) : string.Empty), serials);
     }
 
     private void UpdateTotal()

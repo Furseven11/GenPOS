@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             x:Class="UniversalPOS.App.Pages.SerialsPage"
+             x:DataType="vm:SerialsViewModel"
+             Title="Serial numbers">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
+            <Label Text="Serial numbers" Style="{StaticResource Title}" />
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <Entry Text="{Binding SearchText, Mode=TwoWay}" Placeholder="Scan or type a serial, IMEI or item" ReturnCommand="{Binding SearchCommand}" />
+                <Button Grid.Column="1" Text="Scan" Style="{StaticResource SecondaryButton}" Command="{Binding ScanCommand}" />
+                <Button Grid.Column="2" Text="Find" Command="{Binding SearchCommand}" />
+            </Grid>
+            <HorizontalStackLayout Spacing="8">
+                <Switch IsToggled="{Binding OnlyToCheck, Mode=TwoWay}" VerticalOptions="Center" />
+                <Label Text="Only units to check (sold without a scan, or sold twice)" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding ResultText}" Style="{StaticResource Caption}" />
+            <Button Text="Ask the other stores (needs internet)" Style="{StaticResource SecondaryButton}" Command="{Binding AskOthersCommand}" IsVisible="{Binding CanAskOthers}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="12">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SerialUnitRow">
+                        <Border Padding="12" StrokeShape="RoundRectangle 8">
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                <Label Text="{Binding Detail}" />
+                                <Label Text="{Binding Notice}" TextColor="{StaticResource Danger}" FontAttributes="Bold" IsVisible="{Binding HasNotice}" />
+                                <Label Text="{Binding Steps}" Style="{StaticResource Caption}" IsVisible="{Binding HasSteps}" />
+                                <FlexLayout Wrap="Wrap">
+                                    <Button Text="Warranty claim" Margin="0,0,8,4" Style="{StaticResource SecondaryButton}" IsVisible="{Binding CanClaim}" CommandParameter="{Binding .}"
+                                            Command="{Binding ClaimCommand, Source={RelativeSource AncestorType={x:Type vm:SerialsViewModel}}, x:DataType=vm:SerialsViewModel}" />
+                                    <Button Text="Mark checked" Margin="0,0,8,4" Style="{StaticResource SecondaryButton}" IsVisible="{Binding CanCheck}" CommandParameter="{Binding .}"
+                                            Command="{Binding CheckCommand, Source={RelativeSource AncestorType={x:Type vm:SerialsViewModel}}, x:DataType=vm:SerialsViewModel}" />
+                                    <Button Text="Take off the list" Margin="0,0,8,4" Style="{StaticResource SecondaryButton}" IsVisible="{Binding CanTakeOut}" CommandParameter="{Binding .}"
+                                            Command="{Binding TakeOutCommand, Source={RelativeSource AncestorType={x:Type vm:SerialsViewModel}}, x:DataType=vm:SerialsViewModel}" />
+                                </FlexLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsAdding}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding AddTitle}" FontAttributes="Bold" />
+                    <controls:SerialBoxView BindingContext="{Binding NewSerials}" />
+                    <Button Text="Save" Command="{Binding SaveNewCommand}" IsEnabled="{Binding IsNotBusy}" />
+                    <Button Text="Close" Style="{StaticResource SecondaryButton}" Command="{Binding CloseAddCommand}" />
+                </VerticalStackLayout>
+            </Border>
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding HasGaps}">
+                <Label Text="Stock that does not match its serial numbers" FontAttributes="Bold" />
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Gaps}" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ListRow">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <VerticalStackLayout>
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="1" Text="Add" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
+                                            Command="{Binding StartAddCommand, Source={RelativeSource AncestorType={x:Type vm:SerialsViewModel}}, x:DataType=vm:SerialsViewModel}" />
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

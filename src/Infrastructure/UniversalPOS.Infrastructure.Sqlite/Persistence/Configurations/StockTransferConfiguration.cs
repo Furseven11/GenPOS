@@ -41,6 +41,8 @@ internal sealed class StockTransferConfiguration : IEntityTypeConfiguration<Stoc
             o.Property(x => x.UnitCode).HasMaxLength(20);
             o.Property(x => x.BaseUnitCode).HasMaxLength(20);
             o.Ignore(x => x.Open);
+            o.Property(x => x.SerialText).HasColumnName("serials");
+            o.Ignore(x => x.Serials);
             o.HasIndex("TransferId", nameof(StockTransferLine.LineNumber));
         });
         b.Navigation(x => x.Lines).HasField("_lines").UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
@@ -61,6 +63,8 @@ internal sealed class StockTransferConfiguration : IEntityTypeConfiguration<Stoc
                 l.WithOwner().HasForeignKey("EntryId");
                 l.Property<long>("Id").ValueGeneratedOnAdd();
                 l.HasKey("Id");
+                l.Property(x => x.SerialText).HasColumnName("serials");
+                l.Ignore(x => x.Serials);
                 l.HasIndex("EntryId");
             });
             o.Navigation(x => x.Lines).HasField("_lines").UsePropertyAccessMode(PropertyAccessMode.Field);

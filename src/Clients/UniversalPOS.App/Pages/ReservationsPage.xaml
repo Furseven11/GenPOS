@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             x:Class="UniversalPOS.App.Pages.ReservationsPage"
+             x:DataType="vm:ReservationsViewModel"
+             Title="Reservations and pre-orders">
+    <Grid RowDefinitions="Auto,Auto,*" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="700">
+        <VerticalStackLayout Spacing="4">
+            <Label Text="Reservations and pre-orders" Style="{StaticResource Title}" />
+            <Label Text="Items kept for customers who paid a deposit." Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Text="New reservation" Command="{Binding NewCommand}" />
+            <Button Grid.Column="1" Text="New pre-order" Style="{StaticResource SecondaryButton}" Command="{Binding NewPreOrderCommand}" />
+        </Grid>
+        <controls:RecordListView Grid.Row="2" />
+    </Grid>
+</ContentPage>

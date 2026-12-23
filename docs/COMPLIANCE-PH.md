@@ -324,3 +324,16 @@ counter prints `NOT AN INVOICE` until its own is entered.
 - Goods still on the way on December 31: in which branch's year-end inventory list do they belong? The app counts them in neither store and
   shows their value separately.
 - Stores under different TINs: moving goods between them is likely a sale. The app only allows transfers inside one business account.
+
+### Computers and gadgets (Sprint 14)
+
+Built in: one price per product, no surcharge for cards or installments (DTI); a claim is accepted with the receipt **or** the warranty card and is
+marked after 30 days (Consumer Act, RA 7394); no slip says "No return, no exchange". Deposit, quotation and service slips say they are not a sale
+and have their own numbers, outside the sales series.
+
+### Questions for the tax practitioner (added in Sprint 14)
+
+- Deposits on reservations and pre-orders: is VAT due and a sales document needed when the deposit is received, or at pick-up (as built)? What does
+  a deposit count as when the store keeps it after a cancellation?
+- A unit given free under warranty: which document should go with it? The app prints a service slip and records a stock movement at cost, no sale.
+- Is this module a minor or a major change for an accredited version?

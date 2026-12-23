@@ -1,4 +1,5 @@
 using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Gadgets;
 
 namespace UniversalPOS.Domain.Catalog;
 
@@ -27,6 +28,7 @@ public sealed class Product : AuditableEntity, ITenantOwned
     public const int NameMaxLength = 120;
     public const int ReceiptNameMaxLength = 32;
     public const int MaxBarcodes = 20;
+    public const int SpecsMaxLength = 1000;
 
     private readonly List<ProductUnit> _units = [];
     private readonly List<ProductBarcode> _barcodes = [];
@@ -90,6 +92,47 @@ public sealed class Product : AuditableEntity, ITenantOwned
         Bnpc = bnpc;
         Returnable = returnable;
         Touch(now);
+    }
+
+    /// <summary>Whether each unit is known by its own serial or IMEI (Sprint 14).</summary>
+    public SerialTracking SerialTracking { get; private set; }
+
+    /// <summary>The long description ("16GB, 512GB SSD, RTX 4060 …"), apart from the short name (Sprint 14).</summary>
+    public string? Specs { get; private set; }
+
+    /// <summary>Own warranty terms; null when the category's apply (Sprint 14).</summary>
+    public int? WarrantyReplaceDays { get; private set; }
+
+    public int? WarrantyMonths { get; private set; }
+
+    public WarrantyBy? WarrantyBy { get; private set; }
+
+    public WarrantyTerms? Warranty => WarrantyTerms.From(WarrantyReplaceDays, WarrantyMonths, WarrantyBy);
+
+    /// <summary>Serial numbers, specs and warranty (Sprint 14).</summary>
+    public void SetGadgetDetails(SerialTracking serials, string? specs, WarrantyTerms? warranty, DateTimeOffset now)
+    {
+        SetGadget(serials, specs, warranty);
+        Touch(now);
+    }
+
+    private void SetGadget(SerialTracking serials, string? specs, WarrantyTerms? warranty)
+    {
+        if (!Enum.IsDefined(serials))
+        {
+            throw new DomainException("Unknown kind of serial number.");
+        }
+
+        if (serials != SerialTracking.None && Type != ProductType.Stock)
+        {
+            throw new DomainException("Only stock items have serial numbers.");
+        }
+
+        Specs = Guard.Optional(specs, "Specs", SpecsMaxLength);
+        SerialTracking = serials;
+        WarrantyReplaceDays = warranty?.ReplaceDays;
+        WarrantyMonths = warranty?.Months;
+        WarrantyBy = warranty?.By;
     }
 
     /// <summary>Lower-case, accent-free name + receipt name + SKU, for "contains" search.</summary>
@@ -247,6 +290,11 @@ public sealed class Product : AuditableEntity, ITenantOwned
         ScPwdQualified = remote.ScPwdQualified;
         Bnpc = remote.Bnpc;
         Returnable = remote.Returnable;
+        if (remote.Gadget is { } gadget)
+        {
+            SetGadget(gadget.Serials, gadget.Specs, gadget.Warranty);
+        }
+
         IsActive = remote.IsActive;
         _units.RemoveAll(u => u.UnitId != BaseUnitId);
         _units.AddRange(units.Select(u => new ProductUnit(u.UnitId, u.QuantityInBase)));
@@ -267,6 +315,11 @@ public sealed class Product : AuditableEntity, ITenantOwned
         var receipt = Guard.Optional(receiptName, "Receipt name", ReceiptNameMaxLength);
         ReceiptName = receipt ?? (Name.Length <= ReceiptNameMaxLength ? Name : Name[..ReceiptNameMaxLength].TrimEnd());
         Type = type;
+        if (type != ProductType.Stock)
+        {
+            SerialTracking = SerialTracking.None;
+        }
+
         TaxCategoryId = Guard.NotEmpty(taxCategoryId, "Tax category");
         CategoryId = categoryId == Guid.Empty ? null : categoryId;
         BrandId = brandId == Guid.Empty ? null : brandId;
@@ -323,4 +376,8 @@ public sealed record RemoteProduct(
     bool Returnable,
     bool IsActive,
     IReadOnlyList<(Guid UnitId, Quantity QuantityInBase)> Units,
-    IReadOnlyList<(string Code, Guid UnitId)> Barcodes);
+    IReadOnlyList<(string Code, Guid UnitId)> Barcodes,
+    RemoteGadget? Gadget = null);
+
+/// <summary>Serials, specs and warranty from the server; a copy written by an app from before Sprint 14 has none and changes nothing.</summary>
+public sealed record RemoteGadget(SerialTracking Serials, string? Specs, WarrantyTerms? Warranty);

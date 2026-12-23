@@ -61,6 +61,7 @@ public sealed partial class StoreModulesViewModel(CommandRunner runner, INavigat
                 PlanFeatures.Store => (Icons.Storefront, "Store: grocery, sari-sari, agrivet", "Scan items, sell by kilo or sack, wholesale prices."),
                 PlanFeatures.Food => (Icons.Restaurant, "Carinderia and restaurant", "Serve first, pay later. Open orders, bills and split bills."),
                 PlanFeatures.FastFood => (Icons.LunchDining, "Fast food and café", "Pay first with a big order number. Sizes, meals and a ready list."),
+                PlanFeatures.Gadgets => (Icons.Smartphone, "Computers and gadgets", "Serial numbers, warranty, repairs, PC quotations, deposits and installments."),
                 _ => (Icons.CurrencyExchange, "E-wallet, load and bills", "Cash-in, cash-out, load and bills payment."),
             };
             Modules.Add(new ModuleSwitch(r.Module, icon, title, detail, r.IsOn, r.Locked));
@@ -71,7 +72,8 @@ public sealed partial class StoreModulesViewModel(CommandRunner runner, INavigat
     private async Task SaveAsync()
     {
         bool On(string module) => Modules.FirstOrDefault(m => m.Module == module)?.IsOn == true;
-        var choice = new StoreModuleChoice(On(PlanFeatures.Store), On(PlanFeatures.Food), On(PlanFeatures.FastFood), On(PlanFeatures.EServices));
+        var choice = new StoreModuleChoice(On(PlanFeatures.Store), On(PlanFeatures.Food), On(PlanFeatures.FastFood), On(PlanFeatures.EServices),
+            On(PlanFeatures.Gadgets));
         if (!await RunAsync(async (sp, approvalId) =>
                 await sp.GetRequiredService<StoreModulesHandler>().SaveAsync(new SaveStoreModulesCommand(choice, approvalId))))
         {

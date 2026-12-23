@@ -18,8 +18,9 @@ public static class InventoryEvents
 }
 
 /// <param name="UnitCost">Cost of one <paramref name="UnitId"/> (deliveries and opening stock); ignored otherwise.</param>
+/// <param name="Serials">Serial numbers of the units (Sprint 14). There may be fewer than units: the rest can be added later.</param>
 public sealed record StockLineInput(Guid ProductId, Guid UnitId, decimal Quantity, decimal? UnitCost = null,
-    StockLineDirection Direction = StockLineDirection.In);
+    StockLineDirection Direction = StockLineDirection.In, IReadOnlyList<string>? Serials = null);
 
 public sealed record CreateStockDocumentCommand(StockDocumentType Type, Guid? ApprovalId = null);
 
@@ -102,7 +103,8 @@ public sealed class InventoryHandler(
     IOutboxWriter outbox,
     IAuditLog auditLog,
     IIdGenerator ids,
-    IClock clock)
+    IClock clock,
+    Gadgets.SerialLedger serials)
 {
     /// <summary>Permission needed to create, edit and post each document type (counts post with inventory.adjust).</summary>
     public static string EditPermission(StockDocumentType type) => type switch
@@ -213,6 +215,8 @@ public sealed class InventoryHandler(
         foreach (var input in inputs ?? [])
         {
             var product = await StockProductAsync(actor, input.ProductId, ct);
+            var units = product.SerialTracking == Domain.Gadgets.SerialTracking.None ? []
+                : await serials.ReadAsync(actor.BranchId, product.Id, product.Name, product.SerialTracking, input.Serials, ct);
             lines.Add(Rule(() =>
             {
                 var qty = new Quantity(input.Quantity);
@@ -225,7 +229,9 @@ public sealed class InventoryHandler(
                 var receiving = type is StockDocumentType.Delivery or StockDocumentType.Opening;
                 var cost = receiving ? new Money(input.UnitCost ?? 0m) : Money.Zero;
                 var direction = receiving ? StockLineDirection.In : input.Direction;
-                return new StockDocumentLine(product.Id, input.UnitId, qty, new Quantity(qty.Value * perUnit.Value), cost, direction);
+                Gadgets.SerialLedger.CheckCount(product.Name, units.Count, qty.Value * perUnit.Value, exact: false);
+                return new StockDocumentLine(product.Id, input.UnitId, qty, new Quantity(qty.Value * perUnit.Value), cost, direction,
+                    serials: units.Select(u => u.Text).ToList());
             }));
         }
 
@@ -352,7 +358,7 @@ public sealed class InventoryHandler(
             var d = new StockDocument(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, original.Type, now, actor.UserId);
             d.MarkAsReversalOf(original);
             d.ReplaceLines(original.Lines.Select(l => new StockDocumentLine(l.ProductId, l.UnitId, l.Quantity, l.QuantityInBase, l.UnitCost,
-                l.Direction == StockLineDirection.In ? StockLineDirection.Out : StockLineDirection.In)), now);
+                l.Direction == StockLineDirection.In ? StockLineDirection.Out : StockLineDirection.In, serials: l.Serials)), now);
             return d;
         });
 
@@ -385,6 +391,8 @@ public sealed class InventoryHandler(
             lot.MarkReversed();
         }
 
+        var units = await SerialsAsync(actor, original, reversing: true, cancellationToken);
+
         await unitOfWork.ExecuteAsync(async ct =>
         {
             var number = await numberer.NextAsync(actor.BranchId, actor.DeviceId, Prefix(original.Type), ct);
@@ -393,6 +401,7 @@ public sealed class InventoryHandler(
             await purchasing.ReverseAsync(actor, original, reversal, ct);
             newBalances.ForEach(stock.Add);
             newMovements.ForEach(stock.Add);
+            await serials.RecordAsync(actor, now, units.Select(u => u with { DocumentId = reversal.Id, DocumentNumber = number }).ToList(), ct);
             await outbox.EnqueueAsync(InventoryEvents.DocumentPosted, "stock_document", reversal.Id, Payload(reversal, newMovements), ct);
             await auditLog.AppendAsync(new AuditEntry("stock.document_reversed", "stock_document", original.Id, actor.TenantId, actor.BranchId,
                 actor.DeviceId, actor.UserId, null,
@@ -537,6 +546,7 @@ public sealed class InventoryHandler(
                 break;
         }
 
+        var units = await SerialsAsync(actor, doc, reversing: false, cancellationToken);
         await unitOfWork.ExecuteAsync(async ct =>
         {
             var number = await numberer.NextAsync(actor.BranchId, actor.DeviceId, Prefix(doc.Type), ct);
@@ -549,6 +559,7 @@ public sealed class InventoryHandler(
             newBalances.ForEach(stock.Add);
             movements.ForEach(stock.Add);
             lots.ForEach(stock.Add);
+            await serials.RecordAsync(actor, now, units.Select(u => u with { DocumentId = doc.Id, DocumentNumber = number }).ToList(), ct);
             if (plan is not null)
             {
                 slip = await purchasing.WriteAsync(actor, doc, plan, width, ct);
@@ -568,6 +579,42 @@ public sealed class InventoryHandler(
                 })), ct);
         }, cancellationToken);
         return slip;
+    }
+
+    /// <summary>What posting (or reversing) this document does to its serial numbers, checked before anything is written.</summary>
+    private async Task<List<Gadgets.SerialChange>> SerialsAsync(Actor actor, StockDocument doc, bool reversing, CancellationToken ct)
+    {
+        var changes = new List<Gadgets.SerialChange>();
+        var seen = new HashSet<(Guid, string)>();
+        foreach (var line in doc.Lines.Where(l => l.Serials.Count > 0))
+        {
+            var product = await products.GetAsync(line.ProductId, ct) ?? throw new ValidationException("Product not found.");
+            var units = line.Serials.Select(Gadgets.GadgetSales.Split).ToList();
+            if (units.FirstOrDefault(u => !seen.Add((product.Id, u.First))) is { } twice)
+            {
+                throw new ValidationException($"{product.Name}: {twice.Display} is on two lines.");
+            }
+
+            var comesIn = (line.Direction == StockLineDirection.In) != reversing;
+            if (comesIn)
+            {
+                await serials.EnsureNotHereAsync(actor.BranchId, product.Id, product.Name, units, ct);
+            }
+            else
+            {
+                await serials.EnsureCanLeaveAsync(actor.BranchId, product.Id, product.Name, units, null, ct);
+            }
+
+            var type = !comesIn ? Domain.Gadgets.SerialEntryType.Removed
+                : reversing ? Domain.Gadgets.SerialEntryType.BackInStock
+                : doc.Type == StockDocumentType.Delivery ? Domain.Gadgets.SerialEntryType.Received
+                : Domain.Gadgets.SerialEntryType.Registered;
+            var note = reversing ? "Document reversed" : doc.Reason is { } reason ? ReasonText(reason) : null;
+            changes.AddRange(units.Select(u => new Gadgets.SerialChange(product.Id, product.Sku, product.Name, u, type, Party: comesIn ? doc.Supplier : null,
+                Note: note)));
+        }
+
+        return changes;
     }
 
     /// <summary>The delivery's supplier text: the listed supplier's name when one was picked.</summary>
@@ -683,6 +730,15 @@ public sealed class InventoryHandler(
 
         return result;
     }
+
+    private static string ReasonText(AdjustmentReason reason) => reason switch
+    {
+        AdjustmentReason.Damage => "Damaged",
+        AdjustmentReason.Spoilage => "Spoiled",
+        AdjustmentReason.TheftOrLoss => "Theft or loss",
+        AdjustmentReason.OwnUse => "Own use",
+        _ => reason.ToString(),
+    };
 
     internal static string Prefix(StockDocumentType type) => type switch
     {

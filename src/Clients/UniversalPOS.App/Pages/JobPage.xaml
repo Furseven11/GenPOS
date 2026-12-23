@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             x:Class="UniversalPOS.App.Pages.JobPage"
+             x:DataType="vm:JobViewModel"
+             Title="Claim or repair">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+
+            <!-- Taking a unit in -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsNew}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Warranty claim" Command="{Binding ChooseClaimCommand}" Style="{StaticResource SecondaryButton}">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsClaim}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                    <Setter Property="TextColor" Value="White" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Button Grid.Column="1" Text="Repair" Command="{Binding ChooseRepairCommand}" Style="{StaticResource SecondaryButton}">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsRepair}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                    <Setter Property="TextColor" Value="White" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Entry Text="{Binding Serial, Mode=TwoWay}" Placeholder="Serial number or IMEI (if it has one)" ReturnCommand="{Binding LookUpCommand}" MaxLength="121" />
+                        <Button Grid.Column="1" Text="Look up" Style="{StaticResource SecondaryButton}" Command="{Binding LookUpCommand}" />
+                    </Grid>
+                    <Label Text="{Binding FoundText}" Style="{StaticResource Caption}" IsVisible="{Binding HasFound}" />
+                    <Button Text="Ask the other stores (needs internet)" Style="{StaticResource SecondaryButton}" Command="{Binding AskOthersCommand}" IsVisible="{Binding CanAskOthers}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Entry Text="{Binding ItemName, Mode=TwoWay}" Placeholder="Item (e.g. 650W power supply)" MaxLength="120" />
+                        <Button Grid.Column="1" Text="Choose" Style="{StaticResource SecondaryButton}" Command="{Binding ChooseItemCommand}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Entry Text="{Binding CustomerName, Mode=TwoWay}" Placeholder="Customer name" MaxLength="100" />
+                        <Button Grid.Column="1" Text="Choose" Style="{StaticResource SecondaryButton}" Command="{Binding ChooseCustomerCommand}" />
+                    </Grid>
+                    <Entry Text="{Binding Phone, Mode=TwoWay}" Placeholder="Phone (optional)" Keyboard="Telephone" MaxLength="30" />
+                    <Entry Text="{Binding Problem, Mode=TwoWay}" Placeholder="Problem (e.g. does not turn on)" MaxLength="500" />
+                    <Entry Text="{Binding Accessories, Mode=TwoWay}" Placeholder="What came with it (e.g. charger, box)" MaxLength="300" />
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding IsClaim}">
+                        <Label Text="From the receipt or the warranty card" Style="{StaticResource Caption}" />
+                        <Entry Text="{Binding SaleNumber, Mode=TwoWay}" Placeholder="Receipt or warranty card number" MaxLength="40" />
+                        <Label Text="Date of sale" Style="{StaticResource Caption}" />
+                        <controls:DateField Value="{Binding SoldOn, Mode=TwoWay}" IsOptional="True" />
+                        <Label Text="Warranty ends (only when the app does not know it)" Style="{StaticResource Caption}" />
+                        <controls:DateField Value="{Binding WarrantyUntil, Mode=TwoWay}" IsOptional="True" />
+                    </VerticalStackLayout>
+                    <Button Text="Take in and print the slip" Command="{Binding OpenJobCommand}" IsEnabled="{Binding IsNotBusy}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- The open job -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsOpened}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding StatusText}" FontAttributes="Bold" FontSize="18" />
+                    <Label Text="{Binding Alert}" TextColor="{StaticResource WarningText}" IsVisible="{Binding HasAlert}" />
+                    <Label Text="{Binding Details}" />
+                </VerticalStackLayout>
+            </Border>
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsOpened}">
+                <Button Text="Start checking" Command="{Binding CheckCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanCheck}" />
+                <Button Text="Ready for pick-up" Command="{Binding MakeReadyCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanMakeReady}" />
+                <Button Text="Send to the supplier" Style="{StaticResource SecondaryButton}" Command="{Binding SendCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanSend}" />
+                <Button Text="Back from the supplier" Command="{Binding TakeBackCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanTakeBack}" />
+                <Button Text="{Binding BillText}" Command="{Binding BillCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanBill}" />
+                <Button Text="Hand back to the customer" Command="{Binding ReleaseCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanRelease}" />
+                <Button Text="Replace the unit" Style="{StaticResource SecondaryButton}" Command="{Binding StartSwapCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanSwap}" />
+                <Button Text="Settle the bad unit" Style="{StaticResource SecondaryButton}" Command="{Binding SettleCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanSettle}" />
+            </VerticalStackLayout>
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding ShowSwap}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding SwapTitle}" FontAttributes="Bold" />
+                    <Label Text="No sale and no money: the new unit leaves the stock and keeps the first warranty dates." Style="{StaticResource Caption}" />
+                    <controls:SerialBoxView BindingContext="{Binding SwapSerial}" />
+                    <Button Text="Give this unit" Command="{Binding SwapCommand}" IsEnabled="{Binding IsNotBusy}" />
+                    <Button Text="Give another product" Style="{StaticResource SecondaryButton}" Command="{Binding SwapOtherProductCommand}" />
+                    <Button Text="Close" Style="{StaticResource SecondaryButton}" Command="{Binding CloseSwapCommand}" />
+                </VerticalStackLayout>
+            </Border>
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding CanEditLines}">
+                <Label Text="Parts and labor. A part given free under warranty has the price 0." Style="{StaticResource Caption}" />
+                <controls:AgreedLinesView />
+                <Button Text="Save parts and labor" Style="{StaticResource SecondaryButton}" Command="{Binding SaveLinesCommand}" IsEnabled="{Binding IsNotBusy}" />
+            </VerticalStackLayout>
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsOpened}">
+                <Button Text="Add a note" Style="{StaticResource SecondaryButton}" Command="{Binding AddNoteCommand}" IsEnabled="{Binding IsNotBusy}" />
+                <Button Text="Print the slip" Style="{StaticResource SecondaryButton}" Command="{Binding PrintSlipCommand}" IsEnabled="{Binding IsNotBusy}" />
+                <Button Text="Cancel this job" Style="{StaticResource SecondaryButton}" Command="{Binding CancelJobCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanCancel}" />
+            </VerticalStackLayout>
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsOpened}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="What happened" FontAttributes="Bold" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Steps}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ListRow">
+                                <VerticalStackLayout>
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+            <Label Text="{Binding SlipText}" FontFamily="monospace" FontSize="12" IsVisible="{Binding HasSlip}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -25,6 +25,16 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.OpenSack, typeof(OpenSackPage));
         Routing.RegisterRoute(Routes.Transfers, typeof(TransfersPage));
         Routing.RegisterRoute(Routes.Transfer, typeof(TransferPage));
+        Routing.RegisterRoute(Routes.Gadgets, typeof(GadgetsPage));
+        Routing.RegisterRoute(Routes.Serials, typeof(SerialsPage));
+        Routing.RegisterRoute(Routes.Jobs, typeof(JobsPage));
+        Routing.RegisterRoute(Routes.Job, typeof(JobPage));
+        Routing.RegisterRoute(Routes.Quotations, typeof(QuotationsPage));
+        Routing.RegisterRoute(Routes.Quotation, typeof(QuotationPage));
+        Routing.RegisterRoute(Routes.Reservations, typeof(ReservationsPage));
+        Routing.RegisterRoute(Routes.Reservation, typeof(ReservationPage));
+        Routing.RegisterRoute(Routes.Installments, typeof(InstallmentsPage));
+        Routing.RegisterRoute(Routes.GadgetSettings, typeof(GadgetSettingsPage));
         Routing.RegisterRoute(Routes.Till, typeof(TillPage));
         Routing.RegisterRoute(Routes.FoodTill, typeof(TillPage));
         Routing.RegisterRoute(Routes.Sales, typeof(SalesPage));

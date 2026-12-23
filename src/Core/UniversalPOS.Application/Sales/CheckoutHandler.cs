@@ -57,7 +57,7 @@ internal static class StoreTime
 /// Completes, voids and reprints sales; holds and resumes carts. A completed sale is written with its stock movements,
 /// outbox event and audit entry in one unit of work, and is never changed afterwards.
 /// </summary>
-public sealed class CheckoutHandler(
+public sealed partial class CheckoutHandler(
     IAuthorizationService authorization,
     PermissionResolver permissionResolver,
     Licensing.LicenceGate licences,
@@ -79,7 +79,8 @@ public sealed class CheckoutHandler(
     ComplianceService compliance,
     IDiscountBeneficiaryRepository beneficiaries,
     Cash.CashDrawer drawer,
-    Food.OpenOrderHandler openOrders)
+    Food.OpenOrderHandler openOrders,
+    Gadgets.GadgetSales gadgets)
 {
     public const string SalePrefix = "SAL";
     public const string VoidPrefix = "VOD";
@@ -123,10 +124,12 @@ public sealed class CheckoutHandler(
             await EnsureModuleAsync(actor, command.Cart, cancellationToken);
         }
 
+        var goods = await gadgets.PrepareAsync(actor, command, priced, cancellationToken);
+        priced = goods.Priced;
         var fastOrder = command.Cart.FastFood ? await openOrders.PrepareFastAsync(actor, command.Cart, priced.Cart, command.TicketWidth, cancellationToken) : null;
 
         var tip = await TipAsync(actor, command, priced, cancellationToken);
-        var tenders = Tenders(priced.Settings, command.Tenders, tip);
+        var tenders = Tenders(priced.Settings, goods.Tenders, tip);
         var charged = new Money(tenders.Where(t => t.MethodCode == PaymentMethodSetting.AccountCode).Sum(t => t.Given.Amount));
         var customerId = command.Cart.CustomerId is { } cid && cid != Guid.Empty ? cid : (Guid?)null;
         CreditCheck? credit = null;
@@ -212,6 +215,7 @@ public sealed class CheckoutHandler(
             sale = Rule(() => new Sale(saleId, actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, number, command.Cart.PriceMode,
                 customerName, priced.Drafts, priced.SaleDiscount, tenders, now, actor.ApprovedBy, customer?.Id, extras));
             sales.Add(sale);
+            await gadgets.RecordSaleAsync(actor, goods, sale, now, ct);
             if (openOrder is not null)
             {
                 await openOrders.ClosePaidAsync(actor, openOrder, command.Cart, sale, ct);
@@ -317,7 +321,7 @@ public sealed class CheckoutHandler(
     private async Task EnsureModuleAsync(Actor actor, CartInput cart, CancellationToken ct)
     {
         var modules = await pricer.ModulesAsync(actor.TenantId, ct);
-        var (on, name) = cart.OrderType == OrderType.None ? (modules.Store, "Store selling")
+        var (on, name) = cart.OrderType == OrderType.None ? (modules.Sell, "Store selling")
             : cart.FastFood ? (modules.FastFood, "Fast food and café")
             : (modules.Food, "Carinderia");
         if (!on)
@@ -396,6 +400,7 @@ public sealed class CheckoutHandler(
             throw new ValidationException("This sale has returns; it can't be voided. Return the rest of the items instead.");
         }
 
+        await gadgets.EnsureCanVoidAsync(actor, sale, cancellationToken);
         var movements = await stock.ListMovementsByDocumentAsync(sale.Id, cancellationToken);
         var header = await HeaderAsync(sale, cancellationToken);
         var approver = actor.ApprovedBy is { } a ? (await users.GetAsync(a, cancellationToken))?.DisplayName : null;
@@ -422,6 +427,7 @@ public sealed class CheckoutHandler(
             Rule(() => sale.MarkVoided(saleVoid.Id));
             sales.Add(saleVoid);
             await openOrders.StopForSaleAsync(actor, sale, ct);
+            await gadgets.RecordVoidAsync(actor, sale, number, now, ct);
             await compliance.AddTotalsAsync(actor, DocumentTypes.Void, saleVoid.Id, seriesNumber, TotalsDelta.ForVoid(sale), ct);
             drawer.Record(actor, shift, Domain.Cash.CashMovementKind.SaleVoid, saleVoid.Id, seriesNumber,
                 sale.Payments.Select(p => new Cash.DrawerLine(p.MethodCode, p.MethodName, methodSettings.Method(p.MethodCode)?.IsCash == true,
@@ -862,6 +868,9 @@ public sealed class CheckoutHandler(
             l.SpecialShare,
             l.Note,
             l.ParentLineNumber,
+            Serials = l.SerialText is null ? null : l.Serials,
+            l.SalespersonId,
+            l.SalespersonName,
         }),
         Payments = s.Payments.Select(p => new
         {

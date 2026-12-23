@@ -3,6 +3,20 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.26.0 — computers and gadgets (unreleased) — minor (to confirm, docs/COMPLIANCE-PH.md)
+
+- **New module Computers and gadgets**, off until switched on: serial numbers and IMEIs from delivery to sale, on transfers and returns, with a
+  lookup of every unit. The receipt prints the serial and the warranty.
+- **Warranty** per category or product; claims and paid repairs as job orders with a slip. A swapped unit keeps the first warranty dates and
+  needs a manager.
+- **Quotations and PC builds** with prices that hold until a date, sold at the till, and ready-made packages.
+- **Reservations and pre-orders** with a deposit slip; the deposit is used at pick-up.
+- **Installments**: lender, months and approval code on the payment, and what each lender still owes.
+- **Sold by** per item, new reports, and *Reports › Computers & gadgets* on the portal with a serial search over all stores.
+- With the module off nothing changes in sales, numbering, totals, tax or X/Z. Deposits go through the cash drawer and are not sales.
+- New permissions for serials, quotations, reservations, jobs and installments. Local migration `S14_Gadgets`; the app backs up first.
+  Update the server first (migration `S14_Gadgets`). `com.universalpos.app` 0.26.0 (28).
+
 ## 0.25.0 — stock transfers between stores (unreleased) — minor
 
 - **Transfers between stores**: send goods to another store of the business, print a slip, count them in at the other store by scan or with

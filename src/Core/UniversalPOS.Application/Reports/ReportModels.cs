@@ -52,6 +52,14 @@ public enum ReportKind
     FastMeals = 82,
     IngredientsUsed = 83,
     FoodCost = 84,
+
+    // Computers and gadgets (Sprint 14)
+    SalesBySalesperson = 90,
+    OpenClaims = 91,
+    UnitsAtSuppliers = 92,
+    UnclaimedItems = 93,
+    SerialsNotMatching = 94,
+    LendersOwe = 95,
 }
 
 public enum BirReportKind

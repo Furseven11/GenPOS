@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             x:Class="UniversalPOS.App.Pages.QuotationPage"
+             x:DataType="vm:QuotationViewModel"
+             Title="Quotation">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
+            <VerticalStackLayout Spacing="4">
+                <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+                <Label Text="{Binding StatusText}" Style="{StaticResource Caption}" />
+            </VerticalStackLayout>
+            <Label Text="{Binding Notice}" TextColor="{StaticResource WarningText}" IsVisible="{Binding HasNotice}" />
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsEnabled="{Binding CanEdit}">
+                <VerticalStackLayout Spacing="8">
+                    <Entry Text="{Binding Name, Mode=TwoWay}" Placeholder="{Binding NameHint}" MaxLength="100" />
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding IsQuotation}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Entry Text="{Binding CustomerName, Mode=TwoWay}" Placeholder="Customer name" MaxLength="100" />
+                            <Button Grid.Column="1" Text="Choose" Style="{StaticResource SecondaryButton}" Command="{Binding ChooseCustomerCommand}" />
+                        </Grid>
+                        <Entry Text="{Binding Phone, Mode=TwoWay}" Placeholder="Phone (optional)" Keyboard="Telephone" MaxLength="30" />
+                        <Label Text="Prices hold until" Style="{StaticResource Caption}" />
+                        <controls:DateField Value="{Binding ValidUntil, Mode=TwoWay}" IsOptional="True" Placeholder="Usual number of days" />
+                    </VerticalStackLayout>
+                    <Entry Text="{Binding Notes, Mode=TwoWay}" Placeholder="Notes (printed)" MaxLength="500" />
+                </VerticalStackLayout>
+            </Border>
+            <controls:AgreedLinesView IsEnabled="{Binding CanEdit}" />
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+            <VerticalStackLayout Spacing="8">
+                <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanEdit}" />
+                <Button Text="Sell at the till" Style="{StaticResource SecondaryButton}" Command="{Binding SellCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanSell}" />
+                <Button Text="Take a deposit (reservation)" Style="{StaticResource SecondaryButton}" Command="{Binding ReserveCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanSell}" />
+                <Button Text="Print" Style="{StaticResource SecondaryButton}" Command="{Binding PrintCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding IsSaved}" />
+                <Button Text="Make a new quotation from this" Style="{StaticResource SecondaryButton}" Command="{Binding CopyToQuotationCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding IsSaved}" />
+                <Button Text="Keep as a ready-made package" Style="{StaticResource SecondaryButton}" Command="{Binding CopyToPackageCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanMakePackage}" />
+                <Button Text="{Binding CancelText}" Style="{StaticResource SecondaryButton}" Command="{Binding CancelQuotationCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding CanCancel}" />
+            </VerticalStackLayout>
+            <Label Text="{Binding SlipText}" FontFamily="monospace" FontSize="12" IsVisible="{Binding HasSlip}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

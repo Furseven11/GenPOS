@@ -24,7 +24,7 @@ public sealed record TransferMovementPayload(Guid Id, Guid ProductId, string Typ
 }
 
 public sealed record TransferLinePayload(int LineNumber, Guid ProductId, string Sku, string ProductName, Guid UnitId, string UnitCode,
-    decimal UnitSize, string BaseUnitCode, decimal QuantityInBase, decimal UnitCost);
+    decimal UnitSize, string BaseUnitCode, decimal QuantityInBase, decimal UnitCost, IReadOnlyList<string>? Serials = null);
 
 /// <param name="BranchId">The sending store (every record carries the store of the device that sent it).</param>
 public sealed record TransferSentPayload(Guid Id, Guid TenantId, Guid BranchId, Guid DeviceId, Guid ToBranchId, string FromStoreName,
@@ -37,7 +37,7 @@ public sealed record TransferSentPayload(Guid Id, Guid TenantId, Guid BranchId, 
         return new(t.Id, t.TenantId, t.FromBranchId, t.FromDeviceId, t.ToBranchId, t.FromStoreName, t.ToStoreName, t.Number!, t.Notes,
             t.SentAt!.Value, t.SentBy!.Value, t.SentByName, t.ApprovedBy,
             t.Lines.Select(l => new TransferLinePayload(l.LineNumber, l.ProductId, l.Sku, l.ProductName, l.UnitId, l.UnitCode, l.UnitSize.Value,
-                l.BaseUnitCode, l.QuantityInBase.Value, l.UnitCost.Amount)).ToList(),
+                l.BaseUnitCode, l.QuantityInBase.Value, l.UnitCost.Amount, l.Serials.Count == 0 ? null : l.Serials)).ToList(),
             movements.Select(TransferMovementPayload.From).ToList());
     }
 
@@ -48,14 +48,14 @@ public sealed record TransferSentPayload(Guid Id, Guid TenantId, Guid BranchId, 
         var transfer = new StockTransfer(Id, TenantId, BranchId, DeviceId, sentAt, SentBy);
         var ordered = Lines.OrderBy(l => l.LineNumber).ToList();
         transfer.SetDraft(ToBranchId, FromStoreName, ToStoreName, Notes, ordered.Select(l => new StockTransferLine(l.ProductId, l.Sku, l.ProductName,
-            l.UnitId, l.UnitCode, new Quantity(l.UnitSize), l.BaseUnitCode, new Quantity(l.QuantityInBase), Money.Zero)), now);
+            l.UnitId, l.UnitCode, new Quantity(l.UnitSize), l.BaseUnitCode, new Quantity(l.QuantityInBase), Money.Zero, l.Serials)), now);
         transfer.MarkSent(Number, transfer.Lines.ToDictionary(l => l.LineNumber, l => new Money(ordered[l.LineNumber - 1].UnitCost)), sentAt, SentBy,
             SentByName, ApprovedBy);
         return transfer;
     }
 }
 
-public sealed record TransferEntryLinePayload(int LineNumber, decimal QuantityInBase);
+public sealed record TransferEntryLinePayload(int LineNumber, decimal QuantityInBase, IReadOnlyList<string>? Serials = null);
 
 /// <param name="Id">The entry's own id; <paramref name="TransferId"/> is the transfer it belongs to.</param>
 public sealed record TransferEntryPayload(Guid Id, Guid TransferId, Guid TenantId, Guid BranchId, Guid DeviceId, string Type, bool MoreComing,
@@ -69,11 +69,12 @@ public sealed record TransferEntryPayload(Guid Id, Guid TransferId, Guid TenantI
         ArgumentNullException.ThrowIfNull(t);
         ArgumentNullException.ThrowIfNull(e);
         return new(e.Id, t.Id, t.TenantId, e.BranchId, e.DeviceId, e.Type.ToString(), e.MoreComing, e.ReversalOfId, e.Note, e.OccurredAt, e.UserId,
-            e.UserName, e.ApprovedBy, e.Lines.Select(l => new TransferEntryLinePayload(l.LineNumber, l.QuantityInBase.Value)).ToList(),
+            e.UserName, e.ApprovedBy, e.Lines.Select(l => new TransferEntryLinePayload(l.LineNumber, l.QuantityInBase.Value,
+                l.Serials.Count == 0 ? null : l.Serials)).ToList(),
             movements.Select(TransferMovementPayload.From).ToList());
     }
 
     public StockTransferEntry ToEntry() => new(Id, Enum.Parse<StockTransferEntryType>(Type), BranchId, DeviceId, UserId, UserName, ApprovedBy,
         MoreComing, ReversalOfId, Note, OccurredAt.ToUniversalTime(),
-        (Lines ?? []).Select(l => new StockTransferEntryLine(l.LineNumber, new Quantity(l.QuantityInBase))));
+        (Lines ?? []).Select(l => new StockTransferEntryLine(l.LineNumber, new Quantity(l.QuantityInBase), l.Serials)));
 }

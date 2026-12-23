@@ -141,6 +141,10 @@ public sealed class PortalDashboardHandler(IPortalQueries queries, IPortalReport
                 await reports.TransfersAsync(actor.TenantId, scope, now - PortalTransfers.LookBack, cancellationToken), now)));
         }
 
+        attention.AddRange(PortalGadgets.Attention(PortalGadgets.Fold(
+            await reports.StoreEventsAsync(actor.TenantId, scope, now - PortalGadgets.LookBack, cancellationToken), [],
+            await reports.SuspectSerialsAsync(actor.TenantId, PortalGadgets.MaxSuspects, cancellationToken), scope, null, now, zone)));
+
         return new PortalDashboardView(
             await queries.BusinessNameAsync(actor.TenantId, cancellationToken) ?? "Your business",
             stores, store, period, zone, count, net, byStore.Sum(s => s.Discounts), byStore.Sum(s => s.VoidCount),

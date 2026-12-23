@@ -402,6 +402,144 @@
                 <p class="muted small">Goods on the way are in neither store's stock. Transfers are made, received and settled on the devices.</p>
             </section>
             break;
+
+        case PortalReportTab.Gadgets when v.Gadgets is { } g:
+            <section class="kpis" aria-label="Totals">
+                <div class="kpi">
+                    <div class="kpi-label"><Icon Name="account_balance" /> Lenders owe</div>
+                    <div class="kpi-value">@Fmt.Peso(g.Lenders.Sum(l => l.Owed))</div>
+                    <div class="kpi-note">@Fmt.Count(g.Lenders.Sum(l => l.Sales)) installment sale(s) not fully paid yet</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label"><Icon Name="payments" /> Deposits held</div>
+                    <div class="kpi-value">@Fmt.Peso(g.Deposits.Sum(d => d.Held))</div>
+                    <div class="kpi-note">@Fmt.Count(g.Deposits.Count) open reservation(s), the customers' money until pick-up</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label"><Icon Name="build" /> Open claims and repairs</div>
+                    <div class="kpi-value">@Fmt.Count(g.Jobs.Count)</div>
+                    <div class="kpi-note">@Fmt.Count(g.Jobs.Count(j => j.Late)) claim(s) past 30 days</div>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2 class="card-title">Find a serial number</h2>
+                <form method="get" action="reports" class="inline-form" role="search">
+                    <input type="hidden" name="tab" value="gadgets" />
+                    <label for="serial" class="sr-only">Serial number or IMEI</label>
+                    <input id="serial" name="serial" class="input" value="@Serial" placeholder="Serial number or IMEI" maxlength="60" />
+                    <button type="submit" class="btn btn-secondary"><Icon Name="search" /> Find in all stores</button>
+                </form>
+                @if (g.Found is { } found)
+                {
+                    @if (found.Count == 0) { <p class="muted">No unit with this serial number was uploaded.</p> }
+                    @foreach (var s in found)
+                    {
+                        <p><strong>@s.ProductName</strong> (@s.Sku), SN @s.Serial<br />
+                            @s.State at @s.StoreName@(s.SaleNumber is null ? string.Empty : $", sale {s.SaleNumber}")@(s.SoldAt is { } at ? ", " + Fmt.When(at, v.Zone) : string.Empty)
+                            @if (s.Warranty is not null) { <br />@($"Warranty: {s.Warranty}") }
+                            @if (s.Supplier is not null) { <br />@($"Supplier: {s.Supplier}") }
+                        </p>
+                        <ul class="muted small">@foreach (var step in s.Steps) { <li>@step</li> }</ul>
+                    }
+                }
+            </section>
+
+            <section class="card">
+                <h2 class="card-title">Sales by salesperson</h2>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th scope="col">Salesperson</th><th scope="col" class="num">Sales</th><th scope="col" class="num">Items</th><th scope="col" class="num">Amount</th></tr></thead>
+                        <tbody>
+                            @if (g.Salespeople.Count == 0) { <tr><td colspan="4" class="empty">No sale has a salesperson in this period.</td></tr> }
+                            @foreach (var s in g.Salespeople)
+                            {
+                                <tr><td>@s.Name</td><td class="num">@Fmt.Count(s.Sales)</td><td class="num">@s.Quantity.ToString("#,##0.###", CultureInfo.InvariantCulture)</td><td class="num">@Fmt.Peso(s.Amount)</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="muted small">Voided sales are left out. Returned items are not taken off here; the device's own report takes them off.</p>
+            </section>
+
+            <section class="card">
+                <h2 class="card-title">Open claims and repairs (@g.Jobs.Count)</h2>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th scope="col">Received</th><th scope="col">Job</th><th scope="col">Store</th><th scope="col">Item</th><th scope="col">Customer</th><th scope="col">Status</th><th scope="col">Sent to</th><th scope="col" class="num">Days</th></tr></thead>
+                        <tbody>
+                            @if (g.Jobs.Count == 0) { <tr><td colspan="8" class="empty">No open claims or repairs.</td></tr> }
+                            @foreach (var j in g.Jobs)
+                            {
+                                <tr>
+                                    <td>@Fmt.When(j.OpenedAt, v.Zone)</td>
+                                    <td>@j.Kind @j.Number</td>
+                                    <td>@j.StoreName</td>
+                                    <td>@j.ItemName@if (j.Serial is not null) { <div class="muted small">SN @j.Serial</div> }</td>
+                                    <td>@j.CustomerName</td>
+                                    <td><Badge Kind="@(j.Late ? "error" : j.Ready ? "success" : "neutral")" Text="@(j.Late ? "Past 30 days, " + j.Status.ToLowerInvariant() : j.Status)" /></td>
+                                    <td>@(j.SentTo ?? "—")</td>
+                                    <td class="num">@j.AgeDays</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2 class="card-title">What lenders owe</h2>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th scope="col">Bank or lender</th><th scope="col" class="num">Sales</th><th scope="col">Oldest</th><th scope="col" class="num">Fees so far</th><th scope="col" class="num">Still owed</th></tr></thead>
+                        <tbody>
+                            @if (g.Lenders.Count == 0) { <tr><td colspan="5" class="empty">Nothing is owed by lenders.</td></tr> }
+                            @foreach (var l in g.Lenders)
+                            {
+                                <tr><td>@l.Lender</td><td class="num">@Fmt.Count(l.Sales)</td><td>@Fmt.When(l.Oldest, v.Zone)</td><td class="num">@Fmt.Peso(l.Fees)</td><td class="num">@Fmt.Peso(l.Owed)</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2 class="card-title">Reservations and pre-orders (@g.Deposits.Count)</h2>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th scope="col">Pick-up</th><th scope="col">Number</th><th scope="col">Store</th><th scope="col">Customer</th><th scope="col">Items</th><th scope="col" class="num">Deposit held</th><th scope="col" class="num">To pay</th></tr></thead>
+                        <tbody>
+                            @if (g.Deposits.Count == 0) { <tr><td colspan="7" class="empty">No open reservations.</td></tr> }
+                            @foreach (var d in g.Deposits)
+                            {
+                                <tr>
+                                    <td>@d.Date.ToString("MMM d, yyyy", CultureInfo.InvariantCulture) @if (d.Overdue) { <Badge Kind="warning" Text="Past date" /> }</td>
+                                    <td>@d.Number</td><td>@d.StoreName</td><td>@d.CustomerName</td><td>@d.Items</td>
+                                    <td class="num">@Fmt.Peso(d.Held)</td><td class="num">@Fmt.Peso(d.ToPay)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2 class="card-title">Serial numbers to check (@g.ToCheck.Count)</h2>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th scope="col">Problem</th><th scope="col">Product</th><th scope="col">Serial</th><th scope="col">Store</th><th scope="col">Sale</th></tr></thead>
+                        <tbody>
+                            @if (g.ToCheck.Count == 0) { <tr><td colspan="5" class="empty">Nothing to check.</td></tr> }
+                            @foreach (var s in g.ToCheck)
+                            {
+                                <tr><td><Badge Kind="@(s.Problem == "Sold without being scanned in" ? "warning" : "error")" Text="@s.Problem" /></td><td>@s.ProductName</td><td>@s.Serial</td><td>@s.StoreName</td><td>@(s.SaleNumber ?? "—")</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="muted small">A manager marks a unit as checked on the device, in Serial numbers.</p>
+            </section>
+            break;
     }
 }
 
@@ -418,6 +556,9 @@
     [SupplyParameterFromQuery(Name = "store")]
     private Guid? StoreId { get; set; }
 
+    [SupplyParameterFromQuery(Name = "serial")]
+    private string? Serial { get; set; }
+
     private PortalReportsView? View { get; set; }
 
     private string ThisMonth { get; set; } = string.Empty;
@@ -427,7 +568,7 @@
     protected override async Task OnParametersSetAsync()
     {
         var actor = (await Auth).User.Actor();
-        View = await Handler.GetAsync(actor, StoreId, PortalPeriod.Parse(Period), PortalReportsView.Parse(TabKey));
+        View = await Handler.GetAsync(actor, StoreId, PortalPeriod.Parse(Period), PortalReportsView.Parse(TabKey), serial: Serial);
         ThisMonth = TimeZoneInfo.ConvertTime(Clock.UtcNow, View.Zone).ToString("yyyy-MM", CultureInfo.InvariantCulture);
     }
 
@@ -444,6 +585,7 @@
         PortalReportTab.EWallet => "E-wallet & bills",
         PortalReportTab.Expenses => "Expenses",
         PortalReportTab.Transfers => "Transfers",
+        PortalReportTab.Gadgets => "Computers & gadgets",
         _ => "Carinderia",
     };
 

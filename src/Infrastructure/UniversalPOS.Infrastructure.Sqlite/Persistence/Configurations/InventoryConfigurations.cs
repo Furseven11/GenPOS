@@ -74,6 +74,8 @@ internal sealed class StockDocumentConfiguration : IEntityTypeConfiguration<Stoc
             o.HasKey("Id");
             o.Property(x => x.Direction).HasConversion<string>().HasMaxLength(10);
             o.Ignore(x => x.UnitCostPerBase);
+            o.Property(x => x.SerialText).HasColumnName("serials");
+            o.Ignore(x => x.Serials);
             o.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
             o.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
             o.HasIndex("DocumentId", nameof(StockDocumentLine.LineNumber));

@@ -186,7 +186,7 @@ public abstract class StockPickerViewModel(CommandRunner runner) : PageViewModel
 
     private void Accept(StockProductPicker picker, ProductDetails details, Guid? unitId)
     {
-        if (!StockProductPicker.IsStock(details))
+        if (StockOnly && !StockProductPicker.IsStock(details))
         {
             ErrorMessage = $"{details.Name} is not a stock item, so it has no stock to count.";
             picker.Clear();
@@ -196,6 +196,9 @@ public abstract class StockPickerViewModel(CommandRunner runner) : PageViewModel
         picker.Choose(details, unitId);
         OnChosen(picker);
     }
+
+    /// <summary>False on screens that also take services and fees.</summary>
+    protected virtual bool StockOnly => true;
 
     /// <summary>Called after an item was chosen.</summary>
     protected virtual void OnChosen(StockProductPicker picker)

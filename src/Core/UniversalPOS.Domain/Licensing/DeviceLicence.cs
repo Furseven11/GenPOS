@@ -26,19 +26,23 @@ public static class PlanFeatures
     /// <summary>Recipes and ingredient stock (Sprint 12).</summary>
     public const string Recipes = "recipes";
 
-    public static IReadOnlyList<string> All { get; } = [Store, Food, FastFood, Recipes, EServices, Credit, Suppliers, Import, Central];
+    /// <summary>Computers and gadgets: serials, warranty, quotations, deposits, installments, repairs (Sprint 14).</summary>
+    public const string Gadgets = "gadgets";
+
+    public static IReadOnlyList<string> All { get; } = [Store, Food, FastFood, Gadgets, Recipes, EServices, Credit, Suppliers, Import, Central];
 
     /// <summary>The ones the portal switches per store (Stores and modules).</summary>
-    public static IReadOnlyList<string> StoreModules { get; } = [Store, Food, FastFood, EServices, Recipes];
+    public static IReadOnlyList<string> StoreModules { get; } = [Store, Food, FastFood, Gadgets, EServices, Recipes];
 
     /// <summary>Kinds of selling: a store keeps at least one of these.</summary>
-    public static IReadOnlyList<string> SellingModules { get; } = [Store, Food, FastFood];
+    public static IReadOnlyList<string> SellingModules { get; } = [Store, Food, FastFood, Gadgets];
 
     public static string Describe(string feature) => feature switch
     {
         Store => "Grocery and store selling",
         Food => "Carinderia",
         FastFood => "Fast food and café",
+        Gadgets => "Computers and gadgets",
         Recipes => "Recipes and ingredients",
         EServices => "E-wallet, load and bills",
         Credit => "Utang (customer credit)",

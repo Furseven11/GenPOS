@@ -5,6 +5,7 @@ using UniversalPOS.Contracts.Sync;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Customers;
+using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Domain.Identity;
 using UniversalPOS.Domain.Organization;
 using UniversalPOS.Domain.Purchasing;
@@ -32,7 +33,8 @@ public sealed class MasterDataApplier(
     IRoleRepository roles,
     IUserRepository users,
     IAppSettingsRepository settings,
-    Inventory.StockTransferApplier transfers)
+    Inventory.StockTransferApplier transfers,
+    Gadgets.GadgetApplier gadgets)
 {
     private const int MaxPinResets = 500;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -44,6 +46,12 @@ public sealed class MasterDataApplier(
         if (p.ValueKind != JsonValueKind.Object || (Id(p, "tenantId") is { } t && t != tenantId))
         {
             return "The record is not for this business.";
+        }
+
+        if (Gadgets.GadgetEvents.Shared.Contains(change.Kind))
+        {
+            await gadgets.ApplyAsync(change, ct);
+            return null;
         }
 
         var at = Time(p, "updatedAt") ?? Time(p, "createdAt") ?? DateTimeOffset.UtcNow;
@@ -348,9 +356,12 @@ public sealed class MasterDataApplier(
             categories.Add(local);
         }
 
-        local.ApplyRemote(name, parent, Bool(p, "isActive") ?? true, c.RowVersion, at);
+        local.ApplyRemote(name, parent, Bool(p, "isActive") ?? true, c.RowVersion, at, p.TryGetProperty("warrantyMonths", out _), Warranty(p));
         return null;
     }
+
+    private static WarrantyTerms? Warranty(JsonElement p) => WarrantyTerms.From(NullableInt(p, "warrantyReplaceDays"), NullableInt(p, "warrantyMonths"),
+        Enum.TryParse<WarrantyBy>(Text(p, "warrantyBy"), out var by) ? by : null);
 
     private async Task<string?> BrandAsync(Guid tenantId, SyncChangeDto c, JsonElement p, DateTimeOffset at, CancellationToken ct)
     {
@@ -432,7 +443,8 @@ public sealed class MasterDataApplier(
             .Select(b => (Text(b, "code")!, Id(b, "unitId")!.Value)).ToList();
         var remote = new RemoteProduct(Text(p, "sku") ?? string.Empty, Text(p, "name") ?? "?", Text(p, "receiptName"), type, baseUnit, taxCategory,
             Id(p, "categoryId"), Id(p, "brandId"), Bool(p, "allowPriceOverride") ?? false, Bool(p, "scPwdQualified") ?? false, Bool(p, "bnpc") ?? false,
-            Bool(p, "returnable") ?? true, Bool(p, "isActive") ?? true, packs, codes);
+            Bool(p, "returnable") ?? true, Bool(p, "isActive") ?? true, packs, codes,
+            Enum.TryParse<SerialTracking>(Text(p, "serialTracking"), out var serials) ? new RemoteGadget(serials, Text(p, "specs"), Warranty(p)) : null);
 
         // Everything it points to must be here first (it usually is: those records come earlier in the download).
         var unitIds = (await units.ListAsync(tenantId, ct)).Select(u => u.Id).ToHashSet();

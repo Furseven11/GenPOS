@@ -49,3 +49,13 @@ public sealed record CancelTransferRequest(Guid EntryId, DateTimeOffset At, Guid
 
 /// <param name="EntryId">The id to record the cancellation under: the first one asked for this transfer.</param>
 public sealed record CancelTransferResponse(Guid EntryId);
+
+/// <summary>What the business knows about a serial number in all its stores (Sprint 14), newest unit first.</summary>
+public sealed record SerialLookupResponse(IReadOnlyList<SerialLookupUnit> Units);
+
+/// <param name="State">As shown on the screen ("Sold", "In stock").</param>
+public sealed record SerialLookupUnit(string StoreName, Guid ProductId, string Sku, string ProductName, string Serial, string? Serial2, string State,
+    string? SupplierName, string? SaleNumber, DateTimeOffset? SoldAt, DateOnly? ReplaceUntil, DateOnly? WarrantyUntil, string? WarrantyBy,
+    IReadOnlyList<SerialLookupStep> Steps);
+
+public sealed record SerialLookupStep(DateTimeOffset At, string What, string? Number, string? Party);

@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              x:Class="UniversalPOS.App.Pages.ProductEditPage"
              x:DataType="vm:ProductEditViewModel"
              Title="Product">
@@ -168,6 +169,19 @@
                         <Label Text="Can be returned" VerticalOptions="Center" />
                     </HorizontalStackLayout>
                     <Button Text="Save these settings" Command="{Binding SaveComplianceFlagsCommand}" IsVisible="{Binding CanManage}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Computers and gadgets: serial numbers, specs, warranty -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding ShowGadget}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Serial numbers, specs and warranty" FontAttributes="Bold" />
+                    <Picker Title="Serial numbers" ItemsSource="{Binding SerialKinds}" SelectedIndex="{Binding SerialKindIndex, Mode=TwoWay}" />
+                    <Label Text="Specs" Style="{StaticResource Caption}" />
+                    <Editor Text="{Binding Specs, Mode=TwoWay}" Placeholder="e.g. 16GB DDR5 6000, CL36" AutoSize="TextChanges" MaxLength="1000" />
+                    <controls:WarrantyEntryView BindingContext="{Binding Warranty}" />
+                    <Label Text="Leave both boxes blank to use the warranty of the category. Type 0 for no warranty." Style="{StaticResource Caption}" />
+                    <Button Text="Save these details" Command="{Binding SaveGadgetCommand}" IsVisible="{Binding CanManage}" />
                 </VerticalStackLayout>
             </Border>
 

@@ -24,6 +24,7 @@ public sealed class TillService(
     IFoodSettingsRepository foodSettings,
     Licensing.LicenceGate licences,
     IMenuAvailabilityRepository menuAvailability,
+    ISerialRepository serials,
     IClock clock)
 {
     public const int DefaultTileCount = 60;
@@ -59,6 +60,33 @@ public sealed class TillService(
         // A typed SKU works like a barcode for the base unit.
         var bySku = await products.GetBySkuAsync(actor.TenantId, code, cancellationToken);
         return bySku is { IsActive: true } ? (bySku.Id, bySku.BaseUnitId) : null;
+    }
+
+    /// <summary>
+    /// A serial number scanned at the till instead of the box's barcode (Sprint 14): its product, base unit and serial, or null.
+    /// A unit that is not for sale comes back too, so checkout can say where it is.
+    /// </summary>
+    public async Task<(Guid ProductId, Guid UnitId, string Serial)?> ScanSerialAsync(string code, CancellationToken cancellationToken = default)
+    {
+        var actor = authorization.RequireSignedIn();
+        string serial;
+        try
+        {
+            serial = Domain.Gadgets.UnitSerial.Normalize(code);
+        }
+        catch (Domain.Common.DomainException)
+        {
+            return null;
+        }
+
+        var units = await serials.FindAsync(actor.BranchId, serial, cancellationToken);
+        if ((units.FirstOrDefault(u => u.CanBeSold) ?? (units.Count > 0 ? units[0] : null)) is not { } unit)
+        {
+            return null;
+        }
+
+        var product = await products.GetAsync(unit.ProductId, cancellationToken);
+        return product is { IsActive: true } ? (product.Id, product.BaseUnitId, unit.UnitSerial.Text) : null;
     }
 
     /// <summary>

@@ -7,9 +7,12 @@ using UniversalPOS.App.Hardware;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Sales;
+using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Domain.Sales;
 
 namespace UniversalPOS.App.ViewModels;
+
+public sealed record SaleLineRow(SaleLineView Line, string Title, string Detail, bool CanClaim);
 
 /// <summary>One sale: lines, payments, reprint (marked REPRINT, approval) and same-day void (reason, approval).</summary>
 public sealed partial class SaleDetailsViewModel(
@@ -20,11 +23,14 @@ public sealed partial class SaleDetailsViewModel(
     ILogger<SaleDetailsViewModel> logger) : PageViewModel(runner)
 {
     private Guid _id;
+    private string? _saleNumber;
+    private DateOnly _soldOn;
+    private string? _customer;
 
     /// <summary>The fast order this sale made that the kitchen may still be working on ("A27").</summary>
     private string? _kitchenOrder;
 
-    public ObservableCollection<ListRow> LineRows { get; } = [];
+    public ObservableCollection<SaleLineRow> LineRows { get; } = [];
 
     public ObservableCollection<string> PaymentRows { get; } = [];
 
@@ -69,6 +75,9 @@ public sealed partial class SaleDetailsViewModel(
             return;
         }
 
+        _saleNumber = d.SeriesNumber ?? d.Number;
+        _soldOn = DateOnly.FromDateTime(d.OccurredAt.LocalDateTime);
+        _customer = d.CustomerName;
         Heading = d.SeriesNumber is null ? $"Sale {d.Number}" : $"Sale {d.SeriesNumber} ({d.Number})";
         Detail = $"{d.OccurredAt:MMM d, yyyy h:mm tt} · {d.CashierName}"
                  + (d.OrderCode is null ? string.Empty : $" · order {d.OrderCode}")
@@ -91,8 +100,13 @@ public sealed partial class SaleDetailsViewModel(
                 _ => string.Empty,
             };
             var discount = l.Discount > 0 ? $" · less {Numbers.Money(l.Discount)}" : string.Empty;
-            LineRows.Add(new ListRow(Guid.Empty, $"{(l.ParentLineNumber is null ? string.Empty : "+ ")}{l.Name}{(l.MealName is null ? string.Empty : $" · {l.MealName}")} — {Numbers.Money(l.Net)}",
-                $"{Numbers.Quantity(l.Quantity)} {l.UnitCode} × {Numbers.Money(l.UnitPrice)}{source}{discount}"));
+            var extra = string.Concat(
+                l.Serials is { Count: > 0 } serials ? "\nSN " + string.Join(", ", serials.Select(s => SerialItem.From(s).Display)) : string.Empty,
+                l.WarrantyText is null ? string.Empty : $"\nWarranty: {l.WarrantyText}",
+                l.SalespersonName is null ? string.Empty : $"\nSold by {l.SalespersonName}");
+            LineRows.Add(new SaleLineRow(l, $"{(l.ParentLineNumber is null ? string.Empty : "+ ")}{l.Name}{(l.MealName is null ? string.Empty : $" · {l.MealName}")} — {Numbers.Money(l.Net)}",
+                $"{Numbers.Quantity(l.Quantity)} {l.UnitCode} × {Numbers.Money(l.UnitPrice)}{source}{discount}{extra}",
+                !d.IsVoided && AppChrome.Current?.Modules.Gadgets == true && (l.Serials is { Count: > 0 } || l.WarrantyText is not null)));
         }
 
         PaymentRows.Clear();
@@ -119,6 +133,32 @@ public sealed partial class SaleDetailsViewModel(
         }
 
         HasReturns = ReturnRows.Count > 0;
+    }
+
+    /// <summary>A claim for one unit of a line, with the sale already filled in (docs/SPRINT-14.md §2).</summary>
+    [RelayCommand]
+    private async Task ClaimAsync(SaleLineRow? row)
+    {
+        if (row is null)
+        {
+            return;
+        }
+
+        var serial = row.Line.Serials switch
+        {
+            null or { Count: 0 } => null,
+            { Count: 1 } one => one[0],
+            { } many => await navigator.ChooseAsync("Which unit is the claim for?", many),
+        };
+        if (serial is null && row.Line.Serials is { Count: > 1 })
+        {
+            return;
+        }
+
+        await navigator.GoToAsync(Routes.Job, new Dictionary<string, object>
+        {
+            [Routes.JobParameter] = new JobStart(JobKind.Claim, serial, row.Line.Name, null, _saleNumber, _soldOn, _customer),
+        });
     }
 
     [RelayCommand]

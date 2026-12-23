@@ -21,7 +21,8 @@ public sealed record StockTransferRow(Guid Id, string? Number, bool Incoming, st
 public sealed record StockTransferList(IReadOnlyList<StockTransferRow> Rows, int ToReceive, int ToSettle, decimal? ValueOnTheWay, decimal? LostThisYear);
 
 public sealed record StockTransferLineView(int LineNumber, Guid ProductId, Guid UnitId, string Name, string Sku, string UnitCode, decimal UnitSize,
-    string BaseUnitCode, decimal Sent, decimal Received, decimal PutBack, decimal Lost, decimal Open, decimal? UnitCost)
+    string BaseUnitCode, decimal Sent, decimal Received, decimal PutBack, decimal Lost, decimal Open, decimal? UnitCost,
+    IReadOnlyList<string>? Serials = null, IReadOnlyList<string>? SerialsOpen = null)
 {
     /// <summary>"2 SACK (50 KG)": the unit the sender chose, and base units when that differs.</summary>
     public string Text(decimal quantityInBase) => StockTransferQueries.QuantityText(quantityInBase, UnitSize, UnitCode, BaseUnitCode);
@@ -95,7 +96,7 @@ public sealed class StockTransferQueries(
         var mine = t.FromBranchId == actor.BranchId;
         var lines = t.Lines.OrderBy(l => l.LineNumber).Select(l => new StockTransferLineView(l.LineNumber, l.ProductId, l.UnitId, l.ProductName, l.Sku,
             l.UnitCode, l.UnitSize.Value, l.BaseUnitCode, l.QuantityInBase.Value, l.Received.Value, l.PutBack.Value, l.Lost.Value, l.Open.Value,
-            costs ? l.UnitCost.Amount : null)).ToList();
+            costs ? l.UnitCost.Amount : null, l.Serials, t.SerialsOpen(l.LineNumber))).ToList();
         var entries = t.Entries.OrderBy(e => e.OccurredAt).ThenBy(e => e.Id).Select(e => new StockTransferEntryView(e.Id, e.Type, e.OccurredAt, e.UserName,
             e.MoreComing, e.Note, t.IsReversed(e),
             e.Type == StockTransferEntryType.Receipt && t.Problem != StockTransferProblem.None && !t.IsReversed(e) && e.DeviceId == actor.DeviceId,

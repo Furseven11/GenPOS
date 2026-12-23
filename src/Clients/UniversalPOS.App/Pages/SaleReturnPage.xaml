@@ -2,6 +2,7 @@
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:sales="clr-namespace:UniversalPOS.Application.Sales;assembly=UniversalPOS.Application"
              x:Class="UniversalPOS.App.Pages.SaleReturnPage"
              x:DataType="vm:SaleReturnViewModel"
@@ -18,14 +19,15 @@
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="vm:ReturnLineRow">
                             <Border Padding="10,6" StrokeShape="RoundRectangle 6">
-                                <Grid ColumnDefinitions="*,110" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+                                <Grid ColumnDefinitions="*,110" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8">
                                     <VerticalStackLayout>
                                         <Label Text="{Binding Title}" FontAttributes="Bold" />
                                         <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
                                     </VerticalStackLayout>
                                     <Entry Grid.Column="1" Text="{Binding QuantityText}" Placeholder="Qty" Keyboard="Numeric"
                                            IsVisible="{Binding CanReturn}" />
-                                    <HorizontalStackLayout Grid.Row="1" Spacing="8" IsVisible="{Binding ShowsRestock}">
+                                    <controls:SerialBoxView Grid.Row="1" Grid.ColumnSpan="2" BindingContext="{Binding Serials}" />
+                                    <HorizontalStackLayout Grid.Row="2" Spacing="8" IsVisible="{Binding ShowsRestock}">
                                         <Switch IsToggled="{Binding Restock}" VerticalOptions="Center" />
                                         <Label Text="Back on the shelf (off = damaged)" VerticalOptions="Center" Style="{StaticResource Caption}" />
                                     </HorizontalStackLayout>

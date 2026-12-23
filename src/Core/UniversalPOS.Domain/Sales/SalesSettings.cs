@@ -9,6 +9,16 @@ public sealed record PaymentMethodSetting(string Code, string Name, bool IsCash,
     /// <summary>Charge to the customer's account (Sprint 05b).</summary>
     public static PaymentMethodSetting Account { get; } = new(AccountCode, "Charge to account", IsCash: false, RequiresReference: false);
 
+    /// <summary>The customer's deposit, used at pick-up (Sprint 14). Only with a reservation.</summary>
+    public const string DepositCode = "DEPOSIT";
+
+    /// <summary>The part a bank or lender pays the store later (Sprint 14).</summary>
+    public const string InstallmentCode = "INSTALLMENT";
+
+    public static PaymentMethodSetting Deposit { get; } = new(DepositCode, "Deposit used", IsCash: false, RequiresReference: false);
+
+    public static PaymentMethodSetting Installment { get; } = new(InstallmentCode, "Installment", IsCash: false, RequiresReference: true);
+
     public bool IsAccount => string.Equals(Code, AccountCode, StringComparison.OrdinalIgnoreCase);
 }
 
@@ -34,5 +44,7 @@ public sealed record SalesSettings(
     public PaymentMethodSetting? Method(string code) =>
         string.Equals(code, PaymentMethodSetting.AccountCode, StringComparison.OrdinalIgnoreCase)
             ? PaymentMethodSetting.Account
+            : string.Equals(code, PaymentMethodSetting.DepositCode, StringComparison.OrdinalIgnoreCase) ? PaymentMethodSetting.Deposit
+            : string.Equals(code, PaymentMethodSetting.InstallmentCode, StringComparison.OrdinalIgnoreCase) ? PaymentMethodSetting.Installment
             : PaymentMethods.FirstOrDefault(m => string.Equals(m.Code, code, StringComparison.OrdinalIgnoreCase));
 }

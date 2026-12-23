@@ -53,7 +53,8 @@ public sealed class AppSearchHandler(
         var otherStores = (await transfers.OtherStoresAsync(cancellationToken)).Count > 0;
         bool Shown(string screen) => screen switch
         {
-            "till" => modules.Store,
+            "till" => modules.Sell,
+            "serials" or "jobs" or "quotations" or "reservations" or "installments" or "gadgetsettings" => modules.Gadgets,
             "services" or "servicewallets" => modules.EServices,
             "fastorder" or "readylist" or "fastsetup" or "menuboard" or "meals" => modules.FastFood,
             "recipes" => modules.Recipes && modules.AnyFood,

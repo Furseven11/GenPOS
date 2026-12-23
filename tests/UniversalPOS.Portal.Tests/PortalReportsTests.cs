@@ -1,12 +1,16 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.Application.Abstractions.Portal;
+using UniversalPOS.Application.Gadgets;
 using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Portal;
+using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Devices;
+using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Domain.Inventory;
 using UniversalPOS.Domain.Organization;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
@@ -110,6 +114,67 @@ public sealed class PortalReportsTests(PortalFactory factory)
             .GetAsync(new PortalActor(Guid.NewGuid(), mine.TenantId), null, PortalPeriodKind.Today);
         dashboard.Profit.GrossProfit.ShouldBe(220m);
         dashboard.Payments.Sum(x => x.Amount).ShouldBe(1000m);
+    }
+
+    [Fact]
+    public async Task Computers_and_gadgets_show_open_jobs_lenders_and_a_unit_sold_twice()
+    {
+        var mine = await SeedAsync();
+        var other = await SeedAsync();
+        var now = DateTimeOffset.UtcNow;
+        var user = Guid.CreateVersion7();
+        var job = new JobOrder(Guid.CreateVersion7(), mine.TenantId, mine.StoreId, mine.DeviceId, "CLM-1",
+            new JobDetails(JobKind.Claim, "Ana", null, "RTX 4060", "A1", "No display", null), now.AddDays(-40));
+        var opened = new JobEntry(Guid.CreateVersion7(), JobEntryType.SentToSupplier, mine.DeviceId, user, "Mara", now.AddDays(-39), null, "PC Supplier");
+        job.Apply(opened);
+        var owed = new Installment(Guid.CreateVersion7(), mine.TenantId, mine.StoreId, mine.DeviceId, Guid.CreateVersion7(), "S-1", "BPI", 6, "OK", new Money(9000m), "Ana", now);
+        await using (var db = factory.OpenAll())
+        {
+            void Add(string kind, Guid id, object payload) => db.StoreEvents.Add(new CloudStoreEventRecord
+            {
+                Id = Guid.CreateVersion7(), TenantId = mine.TenantId, BranchId = mine.StoreId, Kind = kind, AggregateId = id, DeviceId = mine.DeviceId,
+                Payload = JsonSerializer.Serialize(payload, GadgetEvents.Json), OccurredAt = now, ReceivedAt = now,
+            });
+            Add(GadgetEvents.Job, job.Id, JobPayload.From(job, opened));
+            Add(GadgetEvents.Installment, owed.Id, InstallmentPayload.From(owed, null));
+            void Step(SerialEntryType type, string number, int minute)
+            {
+                var step = new SerialEntryPayload(Guid.CreateVersion7(), mine.ProductId, "GPU", "RTX 4060", "A9", null, type, user, "Mara", now.AddMinutes(minute),
+                    type == SerialEntryType.Sold ? Guid.CreateVersion7() : null, number, null, null, null, null, null);
+                db.SerialEntries.Add(new CloudSerialEntryRecord
+                {
+                    Id = step.Id, TenantId = mine.TenantId, BranchId = mine.StoreId, DeviceId = mine.DeviceId, ProductId = mine.ProductId, Serial = "A9",
+                    Type = type.ToString(), OccurredAt = step.OccurredAt, Payload = JsonSerializer.Serialize(step, GadgetEvents.Json),
+                });
+            }
+
+            Step(SerialEntryType.Received, "DEL-1", -9);
+            Step(SerialEntryType.Sold, "S-1", -5);
+            Step(SerialEntryType.Sold, "S-9", -4);
+            db.SaleSalespeople.Add(new CloudSaleSalespersonRecord
+            {
+                TenantId = mine.TenantId, UserId = user, BranchId = mine.StoreId, Name = "Mara", Quantity = 1, Amount = 1000, Cost = 600, OccurredAt = now.AddMinutes(-5),
+                SaleId = await db.Sales.Where(s => s.TenantId == mine.TenantId && s.Number == "S-1").Select(s => s.Id).SingleAsync(),
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var view = (await ViewAsync(mine, PortalReportTab.Gadgets)).Gadgets!;
+        var row = view.Jobs.Single();
+        (row.Number, row.Late, row.SentTo).ShouldBe(("CLM-1", true, "PC Supplier"));
+        (view.Lenders.Single().Lender, view.Lenders.Single().Owed).ShouldBe(("BPI", 9000m));
+        (view.ToCheck.Single().Serial, view.ToCheck.Single().Problem).ShouldBe(("A9", "Sold twice"));
+        (view.Salespeople.Single().Name, view.Salespeople.Single().Amount).ShouldBe(("Mara", 1000m));
+        var empty = (await ViewAsync(other, PortalReportTab.Gadgets)).Gadgets!;
+        (empty.Jobs.Count, empty.Lenders.Count, empty.ToCheck.Count, empty.Salespeople.Count).ShouldBe((0, 0, 0, 0));
+
+        await using var portal = factory.Scope(mine.TenantId);
+        var dashboard = await portal.ServiceProvider.GetRequiredService<PortalDashboardHandler>()
+            .GetAsync(new PortalActor(Guid.NewGuid(), mine.TenantId), null, PortalPeriodKind.Today);
+        dashboard.Attention.Count(a => a.Link == "/reports?tab=gadgets").ShouldBe(2);
+        var found = await portal.ServiceProvider.GetRequiredService<PortalReportsHandler>()
+            .GetAsync(new PortalActor(Guid.NewGuid(), mine.TenantId), null, PortalPeriodKind.Today, PortalReportTab.Gadgets, serial: "a9");
+        found.Gadgets!.Found!.Single().Steps.Count.ShouldBe(3);
     }
 
     [Fact]

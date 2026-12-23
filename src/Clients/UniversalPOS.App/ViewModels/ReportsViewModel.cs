@@ -99,7 +99,9 @@ public sealed partial class ReportsViewModel(
         {
             var profit = await RunAsync((sp, _) => sp.GetRequiredService<ReportsHandler>().CanSeeProfitAsync());
             var food = (await RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Food.FoodHandler>().GetSettingsAsync()))?.Enabled == true;
-            _options.AddRange(ReportsHandler.Options.Where(o => (profit || !o.NeedsProfit) && (food || o.Group != ReportsHandler.FoodGroup))
+            var gadgets = AppChrome.Current?.Modules.Gadgets == true;
+            _options.AddRange(ReportsHandler.Options.Where(o => (profit || !o.NeedsProfit) && (food || o.Group != ReportsHandler.FoodGroup)
+                    && (gadgets || o.Group != ReportsHandler.GadgetGroup))
                 .Select(o => ($"{o.Group}: {o.Title}", (ReportKind?)o.Kind, (BirReportKind?)null, o.UsesPeriod)));
         }
 

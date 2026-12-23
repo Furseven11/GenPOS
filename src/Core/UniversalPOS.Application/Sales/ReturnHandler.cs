@@ -16,7 +16,7 @@ using UniversalPOS.Domain.Sales;
 namespace UniversalPOS.Application.Sales;
 
 public sealed record ReturnableLine(int LineNumber, string Name, string UnitCode, decimal Sold, decimal Returned, decimal Left, decimal NetPerUnit,
-    bool Returnable, bool TracksStock, int DecimalPlaces);
+    bool Returnable, bool TracksStock, int DecimalPlaces, IReadOnlyList<string>? Serials = null);
 
 public sealed record RefundMethodChoice(string Code, string Name);
 
@@ -28,7 +28,8 @@ public sealed record ReturnPreview(Guid SaleId, string SaleNumber, string? Serie
 public sealed record ReturnRow(Guid Id, string Number, DateTimeOffset OccurredAt, decimal Total, string Method, string Reason);
 
 /// <param name="Restock">The item goes back on the shelf (false = damaged, no stock comes back).</param>
-public sealed record ReturnLineInput(int LineNumber, decimal Quantity, bool Restock = true);
+/// <param name="Serials">Which units come back (Sprint 14); not needed when all of them do.</param>
+public sealed record ReturnLineInput(int LineNumber, decimal Quantity, bool Restock = true, IReadOnlyList<string>? Serials = null);
 
 public sealed record ReturnSaleCommand(Guid SaleId, IReadOnlyList<ReturnLineInput> Lines, string RefundMethodCode, string Reason, Guid? ApprovalId = null);
 
@@ -58,7 +59,8 @@ public sealed class ReturnHandler(
     CheckoutHandler checkout,
     CustomerLedgerService customerLedger,
     ICustomerLedgerRepository customerLedgerRepository,
-    Cash.CashDrawer drawer)
+    Cash.CashDrawer drawer,
+    Gadgets.GadgetSales gadgets)
 {
     public const string ReturnPrefix = "RET";
     public const string ReturnCompleted = "sales.return.completed";
@@ -71,12 +73,13 @@ public sealed class ReturnHandler(
         var soFar = SoFar(returns);
         var window = (await compliance.SettingsAsync(actor.TenantId, cancellationToken)).ReturnWindowDays;
         var unitMap = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.DecimalPlaces);
+        var withCustomer = await gadgets.WithCustomerAsync(actor, sale.Id, cancellationToken);
         var lines = sale.Lines.Select(l =>
         {
             var returned = soFar.TryGetValue(l.LineNumber, out var r) ? r.Quantity.Value : 0m;
             return new ReturnableLine(l.LineNumber, l.Name, l.UnitCode, l.Quantity.Value, returned, l.Quantity.Value - returned,
                 l.Quantity.Value == 0 ? 0 : SaleMath.Centavos(l.Net.Amount / l.Quantity.Value), l.Returnable, l.TracksStock,
-                unitMap.GetValueOrDefault(l.UnitId, 3));
+                unitMap.GetValueOrDefault(l.UnitId, 3), withCustomer[l.ProductId].Select(u => u.UnitSerial.Display).ToList());
         }).ToList();
         string? blocked = null;
         if (sale.Status != SaleStatus.Completed)
@@ -143,6 +146,7 @@ public sealed class ReturnHandler(
             customer = await customerLedger.LoadAsync(actor, charge.CustomerId, cancellationToken);
         }
 
+        var goods = await gadgets.PrepareReturnAsync(actor, sale, chosen, method.Code, check.Total.Amount, cancellationToken);
         var header = await checkout.HeaderAsync(sale, cancellationToken);
         var cashier = (await users.GetAsync(actor.UserId, cancellationToken))?.DisplayName ?? "?";
         var approver = actor.ApprovedBy is { } a ? (await users.GetAsync(a, cancellationToken))?.DisplayName : null;
@@ -186,6 +190,7 @@ public sealed class ReturnHandler(
                     new CustomerReference("sale_return", saleReturn.Id, number), command.Reason, charge.Id, actor.ApprovedBy, ct);
             }
 
+            await gadgets.RecordReturnAsync(actor, goods, saleReturn, number, now, ct);
             await compliance.AddTotalsAsync(actor, DocumentTypes.Return, saleReturn.Id, seriesNumber, TotalsDelta.ForReturn(saleReturn), ct);
             await outbox.EnqueueAsync(ReturnCompleted, "sale_return", saleReturn.Id, Payload(saleReturn, back), ct);
             await auditLog.AppendAsync(new AuditEntry("sale.returned", "sale", sale.Id, actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId,
@@ -252,11 +257,11 @@ public sealed class ReturnHandler(
             result.Add(new RefundMethodChoice(m.Code, m.Name));
         }
 
-        foreach (var p in sale.Payments.Where(p => !p.IsAccount && p.Amount > Money.Zero))
+        foreach (var p in sale.Payments.Where(p => !p.IsAccount && p.MethodCode != PaymentMethodSetting.DepositCode && p.Amount > Money.Zero))
         {
             if (result.All(r => r.Code != p.MethodCode) && settings.Method(p.MethodCode) is { Active: true } m)
             {
-                result.Add(new RefundMethodChoice(m.Code, m.Name));
+                result.Add(new RefundMethodChoice(m.Code, m.Code == PaymentMethodSetting.InstallmentCode ? "Lender owes the store less" : m.Name));
             }
         }
 

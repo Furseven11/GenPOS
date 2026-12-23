@@ -45,6 +45,23 @@ internal static class SyncPullRunner
         }
     }, AppSettingKeys.SyncTransferCursor, tenantId, now, ct);
 
+    /// <summary>
+    /// What the other devices of this store did in Computers and gadgets (Sprint 14). A server from before it answers 404: there is
+    /// nothing to download from it.
+    /// </summary>
+    public static async Task<(int Pulled, string? Error)> RunStoreAsync(IServiceScopeFactory scopes, ICloudGadgetApi api, Guid tenantId,
+        DateTimeOffset now, CancellationToken ct) => await RunAsync(scopes, async (after, max, t) =>
+    {
+        try
+        {
+            return await api.PullAsync(after, max, t);
+        }
+        catch (Devices.CloudRequestException ex) when (ex.StatusCode == 404)
+        {
+            return new PullResponse(string.Empty, after, false, []);
+        }
+    }, AppSettingKeys.SyncStoreCursor, tenantId, now, ct);
+
     private static async Task<(int Pulled, string? Error)> RunAsync(IServiceScopeFactory scopes, Func<long, int, CancellationToken, Task<PullResponse>> pull,
         string cursorKey, Guid tenantId, DateTimeOffset now, CancellationToken ct)
     {

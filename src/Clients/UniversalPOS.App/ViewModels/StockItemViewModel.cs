@@ -149,6 +149,8 @@ public static class InventoryText
         StockMovementType.TransferOut => "Sent to another store",
         StockMovementType.TransferIn => "Received from another store",
         StockMovementType.TransferBack => "Transfer put back",
+        StockMovementType.WarrantyOut => "Given under warranty or used in a repair",
+        StockMovementType.WarrantyIn => "Back from a warranty claim",
         _ => type.ToString(),
     };
 

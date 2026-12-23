@@ -135,7 +135,7 @@ public sealed class LicenceGate(IAppSettingsRepository settings, IDeviceSignatur
         var food = chosen.Food && Allowed(PlanFeatures.Food);
         var fast = chosen.FastFood && Allowed(PlanFeatures.FastFood);
         return new ActiveModules(chosen.Store && Allowed(PlanFeatures.Store), food, fast, chosen.EServices && Allowed(PlanFeatures.EServices),
-            (food || fast) && Allowed(PlanFeatures.Recipes));
+            (food || fast) && Allowed(PlanFeatures.Recipes), chosen.Gadgets && Allowed(PlanFeatures.Gadgets));
     }
 
     /// <summary>The store's saved answer to "What does this store sell?", or null when it was never asked.</summary>

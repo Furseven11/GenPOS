@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             x:Class="UniversalPOS.App.Pages.ReservationPage"
+             x:DataType="vm:ReservationViewModel"
+             Title="Reservation">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+
+            <!-- New -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsNew}">
+                <VerticalStackLayout Spacing="8">
+                    <HorizontalStackLayout Spacing="8">
+                        <Switch IsToggled="{Binding IsPreOrder, Mode=TwoWay}" VerticalOptions="Center" />
+                        <Label Text="Pre-order: the item is not here yet" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Entry Text="{Binding CustomerName, Mode=TwoWay}" Placeholder="Customer name" MaxLength="100" />
+                        <Button Grid.Column="1" Text="Choose" Style="{StaticResource SecondaryButton}" Command="{Binding ChooseCustomerCommand}" />
+                    </Grid>
+                    <Entry Text="{Binding Phone, Mode=TwoWay}" Placeholder="Phone (optional)" Keyboard="Telephone" MaxLength="30" />
+                    <Label Text="{Binding DateText}" Style="{StaticResource Caption}" />
+                    <controls:DateField Value="{Binding Date, Mode=TwoWay}" IsOptional="True" Placeholder="Usual number of days" />
+                    <Entry Text="{Binding Notes, Mode=TwoWay}" Placeholder="Notes (optional)" MaxLength="500" />
+                </VerticalStackLayout>
+            </Border>
+            <controls:AgreedLinesView IsVisible="{Binding IsNew}" />
+
+            <!-- Kept -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsOpened}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding StatusText}" FontAttributes="Bold" FontSize="18" />
+                    <Label Text="{Binding Alert}" TextColor="{StaticResource WarningText}" IsVisible="{Binding HasAlert}" />
+                    <Label Text="{Binding Details}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Items}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ListRow">
+                                <VerticalStackLayout>
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsActive}">
+                <Button Text="{Binding PickUpText}" Command="{Binding PickUpCommand}" IsEnabled="{Binding IsNotBusy}" />
+                <Button Text="Take another deposit" Style="{StaticResource SecondaryButton}" Command="{Binding StartDepositCommand}" IsEnabled="{Binding IsNotBusy}" />
+                <Button Text="Move the date" Style="{StaticResource SecondaryButton}" Command="{Binding MoveDateCommand}" IsEnabled="{Binding IsNotBusy}" />
+                <Button Text="Give money back or cancel" Style="{StaticResource SecondaryButton}" Command="{Binding StartGiveBackCommand}" IsEnabled="{Binding IsNotBusy}" />
+            </VerticalStackLayout>
+
+            <!-- Money in -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding ShowDeposit}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Deposit" FontAttributes="Bold" />
+                    <Entry Text="{Binding Amount, Mode=TwoWay}" Placeholder="Deposit" Keyboard="Numeric" />
+                    <Picker Title="Paid by" ItemsSource="{Binding MethodNames}" SelectedItem="{Binding SelectedMethod, Mode=TwoWay}" />
+                    <Entry Text="{Binding Tendered, Mode=TwoWay}" Placeholder="Cash received (blank = exact)" Keyboard="Numeric" IsVisible="{Binding IsCash}" />
+                    <Entry Text="{Binding Reference, Mode=TwoWay}" Placeholder="Reference number" MaxLength="60" IsVisible="{Binding IsNotCash}" />
+                    <Button Text="{Binding DepositButton}" Command="{Binding TakeDepositCommand}" IsEnabled="{Binding IsNotBusy}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Money back -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding ShowGiveBack}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Give money back" FontAttributes="Bold" />
+                    <Label Text="{Binding Rule}" Style="{StaticResource Caption}" />
+                    <Entry Text="{Binding Amount, Mode=TwoWay}" Placeholder="Amount given back" Keyboard="Numeric" />
+                    <Picker Title="Given by" ItemsSource="{Binding MethodNames}" SelectedItem="{Binding SelectedMethod, Mode=TwoWay}" />
+                    <Entry Text="{Binding Reference, Mode=TwoWay}" Placeholder="Reference number" MaxLength="60" IsVisible="{Binding IsNotCash}" />
+                    <Entry Text="{Binding Reason, Mode=TwoWay}" Placeholder="Reason" MaxLength="300" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Switch IsToggled="{Binding CancelsIt, Mode=TwoWay}" VerticalOptions="Center" />
+                        <Label Text="Cancel the reservation" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Button Text="Give back" Command="{Binding GiveBackCommand}" IsEnabled="{Binding IsNotBusy}" />
+                </VerticalStackLayout>
+            </Border>
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
+            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsOpened}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="What happened" FontAttributes="Bold" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Steps}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ReservationStepRow">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Text="Print again" Style="{StaticResource SecondaryButton}" IsVisible="{Binding HasSlip}" CommandParameter="{Binding .}"
+                                            Command="{Binding ReprintCommand, Source={RelativeSource AncestorType={x:Type vm:ReservationViewModel}}, x:DataType=vm:ReservationViewModel}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+            <Label Text="{Binding SlipText}" FontFamily="monospace" FontSize="12" IsVisible="{Binding HasSlip}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

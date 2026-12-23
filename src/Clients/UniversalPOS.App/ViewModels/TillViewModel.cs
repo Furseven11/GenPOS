@@ -103,6 +103,7 @@ public sealed partial class CartLineRow(PricedLine line, bool isSelected, string
             {
                 LinePriceSource.Break => " · wholesale",
                 LinePriceSource.WholesaleAll => " · wholesale (all)",
+                LinePriceSource.Agreed => " · agreed price",
                 LinePriceSource.Override => $" · price changed from {Numbers.Money(Line.ListPrice)}",
                 _ => string.Empty,
             };
@@ -120,6 +121,25 @@ public sealed partial class CartLineRow(PricedLine line, bool isSelected, string
     public string NetText => Numbers.Money(Line.Net);
 
     public bool HasWarning => Line.StockWarning is not null;
+
+    /// <summary>"Scan 2 serial numbers" while some are missing (docs/SPRINT-14.md §1).</summary>
+    public string? MissingText => Line.SerialsMissing switch
+    {
+        0 => null,
+        1 => "Scan 1 serial number",
+        var n => $"Scan {n} serial numbers",
+    };
+
+    public bool HasMissing => Line.SerialsMissing > 0;
+
+    /// <summary>Serials, warranty and who sold it.</summary>
+    public string UnitText => string.Join(" · ", new[]
+    {
+        Line.Serials is { Count: > 0 } s ? "SN " + string.Join(", ", s.Select(x => SerialItem.From(x).Display)) : null,
+        Line.WarrantyText, Line.SalespersonName is { } by ? $"sold by {by}" : null,
+    }.Where(x => !string.IsNullOrEmpty(x)));
+
+    public bool HasUnitText => UnitText.Length > 0;
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; } = isSelected;
@@ -140,9 +160,9 @@ public sealed partial class PaymentMethodRow(PaymentMethodSetting method, bool i
     public partial bool IsSelected { get; set; } = isSelected;
 }
 
-public sealed record TenderRow(int Number, PaymentMethodSetting Method, decimal Amount, string? Reference)
+public sealed record TenderRow(int Number, PaymentMethodSetting Method, decimal Amount, string? Reference, InstallmentInput? Installment = null)
 {
-    public string Title => Reference is null ? Method.Name : $"{Method.Name} · ref {Reference}";
+    public string Title => Installment is { } i ? $"{i.Lender} · {i.Months} months · {i.ApprovalCode}" : Reference is null ? Method.Name : $"{Method.Name} · ref {Reference}";
 
     public string AmountText => Numbers.Money(Amount);
 }
@@ -309,10 +329,10 @@ public sealed partial class TillViewModel : PageViewModel
 
     // Payment.
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsReference))]
+    [NotifyPropertyChangedFor(nameof(NeedsReference), nameof(IsInstallment))]
     public partial PaymentMethodRow? SelectedMethod { get; set; }
 
-    public bool NeedsReference => SelectedMethod?.Method.RequiresReference == true;
+    public bool NeedsReference => SelectedMethod?.Method.RequiresReference == true && !IsInstallment;
 
     [ObservableProperty]
     public partial string PayAmount { get; set; } = string.Empty;
@@ -350,6 +370,7 @@ public sealed partial class TillViewModel : PageViewModel
         _scanner.BarcodeScanned += OnBarcodeScanned;
         await RefreshShiftAsync();
         await LoadFoodAsync();
+        await LoadGadgetsAsync();
         if (_fastMode)
         {
             await LoadBoardAsync(); // each time: the board, sold-out items and the ready list may have changed meanwhile
@@ -449,6 +470,11 @@ public sealed partial class TillViewModel : PageViewModel
             return;
         }
 
+        if (await ScanSerialAsync(code))
+        {
+            return;
+        }
+
         if (_fastMode)
         {
             ErrorMessage = $"Nothing found for \"{code}\".";
@@ -543,7 +569,7 @@ public sealed partial class TillViewModel : PageViewModel
     private Task AddAsync(Guid productId, Guid unitId) => ChangeAsync(lines =>
     {
         var i = lines.FindIndex(l => l.ProductId == productId && l.UnitId == unitId && l.OverridePrice is null && l.Discount == 0
-                                     && l.AddOnOf is null && l.Note is null && !HasAddOnsAt(lines, lines.IndexOf(l)));
+                                     && l.AgreedLine is null && l.AddOnOf is null && l.Note is null && !HasAddOnsAt(lines, lines.IndexOf(l)));
         if (i >= 0)
         {
             lines[i] = lines[i] with { Quantity = lines[i].Quantity + 1, Amount = null };
@@ -571,6 +597,7 @@ public sealed partial class TillViewModel : PageViewModel
     {
         EditUnits.Clear();
         OnSelectionChanged();
+        ShowSerials();
         if (Selected is not { } row)
         {
             return;
@@ -659,7 +686,7 @@ public sealed partial class TillViewModel : PageViewModel
         await ChangeAsync(lines =>
         {
             ScaleAddOns(lines, index, qty);
-            lines[index] = input with { Quantity = qty, Amount = amount, Discount = discount, DiscountPercent = percent, OverridePrice = price, Note = note };
+            lines[index] = input with { Quantity = qty, Amount = amount, Discount = discount, DiscountPercent = percent, OverridePrice = price, Note = note, Serials = Fit(index, input.Serials, qty) };
             return index;
         });
     }
@@ -681,7 +708,7 @@ public sealed partial class TillViewModel : PageViewModel
 
         return ChangeAsync(lines =>
         {
-            lines[index] = lines[index] with { UnitId = choice.Unit.UnitId, Quantity = 1, Amount = null, OverridePrice = null };
+            lines[index] = lines[index] with { UnitId = choice.Unit.UnitId, Quantity = 1, Amount = null, OverridePrice = null, Serials = null, AgreedLine = null };
             return index;
         });
     }
@@ -735,7 +762,7 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         ScaleAddOns(lines, index, q);
-        lines[index] = lines[index] with { Quantity = q, Amount = null };
+        lines[index] = lines[index] with { Quantity = q, Amount = null, Serials = Fit(index, lines[index].Serials, q) };
         return index;
     });
 
@@ -787,6 +814,7 @@ public sealed partial class TillViewModel : PageViewModel
         TotalText = Numbers.Money(0);
         SummaryText = string.Empty;
         ResetFood();
+        ResetGadgets();
         OnPropertyChanged(nameof(HasLines));
         ResetFast();
     }
@@ -803,7 +831,8 @@ public sealed partial class TillViewModel : PageViewModel
         return new CartInput(WholesaleAll ? PriceMode.WholesaleAll : PriceMode.Auto, lines, saleDiscount, SaleDiscountPercent,
             string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim(), _customerId, _special, UsesOrderType ? CurrentOrderType : OrderType.None,
             UsesOrderType && CurrentOrderType == OrderType.Delivery ? _channelId : null,
-            UsesOrderType && CurrentOrderType == OrderType.Delivery ? _channelOrderId : null, FastFood: _fastMode);
+            UsesOrderType && CurrentOrderType == OrderType.Delivery ? _channelOrderId : null, FastFood: _fastMode,
+            SalespersonId: _salespersonId, QuotationId: _quotationId, ReservationId: _reservationId, JobOrderId: _jobId);
     }
 
     /// <summary>Changes a copy of the lines, prices it, and keeps the change only if pricing accepts it.</summary>
@@ -883,6 +912,7 @@ public sealed partial class TillViewModel : PageViewModel
 
         SummaryText = string.Join(" · ", parts);
         SpecialText = _special is null ? null : SpecialSummary(priced);
+        AgreedText = priced.AgreedNote;
         OnPropertyChanged(nameof(HasLines));
         if (_fastMode)
         {
@@ -969,6 +999,7 @@ public sealed partial class TillViewModel : PageViewModel
             SetChannel(cart.ChannelId, cart.ChannelOrderId);
         }
 
+        RestoreGadgets(cart);
         Panel = TillPanel.Tiles;
         await ChangeAsync(lines =>
         {
@@ -999,9 +1030,14 @@ public sealed partial class TillViewModel : PageViewModel
             return;
         }
 
+        if (MissingSerials(priced) || !await SalespersonReadyAsync())
+        {
+            return;
+        }
+
         _splitLines = null;
         _splitPriced = null;
-        await OpenPaymentAsync(priced);
+        await OpenPaymentAsync(Priced ?? priced);
     }
 
     /// <summary>Shows the payment panel for the whole cart, or for one split bill.</summary>
@@ -1027,6 +1063,8 @@ public sealed partial class TillViewModel : PageViewModel
             Methods.Add(new PaymentMethodRow(PaymentMethodSetting.Account, false));
         }
 
+        AddInstallmentMethod();
+
         // A delivery channel paid by the app picks its payment method, with the app's order number as the reference.
         var channel = CurrentChannel;
         SelectedMethod = (channel?.PaymentMethodCode is { } code ? Methods.FirstOrDefault(m => m.Method.Code == code) : null)
@@ -1038,6 +1076,7 @@ public sealed partial class TillViewModel : PageViewModel
 
         Tenders.Clear();
         PayAmount = PayReference = string.Empty;
+        AddDepositTender(priced);
         if (channel is not null && SelectedMethod?.Method.IsCash == false && _channelOrderId is not null)
         {
             PayReference = _channelOrderId;
@@ -1121,6 +1160,12 @@ public sealed partial class TillViewModel : PageViewModel
     [RelayCommand]
     private void RemoveTender(TenderRow? row)
     {
+        if (row?.Method.Code == PaymentMethodSetting.DepositCode)
+        {
+            ErrorMessage = "The deposit belongs to this pick-up. Go back and clear the cart to stop it.";
+            return;
+        }
+
         if (row is not null)
         {
             Tenders.Remove(row);
@@ -1139,6 +1184,11 @@ public sealed partial class TillViewModel : PageViewModel
         {
             ErrorMessage = "Enter the amount received.";
             return null;
+        }
+
+        if (IsInstallment)
+        {
+            return InstallmentTender(method.Method, amount);
         }
 
         return new TenderRow(Tenders.Count + 1, method.Method, amount, string.IsNullOrWhiteSpace(PayReference) ? null : PayReference.Trim());
@@ -1213,7 +1263,7 @@ public sealed partial class TillViewModel : PageViewModel
         {
             var checkout = sp.GetRequiredService<CheckoutHandler>();
             var result = await checkout.CompleteAsync(new CompleteSaleCommand(cart,
-                tenders.Select(t => new TenderInput(t.Method.Code, t.Amount, t.Reference)).ToList(), approvalId, buyer, recipient, orderId, tip, width));
+                tenders.Select(t => new TenderInput(t.Method.Code, t.Amount, t.Reference, t.Installment)).ToList(), approvalId, buyer, recipient, orderId, tip, width));
             var receipt = await checkout.GetReceiptAsync(result.SaleId, width);
             return (result, receipt);
         });
