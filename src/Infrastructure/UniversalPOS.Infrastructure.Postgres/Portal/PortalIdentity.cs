@@ -61,6 +61,34 @@ public sealed class PortalSignUpMail
     public DateTimeOffset At { get; set; }
 }
 
+/// <summary>
+/// A one-time link for an owner to choose their own password (<c>portal.owner_invites</c>, docs/SPRINT-16.md). The provider never
+/// learns the password. For a new client without a business the provider passes the link on; for everyone else the link is made
+/// here and only emailed to the owner, so the provider can't use it to get at a client's records.
+/// </summary>
+public sealed class PortalOwnerInvite
+{
+    public Guid Id { get; set; }
+    public Guid AccountId { get; set; }
+
+    /// <summary>The owner whose sign-in is reset; null for a first invitation.</summary>
+    public Guid? UserId { get; set; }
+
+    /// <summary>Lower case.</summary>
+    public string Email { get; set; } = null!;
+    public string DisplayName { get; set; } = string.Empty;
+
+    /// <summary>SHA-256 of the code in the link. Null until the portal emails it.</summary>
+    public string? CodeHash { get; set; }
+    public bool ByEmail { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset? SentAt { get; set; }
+
+    /// <summary>Used by the owner, or replaced by a newer link.</summary>
+    public DateTimeOffset? ClosedAt { get; set; }
+}
+
 /// <summary>Append-only, hash-chained portal audit row (no UPDATE or DELETE anywhere in code).</summary>
 public sealed class PortalAuditRecord
 {
@@ -83,6 +111,8 @@ public sealed class PortalIdentityDbContext(DbContextOptions<PortalIdentityDbCon
     public DbSet<PortalAuditRecord> Audit => Set<PortalAuditRecord>();
 
     public DbSet<PortalSignUp> SignUps => Set<PortalSignUp>();
+
+    public DbSet<PortalOwnerInvite> OwnerInvites => Set<PortalOwnerInvite>();
 
     public DbSet<PortalSignUpMail> SignUpMails => Set<PortalSignUpMail>();
 
@@ -112,6 +142,15 @@ public sealed class PortalIdentityDbContext(DbContextOptions<PortalIdentityDbCon
             b.ToTable("sign_up_mails");
             b.Property(x => x.Email).HasMaxLength(256);
             b.HasIndex(x => new { x.Email, x.At });
+        });
+        builder.Entity<PortalOwnerInvite>(b =>
+        {
+            b.ToTable("owner_invites");
+            b.Property(x => x.Email).HasMaxLength(256);
+            b.Property(x => x.DisplayName).HasMaxLength(120);
+            b.Property(x => x.CodeHash).HasMaxLength(64);
+            b.HasIndex(x => x.CodeHash).IsUnique();
+            b.HasIndex(x => x.AccountId);
         });
         builder.Entity<PortalAuditRecord>(b =>
         {

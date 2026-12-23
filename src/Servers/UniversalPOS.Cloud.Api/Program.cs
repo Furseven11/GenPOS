@@ -43,6 +43,7 @@ try
     if (isAdmin)
     {
         builder.Services.AddUniversalPosPortalData(connectionString); // the commands are written to the same audit log
+        builder.Services.AddUniversalPosProviderData(connectionString); // db migrate makes its tables too
     }
     else
     {

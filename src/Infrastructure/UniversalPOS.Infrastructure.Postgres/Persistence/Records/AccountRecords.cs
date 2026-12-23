@@ -17,6 +17,9 @@ public sealed class CloudPlanRecord
 public sealed class CloudAccountRecord
 {
     public Guid Id { get; set; }
+
+    /// <summary>"Client 1, client 2": given by the database in order of joining, never changed and never used again.</summary>
+    public int ClientNumber { get; set; }
     public string PlanCode { get; set; } = null!;
     public string Status { get; set; } = "Active";
     public Guid? TenantId { get; set; }
@@ -29,6 +32,36 @@ public sealed class CloudAccountRecord
 
     /// <summary>The <see cref="EndsAt"/> the server owner was last told about, so each end date is reported once.</summary>
     public DateTimeOffset? EndNoticeFor { get; set; }
+
+    /// <summary>What this client bought when it differs from the plan; null = the plan's limit.</summary>
+    public int? MaxStores { get; set; }
+    public int? MaxDevices { get; set; }
+}
+
+/// <summary>
+/// <c>platform.support_visits</c>: the provider asked to look at a client's records, and what the client's owner answered
+/// (docs/SPRINT-16.md). Rows change only through the database's own functions; <c>platform.visit_open()</c> reads them.
+/// </summary>
+public sealed class CloudSupportVisitRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public string Reason { get; set; } = null!;
+    public string RequestedBy { get; set; } = null!;
+    public DateTimeOffset RequestedAt { get; set; }
+
+    /// <summary>An unanswered request is gone after this.</summary>
+    public DateTimeOffset RequestEndsAt { get; set; }
+    public DateTimeOffset? AnsweredAt { get; set; }
+    public Guid? AnsweredBy { get; set; }
+    public bool? Allowed { get; set; }
+
+    /// <summary>The records close by themselves at this time.</summary>
+    public DateTimeOffset? OpenUntil { get; set; }
+    public DateTimeOffset? EndedAt { get; set; }
+
+    /// <summary>owner, provider or time.</summary>
+    public string? EndedBy { get; set; }
 }
 
 /// <summary><c>platform.trial_devices</c>: hashed ids of devices that had a trial. No login can read it.</summary>

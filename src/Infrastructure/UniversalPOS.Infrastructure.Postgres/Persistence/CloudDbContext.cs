@@ -59,6 +59,8 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
 
     public DbSet<CloudStoreModuleRecord> StoreModules => Set<CloudStoreModuleRecord>();
 
+    public DbSet<CloudSupportVisitRecord> SupportVisits => Set<CloudSupportVisitRecord>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<decimal>().HavePrecision(19, 4);
@@ -68,6 +70,7 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasSequence<int>("client_numbers", PlatformSchema);
         modelBuilder.HasSequence<long>(Configurations.CloudMasterConfiguration.Sequence, SyncSchema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CloudDbContext).Assembly);
     }

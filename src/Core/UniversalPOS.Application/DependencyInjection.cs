@@ -171,4 +171,13 @@ public static class DependencyInjection
         services.AddScoped<Portal.PortalPeopleHandler>();
         return services;
     }
+
+    /// <summary>Provider portal (Sprint 16).</summary>
+    public static IServiceCollection AddUniversalPosProviderApplication(this IServiceCollection services)
+    {
+        services.TryAddSingleton<IClock, SystemClock>();
+        services.TryAddSingleton<IIdGenerator, GuidV7Generator>();
+        services.AddScoped<Provider.ProviderClientsHandler>();
+        return services;
+    }
 }

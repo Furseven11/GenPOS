@@ -80,7 +80,7 @@ internal sealed class AccountStore(CloudDbContext db) : IAccountStore
     }
 
     internal static AccountInfo Map(CloudAccountRecord a, CloudPlanRecord p) =>
-        new(a.Id, a.TenantId, Map(p), a.Status != "Active", a.OwnerEmail, a.CreatedAt, a.StartedAt, a.EndsAt);
+        new(a.Id, a.TenantId, Map(p) with { MaxStores = a.MaxStores ?? p.MaxStores, MaxDevices = a.MaxDevices ?? p.MaxDevices }, a.Status != "Active", a.OwnerEmail, a.CreatedAt, a.StartedAt, a.EndsAt);
 
     internal static PlanInfo Map(CloudPlanRecord p) =>
         new(p.Code, p.Name, p.MaxStores, p.MaxDevices, p.Features, p.DurationDays, p.GraceDays, p.IsTrial);

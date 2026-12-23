@@ -209,7 +209,7 @@ cmd_restore_account() { # $1 = file, $2 = key file, $3 = business code
       # The account's own security rule picks its rows, so the backup is read exactly as the account would see it.
       "${old[@]}" <<< "set tm.tenant_id = '$tenant';
         select format('copy (select %s from %s where %s) to stdout', '$columns', '$table', qual) from pg_policies
-        where format('%I.%I', schemaname, tablename) = '$table' and qual is not null limit 1 \gexec"
+        where format('%I.%I', schemaname, tablename) = '$table' and qual is not null and permissive = 'PERMISSIVE' limit 1 \gexec"
       echo '\.'
       echo "with put as (insert into $table ($columns) overriding system value select $columns from back on conflict do nothing returning 1)
         select '$table: ' || count(*) || ' put back' from put having count(*) > 0;"

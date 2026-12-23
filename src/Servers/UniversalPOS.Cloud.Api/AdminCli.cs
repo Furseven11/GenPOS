@@ -7,6 +7,7 @@ using UniversalPOS.Cloud.Api.Auth;
 using UniversalPOS.Domain.Devices;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 using UniversalPOS.Infrastructure.Postgres.Portal;
+using UniversalPOS.Infrastructure.Postgres.Provider;
 
 namespace UniversalPOS.Cloud.Api;
 
@@ -52,6 +53,7 @@ internal static class AdminCli
         {
             await sp.GetRequiredService<CloudDbContext>().Database.MigrateAsync(ct);
             await sp.GetRequiredService<PortalIdentityDbContext>().Database.MigrateAsync(ct);
+            await sp.GetRequiredService<ProviderDbContext>().Database.MigrateAsync(ct);
             output.WriteLine("The database is up to date.");
             return 0;
         }
