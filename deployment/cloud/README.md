@@ -27,7 +27,7 @@ sudo machinectl shell fursevenpos@ /bin/bash -lc 'BRANCH=claude/project-thread-m
 
 The first run creates `/srv/tindahanmate/.env` (random database password, new token signing key). Run the same
 `install.sh` again to update; it pulls `main` (or `BRANCH=claude/... install.sh` to test a branch), rebuilds and
-restarts. Database changes are applied by a short-lived `tm-migrate` container before the API and portal start again. Keep a copy of `.env` somewhere safe: a new signing key signs every device
+restarts. If the update of the database fails, it says so and starts the version that ran before. Database changes are applied by a short-lived `tm-migrate` container before the API and portal start again. Keep a copy of `.env` somewhere safe: a new signing key signs every device
 out, and the password opens the database.
 
 Check: `curl http://192.168.1.78:5082/api/health` from the PC says `"isHealthy":true`.

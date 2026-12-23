@@ -59,6 +59,19 @@ install -d -m 755 "$DATA/updates" "$DATA/status"
 
 echo "== Database"
 "${COMPOSE[@]}" up -d --no-build --wait tm-postgres
+# If a step below fails, the version that ran before goes on: each update of the tables is applied whole or not at all, and
+# only adds to them, so the old containers still fit.
+back_to_work() {
+  local code=$?
+  trap - EXIT
+  if ((code != 0)); then
+    echo "== The update FAILED (see the error above). Starting the version that ran before; no records were lost." >&2
+    docker start tm-api tm-portal >&2 || true
+    if docker inspect tm-provider >/dev/null 2>&1; then docker start tm-provider >&2 || true; fi
+  fi
+  exit "$code"
+}
+trap back_to_work EXIT
 "${COMPOSE[@]}" stop tm-api tm-portal tm-provider >/dev/null 2>&1 || true   # nothing reads or writes while the tables change
 bash "$APP/deployment/cloud/scripts/tm-db-roles.sh"
 "${COMPOSE[@]}" run --rm -T tm-migrate
@@ -66,6 +79,7 @@ bash "$APP/deployment/cloud/scripts/tm-db-roles.sh"   # again: rights on the tab
 
 echo "== Start"
 "${COMPOSE[@]}" up -d --no-build
+trap - EXIT
 
 # Nightly backups (after 04-nas-backup-mount.sh has made the key and the NAS mount).
 if [[ -f $DATA/backup-recipient.txt ]]; then
@@ -87,6 +101,8 @@ for i in $(seq 1 30); do
   if curl -fsS "http://$LAN:5082/api/health" >/dev/null 2>&1; then
     echo "API is up: http://$LAN:5082/api/health"
     echo "Portal:    http://$LAN:5083/  (first owner: tm-admin.sh portal-user create ...)"
+    curl -fsS --retry 10 --retry-delay 2 --retry-all-errors "http://localhost:5084/health" >/dev/null 2>&1 \
+      || echo "WARNING: the provider portal did not answer; see: docker logs --tail 40 tm-provider"
     echo "Provider:  http://localhost:5084/ through SSH only (README \"Provider portal\"; first sign-in: tm-admin.sh provider-user create ...)"
     "${COMPOSE[@]}" ps
     exit 0

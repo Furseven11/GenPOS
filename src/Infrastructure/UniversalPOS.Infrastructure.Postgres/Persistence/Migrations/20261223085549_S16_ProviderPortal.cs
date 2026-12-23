@@ -67,10 +67,12 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
-            // Clients that are already here get their numbers in the order they joined.
+            // Clients that are already here get their numbers in the order they joined. The sequence already moved past them.
             migrationBuilder.Sql("""
                 UPDATE platform.accounts a SET client_number = n.number
                     FROM (SELECT id, row_number() OVER (ORDER BY created_at, id) AS number FROM platform.accounts) n WHERE n.id = a.id;
+                -- The account's deferred checks run now: PostgreSQL makes no index while they wait (55006).
+                SET CONSTRAINTS ALL IMMEDIATE;
                 """);
 
             migrationBuilder.CreateIndex(
