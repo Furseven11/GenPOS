@@ -6,6 +6,7 @@
 --   tm_support  the server's own admin commands (tm-admin.sh): sees every account, each command is audited
 --   tm_provider the provider portal (docs/SPRINT-16.md): no rights on any client's table, only its own functions
 --   tm_visit    the provider looking at one client's reports, read only, and only while that client's owner allows it
+SET client_min_messages = warning;
 DO $$
 DECLARE r text;
 BEGIN

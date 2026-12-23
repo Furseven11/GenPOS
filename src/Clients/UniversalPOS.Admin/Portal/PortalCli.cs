@@ -78,21 +78,7 @@ internal static class PortalCli
                 }
 
                 var password = TemporaryPassword();
-                await users.RemovePasswordAsync(user);
-                await users.AddPasswordAsync(user, password);
-                await users.SetTwoFactorEnabledAsync(user, false);
-                await users.ResetAuthenticatorKeyAsync(user);
-                foreach (var login in await users.GetLoginsAsync(user))
-                {
-                    await users.RemoveLoginAsync(user, login.LoginProvider, login.ProviderKey); // Google is linked again at the next Google sign-in
-                }
-
-                await users.SetLockoutEndDateAsync(user, null);
-                await users.ResetAccessFailedCountAsync(user);
-                user.MustFinishSetup = true;
-                user.MustChoosePassword = true;
-                await users.UpdateAsync(user);
-                await users.UpdateSecurityStampAsync(user); // signs out every open session
+                await OwnerSignIn.ResetAsync(users, user, password, chooseOwn: true);
                 await audit.WriteAsync(user.TenantId, user.Id, "portal_user.reset", user.Email);
                 output.WriteLine($"Temporary password (shown once): {password}");
                 output.WriteLine("Open sessions are signed out and any linked Google account is unlinked; the authenticator must be set up again.");

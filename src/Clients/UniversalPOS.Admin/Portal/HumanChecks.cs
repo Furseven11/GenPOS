@@ -86,7 +86,7 @@ internal static class PortalRateLimits
                 var from = Client(http.Connection.RemoteIpAddress);
                 return path.StartsWithSegments("/signup", StringComparison.OrdinalIgnoreCase) ? Window("up|" + from, signUp, TimeSpan.FromHours(1))
                     : path.StartsWithSegments("/login", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/link", StringComparison.OrdinalIgnoreCase)
-                      || path.StartsWithSegments("/setup", StringComparison.OrdinalIgnoreCase) ? Window("in|" + from, signIn, TimeSpan.FromMinutes(5))
+                      || path.StartsWithSegments("/setup", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/welcome", StringComparison.OrdinalIgnoreCase) ? Window("in|" + from, signIn, TimeSpan.FromMinutes(5))
                     : RateLimitPartition.GetNoLimiter("other");
             });
             o.OnRejected = async (context, ct) =>
