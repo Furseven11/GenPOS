@@ -24,11 +24,13 @@ internal sealed class PushBatchRequestValidator : AbstractValidator<PushBatchReq
         {
             RuleFor(x => x.EventId).NotEmpty();
             RuleFor(x => x.AggregateId).NotEmpty();
-            RuleFor(x => x.EventType).NotEmpty().MaximumLength(100);
-            RuleFor(x => x.AggregateType).NotEmpty().MaximumLength(100);
+            RuleFor(x => x.EventType).NotEmpty().MaximumLength(100).Must(BePlain).WithMessage("The type has characters that are not allowed.");
+            RuleFor(x => x.AggregateType).NotEmpty().MaximumLength(100).Must(BePlain).WithMessage("The type has characters that are not allowed.");
             RuleFor(x => x.SchemaVersion).InclusiveBetween(1, 1000);
             RuleFor(x => x.OccurredAt).NotEqual(default(DateTimeOffset));
             RuleFor(x => x.Payload).Must(p => p.ValueKind == JsonValueKind.Object).WithMessage("Payload must be a JSON object.");
         }
+
+        private static bool BePlain(string? type) => type is null || !type.Any(char.IsControl);
     }
 }

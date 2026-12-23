@@ -553,7 +553,7 @@
     private string? Period { get; set; }
 
     [SupplyParameterFromQuery(Name = "store")]
-    private Guid? StoreId { get; set; }
+    private string? StoreId { get; set; }
 
     [SupplyParameterFromQuery(Name = "serial")]
     private string? Serial { get; set; }
@@ -567,7 +567,7 @@
     protected override async Task OnParametersSetAsync()
     {
         var actor = (await Auth).User.Actor();
-        View = await Handler.GetAsync(actor, StoreId, PortalPeriod.Parse(Period), PortalReportsView.Parse(TabKey), serial: Serial);
+        View = await Handler.GetAsync(actor, Address.Id(StoreId), PortalPeriod.Parse(Period), PortalReportsView.Parse(TabKey), serial: Address.Text(Serial));
         ThisMonth = TimeZoneInfo.ConvertTime(Clock.UtcNow, View.Zone).ToString("yyyy-MM", CultureInfo.InvariantCulture);
     }
 

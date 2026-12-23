@@ -73,12 +73,12 @@
     private string? Search { get; set; }
 
     [SupplyParameterFromQuery(Name = "page")]
-    private int? PageNo { get; set; }
+    private string? PageNo { get; set; }
 
     private PortalProductsView? View { get; set; }
 
     protected override async Task OnParametersSetAsync() =>
-        View = await Handler.ListAsync((await Auth).User.Actor(), Search, PageNo ?? 1);
+        View = await Handler.ListAsync((await Auth).User.Actor(), Address.Text(Search), Address.Page(PageNo));
 
     private string PageLink(int page) => $"products?page={page}" + (Search is null ? string.Empty : "&q=" + Uri.EscapeDataString(Search));
 }
