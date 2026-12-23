@@ -136,6 +136,9 @@ try
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSingleton<BackupStatusReader>();
 
+    // The largest form here is a few pages of text; nothing is uploaded.
+    builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 1024 * 1024);
+
     var app = builder.Build();
 
     if (isAdmin)
@@ -173,7 +176,7 @@ try
         await next();
     });
 
-    app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+    app.UsePageProblems();
     app.UseSerilogRequestLogging();
     app.UseServerErrorLog("portal", user => Guid.TryParse(user.FindFirst(PortalClaims.Tenant)?.Value, out var id) ? id : null);
     app.UseRateLimiter();
@@ -189,6 +192,7 @@ try
         await next();
     });
     app.Use(UnlinkedOwners.InvokeAsync);
+    app.UseRealNotFound();
     app.UseAuthorization();
     app.UseAntiforgery();
 

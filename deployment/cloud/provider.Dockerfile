@@ -7,9 +7,9 @@ COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/Core/ src/Core/
 COPY src/Infrastructure/ src/Infrastructure/
 COPY src/Clients/UniversalPOS.Provider/ src/Clients/UniversalPOS.Provider/
-# Its look (css, fonts) and two small helpers come from the owner portal.
+# Its look (css, fonts) and some small helpers come from the owner portal.
 COPY src/Clients/UniversalPOS.Admin/wwwroot/ src/Clients/UniversalPOS.Admin/wwwroot/
-COPY src/Clients/UniversalPOS.Admin/Portal/Fmt.cs src/Clients/UniversalPOS.Admin/Portal/Qr.cs src/Clients/UniversalPOS.Admin/Portal/
+COPY src/Clients/UniversalPOS.Admin/Portal/Fmt.cs src/Clients/UniversalPOS.Admin/Portal/Qr.cs src/Clients/UniversalPOS.Admin/Portal/PageProblems.cs src/Clients/UniversalPOS.Admin/Portal/
 RUN dotnet publish src/Clients/UniversalPOS.Provider/UniversalPOS.Provider.csproj -c Release -o /app -p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0

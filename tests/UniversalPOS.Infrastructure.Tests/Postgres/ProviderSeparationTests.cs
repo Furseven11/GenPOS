@@ -170,7 +170,7 @@ public sealed class ProviderSeparationTests(PostgresFixture fixture)
         // As if their first device was linked 20 days ago.
         await RowsAsync("postgres", null, $"UPDATE platform.accounts SET started_at = now() - interval '20 days', ends_at = now() + interval '10 days' WHERE id = '{first}' RETURNING ''");
         ProviderClientsHandler.StateOf((await store.ClientAsync(first))!, DateTimeOffset.UtcNow).ShouldBe(ClientState.EndingSoon);
-        await handler.ExtendAsync(Me, first, 30);
+        await handler.ExtendAsync(Me, first, 30, (await store.ClientAsync(first))!.EndsAt);
         ProviderClientsHandler.StateOf((await store.ClientAsync(first))!, DateTimeOffset.UtcNow).ShouldBe(ClientState.Trial);
         await handler.SetServiceAsync(Me, first, new("PAID", null, 2, 3));
         client = (await store.ClientAsync(first))!;

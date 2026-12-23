@@ -49,6 +49,7 @@ public sealed class DevicesController(
     [HttpPost("token/nonce")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Token)]
+    [RequestSizeLimit(16 * 1024)]
     [ProducesResponseType<TokenNonceResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<TokenNonceResponse>> Nonce([FromBody] TokenNonceRequest request, CancellationToken cancellationToken)
@@ -67,6 +68,7 @@ public sealed class DevicesController(
     [HttpPost("token")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Token)]
+    [RequestSizeLimit(16 * 1024)]
     [ProducesResponseType<TokenResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<TokenResponse>> Token([FromBody] RefreshTokenRequest request, CancellationToken cancellationToken)
@@ -89,6 +91,7 @@ public sealed class DevicesController(
     /// <summary>What the business's plan allows on this device, signed. The device keeps it for when it is offline (Sprint 11).</summary>
     [HttpGet("licence")]
     [Authorize(Policy = DeviceAuthorization.DevicePolicy)]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
     [ProducesResponseType<SignedLicence>(StatusCodes.Status200OK)]
     public async Task<ActionResult<SignedLicence>> Licence(CancellationToken cancellationToken)
     {
@@ -110,6 +113,7 @@ public sealed class DevicesController(
     /// <summary>The authenticated device as the server sees it.</summary>
     [HttpGet("me")]
     [Authorize(Policy = DeviceAuthorization.DevicePolicy)]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
     [ProducesResponseType<DeviceStatusResponse>(StatusCodes.Status200OK)]
     public ActionResult<DeviceStatusResponse> Me()
     {

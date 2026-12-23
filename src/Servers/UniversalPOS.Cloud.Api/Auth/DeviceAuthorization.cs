@@ -12,6 +12,7 @@ public static class RateLimitPolicies
     public const string Enrol = "enrol";
     public const string Token = "token";
     public const string Sync = "sync";
+    public const string Open = "open";
 }
 
 public static class DeviceAuthorization
@@ -74,6 +75,7 @@ public static class DeviceAuthorization
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             o.AddPolicy(RateLimitPolicies.Enrol, ctx => PerIp(ctx, limits.GetValue("EnrolPerMinute", 10)));
             o.AddPolicy(RateLimitPolicies.Token, ctx => PerIp(ctx, limits.GetValue("TokenPerMinute", 60)));
+            o.AddPolicy(RateLimitPolicies.Open, ctx => PerIp(ctx, limits.GetValue("OpenPerMinute", 300)));
             o.AddPolicy(RateLimitPolicies.Sync, ctx =>
             {
                 var device = DeviceClaims.Read(ctx.User);

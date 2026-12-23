@@ -16,5 +16,5 @@
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
-    private string? RequestId => System.Diagnostics.Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+    private string? RequestId => System.Diagnostics.Activity.Current?.TraceId.ToString() ?? HttpContext?.TraceIdentifier;
 }
