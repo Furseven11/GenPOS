@@ -6,7 +6,7 @@
              x:DataType="vm:TodaysMenuViewModel"
              Title="Today's menu">
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="760">
-        <Label Text="Today's menu" Style="{StaticResource Title}" />
+        <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
         <Label Grid.Row="1" Style="{StaticResource Caption}"
                Text="Switch a dish off when it runs out (ubos na). Sold-out dishes leave the Menu tiles on Sell and can't be sold until you switch them on again." />
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">

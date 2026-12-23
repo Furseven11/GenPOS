@@ -43,6 +43,20 @@
                     <Label Text="Name on receipt (copied from the name; max 32 letters, you can change it)" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding ReceiptName}" MaxLength="32" />
                     <Picker Title="Type" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType, Mode=TwoWay}" />
+                    <VerticalStackLayout Spacing="4" IsVisible="{Binding AsksAreas}">
+                        <Label Text="Used in (turn on every business that sells or uses it)" Style="{StaticResource Caption}" />
+                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Areas}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AreaChoice">
+                                    <HorizontalStackLayout Spacing="8" Margin="0,0,18,0" MinimumHeightRequest="48">
+                                        <Switch IsToggled="{Binding IsOn}" VerticalOptions="Center" SemanticProperties.Description="{Binding Title}" />
+                                        <Label Text="{Binding Icon}" Style="{StaticResource Icon}" />
+                                        <Label Text="{Binding Title}" VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
+                    </VerticalStackLayout>
                     <Picker Title="Base unit (how it is counted)" ItemsSource="{Binding AllUnits}" SelectedItem="{Binding SelectedBaseUnit, Mode=TwoWay}"
                             IsEnabled="{Binding IsNew}" />
                     <Picker Title="Tax" ItemsSource="{Binding TaxCategories}" SelectedItem="{Binding SelectedTax, Mode=TwoWay}" />

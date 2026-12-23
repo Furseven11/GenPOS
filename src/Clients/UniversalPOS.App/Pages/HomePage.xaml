@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ui="clr-namespace:UniversalPOS.App.Services.Ui"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
              x:Class="UniversalPOS.App.Pages.HomePage"
@@ -79,10 +80,39 @@
                             <Label Text="{Binding ShiftSummary}" FontFamily="InterMedium" FontSize="15" IsVisible="{Binding CanSell}" />
                         </VerticalStackLayout>
                         <Button FlexLayout.Grow="1" FlexLayout.Basis="180" Text="Start selling" Margin="0,12,0,0" FontSize="18"
-                                MaximumWidthRequest="320" Command="{Binding StartSellingCommand}" IsVisible="{Binding CanSell}" />
+                                MaximumWidthRequest="320" Command="{Binding StartSellingCommand}" IsVisible="{Binding CanStartSelling}" />
                     </FlexLayout>
                 </Grid>
             </Border>
+
+            <!-- One card per business when the store runs several (docs/SPRINT-15.md): open it, or sell in it straight away. -->
+            <VerticalStackLayout Spacing="10" IsVisible="{Binding HasBusinesses}">
+                <Label Text="Your businesses" Style="{StaticResource SectionTitle}" />
+                <FlexLayout Wrap="Wrap" Margin="0,0,-12,-12" BindableLayout.ItemsSource="{Binding Businesses}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="ui:BusinessHub">
+                            <Border Style="{StaticResource KpiCard}" FlexLayout.Basis="{OnIdiom Phone=100%, Default=300}">
+                                <VerticalStackLayout Spacing="12">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                        <Border Style="{StaticResource IconTile}" BackgroundColor="{StaticResource PrimarySoft}">
+                                            <Label Style="{StaticResource Icon}" Text="{Binding Icon}" TextColor="{StaticResource Primary}" />
+                                        </Border>
+                                        <Label Grid.Column="1" Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="18" TextColor="{StaticResource Heading}" VerticalOptions="Center" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <Button Text="{Binding SellText}" Padding="8,4" CommandParameter="{Binding SellLocation}"
+                                                IsVisible="{Binding CanSell, Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, x:DataType=vm:HomeViewModel}"
+                                                Command="{Binding GoCommand, Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, x:DataType=vm:HomeViewModel}" />
+                                        <Button Grid.Column="1" Text="Open" Padding="8,4" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding Route}"
+                                                SemanticProperties.Description="{Binding Title, StringFormat='Open {0}'}"
+                                                Command="{Binding GoCommand, Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, x:DataType=vm:HomeViewModel}" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </FlexLayout>
+            </VerticalStackLayout>
 
             <!-- Today's numbers (reports.view; profit only for reports.profit). -->
             <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Stretch" Margin="0,0,-12,-12" IsVisible="{Binding HasKpis}">

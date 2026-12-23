@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Infrastructure.Sqlite.Persistence.Converters;
 
 namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Repositories;
@@ -79,27 +80,27 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
     }
 
     public Task<IReadOnlyList<GroupAggregate>> SalesByProductAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default, AreaFilter? area = null) =>
         GroupAsync(branchId, fromUtc, toUtc,
             "SELECT l.product_id AS k, MAX(l.name) AS n, MAX(l.sku) AS d, SUM(l.quantity_in_base) AS q, SUM(l.net) AS a, SUM(l.vat_amount) AS v, " +
             "SUM(l.cost_amount) AS c, COUNT(DISTINCT s.id) AS cnt FROM sale_lines l JOIN sales s ON s.id = l.sale_id " +
-            "WHERE s.branch_id = $branch AND s.status = 'Completed' AND s.occurred_at >= $from AND s.occurred_at < $to GROUP BY l.product_id",
+            "WHERE s.branch_id = $branch AND s.status = 'Completed' AND s.occurred_at >= $from AND s.occurred_at < $to" + SoldBy(area, "s") + " GROUP BY l.product_id",
             "SELECT l.product_id AS k, MAX(l.name) AS n, MAX(l.sku) AS d, SUM(l.quantity_in_base) AS q, SUM(l.amount) AS a, SUM(l.vat) AS v, " +
             "SUM(l.cost_amount) AS c, 0 AS cnt FROM sale_return_lines l JOIN sale_returns x ON x.id = l.sale_return_id " +
-            "WHERE x.branch_id = $branch AND x.occurred_at >= $from AND x.occurred_at < $to GROUP BY l.product_id",
+            "WHERE x.branch_id = $branch AND x.occurred_at >= $from AND x.occurred_at < $to" + ReturnedTo(area) + " GROUP BY l.product_id",
             cancellationToken);
 
     public Task<IReadOnlyList<GroupAggregate>> SalesByCategoryAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default, AreaFilter? area = null) =>
         GroupAsync(branchId, fromUtc, toUtc,
             "SELECT COALESCE(p.category_id, '') AS k, COALESCE(MAX(c.name), 'No category') AS n, NULL AS d, 0 AS q, SUM(l.net) AS a, " +
             "SUM(l.vat_amount) AS v, SUM(l.cost_amount) AS c, COUNT(DISTINCT s.id) AS cnt FROM sale_lines l JOIN sales s ON s.id = l.sale_id " +
             "LEFT JOIN products p ON p.id = l.product_id LEFT JOIN categories c ON c.id = p.category_id " +
-            "WHERE s.branch_id = $branch AND s.status = 'Completed' AND s.occurred_at >= $from AND s.occurred_at < $to GROUP BY k",
+            "WHERE s.branch_id = $branch AND s.status = 'Completed' AND s.occurred_at >= $from AND s.occurred_at < $to" + SoldBy(area, "s") + " GROUP BY k",
             "SELECT COALESCE(p.category_id, '') AS k, COALESCE(MAX(c.name), 'No category') AS n, NULL AS d, 0 AS q, SUM(l.amount) AS a, " +
             "SUM(l.vat) AS v, SUM(l.cost_amount) AS c, 0 AS cnt FROM sale_return_lines l JOIN sale_returns x ON x.id = l.sale_return_id " +
             "LEFT JOIN products p ON p.id = l.product_id LEFT JOIN categories c ON c.id = p.category_id " +
-            "WHERE x.branch_id = $branch AND x.occurred_at >= $from AND x.occurred_at < $to GROUP BY k",
+            "WHERE x.branch_id = $branch AND x.occurred_at >= $from AND x.occurred_at < $to" + ReturnedTo(area) + " GROUP BY k",
             cancellationToken);
 
     public Task<IReadOnlyList<GroupAggregate>> SalesByCashierAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
@@ -147,7 +148,7 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
     }
 
     public async Task<IReadOnlyList<StockAggregate>> StockAsync(Guid tenantId, Guid branchId, bool withLastSold,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, AreaFilter? area = null)
     {
         var rows = new List<StockAggregate>();
         await RunAsync(async connection =>
@@ -162,7 +163,8 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
                 "SELECT p.id, p.sku, p.name, c.name, u.code, COALESCE(b.on_hand,0), COALESCE(b.average_cost,0), COALESCE(b.value,0), " +
                 "COALESCE(b.reorder_level,0), last.at FROM products p JOIN units u ON u.id = p.base_unit_id " +
                 "LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN stock_balances b ON b.product_id = p.id AND b.branch_id = $branch " +
-                "LEFT JOIN last ON last.product_id = p.id WHERE p.tenant_id = $tenant AND p.is_active = 1 AND p.type = 'Stock'");
+                "LEFT JOIN last ON last.product_id = p.id WHERE p.tenant_id = $tenant AND p.is_active = 1 AND p.type = 'Stock'" +
+                (area is null ? string.Empty : $" AND {StockRepository.AreaSql(area)}"));
             await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
             while (await r.ReadAsync(cancellationToken))
             {
@@ -174,7 +176,7 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
     }
 
     public async Task<IReadOnlyList<MovementAggregate>> MovementsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, AreaFilter? area = null)
     {
         var rows = new List<MovementAggregate>();
         await RunAsync(async connection =>
@@ -182,7 +184,8 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
             await using var cmd = Command(connection, Period(branchId, fromUtc, toUtc),
                 "SELECT m.product_id, MAX(p.sku), MAX(p.name), m.type, m.reason, SUM(m.quantity_delta), SUM(m.cost_amount), COUNT(*) " +
                 "FROM stock_movements m JOIN products p ON p.id = m.product_id " +
-                "WHERE m.branch_id = $branch AND m.occurred_at >= $from AND m.occurred_at < $to GROUP BY m.product_id, m.type, m.reason");
+                "WHERE m.branch_id = $branch AND m.occurred_at >= $from AND m.occurred_at < $to" +
+                (area is null ? string.Empty : $" AND {StockRepository.AreaSql(area)}") + " GROUP BY m.product_id, m.type, m.reason");
             await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
             while (await r.ReadAsync(cancellationToken))
             {
@@ -233,7 +236,7 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
     }
 
     public async Task<IReadOnlyList<PurchaseAggregate>> PurchasesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, bool byProduct,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, AreaFilter? area = null)
     {
         var rows = new List<PurchaseAggregate>();
         await RunAsync(async connection =>
@@ -245,7 +248,8 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
                 "SUM(l.quantity_in_base), SUM(ROUND((l.quantity / 10000.0) * (COALESCE(l.unit_cost, 0) / 10000.0), 2) * 10000), COUNT(DISTINCT d.id) " +
                 "FROM stock_documents d JOIN stock_document_lines l ON l.document_id = d.id LEFT JOIN products p ON p.id = l.product_id " +
                 "WHERE d.branch_id = $branch AND d.type = 'Delivery' AND d.status = 'Posted' AND d.reversal_of_id IS NULL " +
-                $"AND d.posted_at >= $from AND d.posted_at < $to GROUP BY {group}");
+                "AND d.posted_at >= $from AND d.posted_at < $to" + (area is null ? string.Empty : $" AND {StockRepository.AreaSql(area)}") +
+                $" GROUP BY {group}");
             await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
             while (await r.ReadAsync(cancellationToken))
             {
@@ -358,7 +362,7 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
             await using var cmd = Command(connection, Period(branchId, fromUtc, toUtc),
                 "SELECT s.id, s.occurred_at, s.order_type, s.channel_id, s.channel_name, COALESCE(s.server_user_id, s.user_id) AS sv, " +
                 "COALESCE(u.display_name, 'Unknown'), s.guest_count, s.total, " +
-                "COALESCE((SELECT SUM(l.net) FROM sale_lines l WHERE l.sale_id = s.id AND l.price_source = 'ServiceCharge'),0), s.channel_commission " +
+                "COALESCE((SELECT SUM(l.net) FROM sale_lines l WHERE l.sale_id = s.id AND l.price_source = 'ServiceCharge'),0), s.channel_commission, s.order_code IS NOT NULL " +
                 "FROM sales s LEFT JOIN users u ON u.id = COALESCE(s.server_user_id, s.user_id) " +
                 "WHERE s.branch_id = $branch AND s.status = 'Completed' AND s.order_type <> 'None' AND s.occurred_at >= $from AND s.occurred_at < $to " +
                 "ORDER BY s.occurred_at");
@@ -366,11 +370,31 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
             while (await r.ReadAsync(cancellationToken))
             {
                 rows.Add(new FoodSaleRow(Guid.Parse(r.GetString(0)), Time(r.GetString(1)), r.GetString(2), r.IsDBNull(3) ? null : Guid.Parse(r.GetString(3)),
-                    Text(r, 4), Guid.Parse(r.GetString(5)), r.GetString(6), r.GetInt32(7), M(r.GetInt64(8)), M(r.GetInt64(9)), M(r.GetInt64(10))));
+                    Text(r, 4), Guid.Parse(r.GetString(5)), r.GetString(6), r.GetInt32(7), M(r.GetInt64(8)), M(r.GetInt64(9)), M(r.GetInt64(10)),
+                    r.GetInt32(11) != 0));
             }
         }, cancellationToken);
         return rows;
     }
+
+    /// <summary>
+    /// The sale lines (alias l) one business sold. Food is told by the order on the sale, so an item two businesses share counts
+    /// where it was sold. Store and Computers and gadgets sell on the same till, so there the item decides.
+    /// </summary>
+    private static string SoldBy(AreaFilter? area, string sale) => area?.Show switch
+    {
+        null => string.Empty,
+        BusinessArea.Carinderia => $" AND {sale}.order_type <> 'None' AND {sale}.order_code IS NULL",
+        BusinessArea.FastFood => $" AND {sale}.order_code IS NOT NULL",
+        BusinessArea.Store when (area.Active & BusinessArea.Gadgets) != 0 =>
+            $" AND {sale}.order_type = 'None' AND l.product_id NOT IN (SELECT id FROM products WHERE (areas & 9) = 8)",
+        BusinessArea.Gadgets when (area.Active & BusinessArea.Store) != 0 =>
+            $" AND {sale}.order_type = 'None' AND l.product_id IN (SELECT id FROM products WHERE (areas & 8) <> 0)",
+        _ => $" AND {sale}.order_type = 'None'",
+    };
+
+    private static string ReturnedTo(AreaFilter? area) =>
+        area is null ? string.Empty : $" AND EXISTS (SELECT 1 FROM sales o WHERE o.id = x.sale_id{SoldBy(area, "o")})";
 
     private static List<SqliteParameter> Period(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc) =>
         [new("$branch", Key(branchId)), new("$from", Stamp(fromUtc)), new("$to", Stamp(toUtc))];

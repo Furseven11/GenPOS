@@ -169,7 +169,7 @@ internal sealed partial class FakeStore : ISupplierRepository, ISupplierLedgerRe
             .OrderBy(s => s.OccurredAt)
             .Select(s => new FoodSaleRow(s.Id, s.OccurredAt, s.OrderType.ToString(), s.ChannelId, s.ChannelName, s.ServerUserId ?? s.UserId,
                 Users.FirstOrDefault(u => u.Id == (s.ServerUserId ?? s.UserId))?.DisplayName ?? "Unknown", s.GuestCount, s.Total.Amount,
-                s.ServiceChargeTotal.Amount, s.ChannelCommission.Amount))
+                s.ServiceChargeTotal.Amount, s.ChannelCommission.Amount, s.OrderCode is not null))
             .ToList());
 
     Task<IReadOnlyList<SizeAggregate>> IReportQueries.FastSizesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken) =>
@@ -189,7 +189,7 @@ internal sealed partial class FakeStore : ISupplierRepository, ISupplierLedgerRe
             .ToList());
 
     Task<IReadOnlyList<GroupAggregate>> IReportQueries.SalesByProductAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken, Domain.Catalog.AreaFilter? area) =>
         Task.FromResult<IReadOnlyList<GroupAggregate>>(Completed(branchId, fromUtc, toUtc)
             .SelectMany(s => s.Lines.Select(l => (Sale: s, Line: l)))
             .GroupBy(x => x.Line.ProductId)
@@ -199,7 +199,7 @@ internal sealed partial class FakeStore : ISupplierRepository, ISupplierLedgerRe
             .ToList());
 
     Task<IReadOnlyList<GroupAggregate>> IReportQueries.SalesByCategoryAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
-        CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<GroupAggregate>>([]);
+        CancellationToken cancellationToken, Domain.Catalog.AreaFilter? area) => Task.FromResult<IReadOnlyList<GroupAggregate>>([]);
 
     Task<IReadOnlyList<GroupAggregate>> IReportQueries.SalesByCashierAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
         CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<GroupAggregate>>([]);
@@ -209,16 +209,16 @@ internal sealed partial class FakeStore : ISupplierRepository, ISupplierLedgerRe
         Task.FromResult<IReadOnlyList<MethodAggregate>>(Completed(branchId, fromUtc, toUtc).SelectMany(s => s.Payments)
             .GroupBy(p => p.MethodCode).Select(g => new MethodAggregate(g.Key, g.First().MethodName, g.Count(), g.Sum(p => p.Amount.Amount))).ToList());
 
-    Task<IReadOnlyList<StockAggregate>> IReportQueries.StockAsync(Guid tenantId, Guid branchId, bool withLastSold, CancellationToken cancellationToken) =>
+    Task<IReadOnlyList<StockAggregate>> IReportQueries.StockAsync(Guid tenantId, Guid branchId, bool withLastSold, CancellationToken cancellationToken, Domain.Catalog.AreaFilter? area) =>
         Task.FromResult<IReadOnlyList<StockAggregate>>(Balances.Where(b => b.BranchId == branchId)
             .Select(b => new StockAggregate(b.ProductId, string.Empty, string.Empty, null, "PC", b.OnHand.Value, b.AverageCost.Amount,
                 decimal.Round(b.OnHand.Value * b.AverageCost.Amount, 2), b.ReorderLevel.Value, null)).ToList());
 
     Task<IReadOnlyList<MovementAggregate>> IReportQueries.MovementsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
-        CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<MovementAggregate>>([]);
+        CancellationToken cancellationToken, Domain.Catalog.AreaFilter? area) => Task.FromResult<IReadOnlyList<MovementAggregate>>([]);
 
     Task<IReadOnlyList<PurchaseAggregate>> IReportQueries.PurchasesAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, bool byProduct,
-        CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<PurchaseAggregate>>([]);
+        CancellationToken cancellationToken, Domain.Catalog.AreaFilter? area) => Task.FromResult<IReadOnlyList<PurchaseAggregate>>([]);
 
     Task<IReadOnlyList<VoidRow>> IReportQueries.VoidsAsync(Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
         CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<VoidRow>>([]);

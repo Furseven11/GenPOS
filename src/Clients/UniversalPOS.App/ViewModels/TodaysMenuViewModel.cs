@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Food;
+using UniversalPOS.Domain.Catalog;
 
 namespace UniversalPOS.App.ViewModels;
 
@@ -34,6 +35,13 @@ public sealed partial class TodaysMenuViewModel(CommandRunner runner, INavigator
 {
     public ObservableCollection<MenuItemToggle> Items { get; } = [];
 
+    /// <summary>The business this screen was opened for; null lists the whole store.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Heading))]
+    public partial BusinessArea? Area { get; set; }
+
+    public string Heading => AreaQuery.Heading(Area, "Today's menu");
+
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
 
@@ -46,8 +54,8 @@ public sealed partial class TodaysMenuViewModel(CommandRunner runner, INavigator
     [RelayCommand]
     public async Task LoadAsync()
     {
-        var text = SearchText;
-        var rows = await RunAsync((sp, _) => sp.GetRequiredService<FoodHandler>().ListMenuAsync(text));
+        var (text, area) = (SearchText, Area);
+        var rows = await RunAsync((sp, _) => sp.GetRequiredService<FoodHandler>().ListMenuAsync(text, area: area));
         if (rows is null)
         {
             return;
@@ -128,5 +136,6 @@ public sealed partial class TodaysMenuViewModel(CommandRunner runner, INavigator
     }
 
     [RelayCommand]
-    private Task AddMenuItemAsync() => navigator.GoToAsync(Routes.ProductEdit);
+    private Task AddMenuItemAsync() => navigator.GoToAsync(Routes.ProductEdit,
+        AreaQuery.With(Area, (Routes.TypeParameter, ProductType.Menu)));
 }

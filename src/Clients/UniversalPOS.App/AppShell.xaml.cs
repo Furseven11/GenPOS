@@ -10,8 +10,7 @@ public partial class AppShell : Shell
         InitializeComponent();
 
         // The menu follows the screen that is really open, also after Back or a cancelled move.
-        Navigated += (_, e) => AppChrome.Current?.SetActive(
-            e.Current?.Location?.OriginalString.TrimEnd('/').Split('/').LastOrDefault());
+        Navigated += (_, e) => AppChrome.Current?.SetActive(e.Current?.Location?.OriginalString);
 
         // Screens pushed on top of Home or First run (back button returns).
         Routing.RegisterRoute(Routes.JoinAccount, typeof(JoinAccountPage));
@@ -29,7 +28,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.OpenSack, typeof(OpenSackPage));
         Routing.RegisterRoute(Routes.Transfers, typeof(TransfersPage));
         Routing.RegisterRoute(Routes.Transfer, typeof(TransferPage));
-        Routing.RegisterRoute(Routes.Gadgets, typeof(GadgetsPage));
+        Routing.RegisterRoute(Routes.Gadgets, typeof(GadgetsHubPage));
         Routing.RegisterRoute(Routes.Serials, typeof(SerialsPage));
         Routing.RegisterRoute(Routes.Jobs, typeof(JobsPage));
         Routing.RegisterRoute(Routes.Job, typeof(JobPage));
@@ -64,7 +63,9 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.ServiceWallets, typeof(ServiceWalletsPage));
         Routing.RegisterRoute(Routes.TodaysMenu, typeof(TodaysMenuPage));
         Routing.RegisterRoute(Routes.FoodSettings, typeof(FoodSettingsPage));
-        Routing.RegisterRoute(Routes.Carinderia, typeof(CarinderiaPage));
+        Routing.RegisterRoute(Routes.Store, typeof(StoreHubPage));
+        Routing.RegisterRoute(Routes.Carinderia, typeof(CarinderiaHubPage));
+        Routing.RegisterRoute(Routes.FastFood, typeof(FastFoodHubPage));
         Routing.RegisterRoute(Routes.StoreModules, typeof(StoreModulesPage));
         Routing.RegisterRoute(Routes.FastOrder, typeof(FastOrderPage));
         Routing.RegisterRoute(Routes.ReadyList, typeof(ReadyListPage));

@@ -1,5 +1,6 @@
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.App.ViewModels;
+using UniversalPOS.Domain.Catalog;
 
 namespace UniversalPOS.App.Pages;
 
@@ -9,6 +10,8 @@ public partial class ProductEditPage : ContentPage, IQueryAttributable
     private readonly ProductEditViewModel _viewModel;
     private Guid? _id;
     private string? _barcode;
+    private BusinessArea? _area;
+    private ProductType? _type;
     private bool _loaded;
 
     public ProductEditPage(ProductEditViewModel viewModel)
@@ -22,6 +25,8 @@ public partial class ProductEditPage : ContentPage, IQueryAttributable
         ArgumentNullException.ThrowIfNull(query);
         _id = query.TryGetValue(Routes.IdParameter, out var value) && value is Guid id ? id : null;
         _barcode = query.TryGetValue(Routes.BarcodeParameter, out var code) ? code as string : null;
+        _area = query.AreaOf();
+        _type = query.TryGetValue(Routes.TypeParameter, out var t) && t is ProductType type ? type : null;
     }
 
     protected override async void OnAppearing()
@@ -33,7 +38,7 @@ public partial class ProductEditPage : ContentPage, IQueryAttributable
         }
 
         _loaded = true;
-        await _viewModel.LoadAsync(_id, _barcode);
+        await _viewModel.LoadAsync(_id, _barcode, _area, _type);
     }
 
     /// <summary>Captures the label exactly as shown and hands the picture to the view model to save (UI-only step).</summary>

@@ -17,6 +17,7 @@ internal sealed partial class FakeStore : IStockRepository, IStockDocumentReposi
         var words = Domain.Catalog.CatalogText.SearchKey(query.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var items = (await ListStockItemsAsync(query.TenantId, null, cancellationToken))
             .Where(i => query.CategoryIds is null || (i.CategoryId is { } c && query.CategoryIds.Contains(c)))
+            .Where(i => query.Area?.Includes(i.Areas) != false)
             .Where(i => words.All(w => Products.Single(p => p.Id == i.ProductId).SearchKey.Contains(w, StringComparison.Ordinal)))
             .Select(i =>
             {
@@ -47,7 +48,7 @@ internal sealed partial class FakeStore : IStockRepository, IStockDocumentReposi
             .Select(p =>
             {
                 var pack = p.Units.Where(u => u.UnitId != p.BaseUnitId).MaxBy(u => u.QuantityInBase.Value);
-                return new StockItem(p.Id, p.Sku, p.Name, p.BaseUnitId, p.CategoryId, pack?.UnitId, pack?.QuantityInBase.Value ?? 0m);
+                return new StockItem(p.Id, p.Sku, p.Name, p.BaseUnitId, p.CategoryId, pack?.UnitId, pack?.QuantityInBase.Value ?? 0m, p.Areas);
             })
             .ToList());
 
@@ -90,9 +91,10 @@ internal sealed partial class FakeStore : IStockRepository, IStockDocumentReposi
         Task.FromResult(StockDocuments.FirstOrDefault(d => d.Id == id));
 
     Task<IReadOnlyList<StockDocument>> IStockDocumentRepository.ListAsync(Guid branchId, bool includePosted, int take,
-        CancellationToken cancellationToken) =>
+        Domain.Catalog.AreaFilter? area, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<StockDocument>>(StockDocuments
             .Where(d => d.BranchId == branchId && (includePosted || d.IsDraft))
+            .Where(d => area is null || d.Lines.Count == 0 || d.Lines.Any(l => area.Includes(Products.Single(p => p.Id == l.ProductId).Areas)))
             .Reverse().Take(take).ToList());
 
     public void Add(StockDocument document) => Stage(() => StockDocuments.Add(document));

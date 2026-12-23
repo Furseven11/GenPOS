@@ -39,13 +39,13 @@ public sealed class FoodReports(
     internal static bool IsFood(ReportKind kind) => kind is >= ReportKind.FoodByOrderType and <= ReportKind.FoodCost;
 
     internal async Task<FoodTable> RunAsync(ReportKind kind, Actor actor, TimeZoneInfo zone, DateTimeOffset from, DateTimeOffset to, bool costs,
-        CancellationToken ct)
+        AreaFilter? area, CancellationToken ct)
     {
         switch (kind)
         {
             case ReportKind.FoodByOrderType:
             {
-                var sales = await queries.FoodSalesAsync(actor.BranchId, from, to, ct);
+                var sales = await SalesAsync(actor, from, to, area, ct);
                 var rows = sales.GroupBy(s => s.OrderType)
                     .OrderBy(g => TypeOrder(g.Key))
                     .Select(g => Row(TypeName(g.Key), Count(g.Count()), Count(g.Sum(s => s.GuestCount)), M(g.Sum(s => s.Total)), Avg(g.Sum(s => s.Total), g.Count()),
@@ -59,7 +59,7 @@ public sealed class FoodReports(
 
             case ReportKind.FoodByChannel:
             {
-                var sales = (await queries.FoodSalesAsync(actor.BranchId, from, to, ct)).Where(s => s.OrderType == nameof(Domain.Sales.OrderType.Delivery)).ToList();
+                var sales = (await SalesAsync(actor, from, to, area, ct)).Where(s => s.OrderType == nameof(Domain.Sales.OrderType.Delivery)).ToList();
                 var rows = sales.GroupBy(s => s.ChannelId)
                     .Select(g => (Name: g.Key is null ? "Delivery, no channel" : g.OrderByDescending(s => s.OccurredAt).First().ChannelName ?? "?",
                         Bills: g.Count(), Amount: g.Sum(s => s.Total), Commission: g.Sum(s => s.Commission)))
@@ -75,7 +75,7 @@ public sealed class FoodReports(
 
             case ReportKind.FoodByServer:
             {
-                var sales = await queries.FoodSalesAsync(actor.BranchId, from, to, ct);
+                var sales = await SalesAsync(actor, from, to, area, ct);
                 var rows = sales.GroupBy(s => s.ServerUserId)
                     .Select(g => (Name: g.First().ServerName, Bills: g.Count(), Guests: g.Sum(s => s.GuestCount), Amount: g.Sum(s => s.Total),
                         Service: g.Sum(s => s.ServiceCharge)))
@@ -90,7 +90,7 @@ public sealed class FoodReports(
 
             case ReportKind.FoodByHour:
             {
-                var sales = await queries.FoodSalesAsync(actor.BranchId, from, to, ct);
+                var sales = await SalesAsync(actor, from, to, area, ct);
                 var rows = sales.GroupBy(s => StoreTime.ToLocal(s.OccurredAt, zone).Hour)
                     .OrderBy(g => g.Key)
                     .Select(g => Row($"{g.Key:00}:00-{g.Key:00}:59", Count(g.Count()), Count(g.Sum(s => s.GuestCount)), M(g.Sum(s => s.Total)),
@@ -115,11 +115,11 @@ public sealed class FoodReports(
                     skip.Add(container);
                 }
 
-                var sold = (await queries.SalesByProductAsync(actor.BranchId, from, to, ct))
+                var sold = (await queries.SalesByProductAsync(actor.BranchId, from, to, ct, area))
                     .Where(r => Guid.TryParse(r.Key, out var id) && !skip.Contains(id))
                     .ToList();
                 var soldIds = sold.Select(r => Guid.Parse(r.Key)).ToHashSet();
-                var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, null, null, false, FoodHandler.MaxMenuItems, ProductType.Menu), ct);
+                var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, null, null, false, FoodHandler.MaxMenuItems, ProductType.Menu, Area: area), ct);
                 var unsold = menu.Where(p => p.IsActive && !soldIds.Contains(p.Id) && !skip.Contains(p.Id)).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase);
                 var rank = 0;
                 var rows = sold.OrderByDescending(r => r.Quantity).ThenByDescending(r => r.Net)
@@ -134,7 +134,7 @@ public sealed class FoodReports(
 
             case ReportKind.FoodServiceCharge:
             {
-                var sales = (await queries.FoodSalesAsync(actor.BranchId, from, to, ct)).Where(s => s.ServiceCharge != 0).ToList();
+                var sales = (await SalesAsync(actor, from, to, area, ct)).Where(s => s.ServiceCharge != 0).ToList();
                 var rows = sales.GroupBy(s => StoreTime.Day(s.OccurredAt, zone))
                     .OrderBy(g => g.Key)
                     .Select(g => Row(Day(g.Key), Count(g.Count()), M(g.Sum(s => s.Total)), M(g.Sum(s => s.ServiceCharge))))
@@ -259,6 +259,13 @@ public sealed class FoodReports(
             default:
                 throw new ValidationException("Unknown report.");
         }
+    }
+
+    /// <summary>Carinderia bills or fast orders alone when one of them was asked for.</summary>
+    private async Task<IReadOnlyList<FoodSaleRow>> SalesAsync(Actor actor, DateTimeOffset from, DateTimeOffset to, AreaFilter? area, CancellationToken ct)
+    {
+        var sales = await queries.FoodSalesAsync(actor.BranchId, from, to, ct);
+        return area is null ? sales : sales.Where(s => s.Fast == (area.Show == BusinessArea.FastFood)).ToList();
     }
 
     private static int TypeOrder(string type) => type switch

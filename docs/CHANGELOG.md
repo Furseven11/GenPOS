@@ -3,6 +3,17 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.27.0 — one place per business (unreleased) — minor
+
+- **Each business has its own screen**: Store, Carinderia, Fast food & café and Computers & gadgets each hold their selling, products or menu and
+  supplies, stock (receive, adjust, count), reports and settings.
+- **Used in** on a product says which businesses use it. Lists, stock counts and reports opened from a business show only its items. Stock,
+  prices, receipt numbers, cash and X/Z stay shared.
+- The menu is shorter and grouped. A store with one business sees only that one. *Settings* now has set-up only, in groups.
+- Home shows a card per business with its Sell button.
+- The product file has an optional `used_in` column.
+- Local migration `S15_ProductAreas`; the app backs up first. No server update. `com.universalpos.app` 0.27.0 (30).
+
 ## 0.26.1 — reconnect a device to the cloud (unreleased) — minor
 
 - **Reconnect**: a device the cloud no longer accepts can be put back in *Settings › Cloud account* with a device code from the portal and the

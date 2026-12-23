@@ -57,6 +57,7 @@ internal static class CatalogPayloads
         p.ScPwdQualified,
         p.Bnpc,
         p.Returnable,
+        Areas = p.Areas.ToString(),
         p.ImageFile,
         SerialTracking = p.SerialTracking.ToString(),
         p.Specs,

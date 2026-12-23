@@ -34,6 +34,19 @@ public sealed partial class PriceBreakRow : ObservableObject
     public partial string Price { get; set; } = string.Empty;
 }
 
+/// <summary>One business the product can belong to, with its switch ("Used in").</summary>
+public sealed partial class AreaChoice(BusinessHub hub) : ObservableObject
+{
+    public BusinessArea Area { get; } = hub.Area;
+
+    public string Icon { get; } = hub.Icon;
+
+    public string Title { get; } = hub.Title;
+
+    [ObservableProperty]
+    public partial bool IsOn { get; set; }
+}
+
 /// <summary>
 /// Add a product (details, first barcode and price) or edit one: details, pack sizes, barcodes and prices.
 /// Every change is checked again by the Application layer (catalog.manage / prices.manage, with manager approval).
@@ -56,6 +69,18 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         new(new Guid("00000000-0000-0000-0000-000000000003"), "Service"),
         new(new Guid("00000000-0000-0000-0000-000000000004"), "Menu item (food, no stock count)"),
     ];
+
+    /// <summary>The businesses that are on; asked only when there are several (docs/SPRINT-15.md).</summary>
+    public ObservableCollection<AreaChoice> Areas { get; } = [];
+
+    public bool AsksAreas => Areas.Count > 1;
+
+    /// <summary>The product's businesses as saved, or where a new product goes.</summary>
+    private BusinessArea _areas;
+
+    /// <summary>A new product opened from no business follows its type until the user picks a business.</summary>
+    private bool _areasFollowType;
+    private bool _showingAreas;
 
     public ObservableCollection<Option> Types { get; } = new(TypeOptions);
 
@@ -251,8 +276,16 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         return n.Length <= Product.ReceiptNameMaxLength ? n : n[..Product.ReceiptNameMaxLength].TrimEnd();
     }
 
-    public async Task LoadAsync(Guid? productId, string? barcode)
+    public async Task LoadAsync(Guid? productId, string? barcode, BusinessArea? area = null, ProductType? type = null)
     {
+        foreach (var hub in Areas.Count == 0 ? AppChrome.Current?.Businesses ?? [] : [])
+        {
+            var choice = new AreaChoice(hub);
+            choice.PropertyChanged += (_, _) => _areasFollowType &= _showingAreas;
+            Areas.Add(choice);
+        }
+
+        OnPropertyChanged(nameof(AsksAreas));
         ProductId = productId;
         CanManage = session.Current?.Has(Permissions.CatalogManage) == true;
         CanSetPrices = session.Current?.Has(Permissions.PricesManage) == true || CanManage;
@@ -281,8 +314,12 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
         if (d is null)
         {
-            SelectedType = Types[0];
-            SelectedBaseUnit = AllUnits.FirstOrDefault(u => u.Title.StartsWith("PC ", StringComparison.Ordinal)) ?? AllUnits.FirstOrDefault();
+            var newType = type ?? ProductType.Stock;
+            _areasFollowType = area is null;
+            ShowAreas(area ?? Product.DefaultAreas(newType, SerialTracking.None));
+            SelectedType = Types[(int)newType - 1];
+            SelectedBaseUnit = (newType == ProductType.Menu ? AllUnits.FirstOrDefault(u => u.Title.StartsWith("ORDER ", StringComparison.Ordinal)) : null)
+                               ?? AllUnits.FirstOrDefault(u => u.Title.StartsWith("PC ", StringComparison.Ordinal)) ?? AllUnits.FirstOrDefault();
             SelectedTax = TaxCategories.FirstOrDefault();
             SelectedCategory = Categories[0];
             SelectedBrand = Brands[0];
@@ -314,6 +351,8 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     private void Show(ProductDetails d)
     {
         Sku = d.Sku;
+        _areasFollowType = false;
+        ShowAreas(d.Areas);
         _receiptNameEdited = true;
         Name = d.Name;
         ReceiptName = d.ReceiptName;
@@ -353,6 +392,41 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         BreakUnit = ProductUnits.FirstOrDefault(u => u.Id == BreakUnit?.Id) ?? ProductUnits.LastOrDefault();
         PackUnit = null;
         PackQuantity = NewBarcode = NewPrice = string.Empty;
+    }
+
+    private static ProductType TypeOf(Option? option) => (ProductType)(Array.IndexOf(TypeOptions, option ?? TypeOptions[0]) + 1);
+
+    partial void OnSelectedTypeChanged(Option? value)
+    {
+        if (IsNew && _areasFollowType)
+        {
+            ShowAreas(Product.DefaultAreas(TypeOf(value), SerialTracking.None));
+        }
+    }
+
+    private void ShowAreas(BusinessArea areas)
+    {
+        _areas = areas;
+        _showingAreas = true;
+        foreach (var choice in Areas)
+        {
+            choice.IsOn = (areas & choice.Area) != 0;
+        }
+
+        _showingAreas = false;
+    }
+
+    /// <summary>What the switches say. A business that is off now keeps its products for when it is on again.</summary>
+    private BusinessArea ChosenAreas()
+    {
+        if (!AsksAreas)
+        {
+            return _areas;
+        }
+
+        var shown = Areas.Aggregate(BusinessArea.None, (all, c) => all | c.Area);
+        var chosen = Areas.Where(c => c.IsOn).Aggregate(BusinessArea.None, (all, c) => all | c.Area);
+        return chosen == BusinessArea.None ? BusinessArea.None : chosen | (_areas & ~shown);
     }
 
     private static string PriceLine(ProductUnitDetails u)
@@ -531,7 +605,14 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     [RelayCommand]
     private async Task SaveAsync()
     {
-        var type = (ProductType)(Array.IndexOf(TypeOptions, SelectedType ?? TypeOptions[0]) + 1);
+        var type = TypeOf(SelectedType);
+        var areas = ChosenAreas();
+        if (areas == BusinessArea.None)
+        {
+            ErrorMessage = "Choose at least one business that uses this product.";
+            return;
+        }
+
         var tax = SelectedTax?.Id ?? Guid.Empty;
         var category = SelectedCategory?.IdOrNull;
         var brand = SelectedBrand?.IdOrNull;
@@ -539,7 +620,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         if (ProductId is { } id)
         {
             if (await RunAsync((sp, approvalId) => sp.GetRequiredService<ProductManagementHandler>().UpdateAsync(
-                    new UpdateProductCommand(id, Name, receipt, type, tax, category, brand, AllowPriceOverride, approvalId))))
+                    new UpdateProductCommand(id, Name, receipt, type, tax, category, brand, AllowPriceOverride, approvalId, AsksAreas ? areas : null))))
             {
                 await ReloadAsync();
                 Notify.Show(NoticeKind.Success, $"{Name} was updated.", "Product saved");
@@ -563,7 +644,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         var baseUnit = SelectedBaseUnit?.Id ?? Guid.Empty;
         var barcode = string.IsNullOrWhiteSpace(FirstBarcode) ? null : FirstBarcode;
         var newId = await RunAsync((sp, approvalId) => sp.GetRequiredService<ProductManagementHandler>().CreateAsync(
-            new CreateProductCommand(Sku, Name, receipt, type, baseUnit, tax, category, brand, AllowPriceOverride, barcode, price, approvalId)));
+            new CreateProductCommand(Sku, Name, receipt, type, baseUnit, tax, category, brand, AllowPriceOverride, barcode, price, approvalId, areas)));
         if (newId != Guid.Empty)
         {
             ProductId = newId;

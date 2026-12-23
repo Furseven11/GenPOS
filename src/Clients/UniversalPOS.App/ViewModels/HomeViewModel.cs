@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using UniversalPOS.App.Resources.Styles;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Devices;
@@ -115,14 +116,6 @@ public sealed partial class HomeViewModel : PageViewModel
     [ObservableProperty]
     public partial bool CanManageCatalog { get; set; }
 
-    /// <summary>Food service settings: add-ons, set meals, container charge (Sprint 08e).</summary>
-    [ObservableProperty]
-    public partial bool CanEditFood { get; set; }
-
-    /// <summary>Tick dishes available or sold out (Sprint 08e).</summary>
-    [ObservableProperty]
-    public partial bool CanSetMenu { get; set; }
-
     [ObservableProperty]
     public partial bool CanViewStock { get; set; }
 
@@ -143,19 +136,13 @@ public sealed partial class HomeViewModel : PageViewModel
     public partial bool CanViewSuppliers { get; set; }
 
     [ObservableProperty]
-    public partial bool CanRecordExpenses { get; set; }
-
-    [ObservableProperty]
     public partial bool CanViewReports { get; set; }
 
     [ObservableProperty]
     public partial bool CanViewBirReports { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasBusinessCard))]
     public partial bool CanSeeProfit { get; set; }
-
-    public bool HasBusinessCard => CanViewSuppliers || CanRecordExpenses || CanViewReports || CanViewBirReports;
 
     /// <summary>Owner tile: today's sales and gross profit (reports.profit only); null hides it.</summary>
     [ObservableProperty]
@@ -246,18 +233,20 @@ public sealed partial class HomeViewModel : PageViewModel
         CanLinkAccount = current?.Has(Permissions.BusinessLink) == true;
         CanBackup = current?.Has(Permissions.BackupExport) == true || current?.Has(Permissions.BackupRestore) == true;
         CanManageCatalog = current?.Has(Permissions.CatalogManage) == true;
-        var anyFood = AppChrome.Current?.Modules.AnyFood != false;
-        CanEditFood = anyFood && current?.Has(Permissions.FoodSettingsEdit) == true;
-        CanSetMenu = anyFood && current?.Has(Permissions.FoodMenuAvailability) == true;
         CanViewStock = current?.Has(Permissions.InventoryView) == true;
         CanSell = current?.Has(Permissions.SalesSell) == true;
         CanViewCustomers = current?.Has(Permissions.CustomersView) == true;
         CanViewSuppliers = current?.Has(Permissions.SuppliersView) == true;
-        CanRecordExpenses = current?.Has(Permissions.ExpensesRecord) == true;
         CanViewReports = current?.Has(Permissions.ReportsView) == true;
         CanViewBirReports = current?.Has(Permissions.BirReports) == true;
         CanSeeProfit = current?.Has(Permissions.ReportsProfit) == true;
-        OnPropertyChanged(nameof(HasBusinessCard));
+        if (AppChrome.Current is { } chrome)
+        {
+            await chrome.RefreshModulesAsync();
+        }
+
+        ShowBusinesses();
+        Settings = SettingSections();
         var showUtang = current?.Has(Permissions.CustomersManage) == true;
         CanUseStockDocuments = current?.Has(Permissions.InventoryReceive) == true || current?.Has(Permissions.InventoryAdjust) == true
                                || current?.Has(Permissions.InventoryCount) == true;
@@ -453,6 +442,69 @@ public sealed partial class HomeViewModel : PageViewModel
         }
     }
 
+    /// <summary>Home shows the businesses when there are several, each with its own screen and Sell button.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBusinesses))]
+    public partial IReadOnlyList<BusinessHub> Businesses { get; set; } = [];
+
+    public bool HasBusinesses => Businesses.Count > 1;
+
+    /// <summary>One "Start selling" only when there is one thing to sell with.</summary>
+    [ObservableProperty]
+    public partial bool CanStartSelling { get; set; }
+
+    private void ShowBusinesses()
+    {
+        var businesses = AppChrome.Current?.Businesses ?? [];
+        if (!businesses.SequenceEqual(Businesses))
+        {
+            Businesses = businesses;
+        }
+
+        CanStartSelling = CanSell && !HasBusinesses;
+    }
+
+    /// <summary>The Settings screen: set-up only. Daily work is in the menu and in each business.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<TileSection> Settings { get; set; } = [];
+
+    private IReadOnlyList<TileSection> SettingSections() => TileSection.From(
+        ("Your businesses",
+        [
+            .. Businesses.Select(b => new Tile(b.Icon, b.Title, "Its products, stock, reports and settings.", b.Route)),
+            CanChooseModules ? new Tile(Icons.Storefront, "What does this store sell?", "Turn a kind of business on or off.", Routes.StoreModules) : null,
+        ]),
+        ("Products for the whole business",
+        [
+            CanManageCatalog ? new Tile(Icons.Category, "Categories, brands and units", "The lists used when adding a product.", Routes.CatalogSetup) : null,
+            CanManageCatalog ? new Tile(Icons.Description, "Import or export products", "Add or change many products from a file (CSV).", Routes.CatalogCsv) : null,
+            new Tile(Icons.BarcodeScanner, "Price check", "Scan an item to see its price and stock.", Routes.PriceCheck),
+        ]),
+        ("People and security",
+        [
+            CanManageUsers ? new Tile(Icons.Group, "Users", "Add staff, set PINs and choose their stores.", Routes.Users) : null,
+            CanOnlyUnlockUsers ? new Tile(Icons.Lock, "Unlock users", "For someone who typed a wrong PIN too often.", Routes.LockedUsers) : null,
+            CanManageRoles ? new Tile(Icons.VerifiedUser, "Roles and permissions", "What a cashier, manager or owner may do.", Routes.Roles) : null,
+            CanEditSettings ? new Tile(Icons.Tune, "Security settings", "Auto-lock, wrong PIN limit and approvals.", Routes.SecuritySettings) : null,
+            new Tile(Icons.Password, "Change my PIN or password", "Only for your own sign-in.", Routes.ChangeCredentials),
+            CanViewAudit ? new Tile(Icons.History, "Audit log", "Who did what, and when.", Routes.AuditLog) : null,
+        ]),
+        ("Receipts and BIR",
+        [
+            CanEditSettings ? new Tile(Icons.Print, "Receipt printer", "Choose the printer and paper width.", Routes.PrinterSettings) : null,
+            CanEditSettings ? new Tile(Icons.Badge, "BIR registration and SC/PWD discounts", "TIN, permit details and discount rules.", Routes.BirRegistration) : null,
+            new Tile(Icons.ReceiptLong, "BIR records", "E-journal, totals and the discount register.", Routes.Records),
+            CanViewBirReports ? new Tile(Icons.BarChart, "BIR reports and monthly sales export", "The reports the BIR asks for.", Routes.Reports,
+                new Dictionary<string, object> { [Routes.TypeParameter] = ReportsViewModel.BirMode }) : null,
+        ]),
+        ("Store, backup and cloud",
+        [
+            CanManageBusiness ? new Tile(Icons.Storefront, "Business and stores", "Names, addresses and branches.", Routes.Business) : null,
+            CanBackup ? new Tile(Icons.Inventory, "Backup, restore and move", "Save a copy, or move to another device.", Routes.Backup) : null,
+            CanLinkAccount ? new Tile(Icons.Cloud, "Cloud account", "Link this store to your account.", Routes.CloudAccount) : null,
+            new Tile(Icons.Sync, "Sync with the cloud", "What is waiting to upload, and the last sync.", Routes.Sync),
+        ]));
+
     [RelayCommand]
     private Task OpenAttentionAsync(HomeAttention item) =>
         item.Route is { } route ? _navigator.GoToAsync(route) : Task.CompletedTask;
@@ -470,14 +522,13 @@ public sealed partial class HomeViewModel : PageViewModel
     }
 
     [RelayCommand]
-    private Task StartSellingAsync() => _navigator.GoToAsync(AppChrome.Current?.SellRoute ?? Routes.Till);
+    private Task StartSellingAsync() => _navigator.GoToAsync(AppChrome.Current?.SellLocation ?? Routes.Till);
+
+    [RelayCommand]
+    private Task OpenTileAsync(Tile tile) => _navigator.GoToAsync(tile.Route, tile.Parameters);
 
     [RelayCommand]
     private Task GoAsync(string route) => _navigator.GoToAsync(route);
-
-    [RelayCommand]
-    private Task GoBirReportsAsync() =>
-        _navigator.GoToAsync(Routes.Reports, new Dictionary<string, object> { [Routes.TypeParameter] = ReportsViewModel.BirMode });
 
     /// <summary>The session screens show the lock screen when the session locks.</summary>
     [RelayCommand]

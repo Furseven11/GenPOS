@@ -61,8 +61,10 @@ public interface IPriceRepository
 /// <param name="Text">SKU prefix or words contained in the name (accent- and case-insensitive).</param>
 /// <param name="Type">Only products of this type (e.g. menu items, Sprint 08e); null = all.</param>
 /// <summary>Product search. <paramref name="ExceptType"/> leaves one type out (the Sell till leaves menu items to the Carinderia till).</summary>
+/// <param name="Area">Only the products one business lists; null = all.</param>
+/// <param name="ExceptArea">Leaves out products that already belong to this business.</param>
 public sealed record ProductSearch(Guid TenantId, string? Text, Guid? CategoryId, bool IncludeInactive, int Take = 50, ProductType? Type = null,
-    ProductType? ExceptType = null);
+    ProductType? ExceptType = null, AreaFilter? Area = null, BusinessArea ExceptArea = BusinessArea.None);
 
 public interface IProductRepository
 {
@@ -70,8 +72,9 @@ public interface IProductRepository
 
     Task<Product?> GetBySkuAsync(Guid tenantId, string sku, CancellationToken cancellationToken = default);
 
-    /// <summary>Categories that hold at least one active product of <paramref name="type"/> (any type when null), leaving out <paramref name="exceptType"/>.</summary>
-    Task<IReadOnlyList<Guid>> ListCategoryIdsAsync(Guid tenantId, ProductType? type, ProductType? exceptType, CancellationToken cancellationToken = default);
+    /// <summary>Categories that hold at least one active product of <paramref name="type"/> (any type when null), leaving out <paramref name="exceptType"/>, listed by <paramref name="area"/>.</summary>
+    Task<IReadOnlyList<Guid>> ListCategoryIdsAsync(Guid tenantId, ProductType? type, ProductType? exceptType, AreaFilter? area = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>The product that owns <paramref name="barcode"/> (exact, normalised code), if any.</summary>
     Task<Product?> FindByBarcodeAsync(Guid tenantId, string barcode, CancellationToken cancellationToken = default);

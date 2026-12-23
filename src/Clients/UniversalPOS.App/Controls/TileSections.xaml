@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             x:Class="UniversalPOS.App.Controls.TileSections"
+             x:Name="Root"
+             x:DataType="controls:TileSections">
+    <VerticalStackLayout Spacing="18" BindableLayout.ItemsSource="{Binding Sections, Source={x:Reference Root}}">
+        <BindableLayout.ItemTemplate>
+            <DataTemplate x:DataType="vm:TileSection">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding Title}" Style="{StaticResource SectionTitle}" />
+                    <FlexLayout Wrap="Wrap" Margin="0,0,-10,0" BindableLayout.ItemsSource="{Binding Tiles}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:Tile">
+                                <Border FlexLayout.Basis="{OnIdiom Phone=100%, Default=48%}" FlexLayout.Grow="1" Margin="0,0,10,10" Padding="14,12"
+                                        MinimumHeightRequest="66" Style="{StaticResource Card}" SemanticProperties.Description="{Binding Title}">
+                                    <Border.Triggers>
+                                        <DataTrigger TargetType="Border" Binding="{Binding IsMain}" Value="True">
+                                            <Setter Property="BackgroundColor" Value="{StaticResource PrimarySoft}" />
+                                            <Setter Property="Stroke" Value="{StaticResource Primary}" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer CommandParameter="{Binding .}"
+                                                              Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type controls:TileSections}}, x:DataType=controls:TileSections}" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                        <Label Text="{Binding Icon}" FontFamily="Icons" FontSize="28" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="16" TextColor="{StaticResource Heading}" />
+                                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="2" Style="{StaticResource Icon}" Text="{x:Static icons:Icons.ChevronRight}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </DataTemplate>
+        </BindableLayout.ItemTemplate>
+    </VerticalStackLayout>
+</ContentView>

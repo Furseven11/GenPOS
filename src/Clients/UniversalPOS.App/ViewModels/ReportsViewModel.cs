@@ -7,8 +7,10 @@ using Microsoft.Extensions.Logging;
 using UniversalPOS.App.Hardware;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Abstractions.Hardware;
+using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Compliance;
 using UniversalPOS.Application.Reports;
+using UniversalPOS.Domain.Catalog;
 
 namespace UniversalPOS.App.ViewModels;
 
@@ -28,8 +30,6 @@ public sealed partial class ReportsViewModel(
 {
     public const string BirMode = "bir";
 
-    /// <summary>Opens the reports on the first food report (from the Carinderia screen).</summary>
-    public const string FoodMode = "food";
     private const string MonthlyTitle = "Monthly sales export (per terminal, from Z-readings)";
     private const string CustomTitle = "Custom dates";
 
@@ -41,6 +41,9 @@ public sealed partial class ReportsViewModel(
     public IReadOnlyList<string> Periods { get; } = [.. DashboardViewModel.PeriodOptions.Select(p => p.Title), CustomTitle];
 
     public ObservableCollection<ReportRowView> Rows { get; } = [];
+
+    /// <summary>The business the reports were opened for; null is the whole store.</summary>
+    public BusinessArea? Area { get; private set; }
 
     [ObservableProperty]
     public partial bool IsBir { get; set; }
@@ -85,15 +88,22 @@ public sealed partial class ReportsViewModel(
 
     partial void OnSelectedReportChanged(string? value) => OnPropertyChanged(nameof(IsCustom));
 
-    public async Task LoadAsync(bool bir, bool foodFirst = false)
+    public async Task LoadAsync(bool bir, BusinessArea? area = null)
     {
         IsBir = bir;
-        Heading = bir ? "BIR backend reports" : "Reports";
+        Area = area;
+        Heading = bir ? "BIR backend reports" : area is { } a ? $"{BusinessAreas.Title(a)} reports" : "Reports";
         _options.Clear();
         if (bir)
         {
             _options.AddRange(BirReportsHandler.Options.Select(o => (o.Title, (ReportKind?)null, (BirReportKind?)o.Kind, true)));
             _options.Add((MonthlyTitle, null, null, false));
+        }
+        else if (area is { } only)
+        {
+            var profit = await RunAsync((sp, _) => sp.GetRequiredService<ReportsHandler>().CanSeeProfitAsync());
+            _options.AddRange(ReportsHandler.OptionsFor(only).Where(o => profit || !o.NeedsProfit)
+                .Select(o => ($"{o.Group}: {o.Title}", (ReportKind?)o.Kind, (BirReportKind?)null, o.UsesPeriod)));
         }
         else
         {
@@ -111,8 +121,7 @@ public sealed partial class ReportsViewModel(
             ReportTitles.Add(o.Title);
         }
 
-        SelectedReport = (foodFirst ? ReportTitles.FirstOrDefault(t => t.StartsWith(ReportsHandler.FoodGroup + ":", StringComparison.Ordinal)) : null)
-                         ?? ReportTitles.FirstOrDefault();
+        SelectedReport = ReportTitles.FirstOrDefault();
         var today = DateTime.Today;
         FromDate = ToDate = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         Month = today.AddMonths(-1).ToString("yyyy-MM", CultureInfo.InvariantCulture);
@@ -168,7 +177,7 @@ public sealed partial class ReportsViewModel(
 
             file = option.Bir is { } bir
                 ? await RunAsync((sp, approvalId) => sp.GetRequiredService<BirReportsHandler>().ExportAsync(bir, period.From, period.To, approvalId))
-                : await RunAsync((sp, approvalId) => sp.GetRequiredService<ReportsHandler>().ExportAsync(option.Kind!.Value, period.From, period.To, approvalId));
+                : await RunAsync((sp, approvalId) => sp.GetRequiredService<ReportsHandler>().ExportAsync(option.Kind!.Value, period.From, period.To, approvalId, area: Area));
         }
 
         if (file is null)
@@ -220,7 +229,7 @@ public sealed partial class ReportsViewModel(
 
         return option.Bir is { } bir
             ? await RunAsync((sp, approvalId) => sp.GetRequiredService<BirReportsHandler>().RunAsync(bir, period.From, period.To, approvalId))
-            : await RunAsync((sp, approvalId) => sp.GetRequiredService<ReportsHandler>().RunAsync(option.Kind!.Value, period.From, period.To, approvalId));
+            : await RunAsync((sp, approvalId) => sp.GetRequiredService<ReportsHandler>().RunAsync(option.Kind!.Value, period.From, period.To, approvalId, area: Area));
     }
 
     private async Task<(DateOnly From, DateOnly To)?> PeriodAsync()

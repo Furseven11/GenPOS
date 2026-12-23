@@ -101,8 +101,11 @@ public sealed class TillService(
         if (which != TillProducts.All)
         {
             var parents = all.ToDictionary(c => c.Id, c => c.ParentId);
-            var used = await products.ListCategoryIdsAsync(actor.TenantId, which == TillProducts.MenuOnly ? ProductType.Menu : null,
-                which == TillProducts.ExceptMenu ? ProductType.Menu : null, cancellationToken);
+            var modules = await pricer.ModulesAsync(actor.TenantId, cancellationToken);
+            IEnumerable<Guid> used = which == TillProducts.MenuOnly
+                ? [.. await products.ListCategoryIdsAsync(actor.TenantId, ProductType.Menu, null, Lists(BusinessArea.Carinderia, modules), cancellationToken),
+                    .. await products.ListCategoryIdsAsync(actor.TenantId, null, ProductType.Menu, CarinderiaGoods, cancellationToken)]
+                : await products.ListCategoryIdsAsync(actor.TenantId, null, ProductType.Menu, Lists(SellTill, modules), cancellationToken);
             keep = [];
             foreach (var id in used)
             {
@@ -184,6 +187,8 @@ public sealed class TillService(
     {
         var actor = authorization.RequireSignedIn();
         take = Math.Clamp(take, 1, 200);
+        var modules = await pricer.ModulesAsync(actor.TenantId, cancellationToken);
+        var area = menuOnly ? Lists(BusinessArea.Carinderia, modules) : exceptMenu ? Lists(SellTill, modules) : null;
         ProductType? type = menuOnly ? ProductType.Menu : null;
         ProductType? except = exceptMenu && !menuOnly ? ProductType.Menu : null;
 
@@ -204,29 +209,51 @@ public sealed class TillService(
             var list = new List<Product>();
             foreach (var id in ids)
             {
-                list.AddRange(await products.SearchAsync(new ProductSearch(actor.TenantId, text, id, false, take, type, except), cancellationToken));
+                list.AddRange(await products.SearchAsync(new ProductSearch(actor.TenantId, text, id, false, take, type, except, area), cancellationToken));
+                if (menuOnly)
+                {
+                    list.AddRange(await products.SearchAsync(Goods(actor, text, id, take), cancellationToken));
+                }
             }
 
             found = list.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).Take(take).ToList();
         }
         else
         {
-            found = await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, false, take, type, except), cancellationToken);
+            found = await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, false, take, type, except, area), cancellationToken);
+            if (menuOnly)
+            {
+                found = found.Concat(await products.SearchAsync(Goods(actor, text, null, take), cancellationToken))
+                    .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).Take(take).ToList();
+            }
         }
 
         var soldOut = await menuAvailability.ListSoldOutAsync(actor.BranchId, cancellationToken);
         if (menuOnly)
         {
             // Items the owner put on the fast food menu board are sold there (docs/SPRINT-12.md §2).
-            var modules = await pricer.ModulesAsync(actor.TenantId, cancellationToken);
             var board = modules is { Food: true, FastFood: true }
                 ? (await pricer.FastSettingsAsync(actor.TenantId, cancellationToken)).BoardList.SelectMany(c => c.ProductIds).ToHashSet()
                 : [];
             found = found.Where(p => !soldOut.Contains(p.Id) && !board.Contains(p.Id)).ToList();
         }
 
-        return await TilesAsync(actor, found, soldOut, cancellationToken);
+        var tiles = await TilesAsync(actor, found, soldOut, cancellationToken);
+
+        // Raw supplies (rice, meat) have no selling price; drinks and the like do.
+        return menuOnly ? tiles.Where(t => t.IsMenuItem || t.Price > 0).ToList() : tiles;
     }
+
+    /// <summary>The Sell till serves the store and computers and gadgets; supplies of the food businesses stay out of its tiles.</summary>
+    private const BusinessArea SellTill = BusinessArea.Store | BusinessArea.Gadgets;
+
+    /// <summary>Goods marked for the carinderia on purpose, e.g. soft drinks.</summary>
+    private static readonly AreaFilter CarinderiaGoods = new(BusinessArea.Carinderia, BusinessArea.All);
+
+    private static AreaFilter Lists(BusinessArea show, Domain.Licensing.ActiveModules modules) => new(show, Catalog.BusinessAreas.Active(modules));
+
+    private static ProductSearch Goods(Actor actor, string? text, Guid? categoryId, int take) =>
+        new(actor.TenantId, text, categoryId, false, take, null, ProductType.Menu, CarinderiaGoods);
 
     /// <summary>The tiles of these products, in the same order. A product with sizes shows its lowest price.</summary>
     internal async Task<IReadOnlyList<TillTile>> TilesAsync(Actor actor, IReadOnlyList<Product> found, IReadOnlySet<Guid> soldOut,
