@@ -95,6 +95,8 @@
                                        SemanticProperties.Description="Username" />
                             </VerticalStackLayout>
 
+                            <Label Text="{Binding InfoMessage}" Style="{StaticResource Caption}" IsVisible="{Binding HasInfo}" />
+
                             <ContentView IsVisible="{Binding UsePin}">
                                 <controls:PinPad x:Name="PinPad" BindingContext="{Binding Pin}" />
                             </ContentView>

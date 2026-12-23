@@ -27,6 +27,10 @@ public sealed class IdentitySeeder(IRoleRepository roles, ISecuritySettingsRepos
                 roles.Add(role);
                 await outbox.EnqueueAsync(SyncEventTypes.RoleCreated, "role", role.Id, RoleManagementHandler.Payload(role), ct);
             }
+            else if (!role.IsSystem)
+            {
+                role.RestoreSystem();
+            }
 
             result[code] = role;
         }
@@ -47,7 +51,7 @@ public enum StartupState
     /// <summary>No business on this device: show First run.</summary>
     NotSetUp = 1,
 
-    /// <summary>Business exists but no users (Sprint 01 install or joined device): show "Create owner/admin account".</summary>
+    /// <summary>Business exists but nobody can sign in yet (Sprint 01 install or joined device): show the first-user screen.</summary>
     NeedsFirstUser = 2,
 
     /// <summary>Show sign-in.</summary>
@@ -56,12 +60,14 @@ public enum StartupState
 
 /// <summary>
 /// Creates the first user of this device: the Owner for a business created here (including Sprint 01 installs
-/// that had no users), or a store Admin on a device that joined an existing cloud account. Signs that user in.
+/// that had no users). A device that joined a cloud account is set up by its Owner (<see cref="JoinedOwnerHandler"/>); it gets a
+/// store Admin here only when the cloud has no Owner to download.
 /// </summary>
 public sealed class FirstUserHandler(
     DeviceContextReader deviceContext,
     IAppSettingsRepository appSettings,
     IUserRepository users,
+    IRoleRepository roles,
     IBranchRepository branches,
     IdentitySeeder seeder,
     Catalog.CatalogSeeder catalogSeeder,
@@ -80,8 +86,17 @@ public sealed class FirstUserHandler(
             return StartupState.NotSetUp;
         }
 
-        return await users.AnyAsync(context.TenantId, cancellationToken) ? StartupState.Ready : StartupState.NeedsFirstUser;
+        return await NeedsFirstUserAsync(context.TenantId, cancellationToken) ? StartupState.NeedsFirstUser : StartupState.Ready;
     }
+
+    /// <summary>
+    /// A joined device downloads the business's people before anyone is set up on it, so there it counts whether anybody ever had
+    /// a PIN or password here. Someone who signed in before counts too: a reset from the portal must not reopen the set-up.
+    /// </summary>
+    internal async Task<bool> NeedsFirstUserAsync(Guid tenantId, CancellationToken ct) =>
+        await IsJoinedDeviceAsync(ct)
+            ? (await users.ListAsync(tenantId, ct)).All(u => u.PinHash is null && u.PasswordHash is null && u.LastSignInAt is null)
+            : !await users.AnyAsync(tenantId, ct);
 
     /// <summary>True when the first user will be a store Admin (joined device) rather than the Owner.</summary>
     public async Task<bool> IsJoinedDeviceAsync(CancellationToken cancellationToken = default) =>
@@ -97,9 +112,14 @@ public sealed class FirstUserHandler(
 
         await unitOfWork.ExecuteAsync(async ct =>
         {
-            if (await users.AnyAsync(context.TenantId, ct))
+            if (!await NeedsFirstUserAsync(context.TenantId, ct))
             {
                 throw new ValidationException("This device already has users. Sign in instead.");
+            }
+
+            if (joined)
+            {
+                await EnsureNoOwnerAndFreeUsernameAsync(context.TenantId, input.Username, ct);
             }
 
             var tenantBranches = await branches.ListAsync(context.TenantId, ct);
@@ -108,6 +128,21 @@ public sealed class FirstUserHandler(
         }, cancellationToken);
 
         return userId;
+    }
+
+    private async Task EnsureNoOwnerAndFreeUsernameAsync(Guid tenantId, string username, CancellationToken ct)
+    {
+        var ownerRoles = (await roles.ListAsync(tenantId, ct)).Where(r => r.IsOwner).Select(r => r.Id).ToHashSet();
+        var people = await users.ListAsync(tenantId, ct);
+        if (people.Any(u => u.IsActive && u.RoleAssignments.Any(a => ownerRoles.Contains(a.RoleId))))
+        {
+            throw new ValidationException("Only the owner can set up this device. Close the app, open it again and use the owner's account.");
+        }
+
+        if (people.Any(u => string.Equals(u.Username, username?.Trim(), StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new ValidationException("Someone in this business already has that username. Choose another one.");
+        }
     }
 
     /// <summary>

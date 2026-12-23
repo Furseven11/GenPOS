@@ -77,7 +77,7 @@ public sealed class CloudLinkTests : IDisposable
     }
 
     [Fact]
-    public async Task New_device_joins_an_account_then_creates_its_store_admin()
+    public async Task New_device_joins_an_account_and_gets_a_store_admin_only_when_the_cloud_has_no_owner()
     {
         var snapshot = new BusinessSnapshotDto(Guid.CreateVersion7(), "ACME", "Acme Mart", Guid.CreateVersion7(), "Acme Trading Inc.",
             "Acme Mart", "PHP", "Asia/Manila", Guid.CreateVersion7(), "MAIN", "Main Store", null, "Asia/Manila");
@@ -88,13 +88,24 @@ public sealed class CloudLinkTests : IDisposable
         _app.Store.Tenants.Single().Id.ShouldBe(snapshot.TenantId);
         _app.Store.Branches.Single().Id.ShouldBe(snapshot.BranchId);
         _app.Store.Devices.Single().Id.ShouldBe(_app.Cloud.Enrolments.Single().Device.DeviceId);
-        _app.Store.Outbox.ShouldBeEmpty(); // the records already exist in the cloud
+        // The business, store and device already exist in the cloud; the built-in lists are ready for the first download.
+        _app.Store.Outbox.ShouldNotContain(o => o.AggregateId == snapshot.TenantId || o.AggregateId == snapshot.BranchId
+                                                || o.AggregateId == _app.Store.Devices.Single().Id);
+        _app.Store.Roles.Count(r => r.IsSystem).ShouldBe(4);
         _app.Store.Settings[AppSettingKeys.JoinedExistingAccount].ShouldBe("true");
 
         var firstUser = _app.Get<FirstUserHandler>();
         (await firstUser.GetStartupStateAsync()).ShouldBe(StartupState.NeedsFirstUser);
+        (await _app.Get<JoinedOwnerHandler>().LoadAsync()).ShouldBeEmpty();
         await firstUser.CreateAsync(new FirstUserInput("admin2", "Counter Admin", "135790", "admin-password-1"));
         _app.Store.Roles.Single(r => r.Id == _app.Store.Users.Single().RoleAssignments.Single().RoleId).Code.ShouldBe("ADMIN");
+
+        // A PIN and password reset from the portal must not let whoever holds the device set it up again.
+        var admin = _app.Store.Users.Single();
+        await _app.Get<SignInHandler>().SignInWithPinAsync("admin2", "135790");
+        admin.ClearPin();
+        admin.ClearPassword();
+        (await firstUser.GetStartupStateAsync()).ShouldBe(StartupState.Ready);
     }
 
     [Fact]

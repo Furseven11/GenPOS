@@ -60,6 +60,37 @@ public sealed class SyncPushService(
         }
     }
 
+    public async Task<SyncRunResult> DownloadAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken); // two downloads at once would add the same records twice
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var sp = scope.ServiceProvider;
+            if (await vault.GetAsync(cancellationToken) is not { } credential
+                || await sp.GetRequiredService<IDeviceRepository>().GetAsync(credential.DeviceId, cancellationToken) is not { } self)
+            {
+                return new SyncRunResult(0, 0, 0, "This device is not linked to a cloud account.");
+            }
+
+            var api = sp.GetRequiredService<ICloudSyncApi>();
+            var pulled = 0;
+            while (true)
+            {
+                var (count, error) = await SyncPullRunner.RunAsync(scopes, api, self.TenantId, clock.UtcNow, cancellationToken);
+                pulled += count;
+                if (error is not null || count < SyncPullRunner.PageSize * SyncPullRunner.MaxPagesPerRun)
+                {
+                    return new SyncRunResult(0, 0, pulled, error);
+                }
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     private async Task<SyncRunResult> RunAsync(CancellationToken ct)
     {
         var credential = await vault.GetAsync(ct);

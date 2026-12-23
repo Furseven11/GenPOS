@@ -195,7 +195,9 @@ public sealed class MasterDataApplier(
             return $"Role code {code} is already used here by {sameCode.Name}.";
         }
 
-        var role = new Role(c.Id, tenantId, code, name, isSystem: false, permissions.Where(Permissions.IsKnown), at);
+        // A built-in role stays built-in, also when it arrives before this device made its own.
+        var builtIn = Bool(p, "isSystem") == true && SystemRoles.Defaults.Any(d => d.Code == code);
+        var role = new Role(c.Id, tenantId, code, name, builtIn, permissions.Where(Permissions.IsKnown), at);
         role.ApplyRemote(name, status, permissions, c.RowVersion, at);
         roles.Add(role);
         return null;
