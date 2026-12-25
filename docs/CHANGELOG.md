@@ -3,6 +3,12 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## New sign-in screen on phones (unreleased) — minor
+
+- Phones get their own sign-in screen from the owner's concept: light top with a curved edge, blue card, round logo, rounded boxes and a
+  white Sign in button, in the TindahanMate colours. The PC and tablets keep the card they have.
+- Same sign-in work and rules as before (names or username, PIN or password, lockout, auto sign-in). No migration.
+
 ## New TindahanMate logo (unreleased) — minor
 
 - The owner's final logo on the app icon, the splash screen (now blue), the menu, the start and sign-in screens, the Windows setup, both

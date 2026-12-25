@@ -29,6 +29,9 @@ public sealed class LoadingButton : Grid
             }
         });
 
+    public static readonly BindableProperty SpinnerColorProperty =
+        BindableProperty.Create(nameof(SpinnerColor), typeof(Color), typeof(LoadingButton), Colors.White, propertyChanged: (b, _, n) => ((LoadingButton)b)._spinner.Color = (Color)n);
+
     private readonly Button _button;
     private readonly ActivityIndicator _spinner;
 
@@ -79,6 +82,13 @@ public sealed class LoadingButton : Grid
     {
         get => (Style?)GetValue(ButtonStyleProperty);
         set => SetValue(ButtonStyleProperty, value);
+    }
+
+    /// <summary>White by default; set it when <see cref="ButtonStyle"/> makes the button light.</summary>
+    public Color SpinnerColor
+    {
+        get => (Color)GetValue(SpinnerColorProperty);
+        set => SetValue(SpinnerColorProperty, value);
     }
 
     private void Update()

@@ -10,7 +10,7 @@
     <ShellContent Route="startup" ContentTemplate="{DataTemplate pages:StartupPage}" />
     <ShellContent Route="firstrun" ContentTemplate="{DataTemplate pages:FirstRunPage}" />
     <ShellContent Route="firstuser" ContentTemplate="{DataTemplate pages:FirstUserPage}" />
-    <ShellContent Route="signin" ContentTemplate="{DataTemplate pages:SignInPage}" />
+    <ShellContent x:Name="SignInContent" Route="signin" ContentTemplate="{DataTemplate pages:SignInPage}" />
     <ShellContent Route="home" ContentTemplate="{DataTemplate pages:HomePage}" />
 
 </Shell>
