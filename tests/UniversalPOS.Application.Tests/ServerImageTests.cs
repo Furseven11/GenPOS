@@ -26,4 +26,19 @@ public class ServerImageTests
         borrowed.ShouldNotBeEmpty();
         borrowed.Where(f => !copied.Any(c => c == f || (c.EndsWith('/') && f.StartsWith(c, StringComparison.Ordinal)))).ShouldBeEmpty();
     }
+
+    /// <summary>
+    /// install.sh downloads with umask 077, so changed files are private to the server's user and publish keeps that. Without this
+    /// step the website can't read its own settings and pictures (it stopped the update of Dec 25, 2026).
+    /// </summary>
+    [Theory]
+    [InlineData("api")]
+    [InlineData("portal")]
+    [InlineData("provider")]
+    public void The_website_may_read_every_file_in_its_image(string image)
+    {
+        var lines = File.ReadAllLines(Path.Combine(ComplianceGuardTests.FindRepoRoot(), "deployment", "cloud", image + ".Dockerfile"));
+
+        lines.Single(l => l.StartsWith("RUN dotnet publish ", StringComparison.Ordinal)).ShouldEndWith("-o /app -p:UseAppHost=false && chmod -R a+rX /app");
+    }
 }

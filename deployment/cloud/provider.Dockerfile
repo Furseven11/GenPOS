@@ -11,7 +11,8 @@ COPY src/Clients/UniversalPOS.Provider/ src/Clients/UniversalPOS.Provider/
 COPY src/Clients/UniversalPOS.Admin/wwwroot/ src/Clients/UniversalPOS.Admin/wwwroot/
 COPY src/Clients/UniversalPOS.Admin/Portal/Fmt.cs src/Clients/UniversalPOS.Admin/Portal/Qr.cs src/Clients/UniversalPOS.Admin/Portal/PageProblems.cs src/Clients/UniversalPOS.Admin/Portal/
 COPY src/Servers/UniversalPOS.Cloud.Api/LogFiles.cs src/Servers/UniversalPOS.Cloud.Api/
-RUN dotnet publish src/Clients/UniversalPOS.Provider/UniversalPOS.Provider.csproj -c Release -o /app -p:UseAppHost=false
+# install.sh downloads the code with files only its own user may read, and publish keeps that. The website runs as another user.
+RUN dotnet publish src/Clients/UniversalPOS.Provider/UniversalPOS.Provider.csproj -c Release -o /app -p:UseAppHost=false && chmod -R a+rX /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
