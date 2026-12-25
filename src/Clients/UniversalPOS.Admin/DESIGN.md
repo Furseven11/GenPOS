@@ -107,4 +107,5 @@ click or key, so a portal left open still signs itself out.
 ## Imagery and icons
 
 **Material Symbols Rounded** (Apache-2.0, the app's set), 20 px in tables and nav, 24 px in KPI tiles, served locally.
-No photos, illustrations, gradients, glass effects or emoji. The only image is the TindahanMate mark.
+No photos, illustrations, gradients, glass effects or emoji. The only image is the TindahanMate mark: the owner's logo
+file `wwwroot/favicon.svg`, used as it is (never redrawn or recoloured), 36 px beside the product name.

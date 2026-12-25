@@ -630,16 +630,7 @@ public sealed class ChromeLayout : Grid
 
     private View BuildSidebar(AppChrome chrome)
     {
-        var mark = new Border
-        {
-            WidthRequest = 40,
-            HeightRequest = 40,
-            BackgroundColor = Res("Primary"),
-            StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = 8 },
-            Content = new Label { Text = Icons.Storefront, FontFamily = Icons.FontFamily, FontSize = 24, TextColor = Colors.White,
-                                  HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center },
-        };
+        var mark = new Image { Source = AppChrome.LogoImage, WidthRequest = 40, HeightRequest = 40 };
         var brand = new VerticalStackLayout
         {
             Spacing = 0,

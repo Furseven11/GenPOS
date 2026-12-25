@@ -9,7 +9,8 @@ COPY src/Infrastructure/ src/Infrastructure/
 COPY src/Clients/UniversalPOS.Admin/ src/Clients/UniversalPOS.Admin/
 # The code that writes down server errors is shared with the Cloud API.
 COPY src/Servers/UniversalPOS.Cloud.Api/ServerErrors.cs src/Servers/UniversalPOS.Cloud.Api/LogFiles.cs src/Servers/UniversalPOS.Cloud.Api/
-RUN dotnet publish src/Clients/UniversalPOS.Admin/UniversalPOS.Admin.csproj -c Release -o /app -p:UseAppHost=false
+# install.sh downloads the code with files only its own user may read, and publish keeps that. The website runs as another user.
+RUN dotnet publish src/Clients/UniversalPOS.Admin/UniversalPOS.Admin.csproj -c Release -o /app -p:UseAppHost=false && chmod -R a+rX /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app

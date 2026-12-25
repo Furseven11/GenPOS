@@ -7,7 +7,8 @@ COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/Core/ src/Core/
 COPY src/Infrastructure/ src/Infrastructure/
 COPY src/Servers/ src/Servers/
-RUN dotnet publish src/Servers/UniversalPOS.Cloud.Api/UniversalPOS.Cloud.Api.csproj -c Release -o /app -p:UseAppHost=false
+# install.sh downloads the code with files only its own user may read, and publish keeps that. The website runs as another user.
+RUN dotnet publish src/Servers/UniversalPOS.Cloud.Api/UniversalPOS.Cloud.Api.csproj -c Release -o /app -p:UseAppHost=false && chmod -R a+rX /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app

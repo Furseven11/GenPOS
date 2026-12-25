@@ -58,8 +58,14 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#155EEF" />
-    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0B1F3A" BaseSize="160,160" />
+    <!-- The owner's logo files, used as they are. Android first: it cuts the icon to a circle or square, so the logo is smaller there. -->
+    <MauiIcon Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'"
+              Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg"
+              ForegroundScale="0.64" Color="#155EEF" />
+    <MauiIcon Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'"
+              Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#155EEF" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#155EEF" BaseSize="288,288" />
+    <MauiImage Include="Resources\Images\brand_mark.svg" BaseSize="56,56" />
     <MauiFont Include="Resources\Fonts\*.ttf" />
   </ItemGroup>
 

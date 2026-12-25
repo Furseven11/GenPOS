@@ -1,5 +1,3 @@
-using Microsoft.Maui.Controls.Shapes;
-using UniversalPOS.App.Resources.Styles;
 using UniversalPOS.App.Services.Ui;
 
 namespace UniversalPOS.App.Controls;
@@ -25,24 +23,7 @@ public sealed class BrandHeader : ContentView
     public BrandHeader()
     {
         var resources = Microsoft.Maui.Controls.Application.Current!.Resources;
-        var mark = new Border
-        {
-            WidthRequest = 56,
-            HeightRequest = 56,
-            BackgroundColor = (Color)resources["Primary"],
-            StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = 8 },
-            VerticalOptions = LayoutOptions.Center,
-            Content = new Label
-            {
-                Text = Icons.Storefront,
-                FontFamily = Icons.FontFamily,
-                FontSize = 34,
-                TextColor = Colors.White,
-                HorizontalOptions = LayoutOptions.Center,
-                VerticalOptions = LayoutOptions.Center,
-            },
-        };
+        var mark = new Image { Source = AppChrome.LogoImage, WidthRequest = 56, HeightRequest = 56, VerticalOptions = LayoutOptions.Center };
         var text = new VerticalStackLayout
         {
             Spacing = 0,

@@ -3,6 +3,12 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## New TindahanMate logo (unreleased) — minor
+
+- The owner's final logo on the app icon, the splash screen (now blue), the menu, the start and sign-in screens, the Windows setup, both
+  portals, their browser tab icon and home screen icons. The files are used as they are; printed receipts don't change.
+- No migration, no change to records, totals, numbering or tax.
+
 ## 0.29.0: the 20 things that keep an app from breaking (unreleased) — minor
 
 - **App**: errors inside the app reach the provider's *Problems* page as names of code only, never a message or a record. A Wi-Fi with a
