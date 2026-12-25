@@ -20,6 +20,10 @@ namespace UniversalPOS.App.Services.Ui;
 public sealed partial class AppChrome : ObservableObject
 {
     public const string ProductName = "TindahanMate POS";
+
+    /// <summary>The logo (Resources/Images/brand_mark.svg; MAUI turns it into a PNG at build).</summary>
+    public const string LogoImage = "brand_mark.png";
+
     public const string Maker = "by Fourseventechnology.com";
     public const string Tagline = "Your trusted partner in every sale.";
 
