@@ -1,3 +1,4 @@
+using SkiaSharp.Views.Maui.Controls.Hosting;
 using ZXing.Net.Maui.Controls;
 using System.Reflection;
 using CommunityToolkit.Maui;
@@ -30,6 +31,7 @@ public static class MauiProgram
             .UseMauiApp<App>()
             .UseMauiCommunityToolkit()
             .UseBarcodeReader()
+            .UseSkiaSharp()
             .ConfigureFonts(fonts =>
             {
                 // Bundled so the look is identical offline on every device (licences in Resources/Fonts/LICENSES.md).

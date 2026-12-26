@@ -10,7 +10,7 @@
         <h1 class="page-title">Overview</h1>
         <p class="muted">What needs you today. Clients' sales and records are not shown here.</p>
     </div>
-    <a class="btn btn-primary" href="clients/new"><Icon Name="person_add" /> Add a client</a>
+    <a class="btn btn-primary" href="clients/new"><Icon Name="add" Look="dark" /> Add a client</a>
 </div>
 
 @if (Stopped.Count > 0)
@@ -19,9 +19,9 @@
 }
 
 <div class="kpis kpis--four">
-    <div class="kpi"><div class="kpi-label"><Icon Name="group" /> Clients</div><p class="kpi-value">@Clients.Count</p><div class="kpi-note">@Count(ClientState.Waiting) not started yet</div></div>
-    <div class="kpi"><div class="kpi-label"><Icon Name="storefront" /> Free trials</div><p class="kpi-value">@Clients.Count(c => c.IsTrial)</p><div class="kpi-note">@Clients.Count(c => c.IsTrial && c.StartedAt is not null) running or ended</div></div>
-    <div class="kpi"><div class="kpi-label"><Icon Name="history" /> Ending soon</div><p class="kpi-value">@Count(ClientState.EndingSoon)</p><div class="kpi-note">in the next @ProviderClientsHandler.SoonDays days</div></div>
+    <div class="kpi"><div class="kpi-label"><Icon Name="customers" /> Clients</div><p class="kpi-value">@Clients.Count</p><div class="kpi-note">@Count(ClientState.Waiting) not started yet</div></div>
+    <div class="kpi"><div class="kpi-label"><Icon Name="home" /> Free trials</div><p class="kpi-value">@Clients.Count(c => c.IsTrial)</p><div class="kpi-note">@Clients.Count(c => c.IsTrial && c.StartedAt is not null) running or ended</div></div>
+    <div class="kpi"><div class="kpi-label"><Icon Name="warning" /> Ending soon</div><p class="kpi-value">@Count(ClientState.EndingSoon)</p><div class="kpi-note">in the next @ProviderClientsHandler.SoonDays days</div></div>
     <div class="kpi"><div class="kpi-label"><Icon Name="point_of_sale" /> Devices</div><p class="kpi-value">@Devices.Count(d => !d.Blocked)</p><div class="kpi-note">@(Problems.Count == 0 ? "no problems" : Problems.Count == 1 ? "1 problem to look at" : $"{Problems.Count} problems to look at")</div></div>
 </div>
 
@@ -30,7 +30,7 @@
         <h2 class="card-title">Service ending or ended</h2>
         @if (Ending.Count == 0)
         {
-            <p class="ok-line"><Icon Name="check_circle" /> No client's service ends in the next @ProviderClientsHandler.SoonDays days.</p>
+            <p class="ok-line"><Icon Name="success" /> No client's service ends in the next @ProviderClientsHandler.SoonDays days.</p>
         }
         <ul class="rows">
             @foreach (var c in Ending)

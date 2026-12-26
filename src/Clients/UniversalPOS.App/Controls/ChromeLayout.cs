@@ -38,6 +38,7 @@ public sealed class ChromeLayout : Grid
     private readonly Label _clockLabel;
     private readonly Border _profileButton;
     private readonly Label _profileName;
+    private readonly Label _profileChevron;
     private readonly Border _profileMenu;
     private readonly BoxView _profileShade;
     private readonly BusyStrip _busy;
@@ -46,7 +47,7 @@ public sealed class ChromeLayout : Grid
     private readonly HeaderSearch _search;
     private readonly Border _searchBox;
     private readonly Entry _searchEntry;
-    private readonly Label _searchButton;
+    private readonly Grid _searchButton;
     private readonly Grid _searchRow;
     private readonly Border _results;
     private readonly BoxView _resultsShade;
@@ -68,8 +69,8 @@ public sealed class ChromeLayout : Grid
         _shade = new BoxView { Color = Microsoft.Maui.Graphics.Color.FromArgb("#730B1F3A"), IsVisible = false };
         _shade.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => SetMenu(false)) });
 
-        _menuButton = IconButton(Icons.Menu, () => SetMenu(!_menuOpen));
-        _backButton = IconButton(Icons.ArrowBack, async () => await Shell.Current.GoToAsync(".."));
+        _menuButton = IconButton(Symbols.Menu, () => SetMenu(!_menuOpen));
+        _backButton = IconButton(Symbols.ArrowBack, async () => await Shell.Current.GoToAsync(".."));
         _title = new Label
         {
             FontFamily = "InterBold",
@@ -79,13 +80,13 @@ public sealed class ChromeLayout : Grid
             LineBreakMode = LineBreakMode.TailTruncation,
         };
         _chips = new HorizontalStackLayout { Spacing = 8, VerticalOptions = LayoutOptions.Center };
-        _storeChip = Chip(Icons.Storefront, BindingBase.Create(static (AppChrome c) => c.StoreName),
+        _storeChip = Chip(Icons.Home, BindingBase.Create(static (AppChrome c) => c.StoreName),
             BindingBase.Create(static (AppChrome c) => c.StoreName, converter: NotEmpty));
         (_clockChip, _clockLabel) = ClockChip();
         _chips.Add(_storeChip);
         _chips.Add(_clockChip);
 
-        (_profileButton, _profileName) = BuildProfileButton(chrome);
+        (_profileButton, _profileName, _profileChevron) = BuildProfileButton(chrome);
         _profileMenu = BuildProfileMenu(chrome);
         _profileShade = new BoxView { Color = Colors.Transparent, IsVisible = false };
         _profileShade.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => SetProfileMenu(false)) });
@@ -100,7 +101,7 @@ public sealed class ChromeLayout : Grid
             }
         };
         (_searchBox, _searchEntry) = BuildSearchBox(_search);
-        _searchButton = IconButton(Icons.Search, () => SetSearchRow(!_searchRowOpen));
+        _searchButton = PictureButton(Icons.Search, "Search the app", () => SetSearchRow(!_searchRowOpen));
         _searchRow = new Grid { Padding = new Thickness(12, 0, 12, 10), BackgroundColor = Colors.White, IsVisible = false };
         _results = BuildResults(_search);
         _resultsShade = new BoxView { Color = Colors.Transparent, IsVisible = false };
@@ -237,8 +238,6 @@ public sealed class ChromeLayout : Grid
             ApplySearchLayout(inline);
         }
 
-        // Leave the title room for the buttons on a phone; on wider screens the search box takes the spare space.
-        _title.MaximumWidthRequest = inline ? 280 : Math.Max(80, Width - 300);
         PlaceResults();
     }
 
@@ -263,6 +262,18 @@ public sealed class ChromeLayout : Grid
         }
 
         _searchButton.IsVisible = !inline;
+
+        // On a phone the title gets all the space between the buttons (about 135 of 360) and may take two lines, so it is not
+        // cut off; on wider screens the search box takes the spare space.
+        Grid.SetColumn(_title, inline ? 2 : 3);
+        _title.MaximumWidthRequest = inline ? 280 : double.PositiveInfinity;
+        _title.FontSize = inline ? 20 : 16;
+        _title.MaxLines = inline ? 1 : 2;
+        _title.LineBreakMode = inline ? LineBreakMode.TailTruncation : LineBreakMode.WordWrap;
+        _topBar.ColumnSpacing = inline ? 8 : 4;
+        _topBar.Padding = inline ? new Thickness(12, 0, 16, 0) : new Thickness(8, 0, 12, 0);
+        _profileChevron.IsVisible = inline;
+        _profileButton.Padding = inline ? new Thickness(4, 3, 6, 3) : new Thickness(4, 3);
     }
 
     private void SetSearchRow(bool open)
@@ -316,8 +327,7 @@ public sealed class ChromeLayout : Grid
 
     private static (Border Box, Entry Entry) BuildSearchBox(HeaderSearch search)
     {
-        var icon = new Label { Text = Icons.Search, FontFamily = Icons.FontFamily, FontSize = 20, TextColor = Res("Muted"),
-                               VerticalTextAlignment = TextAlignment.Center };
+        var icon = new AppIcon { Name = Icons.Search, Size = 20 };
         var entry = new Entry
         {
             Placeholder = "Search products, customers, settings…",
@@ -333,7 +343,7 @@ public sealed class ChromeLayout : Grid
         entry.ReturnCommand = search.SubmitCommand;
         AutomationProperties.SetName(entry, "Search the app");
 
-        var clear = new Label { Text = Icons.Close, FontFamily = Icons.FontFamily, FontSize = 18, TextColor = Res("Muted"), WidthRequest = 32,
+        var clear = new Label { Text = Symbols.Close, FontFamily = Symbols.FontFamily, FontSize = 18, TextColor = Res("Muted"), WidthRequest = 32,
                                 HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center };
         clear.SetBinding(IsVisibleProperty, static (HeaderSearch s) => s.HasQuery, source: search);
         clear.GestureRecognizers.Add(new TapGestureRecognizer { Command = search.ClearCommand });
@@ -393,9 +403,8 @@ public sealed class ChromeLayout : Grid
 
     private static View ResultRow(HeaderSearch search)
     {
-        var icon = new Label { FontFamily = Icons.FontFamily, FontSize = 20, TextColor = Res("Primary"), WidthRequest = 28,
-                               HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center };
-        icon.SetBinding(Label.TextProperty, static (HeaderSearchRow r) => r.Icon);
+        var icon = new AppIcon { Size = 24 };
+        icon.SetBinding(AppIcon.NameProperty, static (HeaderSearchRow r) => r.Icon);
         var title = new Label { FontFamily = "InterSemiBold", FontSize = 15, TextColor = Res("Heading"), LineBreakMode = LineBreakMode.TailTruncation };
         title.SetBinding(Label.TextProperty, static (HeaderSearchRow r) => r.Title);
         var detail = new Label { FontSize = 12, TextColor = Res("Muted"), LineBreakMode = LineBreakMode.TailTruncation };
@@ -479,7 +488,7 @@ public sealed class ChromeLayout : Grid
 
     private (Border Chip, Label Text) ClockChip()
     {
-        var icon = new Label { Text = Icons.Schedule, FontFamily = Icons.FontFamily, FontSize = 18, TextColor = Res("Muted"), VerticalTextAlignment = TextAlignment.Center };
+        var icon = new Label { Text = Symbols.Schedule, FontFamily = Symbols.FontFamily, FontSize = 18, TextColor = Res("Muted"), VerticalTextAlignment = TextAlignment.Center };
         var label = new Label { FontFamily = "InterSemiBold", FontSize = 14, TextColor = Microsoft.Maui.Graphics.Color.FromArgb("#344054"),
                                VerticalTextAlignment = TextAlignment.Center };
         AutomationProperties.SetName(label, "Date and time");
@@ -495,13 +504,13 @@ public sealed class ChromeLayout : Grid
     }
 
     /// <summary>Round button with the user's initials (and name on wide screens) that opens the profile menu.</summary>
-    private (Border Button, Label Name) BuildProfileButton(AppChrome chrome)
+    private (Border Button, Label Name, Label Chevron) BuildProfileButton(AppChrome chrome)
     {
         var avatar = Avatar(36, 14);
         var name = new Label { FontFamily = "InterSemiBold", FontSize = 14, TextColor = Res("Heading"), VerticalTextAlignment = TextAlignment.Center,
                               LineBreakMode = LineBreakMode.TailTruncation, MaximumWidthRequest = 160 };
         name.SetBinding(Label.TextProperty, static (AppChrome c) => c.UserName);
-        var chevron = new Label { Text = Icons.ExpandMore, FontFamily = Icons.FontFamily, FontSize = 20, TextColor = Res("Muted"),
+        var chevron = new Label { Text = Symbols.ExpandMore, FontFamily = Symbols.FontFamily, FontSize = 20, TextColor = Res("Muted"),
                                  VerticalTextAlignment = TextAlignment.Center };
         var button = new Border
         {
@@ -521,7 +530,7 @@ public sealed class ChromeLayout : Grid
         button.GestureRecognizers.Add(hover);
         SemanticProperties.SetDescription(button, "Profile menu");
         SemanticProperties.SetHint(button, "Shows your name, role, change PIN, lock and sign out");
-        return (button, name);
+        return (button, name, chevron);
     }
 
     private static Border Avatar(double size, double fontSize)
@@ -566,10 +575,10 @@ public sealed class ChromeLayout : Grid
             {
                 head,
                 new BoxView { HeightRequest = 1, Color = Res("CardBorder"), Margin = new Thickness(0, 2) },
-                MenuRow(Icons.Password, "PIN, password and fingerprint", Res("Heading"), chrome.ChangeCredentialsCommand),
+                MenuRow(Icons.Approve, "PIN, password and fingerprint", Res("Heading"), chrome.ChangeCredentialsCommand),
                 MenuRow(Icons.Lock, "Lock screen", Res("Heading"), chrome.LockCommand),
                 new BoxView { HeightRequest = 1, Color = Res("CardBorder"), Margin = new Thickness(0, 2) },
-                MenuRow(Icons.Logout, "Sign out", Res("Danger"), chrome.SignOutCommand),
+                MenuRow(Symbols.Logout, "Sign out", Res("Danger"), chrome.SignOutCommand),
             },
         };
 
@@ -592,10 +601,9 @@ public sealed class ChromeLayout : Grid
         };
     }
 
-    private View MenuRow(string glyph, string text, Color color, System.Windows.Input.ICommand command)
+    private View MenuRow(string name, string text, Color color, System.Windows.Input.ICommand command)
     {
-        var icon = new Label { Text = glyph, FontFamily = Icons.FontFamily, FontSize = 22, TextColor = color, WidthRequest = 28,
-                               VerticalTextAlignment = TextAlignment.Center };
+        var icon = new AppIcon { Name = name, Size = 24 };
         var label = new Label { Text = text, FontFamily = "InterMedium", FontSize = 15, TextColor = color, VerticalTextAlignment = TextAlignment.Center };
         var grid = new Grid { ColumnSpacing = 10, ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) } };
         grid.Add(icon, 0);
@@ -684,8 +692,8 @@ public sealed class ChromeLayout : Grid
             Padding = new Thickness(12, 0),
             HeightRequest = 46,
         };
-        var icon = new Label { FontFamily = Icons.FontFamily, FontSize = 22, TextColor = Res("SidebarText"), VerticalTextAlignment = TextAlignment.Center };
-        icon.SetBinding(Label.TextProperty, static (NavItem i) => i.Icon);
+        var icon = new AppIcon { Look = IconLook.Dark, Size = 26 };
+        icon.SetBinding(AppIcon.NameProperty, static (NavItem i) => i.Icon);
         var text = new Label { FontFamily = "InterMedium", FontSize = 15, TextColor = Res("SidebarText"), VerticalTextAlignment = TextAlignment.Center };
         text.SetBinding(Label.TextProperty, static (NavItem i) => i.Title);
         var grid = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) }, ColumnSpacing = 12 };
@@ -696,9 +704,6 @@ public sealed class ChromeLayout : Grid
         var active = new DataTrigger(typeof(Border)) { Binding = BindingBase.Create(static (NavItem i) => i.IsActive), Value = true };
         active.Setters.Add(new Setter { Property = BackgroundColorProperty, Value = Res("Primary") });
         row.Triggers.Add(active);
-        var activeIcon = new DataTrigger(typeof(Label)) { Binding = BindingBase.Create(static (NavItem i) => i.IsActive), Value = true };
-        activeIcon.Setters.Add(new Setter { Property = Label.TextColorProperty, Value = Colors.White });
-        icon.Triggers.Add(activeIcon);
         var activeText = new DataTrigger(typeof(Label)) { Binding = BindingBase.Create(static (NavItem i) => i.IsActive), Value = true };
         activeText.Setters.Add(new Setter { Property = Label.TextColorProperty, Value = Colors.White });
         text.Triggers.Add(activeText);
@@ -723,7 +728,7 @@ public sealed class ChromeLayout : Grid
         var label = new Label
         {
             Text = glyph,
-            FontFamily = Icons.FontFamily,
+            FontFamily = Symbols.FontFamily,
             FontSize = 26,
             TextColor = Res("Heading"),
             WidthRequest = 44,
@@ -736,9 +741,19 @@ public sealed class ChromeLayout : Grid
         return label;
     }
 
-    private static Border Chip(string glyph, BindingBase text, BindingBase visible)
+    /// <summary>A top bar button with an icon of the owner's set.</summary>
+    private static Grid PictureButton(string name, string says, Action action)
     {
-        var icon = new Label { Text = glyph, FontFamily = Icons.FontFamily, FontSize = 18, TextColor = Res("Muted"), VerticalTextAlignment = TextAlignment.Center };
+        var button = new Grid { WidthRequest = 44, HeightRequest = 44, VerticalOptions = LayoutOptions.Center, BackgroundColor = Colors.Transparent };
+        button.Add(new AppIcon { Name = name, Size = 26 });
+        button.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(action) });
+        SemanticProperties.SetDescription(button, says);
+        return button;
+    }
+
+    private static Border Chip(string name, BindingBase text, BindingBase visible)
+    {
+        var icon = new AppIcon { Name = name, Size = 20 };
         var label = new Label { FontFamily = "InterSemiBold", FontSize = 14, TextColor = Microsoft.Maui.Graphics.Color.FromArgb("#344054"),
                                VerticalTextAlignment = TextAlignment.Center };
         label.SetBinding(Label.TextProperty, text);

@@ -7,7 +7,7 @@
     {
         var s = Say.Device(d, Now);
         <li class="@(d.Blocked ? "device device--blocked" : "device")">
-            <span class="tile" aria-hidden="true"><Icon Name="@(d.Platform == "Windows" ? "computer" : "point_of_sale")" /></span>
+            <span class="tile" aria-hidden="true"><Icon Name="@(d.Platform == "Windows" ? "computer" : "point_of_sale")" Look="tile" /></span>
             <div class="device-name"><strong>@d.Name</strong><span class="muted small">
                 @if (ShowClient)
                 {

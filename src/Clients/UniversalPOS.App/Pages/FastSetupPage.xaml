@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
@@ -33,12 +34,12 @@
                     <TapGestureRecognizer Command="{Binding ProductsCommand}" />
                 </Border.GestureRecognizers>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                    <Label Text="{x:Static icons:Icons.Inventory2}" FontFamily="Icons" FontSize="30" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                    <controls:AppIcon Name="{x:Static icons:Icons.Products}" Look="Tile" Size="44" />
                     <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                         <Label Text="1. Menu items" FontFamily="InterBold" FontSize="17" TextColor="{StaticResource Heading}" />
                         <Label Text="Add what you sell, with its price and photo." Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
-                    <Label Grid.Column="2" Text="{x:Static icons:Icons.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
+                    <Label Grid.Column="2" Text="{x:Static icons:Symbols.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
                 </Grid>
             </Border>
             <Border Style="{StaticResource Card}">
@@ -46,12 +47,12 @@
                     <TapGestureRecognizer Command="{Binding SizesCommand}" />
                 </Border.GestureRecognizers>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                    <Label Text="{x:Static icons:Icons.FormatSize}" FontFamily="Icons" FontSize="30" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                    <controls:AppIcon Name="{x:Static icons:Icons.Drinks}" Look="Tile" Size="44" />
                     <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                         <Label Text="2. Sizes and their prices" FontFamily="InterBold" FontSize="17" TextColor="{StaticResource Heading}" />
                         <Label Text="For example Medium ₱80 and Large ₱95. Skip items with one price." Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
-                    <Label Grid.Column="2" Text="{x:Static icons:Icons.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
+                    <Label Grid.Column="2" Text="{x:Static icons:Symbols.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
                 </Grid>
             </Border>
             <Border Style="{StaticResource Card}">
@@ -59,12 +60,12 @@
                     <TapGestureRecognizer Command="{Binding ChangesCommand}" />
                 </Border.GestureRecognizers>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                    <Label Text="{x:Static icons:Icons.Tune}" FontFamily="Icons" FontSize="30" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                    <controls:AppIcon Name="{x:Static icons:Icons.Add}" Look="Tile" Size="44" />
                     <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                         <Label Text="3. Changes and extras" FontFamily="InterBold" FontSize="17" TextColor="{StaticResource Heading}" />
                         <Label Text="No onion, less ice, extra cheese. Shared with Carinderia add-ons." Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
-                    <Label Grid.Column="2" Text="{x:Static icons:Icons.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
+                    <Label Grid.Column="2" Text="{x:Static icons:Symbols.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
                 </Grid>
             </Border>
             <Border Style="{StaticResource Card}">
@@ -72,12 +73,12 @@
                     <TapGestureRecognizer Command="{Binding MealsCommand}" />
                 </Border.GestureRecognizers>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                    <Label Text="{x:Static icons:Icons.Fastfood}" FontFamily="Icons" FontSize="30" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                    <controls:AppIcon Name="{x:Static icons:Icons.Carinderia}" Look="Tile" Size="44" />
                     <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                         <Label Text="4. Meals" FontFamily="InterBold" FontSize="17" TextColor="{StaticResource Heading}" />
                         <Label Text="{Binding MealsText}" Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
-                    <Label Grid.Column="2" Text="{x:Static icons:Icons.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
+                    <Label Grid.Column="2" Text="{x:Static icons:Symbols.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
                 </Grid>
             </Border>
             <Border Style="{StaticResource Card}">
@@ -85,12 +86,12 @@
                     <TapGestureRecognizer Command="{Binding BoardCommand}" />
                 </Border.GestureRecognizers>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                    <Label Text="{x:Static icons:Icons.GridView}" FontFamily="Icons" FontSize="30" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                    <controls:AppIcon Name="{x:Static icons:Icons.Edit}" Look="Tile" Size="44" />
                     <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                         <Label Text="5. Menu board" FontFamily="InterBold" FontSize="17" TextColor="{StaticResource Heading}" />
                         <Label Text="{Binding BoardText}" Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
-                    <Label Grid.Column="2" Text="{x:Static icons:Icons.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
+                    <Label Grid.Column="2" Text="{x:Static icons:Symbols.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
                 </Grid>
             </Border>
             <Border Style="{StaticResource Card}" IsVisible="{Binding HasRecipes}">
@@ -98,12 +99,12 @@
                     <TapGestureRecognizer Command="{Binding RecipesCommand}" />
                 </Border.GestureRecognizers>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                    <Label Text="{x:Static icons:Icons.Blender}" FontFamily="Icons" FontSize="30" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                    <controls:AppIcon Name="{x:Static icons:Icons.Carinderia}" Look="Tile" Size="44" />
                     <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                         <Label Text="6. Recipes and ingredients" FontFamily="InterBold" FontSize="17" TextColor="{StaticResource Heading}" />
                         <Label Text="Each sale takes the cups, beans and buns from stock." Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
-                    <Label Grid.Column="2" Text="{x:Static icons:Icons.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
+                    <Label Grid.Column="2" Text="{x:Static icons:Symbols.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
                 </Grid>
             </Border>
             <Label Text="Every day" Style="{StaticResource SectionTitle}" Margin="0,8,0,0" />
@@ -112,12 +113,12 @@
                     <TapGestureRecognizer Command="{Binding SoldOutCommand}" />
                 </Border.GestureRecognizers>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                    <Label Text="{x:Static icons:Icons.CheckCircle}" FontFamily="Icons" FontSize="30" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                    <controls:AppIcon Name="{x:Static icons:Icons.Success}" Look="Tile" Size="44" />
                     <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                         <Label Text="Sold out today" FontFamily="InterBold" FontSize="17" TextColor="{StaticResource Heading}" />
                         <Label Text="Switch an item off for today. It stays in its place, greyed." Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
-                    <Label Grid.Column="2" Text="{x:Static icons:Icons.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
+                    <Label Grid.Column="2" Text="{x:Static icons:Symbols.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
                 </Grid>
             </Border>
             <Border Style="{StaticResource Card}">
@@ -125,12 +126,12 @@
                     <TapGestureRecognizer Command="{Binding ReportsCommand}" />
                 </Border.GestureRecognizers>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                    <Label Text="{x:Static icons:Icons.BarChart}" FontFamily="Icons" FontSize="30" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                    <controls:AppIcon Name="{x:Static icons:Icons.Reports}" Look="Tile" Size="44" />
                     <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                         <Label Text="Food reports" FontFamily="InterBold" FontSize="17" TextColor="{StaticResource Heading}" />
                         <Label Text="Best sellers by size, meals sold, late orders, ingredients used, food cost." Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
-                    <Label Grid.Column="2" Text="{x:Static icons:Icons.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
+                    <Label Grid.Column="2" Text="{x:Static icons:Symbols.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
                 </Grid>
             </Border>
 

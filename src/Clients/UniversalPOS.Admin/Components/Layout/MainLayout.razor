@@ -25,7 +25,7 @@
                     @foreach (var item in group)
                     {
                         <a class="nav-item @(item == Here ? "active" : null)" href="@item.Href" title="@(Slim ? item.Name : null)" aria-current="@(item == Here ? "page" : null)">
-                            <Icon Name="@item.Icon" /><span class="nav-text">@item.Name</span>
+                            <Icon Name="@item.Icon" Look="dark" /><span class="nav-text">@item.Name</span>
                             @if (item.Href == "devices/parked" && Parked > 0)
                             {
                                 <span class="nav-count" aria-label="@($"{Parked} to look at")">@(Parked > 99 ? "99+" : Parked)</span>
@@ -128,7 +128,7 @@
             <div class="quick-heading">Find</div>
             @if (Central)
             {
-                <a class="quick-item" href="products?q=" data-find="products?q="><Icon Name="inventory_2" /> <span>Products with “<span data-typed></span>”</span></a>
+                <a class="quick-item" href="products?q=" data-find="products?q="><Icon Name="products" /> <span>Products with “<span data-typed></span>”</span></a>
             }
             <a class="quick-item" href="reports?tab=gadgets" data-find="reports?tab=gadgets&serial="><Icon Name="computer" /> <span>Serial number “<span data-typed></span>”</span></a>
         </div>

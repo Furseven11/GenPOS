@@ -17,7 +17,7 @@
             var off = Stopped.FirstOrDefault(f => f.Module == module);
             var name = PlanFeatures.Describe(module);
             <li>
-                <span class="tile" aria-hidden="true"><Icon Name="@Say.ModuleIcon(module)" /></span>
+                <span class="tile" aria-hidden="true"><Icon Name="@Say.ModuleIcon(module)" Look="tile" /></span>
                 <span class="rows-main"><strong>@name</strong>
                     @if (off is not null)
                     {

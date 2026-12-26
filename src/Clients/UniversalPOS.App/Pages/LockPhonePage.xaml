@@ -37,7 +37,7 @@
                                     <VerticalStackLayout Spacing="10">
                                         <Border Style="{StaticResource PhonePill}">
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                                <Label Text="{x:Static icons:Icons.Person}" Style="{StaticResource PhonePillIcon}" />
+                                                <controls:AppIcon Name="{x:Static icons:Icons.Staff}" Size="24" />
                                                 <Label Grid.Column="1" Text="{Binding UserName}" FontFamily="InterSemiBold" VerticalOptions="Center"
                                                        LineBreakMode="TailTruncation" />
                                             </Grid>
@@ -49,7 +49,7 @@
                                                 </DataTrigger>
                                             </Border.Triggers>
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                                <Label Text="{x:Static icons:Icons.Lock}" Style="{StaticResource PhonePillIcon}" />
+                                                <controls:AppIcon Name="{x:Static icons:Icons.Lock}" Size="24" />
                                                 <controls:PillEntry x:Name="PinBox" Grid.Column="1" Text="{Binding Pin.Value}" IsPassword="True" Keyboard="Numeric" MaxLength="12" Placeholder="Enter PIN"
                                                                      SemanticProperties.Description="PIN" />
                                             </Grid>
@@ -61,7 +61,7 @@
                                                 </DataTrigger>
                                             </Border.Triggers>
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                                <Label Text="{x:Static icons:Icons.Lock}" Style="{StaticResource PhonePillIcon}" />
+                                                <controls:AppIcon Name="{x:Static icons:Icons.Lock}" Size="24" />
                                                 <controls:PillEntry x:Name="PasswordBox" Grid.Column="1" Text="{Binding Password}" IsPassword="True" Placeholder="Password" SemanticProperties.Description="Password" />
                                             </Grid>
                                         </Border>
@@ -71,7 +71,7 @@
                                         <!-- Wrong PIN, lockout and other messages, right under the box they belong to. -->
                                         <Border Style="{StaticResource ErrorPanel}" StrokeShape="RoundRectangle 16" IsVisible="{Binding HasError}">
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                                <Label Text="{x:Static icons:Icons.Error}" FontFamily="Icons" FontSize="20" TextColor="{StaticResource Danger}" />
+                                                <controls:AppIcon Name="{x:Static icons:Icons.Warning}" Size="20" />
                                                 <Label Grid.Column="1" Text="{Binding ErrorMessage}" Style="{StaticResource FieldError}" />
                                             </Grid>
                                         </Border>
@@ -86,7 +86,7 @@
                                             <controls:LoadingButton Text="Unlock" LoadingText="Unlocking…" Command="{Binding UnlockCommand}" IsLoading="{Binding IsBusy}"
                                                                     ButtonStyle="{StaticResource PhoneWhiteButton}" SpinnerColor="{StaticResource Primary}"
                                                                     WidthRequest="200" />
-                                            <Button Text="{x:Static icons:Icons.Fingerprint}" Style="{StaticResource PhoneFingerButton}" IsVisible="{Binding ShowFingerprint}"
+                                            <Button Text="{x:Static icons:Symbols.Fingerprint}" Style="{StaticResource PhoneFingerButton}" IsVisible="{Binding ShowFingerprint}"
                                                     Command="{Binding UseFingerprintCommand}" SemanticProperties.Description="Use fingerprint" />
                                         </HorizontalStackLayout>
                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">

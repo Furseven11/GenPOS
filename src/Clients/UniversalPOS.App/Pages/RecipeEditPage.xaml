@@ -41,7 +41,7 @@
                                     <Label Grid.Row="1" Text="{Binding CostText}" Style="{StaticResource Caption}" />
                                     <Entry Grid.Column="1" Grid.RowSpan="2" Text="{Binding QuantityText}" Placeholder="Amount" Keyboard="Numeric" />
                                     <Picker Grid.Column="2" Grid.RowSpan="2" ItemsSource="{Binding UnitCodes}" SelectedItem="{Binding Unit}" />
-                                    <Button Grid.Column="3" Grid.RowSpan="2" Text="{x:Static icons:Icons.Close}" Style="{StaticResource IconButton}" SemanticProperties.Description="Remove this ingredient" Command="{Binding RemoveIngredientCommand, Source={RelativeSource AncestorType={x:Type vm:RecipeEditViewModel}}, x:DataType=vm:RecipeEditViewModel}" CommandParameter="{Binding .}" />
+                                    <Button Grid.Column="3" Grid.RowSpan="2" Text="{x:Static icons:Symbols.Close}" Style="{StaticResource IconButton}" SemanticProperties.Description="Remove this ingredient" Command="{Binding RemoveIngredientCommand, Source={RelativeSource AncestorType={x:Type vm:RecipeEditViewModel}}, x:DataType=vm:RecipeEditViewModel}" CommandParameter="{Binding .}" />
                                 </Grid>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>

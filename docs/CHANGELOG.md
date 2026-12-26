@@ -3,6 +3,25 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.30.1: one continuous opening screen on Android (unreleased) — minor
+
+- Opening the app no longer shows the logo, then plain blue, then the logo again. The splash screen now stays until the loading page's
+  logo is ready in the same place and size; the logo then grows and the name appears. The status and navigation bars stay blue meanwhile.
+- The database is opened in the background, so the loading screen keeps moving instead of freezing. What is opened, checked and backed up,
+  and the messages when it fails, are the same.
+- Phones: the screen title at the top is no longer cut off ("Settin..."). It has more room and long titles use two lines.
+- Windows has no splash screen and still plays the full logo animation. No migration, no change to records, totals, numbering or tax.
+
+## 0.30.0: the owner's icon set and a clean loading screen (unreleased) — minor
+
+- The owner's 35 icons in the whole app (Android phones, tablets and Windows share the screens), the owner portal and the provider
+  portal: blue blocks in the menus and cards, white and orange on the navy menu, navy and orange elsewhere. The files are used as they are.
+- Plain signs the set has no drawing for (arrows, close, menu, calendar, clock, fingerprint, phone, bank, sign out, info) stay as they were.
+- The loading screen shows only the owner's logo animation on blue. The version, maker, tagline and "Opening local database" are gone from
+  it; the version stays on the sign-in and lock screens. If the data can't be opened, the message is shown in full, with the version.
+- New free package `SkiaSharp.Extended.UI.Maui` (MIT) plays the animation, which makes the installers some megabytes larger. No migration,
+  no change to records, totals, numbering or tax. The portals change with the next server install.
+
 ## 0.30.0: fingerprint instead of the PIN (unreleased) — minor
 
 - On Android 10 and later with a fingerprint reader, one user per device can sign in and unlock the screen with a finger. They turn it on

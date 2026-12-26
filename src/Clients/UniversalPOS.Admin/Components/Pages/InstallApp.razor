@@ -15,10 +15,10 @@
 
 <div class="halves halves--top">
     <section class="card installer" id="android">
-        <h2 class="card-title installer-title"><span class="tile"><Icon Name="smartphone" /></span> Android phone or POS terminal</h2>
+        <h2 class="card-title installer-title"><span class="tile"><Icon Name="smartphone" Look="tile" /></span> Android phone or POS terminal</h2>
         @if (Android is { } a)
         {
-            <a class="btn btn-primary" href="@a.Url" download data-enhance-nav="false"><Icon Name="download" /> Download for Android</a>
+            <a class="btn btn-primary" href="@a.Url" download data-enhance-nav="false"><Icon Name="download" Look="dark" /> Download for Android</a>
             @Facts(a)
             <div class="installer-scan wide">
                 <div class="qr">@((MarkupString)Qr.Svg(Nav.ToAbsoluteUri(a.Url).ToString(), 148, "QR code of the Android download"))</div>
@@ -39,10 +39,10 @@
     </section>
 
     <section class="card installer" id="windows">
-        <h2 class="card-title installer-title"><span class="tile"><Icon Name="computer" /></span> Windows PC</h2>
+        <h2 class="card-title installer-title"><span class="tile"><Icon Name="computer" Look="tile" /></span> Windows PC</h2>
         @if (Windows is { } w)
         {
-            <a class="btn btn-primary" href="@w.Url" download data-enhance-nav="false"><Icon Name="download" /> Download for Windows</a>
+            <a class="btn btn-primary" href="@w.Url" download data-enhance-nav="false"><Icon Name="download" Look="dark" /> Download for Windows</a>
             @Facts(w)
             <ol class="steps small">
                 <li>Open the downloaded file on the PC.</li>

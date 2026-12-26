@@ -19,7 +19,7 @@ else if (Open is { } visit)
 {
     <section class="card visit-card">
         <div class="visit">
-            <Icon Name="visibility" />
+            <Icon Name="receipt" />
             <span>You are viewing <strong>@Client.Number @Client.Name</strong>. View only, closes in @Math.Max(1, (int)Math.Ceiling((visit.OpenUntil!.Value - Clock.UtcNow).TotalMinutes)) minutes.
                 Reason: @visit.Reason. The owner sees each page you open.</span>
             <form method="post" @formname="close" @onsubmit="CloseAsync"><AntiforgeryToken /><button type="submit" class="btn btn-secondary btn-small">Close records</button></form>

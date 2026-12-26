@@ -1,14 +1,41 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:skia="clr-namespace:SkiaSharp.Extended.UI.Controls;assembly=SkiaSharp.Extended.UI"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.StartupPage"
              x:DataType="vm:StartupViewModel"
+             BackgroundColor="{StaticResource Primary}"
+             SafeAreaEdges="None"
              Title="TindahanMate POS">
-    <VerticalStackLayout VerticalOptions="Center" Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
-        <controls:BrandHeader HorizontalOptions="Center" ShowVersion="True" />
-        <ActivityIndicator IsRunning="True" IsVisible="{Binding HasError, Converter={StaticResource InvertedBoolConverter}}" />
-        <Label Text="{Binding Status}" HorizontalTextAlignment="Center" />
-    </VerticalStackLayout>
+    <!-- The loading screen: the same blue as the splash screen before it, the owner's logo, and moving blocks if opening takes
+         longer. Nothing waits for the animation: the app moves on as soon as the data is open.
+         On Android the logo stands exactly where the system's splash screen shows it, so the two look like one screen; it then
+         grows and the name appears. Windows has no splash screen, so there the owner's animation builds the logo.
+         Everything is placed from the middle of the window: the TranslationY values put the animation's logo on StartLogo. -->
+    <Grid SafeAreaEdges="None">
+        <Grid x:Name="Opening" SafeAreaEdges="None"
+              SemanticProperties.Description="TindahanMate POS is opening"
+              IsVisible="{Binding HasError, Converter={StaticResource InvertedBoolConverter}}">
+            <skia:SKLottieView x:Name="Intro" Source="tm_splash_intro_dark.json" RepeatCount="0" WidthRequest="280" HeightRequest="280"
+                               HorizontalOptions="Center" VerticalOptions="Center" TranslationY="35"
+                               AnimationLoaded="OnIntroLoaded" AnimationCompleted="OnIntroCompleted" AnimationFailed="OnIntroFailed" />
+            <!-- Android: takes over from the splash screen. Windows: only if the animation cannot be played. -->
+            <Image x:Name="StartLogo" Source="startup_logo.png" WidthRequest="192" HeightRequest="192"
+                   HorizontalOptions="Center" VerticalOptions="Center" IsVisible="False" />
+            <skia:SKLottieView x:Name="Blocks" Source="tm_loading_small_dark.json" RepeatCount="-1" WidthRequest="72" HeightRequest="72"
+                               HorizontalOptions="Center" VerticalOptions="Center" TranslationY="219" Opacity="0" />
+        </Grid>
+
+        <!-- The data could not be opened: say so in full, and what to do. -->
+        <Border Style="{StaticResource Card}" Padding="24" Margin="24" MaximumWidthRequest="480" VerticalOptions="Center"
+                IsVisible="{Binding HasError}">
+            <VerticalStackLayout Spacing="12">
+                <Image Source="ic_warning.png" WidthRequest="48" HeightRequest="48" HorizontalOptions="Center" />
+                <Label Text="The app could not open" Style="{StaticResource Title}" HorizontalTextAlignment="Center" />
+                <Label Text="{Binding Status}" HorizontalTextAlignment="Center" />
+                <Label x:Name="VersionLabel" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
 </ContentPage>

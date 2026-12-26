@@ -69,11 +69,11 @@ public sealed partial class ServicesViewModel(
 
     public ObservableCollection<ServiceKindTile> Kinds { get; } =
     [
-        new(ServiceKind.CashIn, "Cash-in", Icons.Wallet),
-        new(ServiceKind.CashOut, "Cash-out", Icons.Payments),
-        new(ServiceKind.BankTransfer, "Bank transfer", Icons.AccountBalance),
-        new(ServiceKind.Load, "Load", Icons.Smartphone),
-        new(ServiceKind.Bills, "Bills", Icons.Bolt),
+        new(ServiceKind.CashIn, "Cash-in", Icons.EWallet),
+        new(ServiceKind.CashOut, "Cash-out", Icons.CashDrawer),
+        new(ServiceKind.BankTransfer, "Bank transfer", Symbols.AccountBalance),
+        new(ServiceKind.Load, "Load", Symbols.Smartphone),
+        new(ServiceKind.Bills, "Bills", Icons.Bills),
     ];
 
     public ObservableCollection<string> ProviderNames { get; } = [];

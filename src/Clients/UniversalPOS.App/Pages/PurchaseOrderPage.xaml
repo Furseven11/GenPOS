@@ -30,11 +30,14 @@
                          The barcode button opens the camera on phones and tablets. -->
                     <Border Stroke="{StaticResource Primary}" StrokeThickness="1.5" StrokeShape="RoundRectangle 6" Padding="4,0,8,0" BackgroundColor="White">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
-                            <Button Text="{x:Static icons:Icons.BarcodeScanner}" FontFamily="Icons" FontSize="26" Padding="8,0"
-                                    BackgroundColor="Transparent" TextColor="{StaticResource Primary}"
-                                    MinimumHeightRequest="44" HeightRequest="44" MinimumWidthRequest="44" VerticalOptions="Center" LineBreakMode="NoWrap"
-                                    Command="{Binding ScanItemCommand}"
-                                    SemanticProperties.Description="Scan the item's barcode" SemanticProperties.Hint="Opens the camera scanner on phones and tablets" />
+                            <Grid>
+                                <Button Padding="0"
+                                        BackgroundColor="Transparent"
+                                        MinimumHeightRequest="44" HeightRequest="44" WidthRequest="44" VerticalOptions="Center"
+                                        Command="{Binding ScanItemCommand}"
+                                        SemanticProperties.Description="Scan the item's barcode" SemanticProperties.Hint="Opens the camera scanner on phones and tablets" />
+                                <controls:AppIcon Name="{x:Static icons:Icons.Scan}" Size="26" />
+                            </Grid>
                             <Entry Grid.Column="1" Text="{Binding Picker.SearchText}" Placeholder="Type a name, SKU or barcode, or scan"
                                    ReturnType="Search" ReturnCommand="{Binding FindProductCommand}" BackgroundColor="Transparent"
                                    IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" ClearButtonVisibility="WhileEditing"

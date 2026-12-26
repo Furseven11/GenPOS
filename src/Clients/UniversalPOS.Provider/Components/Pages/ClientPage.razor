@@ -82,7 +82,7 @@ else
                 <ul class="acts">
                     @foreach (var o in Owners)
                     {
-                        <li><a class="act" href="@($"clients/{Id}/owners/{o.Id}/reset")"><Icon Name="key" /><span class="act-main">Send a sign-in reset
+                        <li><a class="act" href="@($"clients/{Id}/owners/{o.Id}/reset")"><Icon Name="lock" /><span class="act-main">Send a sign-in reset
                             @if (Owners.Count > 1)
                             {
                                 <span class="muted small">@o.Email</span>
@@ -96,9 +96,9 @@ else
                     }
                     @if (c.TenantId is not null)
                     {
-                        <li><a class="act" href="@($"clients/{Id}/records")"><Icon Name="visibility" /><span class="act-main">See what they see<span class="muted small">Only when the owner allows it</span></span></a></li>
+                        <li><a class="act" href="@($"clients/{Id}/records")"><Icon Name="receipt" /><span class="act-main">See what they see<span class="muted small">Only when the owner allows it</span></span></a></li>
                     }
-                    <li><a class="act @(c.Suspended ? "act--on" : null)" href="@($"clients/{Id}/suspend")"><Icon Name="@(c.Suspended ? "check_circle" : "block")" /><span class="act-main">@(c.Suspended ? "Resume this client" : "Suspend this client")</span>
+                    <li><a class="act @(c.Suspended ? "act--on" : null)" href="@($"clients/{Id}/suspend")"><Icon Name="@(c.Suspended ? "success" : "block")" /><span class="act-main">@(c.Suspended ? "Resume this client" : "Suspend this client")</span>
                         @if (c.Suspended)
                         {
                             <span class="act-state act-state--error"><Icon Name="block" /> Suspended</span>
@@ -147,7 +147,7 @@ else
                     @foreach (var m in Modules)
                     {
                         <label class="switch-row">
-                            <span class="tile" aria-hidden="true"><Icon Name="@Say.ModuleIcon(m.Module)" /></span>
+                            <span class="tile" aria-hidden="true"><Icon Name="@Say.ModuleIcon(m.Module)" Look="tile" /></span>
                             <input type="checkbox" class="switch" name="module" value="@m.Module" checked="@m.On" />
                             <span>@PlanFeatures.Describe(m.Module)
                                 @if (m.On && Stopped.Contains(m.Module))

@@ -37,8 +37,6 @@
 .log-dot .icon { font-size: 18px; }
 .problem-list { margin-top: var(--tm-space-4); }
 .problem-icon { flex: none; line-height: 0; }
-.problem-icon--error { color: var(--tm-error-text); }
-.problem-icon--warning { color: var(--tm-warning-text); }
 .chip { display: inline-flex; align-items: center; gap: var(--tm-space-2); padding: 3px 10px 3px 3px; border-radius: var(--tm-radius-pill); background: var(--tm-surface-soft); color: var(--tm-heading); font-size: var(--tm-text-xs); font-weight: 600; }
 .chip .avatar { width: 22px; height: 22px; font-size: 11px; background: var(--tm-primary); color: #fff; }
 .flip { width: 44px; height: 26px; flex: none; border-radius: var(--tm-radius-pill); background: var(--tm-series-4); position: relative; }

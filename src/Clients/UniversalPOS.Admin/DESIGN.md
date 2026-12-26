@@ -85,7 +85,7 @@ is `--tm-shadow-pop` for menus, the quick search and chart tips.
 - **Links**: primary colour, underline on hover.
 - **Inputs and selects**: 40 px, strong border, focus ring as buttons; labels above, errors in red text under the field.
 - **Cards**: white, border, 8 px radius, title row (18 px semibold + optional action on the right).
-- **Totals panel** (`.kpis`): caption with a teal icon, value (24 px bold), one line that explains it.
+- **Totals panel** (`.kpis`): caption with an icon, value (24 px bold), one line that explains it.
 - **Change** (`Delta.razor`): green "12% up", red "8% down", always with arrow and word. Compared with the period before *until the same
   time*, and the line below says so. Hidden when there is nothing to compare with.
 - **Sales chart** (`SalesChart.razor`): bars drawn on the server, this period in blue in front of the period before in grey; tip on hover,
@@ -106,6 +106,9 @@ click or key, so a portal left open still signs itself out.
 
 ## Imagery and icons
 
-**Material Symbols Rounded** (Apache-2.0, the app's set), 20 px in tables and nav, 24 px in KPI tiles, served locally.
+**The owner's icon set** (Dec 26, `wwwroot/icons`, names in `Portal/IconSet.cs`, the same files as in the POS app), shown with
+`<Icon Name="sell" />`: 20 px navy and orange on light places, `Look="dark"` on navy and blue, `Look="tile"` (36 px, its own blue
+block) inside a `.tile`. Used exactly as drawn, never redrawn or recoloured. **Material Symbols Rounded** (Apache-2.0) only for plain
+signs the set lacks: arrows, close, menu, download, clock, phone, computer, POS device, block.
 No photos, illustrations, gradients, glass effects or emoji. The only image is the TindahanMate mark: the owner's logo
 file `wwwroot/favicon.svg`, used as it is (never redrawn or recoloured), 36 px beside the product name.

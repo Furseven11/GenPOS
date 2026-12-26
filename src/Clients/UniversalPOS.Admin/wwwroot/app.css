@@ -24,6 +24,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   display: inline-block; vertical-align: -4px; letter-spacing: normal; text-transform: none; white-space: nowrap;
   direction: ltr; font-feature-settings: "liga"; -webkit-font-feature-settings: "liga";
 }
+/* The owner's icon set (IconSet.cs): pictures with their own colours. */
+.icon--pic { width: 20px; height: 20px; }
 
 /* Brand */
 .brand-row { display: flex; align-items: center; gap: var(--tm-space-3); }
@@ -181,7 +183,8 @@ kbd { font: inherit; font-size: var(--tm-text-xs); line-height: 18px; color: var
 .search { position: relative; display: flex; gap: var(--tm-space-2); flex: 0 1 380px; min-width: 0; }
 .search > .icon { position: absolute; left: 10px; top: 10px; color: var(--tm-text-2); pointer-events: none; }
 .search .input { padding-left: 38px; }
-.tile { width: 36px; height: 36px; flex: none; border-radius: var(--tm-radius-md); display: grid; place-items: center; background: var(--tm-surface-soft); color: var(--tm-heading); }
+.tile { width: 36px; height: 36px; flex: none; border-radius: var(--tm-radius-md); display: grid; place-items: center; background: var(--tm-primary); color: #fff; }
+.tile .icon--pic { width: 36px; height: 36px; }
 
 /* The big number and its chart */
 .hero { margin-bottom: var(--tm-space-5); }
@@ -199,7 +202,6 @@ kbd { font: inherit; font-size: var(--tm-text-xs); line-height: 18px; color: var
 .kpis:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .kpi { padding: var(--tm-space-5); box-shadow: 1px 1px 0 var(--tm-border); min-width: 0; }
 .kpi-label { font-size: var(--tm-text-sm); line-height: var(--tm-leading-sm); color: var(--tm-text-2); display: flex; gap: var(--tm-space-2); align-items: center; }
-.kpi-label .icon { color: var(--tm-teal); }
 .kpi-value {
   font-size: var(--tm-text-xl); line-height: var(--tm-leading-xl); font-weight: 700; letter-spacing: -0.01em; color: var(--tm-heading);
   margin: var(--tm-space-1) 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--tm-space-3);
@@ -231,7 +233,6 @@ kbd { font: inherit; font-size: var(--tm-text-xs); line-height: 18px; color: var
 .device-action { grid-column: 3; justify-self: end; }
 .attention { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--tm-space-3); font-size: var(--tm-text-sm); }
 .attention li { display: flex; gap: var(--tm-space-2); align-items: flex-start; }
-.attention .icon { color: var(--tm-attention); }
 .attention a { color: var(--tm-warning-text); }
 .attention li > :last-child { min-width: 0; }
 .ok-line { margin: 0; color: var(--tm-success-text); font-size: var(--tm-text-sm); display: flex; gap: var(--tm-space-2); }
@@ -326,7 +327,7 @@ input[type="checkbox"]:not(.switch, .nav-toggle) { width: 18px; height: 18px; ma
 .switch-row > span:last-child { order: 1; flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--tm-space-1) var(--tm-space-2); font-weight: 500; }
 .switch-row .switch { order: 2; }
 .switch-row--off { color: var(--tm-text-2); cursor: default; }
-.switch-row--off .tile { color: var(--tm-text-2); }
+.switch-row--off .tile { opacity: 0.5; }
 .switch { appearance: none; width: 40px; height: 24px; margin: 0; flex: none; border-radius: var(--tm-radius-pill); background: var(--tm-series-4); position: relative; cursor: inherit; transition: background 0.15s ease; }
 .switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.15s ease; }
 .switch:checked { background: var(--tm-primary); }

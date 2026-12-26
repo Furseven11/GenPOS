@@ -21,7 +21,7 @@
                     @foreach (var item in group)
                     {
                         <a class="nav-item @(item == Here ? "active" : null)" href="@item.Href" aria-current="@(item == Here ? "page" : null)">
-                            <Icon Name="@item.Icon" /><span class="nav-text">@item.Name</span></a>
+                            <Icon Name="@item.Icon" Look="dark" /><span class="nav-text">@item.Name</span></a>
                     }
                 </div>
             }

@@ -12,12 +12,12 @@ public sealed record HeaderSearchRow(SearchHit Hit)
 {
     public string Icon => Hit.Kind switch
     {
-        SearchHitKind.Product => Icons.Inventory2,
-        SearchHitKind.Customer => Icons.Person,
-        SearchHitKind.Supplier => Icons.LocalShipping,
-        SearchHitKind.Service => Icons.CurrencyExchange,
+        SearchHitKind.Product => Icons.Products,
+        SearchHitKind.Customer => Icons.Customers,
+        SearchHitKind.Supplier => Icons.Suppliers,
+        SearchHitKind.Service => Icons.EWallet,
         SearchHitKind.Setting => Icons.Settings,
-        _ => Icons.ChevronRight,
+        _ => Symbols.ChevronRight,
     };
 
     public string Title => Hit.Title;

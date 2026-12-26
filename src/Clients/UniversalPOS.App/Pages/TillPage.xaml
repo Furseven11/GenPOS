@@ -41,7 +41,7 @@
             <!-- Header: the options wrap below the title. Phones leave the title out (the top bar already says Sell). -->
             <FlexLayout Wrap="Wrap" AlignItems="Center" JustifyContent="SpaceBetween">
                 <HorizontalStackLayout Spacing="6" Margin="0,0,8,0" IsVisible="{OnIdiom Phone=False, Default=True}">
-                    <Label Style="{StaticResource Icon}" Text="{x:Static icons:Icons.ShoppingCart}" TextColor="{StaticResource Primary}" />
+                    <controls:AppIcon Name="{x:Static icons:Icons.Sell}" Size="22" />
                     <Label Text="Current sale" FontFamily="InterBold" FontSize="20" TextColor="{StaticResource Heading}" VerticalOptions="Center"
                            LineBreakMode="NoWrap" />
                 </HorizontalStackLayout>
@@ -322,11 +322,14 @@
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                             <!-- The one scan button: opens the camera on phones and tablets. USB, Bluetooth and built-in
                                  scanners type into the box beside it and need no tap. -->
-                            <Button Text="{x:Static icons:Icons.BarcodeScanner}" FontFamily="Icons" FontSize="26" Padding="8,0"
-                                    BackgroundColor="Transparent" TextColor="{StaticResource Primary}"
-                                    MinimumHeightRequest="44" HeightRequest="44" MinimumWidthRequest="44" VerticalOptions="Center" LineBreakMode="NoWrap"
-                                    Command="{Binding CameraScanCommand}"
-                                    SemanticProperties.Description="Scan a barcode" SemanticProperties.Hint="Opens the camera scanner on phones and tablets" />
+                            <Grid>
+                                <Button Padding="0"
+                                        BackgroundColor="Transparent"
+                                        MinimumHeightRequest="44" HeightRequest="44" WidthRequest="44" VerticalOptions="Center"
+                                        Command="{Binding CameraScanCommand}"
+                                        SemanticProperties.Description="Scan a barcode" SemanticProperties.Hint="Opens the camera scanner on phones and tablets" />
+                                <controls:AppIcon Name="{x:Static icons:Icons.Scan}" Size="26" />
+                            </Grid>
                             <Entry Grid.Column="1" x:Name="ScanEntry" Text="{Binding ScanInput}" Placeholder="{OnIdiom Phone='Scan or type a name', Default='Scan, or type a name and press Enter'}"
                                    ReturnCommand="{Binding SubmitCommand}" BackgroundColor="Transparent" />
                         </Grid>
@@ -398,11 +401,8 @@
                                         <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Padding="10,0,8,8">
                                             <Label Text="{Binding PriceText}" FontSize="15" FontFamily="InterBold" TextColor="{StaticResource Heading}"
                                                    VerticalOptions="Center" />
-                                            <!-- Orange add mark: the whole tile adds to the cart. -->
-                                            <Border Grid.Column="1" WidthRequest="34" HeightRequest="34" StrokeThickness="0" StrokeShape="RoundRectangle 6"
-                                                    BackgroundColor="{StaticResource Accent}">
-                                                <Label Style="{StaticResource Icon}" Text="{x:Static icons:Icons.Add}" TextColor="White" FontSize="22" />
-                                            </Border>
+                                            <!-- Add mark: the whole tile adds to the cart. -->
+                                            <controls:AppIcon Grid.Column="1" Name="{x:Static icons:Icons.Add}" Size="34" />
                                         </Grid>
                                     </Grid>
                                 </Border>
