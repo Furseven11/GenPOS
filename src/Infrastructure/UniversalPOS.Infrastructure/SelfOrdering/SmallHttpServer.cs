@@ -31,10 +31,10 @@ public sealed class SmallHttpServer(Func<SmallHttpRequest, CancellationToken, Ta
 {
     public const int MaxHeaderBytes = 8 * 1024;
     public const int MaxBodyBytes = 64 * 1024;
-    public const int MaxConnections = 64;
+    public const int MaxConnections = 128;
 
     /// <summary>So that one device can't take all connections.</summary>
-    public const int MaxConnectionsPerAddress = 16;
+    public const int MaxConnectionsPerAddress = 32;
     public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
     private readonly CancellationTokenSource _stop = new();

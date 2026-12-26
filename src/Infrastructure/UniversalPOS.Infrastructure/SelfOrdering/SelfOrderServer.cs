@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Food.SelfOrdering;
+using UniversalPOS.Domain.Food;
 
 namespace UniversalPOS.Infrastructure.SelfOrdering;
 
@@ -31,6 +32,8 @@ public sealed class SelfOrderServer : IAsyncDisposable
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     internal const string Route = "/kiosk/";
+    private const string PhoneRoute = "/m/";
+    private const string PhoneCookie = "phone";
     internal const string Sealed = "application/octet-stream";
 
     internal static readonly byte[] PairRequest = "pair request v1"u8.ToArray();
@@ -45,6 +48,7 @@ public sealed class SelfOrderServer : IAsyncDisposable
     private readonly ILogger<SelfOrderServer> _logger;
     private readonly SemaphoreSlim _starting = new(1, 1);
     private readonly SemaphoreSlim _menuGate = new(1, 1);
+    private readonly SemaphoreSlim _phoneWork = new(4, 4);
     private readonly KioskPairing _pairing;
     private readonly IntruderGuard _guard;
     private DateTimeOffset _forgivenAt = DateTimeOffset.MinValue;
@@ -141,11 +145,21 @@ public sealed class SelfOrderServer : IAsyncDisposable
     }
 
     /// <summary>
-    /// The only two things this till listens to: a sealed request of a paired kiosk, and a sealed request to become one. Everything else
-    /// is a strike for the address it came from.
+    /// What this till listens to: a sealed request of a paired kiosk, a sealed request to become one, and phones with the secret of the
+    /// store's QR code. Anything else for the kiosks is a strike for the address it came from.
     /// </summary>
     private async Task<SmallHttpReply> AnswerAsync(SmallHttpRequest request, CancellationToken ct)
     {
+        if (request.Path.StartsWith(PhoneRoute, StringComparison.Ordinal))
+        {
+            return await PhoneAsync(request, ct);
+        }
+
+        if (request is { Method: "GET" } && !request.Path.StartsWith(Route, StringComparison.Ordinal))
+        {
+            return OrderPage.Gone; // what a browser asks for by itself, such as an icon, or half an address: no attack
+        }
+
         if (request.Method != "POST" || !request.Path.StartsWith(Route, StringComparison.Ordinal))
         {
             return await StrikeAsync(request, SmallHttpReply.Text(404, "Please order at the counter."), ct);
@@ -156,6 +170,71 @@ public sealed class SelfOrderServer : IAsyncDisposable
             : Guid.TryParseExact(target, "N", out var id) ? await KioskAsync(id, request, ct)
             : await StrikeAsync(request, SmallHttpReply.Text(404, "Not found"), ct);
     }
+
+    /// <summary>
+    /// A customer's phone: the page and the same few requests a kiosk has. The secret in the address comes from the QR code. This is plain
+    /// HTTP, because a phone trusts no certificate a till could have, so a phone gets nothing that is not on the menu board.
+    /// </summary>
+    private async Task<SmallHttpReply> PhoneAsync(SmallHttpRequest request, CancellationToken ct)
+    {
+        var parts = request.Path[PhoneRoute.Length..].Split('/', 2);
+        bool known;
+        await using (var scope = _scopes.CreateAsyncScope())
+        {
+            known = parts.Length == 2 && await scope.ServiceProvider.GetRequiredService<SelfOrderHandler>().IsPhoneTokenAsync(parts[0], ct);
+        }
+
+        if (!known)
+        {
+            return OrderPage.Gone;
+        }
+
+        var phone = PhoneOf(request);
+        if (request.Method == "GET" && OrderPage.Find(parts[1].Length == 0 ? "index.html" : parts[1]) is { } file)
+        {
+            return phone is not null || parts[1].Length > 0 ? file
+                : file with { Headers = [.. file.Headers!, ("Set-Cookie", $"{PhoneCookie}={Convert.ToHexString(RandomNumberGenerator.GetBytes(16))}; Path={PhoneRoute}; Max-Age=86400; HttpOnly; SameSite=Lax")] };
+        }
+
+        // Many phones, or one that asks without end, must not slow down the cashier's own work.
+        await _phoneWork.WaitAsync(ct);
+        try
+        {
+            return await SafelyAsync(handler => PhoneRequestAsync(handler, request, parts[1], phone, ct));
+        }
+        finally
+        {
+            _phoneWork.Release();
+        }
+    }
+
+    private async Task<SmallHttpReply> PhoneRequestAsync(SelfOrderHandler handler, SmallHttpRequest request, string path, string? phone, CancellationToken ct)
+    {
+        switch (request.Method, path)
+        {
+            case ("GET", "menu"):
+                return await handler.IsOpenAsync(SelfOrderSource.Phone, ct) ? MenuReply(await MenuAsync(ct), request.Header("If-None-Match"))
+                    : Refuse(409, "closed", "Please order at the counter.");
+            case ("GET", _) when path.StartsWith("photo/", StringComparison.Ordinal):
+                return await PhotoAsync(path["photo/".Length..], ct);
+            case ("POST", "price"):
+                return Reply(200, new PriceBody(await handler.PriceAsync(Read<SelfOrderRequest>(request.Body), SelfOrderSource.Phone, ct)));
+            case ("POST", "orders"):
+                var from = request.From.ToString();
+                return Reply(200, await handler.SubmitFromPhoneAsync(phone ?? from, from, Read<SelfOrderRequest>(request.Body), ct));
+            default:
+                return SmallHttpReply.Text(404, "Not found");
+        }
+    }
+
+    /// <summary>The random name this till gave the phone, or null.</summary>
+    private static string? PhoneOf(SmallHttpRequest request) =>
+        request.Header("Cookie")?.Split(';').Select(c => c.Trim().Split('=', 2)).FirstOrDefault(c => c.Length == 2 && c[0] == PhoneCookie)?[1] is { Length: 32 } id
+        && id.All(char.IsAsciiHexDigit) ? id : null;
+
+    private static SmallHttpReply MenuReply(MenuCopy menu, string? known) => known == menu.Tag
+        ? new SmallHttpReply(304, "application/json", [], [("ETag", menu.Tag)])
+        : new SmallHttpReply(200, "application/json", menu.Body, [("ETag", menu.Tag), ("Cache-Control", "no-cache")]);
 
     private async Task<SmallHttpReply> PairAsync(SmallHttpRequest request, CancellationToken ct)
     {
@@ -216,13 +295,12 @@ public sealed class SelfOrderServer : IAsyncDisposable
         switch (head.Method, head.Path)
         {
             case ("GET", "menu"):
-                var menu = await MenuAsync(ct);
-                return head.IfNoneMatch == menu.Tag ? new SmallHttpReply(304, "application/json", [], [("ETag", menu.Tag)])
-                    : new SmallHttpReply(200, "application/json", menu.Body, [("ETag", menu.Tag), ("Cache-Control", "no-cache")]);
+                return await handler.IsOpenAsync(SelfOrderSource.Kiosk, ct) ? MenuReply(await MenuAsync(ct), head.IfNoneMatch)
+                    : Refuse(409, "closed", "Please order at the counter.");
             case ("GET", { } path) when path.StartsWith("photo/", StringComparison.Ordinal):
                 return await PhotoAsync(path["photo/".Length..], ct);
             case ("POST", "price"):
-                return Reply(200, new PriceBody(await handler.PriceAsync(Read<SelfOrderRequest>(body), ct)));
+                return Reply(200, new PriceBody(await handler.PriceAsync(Read<SelfOrderRequest>(body), SelfOrderSource.Kiosk, ct)));
             case ("POST", "orders"):
                 return Reply(200, await handler.SubmitAsync(kiosk, Read<SelfOrderRequest>(body), ct));
             default:
@@ -287,7 +365,7 @@ public sealed class SelfOrderServer : IAsyncDisposable
         {
             await using var scope = _scopes.CreateAsyncScope();
             var handler = scope.ServiceProvider.GetRequiredService<SelfOrderHandler>();
-            if (_menu is { } copy && Environment.TickCount64 - copy.MadeAt < MenuAge.TotalMilliseconds && await handler.IsOpenAsync(ct))
+            if (_menu is { } copy && Environment.TickCount64 - copy.MadeAt < MenuAge.TotalMilliseconds && await handler.IsOpenAsync(null, ct))
             {
                 return copy;
             }

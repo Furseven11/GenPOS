@@ -1,12 +1,12 @@
 # Sprint 19: self-ordering kiosk and QR menu
 
 Module: Fast food and café. Approved by the owner on Dec 26, 2026: **all three ways to order, kiosk first, payment at the counter**.
-Each step is tested in the Beta app before the next one starts (docs/BETA.md).
+On Dec 26 the owner asked for more security and to go on building, so steps are tested together in the Beta app (docs/BETA.md).
 
 | Step | What the customer uses | Needs internet | Status |
 |---|---|---|---|
-| 1 | A kiosk in the store, and the cashier's "Waiting to pay" list | No | Built, app 0.31.0 (36). Owner test pending |
-| 2 | A QR code in the café; the phone joins the store's Wi-Fi | No | Not started. Starts with a test on real phones |
+| 1 | A kiosk in the store, and the cashier's "Waiting to pay" list | No | Built, now with the security of §6. Owner test pending |
+| 2 | A QR code in the café; the phone joins the store's Wi-Fi | No | Built, app 0.32.0 (37). Owner test pending, on real phones first (§7, 21 to 28) |
 | 3 | A QR code that works from anywhere, through the server | Yes, with an order QR for when the store is offline | Not started |
 
 ## 1. Rules for all three
@@ -49,8 +49,11 @@ Kiosk device                                  Till (the cashier's device)
   set-up screen shows the address, and the audit trail gets an entry (at most one an hour). Making a new kiosk code lifts all blocks.
 - Requests work while the till's screen is locked: no user is signed in for them. They run with the device's own store and can do
   three things only: read the menu, price a cart, add an order.
-- Limits: 64 KB per request, 64 connections (16 per address), 10 seconds per request. Per order: 30 lines, 20 of an item, 60 items. Per kiosk:
+- Limits: 64 KB per request, 128 connections (32 per address), 10 seconds per request. Per order: 30 lines, 20 of an item, 60 items. Per kiosk:
   12 orders in 5 minutes and 20 unpaid orders at a time. All kiosks together: 60 unpaid orders.
+
+**Phones (step 2).** The same server gives customers' phones the same page under `/m/<secret>/`. The secret is in the QR code. The till tells phones
+apart by a random cookie. The poster can hold a second QR code that joins the customers' Wi-Fi. `OrderPoster` makes the A4 page and the slip.
 
 ## 3. Database (SQLite only, migration `S19_SelfOrders`)
 
@@ -62,9 +65,9 @@ The switch, the kiosk list and a kiosk's own set-up are rows in `app_settings` (
 ## 4. Screens
 
 - **Fast food & café:** a button *Waiting to pay · 3* above the menu. It opens the list. *Open* puts the order in the cart; it stays
-  on the list until it is paid, so clearing the cart loses nothing. *Remove* takes it off, *Remove all* clears the list, and *Pause kiosk
-  orders* sends customers to the counter for 30 minutes (or until the cashier starts it again). All three are in the audit trail.
-- **Set up fast food > Self-ordering kiosk:** on/off, this till's address, *Add a kiosk* (shows the code), the time limit for unpaid orders, the paired kiosks.
+  on the list until it is paid, so clearing the cart loses nothing. *Remove* takes it off, *Remove all* clears the list, and *Pause
+  self-ordering* sends customers to the counter for 30 minutes (or until the cashier starts it again). All three are in the audit trail.
+- **Set up fast food > Self-ordering: kiosk and QR menu:** on/off, this till's address, *Add a kiosk* (shows the code), the time limit for unpaid orders, the paired kiosks. Below it: the menu on phones, its QR code, the customers' Wi-Fi, *Print* and *Save a poster*.
 - **First screen of a new device > Use this device as a kiosk**, and the same on the self-ordering screen for a device that has a store.
 - **Kiosk:** Dine-in or Take-out, menu, choices, order, name, number. It goes back to the start by itself. To leave, hold the store name at
   the top for 3 seconds and type the exit PIN.
@@ -76,6 +79,9 @@ The switch, the kiosk list and a kiosk's own set-up are rows in `app_settings` (
 - The till's address must not change: reserve it in the router. If it changes, the kiosk's exit menu can enter the new one.
 - Windows asks once to allow the app through the firewall, and needs an administrator to say yes (choose **Private networks**).
 - Android can keep people in the kiosk (screen pinning). Windows only fills the screen: a keyboard can still leave it, so take it away.
+- Phones must reach the till: the same network, or a guest Wi-Fi whose router lets guests reach the till's address (port 5190). Many guest
+  networks block that. Then use the kiosk, or step 3. Don't put customers on a Wi-Fi with shared folders or cameras without a password.
+- Android phones may use mobile data when the Wi-Fi has no internet, and then can't find the till. The poster says to turn mobile data off.
 - Someone on the store's Wi-Fi can still disturb the connection itself (as with any Wi-Fi). The kiosk then sends customers to the counter.
   Keep customers on a separate guest Wi-Fi (docs/SECURITY.md §2).
 
@@ -85,7 +91,7 @@ The switch, the kiosk list and a kiosk's own set-up are rows in `app_settings` (
 |---|---|
 | A customer walks away without sending | After 90 seconds without a touch the kiosk asks "Are you still there?", 15 seconds later it clears the order and starts over. The till never saw it |
 | A customer sends but does not pay | The order waits on the list and leaves it after the time limit (15 minutes unless changed). No sale, no stock, no kitchen ticket |
-| Someone keeps sending fake orders | At most 12 in 5 minutes and 20 unpaid per kiosk, then the kiosk says to order at the counter. The cashier taps *Remove all* or *Pause kiosk orders*. The kitchen makes nothing that is not paid |
+| Someone keeps sending fake orders | At most 12 in 5 minutes and 20 unpaid per kiosk, then the kiosk says to order at the counter. The cashier taps *Remove all* or *Pause self-ordering*. The kitchen makes nothing that is not paid |
 | The same order is sent twice | One order, one number |
 | A price is changed on the way or in the page | The till works out its own price; an order with another total is not taken |
 | Someone listens on the Wi-Fi | They get only encrypted data: no menu, order, name, code or key |
@@ -95,17 +101,25 @@ The switch, the kiosk list and a kiosk's own set-up are rows in `app_settings` (
 | Someone leaves the app on the kiosk | Android's app pinning keeps it in front. Turn on *Ask for PIN before unpinning* in Android's settings. No store is signed in on a kiosk |
 | A kiosk is stolen | Remove it on the till. Its key stops working at once. It holds no sales or customers unless the device has a store of its own |
 
-**Rules for steps 2 and 3 (customers' own phones).** A phone page on the store's own network can't be encrypted this way, because the phone gets
-the page itself over that network. So: phones may do no more than a kiosk; one unpaid order per phone at a time; the QR code carries a code
-that changes, so an old photo of it stops working; the same limits per phone and in total; *Pause* stops phone orders apart from the kiosk;
-nothing is made before it is paid. Step 3 uses HTTPS through the server.
+**Customers' own phones (step 2).** A phone can't get an encrypted page from a till, because it trusts no certificate a till could have. So a
+phone gets only what is on the menu board, and may only send an unpaid order:
+
+| What happens | What the system does |
+|---|---|
+| Someone listens on the customers' Wi-Fi | They can see the menu and phone orders with the optional name. No payment data, no records of the store. Kiosk traffic stays encrypted |
+| One phone sends order after order | One unpaid order per phone. One address: 12 orders in 5 minutes. All phones: 40 in 5 minutes and 30 unpaid, so the kiosk always has room |
+| Someone shares the link or keeps a photo of the QR code | It works only on the store's network. *Make a new QR code* stops every old one at once |
+| Someone changes the page on their phone | The till checks items, choices and total itself, as for the kiosk |
+| Many phones at once | At most 4 of their requests are worked on at a time, so the cashier's screen stays quick |
+
+Step 3 uses HTTPS through the server, with the same rules.
 
 ## 7. Test checklist (Beta)
 
 You need two devices on the same Wi-Fi: the till (for example the PC) and a kiosk (a tablet, phone or the Z108). Install the Beta app on both.
 
 **Set up**
-1. Till: open the Beta app with the sample store. Go to *Fast food & café > Set up > Self-ordering kiosk* and switch it on. On Windows, allow
+1. Till: open the Beta app with the sample store. Go to *Fast food & café > Set up > Self-ordering* and switch it on. On Windows, allow
    it through the firewall (Private networks).
 2. Till: tap *Add a kiosk*. A code like `ABCD-2345-WXYZ` and the till's address show.
 3. Kiosk: on the first screen tap *Use this device as a kiosk*. Type the address and the code, a name, and an exit PIN. Tap *Start the kiosk*.
@@ -124,11 +138,22 @@ You need two devices on the same Wi-Fi: the till (for example the PC) and a kios
 12. Kiosk: leave an order half done for a minute and a half. It asks, then goes back to the start.
 13. Kiosk: restart the device and open the app. It goes straight to the kiosk.
 14. Kiosk: hold the store name for 3 seconds. A wrong PIN is refused, the right one opens the exit menu.
-15. Till: remove the kiosk under *Self-ordering kiosk*. The kiosk says to order at the counter.
+15. Till: remove the kiosk under *Self-ordering*. The kiosk says to order at the counter.
 
 **Security**
 16. Till: add the kiosk again, with a wrong code first. The wrong code is refused, the right one works.
-17. Till: under *Waiting to pay* tap *Pause kiosk orders*. The kiosk says to order at the counter within half a minute. Start it again.
+17. Till: under *Waiting to pay* tap *Pause self-ordering*. The kiosk says to order at the counter within half a minute. Start it again.
 18. Kiosk: send many orders quickly. After 12 it says many orders are waiting. Till: tap *Remove all*. The list is empty.
 19. Till: set *Unpaid orders go away after* to 5 minutes. Send an order and wait. It leaves the list by itself. Set it back to 15.
 20. Kiosk: type a wrong exit PIN five times. It asks to wait a minute, and five minutes after five more.
+
+**QR menu on phones (step 2)**
+21. Till: under *Self-ordering* switch on *Customers can order on their own phone*. Fill in the customers' Wi-Fi and save. Print the QR code.
+22. Android phone, on the store's Wi-Fi: scan the menu code. The menu opens. Order, and see the number. The till shows it as *Phone*.
+23. The same with an iPhone.
+24. Android phone with mobile data on and a Wi-Fi **without internet**: does the menu open? If not, turn mobile data off and try again. Tell us
+    which phones needed that.
+25. Phone: scan the Wi-Fi code first on a phone that never joined. It joins without typing the password.
+26. Phone: lock it, open the page again. The number is still there. Order again before paying: it says the first order is not paid.
+27. Till: tap *Make a new QR code*. The old code shows "Please order at the counter". Print the new one.
+28. *Save a poster*, open the file in a browser and print it on A4. Both codes scan from about a metre away.

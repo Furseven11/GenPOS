@@ -11,7 +11,7 @@
             <controls:BrandHeader />
             <Label Text="Use this device as a kiosk" Style="{StaticResource Title}" />
             <Label Text="Customers order on this device and pay at your till. It needs the same Wi-Fi as the till, not the internet." Style="{StaticResource Caption}" />
-            <Label Text="On the till, open Fast food and café, Set up, Self-ordering kiosk. Switch it on and tap Add a kiosk. The address and the code show there."
+            <Label Text="On the till, open Fast food and café, Set up, Self-ordering: kiosk and QR menu. Switch the kiosk on and tap Add a kiosk. The address and the code show there."
                    Style="{StaticResource Caption}" />
             <Label Text="This device already has a store. Its data stays, and you are signed out. When the device stops being a kiosk, the store opens again."
                    TextColor="{StaticResource WarningText}" IsVisible="{Binding HasStore}" />

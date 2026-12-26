@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
@@ -20,6 +21,7 @@ public sealed class SelfOrderDesk(
     Licensing.LicenceGate licences,
     ISelfOrderRepository orders,
     IAppSettingsRepository appSettings,
+    ITenantRepository tenants,
     IUnitOfWork unitOfWork,
     IAuditLog auditLog,
     IClock clock,
@@ -98,7 +100,7 @@ public sealed class SelfOrderDesk(
         return removed;
     }
 
-    /// <summary>Kiosks take no orders for half an hour, or again from now. The cashier may do this; orders on the list stay.</summary>
+    /// <summary>Kiosks and phones take no orders for half an hour, or again from now. The cashier may do this; orders on the list stay.</summary>
     public async Task SetPausedAsync(bool paused, CancellationToken cancellationToken = default)
     {
         var actor = await authorization.EnsureAsync(Permissions.SalesSell, null, cancellationToken);
@@ -135,6 +137,57 @@ public sealed class SelfOrderDesk(
 
         await SaveAsync(actor, s => s with { Enabled = enabled }, enabled ? "selforder.on" : "selforder.off", actor.DeviceId, null, cancellationToken);
     }
+
+    // ---- The menu on customers' phones ----
+    /// <summary>The store's name, for the poster.</summary>
+    public async Task<string> StoreNameAsync(CancellationToken cancellationToken = default) =>
+        (await tenants.GetAsync(authorization.RequireSignedIn().TenantId, cancellationToken))?.Name ?? "Our store";
+
+    /// <summary>On or off. The QR code stays the same, so a printed one works again after switching it on.</summary>
+    public async Task SetPhonesEnabledAsync(bool enabled, Guid? approvalId = null, CancellationToken cancellationToken = default)
+    {
+        var actor = await authorization.EnsureAsync(Permissions.FoodSettingsEdit, approvalId, cancellationToken);
+        if (enabled)
+        {
+            await licences.EnsureFeatureAsync(PlanFeatures.FastFood, cancellationToken);
+        }
+
+        await SavePhonesAsync(actor, p => p with { Enabled = enabled }, enabled ? "selforder.phones.on" : "selforder.phones.off", cancellationToken);
+    }
+
+    /// <summary>Every QR code printed before stops working at once.</summary>
+    public async Task NewPhoneCodeAsync(Guid? approvalId = null, CancellationToken cancellationToken = default)
+    {
+        var actor = await authorization.EnsureAsync(Permissions.FoodSettingsEdit, approvalId, cancellationToken);
+        await SavePhonesAsync(actor, p => p with { Token = NewPhoneToken(), Address = null }, "selforder.phones.new_code", cancellationToken);
+    }
+
+    /// <summary>The Wi-Fi customers join, for the poster. Everyone who sees the poster can read it.</summary>
+    public async Task SavePhoneWifiAsync(string? name, string? password, Guid? approvalId = null, CancellationToken cancellationToken = default)
+    {
+        var actor = await authorization.EnsureAsync(Permissions.FoodSettingsEdit, approvalId, cancellationToken);
+        name = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        password = name is null || string.IsNullOrEmpty(password) ? null : password;
+        if (name is { Length: > 32 } || password is { Length: < 8 or > 63 })
+        {
+            throw new ValidationException("A Wi-Fi name has at most 32 characters, and a password 8 to 63.");
+        }
+
+        await SavePhonesAsync(actor, p => p with { WifiName = name, WifiPassword = password }, "selforder.phones.wifi", cancellationToken);
+    }
+
+    /// <summary>The address on the QR code that was just printed, to warn when the till's address changes.</summary>
+    public async Task RememberPhoneAddressAsync(string address, Guid? approvalId = null, CancellationToken cancellationToken = default)
+    {
+        var actor = await authorization.EnsureAsync(Permissions.FoodSettingsEdit, approvalId, cancellationToken);
+        await SavePhonesAsync(actor, p => p with { Address = address }, "selforder.phones.printed", cancellationToken);
+    }
+
+    private Task SavePhonesAsync(Actor actor, Func<PhoneMenuSettings, PhoneMenuSettings> change, string action, CancellationToken cancellationToken) =>
+        SaveAsync(actor, s => s with { Phones = change(s.Phones ?? new PhoneMenuSettings(false, NewPhoneToken())) }, action, actor.DeviceId, null, cancellationToken);
+
+    /// <summary>95 random bits, short enough for a QR code that a phone reads from a distance.</summary>
+    private static string NewPhoneToken() => RandomNumberGenerator.GetString("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", 16);
 
     /// <summary>A code for one new kiosk. It replaces the code before it.</summary>
     public async Task<PairingCode> NewPairingCodeAsync(Guid? approvalId = null, CancellationToken cancellationToken = default)

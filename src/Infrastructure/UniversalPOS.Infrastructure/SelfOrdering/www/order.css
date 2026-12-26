@@ -16,6 +16,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
+@supports (height: 100dvh) { html, body { height: 100dvh; } } /* a phone's address bar comes and goes */
 body {
   display: flex; flex-direction: column; background: var(--page); color: var(--text);
   font: 400 1rem/1.4 Inter, system-ui, sans-serif; overflow: hidden; overscroll-behavior: none;

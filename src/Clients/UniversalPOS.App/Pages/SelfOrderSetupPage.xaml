@@ -4,16 +4,17 @@
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.SelfOrderSetupPage"
              x:DataType="vm:SelfOrderSetupViewModel"
-             Title="Self-ordering kiosk">
+             Title="Self-ordering">
     <ScrollView>
         <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=12, Default=24}" MaximumWidthRequest="860">
-            <Label Text="Self-ordering kiosk" Style="{StaticResource Title}" />
-            <Label Text="Customers order on a second device. The order comes to this till under Waiting to pay, and they pay you here. It works over the store's Wi-Fi, without internet."
+            <Label Text="Self-ordering" Style="{StaticResource Title}" />
+            <Label Text="Customers order on a kiosk or on their own phone. The order comes to this till under Waiting to pay, and they pay you here. It works over the store's Wi-Fi, without internet."
                    Style="{StaticResource Caption}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding Problem}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasProblem}" />
             <Label Text="{Binding AttackText}" TextColor="{StaticResource WarningText}" IsVisible="{Binding HasAttack}" />
 
+            <Label Text="Kiosk" Style="{StaticResource SectionTitle}" />
             <Border Style="{StaticResource Card}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                     <VerticalStackLayout VerticalOptions="Center">
@@ -41,7 +42,7 @@
                 </VerticalStackLayout>
             </Border>
 
-            <Border Style="{StaticResource Card}" IsVisible="{Binding IsOn}">
+            <Border Style="{StaticResource Card}" IsVisible="{Binding IsAnyOn}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                     <VerticalStackLayout VerticalOptions="Center">
                         <Label Text="Unpaid orders go away after" FontAttributes="Bold" />
@@ -71,6 +72,43 @@
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
+
+            <Label Text="QR menu on customers' phones" Style="{StaticResource SectionTitle}" Margin="0,16,0,0" />
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <VerticalStackLayout VerticalOptions="Center">
+                        <Label Text="Customers can order on their own phone" FontAttributes="Bold" />
+                        <Label Text="They scan your QR code and see the menu. Their phone must be on the same Wi-Fi as this till. No internet is needed." Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                    <Switch Grid.Column="1" IsToggled="{Binding PhonesOn}" VerticalOptions="Center" SemanticProperties.Description="Customers can order on their own phone" />
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource Card}" IsVisible="{Binding PhonesOn}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{Binding AddressWarning}" TextColor="{StaticResource WarningText}" IsVisible="{Binding HasAddressWarning}" />
+                    <Label Text="Wi-Fi for customers (optional)" FontAttributes="Bold" />
+                    <Label Text="With these, the poster gets a second QR code that joins the Wi-Fi. Everyone who sees the poster can use this Wi-Fi, so don't use the one for your own computers."
+                           Style="{StaticResource Caption}" />
+                    <Label Text="Wi-Fi name" />
+                    <Entry Text="{Binding WifiName}" MaxLength="32" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                    <Label Text="Wi-Fi password" />
+                    <Entry Text="{Binding WifiPassword}" MaxLength="63" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                    <Button Text="Save Wi-Fi" Command="{Binding SaveWifiCommand}" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" IsEnabled="{Binding IsNotBusy}" />
+
+                    <Label Text="Menu QR code" FontAttributes="Bold" Margin="0,8,0,0" />
+                    <Image Source="{Binding MenuQr}" WidthRequest="220" HeightRequest="220" HorizontalOptions="Start" IsVisible="{Binding HasMenuQr}" SemanticProperties.Description="QR code of the menu" />
+                    <Label Text="{Binding MenuLink}" Style="{StaticResource Caption}" LineBreakMode="CharacterWrap" />
+                    <FlexLayout Wrap="Wrap">
+                        <Button Text="Print on the receipt printer" Command="{Binding PrintQrCommand}" Margin="0,0,8,8" IsEnabled="{Binding HasMenuQr}" />
+                        <Button Text="Save a poster" Command="{Binding SavePosterCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" IsEnabled="{Binding HasMenuQr}" />
+                        <Button Text="Make a new QR code" Command="{Binding NewQrCommand}" Style="{StaticResource SecondaryButton}" TextColor="{StaticResource Danger}" Margin="0,0,0,8" />
+                    </FlexLayout>
+                    <Label Text="{Binding PhoneInfo}" IsVisible="{Binding HasPhoneInfo}" />
+                    <Label Text="The QR code holds this till's address. Ask whoever set up your router to keep it the same, or the printed code stops working."
+                           Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Border>
 
             <Label Text="Is this device the one for the customers?" Style="{StaticResource Caption}" Margin="0,16,0,0" />
             <Button Text="Use this device as a kiosk" Command="{Binding UseThisDeviceCommand}" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />

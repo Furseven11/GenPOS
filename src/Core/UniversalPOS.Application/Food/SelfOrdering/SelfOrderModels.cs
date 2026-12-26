@@ -52,7 +52,8 @@ public sealed record SelfOrderLine(Guid ItemId, int Quantity, IReadOnlyList<Self
 /// <param name="Total">The total the customer saw; an order with another total is not taken.</param>
 public sealed record SelfOrderRequest(Guid RequestId, string? OrderType, string? Name, decimal Total, IReadOnlyList<SelfOrderLine>? Lines);
 
-public sealed record SelfOrderReceived(string Code, decimal Total);
+/// <param name="Minutes">How long the order waits for payment.</param>
+public sealed record SelfOrderReceived(string Code, decimal Total, int Minutes);
 
 // ---- The till ----
 /// <summary>An order on the "Waiting to pay" list.</summary>
@@ -62,11 +63,18 @@ public sealed record SelfOrderRow(Guid Id, string Code, string? Name, OrderType 
 /// <param name="Key">The kiosk's key, 256 random bits as hex: both sides encrypt with it and never send it. It lies in the encrypted database.</param>
 public sealed record PairedKiosk(Guid Id, string Name, string Key, DateTimeOffset PairedAt);
 
+/// <summary>The menu on customers' phones (docs/SPRINT-19.md, step 2).</summary>
+/// <param name="Token">The secret part of the QR code's address. A new one makes every printed code useless.</param>
+/// <param name="Address">The till's address when the QR code was last printed.</param>
+/// <param name="WifiName">The Wi-Fi customers join; empty when the poster should not help with that.</param>
+public sealed record PhoneMenuSettings(bool Enabled, string Token, string? Address = null, string? WifiName = null, string? WifiPassword = null);
+
 /// <summary>Self-ordering on this till (app setting, per device).</summary>
+/// <param name="Enabled">Kiosks may order.</param>
 /// <param name="UnpaidMinutes">An order nobody paid for leaves the list after this long.</param>
 /// <param name="PausedUntil">Kiosks take no orders until then.</param>
 public sealed record SelfOrderTillSettings(bool Enabled, IReadOnlyList<PairedKiosk> Kiosks, int UnpaidMinutes = SelfOrderTillSettings.DefaultUnpaidMinutes,
-    DateTimeOffset? PausedUntil = null)
+    DateTimeOffset? PausedUntil = null, PhoneMenuSettings? Phones = null)
 {
     public const int DefaultUnpaidMinutes = 15;
     public const int MinUnpaidMinutes = 5;
@@ -74,8 +82,17 @@ public sealed record SelfOrderTillSettings(bool Enabled, IReadOnlyList<PairedKio
 
     public static SelfOrderTillSettings Default { get; } = new(false, []);
 
+    public bool PhonesEnabled => Phones is { Enabled: true };
+
+    /// <summary>The till takes orders customers make themselves, in at least one way.</summary>
+    public bool AnyEnabled => Enabled || PhonesEnabled;
+
+    internal bool IsEnabled(SelfOrderSource? source) => source switch { SelfOrderSource.Kiosk => Enabled, SelfOrderSource.Phone => PhonesEnabled, _ => AnyEnabled };
+
+    internal int Minutes => Math.Clamp(UnpaidMinutes, MinUnpaidMinutes, MaxUnpaidMinutes);
+
     /// <summary>Orders placed at this time or before have waited too long.</summary>
-    internal DateTimeOffset UnpaidSince(DateTimeOffset now) => now - TimeSpan.FromMinutes(Math.Clamp(UnpaidMinutes, MinUnpaidMinutes, MaxUnpaidMinutes));
+    internal DateTimeOffset UnpaidSince(DateTimeOffset now) => now - TimeSpan.FromMinutes(Minutes);
 
     /// <summary>The end of the pause, while there is one. A date further away than a pause can last comes from a changed clock.</summary>
     public DateTimeOffset? PauseEnd(DateTimeOffset now) => PausedUntil is { } until && until > now && until <= now + SelfOrderDesk.PauseTime ? until : null;

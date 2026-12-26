@@ -1,3 +1,4 @@
+using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Food;
@@ -131,7 +132,7 @@ public sealed class SelfOrderTests : IDisposable
         total.ShouldBe((2 * (149 + 35 + 25 + 20)) + 40);
         var got = await Customer.SubmitAsync(_kiosk, request with { Total = total });
 
-        got.ShouldBe(new SelfOrderReceived("Q1", total));
+        got.ShouldBe(new SelfOrderReceived("Q1", total, 15));
         changed.ShouldBe(1);
         Store.Sales.ShouldBeEmpty(); // a request only: no sale, no order number, no stock
         Store.OpenOrders.ShouldBeEmpty();
@@ -266,7 +267,7 @@ public sealed class SelfOrderTests : IDisposable
         await SetUpAsync();
         var first = Order(40, Line(_coke));
         await Customer.SubmitAsync(_kiosk, first);
-        for (var i = 1; i < KioskOrderPace.MaxOrders; i++)
+        for (var i = 1; i < SelfOrderPace.MaxOrders; i++)
         {
             await Customer.SubmitAsync(_kiosk, Order(40, Line(_coke)));
             await Customer.SubmitAsync(_kiosk, first); // a repeated send is no new order
@@ -275,7 +276,7 @@ public sealed class SelfOrderTests : IDisposable
         await Desk.RemoveAllAsync(); // an empty list does not open the door again
         await BusyAsync(_kiosk);
         await Customer.SubmitAsync(await PairAsync("Other"), Order(40, Line(_coke)));
-        _app.Clock.UtcNow = _app.Clock.UtcNow + KioskOrderPace.Window;
+        _app.Clock.UtcNow = _app.Clock.UtcNow + SelfOrderPace.Window;
         await Customer.SubmitAsync(_kiosk, Order(40, Line(_coke)));
 
         var big = await Should.ThrowAsync<ValidationException>(() => Customer.PriceAsync(Order(0, Line(_coke, 20), Line(_fries, 20), Line(_coke, 20), Line(_fries))));
@@ -313,6 +314,104 @@ public sealed class SelfOrderTests : IDisposable
         (await Desk.WaitingAsync()).ShouldBeEmpty();
         await Customer.SubmitAsync(_kiosk, Order(40, Line(_coke)));
         Store.SelfOrders[0].Status.ShouldBe(SelfOrderStatus.Expired);
+    }
+
+    // ---- Step 2: customers' phones ----
+    private Task<SelfOrderReceived> PhoneAsync(string phone, string address = "192.168.1.50") =>
+        Customer.SubmitFromPhoneAsync(phone, address, Order(40, Line(_coke)));
+
+    [Fact]
+    public async Task A_phone_orders_with_the_stores_code_and_has_one_unpaid_order_at_a_time()
+    {
+        await SetUpAsync(pair: false);
+        (await Customer.IsPhoneTokenAsync("")).ShouldBeFalse();
+        await Desk.SetPhonesEnabledAsync(true);
+        var token = (await Desk.GetSettingsAsync()).Phones!.Token;
+        (await Customer.IsOnAsync()).ShouldBeTrue();
+        (await Customer.IsPhoneTokenAsync(token)).ShouldBeTrue();
+        (await Customer.IsPhoneTokenAsync(token[..^1])).ShouldBeFalse();
+        await Should.ThrowAsync<ValidationException>(() => Desk.NewPairingCodeAsync()); // kiosks are still off
+
+        var first = Order(40, Line(_coke));
+        (await Customer.SubmitFromPhoneAsync("a", "192.168.1.50", first)).ShouldBe(new SelfOrderReceived("Q1", 40, 15));
+        (await Customer.SubmitFromPhoneAsync("a", "192.168.1.50", first)).Code.ShouldBe("Q1");
+        (await Should.ThrowAsync<SelfOrderRefusedException>(() => PhoneAsync("a"))).Message.ShouldContain("Q1 is not paid yet");
+        (await PhoneAsync("b")).Code.ShouldBe("Q2");
+        var row = (await Desk.WaitingAsync())[0];
+        row.SourceName.ShouldBe("Phone");
+
+        await _app.Get<CheckoutHandler>().CompleteAsync(new CompleteSaleCommand(await Desk.OpenAsync(row.Id), [new TenderInput("CASH", 40)]));
+        (await PhoneAsync("a")).Code.ShouldBe("Q3"); // paid, so the next one is welcome
+        _app.Clock.UtcNow = _app.Clock.UtcNow.AddMinutes(15);
+        (await PhoneAsync("b")).Code.ShouldBe("Q4"); // the old one ran out
+
+        await Desk.NewPhoneCodeAsync();
+        (await Customer.IsPhoneTokenAsync(token)).ShouldBeFalse();
+        var next = (await Desk.GetSettingsAsync()).Phones!.Token;
+        await Desk.SetPhonesEnabledAsync(false);
+        (await Customer.IsPhoneTokenAsync(next)).ShouldBeFalse();
+        (await Should.ThrowAsync<SelfOrderRefusedException>(() => PhoneAsync("c"))).Reason.ShouldBe(SelfOrderRefusal.Closed);
+        await Desk.SetPhonesEnabledAsync(true);
+        (await Customer.IsPhoneTokenAsync(next)).ShouldBeTrue(); // the printed code works again
+    }
+
+    [Fact]
+    public async Task Phones_together_have_limits_and_leave_room_for_the_kiosk()
+    {
+        await SetUpAsync();
+        await Desk.SetPhonesEnabledAsync(true);
+        async Task PhoneBusyAsync(string address) =>
+            (await Should.ThrowAsync<SelfOrderRefusedException>(() => PhoneAsync(Guid.NewGuid().ToString("N"), address))).Reason.ShouldBe(SelfOrderRefusal.Busy);
+
+        for (var i = 0; i < SelfOrderHandler.MaxWaitingFromPhones; i++)
+        {
+            await PhoneAsync(Guid.NewGuid().ToString("N"), $"192.168.1.{100 + (i / SelfOrderPace.MaxOrders)}"); // a program that forgets its cookie
+            if (i == SelfOrderPace.MaxOrders - 1)
+            {
+                await PhoneBusyAsync("192.168.1.100"); // one address is stopped
+            }
+        }
+
+        await PhoneBusyAsync("192.168.1.200"); // all phones are stopped
+        await Customer.SubmitAsync(_kiosk, Order(40, Line(_coke))); // the kiosk is not
+
+        await Desk.RemoveAllAsync();
+        for (var i = 0; i < SelfOrderPace.MaxPhoneOrders - SelfOrderHandler.MaxWaitingFromPhones; i++)
+        {
+            await PhoneAsync(Guid.NewGuid().ToString("N"), $"192.168.2.{i}");
+        }
+
+        await PhoneBusyAsync("192.168.3.1"); // too many in five minutes, also with an empty list
+        await Desk.SetPausedAsync(true);
+        (await Should.ThrowAsync<SelfOrderRefusedException>(() => PhoneAsync("x"))).Reason.ShouldBe(SelfOrderRefusal.Closed);
+    }
+
+    [Fact]
+    public async Task The_poster_holds_the_menu_and_the_wifi()
+    {
+        await SetUpAsync(pair: false);
+        await Desk.SetPhonesEnabledAsync(true);
+        var phones = (await Desk.GetSettingsAsync()).Phones!;
+        var plain = OrderPoster.For("Kape <Diem>", "192.168.1.20", 5190, phones);
+        plain.MenuLink.ShouldBe($"http://192.168.1.20:5190/m/{phones.Token}/");
+        plain.WifiCode.ShouldBeNull();
+        plain.ToReceipt(PaperWidth.Mm58).Lines.OfType<ReceiptQrLine>().Select(l => l.Data).ShouldBe([plain.MenuLink]);
+
+        await Should.ThrowAsync<ValidationException>(() => Desk.SavePhoneWifiAsync("Guest", "short"));
+        await Desk.SavePhoneWifiAsync("Guest; Kape", "p:a\\ss,word");
+        await Desk.RememberPhoneAddressAsync("192.168.1.20");
+        phones = (await Desk.GetSettingsAsync()).Phones!;
+        phones.Address.ShouldBe("192.168.1.20");
+        var poster = OrderPoster.For("Kape <Diem>", "192.168.1.20", 5190, phones);
+        poster.WifiCode.ShouldBe("WIFI:T:WPA;S:Guest\\; Kape;P:p\\:a\\\\ss\\,word;;");
+        poster.ToReceipt(PaperWidth.Mm80).Lines.OfType<ReceiptQrLine>().Select(l => l.Data).ShouldBe([poster.WifiCode, poster.MenuLink]);
+        var html = poster.ToHtml(_ => [1]);
+        html.ShouldContain("Kape &lt;Diem&gt;");
+        html.ShouldNotContain("<Diem>");
+        Store.Audit.ShouldAllBe(a => a.NewValues == null || !a.NewValues.Contains("word"));
+
+        await Desk.SavePhoneWifiAsync("Open", null);
+        OrderPoster.For("S", "10.0.0.2", 5190, (await Desk.GetSettingsAsync()).Phones!).WifiCode.ShouldBe("WIFI:T:nopass;S:Open;;");
     }
 
     [Fact]
@@ -390,6 +489,8 @@ public sealed class SelfOrderTests : IDisposable
         await Desk.SetPausedAsync(true); // against someone playing with the kiosk, a cashier must not wait for the owner
         await Desk.SetPausedAsync(false);
         await Should.ThrowAsync<Exception>(() => Desk.SetUnpaidMinutesAsync(60));
+        await Should.ThrowAsync<Exception>(() => Desk.SetPhonesEnabledAsync(true));
+        await Should.ThrowAsync<Exception>(() => Desk.NewPhoneCodeAsync());
         await Should.ThrowAsync<Exception>(() => Desk.SetEnabledAsync(false));
         await Should.ThrowAsync<Exception>(() => Desk.NewPairingCodeAsync());
         await Should.ThrowAsync<Exception>(() => Desk.RemoveKioskAsync(_kiosk.Id));

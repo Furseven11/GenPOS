@@ -12,19 +12,6 @@ namespace UniversalPOS.Infrastructure.SelfOrdering;
 /// </summary>
 public sealed class KioskGateway(KioskTillClient till, ILogger<KioskGateway> logger) : IAsyncDisposable
 {
-    /// <summary>The page is ours alone: nothing from elsewhere is loaded, run or sent.</summary>
-    private const string PagePolicy = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'";
-
-    private static readonly Dictionary<string, string> Files = new(StringComparer.Ordinal)
-    {
-        ["index.html"] = "text/html; charset=utf-8",
-        ["order.css"] = "text/css; charset=utf-8",
-        ["order.js"] = "text/javascript; charset=utf-8",
-        ["inter-400.woff2"] = "font/woff2",
-        ["inter-600.woff2"] = "font/woff2",
-        ["inter-700.woff2"] = "font/woff2",
-    };
-
     private readonly string _secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
     private SmallHttpServer? _server;
     private KioskSetup? _setup;
@@ -54,9 +41,9 @@ public sealed class KioskGateway(KioskTillClient till, ILogger<KioskGateway> log
         }
 
         var path = request.Path[(_secret.Length + 2)..];
-        if (request.Method == "GET" && Files.TryGetValue(path, out var type))
+        if (request.Method == "GET" && OrderPage.Find(path) is { } file)
         {
-            return new SmallHttpReply(200, type, File(path), [("Content-Security-Policy", PagePolicy), ("Cache-Control", "no-cache")]);
+            return file;
         }
 
         switch (request.Method, path)
@@ -72,15 +59,6 @@ public sealed class KioskGateway(KioskTillClient till, ILogger<KioskGateway> log
             default:
                 return SmallHttpReply.Text(404, "Not found");
         }
-    }
-
-    private static byte[] File(string name)
-    {
-        using var stream = typeof(KioskGateway).Assembly.GetManifestResourceStream($"selforder/{name}")
-                           ?? throw new InvalidOperationException($"The ordering page's file {name} is missing.");
-        using var copy = new MemoryStream();
-        stream.CopyTo(copy);
-        return copy.ToArray();
     }
 
     public async ValueTask DisposeAsync()

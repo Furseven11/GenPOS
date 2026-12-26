@@ -6,6 +6,9 @@ namespace UniversalPOS.Domain.Food;
 public enum SelfOrderSource
 {
     Kiosk = 0,
+
+    /// <summary>The customer's own phone, with the QR code of the store.</summary>
+    Phone = 1,
 }
 
 public enum SelfOrderStatus
@@ -17,7 +20,7 @@ public enum SelfOrderStatus
 }
 
 /// <summary>
-/// What a customer picked on a kiosk and still has to pay at the counter (docs/SPRINT-19.md). It is a request and not a sale: no
+/// What a customer picked on a kiosk or their own phone and still has to pay at the counter (docs/SPRINT-19.md). It is a request and not a sale: no
 /// series number, no stock, in no total. Kept on the till that received it and never uploaded; the sale it becomes is.
 /// The cart is JSON written by the Application layer, like a held cart.
 /// </summary>

@@ -374,6 +374,53 @@ public sealed class SelfOrderNetworkTests : IAsyncLifetime
         async Task PairPausedAsync() => await Client.PairAsync(Till, await CodeAsync(), "X");
     }
 
+    [Fact]
+    public async Task A_customers_phone_gets_the_menu_with_the_qr_code_and_nothing_else()
+    {
+        await File.WriteAllBytesAsync(Path.Combine(_photos, "coffee.jpg"), [1, 2, 3]);
+        await _db.WithDbAsync(db => db.Database.ExecuteSqlRawAsync("UPDATE products SET image_file = 'coffee.jpg' WHERE sku = 'COFFEE'"));
+        await DoAsync<SelfOrderDesk>(d => d.SetPhonesEnabledAsync(true));
+        await Server.RefreshAsync();
+        var token = string.Empty;
+        await DoAsync<SelfOrderDesk>(async d => token = (await d.GetSettingsAsync()).Phones!.Token);
+        var page = new Uri($"http://{Till}/m/{token}/");
+        using var phone = new HttpClient(new SocketsHttpHandler { UseProxy = false, CookieContainer = new CookieContainer() });
+
+        var index = await phone.GetAsync(page);
+        (await index.Content.ReadAsStringAsync()).ShouldContain("order.js");
+        index.Headers.GetValues("Content-Security-Policy").Single().ShouldContain("frame-ancestors 'none'");
+        index.Headers.GetValues("Set-Cookie").Single().ShouldContain("HttpOnly");
+        (await phone.GetAsync(page)).Headers.Contains("Set-Cookie").ShouldBeFalse(); // it keeps the name it has
+        (await phone.GetAsync(new Uri(page, "order.js"))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await (await phone.GetAsync(new Uri(page, "menu"))).Content.ReadAsStringAsync()).ShouldContain("Iced coffee");
+        (await phone.GetAsync(new Uri(page, "photo/coffee.jpg"))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        foreach (var path in new[] { "photo/..%2Funiversalpos.db", "photo/other.jpg", "exit", "anything" })
+        {
+            (await phone.GetAsync(new Uri(page, path))).StatusCode.ShouldBe(HttpStatusCode.NotFound, path);
+        }
+
+        async Task<HttpResponseMessage> SendAsync(HttpClient from) =>
+            await from.PostAsync(new Uri(page, "orders"), new StringContent(JsonSerializer.Serialize(Order(160)), Encoding.UTF8, "application/json"));
+        (await (await SendAsync(phone)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString().ShouldBe("Q1");
+        var second = await SendAsync(phone);
+        (second.StatusCode, await CodeOf(second)).ShouldBe((HttpStatusCode.Conflict, "busy"));
+        (await SendAsync(_http)).StatusCode.ShouldBe(HttpStatusCode.OK); // another phone
+
+        // The kiosk's door is closed while only phones are on, an old code shows a plain page, and what browsers ask for by themselves is no attack.
+        await Should.ThrowAsync<ValidationException>(() => Client.PairAsync(Till, "2345-6789-ABCD", "X"));
+        for (var i = 0; i < 12; i++)
+        {
+            (await phone.GetAsync(new Uri($"http://{Till}/favicon.ico"))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        }
+
+        await DoAsync<SelfOrderDesk>(d => d.NewPhoneCodeAsync());
+        var old = await phone.GetAsync(page);
+        old.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await old.Content.ReadAsStringAsync()).ShouldContain("order at the counter");
+        (await SendAsync(phone)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        _db.Services.GetRequiredService<SelfOrderSignal>().LastAttack.ShouldBeNull();
+    }
+
     /// <summary>Someone between the kiosk and the till: hears everything and can change it.</summary>
     private sealed class Wire : IAsyncDisposable
     {

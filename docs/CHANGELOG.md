@@ -3,6 +3,15 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.32.0: QR menu on customers' phones, step 2 (unreleased) — minor
+
+- Fast food & café: customers can scan a **QR code** and order on their own phone over the store's Wi-Fi, without internet. The order comes to the
+  same **Waiting to pay** list and is paid at the counter. Off until switched on under *Set up fast food > Self-ordering*.
+- The till prints the QR code on the receipt printer or saves an A4 poster, with a second code that joins the customers' Wi-Fi if wanted. It warns
+  when its address changed since the last print. A new code stops all old ones.
+- One unpaid order per phone, limits per address and for all phones. A phone's connection is not encrypted (docs/SPRINT-19.md §6).
+- The kiosk and phones tell customers how long the order waits. No database change, no new package. No change to receipts, totals or tax.
+
 ## 0.31.0: self-ordering kiosk, step 1 (unreleased) — minor
 
 - Fast food & café: a second device can be a **kiosk** where customers choose dine-in or take-out, sizes, meals and changes, and send the

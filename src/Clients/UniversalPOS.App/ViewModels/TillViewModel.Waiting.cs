@@ -59,7 +59,7 @@ public sealed partial class TillViewModel
 
     public bool KiosksPaused => PausedText is not null;
 
-    public string PauseButtonText => KiosksPaused ? "Take kiosk orders again" : "Pause kiosk orders";
+    public string PauseButtonText => KiosksPaused ? "Take self-orders again" : "Pause self-ordering";
 
     private void StartWaiting()
     {
@@ -113,14 +113,14 @@ public sealed partial class TillViewModel
         }
 
         HasWaiting = rows.Count > 0;
-        CanShowWaiting = loaded.Settings.Enabled || HasWaiting;
-        WaitingNote = $"Orders from the kiosk. The kitchen gets an order when it is paid. Unpaid ones go away after {loaded.Settings.UnpaidMinutes} minutes.";
-        PausedText = loaded.Settings.Enabled && loaded.Settings.PauseEnd(DateTimeOffset.UtcNow) is { } until
-            ? $"Kiosk orders are paused until {until.ToLocalTime():h:mm tt}. The kiosk sends customers to the counter." : null;
+        CanShowWaiting = loaded.Settings.AnyEnabled || HasWaiting;
+        WaitingNote = $"Orders customers made on the kiosk or their phone. The kitchen gets an order when it is paid. Unpaid ones go away after {loaded.Settings.UnpaidMinutes} minutes.";
+        PausedText = loaded.Settings.AnyEnabled && loaded.Settings.PauseEnd(DateTimeOffset.UtcNow) is { } until
+            ? $"Self-ordering is paused until {until.ToLocalTime():h:mm tt}. Customers are told to order at the counter." : null;
         WaitingText = HasWaiting ? $"Waiting to pay · {rows.Count}" : "Waiting to pay";
         if (isNew)
         {
-            Notify.Show(NoticeKind.Info, "Tap Waiting to pay to open it.", rows.Count == 1 ? $"Kiosk order {rows[0].Code}" : $"{rows.Count} kiosk orders to pay");
+            Notify.Show(NoticeKind.Info, "Tap Waiting to pay to open it.", rows.Count == 1 ? $"New order {rows[0].Code}" : $"{rows.Count} orders to pay");
         }
     }
 
@@ -142,7 +142,7 @@ public sealed partial class TillViewModel
     private async Task PauseKiosksAsync()
     {
         var pause = !KiosksPaused;
-        if (pause && !await _navigator.ConfirmAsync("Pause kiosk orders", "Kiosks take no orders for 30 minutes and send customers to the counter. You can start them again at any time.", "Pause", "Cancel"))
+        if (pause && !await _navigator.ConfirmAsync("Pause self-ordering", "Kiosks and phones take no orders for 30 minutes and send customers to the counter. You can start them again at any time.", "Pause", "Cancel"))
         {
             return;
         }

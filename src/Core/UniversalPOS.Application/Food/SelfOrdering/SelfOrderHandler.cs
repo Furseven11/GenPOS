@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
@@ -14,7 +15,7 @@ namespace UniversalPOS.Application.Food.SelfOrdering;
 /// <summary>
 /// What a customer's screen may do (docs/SPRINT-19.md §2): read the menu, price a cart, add an order. Nobody is signed in for these,
 /// so they also work while the till is locked. The business, store and device are always this till's own, never from the request,
-/// and every call needs the key of a paired kiosk. An order added here is only a request: no series number, no stock, no total.
+/// and every call needs the key of a paired kiosk or the secret of the store's QR code. An order added here is only a request: no series number, no stock, no total.
 /// </summary>
 public sealed class SelfOrderHandler(
     DeviceContextReader device,
@@ -31,7 +32,7 @@ public sealed class SelfOrderHandler(
     IIdGenerator ids,
     IClock clock,
     KioskPairing pairing,
-    KioskOrderPace pace,
+    SelfOrderPace pace,
     SelfOrderSignal signal)
 {
     public const int MaxLines = 30;
@@ -39,6 +40,9 @@ public sealed class SelfOrderHandler(
     public const int MaxItems = 60;
     public const int MaxWaiting = 60;
     public const int MaxWaitingPerKiosk = 20;
+
+    /// <summary>All phones together, so that they never take the places of the kiosks.</summary>
+    public const int MaxWaitingFromPhones = 30;
     public const int MaxKiosks = 10;
 
     /// <summary>Closed orders are deleted after this long: they may hold a customer's name and nothing needs them.</summary>
@@ -57,19 +61,26 @@ public sealed class SelfOrderHandler(
     private static SelfOrderTillSettings Usable(SelfOrderTillSettings s) => s with { Kiosks = s.Kiosks.Where(k => k.Key is { Length: 64 }).ToList() };
 
     /// <summary>True when customers can order now: on, and not paused by the cashier.</summary>
-    public async Task<bool> IsOpenAsync(CancellationToken cancellationToken = default) =>
-        await IsOnAsync(cancellationToken) && (await ReadSettingsAsync(appSettings, cancellationToken)).PauseEnd(clock.UtcNow) is null;
+    /// <param name="source">Null: in at least one way.</param>
+    public async Task<bool> IsOpenAsync(SelfOrderSource? source = null, CancellationToken cancellationToken = default) =>
+        await IsOnAsync(cancellationToken) && await ReadSettingsAsync(appSettings, cancellationToken) is var s && s.IsEnabled(source)
+        && s.PauseEnd(clock.UtcNow) is null;
 
-    /// <summary>True when this till should answer kiosks: switched on, with the fast food module on.</summary>
+    /// <summary>True for the secret in the QR code of this store, while the menu on phones is on.</summary>
+    public async Task<bool> IsPhoneTokenAsync(string token, CancellationToken cancellationToken = default) =>
+        (await ReadSettingsAsync(appSettings, cancellationToken)).Phones is { Enabled: true, Token.Length: > 0 } phones
+        && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(phones.Token), Encoding.UTF8.GetBytes(token));
+
+    /// <summary>True when this till should answer kiosks or phones: switched on, with the fast food module on.</summary>
     public async Task<bool> IsOnAsync(CancellationToken cancellationToken = default) =>
-        await device.GetAsync(cancellationToken) is { } d && (await ReadSettingsAsync(appSettings, cancellationToken)).Enabled
+        await device.GetAsync(cancellationToken) is { } d && (await ReadSettingsAsync(appSettings, cancellationToken)).AnyEnabled
         && (await pricer.ModulesAsync(d.TenantId, cancellationToken)).FastFood;
 
     // ---- Pairing ----
     /// <summary>A new kiosk with the code from the till. Returns its key, once.</summary>
     public async Task<PairKioskResult> PairAsync(string? code, string? name, CancellationToken cancellationToken = default)
     {
-        await EnsureOpenAsync(cancellationToken);
+        await EnsureOpenAsync(SelfOrderSource.Kiosk, cancellationToken);
         if (pairing.Use(code) is not { } by)
         {
             throw new ValidationException("The code is not right or is too old. Get a new code on the till.");
@@ -122,7 +133,7 @@ public sealed class SelfOrderHandler(
     /// <summary>The menu board with every choice, as a customer sees it. Items without a price are left out.</summary>
     public async Task<CustomerMenu> MenuAsync(CancellationToken cancellationToken = default)
     {
-        var actor = await EnsureOpenAsync(cancellationToken);
+        var actor = await EnsureOpenAsync(null, cancellationToken);
         var board = await fastFood.BoardForAsync(actor, cancellationToken);
         var choices = new Dictionary<Guid, IReadOnlyList<CustomerSection>>();
         foreach (var tile in board.Categories.SelectMany(c => c.Tiles).DistinctBy(t => t.ProductId).Where(HasChoices))
@@ -182,28 +193,57 @@ public sealed class SelfOrderHandler(
 
     // ---- Order ----
     /// <summary>What the customer will pay before any discount at the counter, priced the way the till does.</summary>
-    public async Task<decimal> PriceAsync(SelfOrderRequest request, CancellationToken cancellationToken = default)
+    public async Task<decimal> PriceAsync(SelfOrderRequest request, SelfOrderSource source = SelfOrderSource.Kiosk, CancellationToken cancellationToken = default)
     {
-        var actor = await EnsureOpenAsync(cancellationToken);
+        var actor = await EnsureOpenAsync(source, cancellationToken);
         return (await BuildAsync(actor, request, cancellationToken)).Priced.Total;
     }
 
-    /// <summary>Puts the order on the till's "Waiting to pay" list and gives the customer its number.</summary>
-    public async Task<SelfOrderReceived> SubmitAsync(PairedKiosk kiosk, SelfOrderRequest request, CancellationToken cancellationToken = default)
+    /// <summary>Puts a kiosk's order on the till's "Waiting to pay" list and gives the customer its number.</summary>
+    public Task<SelfOrderReceived> SubmitAsync(PairedKiosk kiosk, SelfOrderRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(kiosk);
+        return SubmitAsync(new Sender(SelfOrderSource.Kiosk, kiosk.Name, $"kiosk:{kiosk.Id:N}", MaxWaitingPerKiosk, null), request, cancellationToken);
+    }
+
+    /// <summary>The same for a customer's phone. A phone has one unpaid order at a time.</summary>
+    /// <param name="phone">What the till knows this phone by.</param>
+    /// <param name="address">Where it came from. All phones may share one address, when the store has a second router.</param>
+    public Task<SelfOrderReceived> SubmitFromPhoneAsync(string phone, string address, SelfOrderRequest request, CancellationToken cancellationToken = default) =>
+        SubmitAsync(new Sender(SelfOrderSource.Phone, "Phone", $"address:{address}", MaxWaitingFromPhones, phone), request, cancellationToken);
+
+    private const string AllPhones = "phones";
+
+    private sealed record Sender(SelfOrderSource Source, string Name, string From, int MaxWaiting, string? Phone);
+
+    private async Task<SelfOrderReceived> SubmitAsync(Sender sender, SelfOrderRequest request, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(request);
         if (request.RequestId == Guid.Empty)
         {
             throw new ValidationException("The order has no id.");
         }
 
-        var actor = await EnsureOpenAsync(cancellationToken);
+        var actor = await EnsureOpenAsync(sender.Source, cancellationToken);
+        var settings = await ReadSettingsAsync(appSettings, cancellationToken);
 
         // The answer got lost and the customer tapped again: same order, same number, also when the menu changed meanwhile.
         if (await orders.FindByRequestAsync(actor.DeviceId, request.RequestId, cancellationToken) is { } already)
         {
-            return new SelfOrderReceived(already.Code, already.Total.Amount);
+            return new SelfOrderReceived(already.Code, already.Total.Amount, settings.Minutes);
+        }
+
+        var now = clock.UtcNow;
+        var since = settings.UnpaidSince(now);
+        if (!pace.MaySend(sender.From, SelfOrderPace.MaxOrders) || (sender.Phone is not null && !pace.MaySend(AllPhones, SelfOrderPace.MaxPhoneOrders)))
+        {
+            throw Busy();
+        }
+
+        if (sender.Phone is not null && pace.LastOrderOf(sender.Phone) is { } lastId && await orders.GetAsync(lastId, cancellationToken) is { } last
+            && last.Status == SelfOrderStatus.Waiting && last.PlacedAt > since)
+        {
+            throw new SelfOrderRefusedException(SelfOrderRefusal.Busy, $"Your order {last.Code} is not paid yet. Pay it at the counter first, or ask the cashier to change it.");
         }
 
         var (cart, priced) = await BuildAsync(actor, request, cancellationToken);
@@ -212,13 +252,6 @@ public sealed class SelfOrderHandler(
             throw Changed();
         }
 
-        var now = clock.UtcNow;
-        if (!pace.MaySend(kiosk.Id))
-        {
-            throw Busy();
-        }
-
-        var since = (await ReadSettingsAsync(appSettings, cancellationToken)).UnpaidSince(now);
         var zone = StoreTime.Zone((await branches.GetAsync(actor.BranchId, cancellationToken))?.TimeZone);
         var today = StoreTime.Bounds(StoreTime.Day(now, zone), zone).From;
         SelfOrder? order = null;
@@ -234,25 +267,30 @@ public sealed class SelfOrderHandler(
 
             await CloseOldAsync(orders, actor.DeviceId, since, now, ct);
             var waiting = (await orders.ListWaitingAsync(actor.DeviceId, ct)).Where(o => o.PlacedAt > since).ToList();
-            if (waiting.Count >= MaxWaiting || waiting.Count(o => o.SourceName == kiosk.Name) >= MaxWaitingPerKiosk)
+            if (waiting.Count >= MaxWaiting || waiting.Count(o => o.Source == sender.Source && o.SourceName == sender.Name) >= sender.MaxWaiting)
             {
                 throw Busy();
             }
 
             var number = await orders.LastNumberAsync(actor.DeviceId, today, ct) + 1;
-            order = Rule(() => new SelfOrder(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, request.RequestId, number, SelfOrderSource.Kiosk,
-                kiosk.Name, cart.OrderType, cart.CustomerName, JsonSerializer.Serialize(cart, Json), request.Lines!.Sum(l => l.Quantity),
+            order = Rule(() => new SelfOrder(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, request.RequestId, number, sender.Source,
+                sender.Name, cart.OrderType, cart.CustomerName, JsonSerializer.Serialize(cart, Json), request.Lines!.Sum(l => l.Quantity),
                 new Money(priced.Total), now));
             orders.Add(order);
             added = true;
         }, cancellationToken);
         if (added)
         {
-            pace.Sent(kiosk.Id);
+            pace.Sent(sender.Phone is null ? [sender.From] : [sender.From, AllPhones]);
+        }
+
+        if (sender.Phone is not null)
+        {
+            pace.Remember(sender.Phone, order!.Id);
         }
 
         signal.RaiseOrders();
-        return new SelfOrderReceived(order!.Code, order.Total.Amount);
+        return new SelfOrderReceived(order!.Code, order.Total.Amount, settings.Minutes);
     }
 
     /// <summary>Expires what waited too long and deletes what was closed long ago. Call it inside a unit of work.</summary>
@@ -351,9 +389,9 @@ public sealed class SelfOrderHandler(
         new(SelfOrderRefusal.Changed, "The menu just changed. Please check your order.", why);
 
     /// <summary>This till with nobody signed in, when it may take orders now.</summary>
-    private async Task<Actor> EnsureOpenAsync(CancellationToken ct)
+    private async Task<Actor> EnsureOpenAsync(SelfOrderSource? source, CancellationToken ct)
     {
-        if (!await IsOpenAsync(ct))
+        if (!await IsOpenAsync(source, ct))
         {
             throw new SelfOrderRefusedException(SelfOrderRefusal.Closed, Counter);
         }
