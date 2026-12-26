@@ -4,7 +4,7 @@
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Controls.PinPad"
              x:DataType="vm:PinEntry">
-    <VerticalStackLayout Spacing="8" WidthRequest="300" HorizontalOptions="Center">
+    <VerticalStackLayout Spacing="8" MaximumWidthRequest="300">
         <!-- Digits use the secondary look so the main Sign in / Unlock button stays the one primary action. -->
         <Entry x:Name="PinBox" Text="{Binding Value}" IsPassword="True" Keyboard="Numeric"
                MaxLength="12" Placeholder="Enter PIN" HorizontalTextAlignment="Center" FontSize="24"

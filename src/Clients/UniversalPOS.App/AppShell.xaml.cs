@@ -9,6 +9,12 @@ public partial class AppShell : Shell
     {
         InitializeComponent();
 
+        // Phones get their own sign-in layout; the PC and tablets keep the card. Same view model, same checks.
+        if (DeviceInfo.Current.Idiom == DeviceIdiom.Phone)
+        {
+            SignInContent.ContentTemplate = new DataTemplate(typeof(SignInPhonePage));
+        }
+
         // The menu follows the screen that is really open, also after Back or a cancelled move.
         Navigated += (_, e) => AppChrome.Current?.SetActive(e.Current?.Location?.OriginalString);
 

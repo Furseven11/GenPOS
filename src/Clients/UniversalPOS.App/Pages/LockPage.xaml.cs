@@ -8,12 +8,10 @@ public partial class LockPage : ContentPage
     public LockPage(LockViewModel viewModel)
     {
         InitializeComponent();
-        BindingContext = ViewModel = viewModel;
+        BindingContext = viewModel;
         PinPad.SubmitCommand = viewModel.UnlockCommand;
         PasswordBox.ReturnCommand = viewModel.UnlockCommand;
     }
-
-    public LockViewModel ViewModel { get; }
 
     // The Android back button must not get past the lock screen.
     protected override bool OnBackButtonPressed() => true;

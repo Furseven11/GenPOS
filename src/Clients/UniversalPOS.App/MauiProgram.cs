@@ -141,7 +141,9 @@ public static class MauiProgram
         AddScreen<FirstUserPage, FirstUserViewModel>(services);
         AddScreen<JoinAccountPage, JoinAccountViewModel>(services);
         AddScreen<SignInPage, SignInViewModel>(services);
+        services.AddTransient<SignInPhonePage>();
         AddScreen<LockPage, LockViewModel>(services);
+        services.AddTransient<LockPhonePage>();
         AddScreen<ApprovalPage, ApprovalViewModel>(services);
         AddScreen<HomePage, HomeViewModel>(services);
         services.AddTransient<SettingsPage>();

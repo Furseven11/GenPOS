@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  The lock screen on phones, in the look of SignInPhonePage. LockPage is the same step on larger screens.
+  A little tighter than sign-in: Unlock and Switch user must show without scrolling on a 360 x 804 phone with a button bar.
+-->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
+             xmlns:ui="clr-namespace:UniversalPOS.App.Services.Ui"
+             x:Class="UniversalPOS.App.Pages.LockPhonePage"
+             x:DataType="vm:LockViewModel"
+             BackgroundColor="{StaticResource PrimaryHover}"
+             Title="Locked">
+    <!-- The colours run behind the status and navigation bars; everything to read or tap stays clear of them. -->
+    <Grid SafeAreaEdges="None">
+        <controls:CurvedBand Color="{StaticResource PageBackground}" EdgeHeight="250" HeightRequest="320" VerticalOptions="Start" />
+
+        <Grid SafeAreaEdges="Container">
+            <ScrollView>
+                <VerticalStackLayout Padding="24,4,24,20" Spacing="12">
+                    <Label Text="{x:Static ui:AppChrome.ProductName}" FontFamily="InterExtraBold" FontSize="24"
+                           TextColor="{StaticResource Heading}" HorizontalTextAlignment="Center" />
+
+                    <Grid MaximumWidthRequest="420">
+                        <Border Margin="0,48,0,0" BackgroundColor="{StaticResource Primary}" StrokeThickness="0" StrokeShape="RoundRectangle 32">
+                            <Border.Shadow>
+                                <Shadow Brush="#0B1F3A" Offset="0,6" Radius="18" Opacity="0.35" />
+                            </Border.Shadow>
+                            <Grid>
+                                <controls:CurvedBand Color="{StaticResource PrimaryHover}" EdgeHeight="62" HeightRequest="96" VerticalOptions="Start" />
+
+                                <VerticalStackLayout Padding="22,102,22,14" Spacing="12">
+                                    <Label Text="Screen locked" Style="{StaticResource PhoneOnCard}" FontFamily="InterBold" FontSize="20" />
+
+                                    <VerticalStackLayout Spacing="10">
+                                        <Border Style="{StaticResource PhonePill}">
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                                <Label Text="{x:Static icons:Icons.Person}" Style="{StaticResource PhonePillIcon}" />
+                                                <Label Grid.Column="1" Text="{Binding UserName}" FontFamily="InterSemiBold" VerticalOptions="Center"
+                                                       LineBreakMode="TailTruncation" />
+                                            </Grid>
+                                        </Border>
+                                        <Border Style="{StaticResource PhonePill}" IsVisible="{Binding UsePin}">
+                                            <Border.Triggers>
+                                                <DataTrigger TargetType="Border" Binding="{Binding IsFocused, Source={x:Reference PinBox}, x:DataType=controls:PillEntry}" Value="True">
+                                                    <Setter Property="Stroke" Value="{StaticResource Heading}" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                                <Label Text="{x:Static icons:Icons.Lock}" Style="{StaticResource PhonePillIcon}" />
+                                                <controls:PillEntry x:Name="PinBox" Grid.Column="1" Text="{Binding Pin.Value}" IsPassword="True" Keyboard="Numeric" MaxLength="12" Placeholder="Enter PIN"
+                                                                     SemanticProperties.Description="PIN" />
+                                            </Grid>
+                                        </Border>
+                                        <Border Style="{StaticResource PhonePill}" IsVisible="{Binding UsePassword}">
+                                            <Border.Triggers>
+                                                <DataTrigger TargetType="Border" Binding="{Binding IsFocused, Source={x:Reference PasswordBox}, x:DataType=controls:PillEntry}" Value="True">
+                                                    <Setter Property="Stroke" Value="{StaticResource Heading}" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                                <Label Text="{x:Static icons:Icons.Lock}" Style="{StaticResource PhonePillIcon}" />
+                                                <controls:PillEntry x:Name="PasswordBox" Grid.Column="1" Text="{Binding Password}" IsPassword="True" Placeholder="Password" SemanticProperties.Description="Password" />
+                                            </Grid>
+                                        </Border>
+
+                                        <!-- Wrong PIN, lockout and other messages, right under the box they belong to. -->
+                                        <Border Style="{StaticResource ErrorPanel}" StrokeShape="RoundRectangle 16" IsVisible="{Binding HasError}">
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                <Label Text="{x:Static icons:Icons.Error}" FontFamily="Icons" FontSize="20" TextColor="{StaticResource Danger}" />
+                                                <Label Grid.Column="1" Text="{Binding ErrorMessage}" Style="{StaticResource FieldError}" />
+                                            </Grid>
+                                        </Border>
+
+                                        <ContentView IsVisible="{Binding UsePin}">
+                                            <controls:PhonePinKeys BindingContext="{Binding Pin}" />
+                                        </ContentView>
+
+                                        <Label Text="{Binding AutoHint}" Style="{StaticResource PhoneOnCard}" IsVisible="{Binding HasAutoHint}" />
+
+                                        <controls:LoadingButton Text="Unlock" LoadingText="Unlocking…" Command="{Binding UnlockCommand}" IsLoading="{Binding IsBusy}"
+                                                                ButtonStyle="{StaticResource PhoneWhiteButton}" SpinnerColor="{StaticResource Primary}"
+                                                                WidthRequest="220" HorizontalOptions="Center" />
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                            <Button Text="Use password" Style="{StaticResource PhoneTextButton}" IsVisible="{Binding UsePin}"
+                                                    Command="{Binding TogglePasswordCommand}" />
+                                            <Button Text="Use PIN" Style="{StaticResource PhoneTextButton}" IsVisible="{Binding UsePassword}"
+                                                    Command="{Binding TogglePasswordCommand}" />
+                                            <Button Grid.Column="1" Text="Switch user" Style="{StaticResource PhoneTextButton}" Command="{Binding SwitchUserCommand}" />
+                                        </Grid>
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+
+                        <controls:LogoBadge HorizontalOptions="Center" VerticalOptions="Start" />
+                    </Grid>
+
+                    <Label x:Name="VersionLabel" Style="{StaticResource PhoneOnCard}" FontSize="12" />
+                </VerticalStackLayout>
+            </ScrollView>
+            <controls:ToastHost />
+        </Grid>
+    </Grid>
+</ContentPage>

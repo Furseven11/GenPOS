@@ -143,6 +143,10 @@ public sealed partial class SignInViewModel : PageViewModel
         }
     }
 
+    /// <summary>A tap on a name (phone screen; the card on larger screens binds the list's selection).</summary>
+    [RelayCommand]
+    private void ChooseUser(SignInUser? user) => SelectedUser = user;
+
     [RelayCommand]
     private void ChooseOtherUser()
     {

@@ -30,7 +30,7 @@ public sealed class BrandHeader : ContentView
             VerticalOptions = LayoutOptions.Center,
             Children =
             {
-                new Label { Text = AppChrome.ProductName, FontFamily = "InterExtraBold", FontSize = 26, TextColor = (Color)resources["Heading"] },
+                new Label { Text = AppChrome.ProductName, FontFamily = "InterExtraBold", FontSize = DeviceInfo.Current.Idiom == DeviceIdiom.Phone ? 22 : 26, TextColor = (Color)resources["Heading"] },
                 new Label { Text = AppChrome.Maker, FontSize = 13, TextColor = (Color)resources["Muted"] },
                 new Label { Text = AppChrome.Tagline, FontFamily = "InterMedium", FontSize = 14, TextColor = (Color)resources["Teal"] },
             },
