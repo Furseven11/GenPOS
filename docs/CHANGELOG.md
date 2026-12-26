@@ -3,6 +3,11 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Provider portal builds again in Visual Studio (unreleased) — minor
+
+- Building the whole solution on Windows no longer fails from the second build on (MSB4018 in UniversalPOS.Provider). Build files only:
+  no change to the POS app, the database or what the portal does.
+
 ## 0.29.1: the Sell screen on phones (unreleased) — minor
 
 - The red "No shift open" message shows in full above the cart, and a tap on it opens the drawer screen.

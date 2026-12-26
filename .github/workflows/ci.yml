@@ -63,6 +63,14 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # Twice on purpose: the second build finds the files the first one copied into wwwroot, which once failed on Windows only.
+      - name: Build the provider portal twice (as Visual Studio does)
+        run: |
+          dotnet build src/Clients/UniversalPOS.Provider -c Debug
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build src/Clients/UniversalPOS.Provider -c Debug
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Install MAUI workload
         run: dotnet workload install maui
 

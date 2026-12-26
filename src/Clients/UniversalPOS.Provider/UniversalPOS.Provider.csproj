@@ -28,14 +28,20 @@
   </ItemGroup>
 
   <!-- The same look as the owner portal (UniversalPOS.Admin/DESIGN.md): its files are copied here at build and not kept in git.
-       Linked files are not enough: static web assets are only served from the project's own wwwroot. -->
+       Linked files are not enough: static web assets are only served from the project's own wwwroot.
+       Copies left by an earlier build are taken out here, not in the target: inside a target MSBuild compares the text of the
+       paths, so on Windows wwwroot\app.css and wwwroot/app.css would both stay and the build would fail (MSB4018). -->
+  <ItemGroup>
+    <Content Remove="wwwroot/**" />
+    <Content Include="wwwroot/provider.css" />
+  </ItemGroup>
+
   <Target Name="TakeOwnerPortalLook" BeforeTargets="ResolveProjectStaticWebAssets;AssignTargetPaths">
     <ItemGroup>
       <OwnerPortalLook Include="../UniversalPOS.Admin/wwwroot/**" />
     </ItemGroup>
     <Copy SourceFiles="@(OwnerPortalLook)" DestinationFiles="@(OwnerPortalLook->'wwwroot/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <ItemGroup>
-      <Content Remove="@(OwnerPortalLook->'wwwroot/%(RecursiveDir)%(Filename)%(Extension)')" />
       <Content Include="@(OwnerPortalLook->'wwwroot/%(RecursiveDir)%(Filename)%(Extension)')" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
