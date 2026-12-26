@@ -1,0 +1,89 @@
+# The Beta copy of the server (docs/BETA.md). Laid over docker-compose.yml by scripts/tm-beta.sh, never used alone: the same
+# parts, with other names, volumes, networks, ports and image tags, so it shares nothing with the live server but the machine.
+# Its values come from /srv/tindahanmate/beta/.env. Every part of docker-compose.yml with a fixed name must be named again
+# here; BetaServerTests fails when one is forgotten.
+name: tindahanmate-beta
+
+services:
+  tm-postgres:
+    container_name: tm-beta-postgres
+    command: !override ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=50"]
+    mem_limit: 384m
+
+  tm-api:
+    image: tindahanmate/api:beta
+    container_name: tm-beta-api
+    environment:
+      Proxy__Trusted: "172.30.20.250"
+    # On the server itself only, for tm-beta.sh's check. Devices use the https address.
+    ports: !override
+      - "127.0.0.1:5182:8080"
+    mem_limit: 384m
+
+  tm-portal:
+    image: tindahanmate/portal:beta
+    container_name: tm-beta-portal
+    environment:
+      Proxy__Trusted: "172.30.20.250"
+      Portal__PublicUrl: "https://pos-beta.fourseventechnology.com/"
+      Portal__TestCopy: "BETA"
+      # The Beta copy never opens to the public and never writes to anyone.
+      Portal__SignUpOpen: "false"
+      Portal__Smtp__User: ""
+      Portal__Smtp__Password: ""
+    ports: !override
+      - "127.0.0.1:5183:8080"
+    mem_limit: 384m
+
+  tm-migrate:
+    image: tindahanmate/api:beta
+
+  tm-admin:
+    image: tindahanmate/api:beta
+
+  tm-portal-admin:
+    image: tindahanmate/portal:beta
+
+  tm-provider:
+    image: tindahanmate/provider:beta
+    container_name: tm-beta-provider
+    environment:
+      Provider__OwnerPortalUrl: "https://pos-beta.fourseventechnology.com/"
+    ports: !override
+      - "127.0.0.1:5184:8080"
+    mem_limit: 384m
+
+  tm-provider-admin:
+    image: tindahanmate/provider:beta
+
+  tm-edge:
+    container_name: tm-beta-edge
+    networks:
+      tm-net:
+        ipv4_address: 172.30.20.250
+
+  tm-tunnel:
+    container_name: tm-beta-tunnel
+
+networks:
+  tm-net:
+    name: tm-beta-net
+    ipam: !override
+      config:
+        - subnet: 172.30.20.0/24
+  tm-provider-net:
+    name: tm-beta-provider-net
+
+volumes:
+  tm-pgdata:
+    name: tm-beta-pgdata
+  tm-portal-keys:
+    name: tm-beta-portal-keys
+  tm-provider-keys:
+    name: tm-beta-provider-keys
+  tm-api-logs:
+    name: tm-beta-api-logs
+  tm-portal-logs:
+    name: tm-beta-portal-logs
+  tm-provider-logs:
+    name: tm-beta-provider-logs

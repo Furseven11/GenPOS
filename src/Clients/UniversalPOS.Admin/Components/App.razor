@@ -1,3 +1,4 @@
+@inject IConfiguration Configuration
 <!DOCTYPE html>
 <html lang="en">
 
@@ -17,6 +18,10 @@
 </head>
 
 <body>
+    @if (Configuration["Portal:TestCopy"] is { Length: > 0 } copy)
+    {
+        <p class="test-copy" role="note">@copy: for testing only. These are not real records.</p>
+    }
     <Routes />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="@Assets["js/human-check.js"]"></script>
