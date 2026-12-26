@@ -1,7 +1,8 @@
 using Android.App;
 using Android.Content.PM;
+using Android.OS;
 using Android.Views;
-using AndroidX.Core.View;
+using UniversalPOS.App.Platforms;
 using UniversalPOS.App.Services;
 
 namespace UniversalPOS.App;
@@ -18,14 +19,18 @@ public class MainActivity : MauiAppCompatActivity
 {
     private InactivityMonitor? _inactivity;
 
-    // The screens are light up to the top edge, so the clock, battery and signal icons must be dark to be seen.
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+        StartupScreen.HoldSplash(this);
+    }
+
+    // The screens are light up to the top edge, so the clock, battery and signal icons must be dark to be seen;
+    // only the blue loading page needs white ones.
     protected override void OnResume()
     {
         base.OnResume();
-        if (Window is { } window && WindowCompat.GetInsetsController(window, window.DecorView) is { } insets)
-        {
-            insets.AppearanceLightStatusBars = true;
-        }
+        StartupScreen.ApplySystemBars(this);
     }
 
     // Every touch or key press (including the scan button) resets the auto-lock timer.

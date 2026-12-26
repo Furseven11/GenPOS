@@ -3,6 +3,14 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.30.1: one continuous opening screen on Android (unreleased) — minor
+
+- Opening the app no longer shows the logo, then plain blue, then the logo again. The splash screen now stays until the loading page's
+  logo is ready in the same place and size; the logo then grows and the name appears. The status and navigation bars stay blue meanwhile.
+- The database is opened in the background, so the loading screen keeps moving instead of freezing. What is opened, checked and backed up,
+  and the messages when it fails, are the same.
+- Windows has no splash screen and still plays the full logo animation. No migration, no change to records, totals, numbering or tax.
+
 ## 0.30.0: the owner's icon set and a clean loading screen (unreleased) — minor
 
 - The owner's 35 icons in the whole app (Android phones, tablets and Windows share the screens), the owner portal and the provider
