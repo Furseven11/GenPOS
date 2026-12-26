@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Food.SelfOrdering;
+using UniversalPOS.Contracts.SelfOrdering;
 using UniversalPOS.Domain.Food;
 
 namespace UniversalPOS.Infrastructure.SelfOrdering;
@@ -54,6 +55,7 @@ public sealed class SelfOrderServer : IAsyncDisposable
     private DateTimeOffset _forgivenAt = DateTimeOffset.MinValue;
     private volatile TillRound _round = new();
     private SmallHttpServer? _server;
+    private OnlinePhones? _online;
     private MenuCopy? _menu;
 
     public SelfOrderServer(SelfOrderServerOptions options, IServiceScopeFactory scopes, SelfOrderSignal signal, KioskPairing pairing, IClock clock,
@@ -88,6 +90,7 @@ public sealed class SelfOrderServer : IAsyncDisposable
         {
             await using var scope = _scopes.CreateAsyncScope();
             var on = await scope.ServiceProvider.GetRequiredService<SelfOrderHandler>().IsOnAsync();
+            await RefreshOnlineAsync(on && (await scope.ServiceProvider.GetRequiredService<SelfOrderHandler>().PhoneSettingsAsync()) is { Enabled: true, Online: true });
             if (on == IsRunning)
             {
                 return;
@@ -124,6 +127,28 @@ public sealed class SelfOrderServer : IAsyncDisposable
 
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    private async Task RefreshOnlineAsync(bool on)
+    {
+        if (on == _online is not null)
+        {
+            return;
+        }
+
+        if (_online is { } old)
+        {
+            _online = null;
+            await old.DisposeAsync();
+            return;
+        }
+
+        _online = new OnlinePhones(_scopes, (call, ct) => PhoneWorkAsync(handler => PhoneRequestAsync(handler, call, null, true, ct), ct), _logger,
+            () => StateChanged?.Invoke(this, EventArgs.Empty));
+        _online.Start();
+    }
+
+    /// <summary>Why the menu can't be opened over the internet now; null while it works or is off.</summary>
+    public string? OnlineProblem => _online?.Problem;
 
     /// <summary>This device's addresses in the store's network, with the port only when it is not the one kiosks try by themselves.</summary>
     public static IReadOnlyList<string> Addresses()
@@ -196,11 +221,17 @@ public sealed class SelfOrderServer : IAsyncDisposable
                 : file with { Headers = [.. file.Headers!, ("Set-Cookie", $"{PhoneCookie}={Convert.ToHexString(RandomNumberGenerator.GetBytes(16))}; Path={PhoneRoute}; Max-Age=86400; HttpOnly; SameSite=Lax")] };
         }
 
-        // Many phones, or one that asks without end, must not slow down the cashier's own work.
+        return await PhoneWorkAsync(handler => PhoneRequestAsync(handler, new PhoneCallDto(Guid.Empty, request.Method, parts[1],
+                phone ?? request.From.ToString(), request.From.ToString(), request.Body), request.Header("If-None-Match"), false, ct), ct);
+    }
+
+    /// <summary>Many phones, or one that asks without end, must not slow down the cashier's own work.</summary>
+    private async Task<SmallHttpReply> PhoneWorkAsync(Func<SelfOrderHandler, Task<SmallHttpReply>> work, CancellationToken ct)
+    {
         await _phoneWork.WaitAsync(ct);
         try
         {
-            return await SafelyAsync(handler => PhoneRequestAsync(handler, request, parts[1], phone, ct));
+            return await SafelyAsync(work);
         }
         finally
         {
@@ -208,20 +239,19 @@ public sealed class SelfOrderServer : IAsyncDisposable
         }
     }
 
-    private async Task<SmallHttpReply> PhoneRequestAsync(SelfOrderHandler handler, SmallHttpRequest request, string path, string? phone, CancellationToken ct)
+    private async Task<SmallHttpReply> PhoneRequestAsync(SelfOrderHandler handler, PhoneCallDto call, string? known, bool online, CancellationToken ct)
     {
-        switch (request.Method, path)
+        switch (call.Method, call.Path)
         {
             case ("GET", "menu"):
-                return await handler.IsOpenAsync(SelfOrderSource.Phone, ct) ? MenuReply(await MenuAsync(ct), request.Header("If-None-Match"))
+                return await handler.IsOpenAsync(SelfOrderSource.Phone, ct) ? MenuReply(await MenuAsync(ct), known)
                     : Refuse(409, "closed", "Please order at the counter.");
-            case ("GET", _) when path.StartsWith("photo/", StringComparison.Ordinal):
+            case ("GET", { } path) when path.StartsWith("photo/", StringComparison.Ordinal):
                 return await PhotoAsync(path["photo/".Length..], ct);
             case ("POST", "price"):
-                return Reply(200, new PriceBody(await handler.PriceAsync(Read<SelfOrderRequest>(request.Body), SelfOrderSource.Phone, ct)));
+                return Reply(200, new PriceBody(await handler.PriceAsync(Read<SelfOrderRequest>(call.Body ?? []), SelfOrderSource.Phone, ct)));
             case ("POST", "orders"):
-                var from = request.From.ToString();
-                return Reply(200, await handler.SubmitFromPhoneAsync(phone ?? from, from, Read<SelfOrderRequest>(request.Body), ct));
+                return Reply(200, await handler.SubmitFromPhoneAsync(call.Phone, call.Address, Read<SelfOrderRequest>(call.Body ?? []), online, ct));
             default:
                 return SmallHttpReply.Text(404, "Not found");
         }
@@ -405,6 +435,12 @@ public sealed class SelfOrderServer : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _signal.SettingsChanged -= OnSettingsChanged;
+        if (_online is { } online)
+        {
+            _online = null;
+            await online.DisposeAsync();
+        }
+
         if (_server is { } server)
         {
             _server = null;

@@ -7,8 +7,9 @@
     dineIn: 'M6 21V12.85Q4.65 12.5 3.83 11.43Q3 10.35 3 9V3Q3 2.57 3.29 2.29Q3.58 2 4 2Q4.42 2 4.71 2.29Q5 2.57 5 3V8H6V3Q6 2.57 6.29 2.29Q6.58 2 7 2Q7.43 2 7.71 2.29Q8 2.57 8 3V8H9V3Q9 2.57 9.29 2.29Q9.58 2 10 2Q10.43 2 10.71 2.29Q11 2.57 11 3V9Q11 10.35 10.18 11.43Q9.35 12.5 8 12.85V21Q8 21.43 7.71 21.71Q7.43 22 7 22Q6.58 22 6.29 21.71Q6 21.43 6 21ZM16 21V12.47Q14.65 12.02 13.82 10.59Q13 9.15 13 7.32Q13 5.1 14.18 3.55Q15.35 2 17 2Q18.65 2 19.83 3.56Q21 5.12 21 7.35Q21 9.17 20.18 10.6Q19.35 12.02 18 12.47V21Q18 21.43 17.71 21.71Q17.43 22 17 22Q16.57 22 16.29 21.71Q16 21.43 16 21Z',
     takeOut: 'M6 22Q5.18 22 4.59 21.41Q4 20.82 4 20V8Q4 7.18 4.59 6.59Q5.18 6 6 6H8Q8 4.35 9.18 3.17Q10.35 2 12 2Q13.65 2 14.82 3.17Q16 4.35 16 6H18Q18.82 6 19.41 6.59Q20 7.18 20 8V20Q20 20.82 19.41 21.41Q18.82 22 18 22ZM6 20H18Q18 20 18 20Q18 20 18 20V8Q18 8 18 8Q18 8 18 8H16V10Q16 10.42 15.71 10.71Q15.43 11 15 11Q14.58 11 14.29 10.71Q14 10.42 14 10V8H10V10Q10 10.42 9.71 10.71Q9.43 11 9 11Q8.58 11 8.29 10.71Q8 10.42 8 10V8H6Q6 8 6 8Q6 8 6 8V20Q6 20 6 20Q6 20 6 20ZM10 6H14Q14 5.18 13.41 4.59Q12.83 4 12 4Q11.18 4 10.59 4.59Q10 5.18 10 6ZM6 20Q6 20 6 20Q6 20 6 20V8Q6 8 6 8Q6 8 6 8Q6 8 6 8Q6 8 6 8V20Q6 20 6 20Q6 20 6 20Z',
   };
-  /* The same page runs on the store's kiosk and on a customer's own phone, where the address starts with /m/. */
-  const phone = location.pathname.startsWith('/m/'), KEEP = 'order';
+  /* The same page runs on the store's kiosk and on a customer's own phone, where the address has /m/ in it: from the
+     till itself, or through the server under /api. */
+  const phone = /^(\/api)?\/m\//.test(location.pathname), online = location.pathname.startsWith('/api/'), KEEP = 'order';
   const $ = id => document.getElementById(id);
   const app = $('app');
   const peso = n => (n < 0 ? '−' : '') + '₱' + Math.abs(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -157,7 +158,7 @@
   }
 
   function wait() {
-    return [el('div', { class: 'centre' }, el('h1', {}, 'Please order at the counter'), el('p', { class: 'quiet' }, phone ? 'The menu is not available on phones right now, or your phone left the store\'s Wi-Fi.' : 'This screen will be back soon.'))];
+    return [el('div', { class: 'centre' }, el('h1', {}, 'Please order at the counter'), el('p', { class: 'quiet' }, online ? 'The menu is not available on phones right now.' : phone ? 'The menu is not available on phones right now, or your phone left the store\'s Wi-Fi.' : 'This screen will be back soon.'))];
   }
 
   function welcome() {
@@ -289,7 +290,7 @@
     await requote(true);
   }
 
-  const say = r => r.code === 'offline' ? phone ? 'Your order was not sent. Check that you are on the store\'s Wi-Fi and tap Send order again.' : 'Your order was not sent. Tap Send order again, or order at the counter.' : r.message || 'Please order at the counter.';
+  const say = r => r.code === 'offline' ? online ? 'Your order was not sent. Tap Send order again, or order at the counter.' : phone ? 'Your order was not sent. Check that you are on the store\'s Wi-Fi and tap Send order again.' : 'Your order was not sent. Tap Send order again, or order at the counter.' : r.message || 'Please order at the counter.';
 
   async function send() {
     if (sending || quote === null) return;

@@ -43,6 +43,9 @@ public sealed class SelfOrderHandler(
 
     /// <summary>All phones together, so that they never take the places of the kiosks.</summary>
     public const int MaxWaitingFromPhones = 30;
+
+    /// <summary>Phones over the internet: someone far away must not fill the list of the people in the store.</summary>
+    public const int MaxWaitingFromInternet = 15;
     public const int MaxKiosks = 10;
 
     /// <summary>Closed orders are deleted after this long: they may hold a customer's name and nothing needs them.</summary>
@@ -65,6 +68,9 @@ public sealed class SelfOrderHandler(
     public async Task<bool> IsOpenAsync(SelfOrderSource? source = null, CancellationToken cancellationToken = default) =>
         await IsOnAsync(cancellationToken) && await ReadSettingsAsync(appSettings, cancellationToken) is var s && s.IsEnabled(source)
         && s.PauseEnd(clock.UtcNow) is null;
+
+    public async Task<PhoneMenuSettings?> PhoneSettingsAsync(CancellationToken cancellationToken = default) =>
+        (await ReadSettingsAsync(appSettings, cancellationToken)).Phones;
 
     /// <summary>True for the secret in the QR code of this store, while the menu on phones is on.</summary>
     public async Task<bool> IsPhoneTokenAsync(string token, CancellationToken cancellationToken = default) =>
@@ -208,9 +214,12 @@ public sealed class SelfOrderHandler(
 
     /// <summary>The same for a customer's phone. A phone has one unpaid order at a time.</summary>
     /// <param name="phone">What the till knows this phone by.</param>
+    /// <param name="online">It came through the server, so its owner may be anywhere.</param>
     /// <param name="address">Where it came from. All phones may share one address, when the store has a second router.</param>
-    public Task<SelfOrderReceived> SubmitFromPhoneAsync(string phone, string address, SelfOrderRequest request, CancellationToken cancellationToken = default) =>
-        SubmitAsync(new Sender(SelfOrderSource.Phone, "Phone", $"address:{address}", MaxWaitingFromPhones, phone), request, cancellationToken);
+    public Task<SelfOrderReceived> SubmitFromPhoneAsync(string phone, string address, SelfOrderRequest request, bool online = false,
+        CancellationToken cancellationToken = default) =>
+        SubmitAsync(online ? new Sender(SelfOrderSource.Phone, "Phone, internet", $"internet:{address}", MaxWaitingFromInternet, "internet:" + phone)
+            : new Sender(SelfOrderSource.Phone, "Phone", $"address:{address}", MaxWaitingFromPhones, phone), request, cancellationToken);
 
     private const string AllPhones = "phones";
 

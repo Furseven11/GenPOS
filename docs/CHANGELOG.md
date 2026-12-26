@@ -3,6 +3,12 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.33.0: QR menu over the internet, step 3 (unreleased) — minor
+
+- The QR menu can also **work over the internet** (switch under *Self-ordering*): customers use mobile data or any Wi-Fi, over HTTPS. The till needs
+  internet and a linked cloud account. **Update the server first**; it only passes requests to the till and stores nothing. No migration.
+- Orders from the internet show as *Phone, internet* and have their own, smaller limits.
+
 ## 0.32.0: QR menu on customers' phones, step 2 (unreleased) — minor
 
 - Fast food & café: customers can scan a **QR code** and order on their own phone over the store's Wi-Fi, without internet. The order comes to the

@@ -60,6 +60,7 @@ try
         builder.Services.AddHostedService<UniversalPOS.Cloud.Api.Sync.InboxProcessingService>();
     }
 
+    builder.Services.AddSingleton<UniversalPOS.Cloud.Api.SelfOrdering.PhoneRelay>();
     builder.Services.AddTrustedProxyHeaders(builder.Configuration);
     builder.Services.AddProblemDetails();
     builder.Services.AddControllers();

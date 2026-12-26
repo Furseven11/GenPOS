@@ -13,6 +13,8 @@ public static class RateLimitPolicies
     public const string Token = "token";
     public const string Sync = "sync";
     public const string Open = "open";
+    public const string Till = "till";
+    public const string Menu = "menu";
 }
 
 public static class DeviceAuthorization
@@ -76,6 +78,9 @@ public static class DeviceAuthorization
             o.AddPolicy(RateLimitPolicies.Enrol, ctx => PerIp(ctx, limits.GetValue("EnrolPerMinute", 10)));
             o.AddPolicy(RateLimitPolicies.Token, ctx => PerIp(ctx, limits.GetValue("TokenPerMinute", 60)));
             o.AddPolicy(RateLimitPolicies.Open, ctx => PerIp(ctx, limits.GetValue("OpenPerMinute", 300)));
+            o.AddPolicy(RateLimitPolicies.Menu, ctx => PerIp(ctx, limits.GetValue("MenuPerMinute", 600))); // many customers can share one address
+            o.AddPolicy(RateLimitPolicies.Till, ctx => RateLimitPartition.GetFixedWindowLimiter(DeviceClaims.Read(ctx.User)?.DeviceId.ToString() ?? "unknown",
+                _ => Window(limits.GetValue("TillPerMinute", 1200))));
             o.AddPolicy(RateLimitPolicies.Sync, ctx =>
             {
                 var device = DeviceClaims.Read(ctx.User);

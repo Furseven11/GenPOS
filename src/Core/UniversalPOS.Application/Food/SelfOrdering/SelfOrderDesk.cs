@@ -155,6 +155,13 @@ public sealed class SelfOrderDesk(
         await SavePhonesAsync(actor, p => p with { Enabled = enabled }, enabled ? "selforder.phones.on" : "selforder.phones.off", cancellationToken);
     }
 
+    /// <summary>The menu also opens over the internet, through the server. The till needs internet and a cloud account then.</summary>
+    public async Task SetPhonesOnlineAsync(bool online, Guid? approvalId = null, CancellationToken cancellationToken = default)
+    {
+        var actor = await authorization.EnsureAsync(Permissions.FoodSettingsEdit, approvalId, cancellationToken);
+        await SavePhonesAsync(actor, p => p with { Online = online }, online ? "selforder.phones.internet_on" : "selforder.phones.internet_off", cancellationToken);
+    }
+
     /// <summary>Every QR code printed before stops working at once.</summary>
     public async Task NewPhoneCodeAsync(Guid? approvalId = null, CancellationToken cancellationToken = default)
     {

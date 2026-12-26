@@ -78,7 +78,7 @@
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                     <VerticalStackLayout VerticalOptions="Center">
                         <Label Text="Customers can order on their own phone" FontAttributes="Bold" />
-                        <Label Text="They scan your QR code and see the menu. Their phone must be on the same Wi-Fi as this till. No internet is needed." Style="{StaticResource Caption}" />
+                        <Label Text="They scan your QR code and see the menu. On the same Wi-Fi as this till, no internet is needed." Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
                     <Switch Grid.Column="1" IsToggled="{Binding PhonesOn}" VerticalOptions="Center" SemanticProperties.Description="Customers can order on their own phone" />
                 </Grid>
@@ -86,7 +86,17 @@
 
             <Border Style="{StaticResource Card}" IsVisible="{Binding PhonesOn}">
                 <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <VerticalStackLayout VerticalOptions="Center">
+                            <Label Text="Work over the internet" FontAttributes="Bold" />
+                            <Label Text="Customers use any internet, also mobile data, and their orders are encrypted. This till needs internet and a linked cloud account. The QR code changes, so print it again."
+                                   Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Switch Grid.Column="1" IsToggled="{Binding OnlineOn}" VerticalOptions="Center" SemanticProperties.Description="Work over the internet" />
+                    </Grid>
+                    <Label Text="{Binding OnlineProblem}" TextColor="{StaticResource WarningText}" IsVisible="{Binding HasOnlineProblem}" />
                     <Label Text="{Binding AddressWarning}" TextColor="{StaticResource WarningText}" IsVisible="{Binding HasAddressWarning}" />
+                    <VerticalStackLayout Spacing="10" IsVisible="{Binding OnlineOn, Converter={StaticResource InvertedBoolConverter}}">
                     <Label Text="Wi-Fi for customers (optional)" FontAttributes="Bold" />
                     <Label Text="With these, the poster gets a second QR code that joins the Wi-Fi. Everyone who sees the poster can use this Wi-Fi, so don't use the one for your own computers."
                            Style="{StaticResource Caption}" />
@@ -95,6 +105,7 @@
                     <Label Text="Wi-Fi password" />
                     <Entry Text="{Binding WifiPassword}" MaxLength="63" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
                     <Button Text="Save Wi-Fi" Command="{Binding SaveWifiCommand}" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" IsEnabled="{Binding IsNotBusy}" />
+                    </VerticalStackLayout>
 
                     <Label Text="Menu QR code" FontAttributes="Bold" Margin="0,8,0,0" />
                     <Image Source="{Binding MenuQr}" WidthRequest="220" HeightRequest="220" HorizontalOptions="Start" IsVisible="{Binding HasMenuQr}" SemanticProperties.Description="QR code of the menu" />
@@ -106,7 +117,7 @@
                     </FlexLayout>
                     <Label Text="{Binding PhoneInfo}" IsVisible="{Binding HasPhoneInfo}" />
                     <Label Text="The QR code holds this till's address. Ask whoever set up your router to keep it the same, or the printed code stops working."
-                           Style="{StaticResource Caption}" />
+                           Style="{StaticResource Caption}" IsVisible="{Binding OnlineOn, Converter={StaticResource InvertedBoolConverter}}" />
                 </VerticalStackLayout>
             </Border>
 

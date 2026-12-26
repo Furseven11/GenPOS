@@ -66,8 +66,10 @@ public sealed record PairedKiosk(Guid Id, string Name, string Key, DateTimeOffse
 /// <summary>The menu on customers' phones (docs/SPRINT-19.md, step 2).</summary>
 /// <param name="Token">The secret part of the QR code's address. A new one makes every printed code useless.</param>
 /// <param name="Address">The till's address when the QR code was last printed.</param>
+/// <param name="Online">The QR code opens the menu through the server, so a phone needs any internet instead of the store's Wi-Fi.</param>
 /// <param name="WifiName">The Wi-Fi customers join; empty when the poster should not help with that.</param>
-public sealed record PhoneMenuSettings(bool Enabled, string Token, string? Address = null, string? WifiName = null, string? WifiPassword = null);
+public sealed record PhoneMenuSettings(bool Enabled, string Token, string? Address = null, string? WifiName = null, string? WifiPassword = null,
+    bool Online = false);
 
 /// <summary>Self-ordering on this till (app setting, per device).</summary>
 /// <param name="Enabled">Kiosks may order.</param>

@@ -6,8 +6,10 @@ using Microsoft.Extensions.Logging;
 using UniversalPOS.App.Hardware;
 using UniversalPOS.App.Services;
 using UniversalPOS.App.Services.Ui;
+using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Food.SelfOrdering;
+using UniversalPOS.Infrastructure.Cloud;
 using UniversalPOS.Infrastructure.SelfOrdering;
 
 namespace UniversalPOS.App.ViewModels;
@@ -56,6 +58,16 @@ public sealed partial class SelfOrderSetupViewModel(CommandRunner runner, INavig
 
     [ObservableProperty]
     public partial bool PhonesOn { get; set; }
+
+    /// <summary>The menu opens through the server, with any internet.</summary>
+    [ObservableProperty]
+    public partial bool OnlineOn { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOnlineProblem))]
+    public partial string? OnlineProblem { get; set; }
+
+    public bool HasOnlineProblem => OnlineProblem is not null;
 
     [ObservableProperty]
     public partial string WifiName { get; set; } = string.Empty;
@@ -138,6 +150,8 @@ public sealed partial class SelfOrderSetupViewModel(CommandRunner runner, INavig
         _filling = true;
         IsOn = settings.Enabled;
         PhonesOn = settings.PhonesEnabled;
+        OnlineOn = settings.Phones is { Online: true };
+        OnlineProblem = server.OnlineProblem;
         IsAnyOn = settings.AnyEnabled;
         TimeLimit = TimeLimits.FirstOrDefault(t => t.Minutes == settings.UnpaidMinutes);
         _filling = false;
@@ -171,9 +185,20 @@ public sealed partial class SelfOrderSetupViewModel(CommandRunner runner, INavig
         }
 
         AddressWarning = null;
+        if (phones is { Enabled: true, Online: true })
+        {
+            var (made, _) = await Runner.RunAsync(async (sp, _) =>
+                await sp.GetRequiredService<IDeviceCredentialVault>().GetAsync() is { } device
+                && sp.GetRequiredService<CloudPhoneMenuClient>().LinkFor(device.DeviceId, phones.Token) is { } link
+                    ? OrderPoster.ForInternet(await sp.GetRequiredService<SelfOrderDesk>().StoreNameAsync(), link) : null);
+            _posterAddress = phones.Address; // the link does not hold it
+            ShowPoster(made, "Link this device to a cloud account first (Settings, Cloud account).");
+            return;
+        }
+
         if (phones is not { Enabled: true } || addresses.Count == 0)
         {
-            (_poster, MenuQr, MenuLink) = (null, null, phones is { Enabled: true } ? "Connect this till to the store's Wi-Fi or network first." : string.Empty);
+            ShowPoster(null, phones is { Enabled: true } ? "Connect this till to the store's Wi-Fi or network first." : string.Empty);
             return;
         }
 
@@ -185,10 +210,35 @@ public sealed partial class SelfOrderSetupViewModel(CommandRunner runner, INavig
         }
 
         var (store, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<SelfOrderDesk>().StoreNameAsync());
-        _poster = OrderPoster.For(store ?? "Our store", _posterAddress, options.Port, phones);
-        MenuLink = _poster.MenuLink;
-        var picture = BarcodeImages.QrPng(_poster.MenuLink);
-        MenuQr = ImageSource.FromStream(() => new MemoryStream(picture));
+        ShowPoster(OrderPoster.For(store ?? "Our store", _posterAddress, options.Port, phones), string.Empty);
+    }
+
+    private void ShowPoster(OrderPoster? poster, string whyNot)
+    {
+        var picture = poster is null ? null : BarcodeImages.QrPng(poster.MenuLink);
+        (_poster, MenuLink) = (poster, poster?.MenuLink ?? whyNot);
+        MenuQr = picture is null ? null : ImageSource.FromStream(() => new MemoryStream(picture));
+    }
+
+    partial void OnOnlineOnChanged(bool value)
+    {
+        if (!_filling)
+        {
+            _ = SwitchOnlineAsync(value);
+        }
+    }
+
+    private async Task SwitchOnlineAsync(bool on)
+    {
+        if (await RunAsync((sp, approvalId) => sp.GetRequiredService<SelfOrderDesk>().SetPhonesOnlineAsync(on, approvalId)))
+        {
+            PhoneInfo = "The QR code changed. Print it again.";
+            return;
+        }
+
+        var problem = ErrorMessage;
+        await FillAsync();
+        ErrorMessage = problem;
     }
 
     partial void OnPhonesOnChanged(bool value)
@@ -259,8 +309,8 @@ public sealed partial class SelfOrderSetupViewModel(CommandRunner runner, INavig
         }
     }
 
-    private Task<bool> RememberAddressAsync() =>
-        RunAsync((sp, approvalId) => sp.GetRequiredService<SelfOrderDesk>().RememberPhoneAddressAsync(_posterAddress!, approvalId));
+    private Task<bool> RememberAddressAsync() => _posterAddress is null || _poster is { Online: true } ? Task.FromResult(true)
+        : RunAsync((sp, approvalId) => sp.GetRequiredService<SelfOrderDesk>().RememberPhoneAddressAsync(_posterAddress, approvalId));
 
     partial void OnIsOnChanged(bool value)
     {

@@ -1,7 +1,7 @@
 namespace UniversalPOS.Infrastructure.SelfOrdering;
 
-/// <summary>The files of the page customers order on. They are inside the app; the kiosk and customers' phones get the same ones.</summary>
-internal static class OrderPage
+/// <summary>The files of the page customers order on. They are inside the app; the kiosk, customers' phones and the server get the same ones.</summary>
+public static class OrderPage
 {
     /// <summary>The page is ours alone: nothing from elsewhere is loaded, run or sent, and no other page can hold it.</summary>
     private const string Policy = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; "

@@ -58,7 +58,9 @@ marked *later*.
   the store's Wi-Fi can still disturb the connection. Keep customers on a separate guest Wi-Fi.
 - **QR menu on customers' phones** (same section, step 2): plain HTTP on the store's network under a secret path from the QR code, because phones
   trust no certificate of a till. A phone can read the menu board, price a cart and have one unpaid order; limits per phone, address and in total.
-  Off by default. The Wi-Fi password on the poster is public by intent: use a Wi-Fi made for customers.
+  Off by default. Over the internet (step 3) the same page comes from the Cloud API under `/api/m/…`: the only customer-facing addresses of the
+  server without a sign-in. They never use the database, are rate limited, pass four kinds of requests to one till, and never show what a till
+  sends as a page. The Wi-Fi password on the poster is public by intent: use a Wi-Fi made for customers.
 - Optional: `FLAG_SECURE` on payroll and customer-detail screens (blocks screenshots).
 - *Later*: certificate pinning with a backup pin, once the domain and certificates are stable.
 

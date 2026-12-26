@@ -7,7 +7,7 @@ On Dec 26 the owner asked for more security and to go on building, so steps are 
 |---|---|---|---|
 | 1 | A kiosk in the store, and the cashier's "Waiting to pay" list | No | Built, now with the security of §6. Owner test pending |
 | 2 | A QR code in the café; the phone joins the store's Wi-Fi | No | Built, app 0.32.0 (37). Owner test pending, on real phones first (§7, 21 to 28) |
-| 3 | A QR code that works from anywhere, through the server | Yes, with an order QR for when the store is offline | Not started |
+| 3 | A QR code that works with any internet, through the server | Yes, for the till and the phone | Built, app 0.33.0 (38) and server. Needs the server updated first. Owner test pending (§7, 29 to 33) |
 
 ## 1. Rules for all three
 
@@ -54,6 +54,14 @@ Kiosk device                                  Till (the cashier's device)
 
 **Phones (step 2).** The same server gives customers' phones the same page under `/m/<secret>/`. The secret is in the QR code. The till tells phones
 apart by a random cookie. The poster can hold a second QR code that joins the customers' Wi-Fi. `OrderPoster` makes the A4 page and the slip.
+
+**Over the internet (step 3).** The till asks the server "does any phone want something?" and waits up to 20 seconds for the answer
+(`OnlinePhones`, `PhoneRelay`). The server passes a phone's request on and the till's answer back. So the store's router needs no change, the till
+decides everything as in step 2, and the **server stores nothing**: no menu, no order, no database change. The address is
+`https://pos.fourseventechnology.com/api/m/<till>/<secret>/`, which the server's proxy already sends to the API. The till needs a linked cloud
+account. When the till has no internet or its app is closed, the page sends customers to the counter.
+
+*Left out:* an order QR on the phone for when the store has no internet. The kiosk and the Wi-Fi menu already work offline.
 
 ## 3. Database (SQLite only, migration `S19_SelfOrders`)
 
@@ -112,7 +120,15 @@ phone gets only what is on the menu board, and may only send an unpaid order:
 | Someone changes the page on their phone | The till checks items, choices and total itself, as for the kiosk |
 | Many phones at once | At most 4 of their requests are worked on at a time, so the cashier's screen stays quick |
 
-Step 3 uses HTTPS through the server, with the same rules.
+**Phones over the internet (step 3)** have the same rules, and these:
+
+| What happens | What the system does |
+|---|---|
+| Someone listens on the way | HTTPS: they see nothing |
+| Someone far away sends fake orders | At most 15 unpaid orders from the internet, one per phone, 12 in 5 minutes per address. People in the store always have room. *Pause* stops them, *Make a new QR code* shuts them out within 20 seconds |
+| Someone floods the server | 600 requests a minute per address, 64 waiting per till; the till hears the menu question once in 10 seconds |
+| Someone tries to reach the store's or another client's data | These addresses never open the database and pass only four requests: menu, photo, price, order. A till answers only for itself |
+| A hacked till sends a harmful page | The server gives out its own page only; what a till sends is always data or a picture |
 
 ## 7. Test checklist (Beta)
 
@@ -157,3 +173,10 @@ You need two devices on the same Wi-Fi: the till (for example the PC) and a kios
 26. Phone: lock it, open the page again. The number is still there. Order again before paying: it says the first order is not paid.
 27. Till: tap *Make a new QR code*. The old code shows "Please order at the counter". Print the new one.
 28. *Save a poster*, open the file in a browser and print it on A4. Both codes scan from about a metre away.
+
+**QR menu over the internet (step 3).** First update the Beta server from the same commit (docs/BETA.md) and link the till to it.
+29. Till: under the QR menu switch on *Work over the internet*. No orange text shows after a few seconds. Print the new code.
+30. Phone on **mobile data**, not on the store's Wi-Fi: scan, order, see the number. The till shows it as *Phone, internet*.
+31. Till: unplug its internet. The phone says the menu is not available within half a minute. The kiosk still works.
+32. Till: *Pause self-ordering*. The phone says to order at the counter.
+33. Till: *Make a new QR code*. The old code stops within 20 seconds.

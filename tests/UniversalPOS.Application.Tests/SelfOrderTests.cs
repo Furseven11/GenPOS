@@ -387,6 +387,24 @@ public sealed class SelfOrderTests : IDisposable
     }
 
     [Fact]
+    public async Task Phones_from_the_internet_have_a_smaller_share_of_the_list()
+    {
+        await SetUpAsync(pair: false);
+        await Desk.SetPhonesEnabledAsync(true);
+        await Desk.SetPhonesOnlineAsync(true);
+        Task<SelfOrderReceived> FarAsync(int i) => Customer.SubmitFromPhoneAsync(Guid.NewGuid().ToString("N"), $"203.0.113.{i}", Order(40, Line(_coke)), online: true);
+        for (var i = 0; i < SelfOrderHandler.MaxWaitingFromInternet; i++)
+        {
+            await FarAsync(i);
+        }
+
+        (await Should.ThrowAsync<SelfOrderRefusedException>(() => FarAsync(99))).Reason.ShouldBe(SelfOrderRefusal.Busy);
+        await PhoneAsync("in the store"); // still has room
+        (await Desk.WaitingAsync())[0].SourceName.ShouldBe("Phone, internet");
+        OrderPoster.ForInternet("S", "https://x/api/m/1/2/").ToHtml(_ => [1]).ShouldNotContain("Wi-Fi");
+    }
+
+    [Fact]
     public async Task The_poster_holds_the_menu_and_the_wifi()
     {
         await SetUpAsync(pair: false);
