@@ -1,6 +1,7 @@
 using UniversalPOS.App.Services;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.App.Services.Updates;
+using UniversalPOS.Infrastructure.SelfOrdering;
 
 namespace UniversalPOS.App;
 
@@ -13,7 +14,7 @@ public partial class App : Microsoft.Maui.Controls.Application
     private readonly Services.Sync.SyncCenter _sync;
 
     public App(AppShell shell, SessionScreens sessionScreens, InactivityMonitor inactivity, AppChrome chrome, UpdateCenter updates,
-        Services.Sync.SyncCenter sync)
+        Services.Sync.SyncCenter sync, SelfOrderServer selfOrdering)
     {
         InitializeComponent();
         // Always light: easier to read in a bright store (owner's choice, Sprint 08c). The frame state must exist
@@ -25,6 +26,9 @@ public partial class App : Microsoft.Maui.Controls.Application
         _inactivity = inactivity;
         _updates = updates;
         _sync = sync;
+
+        // A till that sleeps can't answer its kiosks, so its screen stays on while self-ordering is on.
+        selfOrdering.StateChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() => DeviceDisplay.Current.KeepScreenOn = selfOrdering.IsRunning);
     }
 
     protected override Window CreateWindow(IActivationState? activationState)

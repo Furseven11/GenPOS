@@ -137,9 +137,11 @@ public sealed class TillService(
     /// The add-on groups offered with a menu item (rice, sauces, set-meal choices), with each choice's price: the group's
     /// price, or the product's own price when the group gives none. Empty when food service is off.
     /// </summary>
-    public async Task<IReadOnlyList<Food.AddOnGroupView>> AddOnsForAsync(Guid productId, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Food.AddOnGroupView>> AddOnsForAsync(Guid productId, CancellationToken cancellationToken = default) =>
+        AddOnsForAsync(authorization.RequireSignedIn(), productId, cancellationToken);
+
+    internal async Task<IReadOnlyList<Food.AddOnGroupView>> AddOnsForAsync(Actor actor, Guid productId, CancellationToken cancellationToken)
     {
-        var actor = authorization.RequireSignedIn();
         var food = await licences.FoodAsync(foodSettings, actor.TenantId, cancellationToken);
         var product = await products.GetAsync(productId, cancellationToken);
         if (!food.Enabled || product is null || product.TenantId != actor.TenantId || food.AddOnGroups.Count == 0)

@@ -84,6 +84,16 @@
             </ScrollView>
 
             <VerticalStackLayout Grid.Row="2" Spacing="4">
+                <Button Text="{Binding WaitingText}" Style="{StaticResource Small}" HorizontalOptions="Fill" Command="{Binding ShowWaitingListCommand}"
+                        IsVisible="{Binding CanShowWaiting}">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding HasWaiting}" Value="True">
+                            <Setter Property="BackgroundColor" Value="{StaticResource AccentSoft}" />
+                            <Setter Property="BorderColor" Value="{StaticResource WarningText}" />
+                            <Setter Property="TextColor" Value="{StaticResource WarningText}" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
                 <Label Text="{Binding ShiftWarning}" TextColor="{StaticResource Danger}" FontAttributes="Bold" IsVisible="{Binding HasShiftWarning}">
                     <Label.GestureRecognizers>
                         <TapGestureRecognizer Command="{Binding OpenDrawerScreenCommand}" />
@@ -241,6 +251,47 @@
                     <Border Padding="12" StrokeShape="RoundRectangle 6" BackgroundColor="#FFFDF5" HorizontalOptions="Start">
                         <Label Text="{Binding ReceiptText}" FontFamily="Courier New" FontSize="13" TextColor="Black" />
                     </Border>
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <!-- Customers' own orders from a kiosk -->
+            <ScrollView Grid.Row="3" IsVisible="{Binding ShowWaiting}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Waiting to pay" Style="{StaticResource Title}" FontSize="22" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="Back" Style="{StaticResource Small}" Command="{Binding BackToTilesCommand}" />
+                    </Grid>
+                    <Label Text="{Binding WaitingNote}" Style="{StaticResource Caption}" />
+                    <Label Text="{Binding PausedText}" TextColor="{StaticResource WarningText}" IsVisible="{Binding KiosksPaused}" />
+                    <FlexLayout Wrap="Wrap">
+                        <Button Text="{Binding PauseButtonText}" Style="{StaticResource Small}" Margin="0,0,8,4" Command="{Binding PauseKiosksCommand}" />
+                        <Button Text="Remove all" Style="{StaticResource Small}" TextColor="{StaticResource Danger}" Margin="0,0,0,4" Command="{Binding RemoveAllWaitingCommand}"
+                                IsVisible="{Binding HasWaiting}" />
+                    </FlexLayout>
+                    <Label Text="No orders are waiting." IsVisible="{Binding HasWaiting, Converter={StaticResource InvertedBoolConverter}}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding WaitingOrders}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:WaitingOrderRow">
+                                <Border Style="{StaticResource Card}" Padding="12,10">
+                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                                        <VerticalStackLayout>
+                                            <Label Text="{Binding Title}" FontFamily="InterBold" FontSize="20" TextColor="{StaticResource Heading}" />
+                                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="1" Text="{Binding TotalText}" FontFamily="InterBold" FontSize="20" TextColor="{StaticResource Heading}" />
+                                        <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <Button Text="Open" Style="{StaticResource Small}"
+                                                    Command="{Binding OpenWaitingCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                                    CommandParameter="{Binding .}" />
+                                            <Button Grid.Column="1" Text="Remove" Style="{StaticResource Small}" TextColor="{StaticResource Danger}"
+                                                    Command="{Binding RemoveWaitingCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                                    CommandParameter="{Binding .}" />
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </ScrollView>
 

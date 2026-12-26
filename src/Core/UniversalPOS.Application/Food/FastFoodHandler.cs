@@ -97,9 +97,12 @@ public sealed class FastFoodHandler(
 
     // ---- Menu board ----
     /// <summary>The board as the cashier sees it. Sold-out items keep their place; inactive ones are left out.</summary>
-    public async Task<FastBoardView> BoardAsync(CancellationToken cancellationToken = default)
+    public async Task<FastBoardView> BoardAsync(CancellationToken cancellationToken = default) =>
+        await BoardForAsync(await authorization.EnsureAsync(Permissions.SalesSell, null, cancellationToken), cancellationToken);
+
+    /// <summary>The same board for a caller that has checked who is asking: the cashier above, or a paired kiosk (docs/SPRINT-19.md).</summary>
+    internal async Task<FastBoardView> BoardForAsync(Actor actor, CancellationToken cancellationToken)
     {
-        var actor = await authorization.EnsureAsync(Permissions.SalesSell, null, cancellationToken);
         var s = await pricer.FastSettingsAsync(actor.TenantId, cancellationToken);
         var soldOut = await availability.ListSoldOutAsync(actor.BranchId, cancellationToken);
         if (!s.IsArranged)
@@ -135,11 +138,14 @@ public sealed class FastFoodHandler(
 
     // ---- Choices ----
     /// <summary>What the choices panel shows when an item is tapped. Meals are offered on the fast order screen only.</summary>
-    public async Task<ItemChoicesView> ChoicesForAsync(Guid productId, bool withMeals = true, CancellationToken cancellationToken = default)
+    public async Task<ItemChoicesView> ChoicesForAsync(Guid productId, bool withMeals = true, CancellationToken cancellationToken = default) =>
+        await ChoicesForAsync(await authorization.EnsureAsync(Permissions.SalesSell, null, cancellationToken), productId, withMeals, cancellationToken);
+
+    /// <inheritdoc cref="BoardForAsync"/>
+    internal async Task<ItemChoicesView> ChoicesForAsync(Actor actor, Guid productId, bool withMeals, CancellationToken cancellationToken)
     {
-        var actor = await authorization.EnsureAsync(Permissions.SalesSell, null, cancellationToken);
         var product = await LoadAsync(actor, productId, cancellationToken);
-        var groups = await till.AddOnsForAsync(productId, cancellationToken);
+        var groups = await till.AddOnsForAsync(actor, productId, cancellationToken);
         var s = withMeals ? await pricer.FastSettingsAsync(actor.TenantId, cancellationToken) : FastFoodSettings.Default;
         var meals = new List<MealOffer>();
         if (s.MealList.Count > 0)

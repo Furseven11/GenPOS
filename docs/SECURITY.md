@@ -48,6 +48,19 @@ marked *later*.
 - **Integrity**: `PRAGMA integrity_check` on startup (quick) and nightly (full); flag device clock
   changes (compare with last server time and monotonic counters) in the audit log.
 - **Kiosk option**: support Android Lock Task mode so cashiers can't leave the POS app (setting).
+- **Self-ordering kiosks** (Sprint 19, docs/SPRINT-19.md §2 and §6): the till listens on the store's network (port 5190, Beta 5191) only while
+  the owner has it on, and answers private addresses only. All traffic with a kiosk is sealed with AES-256-GCM under a random 256-bit key per
+  kiosk, handed over once under a key made from a one-time 12-character code (10 minutes, PBKDF2). Messages can't be read, changed or replayed.
+  Without a signed-in user a kiosk can read the menu, price a cart and add an unpaid order; nothing else. Size, time and number of requests and
+  orders are limited, an address that keeps trying is blocked and reported (audit `selforder.blocked`), and the cashier can pause kiosks and
+  clear the list. Wrong exit PINs cost 1, 5, 15, then 60 minutes. The kiosk's page comes from the app itself on `127.0.0.1` under a random path,
+  with a strict content policy; that address is the only one release builds may reach without HTTPS in the web view. **Known limit:** someone on
+  the store's Wi-Fi can still disturb the connection. Keep customers on a separate guest Wi-Fi.
+- **QR menu on customers' phones** (same section, step 2): plain HTTP on the store's network under a secret path from the QR code, because phones
+  trust no certificate of a till. A phone can read the menu board, price a cart and have one unpaid order; limits per phone, address and in total.
+  Off by default. Over the internet (step 3) the same page comes from the Cloud API under `/api/m/…`: the only customer-facing addresses of the
+  server without a sign-in. They never use the database, are rate limited, pass four kinds of requests to one till, and never show what a till
+  sends as a page. The Wi-Fi password on the poster is public by intent: use a Wi-Fi made for customers.
 - Optional: `FLAG_SECURE` on payroll and customer-detail screens (blocks screenshots).
 - *Later*: certificate pinning with a backup pin, once the domain and certificates are stable.
 

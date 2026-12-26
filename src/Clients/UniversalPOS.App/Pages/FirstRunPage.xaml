@@ -46,6 +46,8 @@
             <Button Text="Link to account" Command="{Binding LinkToAccountCommand}" Style="{StaticResource SecondaryButton}" />
             <Label Text="Moving from another device, or replacing one? Use its backup or move file (no internet needed):" Style="{StaticResource Caption}" Margin="0,8,0,0" />
             <Button Text="Restore from a backup file" Command="{Binding RestoreFromFileCommand}" Style="{StaticResource SecondaryButton}" />
+            <Label Text="Fast food or café? This device can stand in the store for customers to order on. Your till must be set up first:" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+            <Button Text="Use this device as a kiosk" Command="{Binding UseAsKioskCommand}" Style="{StaticResource SecondaryButton}" />
 
             <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
         </VerticalStackLayout>

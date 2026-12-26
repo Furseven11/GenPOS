@@ -122,6 +122,10 @@ public static class MauiProgram
         services.AddSingleton<BackupFolder>();
         services.AddSingleton<AutoBackupService>();
 
+        // Self-ordering kiosks (docs/SPRINT-19.md): the till's server, and this device's own side when it is a kiosk.
+        services.AddUniversalPosSelfOrdering(new UniversalPOS.Infrastructure.SelfOrdering.SelfOrderServerOptions(
+            int.Parse(AppEdition.SelfOrderPort, System.Globalization.CultureInfo.InvariantCulture), Path.Combine(FileSystem.AppDataDirectory, "photos")));
+
         // UI services
         services.AddSingleton<INavigator, ShellNavigator>();
         services.AddSingleton<INotifier, Notifier>();
@@ -146,6 +150,9 @@ public static class MauiProgram
 #endif
         AddScreen<FirstUserPage, FirstUserViewModel>(services);
         AddScreen<JoinAccountPage, JoinAccountViewModel>(services);
+        AddScreen<KioskPage, KioskViewModel>(services);
+        AddScreen<KioskSetupPage, KioskSetupViewModel>(services);
+        AddScreen<SelfOrderSetupPage, SelfOrderSetupViewModel>(services);
         AddScreen<SignInPage, SignInViewModel>(services);
         services.AddTransient<SignInPhonePage>();
         AddScreen<LockPage, LockViewModel>(services);

@@ -80,7 +80,8 @@ public sealed partial class CheckoutHandler(
     IDiscountBeneficiaryRepository beneficiaries,
     Cash.CashDrawer drawer,
     Food.OpenOrderHandler openOrders,
-    Gadgets.GadgetSales gadgets)
+    Gadgets.GadgetSales gadgets,
+    ISelfOrderRepository selfOrders)
 {
     public const string SalePrefix = "SAL";
     public const string VoidPrefix = "VOD";
@@ -226,6 +227,12 @@ public sealed partial class CheckoutHandler(
                 kitchen = await openOrders.AddFastAsync(actor, fastOrder, order!, sale, ct);
             }
 
+            if (command.Cart.SelfOrderId is { } selfOrderId && await selfOrders.GetAsync(selfOrderId, ct) is { } own
+                && own.TenantId == actor.TenantId && own.DeviceId == actor.DeviceId)
+            {
+                Rule(() => own.MarkPaid(saleId, actor.UserId, now));
+            }
+
             await compliance.AddTotalsAsync(actor, DocumentTypes.Sale, sale.Id, invoiceNumber, TotalsDelta.ForSale(sale), ct);
             drawer.Record(actor, shift, Domain.Cash.CashMovementKind.Sale, sale.Id, invoiceNumber,
                 sale.Payments.Select(p => new Cash.DrawerLine(p.MethodCode, p.MethodName, priced.Settings.Method(p.MethodCode)?.IsCash == true,
@@ -297,6 +304,7 @@ public sealed partial class CheckoutHandler(
                     tip = tip > 0 ? tip : (decimal?)null,
                     openOrder = openOrder?.Label,
                     order = sale.OrderCode,
+                    selfOrder = command.Cart.SelfOrderId,
                     channel = sale.ChannelName,
                     channelOrder = sale.ChannelOrderId,
                     approvedBy = actor.ApprovedBy,

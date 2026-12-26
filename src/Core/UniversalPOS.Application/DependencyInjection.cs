@@ -105,6 +105,13 @@ public static class DependencyInjection
         services.AddScoped<Food.FoodHandler>();
         services.AddScoped<Food.OpenOrderHandler>();
         services.AddScoped<Food.FastFoodHandler>();
+        services.TryAddSingleton<Food.SelfOrdering.KioskPairing>();
+        services.TryAddSingleton<Food.SelfOrdering.SelfOrderPace>();
+        services.TryAddSingleton<Food.SelfOrdering.SelfOrderSignal>();
+        services.AddScoped<Food.SelfOrdering.SelfOrderHandler>();
+        services.AddScoped<Food.SelfOrdering.SelfOrderDesk>();
+        services.TryAddSingleton<Food.SelfOrdering.KioskPinGuard>();
+        services.AddScoped<Food.SelfOrdering.KioskSetupHandler>();
         services.AddScoped<Food.RecipeHandler>();
 
         // Computers and gadgets (docs/SPRINT-14.md)

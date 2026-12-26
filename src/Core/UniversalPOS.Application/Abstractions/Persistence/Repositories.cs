@@ -63,6 +63,12 @@ public static class AppSettingKeys
     /// <summary>The letter in front of this device's fast order numbers ("A27"), so two devices never call the same number.</summary>
     public const string OrderLetter = "order.letter";
 
+    /// <summary>Self-ordering on the till that receives the orders: on or off and the paired kiosks (JSON, Sprint 19).</summary>
+    public const string SelfOrderTill = "selforder.till";
+
+    /// <summary>Set while this device is a kiosk: the till it orders at, its key and the exit PIN's hash (JSON, Sprint 19).</summary>
+    public const string KioskSetup = "kiosk.setup";
+
     /// <summary>The plan as the server signed it last (Sprint 11), and the latest time this device has seen.</summary>
     public const string CloudLicence = "cloud.licence";
     public const string CloudLicenceSeenAt = "cloud.licence_seen_at";

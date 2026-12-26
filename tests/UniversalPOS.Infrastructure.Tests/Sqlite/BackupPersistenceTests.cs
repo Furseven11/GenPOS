@@ -119,7 +119,7 @@ public sealed class BackupPersistenceTests : IAsyncLifetime
         manifest.Kind.ShouldBe(BackupKind.Full);
         manifest.BusinessName.ShouldBe("Acme Mart");
         manifest.Products.ShouldBeGreaterThan(0);
-        manifest.LastMigration.ShouldEndWith("_S15_ProductAreas");
+        manifest.LastMigration.ShouldEndWith("_S19_SelfOrders");
 
         await Should.ThrowAsync<BackupPassphraseException>(() => WithOpenedAsync(one, file, (_, o) => Task.FromResult(0), "wrong-passphrase"));
         var tampered = (byte[])file.Clone();
@@ -237,10 +237,18 @@ public sealed class BackupPersistenceTests : IAsyncLifetime
         await SignInAsync(one);
         var cola = await ProductAsync(one, "COLA", "Cola can", "4800016644306", 25m);
         await SellAsync(one, cola);
+        await one.WithDbAsync(async d =>
+        {
+            d.AppSettings.Add(new() { Key = AppSettingKeys.KioskSetup, Value = "{}" });
+            d.AppSettings.Add(new() { Key = AppSettingKeys.SelfOrderTill, Value = "{}" });
+            return await d.SaveChangesAsync();
+        });
         var file = await ExportAsync(one);
 
         var two = await DeviceAsync();
         var outcome = await RestoreAsync(two, file, new StageRestoreCommand(RestoreMode.CopyMasterData));
+        (await SettingAsync(two, AppSettingKeys.KioskSetup)).ShouldBeNullOrEmpty(); // opens as a store, with no kiosks of the first till
+        (await SettingAsync(two, AppSettingKeys.SelfOrderTill)).ShouldBeNullOrEmpty();
 
         var newDevice = outcome.ShouldNotBeNull().NewDeviceId.ShouldNotBeNull();
         newDevice.ShouldNotBe(created.DeviceId);

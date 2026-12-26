@@ -87,6 +87,9 @@ public sealed partial class FastSetupViewModel(CommandRunner runner, INavigator 
     private Task BoardAsync() => navigator.GoToAsync(Routes.MenuBoard);
 
     [RelayCommand]
+    private Task SelfOrderingAsync() => navigator.GoToAsync(Routes.SelfOrderSetup);
+
+    [RelayCommand]
     private Task SizesAsync() => navigator.GoToAsync(Routes.ItemSizes);
 
     [RelayCommand]

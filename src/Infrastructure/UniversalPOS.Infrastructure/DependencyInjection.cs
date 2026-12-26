@@ -55,6 +55,21 @@ public static class DependencyInjection
             c.BaseAddress = apiBaseUrl;
             c.Timeout = TimeSpan.FromSeconds(30);
         }).AddHttpMessageHandler<DeviceAuthHandler>();
+        services.AddHttpClient<CloudPhoneMenuClient>(c =>
+        {
+            c.BaseAddress = apiBaseUrl;
+            c.Timeout = CloudPhoneMenuClient.Timeout;
+        }).AddHttpMessageHandler<DeviceAuthHandler>();
+        return services;
+    }
+
+    /// <summary>Self-ordering (docs/SPRINT-19.md): the till's server, and what a kiosk needs to use it. Nothing listens until it is started.</summary>
+    public static IServiceCollection AddUniversalPosSelfOrdering(this IServiceCollection services, SelfOrdering.SelfOrderServerOptions options)
+    {
+        services.AddSingleton(options);
+        services.AddSingleton<SelfOrdering.SelfOrderServer>();
+        services.AddSingleton<SelfOrdering.KioskTillClient>();
+        services.AddSingleton<SelfOrdering.KioskGateway>();
         return services;
     }
 

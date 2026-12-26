@@ -10,6 +10,7 @@ using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Compliance;
 using UniversalPOS.Application.Customers;
 using UniversalPOS.Application.Food;
+using UniversalPOS.Application.Food.SelfOrdering;
 using UniversalPOS.Application.Sales;
 using UniversalPOS.Domain.Compliance;
 using UniversalPOS.Domain.Customers;
@@ -38,6 +39,9 @@ public enum TillPanel
 
     /// <summary>Size, meal and changes of an item on the fast order screen (docs/SPRINT-12.md §3).</summary>
     Choices = 8,
+
+    /// <summary>Orders customers made on a kiosk, waiting to be paid (docs/SPRINT-19.md).</summary>
+    Waiting = 9,
 }
 
 /// <summary>A product tile on the till.</summary>
@@ -191,10 +195,11 @@ public sealed partial class TillViewModel : PageViewModel
 
     public TillViewModel(CommandRunner runner, KeyboardWedgeScanner scanner, INavigator navigator, IUiDispatcher dispatcher,
         IProductPhotoStore photos, IPrinterSettingsStore printerSettings, IReceiptPrinterService printer, ILogger<TillViewModel> logger,
-        ICameraScanner camera, IKitchenPrinter kitchenPrinter)
+        ICameraScanner camera, IKitchenPrinter kitchenPrinter, SelfOrderSignal selfOrderSignal)
         : base(runner)
     {
         _kitchenPrinter = kitchenPrinter;
+        _selfOrderSignal = selfOrderSignal;
         _camera = camera;
         _scanner = scanner;
         _navigator = navigator;
@@ -225,7 +230,7 @@ public sealed partial class TillViewModel : PageViewModel
     public partial bool NoHeldCarts { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowTiles), nameof(ShowPayment), nameof(ShowDone), nameof(ShowHeld), nameof(CanEditCart), nameof(ShowAddOns), nameof(ShowOrders), nameof(ShowTicket), nameof(ShowSplit), nameof(ShowChoices), nameof(CanUseBoard), nameof(CanPayFast))]
+    [NotifyPropertyChangedFor(nameof(ShowTiles), nameof(ShowPayment), nameof(ShowDone), nameof(ShowHeld), nameof(CanEditCart), nameof(ShowAddOns), nameof(ShowOrders), nameof(ShowTicket), nameof(ShowSplit), nameof(ShowChoices), nameof(CanUseBoard), nameof(CanPayFast), nameof(ShowWaiting))]
     public partial TillPanel Panel { get; set; }
 
     public bool ShowTiles => Panel == TillPanel.Tiles;
@@ -236,7 +241,7 @@ public sealed partial class TillViewModel : PageViewModel
 
     public bool ShowHeld => Panel == TillPanel.Held;
 
-    public bool CanEditCart => Panel is TillPanel.Tiles or TillPanel.Held or TillPanel.Orders or TillPanel.Ticket;
+    public bool CanEditCart => Panel is TillPanel.Tiles or TillPanel.Held or TillPanel.Orders or TillPanel.Ticket or TillPanel.Waiting;
 
     [ObservableProperty]
     public partial string ScanInput { get; set; } = string.Empty;
@@ -373,6 +378,7 @@ public sealed partial class TillViewModel : PageViewModel
         await LoadGadgetsAsync();
         if (_fastMode)
         {
+            StartWaiting();
             await LoadBoardAsync(); // each time: the board, sold-out items and the ready list may have changed meanwhile
         }
 
@@ -402,7 +408,11 @@ public sealed partial class TillViewModel : PageViewModel
     /// <summary>The Carinderia till lists menu items only; the Sell till leaves them out while food service is on.</summary>
     private TillProducts TileFilter => !_food.Enabled ? TillProducts.All : _foodMode ? TillProducts.MenuOnly : TillProducts.ExceptMenu;
 
-    public void Unload() => _scanner.BarcodeScanned -= OnBarcodeScanned;
+    public void Unload()
+    {
+        _scanner.BarcodeScanned -= OnBarcodeScanned;
+        StopWaiting();
+    }
 
     /// <summary>Shown above the cart when selling needs a shift and none is open.</summary>
     [ObservableProperty]
@@ -832,7 +842,7 @@ public sealed partial class TillViewModel : PageViewModel
             string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim(), _customerId, _special, UsesOrderType ? CurrentOrderType : OrderType.None,
             UsesOrderType && CurrentOrderType == OrderType.Delivery ? _channelId : null,
             UsesOrderType && CurrentOrderType == OrderType.Delivery ? _channelOrderId : null, FastFood: _fastMode,
-            SalespersonId: _salespersonId, QuotationId: _quotationId, ReservationId: _reservationId, JobOrderId: _jobId);
+            SalespersonId: _salespersonId, QuotationId: _quotationId, ReservationId: _reservationId, JobOrderId: _jobId, SelfOrderId: _selfOrderId);
     }
 
     /// <summary>Changes a copy of the lines, prices it, and keeps the change only if pricing accepts it.</summary>
@@ -930,6 +940,12 @@ public sealed partial class TillViewModel : PageViewModel
             return;
         }
 
+        if (_selfOrderId is not null)
+        {
+            ErrorMessage = "This order is still under Waiting to pay. To put it away, tap More, then Clear this order.";
+            return;
+        }
+
         var cart = BuildCart(_lines);
         if (cart is null || _lines.Count == 0)
         {
@@ -977,12 +993,15 @@ public sealed partial class TillViewModel : PageViewModel
             return;
         }
 
-        var cart = await RunAsync((sp, _) => sp.GetRequiredService<CheckoutHandler>().ResumeAsync(row.Id));
-        if (cart is null)
+        if (await RunAsync((sp, _) => sp.GetRequiredService<CheckoutHandler>().ResumeAsync(row.Id)) is { } cart)
         {
-            return;
+            await PutInCartAsync(cart);
         }
+    }
 
+    /// <summary>A held cart or a customer's own order into the empty till.</summary>
+    private async Task PutInCartAsync(CartInput cart)
+    {
         CustomerName = cart.CustomerName ?? string.Empty;
         if (cart.CustomerId is { } customerId)
         {

@@ -3,6 +3,39 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.33.0: QR menu over the internet, step 3 (unreleased) — minor
+
+- The QR menu can also **work over the internet** (switch under *Self-ordering*): customers use mobile data or any Wi-Fi, over HTTPS. The till needs
+  internet and a linked cloud account. **Update the server first**; it only passes requests to the till and stores nothing. No migration.
+- Orders from the internet show as *Phone, internet* and have their own, smaller limits.
+
+## 0.32.0: QR menu on customers' phones, step 2 (unreleased) — minor
+
+- Fast food & café: customers can scan a **QR code** and order on their own phone over the store's Wi-Fi, without internet. The order comes to the
+  same **Waiting to pay** list and is paid at the counter. Off until switched on under *Set up fast food > Self-ordering*.
+- The till prints the QR code on the receipt printer or saves an A4 poster, with a second code that joins the customers' Wi-Fi if wanted. It warns
+  when its address changed since the last print. A new code stops all old ones.
+- One unpaid order per phone, limits per address and for all phones. A phone's connection is not encrypted (docs/SPRINT-19.md §6).
+- The kiosk and phones tell customers how long the order waits. No database change, no new package. No change to receipts, totals or tax.
+
+## 0.31.0: self-ordering kiosk, step 1 (unreleased) — minor
+
+- Fast food & café: a second device can be a **kiosk** where customers choose dine-in or take-out, sizes, meals and changes, and send the
+  order. It gets a number (Q12) and shows at once on the cashier's new **Waiting to pay** list; the cashier opens it, changes or discounts it
+  as any other order, and takes the payment. Works over the store's Wi-Fi without internet. Guide and test list: docs/SPRINT-19.md.
+- A kiosk order is a request, not a sale: no receipt, no invoice number, no stock movement, in no total or report until it is paid. The till
+  works out the price again and refuses an order whose total changed. Unpaid orders go away after 15 minutes, or the time the store sets.
+- Off until someone with the food settings right turns it on (*Set up fast food > Self-ordering kiosk*). A kiosk is added with a one-time code
+  and can be removed at any time. It is left only with its own exit PIN.
+- Kiosk security: everything between kiosk and till is encrypted and can't be sent again; limits on orders per kiosk; the store's own time limit
+  for unpaid orders; the cashier can pause kiosks and remove all unpaid orders; a device that tries to break in is blocked and reported; wrong
+  exit PINs wait longer each time. What happens in each case: docs/SPRINT-19.md §6. A kiosk added with an earlier test build must be added again.
+- New local table `self_orders` (migration `S19_SelfOrders`, SQLite only; the app backs up first as always). Nothing new is uploaded and the
+  server is unchanged. No new package. Release Android builds now allow plain HTTP to the device itself (127.0.0.1) for the kiosk's page.
+- The Beta sample store has a meal, sizes and changes in its café menu.
+- To check with the tax practitioner before live use: RMO 24-2023 seems to ask for registration and a Permit to Use for ordering machines.
+  No change to receipts, totals, numbering or tax.
+
 ## Beta: a second app and server to test updates first (unreleased) — minor
 
 - `-p:Beta=true` builds **TindahanMate Beta** (`com.universalpos.app.beta`) from the same code. It installs beside the live app with its own

@@ -77,6 +77,6 @@ public partial class FastOrderPage : ContentPage
         OrderPane.IsVisible = wide || _viewModel.OrderOpen;
         MiddlePane.IsVisible = wide || !_viewModel.OrderOpen;
         CloseOrder.IsVisible = !wide;
-        OrderBar.IsVisible = !wide && !_viewModel.OrderOpen && (_viewModel.Panel is TillPanel.Tiles or TillPanel.Held);
+        OrderBar.IsVisible = !wide && !_viewModel.OrderOpen && (_viewModel.Panel is TillPanel.Tiles or TillPanel.Held or TillPanel.Waiting);
     }
 }

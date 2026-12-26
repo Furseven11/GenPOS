@@ -76,6 +76,8 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
 
     public DbSet<Domain.Food.OpenOrder> OpenOrders => Set<Domain.Food.OpenOrder>();
 
+    public DbSet<Domain.Food.SelfOrder> SelfOrders => Set<Domain.Food.SelfOrder>();
+
     public DbSet<Domain.Food.Recipe> Recipes => Set<Domain.Food.Recipe>();
 
     public DbSet<Domain.Food.KitchenTicket> KitchenTickets => Set<Domain.Food.KitchenTicket>();

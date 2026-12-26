@@ -14,7 +14,7 @@ public sealed class SessionScreens(ICurrentSession session, IServiceProvider ser
     : ISessionScreens
 {
     // Screens that are allowed without a signed-in user.
-    private static readonly string[] PublicRoutes = ["//startup", "//firstrun", "//firstuser", "//signin", "joinaccount"];
+    private static readonly string[] PublicRoutes = ["//startup", "//firstrun", "//firstuser", "//signin", "//kiosk", "joinaccount", "setupkiosk"];
 
     private ContentPage? _lockPage;
     private bool _attached;

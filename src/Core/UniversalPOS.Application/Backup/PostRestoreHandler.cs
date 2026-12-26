@@ -64,9 +64,15 @@ public sealed class PostRestoreHandler(
             var ctx = await deviceContext.GetRequiredAsync(ct);
             foreach (var key in new[] { AppSettingKeys.CloudLinkedAt, AppSettingKeys.CloudRevokedAt, AppSettingKeys.CloudRevokedReason,
                          AppSettingKeys.CloudLastTokenRefreshAt,
-                         AppSettingKeys.DeviceMovedAt })
+                         AppSettingKeys.DeviceMovedAt,
+                         AppSettingKeys.KioskSetup }) // a restored store opens as a store, also from the backup of a kiosk
             {
                 await settings.SetAsync(key, string.Empty, ct);
+            }
+
+            if (restore.Mode == RestoreMode.CopyMasterData)
+            {
+                await settings.SetAsync(AppSettingKeys.SelfOrderTill, string.Empty, ct); // kiosks stay with the first till
             }
 
             var deviceId = ctx.DeviceId;

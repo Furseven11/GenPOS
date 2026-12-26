@@ -53,6 +53,8 @@ public sealed record CartLineInput(
 /// <param name="QuotationId">Sells this quotation or package at its prices; <paramref name="ReservationId"/> picks up a reservation;
 /// <paramref name="JobOrderId"/> bills a repair. At most one of the three.</param>
 /// <param name="FastFood">Rung up on the Fast food and café screen (Sprint 12): paying it makes an order number and a kitchen ticket.</param>
+/// <param name="SelfOrderId">The customer's own order from a kiosk that this cart came from (Sprint 19): paying it takes that order off
+/// the "Waiting to pay" list in the same transaction.</param>
 public sealed record CartInput(
     PriceMode PriceMode,
     IReadOnlyList<CartLineInput> Lines,
@@ -68,7 +70,8 @@ public sealed record CartInput(
     Guid? SalespersonId = null,
     Guid? QuotationId = null,
     Guid? ReservationId = null,
-    Guid? JobOrderId = null)
+    Guid? JobOrderId = null,
+    Guid? SelfOrderId = null)
 {
     public static CartInput Empty { get; } = new(PriceMode.Auto, []);
 }

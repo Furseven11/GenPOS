@@ -111,6 +111,25 @@ internal sealed class OpenOrderRepository(LocalDbContext db) : IOpenOrderReposit
     }
 }
 
+internal sealed class SelfOrderRepository(LocalDbContext db) : ISelfOrderRepository
+{
+    public Task<SelfOrder?> GetAsync(Guid id, CancellationToken cancellationToken = default) => db.SelfOrders.FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+    public Task<SelfOrder?> FindByRequestAsync(Guid deviceId, Guid requestId, CancellationToken cancellationToken = default) =>
+        db.SelfOrders.FirstOrDefaultAsync(o => o.DeviceId == deviceId && o.RequestId == requestId, cancellationToken);
+
+    public async Task<IReadOnlyList<SelfOrder>> ListWaitingAsync(Guid deviceId, CancellationToken cancellationToken = default) =>
+        await db.SelfOrders.Where(o => o.DeviceId == deviceId && o.Status == SelfOrderStatus.Waiting).ToListAsync(cancellationToken);
+
+    public async Task<int> LastNumberAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken = default) =>
+        await db.SelfOrders.Where(o => o.DeviceId == deviceId && o.PlacedAt >= fromUtc).Select(o => (int?)o.Number).MaxAsync(cancellationToken) ?? 0;
+
+    public void Add(SelfOrder order) => db.SelfOrders.Add(order);
+
+    public Task RemoveClosedBeforeAsync(Guid deviceId, DateTimeOffset beforeUtc, CancellationToken cancellationToken = default) =>
+        db.SelfOrders.Where(o => o.DeviceId == deviceId && o.ClosedAt != null && o.ClosedAt < beforeUtc).ExecuteDeleteAsync(cancellationToken);
+}
+
 internal sealed class RecipeRepository(LocalDbContext db) : IRecipeRepository
 {
     public async Task<IReadOnlyList<Recipe>> ListForProductsAsync(Guid tenantId, IReadOnlyCollection<Guid> productIds,

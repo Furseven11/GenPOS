@@ -45,7 +45,8 @@ UniversalPOS/
 │   │   ├── UniversalPOS.Application/       use cases, validators, abstractions (repos, sync, hardware, clock)
 │   │   └── UniversalPOS.Contracts/         API + sync DTOs shared by app and server
 │   ├── Infrastructure/
-│   │   ├── UniversalPOS.Infrastructure/          shared: sync engine core, HTTP client, resilience
+│   │   ├── UniversalPOS.Infrastructure/          shared: sync engine core, HTTP client, resilience,
+│   │   │                                         SelfOrdering (kiosk and phone page, till server, link to the server; SPRINT-19.md)
 │   │   ├── UniversalPOS.Infrastructure.Sqlite/   device DbContext, migrations, repositories, outbox writer
 │   │   └── UniversalPOS.Infrastructure.Postgres/ cloud DbContext, migrations, repositories, inbox processor
 │   ├── Clients/

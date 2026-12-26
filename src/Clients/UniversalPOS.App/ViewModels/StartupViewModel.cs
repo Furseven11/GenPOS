@@ -13,6 +13,7 @@ public sealed partial class StartupViewModel(
     DatabaseInitializer initializer,
     IServiceScopeFactory scopes,
     IAppEnvironment environment,
+    UniversalPOS.Infrastructure.SelfOrdering.SelfOrderServer selfOrdering,
     ILogger<StartupViewModel> logger) : ObservableObject
 {
     /// <summary>Set when this start finished restoring a backup file; the start page shows it once.</summary>
@@ -54,6 +55,12 @@ public sealed partial class StartupViewModel(
 
             // Bring data from an older app version up to date (catalog seed, new permissions). No-op when current.
             await scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Catalog.StartupUpgradeHandler>().RunAsync(environment.AppVersion);
+            if (await scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Food.SelfOrdering.KioskSetupHandler>().GetAsync() is not null)
+            {
+                return (Routes.Kiosk, null);
+            }
+
+            await selfOrdering.RefreshAsync(); // kiosks can order as soon as the till's app is open, also before someone signs in
             var state = await scope.ServiceProvider.GetRequiredService<FirstUserHandler>().GetStartupStateAsync();
             return (state switch
             {

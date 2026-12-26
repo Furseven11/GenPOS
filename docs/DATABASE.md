@@ -291,6 +291,10 @@ functions `tm_provider` may call. Rights: `deployment/cloud/db-roles.sql`.
 `platform.server_errors` (day, source, tenant, route, kind of error, count, last time; no message or value, gone after 90 days). Both are written
 through functions only. `S17_ProviderAdminPage`: four functions for `tm_provider` (docs/SPRINT-17.md §4).
 
+**Sprint 19 self-ordering (SQLite, migration `S19_SelfOrders`)** — `self_orders`: customers' own orders waiting for the cashier (number of the day,
+request id unique, source, name, cart as JSON, total, status, sale_id once paid). Working notes: never uploaded, in no total or report, deleted
+30 days after they close. App settings `selforder.till` (switch, time limit, pause, paired kiosks with their keys, phone menu) and `kiosk.setup` (this device is a kiosk).
+
 **BIR compliance (Phase 4; see `docs/COMPLIANCE-PH.md`)** — `machine_registrations` (terminal_id,
 min, ptu_number, ptu_date, accreditation_number, accreditation_valid_from/to, machine_serial,
 supplier_name/address/tin, status) · `invoice_series` (terminal_id, series_type INV/VOID/RTN,
