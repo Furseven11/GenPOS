@@ -13,6 +13,8 @@
             <Setter Property="MinimumHeightRequest" Value="46" />
             <Setter Property="Padding" Value="12,4" />
             <Setter Property="LineBreakMode" Value="NoWrap" />
+            <!-- FlexLayout counts margins twice and then narrows its buttons, which hid the last word on phones. -->
+            <Setter Property="FlexLayout.Shrink" Value="0" />
         </Style>
         <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="FontFamily" Value="Icons" />
