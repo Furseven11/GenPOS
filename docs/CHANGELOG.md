@@ -3,6 +3,15 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.29.1: the Sell screen on phones (unreleased) — minor
+
+- The red "No shift open" message shows in full above the cart, and a tap on it opens the drawer screen.
+- Buttons no longer lose their last word ("Held carts", "Sales", "E-wallet & bills"), here and on the fast food set-up screens.
+- Phones give the items in the cart more room: the title and initials are left out, and the order buttons, discount and customer rows
+  scroll with the items. Total and Pay stay in view. The PC and tablets keep their layout.
+- A shorter hint in the scan box, and dark clock and battery icons at the top of the screen.
+- No migration, no change to records, totals, numbering or tax.
+
 ## New sign-in screen on phones (unreleased) — minor
 
 - Phones get their own sign-in screen from the owner's concept: light top with a curved edge, blue card, round logo, rounded boxes and a

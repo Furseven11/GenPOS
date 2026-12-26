@@ -19,6 +19,11 @@ public partial class TillPage : ContentPage, IQueryAttributable
         Resources.Add("InvertedBoolConverter", new CommunityToolkit.Maui.Converters.InvertedBoolConverter());
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
+        if (DeviceInfo.Idiom == DeviceIdiom.Phone)
+        {
+            ScrollOptionsWithCart();
+        }
+
         Root.SizeChanged += (_, _) => Arrange();
     }
 
@@ -57,6 +62,19 @@ public partial class TillPage : ContentPage, IQueryAttributable
         base.OnDisappearing();
     }
 
+    /// <summary>
+    /// Phones: the order buttons and the discount and customer rows scroll with the items instead of staying above the
+    /// total, where they left the items no room. The total and Pay stay in view.
+    /// </summary>
+    private void ScrollOptionsWithCart()
+    {
+        foreach (var options in new View[] { OrderButtons, SaleOptions })
+        {
+            ((Layout)options.Parent).Remove(options);
+            CartList.Add(options);
+        }
+    }
+
     /// <summary>Layout only: two columns on wide screens, two rows on narrow ones.</summary>
     private void Arrange()
     {
@@ -83,7 +101,8 @@ public partial class TillPage : ContentPage, IQueryAttributable
         else
         {
             Root.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            Root.RowDefinitions.Add(new RowDefinition(new GridLength(5, GridUnitType.Star)));
+            var cart = DeviceInfo.Idiom == DeviceIdiom.Phone ? 6 : 5;
+            Root.RowDefinitions.Add(new RowDefinition(new GridLength(cart, GridUnitType.Star)));
             Root.RowDefinitions.Add(new RowDefinition(new GridLength(6, GridUnitType.Star)));
             Grid.SetRow(CartPane, 0);
             Grid.SetColumn(CartPane, 0);

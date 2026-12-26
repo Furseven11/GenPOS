@@ -14,6 +14,8 @@
             <Setter Property="MinimumHeightRequest" Value="48" />
             <Setter Property="Padding" Value="12,4" />
             <Setter Property="LineBreakMode" Value="NoWrap" />
+            <!-- FlexLayout counts margins twice and then narrows its buttons, which hid the last word on phones. -->
+            <Setter Property="FlexLayout.Shrink" Value="0" />
         </Style>
         <!-- One category button, for the column (wide) and for the row (handheld). -->
         <DataTemplate x:Key="CategoryButton" x:DataType="vm:ChipRow">
