@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.Application;
 using UniversalPOS.Application.Abstractions;
@@ -57,24 +58,67 @@ public static class SampleStoreBuilder
     private const decimal StartingFund = 2000m;
     private static readonly TimeSpan Manila = TimeSpan.FromHours(8);
 
-    /// <param name="database">The app's own database, still without a business.</param>
+    /// <param name="database">The app's own database, already opened once and still without a business.</param>
     /// <param name="now">The present; the sample month ends the day before.</param>
     public static async Task<SampleStoreResult> BuildAsync(SqliteDatabaseOptions database, ILocalKeyStore keys, string deviceName,
         DevicePlatform platform, string appVersion, DateTimeOffset now, IProgress<SampleProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(keys);
-        var clock = new SampleClock();
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddSingleton<IClock>(clock);
-        services.AddSingleton(keys);
-        services.AddUniversalPosSqlite(database);
-        services.AddUniversalPosSecurity();
-        services.AddUniversalPosApplication();
-        await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
-        await provider.GetRequiredService<DatabaseInitializer>().InitializeAsync(cancellationToken);
-        return await new Run(provider, clock, now, progress, cancellationToken).BuildAsync(deviceName, platform, appVersion);
+
+        // Made next to the app's database and copied in whole at the end: a phone that stops the app halfway leaves the app
+        // still empty, never with half a store.
+        var workPath = database.DatabasePath + ".sample";
+        DeleteWorkFiles(workPath);
+        try
+        {
+            var clock = new SampleClock();
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddSingleton<IClock>(clock);
+            services.AddSingleton(keys);
+            services.AddUniversalPosSqlite(new SqliteDatabaseOptions { DatabasePath = workPath, PhotosDirectory = database.PhotosDirectory });
+            services.AddUniversalPosSecurity();
+            services.AddUniversalPosApplication();
+            await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+            await provider.GetRequiredService<DatabaseInitializer>().InitializeAsync(cancellationToken);
+            var result = await new Run(provider, clock, now, progress, cancellationToken).BuildAsync(deviceName, platform, appVersion);
+            progress?.Report(new SampleProgress("Finishing", 0.99));
+            await CopyIntoAppAsync(provider.GetRequiredService<LocalConnectionStringProvider>().ConnectionString, database, cancellationToken);
+            return result;
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            DeleteWorkFiles(workPath);
+        }
+    }
+
+    /// <summary>SQLite's own copy: one transaction, so the app has either nothing or the whole store. Never over a real business.</summary>
+    private static async Task CopyIntoAppAsync(string sampleConnection, SqliteDatabaseOptions database, CancellationToken ct)
+    {
+        await using var from = new SqliteConnection(sampleConnection);
+        await from.OpenAsync(ct);
+        await using var to = new SqliteConnection(new SqliteConnectionStringBuilder(sampleConnection) { DataSource = database.DatabasePath }.ToString());
+        await to.OpenAsync(ct);
+        await using (var check = to.CreateCommand())
+        {
+            check.CommandText = "SELECT count(*) FROM tenants";
+            if (Convert.ToInt64(await check.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) > 0)
+            {
+                throw new ValidationException("This app already has a store. The sample store is only for a new, empty Beta app.");
+            }
+        }
+
+        from.BackupDatabase(to);
+    }
+
+    private static void DeleteWorkFiles(string path)
+    {
+        foreach (var file in new[] { path, path + "-wal", path + "-shm" })
+        {
+            File.Delete(file);
+        }
     }
 
     private sealed class SampleClock : IClock
@@ -122,7 +166,6 @@ public static class SampleStoreBuilder
             }
 
             await OrdersAsync();
-            Report("Finishing", 0.99);
             As(OwnerUsername);
             var utang = await UseAsync<CustomerHandler, ReceivablesSummary>(h => h.SummaryAsync(cancellationToken: ct));
             var customers = Records("customers.csv").Count;

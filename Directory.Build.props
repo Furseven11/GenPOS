@@ -11,4 +11,12 @@
     <NuGetAuditLevel>high</NuGetAuditLevel>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
+
+  <!-- The Beta app (docs/BETA.md) builds from the same project as the live app. Its files go to another folder, so the two
+       builds never mix, whichever comes first. -->
+  <PropertyGroup Condition="'$(Beta)' == 'true' And '$(MSBuildProjectName)' == 'UniversalPOS.App'">
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)artifacts/beta/obj/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)artifacts/beta/bin/</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+  </PropertyGroup>
 </Project>

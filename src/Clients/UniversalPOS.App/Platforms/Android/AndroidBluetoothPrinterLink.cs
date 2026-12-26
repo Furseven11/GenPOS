@@ -68,7 +68,7 @@ public sealed class AndroidBluetoothPrinterLink : IBluetoothPrinterLink
         });
         if (status != PermissionStatus.Granted)
         {
-            throw new IOException("Allow \"Nearby devices\" for TindahanMate POS in Android settings to use a Bluetooth printer.");
+            throw new IOException($"Allow \"Nearby devices\" for {UniversalPOS.App.Services.AppEdition.ProductName} in Android settings to use a Bluetooth printer.");
         }
 
         if (!adapter.IsEnabled)

@@ -8,5 +8,8 @@ public partial class FirstRunPage : ContentPage
     {
         InitializeComponent();
         BindingContext = viewModel;
+#if BETA
+        UniversalPOS.App.Beta.SampleStoreCard.AddTo(this);
+#endif
     }
 }

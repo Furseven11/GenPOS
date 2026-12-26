@@ -38,6 +38,18 @@ public sealed class SampleStoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_interrupted_fill_leaves_the_app_empty()
+    {
+        using var stop = new CancellationTokenSource();
+        var fill = SampleStoreBuilder.BuildAsync(new SqliteDatabaseOptions { DatabasePath = _db.DatabasePath }, _db.Keys, "Beta phone",
+            DevicePlatform.Android, "0.30.1", DateTimeOffset.UtcNow, new StopAt("Adding customers", stop), stop.Token);
+
+        await Should.ThrowAsync<OperationCanceledException>(() => fill);
+        (await Use<FirstUserHandler, StartupState>(h => h.GetStartupStateAsync())).ShouldBe(StartupState.NotSetUp);
+        System.IO.Directory.GetFiles(_db.Directory, "*.sample*").ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task The_sample_store_is_full_adds_up_and_is_ready_to_sell()
     {
         var steps = new List<SampleProgress>();
@@ -47,6 +59,9 @@ public sealed class SampleStoreTests : IAsyncLifetime
         // The running app was not touched: nobody is signed in.
         _db.Services.GetRequiredService<ICurrentSession>().Current.ShouldBeNull();
         steps[^1].Done.ShouldBeInRange(0.9, 1);
+
+        // Made in a work file and copied in whole; the work file is gone.
+        System.IO.Directory.GetFiles(_db.Directory, "*.sample*").ShouldBeEmpty();
 
         // At least 300 products with stock, some low and some out, as the owner asked (Dec 26).
         var stocked = await _db.WithDbAsync(async db => (await db.StockBalances.ToListAsync()).Count(b => b.OnHand.Value > 0));
@@ -91,5 +106,16 @@ public sealed class SampleStoreTests : IAsyncLifetime
     private sealed class Steps(List<SampleProgress> list) : IProgress<SampleProgress>
     {
         public void Report(SampleProgress value) => list.Add(value);
+    }
+
+    private sealed class StopAt(string step, CancellationTokenSource stop) : IProgress<SampleProgress>
+    {
+        public void Report(SampleProgress value)
+        {
+            if (value.Step.StartsWith(step, StringComparison.Ordinal))
+            {
+                stop.Cancel();
+            }
+        }
     }
 }

@@ -179,6 +179,13 @@ public sealed partial class BirRegistrationViewModel(CommandRunner runner, INavi
     [RelayCommand]
     private async Task SaveAsync()
     {
+        // The Beta app is for testing only (docs/BETA.md): it can never become a registered terminal.
+        if (UniversalPOS.App.Services.AppEdition.IsBeta)
+        {
+            ErrorMessage = "The Beta app cannot be registered with BIR. Register the live app on the store's device.";
+            return;
+        }
+
         if (!TryDate(AccreditationValidFrom, "Accreditation valid from", out var from)
             || !TryDate(AccreditationValidUntil, "Accreditation valid until", out var until)
             || !TryDate(PtuDate, "PTU date", out var ptuDate))

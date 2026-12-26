@@ -33,6 +33,29 @@
     <!-- Warnings are errors here too (restored in Sprint 02; see Directory.Build.props). -->
   </PropertyGroup>
 
+  <!-- The Beta app (docs/BETA.md): "-p:Beta=true" builds the same code as a second app, installed next to the live one.
+       Its id and assembly name must not change either: Android and Windows find its data by them. Its build
+       output is kept apart in Directory.Build.props, so a live build can never pick up a Beta file. -->
+  <PropertyGroup Condition="'$(Beta)' == 'true'">
+    <ApplicationTitle>TindahanMate Beta</ApplicationTitle>
+    <ApplicationId>com.universalpos.app.beta</ApplicationId>
+    <AssemblyName>UniversalPOS.App.Beta</AssemblyName>
+    <DefineConstants>$(DefineConstants);BETA</DefineConstants>
+    <AppIconForeground>Resources\AppIcon\appiconfg_beta.svg</AppIconForeground>
+    <AppIconScale>0.67</AppIconScale>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Beta)' != 'true'">
+    <AppIconForeground>Resources\AppIcon\appiconfg.svg</AppIconForeground>
+    <AppIconScale>0.64</AppIconScale>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Beta)' == 'true'">
+    <EmbeddedResource Include="appsettings.beta.json" LogicalName="appsettings.beta.json" />
+    <ProjectReference Include="../UniversalPOS.SampleStore/UniversalPOS.SampleStore.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Beta)' != 'true'">
+    <Compile Remove="Beta\**" />
+  </ItemGroup>
+
   <!-- Release: not debuggable. Android is trimmed (EF Core needs partial trimming, it uses reflection).
        Windows is NOT trimmed: size doesn't matter on a PC and an untrimmed build is the one verified in Debug. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
@@ -60,10 +83,10 @@
   <ItemGroup>
     <!-- The owner's logo files, used as they are. Android first: it cuts the icon to a circle or square, so the logo is smaller there. -->
     <MauiIcon Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'"
-              Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg"
-              ForegroundScale="0.64" Color="#155EEF" />
+              Include="Resources\AppIcon\appicon.svg" ForegroundFile="$(AppIconForeground)"
+              ForegroundScale="$(AppIconScale)" Color="#155EEF" />
     <MauiIcon Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'"
-              Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#155EEF" />
+              Include="Resources\AppIcon\appicon.svg" ForegroundFile="$(AppIconForeground)" Color="#155EEF" />
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#155EEF" BaseSize="288,288" />
     <MauiImage Include="Resources\Images\brand_mark.svg" BaseSize="56,56" />
     <!-- The same drawing as the splash screen, for the loading page that takes over from it (Pages/StartupPage.xaml). Keep both

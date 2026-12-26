@@ -143,7 +143,11 @@ public sealed class ChromeLayout : Grid
         };
         _main.Add(_topBar, 0, 0);
         _main.Add(_searchRow, 0, 1);
-        _main.Add(new VerticalStackLayout { Spacing = 0, Children = { new BoxView { HeightRequest = 1, Color = Res("CardBorder") }, _busy } }, 0, 2);
+        var underBar = new VerticalStackLayout { Spacing = 0, Children = { new BoxView { HeightRequest = 1, Color = Res("CardBorder") }, _busy } };
+#if BETA
+        underBar.Insert(0, new UniversalPOS.App.Beta.BetaStrip());
+#endif
+        _main.Add(underBar, 0, 2);
         _main.Add(new ContentPresenter(), 0, 3);
         _main.Add(_resultsShade, 0, 3);
         _main.Add(_results, 0, 3);

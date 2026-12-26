@@ -21,7 +21,12 @@ public static class EscPos
         ArgumentNullException.ThrowIfNull(receipt);
         using var ms = new MemoryStream();
         ms.Write(Init);
-        foreach (var line in receipt.Lines)
+#if BETA
+        IReadOnlyList<ReceiptLine> lines = [.. UniversalPOS.App.Beta.BetaPaper.Mark, .. receipt.Lines, .. UniversalPOS.App.Beta.BetaPaper.Mark];
+#else
+        var lines = receipt.Lines;
+#endif
+        foreach (var line in lines)
         {
             if (line is ReceiptBarcodeLine barcode)
             {

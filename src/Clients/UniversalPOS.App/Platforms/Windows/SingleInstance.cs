@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using UniversalPOS.App.Services;
 
 namespace UniversalPOS.App.WinUI;
 
@@ -9,7 +10,7 @@ namespace UniversalPOS.App.WinUI;
 /// </summary>
 internal static class SingleInstance
 {
-    private const string Name = @"Local\com.universalpos.app";
+    private const string Name = AppEdition.WindowsInstanceName;
 
     /// <summary>Time for a copy that is just closing (update, restore) to finish.</summary>
     private static readonly TimeSpan ClosingTime = TimeSpan.FromSeconds(5);
@@ -34,8 +35,8 @@ internal static class SingleInstance
         if (!alone)
         {
             const uint informationInFront = 0x40 | 0x10000;
-            _ = MessageBox(IntPtr.Zero, "TindahanMate POS is already open. Use the window that is open, or close it first.",
-                "TindahanMate POS", informationInFront);
+            _ = MessageBox(IntPtr.Zero, AppEdition.ProductName + " is already open. Use the window that is open, or close it first.",
+                AppEdition.ProductName, informationInFront);
             Environment.Exit(0);
         }
     }

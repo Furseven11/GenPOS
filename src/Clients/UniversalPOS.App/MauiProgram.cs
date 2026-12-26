@@ -141,6 +141,9 @@ public static class MauiProgram
         services.AddSingleton<AppShell>();
         AddScreen<StartupPage, StartupViewModel>(services);
         AddScreen<FirstRunPage, FirstRunViewModel>(services);
+#if BETA
+        services.AddTransient<UniversalPOS.App.Beta.SampleStoreViewModel>();
+#endif
         AddScreen<FirstUserPage, FirstUserViewModel>(services);
         AddScreen<JoinAccountPage, JoinAccountViewModel>(services);
         AddScreen<SignInPage, SignInViewModel>(services);
@@ -264,7 +267,7 @@ public static class MauiProgram
     private static void LoadConfiguration(ConfigurationManager configuration)
     {
         var assembly = Assembly.GetExecutingAssembly();
-        foreach (var name in new[] { "appsettings.json", "appsettings.local.json" })
+        foreach (var name in new[] { "appsettings.json", "appsettings.beta.json", "appsettings.local.json" })
         {
             using var stream = assembly.GetManifestResourceStream(name);
             if (stream is not null)
