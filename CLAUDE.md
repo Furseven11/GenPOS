@@ -163,6 +163,9 @@ Rules that protect the device's data (the SQLite database lives inside the app's
 - The keystore file and passwords never go into git. Locally: outside the repo, path and passwords in
   user-secrets or environment variables. In CI: GitHub Actions secrets (base64 keystore). Tell the owner
   to back the keystore up somewhere safe; losing it means no more updates for installed devices.
+- The **Beta app** (`-p:Beta=true`, `com.universalpos.app.beta`, docs/BETA.md) is for testing only and lives beside the live app with
+  its own data and server. Updates go to Beta first, then live from the same commit. Anything named per device or per server needs a
+  different name in Beta (`AppEdition.cs`, `docker-compose.beta.yml`; `BetaEditionTests` checks). Never put sample data in the live app.
 - `ApplicationVersion` (Android versionCode) increases with every release; `ApplicationDisplayVersion`
   follows `X.Y.Z`.
 - Never call `adb uninstall`, "clear data", or `adb install` without `-r` on a device that holds real

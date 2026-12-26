@@ -19,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Servers/UniversalPOS.Cloud.Api/UniversalPOS.Cloud.Api.csproj" />
     <ProjectReference Include="../../src/Infrastructure/UniversalPOS.Infrastructure.Sqlite/UniversalPOS.Infrastructure.Sqlite.csproj" />
+    <ProjectReference Include="../../src/Clients/UniversalPOS.SampleStore/UniversalPOS.SampleStore.csproj" />
   </ItemGroup>
 
   <ItemGroup>

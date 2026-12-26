@@ -11,13 +11,17 @@
   shows "Windows protected your PC" on first run: click "More info" -> "Run anyway".
   See docs/DEVELOPMENT.md §6b.
 
+.PARAMETER Beta
+  Builds the Beta app instead (docs/BETA.md): TindahanMateBeta-Setup-<version>-win-x64.exe, installed next to the live app.
+
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File build\windows\Build-WindowsInstaller.ps1
 #>
 [CmdletBinding()]
 param(
     [string] $Configuration = 'Release',
-    [string] $IsccPath
+    [string] $IsccPath,
+    [switch] $Beta
 )
 
 $ErrorActionPreference = 'Stop'
@@ -26,7 +30,10 @@ Set-StrictMode -Version Latest
 $repoRoot   = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $appProject = Join-Path $repoRoot 'src\Clients\UniversalPOS.App\UniversalPOS.App.csproj'
 $issFile    = Join-Path $PSScriptRoot 'TindahanMatePOS.iss'
-$publishDir = Join-Path $repoRoot 'artifacts\windows\publish'
+$publishDir = Join-Path $repoRoot $(if ($Beta) { 'artifacts\beta\windows' } else { 'artifacts\windows\publish' })
+$product    = if ($Beta) { 'TindahanMate Beta' } else { 'TindahanMate POS' }
+$filePrefix = if ($Beta) { 'TindahanMateBeta' } else { 'TindahanMatePOS' }
+$exeName    = if ($Beta) { 'UniversalPOS.App.Beta.exe' } else { 'UniversalPOS.App.exe' }
 $outputDir  = Join-Path $repoRoot 'artifacts\windows'
 $tfm        = 'net10.0-windows10.0.19041.0'
 
@@ -35,7 +42,7 @@ $tfm        = 'net10.0-windows10.0.19041.0'
 $versionNode = $csproj.SelectSingleNode('//ApplicationDisplayVersion')
 if (-not $versionNode) { throw "ApplicationDisplayVersion not found in $appProject" }
 $version = $versionNode.InnerText.Trim()
-Write-Host "TindahanMate POS $version ($Configuration)" -ForegroundColor Cyan
+Write-Host "$product $version ($Configuration)" -ForegroundColor Cyan
 
 # Find ISCC.exe (Inno Setup 6): parameter, PATH, machine install, per-user (winget) install.
 if (-not $IsccPath) {
@@ -53,7 +60,8 @@ if (-not $IsccPath) {
 
 # 1. Publish. Clean the folder first so no file from an older build ends up in the installer.
 if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
-& dotnet publish $appProject `
+$edition = @(if ($Beta) { '-p:Beta=true' })
+& dotnet publish $appProject @edition `
     -f $tfm `
     -c $Configuration `
     -p:RuntimeIdentifierOverride=win-x64 `
@@ -63,14 +71,15 @@ if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
     -o $publishDir
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
 
-$exe = Join-Path $publishDir 'UniversalPOS.App.exe'
-if (-not (Test-Path $exe)) { throw "Publish output has no UniversalPOS.App.exe: $publishDir" }
+$exe = Join-Path $publishDir $exeName
+if (-not (Test-Path $exe)) { throw "Publish output has no ${exeName}: $publishDir" }
 
 # 2. Installer.
-& $IsccPath "/DAppVersion=$version" "/DSourceDir=$publishDir" "/DOutputDir=$outputDir" $issFile
+$issEdition = @(if ($Beta) { '/DBeta' })
+& $IsccPath @issEdition "/DAppVersion=$version" "/DSourceDir=$publishDir" "/DOutputDir=$outputDir" $issFile
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
 
-$setup = Join-Path $outputDir "TindahanMatePOS-Setup-$version-win-x64.exe"
+$setup = Join-Path $outputDir "$filePrefix-Setup-$version-win-x64.exe"
 $hash  = (Get-FileHash $setup -Algorithm SHA256).Hash
 Write-Host ""
 Write-Host "Installer: $setup" -ForegroundColor Green

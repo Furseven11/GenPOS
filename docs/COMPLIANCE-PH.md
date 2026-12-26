@@ -60,6 +60,8 @@ thresholds that are marked *configurable*.
 
 - **No training mode, no-sale mode** or any mode that completes a sale without recording it, in any
   build that can be installed on a business terminal. Demo/testing uses separate dev builds on test devices.
+  The Beta app (docs/BETA.md) is not a business build: it is a separate app that marks every screen and print as BETA and refuses
+  BIR registration. The live app has no such mode and none of its code.
 - **Non-resettable accumulated grand total** per terminal, stored durably and backed up.
 - **Z-reading** (end of day, one per business day per terminal): Z-counter, reset counter, beginning and
   ending invoice numbers, previous and present accumulated grand total, gross sales, discounts by type,

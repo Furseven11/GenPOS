@@ -20,6 +20,9 @@
 .PARAMETER Platforms
   Which built installers to include (default both). A platform left out keeps its live entry.
 
+.PARAMETER Beta
+  Prepares the Beta app's update instead (docs/BETA.md): its own installers, artifacts\updates-beta and pos-beta address.
+
 .EXAMPLE
   .\build\updates\New-UpdateManifest.ps1 -Notes "E-wallet fixes"
 #>
@@ -27,10 +30,11 @@
 param(
     [string] $Notes = '',
     [string] $MinVersion = '',
-    [string] $BaseUrl = 'https://pos.fourseventechnology.com/updates/',
+    [string] $BaseUrl = '',
     [ValidateSet('android', 'windows')]
     [string[]] $Platforms = @('android', 'windows'),
-    [switch] $Offline
+    [switch] $Offline,
+    [switch] $Beta
 )
 
 $ErrorActionPreference = 'Stop'
@@ -38,15 +42,17 @@ Set-StrictMode -Version Latest
 
 $repoRoot   = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $appProject = Join-Path $repoRoot 'src\Clients\UniversalPOS.App\UniversalPOS.App.csproj'
-$outDir     = Join-Path $repoRoot 'artifacts\updates'
+$outDir     = Join-Path $repoRoot $(if ($Beta) { 'artifacts\updates-beta' } else { 'artifacts\updates' })
+$filePrefix = if ($Beta) { 'TindahanMateBeta' } else { 'TindahanMatePOS' }
+if (-not $BaseUrl) { $BaseUrl = "https://$(if ($Beta) { 'pos-beta' } else { 'pos' }).fourseventechnology.com/updates/" }
 if (-not $BaseUrl.EndsWith('/')) { $BaseUrl += '/' }
 
 [xml] $csproj = Get-Content $appProject
 $version = $csproj.SelectSingleNode('//ApplicationDisplayVersion').InnerText.Trim()
 
 $candidates = [ordered]@{
-    android = Join-Path $repoRoot "artifacts\android\TindahanMatePOS-$version-android.apk"
-    windows = Join-Path $repoRoot "artifacts\windows\TindahanMatePOS-Setup-$version-win-x64.exe"
+    android = Join-Path $repoRoot "artifacts\android\$filePrefix-$version-android.apk"
+    windows = Join-Path $repoRoot "artifacts\windows\$filePrefix-Setup-$version-win-x64.exe"
 }
 
 # Start from the live manifest so the platform not built this time keeps its entry.
@@ -115,6 +121,6 @@ Write-Host ""
 Write-Host "Update release $version ready in $outDir" -ForegroundColor Green
 $built | ForEach-Object { Write-Host "  $_" }
 Write-Host ""
-Write-Host "Upload to the 'updates' folder of pos.fourseventechnology.com, in this order:"
+Write-Host "Copy to the updates folder behind $BaseUrl, in this order:"
 Write-Host "  1. the installer file(s)   2. .htaccess (first time only)   3. manifest.json (last)"
 Write-Host "Check: $($BaseUrl)manifest.json shows version $version."

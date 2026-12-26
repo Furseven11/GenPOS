@@ -27,6 +27,18 @@
 
   Needs: WinSCP (winget install --id WinSCP.WinSCP -e) plus what the build scripts need.
 
+  Beta first (docs/BETA.md): -Beta builds the Beta app and never uploads to Hostinger. After testing it, run the same
+  command without -Beta from the same commit.
+
+.PARAMETER SendTo
+  Your sign-in on the store's own server, e.g. posadmin@192.168.1.78. Copies the files there with SSH instead of
+  Hostinger: the Beta release to the Beta updates folder, a live release (it asks first) to the live one. SSH asks for its
+  key's passphrase, the server for the sudo password.
+
+.EXAMPLE
+  .\build\release\Publish-Release.ps1 -Beta -Version 0.31.0 -Notes "Try the new reports" -SendTo posadmin@192.168.1.78
+  The Beta app, built and offered to the devices that have it.
+
 .EXAMPLE
   .\build\release\Publish-Release.ps1 -Setup
   One time: enter the FTP account details, confirm the server fingerprint, test the connection.
@@ -54,7 +66,10 @@ param(
     [switch] $ForgetPassword,
     [switch] $AllowDirty,
     [switch] $Force,
-    [string] $BaseUrl = 'https://pos.fourseventechnology.com/updates/'
+    [switch] $Beta,
+    [ValidatePattern('^$|^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$')]
+    [string] $SendTo = '',
+    [string] $BaseUrl = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -64,10 +79,13 @@ $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is very slow on P
 
 $repoRoot   = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $appProject = Join-Path $repoRoot 'src\Clients\UniversalPOS.App\UniversalPOS.App.csproj'
-$updatesDir = Join-Path $repoRoot 'artifacts\updates'
+$updatesDir = Join-Path $repoRoot $(if ($Beta) { 'artifacts\updates-beta' } else { 'artifacts\updates' })
 $configDir  = Join-Path $env:APPDATA 'TindahanMate\release'
 $configFile = Join-Path $configDir 'upload.json'
 $secretFile = Join-Path $configDir 'upload.secret'
+$liveUrl = 'https://pos.fourseventechnology.com/updates/'
+$betaUrl = 'https://pos-beta.fourseventechnology.com/updates/'
+if (-not $BaseUrl) { $BaseUrl = if ($Beta) { $betaUrl } else { $liveUrl } }
 if (-not $BaseUrl.EndsWith('/')) { $BaseUrl += '/' }
 if (-not $BaseUrl.StartsWith('https://')) { throw "BaseUrl must be https:// (devices refuse anything else)." }
 
@@ -272,7 +290,22 @@ if ($liveManifest -and $liveManifest.releases) {
         }
     }
 }
-Write-Host "Release $newVersion for: $($platforms -join ', ')"
+Write-Host "$(if ($Beta) { 'BETA release' } else { 'Release' }) $newVersion for: $($platforms -join ', ')"
+
+if (-not $Beta) {
+    # The owner's rule (Dec 26, 2026): updates are tested in the Beta app first. A reminder, not a lock.
+    $tested = $null
+    try {
+        $r = Invoke-WebRequest -Uri ($betaUrl + 'manifest.json?nocache=' + [DateTime]::UtcNow.Ticks) -UseBasicParsing -TimeoutSec 15
+        $tested = $r.Content | ConvertFrom-Json
+    } catch { Write-Verbose "No Beta manifest: $($_.Exception.Message)" }
+    foreach ($p in $platforms) {
+        $prop = if ($tested -and $tested.releases) { $tested.releases.PSObject.Properties[$p] }
+        if (-not $prop -or $prop.Value.version -ne $newVersion) {
+            Write-Host "REMINDER: $newVersion for $p was not released to the Beta app first (docs/BETA.md)." -ForegroundColor Yellow
+        }
+    }
+}
 
 if ($Version) {
     Write-Step "Setting the app version to $Version"
@@ -287,16 +320,16 @@ if ($Version) {
 if (-not $SkipBuild) {
     if ($platforms -contains 'android') {
         Write-Step 'Building the Android APK (asks for the keystore password)'
-        & (Join-Path $repoRoot 'build\android\Build-AndroidApk.ps1')
+        & (Join-Path $repoRoot 'build\android\Build-AndroidApk.ps1') -Beta:$Beta
     }
     if ($platforms -contains 'windows') {
         Write-Step 'Building the Windows setup'
-        & (Join-Path $repoRoot 'build\windows\Build-WindowsInstaller.ps1')
+        & (Join-Path $repoRoot 'build\windows\Build-WindowsInstaller.ps1') -Beta:$Beta
     }
 }
 
 Write-Step 'Writing manifest.json'
-& (Join-Path $repoRoot 'build\updates\New-UpdateManifest.ps1') -Notes $Notes -MinVersion $MinVersion -BaseUrl $BaseUrl -Platforms $platforms
+& (Join-Path $repoRoot 'build\updates\New-UpdateManifest.ps1') -Notes $Notes -MinVersion $MinVersion -BaseUrl $BaseUrl -Platforms $platforms -Beta:$Beta
 
 # Re-check every hash in the new manifest against the files we are about to upload.
 $manifestPath = Join-Path $updatesDir 'manifest.json'
@@ -314,12 +347,36 @@ foreach ($p in $platforms) {
 }
 Write-Host "Local check OK: $(($uploads | ForEach-Object { $_.Name }) -join ', ')"
 
-if ($NoUpload) {
+if ($NoUpload -or ($Beta -and -not $SendTo)) {
     Write-Host ""
-    Write-Host "Not uploaded (-NoUpload). Files are in $updatesDir" -ForegroundColor Green
+    Write-Host "Not uploaded. Files are in $updatesDir" -ForegroundColor Green
+    if ($Beta) { Write-Host "To offer them to the Beta devices, add  -SkipBuild -SendTo posadmin@<server>  (docs/BETA.md)." }
     return
 }
 
+if ($SendTo) {
+    if (-not (Get-Command ssh -ErrorAction SilentlyContinue) -or -not (Get-Command scp -ErrorAction SilentlyContinue)) {
+        throw "ssh/scp not found. Turn on Windows Settings > System > Optional features > OpenSSH Client."
+    }
+    $remoteDir = if ($Beta) { '/srv/tindahanmate/beta/updates' } else { '/srv/tindahanmate/updates' }
+    if (-not $Beta -and -not (Confirm-Yes "Send $newVersion to the LIVE app, for every store device?")) { throw "Not sent." }
+    Write-Step "Copying to $remoteDir on the server"
+    $names = @($uploads | ForEach-Object { $_.Name })
+    foreach ($n in $names) { if ($n -notmatch '^[A-Za-z0-9.-]+$') { throw "Unexpected file name: $n" } }
+    $drop = "tm-release-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
+    & ssh $SendTo "mkdir -m 700 $drop"
+    if ($LASTEXITCODE -ne 0) { throw "ssh failed ($LASTEXITCODE). Nothing was changed for the devices." }
+    Push-Location $updatesDir   # plain names: scp reads the C: of a full path as a server name
+    try { & scp -q @names 'manifest.json' "${SendTo}:$drop/" } finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0) { throw "scp failed ($LASTEXITCODE). Nothing was changed for the devices." }
+    # Installers first; manifest.json last and swapped in one move, so no device sees it before its files are there.
+    $put = 'sudo install -o fursevenpos -g fursevenpos -m 644'
+    $steps = @("sudo test -d $remoteDir") + @($names | ForEach-Object { "$put $drop/$_ $remoteDir/$_" }) +
+        @("$put $drop/manifest.json $remoteDir/manifest.json.new", "sudo mv $remoteDir/manifest.json.new $remoteDir/manifest.json", "rm -r $drop")
+    & ssh -t $SendTo ($steps -join ' && ')
+    if ($LASTEXITCODE -ne 0) { throw "The server refused a step ($LASTEXITCODE). Is the $(if ($Beta) { 'Beta server installed (docs/BETA.md)' } else { 'server ready' })? The files are still in ~/$drop there." }
+}
+else {
 Import-WinScp
 $cfg = Read-UploadConfig
 Write-Step "Uploading over $($cfg.protocol.ToUpperInvariant()) to $($cfg.host) (fingerprint pinned)"
@@ -358,6 +415,7 @@ finally {
     $session.Dispose()
     $password = $null
 }
+}
 
 Write-Step "Checking what devices will download ($BaseUrl)"
 $live = $null
@@ -391,5 +449,5 @@ if (-not $SkipDownloadCheck) {
 }
 
 Write-Host ""
-Write-Host "Release $newVersion is live. Devices will see it within 6 hours, or at once with Settings > App updates > Check now." -ForegroundColor Green
+Write-Host "$(if ($Beta) { 'Beta release' } else { 'Release' }) $newVersion is live. $(if ($Beta) { 'Beta devices' } else { 'Devices' }) will see it within 6 hours, or at once with Settings > App updates > Check now." -ForegroundColor Green
 if ($Version) { Write-Host "Remember to commit and push the version bump." -ForegroundColor Yellow }

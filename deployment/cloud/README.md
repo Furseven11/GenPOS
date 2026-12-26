@@ -183,6 +183,11 @@ Release builds keep `https://pos.fourseventechnology.com/` and refuse plain HTTP
 See [STEP-4-INTERNET.md](STEP-4-INTERNET.md): Cloudflare Tunnel to https://pos.fourseventechnology.com (no router or
 shared Caddy change), `tm-backup.sh offsite` with rclone, and `scripts/05-ups-nut.sh`.
 
+## The Beta copy
+
+A second, separate copy on the same machine for testing updates first: `scripts/tm-beta.sh` with `docker-compose.beta.yml`.
+Steps are in [docs/BETA.md](../../docs/BETA.md), part 3. It never uses this folder's `.env`, volumes or tunnel.
+
 ## Stop or remove
 
 ```bash

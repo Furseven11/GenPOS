@@ -243,6 +243,13 @@ When the VPS takes over in the cloud phase, `pos` points to the VPS and the same
 in `appsettings.local.json`, run `python -m http.server 8080` in `artifacts\updates`, and use *Check for updates now*.
 Debug builds allow http for this; release builds never do. (On Android, the Debug network config must allow that host.)
 
+## 6c-2. The Beta app: test every update before it goes live
+
+`-Beta` on the build and release scripts makes a second app that installs beside the live one, with its own data and server.
+Never build it by changing the live identity: see [BETA.md](BETA.md) for the steps, the sample store and the Beta server.
+In Visual Studio the live app is built as always; for a Beta debug build use
+`dotnet build src/Clients/UniversalPOS.App -t:Run -f net10.0-android -p:Beta=true`.
+
 ## 6d. Secure upload to Hostinger (one-time setup)
 
 `Publish-Release.ps1` never uses plain FTP. It needs the free WinSCP: `winget install --id WinSCP.WinSCP -e`, then

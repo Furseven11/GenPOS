@@ -32,6 +32,18 @@ public sealed class PageProblemTests(PortalFactory factory)
         (await answer.Content.ReadAsStringAsync()).ShouldContain("This page was open too long");
     }
 
+    /// <summary>The Beta copy of the server (docs/BETA.md) says so on every page; the live portal never does.</summary>
+    [Fact]
+    public async Task Only_the_beta_copy_says_that_it_is_for_testing()
+    {
+        await using var beta = factory.WithWebHostBuilder(b => b.UseSetting("Portal:TestCopy", "BETA"));
+        using var betaClient = beta.CreateClient(NoRedirect);
+        using var liveClient = factory.CreateClient(NoRedirect);
+        var login = new Uri("/login", UriKind.Relative);
+        (await betaClient.GetStringAsync(login)).ShouldContain("BETA: for testing only");
+        (await liveClient.GetStringAsync(login)).ShouldNotContain("test-copy");
+    }
+
     [Fact]
     public async Task Too_many_requests_get_a_page_and_how_long_to_wait()
     {
