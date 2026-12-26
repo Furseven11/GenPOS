@@ -118,7 +118,7 @@ public static class SearchPlaces
         Setting("Cloud account", "cloud account link sync online backup", "cloudaccount", [Permissions.BusinessLink]),
         Setting("Sync with the cloud", "sync upload cloud server online waiting not synced records", "sync", Everyone),
         Setting("App updates", "app update updates new version upgrade install download check for updates", "settings", Everyone),
-        Setting("Change my PIN or password", "change pin password my account credentials", "changecredentials", Everyone),
+        Setting("PIN, password and fingerprint", "change my pin or password finger print fingerprint unlock account credentials", "changecredentials", Everyone),
     ];
 
     /// <summary>The places that match every word of <paramref name="text"/>, best match first.</summary>

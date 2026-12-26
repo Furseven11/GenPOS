@@ -486,7 +486,7 @@ public sealed partial class HomeViewModel : PageViewModel
             CanOnlyUnlockUsers ? new Tile(Icons.Lock, "Unlock users", "For someone who typed a wrong PIN too often.", Routes.LockedUsers) : null,
             CanManageRoles ? new Tile(Icons.VerifiedUser, "Roles and permissions", "What a cashier, manager or owner may do.", Routes.Roles) : null,
             CanEditSettings ? new Tile(Icons.Tune, "Security settings", "Auto-lock, wrong PIN limit and approvals.", Routes.SecuritySettings) : null,
-            new Tile(Icons.Password, "Change my PIN or password", "Only for your own sign-in.", Routes.ChangeCredentials),
+            new Tile(Icons.Password, "PIN, password and fingerprint", "Only for your own sign-in.", Routes.ChangeCredentials),
             CanViewAudit ? new Tile(Icons.History, "Audit log", "Who did what, and when.", Routes.AuditLog) : null,
         ]),
         ("Receipts and BIR",

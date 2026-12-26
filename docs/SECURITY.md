@@ -83,6 +83,15 @@ Local access control (Sprint 02): PINs and passwords hashed with ASP.NET Core Id
 failed-attempt counts and lockouts stored in the database; manager approvals single-use and short-lived (in memory);
 permission checks in the Application layer for every command; denials and approvals written to the audit chain.
 
+Fingerprint (0.30.0, `FingerprintHandler`, `AndroidFingerprintVault`), Android 10+ with a strong (class 3) reader:
+- Android never says which saved finger was used, so a device holds fingerprint sign-in for **one** user, turned on by that user with
+  their PIN (wrong PINs count towards lockout). The screen warns that every finger saved in the phone opens that account.
+- What the finger opens is the user id and a SHA-256 of the PIN hash, encrypted with an Android Keystore AES-GCM key that works once per
+  accepted finger. The phone's secure hardware does the check; there is no "accepted" flag to fake. The ciphertext is in SecureStorage.
+- Turned off by itself when the PIN is changed or reset (also from the portal), and by Android when a finger is added.
+- Lockout, disabled users and store access apply as with a PIN. Manager approvals never take a fingerprint. Not in backups.
+- Audited: `user.fingerprint_turned_on`, `user.fingerprint_turned_off`, and `method` on `session.signed_in` and `session.resumed`.
+
 ## 4. Cloud API and Admin portal
 
 - Tenant, branch and permissions are derived from the authenticated principal; client-sent IDs are

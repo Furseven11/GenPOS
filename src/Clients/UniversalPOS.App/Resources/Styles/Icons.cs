@@ -79,4 +79,5 @@ public static class Icons
     public const string FormatSize = "\uE245";
     public const string Blender = "\uEFE3";
     public const string Password = "\uF042";
+    public const string Fingerprint = "\uE90D";
 }

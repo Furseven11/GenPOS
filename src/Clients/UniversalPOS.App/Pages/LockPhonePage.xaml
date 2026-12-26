@@ -66,6 +66,8 @@
                                             </Grid>
                                         </Border>
 
+                                        <Label Text="{Binding InfoMessage}" Style="{StaticResource PhoneOnCard}" IsVisible="{Binding HasInfo}" />
+
                                         <!-- Wrong PIN, lockout and other messages, right under the box they belong to. -->
                                         <Border Style="{StaticResource ErrorPanel}" StrokeShape="RoundRectangle 16" IsVisible="{Binding HasError}">
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
@@ -80,9 +82,13 @@
 
                                         <Label Text="{Binding AutoHint}" Style="{StaticResource PhoneOnCard}" IsVisible="{Binding HasAutoHint}" />
 
-                                        <controls:LoadingButton Text="Unlock" LoadingText="Unlocking…" Command="{Binding UnlockCommand}" IsLoading="{Binding IsBusy}"
-                                                                ButtonStyle="{StaticResource PhoneWhiteButton}" SpinnerColor="{StaticResource Primary}"
-                                                                WidthRequest="220" HorizontalOptions="Center" />
+                                        <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
+                                            <controls:LoadingButton Text="Unlock" LoadingText="Unlocking…" Command="{Binding UnlockCommand}" IsLoading="{Binding IsBusy}"
+                                                                    ButtonStyle="{StaticResource PhoneWhiteButton}" SpinnerColor="{StaticResource Primary}"
+                                                                    WidthRequest="200" />
+                                            <Button Text="{x:Static icons:Icons.Fingerprint}" Style="{StaticResource PhoneFingerButton}" IsVisible="{Binding ShowFingerprint}"
+                                                    Command="{Binding UseFingerprintCommand}" SemanticProperties.Description="Use fingerprint" />
+                                        </HorizontalStackLayout>
                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                                             <Button Text="Use password" Style="{StaticResource PhoneTextButton}" IsVisible="{Binding UsePin}"
                                                     Command="{Binding TogglePasswordCommand}" />

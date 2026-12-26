@@ -4,9 +4,17 @@ namespace UniversalPOS.App.Pages;
 
 public partial class ChangeCredentialsPage : ContentPage
 {
+    private readonly ChangeCredentialsViewModel _viewModel;
+
     public ChangeCredentialsPage(ChangeCredentialsViewModel viewModel)
     {
         InitializeComponent();
-        BindingContext = viewModel;
+        BindingContext = _viewModel = viewModel;
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        await _viewModel.LoadAsync();
     }
 }

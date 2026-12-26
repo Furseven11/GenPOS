@@ -62,6 +62,12 @@
                                                 </DataTemplate>
                                             </BindableLayout.ItemTemplate>
                                         </VerticalStackLayout>
+                                        <Button Text="{Binding FingerprintName}" Style="{StaticResource PhoneTextButton}" IsVisible="{Binding ShowFingerprintName}"
+                                                Command="{Binding UseFingerprintCommand}">
+                                            <Button.ImageSource>
+                                                <FontImageSource Glyph="{x:Static icons:Icons.Fingerprint}" FontFamily="Icons" Size="28" Color="White" />
+                                            </Button.ImageSource>
+                                        </Button>
                                         <ActivityIndicator Color="White" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="32" />
                                         <Label Text="Name not here? Ask the owner to add you." Style="{StaticResource PhoneOnCard}" Margin="0,4,0,10" />
                                     </VerticalStackLayout>
@@ -130,9 +136,13 @@
 
                                         <Label Text="{Binding AutoHint}" Style="{StaticResource PhoneOnCard}" IsVisible="{Binding HasAutoHint}" />
 
-                                        <controls:LoadingButton Text="Sign in" LoadingText="Signing in…" Command="{Binding SignInCommand}" IsLoading="{Binding IsBusy}"
-                                                                ButtonStyle="{StaticResource PhoneWhiteButton}" SpinnerColor="{StaticResource Primary}"
-                                                                WidthRequest="220" HorizontalOptions="Center" />
+                                        <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
+                                            <controls:LoadingButton Text="Sign in" LoadingText="Signing in…" Command="{Binding SignInCommand}" IsLoading="{Binding IsBusy}"
+                                                                    ButtonStyle="{StaticResource PhoneWhiteButton}" SpinnerColor="{StaticResource Primary}"
+                                                                    WidthRequest="200" />
+                                            <Button Text="{x:Static icons:Icons.Fingerprint}" Style="{StaticResource PhoneFingerButton}" IsVisible="{Binding ShowFingerprint}"
+                                                    Command="{Binding UseFingerprintCommand}" SemanticProperties.Description="Use fingerprint" />
+                                        </HorizontalStackLayout>
                                         <Grid>
                                             <Button Text="Use password instead" Style="{StaticResource PhoneTextButton}" IsVisible="{Binding UsePin}"
                                                     Command="{Binding TogglePasswordCommand}" />
