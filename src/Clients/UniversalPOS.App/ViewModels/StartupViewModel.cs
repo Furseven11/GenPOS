@@ -18,8 +18,9 @@ public sealed partial class StartupViewModel(
     /// <summary>Set when this start finished restoring a backup file; the start page shows it once.</summary>
     public string? RestoreMessage { get; private set; }
 
+    /// <summary>What went wrong; only shown with <see cref="HasError"/>.</summary>
     [ObservableProperty]
-    public partial string Status { get; set; } = "Opening local database…";
+    public partial string Status { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial bool HasError { get; set; }

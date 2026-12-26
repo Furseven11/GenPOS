@@ -1,16 +1,16 @@
 <section class="kpis" aria-label="Sales">
     <div class="kpi">
-        <div class="kpi-label"><Icon Name="payments" /> Net sales</div>
+        <div class="kpi-label"><Icon Name="sell" /> Net sales</div>
         <div class="kpi-value">@Fmt.Peso(Business.Net)</div>
         <div class="kpi-note">VAT included, returns taken off, voids left out</div>
     </div>
     <div class="kpi">
-        <div class="kpi-label"><Icon Name="receipt_long" /> Sales</div>
+        <div class="kpi-label"><Icon Name="receipt" /> Sales</div>
         <div class="kpi-value">@Fmt.Count(Business.Sales)</div>
         <div class="kpi-note">Receipts with something from this business</div>
     </div>
     <div class="kpi">
-        <div class="kpi-label"><Icon Name="trending_up" /> Gross profit</div>
+        <div class="kpi-label"><Icon Name="reports" /> Gross profit</div>
         <div class="kpi-value">@Fmt.Peso(Business.GrossProfit)</div>
         <div class="kpi-note">@(Business.Commission > 0 ? $"After {Fmt.Peso(Business.Commission)} delivery commission" : "Sales less VAT and cost")</div>
     </div>

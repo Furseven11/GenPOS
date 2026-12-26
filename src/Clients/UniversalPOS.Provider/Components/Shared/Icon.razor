@@ -1,6 +1,18 @@
-<span class="icon" aria-hidden="true">@Name</span>
+@if (IconSet.File(Name, Look) is { } file)
+{
+    <img class="icon icon--pic" src="@Assets[file]" alt="" />
+}
+else
+{
+    <span class="icon" aria-hidden="true">@Name</span>
+}
 
 @code {
+    /// <summary>A name of <see cref="IconSet"/>, or of a Material Symbols sign where the set has none.</summary>
     [Parameter, EditorRequired]
     public string Name { get; set; } = string.Empty;
+
+    /// <summary><see cref="IconSet.Light"/>, <see cref="IconSet.Dark"/> on navy and blue, <see cref="IconSet.Tile"/> in a tile.</summary>
+    [Parameter]
+    public string Look { get; set; } = IconSet.Light;
 }

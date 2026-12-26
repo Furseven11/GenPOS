@@ -39,8 +39,9 @@ colour always comes with words or an icon; strong contrast.
 
 - **Shapes:** cards 8 px corners, buttons and inputs 6 px (owner asked for less rounding). White cards with a thin
   `#E4E7EC` border, no heavy shadows.
-- **Type:** Inter (OFL 1.1), five weights, bundled in the app. **Icons:** Material Symbols Rounded (Apache-2.0),
-  static font, no package. Licences in `Resources/Fonts/LICENSES.md`.
+- **Type:** Inter (OFL 1.1), five weights, bundled in the app. **Icons:** since Dec 26 the owner's own set
+  (`Resources/Images`, `Icons.cs`, shown with `controls:AppIcon`); Material Symbols Rounded (Apache-2.0, `Symbols.cs`) only for plain
+  signs that set lacks (arrows, close, calendar). Licences in `Resources/Fonts/LICENSES.md`.
 - **Theme:** always light (owner default).
 
 ## Screens (as built)

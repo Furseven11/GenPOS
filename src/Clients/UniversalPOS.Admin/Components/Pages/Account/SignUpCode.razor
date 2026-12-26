@@ -21,7 +21,7 @@
 
     @if (Sent)
     {
-        <p class="ok-line" role="status"><Icon Name="check_circle" /> If you can get another email today, it is on its way. Use the newest code.</p>
+        <p class="ok-line" role="status"><Icon Name="success" /> If you can get another email today, it is on its way. Use the newest code.</p>
     }
 
     <EditForm Model="Input" FormName="signupcode" OnValidSubmit="VerifyAsync" method="post" class="form">

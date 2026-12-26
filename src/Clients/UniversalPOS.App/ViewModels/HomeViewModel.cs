@@ -472,36 +472,36 @@ public sealed partial class HomeViewModel : PageViewModel
         ("Your businesses",
         [
             .. Businesses.Select(b => new Tile(b.Icon, b.Title, "Its products, stock, reports and settings.", b.Route)),
-            CanChooseModules ? new Tile(Icons.Storefront, "What does this store sell?", "Turn a kind of business on or off.", Routes.StoreModules) : null,
+            CanChooseModules ? new Tile(Icons.Sell, "What does this store sell?", "Turn a kind of business on or off.", Routes.StoreModules) : null,
         ]),
         ("Products for the whole business",
         [
-            CanManageCatalog ? new Tile(Icons.Category, "Categories, brands and units", "The lists used when adding a product.", Routes.CatalogSetup) : null,
-            CanManageCatalog ? new Tile(Icons.Description, "Import or export products", "Add or change many products from a file (CSV).", Routes.CatalogCsv) : null,
-            new Tile(Icons.BarcodeScanner, "Price check", "Scan an item to see its price and stock.", Routes.PriceCheck),
+            CanManageCatalog ? new Tile(Icons.Products, "Categories, brands and units", "The lists used when adding a product.", Routes.CatalogSetup) : null,
+            CanManageCatalog ? new Tile(Icons.Products, "Import or export products", "Add or change many products from a file (CSV).", Routes.CatalogCsv) : null,
+            new Tile(Icons.Scan, "Price check", "Scan an item to see its price and stock.", Routes.PriceCheck),
         ]),
         ("People and security",
         [
-            CanManageUsers ? new Tile(Icons.Group, "Users", "Add staff, set PINs and choose their stores.", Routes.Users) : null,
+            CanManageUsers ? new Tile(Icons.Staff, "Users", "Add staff, set PINs and choose their stores.", Routes.Users) : null,
             CanOnlyUnlockUsers ? new Tile(Icons.Lock, "Unlock users", "For someone who typed a wrong PIN too often.", Routes.LockedUsers) : null,
-            CanManageRoles ? new Tile(Icons.VerifiedUser, "Roles and permissions", "What a cashier, manager or owner may do.", Routes.Roles) : null,
-            CanEditSettings ? new Tile(Icons.Tune, "Security settings", "Auto-lock, wrong PIN limit and approvals.", Routes.SecuritySettings) : null,
-            new Tile(Icons.Password, "PIN, password and fingerprint", "Only for your own sign-in.", Routes.ChangeCredentials),
-            CanViewAudit ? new Tile(Icons.History, "Audit log", "Who did what, and when.", Routes.AuditLog) : null,
+            CanManageRoles ? new Tile(Icons.Approve, "Roles and permissions", "What a cashier, manager or owner may do.", Routes.Roles) : null,
+            CanEditSettings ? new Tile(Icons.Settings, "Security settings", "Auto-lock, wrong PIN limit and approvals.", Routes.SecuritySettings) : null,
+            new Tile(Icons.Approve, "PIN, password and fingerprint", "Only for your own sign-in.", Routes.ChangeCredentials),
+            CanViewAudit ? new Tile(Icons.Readings, "Audit log", "Who did what, and when.", Routes.AuditLog) : null,
         ]),
         ("Receipts and BIR",
         [
             CanEditSettings ? new Tile(Icons.Print, "Receipt printer", "Choose the printer and paper width.", Routes.PrinterSettings) : null,
-            CanEditSettings ? new Tile(Icons.Badge, "BIR registration and SC/PWD discounts", "TIN, permit details and discount rules.", Routes.BirRegistration) : null,
-            new Tile(Icons.ReceiptLong, "BIR records", "E-journal, totals and the discount register.", Routes.Records),
-            CanViewBirReports ? new Tile(Icons.BarChart, "BIR reports and monthly sales export", "The reports the BIR asks for.", Routes.Reports,
+            CanEditSettings ? new Tile(Icons.Discount, "BIR registration and SC/PWD discounts", "TIN, permit details and discount rules.", Routes.BirRegistration) : null,
+            new Tile(Icons.Receipt, "BIR records", "E-journal, totals and the discount register.", Routes.Records),
+            CanViewBirReports ? new Tile(Icons.Reports, "BIR reports and monthly sales export", "The reports the BIR asks for.", Routes.Reports,
                 new Dictionary<string, object> { [Routes.TypeParameter] = ReportsViewModel.BirMode }) : null,
         ]),
         ("Store, backup and cloud",
         [
-            CanManageBusiness ? new Tile(Icons.Storefront, "Business and stores", "Names, addresses and branches.", Routes.Business) : null,
-            CanBackup ? new Tile(Icons.Inventory, "Backup, restore and move", "Save a copy, or move to another device.", Routes.Backup) : null,
-            CanLinkAccount ? new Tile(Icons.Cloud, "Cloud account", "Link this store to your account.", Routes.CloudAccount) : null,
+            CanManageBusiness ? new Tile(Icons.Home, "Business and stores", "Names, addresses and branches.", Routes.Business) : null,
+            CanBackup ? new Tile(Icons.Backup, "Backup, restore and move", "Save a copy, or move to another device.", Routes.Backup) : null,
+            CanLinkAccount ? new Tile(Icons.Online, "Cloud account", "Link this store to your account.", Routes.CloudAccount) : null,
             new Tile(Icons.Sync, "Sync with the cloud", "What is waiting to upload, and the last sync.", Routes.Sync),
         ]));
 
@@ -551,19 +551,19 @@ public sealed record HomeTopProduct(int Rank, string Name, string QuantityText, 
 /// <summary>Whether transfers apply to this business, and how many are coming to this store.</summary>
 public sealed record TransferNotice(bool HasOtherStores, int ToReceive);
 
-public sealed record HomeAttention(string Icon, Color Tint, Color Soft, string Title, string Detail, string? Route)
+public sealed record HomeAttention(string Icon, Color Soft, string Title, string Detail, string? Route)
 {
     public bool HasRoute => Route is not null;
 
     public static HomeAttention Error(string title, string detail, string? route) =>
-        new(Resources.Styles.Icons.Error, Color.FromArgb("#D92D20"), Color.FromArgb("#FEE4E2"), title, detail, route);
+        new(Resources.Styles.Icons.Warning, Color.FromArgb("#FEE4E2"), title, detail, route);
 
     public static HomeAttention Warning(string title, string detail, string? route) =>
-        new(Resources.Styles.Icons.Warning, Color.FromArgb("#B54708"), Color.FromArgb("#FEF0C7"), title, detail, route);
+        new(Resources.Styles.Icons.Warning, Color.FromArgb("#FEF0C7"), title, detail, route);
 
     public static HomeAttention Info(string title, string detail, string? route) =>
-        new(Resources.Styles.Icons.Info, Color.FromArgb("#175CD3"), Color.FromArgb("#D1E9FF"), title, detail, route);
+        new(Resources.Styles.Symbols.Info, Color.FromArgb("#D1E9FF"), title, detail, route);
 
     public static HomeAttention Good(string title, string detail, string? route) =>
-        new(Resources.Styles.Icons.CheckCircle, Color.FromArgb("#067647"), Color.FromArgb("#D1FADF"), title, detail, route);
+        new(Resources.Styles.Icons.Success, Color.FromArgb("#D1FADF"), title, detail, route);
 }

@@ -88,24 +88,24 @@ public sealed partial class BusinessHubViewModel(CommandRunner runner, INavigato
         {
             BusinessArea.Carinderia =>
             [
-                sell ? new Tile(Icons.PointOfSale, hub.SellText, "Dine-in, take-out and delivery, with add-ons and notes.", hub.SellLocation, IsMain: true) : null,
-                Can(Permissions.FoodOrders) ? new Tile(Icons.ListAlt, "Open orders", OrdersText(facts.Carinderia?.Orders ?? []), Routes.FoodTill,
+                sell ? new Tile(Icons.Sell, hub.SellText, "Dine-in, take-out and delivery, with add-ons and notes.", hub.SellLocation, IsMain: true) : null,
+                Can(Permissions.FoodOrders) ? new Tile(Icons.Receipt, "Open orders", OrdersText(facts.Carinderia?.Orders ?? []), Routes.FoodTill,
                     new Dictionary<string, object> { [Routes.ModeParameter] = Routes.FoodMode, [Routes.PanelParameter] = Routes.OrdersPanel }) : null,
             ],
             BusinessArea.FastFood =>
             [
-                sell ? new Tile(Icons.PointOfSale, hub.SellText, "Pay first, with a big order number.", hub.SellLocation, IsMain: true) : null,
-                sell ? new Tile(Icons.Notifications, "Ready list", "Orders being made and ready to pick up.", Routes.ReadyList) : null,
+                sell ? new Tile(Icons.Sell, hub.SellText, "Pay first, with a big order number.", hub.SellLocation, IsMain: true) : null,
+                sell ? new Tile(Icons.Success, "Ready list", "Orders being made and ready to pick up.", Routes.ReadyList) : null,
             ],
             BusinessArea.Gadgets =>
             [
-                sell ? new Tile(Icons.PointOfSale, hub.SellText, "Units, parts and accessories, with serial numbers.", hub.SellLocation, IsMain: true) : null,
+                sell ? new Tile(Icons.Sell, hub.SellText, "Units, parts and accessories, with serial numbers.", hub.SellLocation, IsMain: true) : null,
                 .. Can(Permissions.SalesSell) ? GadgetTiles(facts.Gadgets!) : [],
             ],
             _ =>
             [
-                sell ? new Tile(Icons.PointOfSale, hub.SellText, "Scan or tap items, by piece, kilo or sack.", hub.SellLocation, IsMain: true) : null,
-                new Tile(Icons.BarcodeScanner, "Price check", "Scan an item to see its price and stock.", Routes.PriceCheck),
+                sell ? new Tile(Icons.Sell, hub.SellText, "Scan or tap items, by piece, kilo or sack.", hub.SellLocation, IsMain: true) : null,
+                new Tile(Icons.Scan, "Price check", "Scan an item to see its price and stock.", Routes.PriceCheck),
             ],
         };
     }
@@ -116,16 +116,16 @@ public sealed partial class BusinessHubViewModel(CommandRunner runner, INavigato
         var overdue = open.Reservations.Count(r => r.Overdue);
         return
         [
-            new Tile(Icons.BarcodeScanner, "Serial numbers", "Look up a unit: supplier, sale, warranty and claims.", Routes.Serials),
-            new Tile(Icons.VerifiedUser, "Claims and repairs", open.Jobs.Count == 0 ? "Warranty claims and paid repairs."
+            new Tile(Icons.Scan, "Serial numbers", "Look up a unit: supplier, sale, warranty and claims.", Routes.Serials),
+            new Tile(Icons.Approve, "Claims and repairs", open.Jobs.Count == 0 ? "Warranty claims and paid repairs."
                 : $"{open.Jobs.Count} open" + (late > 0 ? $" · {late} past 30 days" : string.Empty), Routes.Jobs),
-            new Tile(Icons.Description, "Quotations and PC builds", open.Quotations == 0 ? "PC builds by part, packages and printed quotations."
+            new Tile(Icons.Receipt, "Quotations and PC builds", open.Quotations == 0 ? "PC builds by part, packages and printed quotations."
                 : $"{open.Quotations} open", Routes.Quotations),
-            new Tile(Icons.CalendarMonth, "Reservations and pre-orders", open.Reservations.Count == 0 ? "Deposits and items set aside."
+            new Tile(Symbols.CalendarMonth, "Reservations and pre-orders", open.Reservations.Count == 0 ? "Deposits and items set aside."
                 : $"{open.Reservations.Count} open · deposits {Numbers.Money(open.Reservations.Sum(r => r.Balance))}"
                   + (overdue > 0 ? $" · {overdue} past the pick-up day" : string.Empty), Routes.Reservations),
             Can(Permissions.InstallmentsManage)
-                ? new Tile(Icons.AccountBalance, "Installments", "What banks and lenders still owe the store.", Routes.Installments) : null,
+                ? new Tile(Icons.Utang, "Installments", "What banks and lenders still owe the store.", Routes.Installments) : null,
         ];
     }
 
@@ -134,8 +134,8 @@ public sealed partial class BusinessHubViewModel(CommandRunner runner, INavigato
         var manage = Can(Permissions.CatalogManage);
         return
         [
-            new Tile(Icons.Inventory2, "Products and prices", "Find, edit and update what this business sells.", Routes.Products, InArea()),
-            manage ? new Tile(Icons.AddBox, "Add a product", "A new item with its barcode and price.", Routes.ProductEdit, InArea((Routes.TypeParameter, ProductType.Stock))) : null,
+            new Tile(Icons.Products, "Products and prices", "Find, edit and update what this business sells.", Routes.Products, InArea()),
+            manage ? new Tile(Icons.Add, "Add a product", "A new item with its barcode and price.", Routes.ProductEdit, InArea((Routes.TypeParameter, ProductType.Stock))) : null,
             BringInTile(manage),
         ];
     }
@@ -146,12 +146,12 @@ public sealed partial class BusinessHubViewModel(CommandRunner runner, INavigato
         var soldOut = facts.Menu.Count(m => !m.Available);
         return
         [
-            new Tile(Icons.RestaurantMenu, "Menu items and prices", facts.Menu.Count == 0 ? "No menu items yet."
+            new Tile(Icons.Carinderia, "Menu items and prices", facts.Menu.Count == 0 ? "No menu items yet."
                 : $"{facts.Menu.Count} on the menu. Edit names, prices and photos.", Routes.Products, InArea((Routes.KindParameter, ProductKind.MenuItems))),
-            manage ? new Tile(Icons.AddBox, "Add a menu item", "A dish or drink you sell.", Routes.ProductEdit, InArea((Routes.TypeParameter, ProductType.Menu))) : null,
-            new Tile(Icons.Inventory2, "Supplies", "Ingredients, packaging and goods this business uses.", Routes.Products, InArea((Routes.KindParameter, ProductKind.Goods))),
-            manage ? new Tile(Icons.AddBox, "Add a supply", "Rice, meat, oil, cups: anything you buy and count.", Routes.ProductEdit, InArea((Routes.TypeParameter, ProductType.Stock))) : null,
-            Can(Permissions.FoodMenuAvailability) ? new Tile(Icons.MenuBook, "Today's menu", soldOut == 0 ? "Mark a dish sold out or available."
+            manage ? new Tile(Icons.Add, "Add a menu item", "A dish or drink you sell.", Routes.ProductEdit, InArea((Routes.TypeParameter, ProductType.Menu))) : null,
+            new Tile(Icons.Products, "Supplies", "Ingredients, packaging and goods this business uses.", Routes.Products, InArea((Routes.KindParameter, ProductKind.Goods))),
+            manage ? new Tile(Icons.Add, "Add a supply", "Rice, meat, oil, cups: anything you buy and count.", Routes.ProductEdit, InArea((Routes.TypeParameter, ProductType.Stock))) : null,
+            Can(Permissions.FoodMenuAvailability) ? new Tile(Icons.Success, "Today's menu", soldOut == 0 ? "Mark a dish sold out or available."
                 : $"{soldOut} sold out today.", Routes.TodaysMenu, InArea()) : null,
             BringInTile(manage),
         ];
@@ -172,28 +172,28 @@ public sealed partial class BusinessHubViewModel(CommandRunner runner, INavigato
             : string.Join(" · ", new[] { stock.LowCount > 0 ? $"{stock.LowCount} low" : null, stock.OutCount > 0 ? $"{stock.OutCount} out of stock" : null }.OfType<string>());
         return
         [
-            receive ? new Tile(Icons.LocalShipping, "Receive stock", "Add a delivery or what you bought.", Routes.StockDocument,
+            receive ? new Tile(Icons.Suppliers, "Receive stock", "Add a delivery or what you bought.", Routes.StockDocument,
                 InArea((Routes.TypeParameter, StockDocumentType.Delivery))) : null,
-            new Tile(Icons.StackedBarChart, "Stock on hand", alerts, Routes.Stock, InArea()),
-            adjust ? new Tile(Icons.Tune, "Adjust stock", "Spoiled, damaged, used or found items.", Routes.StockDocument,
+            new Tile(Icons.Stock, "Stock on hand", alerts, Routes.Stock, InArea()),
+            adjust ? new Tile(Icons.Edit, "Adjust stock", "Spoiled, damaged, used or found items.", Routes.StockDocument,
                 InArea((Routes.TypeParameter, StockDocumentType.Adjustment))) : null,
-            receive || adjust || count ? new Tile(Icons.History, "Count and history", "Count what is on the shelf, and see past deliveries and adjustments.",
+            receive || adjust || count ? new Tile(Icons.Readings, "Count and history", "Count what is on the shelf, and see past deliveries and adjustments.",
                 Routes.StockDocuments, InArea()) : null,
-            adjust && Area == BusinessArea.Store ? new Tile(Icons.Inventory, "Open sack or repack", "Turn a sack into kilos or small packs.", Routes.OpenSack) : null,
+            adjust && Area == BusinessArea.Store ? new Tile(Icons.Stock, "Open sack or repack", "Turn a sack into kilos or small packs.", Routes.OpenSack) : null,
         ];
     }
 
     private Tile?[] ReportTiles() =>
     [
-        Can(Permissions.ReportsView) ? new Tile(Icons.Monitoring, $"{Title} reports", IsFood ? "Dishes sold, orders, stock used and purchases." : "Sales, stock and purchases.",
+        Can(Permissions.ReportsView) ? new Tile(Icons.Reports, $"{Title} reports", IsFood ? "Dishes sold, orders, stock used and purchases." : "Sales, stock and purchases.",
             Routes.Reports, InArea()) : null,
     ];
 
     private Tile?[] SettingTiles(Facts facts)
     {
-        var catalog = Can(Permissions.CatalogManage) ? new Tile(Icons.Category, "Categories, brands and units", "The lists used when adding a product.", Routes.CatalogSetup) : null;
+        var catalog = Can(Permissions.CatalogManage) ? new Tile(Icons.Products, "Categories, brands and units", "The lists used when adding a product.", Routes.CatalogSetup) : null;
         var food = Can(Permissions.FoodSettingsEdit);
-        var recipes = facts.Modules.Recipes && Can(Permissions.CatalogManage) ? new Tile(Icons.Blender, "Recipes", "What each menu item uses, so stock goes down as you sell.", Routes.Recipes) : null;
+        var recipes = facts.Modules.Recipes && Can(Permissions.CatalogManage) ? new Tile(Icons.Carinderia, "Recipes", "What each menu item uses, so stock goes down as you sell.", Routes.Recipes) : null;
         return Area switch
         {
             BusinessArea.Carinderia =>
@@ -205,10 +205,10 @@ public sealed partial class BusinessHubViewModel(CommandRunner runner, INavigato
             BusinessArea.FastFood =>
             [
                 food ? new Tile(Icons.Settings, "Set up step by step", "Kitchen tickets, late orders, order letter and every step below.", Routes.FastSetup) : null,
-                food ? new Tile(Icons.GridView, "Menu board", "Arrange the order screen.", Routes.MenuBoard) : null,
-                food || Can(Permissions.PricesManage) ? new Tile(Icons.FormatSize, "Sizes", "Small, medium and large prices.", Routes.ItemSizes) : null,
-                food ? new Tile(Icons.Fastfood, "Meals", "Combos with a drink and a side.", Routes.Meals) : null,
-                food ? new Tile(Icons.Tune, "Add-ons and changes", "Extra rice, less ice, no onions.", Routes.FoodSettings) : null,
+                food ? new Tile(Icons.Edit, "Menu board", "Arrange the order screen.", Routes.MenuBoard) : null,
+                food || Can(Permissions.PricesManage) ? new Tile(Icons.Drinks, "Sizes", "Small, medium and large prices.", Routes.ItemSizes) : null,
+                food ? new Tile(Icons.Carinderia, "Meals", "Combos with a drink and a side.", Routes.Meals) : null,
+                food ? new Tile(Icons.Add, "Add-ons and changes", "Extra rice, less ice, no onions.", Routes.FoodSettings) : null,
                 recipes,
                 catalog,
             ],
@@ -220,7 +220,7 @@ public sealed partial class BusinessHubViewModel(CommandRunner runner, INavigato
             _ =>
             [
                 catalog,
-                Can(Permissions.CatalogManage) ? new Tile(Icons.Description, "Import or export products", "Add many products at once from a file.", Routes.CatalogCsv) : null,
+                Can(Permissions.CatalogManage) ? new Tile(Icons.Products, "Import or export products", "Add many products at once from a file.", Routes.CatalogCsv) : null,
             ],
         };
     }

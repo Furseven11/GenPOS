@@ -82,7 +82,7 @@
         <Setter Property="TextColor" Value="{StaticResource Heading}" />
     </Style>
 
-    <!-- Icon glyph from Material Symbols Rounded; set Text to an Icons.* constant. -->
+    <!-- A plain sign (arrow, close) from Material Symbols Rounded; set Text to a Symbols.* constant. Pictures: controls:AppIcon. -->
     <Style x:Key="Icon" TargetType="Label" BasedOn="{StaticResource BaseLabel}">
         <Setter Property="FontFamily" Value="Icons" />
         <Setter Property="FontSize" Value="22" />
@@ -295,10 +295,6 @@
         <Setter Property="StrokeShape" Value="RoundRectangle 26" />
         <Setter Property="HeightRequest" Value="52" />
         <Setter Property="Padding" Value="16,0,12,0" />
-    </Style>
-    <Style x:Key="PhonePillIcon" TargetType="Label" BasedOn="{StaticResource Icon}">
-        <Setter Property="FontSize" Value="24" />
-        <Setter Property="TextColor" Value="{StaticResource Primary}" />
     </Style>
     <Style TargetType="controls:PillEntry">
         <Setter Property="FontFamily" Value="Inter" />

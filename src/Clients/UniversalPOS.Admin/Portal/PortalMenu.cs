@@ -11,41 +11,41 @@ public static class PortalMenu
 {
     public static readonly IReadOnlyList<PortalMenuItem> Pages =
     [
-        new("Overview", "Dashboard", "", "dashboard", Words: "home totals today"),
-        new("Overview", "Sales", "sales", "receipt_long", Words: "receipts voids benta"),
-        new("Overview", "Reports", "reports", "bar_chart", Words: "profit"),
-        new("Manage", "Products", "products", "inventory_2", true, "prices items presyo"),
-        new("Manage", "Staff", "staff", "badge", true, "cashiers users roles pin password"),
-        new("Stores", "Stores and modules", "modules", "storefront", Words: "carinderia fast food computers gadgets switch on off"),
+        new("Overview", "Dashboard", "", "home", Words: "home totals today"),
+        new("Overview", "Sales", "sales", "receipt", Words: "receipts voids benta"),
+        new("Overview", "Reports", "reports", "reports", Words: "profit"),
+        new("Manage", "Products", "products", "products", true, "prices items presyo"),
+        new("Manage", "Staff", "staff", "staff", true, "cashiers users roles pin password"),
+        new("Stores", "Stores and modules", "modules", "home", Words: "carinderia fast food computers gadgets switch on off"),
         new("Stores", "Devices", "devices", "point_of_sale", Words: "tills phones plan code block"),
         new("Stores", "Install the app", "install", "download", Words: "installer download setup apk android windows exe phone pc update"),
-        new("Stores", "Support access", "support-access", "visibility", Words: "provider help allow privacy records"),
-        new("Stores", "Set-aside records", "devices/parked", "report", Words: "problems errors"),
+        new("Stores", "Support access", "support-access", "approve", Words: "provider help allow privacy records"),
+        new("Stores", "Set-aside records", "devices/parked", "warning", Words: "problems errors"),
     ];
 
     /// <summary>Report pages by subject, for the report menu and the quick search.</summary>
     public static readonly IReadOnlyList<PortalMenuItem> Reports =
     [
-        new("Money", "Profit & payments", "reports?tab=money", "payments", Words: "cost gross monthly file csv accountant"),
-        new("Money", "Expenses", "reports?tab=expenses", "account_balance_wallet", Words: "gastos"),
-        new("Money", "Z-readings", "reports?tab=readings", "receipt_long", Words: "end of day grand total"),
-        new("Stock", "Stock", "reports?tab=stock", "inventory_2", Words: "low reorder on hand"),
-        new("Stock", "Transfers", "reports?tab=transfers", "local_shipping", Words: "between stores"),
-        new("Accounts", "Utang", "reports?tab=utang", "group", Words: "customers credit balance"),
-        new("Accounts", "Payables", "reports?tab=payables", "account_balance", Words: "suppliers owe"),
-        new("By business", "Store", "reports?tab=store", "storefront", Words: "sari-sari grocery goods sold products best sellers"),
-        new("By business", "Carinderia", "reports?tab=food", "restaurant", Words: "ulam dishes order type delivery"),
-        new("By business", "Fast food & café", "reports?tab=fastfood", "local_cafe", Words: "burger coffee drinks order type"),
+        new("Money", "Profit & payments", "reports?tab=money", "cash_drawer", Words: "cost gross monthly file csv accountant"),
+        new("Money", "Expenses", "reports?tab=expenses", "expenses", Words: "gastos"),
+        new("Money", "Z-readings", "reports?tab=readings", "readings", Words: "end of day grand total"),
+        new("Stock", "Stock", "reports?tab=stock", "stock", Words: "low reorder on hand"),
+        new("Stock", "Transfers", "reports?tab=transfers", "suppliers", Words: "between stores"),
+        new("Accounts", "Utang", "reports?tab=utang", "utang", Words: "customers credit balance"),
+        new("Accounts", "Payables", "reports?tab=payables", "bills", Words: "suppliers owe"),
+        new("By business", "Store", "reports?tab=store", "sell", Words: "sari-sari grocery goods sold products best sellers"),
+        new("By business", "Carinderia", "reports?tab=food", "carinderia", Words: "ulam dishes order type delivery"),
+        new("By business", "Fast food & café", "reports?tab=fastfood", "drinks", Words: "burger coffee drinks order type"),
         new("By business", "Computers & gadgets", "reports?tab=gadgets", "computer", Words: "serial imei warranty claims lenders reservations"),
-        new("By business", "E-wallet & bills", "reports?tab=ewallet", "smartphone", Words: "gcash load"),
+        new("By business", "E-wallet & bills", "reports?tab=ewallet", "ewallet", Words: "gcash load"),
     ];
 
     /// <summary>Things to do, for the quick search only.</summary>
     public static readonly IReadOnlyList<PortalMenuItem> Actions =
     [
-        new("Do", "Add a person", "staff/new", "person_add", true, "cashier staff new"),
-        new("Do", "Add a device", "devices#add", "smartphone", Words: "code link new till"),
-        new("Do", "See lost edits", "changes", "history", true, "conflicts"),
+        new("Do", "Add a person", "staff/new", "add", true, "cashier staff new"),
+        new("Do", "Add a device", "devices#add", "add", Words: "code link new till"),
+        new("Do", "See lost edits", "changes", "readings", true, "conflicts"),
     ];
 
     /// <summary>The menu entry a page belongs to: the longest address that the path starts with.</summary>

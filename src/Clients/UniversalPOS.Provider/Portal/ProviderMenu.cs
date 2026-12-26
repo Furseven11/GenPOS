@@ -10,13 +10,13 @@ public static class ProviderMenu
 {
     public static readonly IReadOnlyList<ProviderMenuItem> Pages =
     [
-        new("Clients", "Overview", "", "dashboard"),
-        new("Clients", "Clients", "clients", "group"),
+        new("Clients", "Overview", "", "home"),
+        new("Clients", "Clients", "clients", "customers"),
         new("Clients", "Devices", "devices", "point_of_sale"),
         new("Clients", "Problems", "problems", "warning"),
-        new("Service", "Features", "features", "toggle_on"),
-        new("Service", "Plans", "plans", "payments"),
-        new("Service", "Activity log", "activity", "history"),
+        new("Service", "Features", "features", "settings"),
+        new("Service", "Plans", "plans", "bills"),
+        new("Service", "Activity log", "activity", "readings"),
     ];
 
     public static ProviderMenuItem? For(string relativePath)
@@ -76,7 +76,7 @@ public static class Say
 
     public static (string Kind, string Icon, string Title, string Text) Problem(ProviderProblem p) => p.Kind switch
     {
-        "upload" => ("error", "report", p.Count == 1 ? "1 upload was set aside" : $"{p.Count} uploads were set aside", p.Reason switch
+        "upload" => ("error", "warning", p.Count == 1 ? "1 upload was set aside" : $"{p.Count} uploads were set aside", p.Reason switch
         {
             "unreadable" => "The server could not read what was sent.",
             "refused" => "The database refused what was sent.",
@@ -84,28 +84,28 @@ public static class Say
             "no_owner" => "It came without a store.",
             _ => "Something is missing in it.",
         } + $" Kind of record: {p.What}."),
-        "portal" => ("error", "error", "A page of the owner portal failed" + Times(p.Count), $"{p.What}, {p.Reason}"),
-        "cloud" => ("error", "error", "A request from a device failed" + Times(p.Count), $"{p.What}, {p.Reason}"),
-        "app" => ("error", "error", "The app on a device had an error" + Times(p.Count), $"{p.What}, {p.Reason}"),
+        "portal" => ("error", "warning", "A page of the owner portal failed" + Times(p.Count), $"{p.What}, {p.Reason}"),
+        "cloud" => ("error", "warning", "A request from a device failed" + Times(p.Count), $"{p.What}, {p.Reason}"),
+        "app" => ("error", "warning", "The app on a device had an error" + Times(p.Count), $"{p.What}, {p.Reason}"),
         "email" => ("warning", "mail", "A sign-in link could not be emailed", $"To {p.What}. Check the server's mailbox."),
         "locked" => ("warning", "lock", "An owner is locked out for some minutes", $"{p.What} typed a wrong password or code too often."),
-        _ => ("warning", "cloud_off", "A device stopped uploading", p.What),
+        _ => ("warning", "offline", "A device stopped uploading", p.What),
     };
 
     private static string Times(int count) => count == 1 ? string.Empty : $" {count} times";
 
     public static string ActionIcon(string action) => action switch
     {
-        "provider.client_added" => "person_add",
+        "provider.client_added" => "add",
         "provider.notes_changed" => "edit",
-        "provider.service_changed" => "payments",
+        "provider.service_changed" => "bills",
         "provider.extended" => "event",
         "provider.suspended" or "provider.device_blocked" or "provider.user_disabled" => "block",
-        "provider.resumed" => "check_circle",
-        "provider.modules_changed" or "provider.feature_started" => "toggle_on",
-        "provider.feature_stopped" => "toggle_off",
-        "provider.owner_invited" or "provider.owner_reset" or "provider.user_created" or "provider.user_reset" => "key",
-        "provider.records_requested" or "provider.records_viewed" or "provider.records_closed" => "visibility",
+        "provider.resumed" => "success",
+        "provider.modules_changed" or "provider.feature_started" => "settings",
+        "provider.feature_stopped" => "settings",
+        "provider.owner_invited" or "provider.owner_reset" or "provider.user_created" or "provider.user_reset" => "lock",
+        "provider.records_requested" or "provider.records_viewed" or "provider.records_closed" => "receipt",
         "provider.sign_in_failed" or "provider.code_failed" or "provider.locked_out" => "warning",
         _ => "lock",
     };
@@ -147,15 +147,15 @@ public static class Say
 
     public static string ModuleIcon(string module) => module switch
     {
-        PlanFeatures.Store => "shopping_basket",
-        PlanFeatures.Food => "restaurant",
-        PlanFeatures.FastFood => "lunch_dining",
+        PlanFeatures.Store => "sell",
+        PlanFeatures.Food => "carinderia",
+        PlanFeatures.FastFood => "drinks",
         PlanFeatures.Gadgets => "computer",
-        PlanFeatures.EServices => "smartphone",
-        PlanFeatures.Credit => "group",
-        PlanFeatures.Suppliers => "local_shipping",
-        PlanFeatures.Recipes => "list_alt",
-        PlanFeatures.Import => "download",
-        _ => "storefront",
+        PlanFeatures.EServices => "ewallet",
+        PlanFeatures.Credit => "utang",
+        PlanFeatures.Suppliers => "suppliers",
+        PlanFeatures.Recipes => "carinderia",
+        PlanFeatures.Import => "products",
+        _ => "home",
     };
 }

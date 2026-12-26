@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:ui="clr-namespace:UniversalPOS.App.Services.Ui"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
@@ -94,9 +95,7 @@
                             <Border Style="{StaticResource KpiCard}" FlexLayout.Basis="{OnIdiom Phone=100%, Default=300}">
                                 <VerticalStackLayout Spacing="12">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                                        <Border Style="{StaticResource IconTile}" BackgroundColor="{StaticResource PrimarySoft}">
-                                            <Label Style="{StaticResource Icon}" Text="{Binding Icon}" TextColor="{StaticResource Primary}" />
-                                        </Border>
+                                        <controls:AppIcon Name="{Binding Icon}" Look="Tile" Size="40" HorizontalOptions="Start" />
                                         <Label Grid.Column="1" Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="18" TextColor="{StaticResource Heading}" VerticalOptions="Center" />
                                     </Grid>
                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
@@ -118,9 +117,7 @@
             <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Stretch" Margin="0,0,-12,-12" IsVisible="{Binding HasKpis}">
                 <Border Style="{StaticResource KpiCard}">
                     <VerticalStackLayout Spacing="6">
-                        <Border Style="{StaticResource IconTile}" BackgroundColor="{StaticResource PrimarySoft}">
-                            <Label Style="{StaticResource Icon}" Text="{x:Static icons:Icons.PointOfSale}" TextColor="{StaticResource Primary}" />
-                        </Border>
+                        <controls:AppIcon Name="{x:Static icons:Icons.Sell}" Look="Tile" Size="40" HorizontalOptions="Start" />
                         <Label Text="Sales today" Style="{StaticResource Caption}" />
                         <Label Text="{Binding KpiSales}" Style="{StaticResource BigNumber}" />
                         <Label Text="{Binding KpiSalesNote}" Style="{StaticResource Caption}" />
@@ -128,9 +125,7 @@
                 </Border>
                 <Border Style="{StaticResource KpiCard}" IsVisible="{Binding CanSeeProfit}">
                     <VerticalStackLayout Spacing="6">
-                        <Border Style="{StaticResource IconTile}" BackgroundColor="{StaticResource SuccessSoft}">
-                            <Label Style="{StaticResource Icon}" Text="{x:Static icons:Icons.TrendingUp}" TextColor="{StaticResource SuccessText}" />
-                        </Border>
+                        <controls:AppIcon Name="{x:Static icons:Icons.Reports}" Look="Tile" Size="40" HorizontalOptions="Start" />
                         <Label Text="Gross profit" Style="{StaticResource Caption}" />
                         <Label Text="{Binding KpiProfit}" Style="{StaticResource BigNumber}" />
                         <Label Text="{Binding KpiProfitNote}" Style="{StaticResource Caption}" />
@@ -141,9 +136,7 @@
                         <TapGestureRecognizer Command="{Binding GoCommand}" CommandParameter="customers" />
                     </Border.GestureRecognizers>
                     <VerticalStackLayout Spacing="6">
-                        <Border Style="{StaticResource IconTile}" BackgroundColor="{StaticResource TealSoft}">
-                            <Label Style="{StaticResource Icon}" Text="{x:Static icons:Icons.AccountBalanceWallet}" TextColor="{StaticResource Teal}" />
-                        </Border>
+                        <controls:AppIcon Name="{x:Static icons:Icons.Utang}" Look="Tile" Size="40" HorizontalOptions="Start" />
                         <Label Text="Utang" Style="{StaticResource Caption}" />
                         <Label Text="{Binding KpiUtang}" Style="{StaticResource BigNumber}" />
                         <Label Text="{Binding KpiUtangNote}" Style="{StaticResource Caption}" />
@@ -154,9 +147,7 @@
                         <TapGestureRecognizer Command="{Binding GoCommand}" CommandParameter="stock" />
                     </Border.GestureRecognizers>
                     <VerticalStackLayout Spacing="6">
-                        <Border Style="{StaticResource IconTile}" BackgroundColor="{StaticResource AccentSoft}">
-                            <Label Style="{StaticResource Icon}" Text="{x:Static icons:Icons.Inventory2}" TextColor="{StaticResource WarningText}" />
-                        </Border>
+                        <controls:AppIcon Name="{x:Static icons:Icons.Stock}" Look="Tile" Size="40" HorizontalOptions="Start" />
                         <Label Text="Stock alerts" Style="{StaticResource Caption}" />
                         <Label Text="{Binding KpiStock}" Style="{StaticResource BigNumber}" />
                         <Label Text="{Binding KpiStockNote}" Style="{StaticResource Caption}" />
@@ -197,13 +188,13 @@
                                         </Border.GestureRecognizers>
                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                                             <Border Style="{StaticResource IconTile}" WidthRequest="36" HeightRequest="36" BackgroundColor="{Binding Soft}">
-                                                <Label Style="{StaticResource Icon}" Text="{Binding Icon}" TextColor="{Binding Tint}" />
+                                                <controls:AppIcon Name="{Binding Icon}" Size="22" />
                                             </Border>
                                             <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                                                 <Label Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="16" />
                                                 <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
                                             </VerticalStackLayout>
-                                            <Label Grid.Column="2" Style="{StaticResource Icon}" Text="{x:Static icons:Icons.ChevronRight}"
+                                            <Label Grid.Column="2" Style="{StaticResource Icon}" Text="{x:Static icons:Symbols.ChevronRight}"
                                                    IsVisible="{Binding HasRoute}" />
                                         </Grid>
                                     </Border>

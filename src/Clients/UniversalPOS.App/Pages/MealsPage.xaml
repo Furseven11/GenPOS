@@ -98,7 +98,7 @@
                                                     <VerticalStackLayout Spacing="6">
                                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                                             <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="16" VerticalOptions="Center" />
-                                                            <Button Grid.Column="1" Text="{x:Static icons:Icons.Close}" Style="{StaticResource IconButton}" SemanticProperties.Description="Remove this choice" Command="{Binding RemoveChoiceCommand, Source={RelativeSource AncestorType={x:Type vm:MealsViewModel}}, x:DataType=vm:MealsViewModel}" CommandParameter="{Binding .}" />
+                                                            <Button Grid.Column="1" Text="{x:Static icons:Symbols.Close}" Style="{StaticResource IconButton}" SemanticProperties.Description="Remove this choice" Command="{Binding RemoveChoiceCommand, Source={RelativeSource AncestorType={x:Type vm:MealsViewModel}}, x:DataType=vm:MealsViewModel}" CommandParameter="{Binding .}" />
                                                         </Grid>
                                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                                                             <VerticalStackLayout IsVisible="{Binding HasSizes}">

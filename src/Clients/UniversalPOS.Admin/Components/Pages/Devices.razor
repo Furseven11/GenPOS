@@ -41,7 +41,7 @@
         @foreach (var d in Rows)
         {
             <li class="@(d.IsBlocked ? "device device--blocked" : "device")">
-                <span class="tile" aria-hidden="true"><Icon Name="@DeviceState.Icon(d)" /></span>
+                <span class="tile" aria-hidden="true"><Icon Name="@DeviceState.Icon(d)" Look="tile" /></span>
                 <div class="device-name"><strong>@d.Name</strong><span class="muted small">@d.StoreName</span></div>
                 <Badge Kind="@DeviceState.Kind(d, Clock.UtcNow)" Text="@DeviceState.Text(d, Clock.UtcNow)" />
                 <dl class="facts">

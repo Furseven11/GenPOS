@@ -12,7 +12,7 @@
     @if (Stores.Count > 1)
     {
         <details class="menu" data-menu>
-            <summary class="btn btn-secondary"><Icon Name="storefront" /> <span class="menu-label">@(Store?.Name ?? "All stores")</span> <Icon Name="expand_more" /></summary>
+            <summary class="btn btn-secondary"><Icon Name="home" /> <span class="menu-label">@(Store?.Name ?? "All stores")</span> <Icon Name="expand_more" /></summary>
             <div class="menu-pop">
                 <a class="menu-item" href="@Link(Kind, null)" aria-current="@(Store is null ? "true" : null)">All stores @if (Store is null) { <Icon Name="check" /> }</a>
                 @foreach (var s in Stores)

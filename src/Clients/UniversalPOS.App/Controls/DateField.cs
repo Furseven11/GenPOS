@@ -46,8 +46,8 @@ public sealed class DateField : Grid
 
         _icon = new Label
         {
-            Text = Icons.CalendarMonth,
-            FontFamily = Icons.FontFamily,
+            Text = Symbols.CalendarMonth,
+            FontFamily = Symbols.FontFamily,
             FontSize = 22,
             TextColor = (Color)Microsoft.Maui.Controls.Application.Current!.Resources["Primary"],
             VerticalTextAlignment = TextAlignment.Center,
@@ -69,8 +69,8 @@ public sealed class DateField : Grid
         };
         _clear = new Label
         {
-            Text = Icons.Close,
-            FontFamily = Icons.FontFamily,
+            Text = Symbols.Close,
+            FontFamily = Symbols.FontFamily,
             FontSize = 20,
             TextColor = (Color)Microsoft.Maui.Controls.Application.Current!.Resources["Muted"],
             WidthRequest = 40,

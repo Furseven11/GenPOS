@@ -149,25 +149,18 @@ public sealed class ToastHost : Grid
         {
             _close = close;
             Text = (title ?? string.Empty) + "\n" + message;
-            var (glyph, strong, soft) = kind switch
+            var (name, strong, soft) = kind switch
             {
-                NoticeKind.Success => (Icons.CheckCircle, "SuccessText", "SuccessSoft"),
+                NoticeKind.Success => (Icons.Success, "SuccessText", "SuccessSoft"),
                 NoticeKind.Warning => (Icons.Warning, "WarningText", "WarningSoft"),
-                NoticeKind.Error => (Icons.Error, "Danger", "DangerSoft"),
-                _ => (Icons.Info, "InfoText", "InfoSoft"),
+                NoticeKind.Error => (Icons.Warning, "Danger", "DangerSoft"),
+                _ => (Symbols.Info, "InfoText", "InfoSoft"),
             };
 
             // Errors and warnings stay longer: they usually need reading.
             _visibleFor = kind is NoticeKind.Error or NoticeKind.Warning ? TimeSpan.FromSeconds(7) : TimeSpan.FromSeconds(4);
 
-            var icon = new Label
-            {
-                Text = glyph,
-                FontFamily = Icons.FontFamily,
-                FontSize = 22,
-                TextColor = Res(strong),
-                VerticalTextAlignment = TextAlignment.Start,
-            };
+            var icon = new AppIcon { Name = name, Size = 24, VerticalOptions = LayoutOptions.Start };
             var texts = new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center };
             if (!string.IsNullOrWhiteSpace(title))
             {
@@ -178,8 +171,8 @@ public sealed class ToastHost : Grid
 
             var closeButton = new Label
             {
-                Text = Icons.Close,
-                FontFamily = Icons.FontFamily,
+                Text = Symbols.Close,
+                FontFamily = Symbols.FontFamily,
                 FontSize = 18,
                 TextColor = Res("Muted"),
                 WidthRequest = 32,

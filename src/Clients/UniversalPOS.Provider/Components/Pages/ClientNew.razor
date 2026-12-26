@@ -46,7 +46,7 @@ else
             @foreach (var m in PlanFeatures.All)
             {
                 <label class="switch-row">
-                    <span class="tile" aria-hidden="true"><Icon Name="@Say.ModuleIcon(m)" /></span>
+                    <span class="tile" aria-hidden="true"><Icon Name="@Say.ModuleIcon(m)" Look="tile" /></span>
                     <input type="checkbox" class="switch" name="module" value="@m" checked="@On(m)" />
                     <span>@PlanFeatures.Describe(m)</span>
                 </label>

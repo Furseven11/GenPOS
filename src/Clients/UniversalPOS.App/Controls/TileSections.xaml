@@ -28,12 +28,12 @@
                                                               Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type controls:TileSections}}, x:DataType=controls:TileSections}" />
                                     </Border.GestureRecognizers>
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                                        <Label Text="{Binding Icon}" FontFamily="Icons" FontSize="28" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                                        <controls:AppIcon Name="{Binding Icon}" Look="Tile" Size="44" />
                                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                             <Label Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="16" TextColor="{StaticResource Heading}" />
                                             <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
                                         </VerticalStackLayout>
-                                        <Label Grid.Column="2" Style="{StaticResource Icon}" Text="{x:Static icons:Icons.ChevronRight}" />
+                                        <Label Grid.Column="2" Style="{StaticResource Icon}" Text="{x:Static icons:Symbols.ChevronRight}" />
                                     </Grid>
                                 </Border>
                             </DataTemplate>

@@ -59,24 +59,24 @@ public sealed partial class AppChrome : ObservableObject
             new NavItem(Icons.Home, "Home", "home", _ => true),
 
             // A store with one kind of business sells straight from the menu; with more, each business has its own Sell.
-            new NavItem(Icons.PointOfSale, "Sell", Routes.Till, s => OnlyBusiness is BusinessArea.Store or BusinessArea.Gadgets && s.Has(Permissions.SalesSell)),
-            new NavItem(Icons.PointOfSale, "Take orders", Routes.FoodTill, s => OnlyBusiness is BusinessArea.Carinderia && s.Has(Permissions.SalesSell),
+            new NavItem(Icons.Sell, "Sell", Routes.Till, s => OnlyBusiness is BusinessArea.Store or BusinessArea.Gadgets && s.Has(Permissions.SalesSell)),
+            new NavItem(Icons.Sell, "Take orders", Routes.FoodTill, s => OnlyBusiness is BusinessArea.Carinderia && s.Has(Permissions.SalesSell),
                 location: BusinessHub.Carinderia.SellLocation),
-            new NavItem(Icons.PointOfSale, "Take orders", Routes.FastOrder, s => OnlyBusiness is BusinessArea.FastFood && s.Has(Permissions.SalesSell)),
+            new NavItem(Icons.Sell, "Take orders", Routes.FastOrder, s => OnlyBusiness is BusinessArea.FastFood && s.Has(Permissions.SalesSell)),
 
             // One screen per business (docs/SPRINT-15.md): its products, supplies, stock, reports and settings.
             .. BusinessHub.All.Select(h => new NavItem(h.Icon, h.Title, h.Route, _ => ShowsHub(h.Area), YourBusinesses)),
-            new NavItem(Icons.CurrencyExchange, "E-wallet & bills", Routes.Services, s => _modules.EServices && s.Has(Permissions.ServicesSell), YourBusinesses),
+            new NavItem(Icons.EWallet, "E-wallet & bills", Routes.Services, s => _modules.EServices && s.Has(Permissions.ServicesSell), YourBusinesses),
 
             // Shared by every business: one set of sales, customers, cash and suppliers.
-            new NavItem(Icons.ReceiptLong, "Sales", Routes.Sales, s => s.Has(Permissions.SalesSell), WholeBusiness),
-            new NavItem(Icons.Group, "Customers & utang", Routes.Customers, s => s.Has(Permissions.CustomersView), WholeBusiness),
-            new NavItem(Icons.Payments, "Cash drawer", Routes.CashDrawer, s => s.Has(Permissions.SalesSell), WholeBusiness),
-            new NavItem(Icons.LocalShipping, "Suppliers", Routes.Suppliers, s => s.Has(Permissions.SuppliersView), WholeBusiness),
-            new NavItem(Icons.AccountBalanceWallet, "Expenses", Routes.Expenses, s => s.Has(Permissions.ExpensesRecord), WholeBusiness),
-            new NavItem(Icons.Inventory2, "All products", Routes.Products, _ => OnlyBusiness is null, WholeBusiness),
-            new NavItem(Icons.StackedBarChart, "All stock", Routes.Stock, s => OnlyBusiness is null && s.Has(Permissions.InventoryView), WholeBusiness),
-            new NavItem(Icons.Monitoring, "Reports", Routes.Dashboard, s => s.Has(Permissions.ReportsView), WholeBusiness),
+            new NavItem(Icons.Receipt, "Sales", Routes.Sales, s => s.Has(Permissions.SalesSell), WholeBusiness),
+            new NavItem(Icons.Customers, "Customers & utang", Routes.Customers, s => s.Has(Permissions.CustomersView), WholeBusiness),
+            new NavItem(Icons.CashDrawer, "Cash drawer", Routes.CashDrawer, s => s.Has(Permissions.SalesSell), WholeBusiness),
+            new NavItem(Icons.Suppliers, "Suppliers", Routes.Suppliers, s => s.Has(Permissions.SuppliersView), WholeBusiness),
+            new NavItem(Icons.Expenses, "Expenses", Routes.Expenses, s => s.Has(Permissions.ExpensesRecord), WholeBusiness),
+            new NavItem(Icons.Products, "All products", Routes.Products, _ => OnlyBusiness is null, WholeBusiness),
+            new NavItem(Icons.Stock, "All stock", Routes.Stock, s => OnlyBusiness is null && s.Has(Permissions.InventoryView), WholeBusiness),
+            new NavItem(Icons.Reports, "Reports", Routes.Dashboard, s => s.Has(Permissions.ReportsView), WholeBusiness),
             new NavItem(Icons.Settings, "Settings", Routes.Settings, _ => true, WholeBusiness),
         ];
         Current = this;

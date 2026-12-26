@@ -35,7 +35,7 @@
                 <h2 class="card-title">Needs attention</h2>
                 @if (v.Attention.Count == 0 && Backup.Problems.Count == 0)
                 {
-                    <p class="ok-line"><Icon Name="check_circle" /> All devices are uploading. Nothing set aside.</p>
+                    <p class="ok-line"><Icon Name="success" /> All devices are uploading. Nothing set aside.</p>
                 }
                 else
                 {
@@ -65,7 +65,7 @@
                     @foreach (var d in Tills.Take(6))
                     {
                         <li>
-                            <span class="tile" aria-hidden="true"><Icon Name="@DeviceState.Icon(d)" /></span>
+                            <span class="tile" aria-hidden="true"><Icon Name="@DeviceState.Icon(d)" Look="tile" /></span>
                             <span class="rows-main"><strong>@d.Name</strong><span class="muted small">@d.StoreName</span></span>
                             <span class="rows-end">
                                 <Badge Kind="@DeviceState.Kind(d, Clock.UtcNow)" Text="@DeviceState.Text(d, Clock.UtcNow)" />
@@ -84,32 +84,32 @@
 
     <section class="kpis" aria-label="Totals">
         <div class="kpi">
-            <div class="kpi-label"><Icon Name="receipt_long" /> Sales</div>
+            <div class="kpi-label"><Icon Name="receipt" /> Sales</div>
             <div class="kpi-value">@Fmt.Count(v.SalesCount) <Delta Now="v.SalesCount" Before="v.Before.SalesCount" /></div>
             <div class="kpi-note">@Fmt.Count(v.Before.SalesCount) @BeforeText(v)</div>
         </div>
         <div class="kpi">
-            <div class="kpi-label"><Icon Name="shopping_basket" /> Average sale</div>
+            <div class="kpi-label"><Icon Name="sell" /> Average sale</div>
             <div class="kpi-value">@Fmt.Peso(v.AverageSale) <Delta Now="v.AverageSale" Before="v.Before.AverageSale" /></div>
             <div class="kpi-note">@Fmt.Peso(v.Before.AverageSale) @BeforeText(v)</div>
         </div>
         <div class="kpi">
-            <div class="kpi-label"><Icon Name="trending_up" /> Gross profit</div>
+            <div class="kpi-label"><Icon Name="reports" /> Gross profit</div>
             <div class="kpi-value">@Fmt.Peso(v.Profit.GrossProfit)</div>
             <div class="kpi-note">Sales less VAT, cost and returns</div>
         </div>
         <div class="kpi">
-            <div class="kpi-label"><Icon Name="account_balance_wallet" /> Expenses</div>
+            <div class="kpi-label"><Icon Name="expenses" /> Expenses</div>
             <div class="kpi-value">@Fmt.Peso(v.Profit.Expenses)</div>
             <div class="kpi-note">@Fmt.Peso(v.Profit.AfterExpenses) left after expenses</div>
         </div>
         <div class="kpi">
-            <div class="kpi-label"><Icon Name="sell" /> Discounts</div>
+            <div class="kpi-label"><Icon Name="discount" /> Discounts</div>
             <div class="kpi-value">@Fmt.Peso(v.Discounts)</div>
             <div class="kpi-note">SC/PWD and other discounts</div>
         </div>
         <div class="kpi">
-            <div class="kpi-label"><Icon Name="block" /> Voids</div>
+            <div class="kpi-label"><Icon Name="void" /> Voids</div>
             <div class="kpi-value">@Fmt.Count(v.VoidCount)</div>
             <div class="kpi-note">@Fmt.Peso(v.VoidAmount) voided</div>
         </div>

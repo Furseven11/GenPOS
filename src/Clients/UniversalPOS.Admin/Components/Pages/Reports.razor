@@ -36,32 +36,32 @@
             var p = v.Profit!;
             <section class="kpis" aria-label="Profit">
                 <div class="kpi">
-                    <div class="kpi-label"><Icon Name="payments" /> Sales less VAT</div>
+                    <div class="kpi-label"><Icon Name="sell" /> Sales less VAT</div>
                     <div class="kpi-value">@Fmt.Peso(p.NetOfVat)</div>
                     <div class="kpi-note">@Fmt.Peso(p.Totals.SalesTotal) sales, @Fmt.Peso(p.Totals.SalesVat) VAT, returns taken off</div>
                 </div>
                 <div class="kpi">
-                    <div class="kpi-label"><Icon Name="inventory_2" /> Cost of goods</div>
+                    <div class="kpi-label"><Icon Name="products" /> Cost of goods</div>
                     <div class="kpi-value">@Fmt.Peso(p.Cost)</div>
                     <div class="kpi-note">Average cost when sold</div>
                 </div>
                 <div class="kpi">
-                    <div class="kpi-label"><Icon Name="trending_up" /> Gross profit</div>
+                    <div class="kpi-label"><Icon Name="reports" /> Gross profit</div>
                     <div class="kpi-value">@Fmt.Peso(p.GrossProfit)</div>
                     <div class="kpi-note">@(p.Commission > 0 ? $"After {Fmt.Peso(p.Commission)} delivery commission" : "Sales less VAT and cost")</div>
                 </div>
                 <div class="kpi">
-                    <div class="kpi-label"><Icon Name="undo" /> Returns</div>
+                    <div class="kpi-label"><Icon Name="refund" /> Returns</div>
                     <div class="kpi-value">@Fmt.Peso(p.Totals.ReturnTotal)</div>
                     <div class="kpi-note">@Fmt.Count(p.Totals.ReturnCount) return(s)</div>
                 </div>
                 <div class="kpi">
-                    <div class="kpi-label"><Icon Name="account_balance_wallet" /> Expenses</div>
+                    <div class="kpi-label"><Icon Name="expenses" /> Expenses</div>
                     <div class="kpi-value">@Fmt.Peso(p.Expenses)</div>
                     <div class="kpi-note">@Fmt.Count(p.Totals.ExpenseCount) expense(s), voided ones left out</div>
                 </div>
                 <div class="kpi">
-                    <div class="kpi-label"><Icon Name="savings" /> After expenses</div>
+                    <div class="kpi-label"><Icon Name="cash_drawer" /> After expenses</div>
                     <div class="kpi-value">@Fmt.Peso(p.AfterExpenses)</div>
                     <div class="kpi-note">Gross profit less expenses</div>
                 </div>
@@ -80,7 +80,7 @@
                     {
                         <input type="hidden" name="store" value="@st.Id" />
                     }
-                    <button type="submit" class="btn btn-primary"><Icon Name="download" /> Download CSV</button>
+                    <button type="submit" class="btn btn-primary"><Icon Name="download" Look="dark" /> Download CSV</button>
                 </form>
             </section>
             break;
@@ -145,12 +145,12 @@
             var utang = v.Tab == PortalReportTab.Utang;
             <section class="kpis" aria-label="Totals">
                 <div class="kpi">
-                    <div class="kpi-label"><Icon Name="@(utang ? "group" : "local_shipping")" /> @(utang ? "Customers owe" : "You owe suppliers")</div>
+                    <div class="kpi-label"><Icon Name="@(utang ? "utang" : "suppliers")" /> @(utang ? "Customers owe" : "You owe suppliers")</div>
                     <div class="kpi-value">@Fmt.Peso(v.Balances.Where(b => b.Balance > 0).Sum(b => b.Balance))</div>
                     <div class="kpi-note">@Fmt.Count(v.Balances.Count(b => b.Balance > 0)) open account(s)</div>
                 </div>
                 <div class="kpi">
-                    <div class="kpi-label"><Icon Name="schedule" /> Past due</div>
+                    <div class="kpi-label"><Icon Name="warning" /> Past due</div>
                     <div class="kpi-value">@Fmt.Peso(v.Balances.Sum(b => b.Days1To30 + b.Days31To60 + b.Over60))</div>
                     <div class="kpi-note">@Fmt.Peso(v.Balances.Sum(b => b.Over60)) more than 60 days</div>
                 </div>
@@ -342,7 +342,7 @@
         case PortalReportTab.Transfers:
             <section class="kpis" aria-label="Totals">
                 <div class="kpi">
-                    <div class="kpi-label"><Icon Name="local_shipping" /> On the way</div>
+                    <div class="kpi-label"><Icon Name="suppliers" /> On the way</div>
                     <div class="kpi-value">@Fmt.Peso(v.Transfers.Sum(t => t.ValueOpen))</div>
                     <div class="kpi-note">@Fmt.Count(v.Transfers.Count(t => t.ValueOpen > 0)) transfer(s) not fully received or settled, at cost</div>
                 </div>
@@ -402,17 +402,17 @@
             <BusinessSales Business="v.Business!" />
             <section class="kpis" aria-label="Totals">
                 <div class="kpi">
-                    <div class="kpi-label"><Icon Name="account_balance" /> Lenders owe</div>
+                    <div class="kpi-label"><Icon Name="utang" /> Lenders owe</div>
                     <div class="kpi-value">@Fmt.Peso(g.Lenders.Sum(l => l.Owed))</div>
                     <div class="kpi-note">@Fmt.Count(g.Lenders.Sum(l => l.Sales)) installment sale(s) not fully paid yet</div>
                 </div>
                 <div class="kpi">
-                    <div class="kpi-label"><Icon Name="payments" /> Deposits held</div>
+                    <div class="kpi-label"><Icon Name="cash_drawer" /> Deposits held</div>
                     <div class="kpi-value">@Fmt.Peso(g.Deposits.Sum(d => d.Held))</div>
                     <div class="kpi-note">@Fmt.Count(g.Deposits.Count) open reservation(s), the customers' money until pick-up</div>
                 </div>
                 <div class="kpi">
-                    <div class="kpi-label"><Icon Name="build" /> Open claims and repairs</div>
+                    <div class="kpi-label"><Icon Name="approve" /> Open claims and repairs</div>
                     <div class="kpi-value">@Fmt.Count(g.Jobs.Count)</div>
                     <div class="kpi-note">@Fmt.Count(g.Jobs.Count(j => j.Late)) claim(s) past 30 days</div>
                 </div>

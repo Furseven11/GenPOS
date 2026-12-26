@@ -42,7 +42,7 @@
                                 <Grid ColumnDefinitions="2*,*,Auto" ColumnSpacing="8">
                                     <Entry Text="{Binding Name}" Placeholder="Size name, e.g. 16oz" MaxLength="30" />
                                     <Entry Grid.Column="1" Text="{Binding PriceText}" Placeholder="Price" Keyboard="Numeric" />
-                                    <Button Grid.Column="2" Text="{x:Static icons:Icons.Close}" Style="{StaticResource IconButton}" SemanticProperties.Description="Remove this size" Command="{Binding RemoveSizeCommand, Source={RelativeSource AncestorType={x:Type vm:ItemSizesViewModel}}, x:DataType=vm:ItemSizesViewModel}" CommandParameter="{Binding .}" />
+                                    <Button Grid.Column="2" Text="{x:Static icons:Symbols.Close}" Style="{StaticResource IconButton}" SemanticProperties.Description="Remove this size" Command="{Binding RemoveSizeCommand, Source={RelativeSource AncestorType={x:Type vm:ItemSizesViewModel}}, x:DataType=vm:ItemSizesViewModel}" CommandParameter="{Binding .}" />
                                 </Grid>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>

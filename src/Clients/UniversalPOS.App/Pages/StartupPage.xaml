@@ -1,14 +1,35 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:skia="clr-namespace:SkiaSharp.Extended.UI.Controls;assembly=SkiaSharp.Extended.UI"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.StartupPage"
              x:DataType="vm:StartupViewModel"
+             BackgroundColor="{StaticResource Primary}"
              Title="TindahanMate POS">
-    <VerticalStackLayout VerticalOptions="Center" Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
-        <controls:BrandHeader HorizontalOptions="Center" ShowVersion="True" />
-        <ActivityIndicator IsRunning="True" IsVisible="{Binding HasError, Converter={StaticResource InvertedBoolConverter}}" />
-        <Label Text="{Binding Status}" HorizontalTextAlignment="Center" />
-    </VerticalStackLayout>
+    <!-- The loading screen: the same blue as the splash screen before it, the owner's logo animation, and moving blocks if
+         opening takes longer. Nothing waits for the animation: the app moves on as soon as the data is open. -->
+    <Grid Padding="24">
+        <Grid RowDefinitions="Auto,72" RowSpacing="8" HorizontalOptions="Center" VerticalOptions="Center"
+              SemanticProperties.Description="TindahanMate POS is opening"
+              IsVisible="{Binding HasError, Converter={StaticResource InvertedBoolConverter}}">
+            <skia:SKLottieView x:Name="Intro" Source="tm_splash_intro_dark.json" RepeatCount="0" WidthRequest="280" HeightRequest="280"
+                               AnimationLoaded="OnIntroLoaded" AnimationCompleted="OnIntroCompleted" AnimationFailed="OnIntroFailed" />
+            <!-- Only if the animation cannot be played on this device. -->
+            <Image x:Name="StillLogo" Source="brand_mark.png" WidthRequest="120" HeightRequest="120" IsVisible="False" />
+            <skia:SKLottieView x:Name="Blocks" Grid.Row="1" Source="tm_loading_small_dark.json" RepeatCount="-1" WidthRequest="72" HeightRequest="72"
+                               HorizontalOptions="Center" Opacity="0" />
+        </Grid>
+
+        <!-- The data could not be opened: say so in full, and what to do. -->
+        <Border Style="{StaticResource Card}" Padding="24" MaximumWidthRequest="480" VerticalOptions="Center"
+                IsVisible="{Binding HasError}">
+            <VerticalStackLayout Spacing="12">
+                <Image Source="ic_warning.png" WidthRequest="48" HeightRequest="48" HorizontalOptions="Center" />
+                <Label Text="The app could not open" Style="{StaticResource Title}" HorizontalTextAlignment="Center" />
+                <Label Text="{Binding Status}" HorizontalTextAlignment="Center" />
+                <Label x:Name="VersionLabel" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
 </ContentPage>

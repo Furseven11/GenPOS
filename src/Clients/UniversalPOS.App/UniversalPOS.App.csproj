@@ -66,6 +66,11 @@
               Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#155EEF" />
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#155EEF" BaseSize="288,288" />
     <MauiImage Include="Resources\Images\brand_mark.svg" BaseSize="56,56" />
+    <!-- The owner's icon set and animations, used as they are (Resources/Styles/Icons.cs, Pages/StartupPage.xaml). 60 is
+         larger than any place shows them, so they are always scaled down and stay sharp. -->
+    <MauiImage Include="Resources\Images\ic_*.svg" BaseSize="60,60" />
+    <MauiImage Include="Resources\Images\tile_*.svg" BaseSize="60,60" />
+    <MauiAsset Include="Resources\Raw\*.json" LogicalName="%(Filename)%(Extension)" />
     <MauiFont Include="Resources\Fonts\*.ttf" />
   </ItemGroup>
 
@@ -82,6 +87,7 @@
     <PackageReference Include="CommunityToolkit.Maui" />
     <PackageReference Include="ZXing.Net" />
     <PackageReference Include="ZXing.Net.Maui.Controls" />
+    <PackageReference Include="SkiaSharp.Extended.UI.Maui" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
   </ItemGroup>

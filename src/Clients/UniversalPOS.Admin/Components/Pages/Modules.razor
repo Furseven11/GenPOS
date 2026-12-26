@@ -13,7 +13,7 @@
 
 @if (Saved is not null)
 {
-    <p class="alert alert--ok" role="status"><Icon Name="check_circle" /> Saved for @Saved. Its devices change on their next upload.</p>
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> Saved for @Saved. Its devices change on their next upload.</p>
 }
 
 @if (Error is not null)
@@ -38,7 +38,7 @@
                 @foreach (var m in v.Modules)
                 {
                     <label class="switch-row @(m.Bought && !m.Stopped ? null : "switch-row--off")">
-                        <span class="tile" aria-hidden="true"><Icon Name="@ModuleIcon(m.Module)" /></span>
+                        <span class="tile" aria-hidden="true"><Icon Name="@ModuleIcon(m.Module)" Look="tile" /></span>
                         <input type="checkbox" class="switch" name="module" value="@m.Module" checked="@(m.Bought && !s.Off.Contains(m.Module))" disabled="@(!m.Bought || m.Stopped)" />
                         <span>@m.Name
                             @if (!m.Bought)
@@ -72,14 +72,14 @@
 @code {
     private static string ModuleIcon(string module) => module switch
     {
-        PlanFeatures.Store => "shopping_basket",
-        PlanFeatures.Food => "restaurant",
-        PlanFeatures.FastFood => "lunch_dining",
+        PlanFeatures.Store => "sell",
+        PlanFeatures.Food => "carinderia",
+        PlanFeatures.FastFood => "drinks",
         PlanFeatures.Gadgets => "computer",
-        PlanFeatures.EServices => "smartphone",
-        PlanFeatures.Credit => "group",
-        PlanFeatures.Suppliers => "local_shipping",
-        PlanFeatures.Recipes => "list_alt",
+        PlanFeatures.EServices => "ewallet",
+        PlanFeatures.Credit => "utang",
+        PlanFeatures.Suppliers => "suppliers",
+        PlanFeatures.Recipes => "carinderia",
         _ => "check",
     };
 

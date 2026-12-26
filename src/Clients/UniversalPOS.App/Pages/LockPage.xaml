@@ -18,7 +18,7 @@
                     <VerticalStackLayout Spacing="14">
                         <controls:BrandHeader ShowVersion="True" />
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                            <Label Text="{x:Static icons:Icons.Lock}" FontFamily="Icons" FontSize="30" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                            <controls:AppIcon Name="{x:Static icons:Icons.Lock}" Size="30" />
                             <VerticalStackLayout Grid.Column="1" Spacing="0">
                                 <Label Text="Screen locked" Style="{StaticResource Title}" />
                                 <Label Text="{Binding UserName, StringFormat='Signed in as {0}. Enter your PIN to continue.'}" Style="{StaticResource Caption}" />
@@ -35,7 +35,7 @@
 
                         <Border Style="{StaticResource ErrorPanel}" IsVisible="{Binding HasError}">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                <Label Text="{x:Static icons:Icons.Error}" FontFamily="Icons" FontSize="20" TextColor="{StaticResource Danger}" />
+                                <controls:AppIcon Name="{x:Static icons:Icons.Warning}" Size="20" />
                                 <Label Grid.Column="1" Text="{Binding ErrorMessage}" Style="{StaticResource FieldError}" />
                             </Grid>
                         </Border>
@@ -45,7 +45,7 @@
                         <controls:LoadingButton Text="Unlock" LoadingText="Unlocking…" Command="{Binding UnlockCommand}" IsLoading="{Binding IsBusy}" />
                         <Button Text="Use fingerprint" Style="{StaticResource SecondaryButton}" IsVisible="{Binding ShowFingerprint}" Command="{Binding UseFingerprintCommand}">
                             <Button.ImageSource>
-                                <FontImageSource Glyph="{x:Static icons:Icons.Fingerprint}" FontFamily="Icons" Size="24" Color="{StaticResource Primary}" />
+                                <FontImageSource Glyph="{x:Static icons:Symbols.Fingerprint}" FontFamily="Icons" Size="24" Color="{StaticResource Primary}" />
                             </Button.ImageSource>
                         </Button>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">

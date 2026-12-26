@@ -58,11 +58,11 @@ public sealed partial class StoreModulesViewModel(CommandRunner runner, INavigat
         {
             var (icon, title, detail) = r.Module switch
             {
-                PlanFeatures.Store => (Icons.Storefront, "Store: grocery, sari-sari, agrivet", "Scan items, sell by kilo or sack, wholesale prices."),
-                PlanFeatures.Food => (Icons.Restaurant, "Carinderia and restaurant", "Serve first, pay later. Open orders, bills and split bills."),
-                PlanFeatures.FastFood => (Icons.LunchDining, "Fast food and café", "Pay first with a big order number. Sizes, meals and a ready list."),
-                PlanFeatures.Gadgets => (Icons.Smartphone, "Computers and gadgets", "Serial numbers, warranty, repairs, PC quotations, deposits and installments."),
-                _ => (Icons.CurrencyExchange, "E-wallet, load and bills", "Cash-in, cash-out, load and bills payment."),
+                PlanFeatures.Store => (Icons.Sell, "Store: grocery, sari-sari, agrivet", "Scan items, sell by kilo or sack, wholesale prices."),
+                PlanFeatures.Food => (Icons.Carinderia, "Carinderia and restaurant", "Serve first, pay later. Open orders, bills and split bills."),
+                PlanFeatures.FastFood => (Icons.Drinks, "Fast food and café", "Pay first with a big order number. Sizes, meals and a ready list."),
+                PlanFeatures.Gadgets => (Symbols.Smartphone, "Computers and gadgets", "Serial numbers, warranty, repairs, PC quotations, deposits and installments."),
+                _ => (Icons.EWallet, "E-wallet, load and bills", "Cash-in, cash-out, load and bills payment."),
             };
             Modules.Add(new ModuleSwitch(r.Module, icon, title, detail, r.IsOn, r.Locked));
         }
