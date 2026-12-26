@@ -9,6 +9,7 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
   logo is ready in the same place and size; the logo then grows and the name appears. The status and navigation bars stay blue meanwhile.
 - The database is opened in the background, so the loading screen keeps moving instead of freezing. What is opened, checked and backed up,
   and the messages when it fails, are the same.
+- Phones: the screen title at the top is no longer cut off ("Settin..."). It has more room and long titles use two lines.
 - Windows has no splash screen and still plays the full logo animation. No migration, no change to records, totals, numbering or tax.
 
 ## 0.30.0: the owner's icon set and a clean loading screen (unreleased) — minor

@@ -38,6 +38,7 @@ public sealed class ChromeLayout : Grid
     private readonly Label _clockLabel;
     private readonly Border _profileButton;
     private readonly Label _profileName;
+    private readonly Label _profileChevron;
     private readonly Border _profileMenu;
     private readonly BoxView _profileShade;
     private readonly BusyStrip _busy;
@@ -85,7 +86,7 @@ public sealed class ChromeLayout : Grid
         _chips.Add(_storeChip);
         _chips.Add(_clockChip);
 
-        (_profileButton, _profileName) = BuildProfileButton(chrome);
+        (_profileButton, _profileName, _profileChevron) = BuildProfileButton(chrome);
         _profileMenu = BuildProfileMenu(chrome);
         _profileShade = new BoxView { Color = Colors.Transparent, IsVisible = false };
         _profileShade.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => SetProfileMenu(false)) });
@@ -237,8 +238,6 @@ public sealed class ChromeLayout : Grid
             ApplySearchLayout(inline);
         }
 
-        // Leave the title room for the buttons on a phone; on wider screens the search box takes the spare space.
-        _title.MaximumWidthRequest = inline ? 280 : Math.Max(80, Width - 300);
         PlaceResults();
     }
 
@@ -263,6 +262,18 @@ public sealed class ChromeLayout : Grid
         }
 
         _searchButton.IsVisible = !inline;
+
+        // On a phone the title gets all the space between the buttons (about 135 of 360) and may take two lines, so it is not
+        // cut off; on wider screens the search box takes the spare space.
+        Grid.SetColumn(_title, inline ? 2 : 3);
+        _title.MaximumWidthRequest = inline ? 280 : double.PositiveInfinity;
+        _title.FontSize = inline ? 20 : 16;
+        _title.MaxLines = inline ? 1 : 2;
+        _title.LineBreakMode = inline ? LineBreakMode.TailTruncation : LineBreakMode.WordWrap;
+        _topBar.ColumnSpacing = inline ? 8 : 4;
+        _topBar.Padding = inline ? new Thickness(12, 0, 16, 0) : new Thickness(8, 0, 12, 0);
+        _profileChevron.IsVisible = inline;
+        _profileButton.Padding = inline ? new Thickness(4, 3, 6, 3) : new Thickness(4, 3);
     }
 
     private void SetSearchRow(bool open)
@@ -493,7 +504,7 @@ public sealed class ChromeLayout : Grid
     }
 
     /// <summary>Round button with the user's initials (and name on wide screens) that opens the profile menu.</summary>
-    private (Border Button, Label Name) BuildProfileButton(AppChrome chrome)
+    private (Border Button, Label Name, Label Chevron) BuildProfileButton(AppChrome chrome)
     {
         var avatar = Avatar(36, 14);
         var name = new Label { FontFamily = "InterSemiBold", FontSize = 14, TextColor = Res("Heading"), VerticalTextAlignment = TextAlignment.Center,
@@ -519,7 +530,7 @@ public sealed class ChromeLayout : Grid
         button.GestureRecognizers.Add(hover);
         SemanticProperties.SetDescription(button, "Profile menu");
         SemanticProperties.SetHint(button, "Shows your name, role, change PIN, lock and sign out");
-        return (button, name);
+        return (button, name, chevron);
     }
 
     private static Border Avatar(double size, double fontSize)
