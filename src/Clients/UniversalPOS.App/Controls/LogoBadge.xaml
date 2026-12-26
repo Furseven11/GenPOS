@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ui="clr-namespace:UniversalPOS.App.Services.Ui"
+             x:Class="UniversalPOS.App.Controls.LogoBadge"
+             Padding="16" Margin="-16">
+    <!-- The padding gives the shadow room inside this view (Android cuts it off at the edge); the margin takes it back. -->
+    <!-- The logo's own blue is the ring's blue, so the square file reads as a round badge. -->
+    <Border WidthRequest="132" HeightRequest="132" BackgroundColor="White"
+            StrokeThickness="0" StrokeShape="Ellipse" SemanticProperties.Description="TindahanMate logo">
+        <Border.Shadow>
+            <Shadow Brush="#0B1F3A" Offset="0,4" Radius="12" Opacity="0.3" />
+        </Border.Shadow>
+        <Border WidthRequest="120" HeightRequest="120" HorizontalOptions="Center" VerticalOptions="Center"
+                BackgroundColor="White" Stroke="{StaticResource Primary}" StrokeThickness="3" StrokeShape="Ellipse">
+            <Border WidthRequest="106" HeightRequest="106" HorizontalOptions="Center" VerticalOptions="Center"
+                    BackgroundColor="{StaticResource Primary}" StrokeThickness="0" StrokeShape="Ellipse">
+                <Image Source="{x:Static ui:AppChrome.LogoImage}" WidthRequest="78" HeightRequest="78"
+                       HorizontalOptions="Center" VerticalOptions="Center" />
+            </Border>
+        </Border>
+    </Border>
+</ContentView>

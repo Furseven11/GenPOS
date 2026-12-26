@@ -8,6 +8,8 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Phones get their own sign-in screen from the owner's concept: light top with a curved edge, blue card, round logo, rounded boxes and a
   white Sign in button, in the TindahanMate colours. The PC and tablets keep the card they have.
 - Same sign-in work and rules as before (names or username, PIN or password, lockout, auto sign-in). No migration.
+- The lock screen on phones has the same look. On narrow phones the keypad of the approval screen no longer loses its outer edges and the
+  app's name stays on one line on the start screens.
 
 ## New TindahanMate logo (unreleased) — minor
 

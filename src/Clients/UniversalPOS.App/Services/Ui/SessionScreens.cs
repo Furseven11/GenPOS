@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using UniversalPOS.App.Pages;
+using UniversalPOS.App.ViewModels;
 using UniversalPOS.Application.Identity;
 
 namespace UniversalPOS.App.Services.Ui;
@@ -15,7 +16,7 @@ public sealed class SessionScreens(ICurrentSession session, IServiceProvider ser
     // Screens that are allowed without a signed-in user.
     private static readonly string[] PublicRoutes = ["//startup", "//firstrun", "//firstuser", "//signin", "joinaccount"];
 
-    private LockPage? _lockPage;
+    private ContentPage? _lockPage;
     private bool _attached;
 
     public void Attach()
@@ -63,8 +64,11 @@ public sealed class SessionScreens(ICurrentSession session, IServiceProvider ser
         {
             if (_lockPage is null)
             {
-                _lockPage = services.GetRequiredService<LockPage>();
-                _lockPage.ViewModel.Refresh();
+                // Phones get their own layout, like the sign-in screen (AppShell). Same view model, same checks.
+                _lockPage = DeviceInfo.Current.Idiom == DeviceIdiom.Phone
+                    ? services.GetRequiredService<LockPhonePage>()
+                    : services.GetRequiredService<LockPage>();
+                ((LockViewModel)_lockPage.BindingContext).Refresh();
                 await shell.Navigation.PushModalAsync(_lockPage, animated: false);
             }
         }

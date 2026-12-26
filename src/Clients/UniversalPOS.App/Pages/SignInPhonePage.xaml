@@ -14,54 +14,6 @@
              x:DataType="vm:SignInViewModel"
              BackgroundColor="{StaticResource PrimaryHover}"
              Title="Sign in">
-    <ContentPage.Resources>
-        <Style x:Key="Pill" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
-            <Setter Property="Stroke" Value="{StaticResource CardBackground}" />
-            <Setter Property="StrokeThickness" Value="2" />
-            <Setter Property="StrokeShape" Value="RoundRectangle 26" />
-            <Setter Property="HeightRequest" Value="52" />
-            <Setter Property="Padding" Value="16,0,12,0" />
-        </Style>
-        <Style x:Key="PillIcon" TargetType="Label" BasedOn="{StaticResource Icon}">
-            <Setter Property="FontSize" Value="24" />
-            <Setter Property="TextColor" Value="{StaticResource Primary}" />
-        </Style>
-        <Style TargetType="controls:PillEntry">
-            <Setter Property="FontFamily" Value="Inter" />
-            <Setter Property="FontSize" Value="17" />
-            <Setter Property="TextColor" Value="{StaticResource TextMain}" />
-            <Setter Property="PlaceholderColor" Value="{StaticResource Muted}" />
-            <Setter Property="BackgroundColor" Value="Transparent" />
-            <Setter Property="VerticalOptions" Value="Center" />
-        </Style>
-        <Style x:Key="OnCard" TargetType="Label" BasedOn="{StaticResource BaseLabel}">
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="TextColor" Value="White" />
-            <Setter Property="HorizontalTextAlignment" Value="Center" />
-        </Style>
-        <Style x:Key="Key" TargetType="Button" BasedOn="{StaticResource BaseButton}">
-            <Setter Property="BackgroundColor" Value="{StaticResource PrimaryHover}" />
-            <Setter Property="FontSize" Value="22" />
-            <Setter Property="MinimumHeightRequest" Value="48" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="CornerRadius" Value="24" />
-        </Style>
-        <Style x:Key="WhiteButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
-            <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
-            <Setter Property="TextColor" Value="{StaticResource Primary}" />
-            <Setter Property="FontFamily" Value="InterBold" />
-            <Setter Property="FontSize" Value="18" />
-            <Setter Property="MinimumHeightRequest" Value="52" />
-            <Setter Property="CornerRadius" Value="26" />
-        </Style>
-        <Style x:Key="TextButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
-            <Setter Property="BackgroundColor" Value="Transparent" />
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="MinimumHeightRequest" Value="44" />
-        </Style>
-    </ContentPage.Resources>
-
     <!-- The colours run behind the status and navigation bars; everything to read or tap stays clear of them. -->
     <Grid x:Name="Root" SafeAreaEdges="None">
         <controls:CurvedBand Color="{StaticResource PageBackground}" EdgeHeight="250" HeightRequest="320" VerticalOptions="Start" />
@@ -85,22 +37,22 @@
                                 <controls:CurvedBand Color="{StaticResource PrimaryHover}" EdgeHeight="62" HeightRequest="96" VerticalOptions="Start" />
 
                                 <VerticalStackLayout Padding="22,106,22,14" Spacing="12">
-                                    <Label Text="{Binding StoreName, StringFormat='Signing in to {0}'}" Style="{StaticResource OnCard}" FontFamily="InterMedium"
+                                    <Label Text="{Binding StoreName, StringFormat='Signing in to {0}'}" Style="{StaticResource PhoneOnCard}" FontFamily="InterMedium"
                                            IsVisible="{Binding StoreName, Converter={StaticResource IsStringNotNullOrEmptyConverter}}" />
 
                                     <!-- Step 1 (names style): tap your name -->
                                     <VerticalStackLayout IsVisible="{Binding ShowTiles}" Spacing="10">
-                                        <Label Text="Tap your name" Style="{StaticResource OnCard}" FontFamily="InterBold" FontSize="20" />
+                                        <Label Text="Tap your name" Style="{StaticResource PhoneOnCard}" FontFamily="InterBold" FontSize="20" />
                                         <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Users}">
                                             <BindableLayout.ItemTemplate>
                                                 <DataTemplate x:DataType="identity:SignInUser">
-                                                    <Border Style="{StaticResource Pill}" SemanticProperties.Description="{Binding DisplayName}">
+                                                    <Border Style="{StaticResource PhonePill}" SemanticProperties.Description="{Binding DisplayName}">
                                                         <Border.GestureRecognizers>
                                                             <TapGestureRecognizer Command="{Binding ChooseUserCommand, Source={RelativeSource AncestorType={x:Type vm:SignInViewModel}}, x:DataType=vm:SignInViewModel}"
                                                                                   CommandParameter="{Binding .}" />
                                                         </Border.GestureRecognizers>
                                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                                            <Label Text="{x:Static icons:Icons.Person}" Style="{StaticResource PillIcon}" />
+                                                            <Label Text="{x:Static icons:Icons.Person}" Style="{StaticResource PhonePillIcon}" />
                                                             <Label Grid.Column="1" Text="{Binding DisplayName}" FontFamily="InterSemiBold" VerticalOptions="Center"
                                                                    LineBreakMode="TailTruncation" />
                                                             <Label Grid.Column="2" Text="Locked" Style="{StaticResource FieldError}" VerticalOptions="Center"
@@ -111,55 +63,55 @@
                                             </BindableLayout.ItemTemplate>
                                         </VerticalStackLayout>
                                         <ActivityIndicator Color="White" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="32" />
-                                        <Label Text="Name not here? Ask the owner to add you." Style="{StaticResource OnCard}" Margin="0,4,0,10" />
+                                        <Label Text="Name not here? Ask the owner to add you." Style="{StaticResource PhoneOnCard}" Margin="0,4,0,10" />
                                     </VerticalStackLayout>
 
                                     <!-- Step 2: PIN (or password) -->
                                     <VerticalStackLayout IsVisible="{Binding ShowCredentials}" Spacing="10">
-                                        <Border Style="{StaticResource Pill}" Padding="16,0,4,0" IsVisible="{Binding UseTiles}">
+                                        <Border Style="{StaticResource PhonePill}" Padding="16,0,4,0" IsVisible="{Binding UseTiles}">
                                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                                <Label Text="{x:Static icons:Icons.Person}" Style="{StaticResource PillIcon}" />
+                                                <Label Text="{x:Static icons:Icons.Person}" Style="{StaticResource PhonePillIcon}" />
                                                 <Label Grid.Column="1" Text="{Binding SelectedName}" FontFamily="InterSemiBold" VerticalOptions="Center"
                                                        LineBreakMode="TailTruncation" />
-                                                <Button Grid.Column="2" Text="Not you?" Style="{StaticResource TextButton}" TextColor="{StaticResource Primary}"
+                                                <Button Grid.Column="2" Text="Not you?" Style="{StaticResource PhoneTextButton}" TextColor="{StaticResource Primary}"
                                                         Command="{Binding ChooseOtherUserCommand}" />
                                             </Grid>
                                         </Border>
-                                        <Border Style="{StaticResource Pill}" IsVisible="{Binding ShowUsernameBox}">
+                                        <Border Style="{StaticResource PhonePill}" IsVisible="{Binding ShowUsernameBox}">
                                             <Border.Triggers>
                                                 <DataTrigger TargetType="Border" Binding="{Binding IsFocused, Source={x:Reference UsernameBox}, x:DataType=controls:PillEntry}" Value="True">
                                                     <Setter Property="Stroke" Value="{StaticResource Heading}" />
                                                 </DataTrigger>
                                             </Border.Triggers>
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                                <Label Text="{x:Static icons:Icons.Person}" Style="{StaticResource PillIcon}" />
+                                                <Label Text="{x:Static icons:Icons.Person}" Style="{StaticResource PhonePillIcon}" />
                                                 <controls:PillEntry x:Name="UsernameBox" Grid.Column="1" Text="{Binding Username}" Placeholder="Username" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
                                                                      SemanticProperties.Description="Username" />
                                             </Grid>
                                         </Border>
 
-                                        <Label Text="{Binding InfoMessage}" Style="{StaticResource OnCard}" IsVisible="{Binding HasInfo}" />
+                                        <Label Text="{Binding InfoMessage}" Style="{StaticResource PhoneOnCard}" IsVisible="{Binding HasInfo}" />
 
-                                        <Border Style="{StaticResource Pill}" IsVisible="{Binding UsePin}">
+                                        <Border Style="{StaticResource PhonePill}" IsVisible="{Binding UsePin}">
                                             <Border.Triggers>
                                                 <DataTrigger TargetType="Border" Binding="{Binding IsFocused, Source={x:Reference PinBox}, x:DataType=controls:PillEntry}" Value="True">
                                                     <Setter Property="Stroke" Value="{StaticResource Heading}" />
                                                 </DataTrigger>
                                             </Border.Triggers>
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                                <Label Text="{x:Static icons:Icons.Lock}" Style="{StaticResource PillIcon}" />
+                                                <Label Text="{x:Static icons:Icons.Lock}" Style="{StaticResource PhonePillIcon}" />
                                                 <controls:PillEntry x:Name="PinBox" Grid.Column="1" Text="{Binding Pin.Value}" IsPassword="True" Keyboard="Numeric" MaxLength="12" Placeholder="Enter PIN"
                                                                      SemanticProperties.Description="PIN" />
                                             </Grid>
                                         </Border>
-                                        <Border Style="{StaticResource Pill}" IsVisible="{Binding UsePassword}">
+                                        <Border Style="{StaticResource PhonePill}" IsVisible="{Binding UsePassword}">
                                             <Border.Triggers>
                                                 <DataTrigger TargetType="Border" Binding="{Binding IsFocused, Source={x:Reference PasswordBox}, x:DataType=controls:PillEntry}" Value="True">
                                                     <Setter Property="Stroke" Value="{StaticResource Heading}" />
                                                 </DataTrigger>
                                             </Border.Triggers>
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                                <Label Text="{x:Static icons:Icons.Lock}" Style="{StaticResource PillIcon}" />
+                                                <Label Text="{x:Static icons:Icons.Lock}" Style="{StaticResource PhonePillIcon}" />
                                                 <controls:PillEntry x:Name="PasswordBox" Grid.Column="1" Text="{Binding Password}" IsPassword="True" Placeholder="Password" SemanticProperties.Description="Password" />
                                             </Grid>
                                         </Border>
@@ -173,32 +125,18 @@
                                         </Border>
 
                                         <ContentView IsVisible="{Binding UsePin}">
-                                            <Grid x:DataType="vm:PinEntry" BindingContext="{Binding Pin, x:DataType=vm:SignInViewModel}"
-                                                  ColumnDefinitions="*,*,*" RowDefinitions="48,48,48,48" ColumnSpacing="8" RowSpacing="8">
-                                                <Button Grid.Row="0" Grid.Column="0" Text="1" Style="{StaticResource Key}" Command="{Binding DigitCommand}" CommandParameter="1" />
-                                                <Button Grid.Row="0" Grid.Column="1" Text="2" Style="{StaticResource Key}" Command="{Binding DigitCommand}" CommandParameter="2" />
-                                                <Button Grid.Row="0" Grid.Column="2" Text="3" Style="{StaticResource Key}" Command="{Binding DigitCommand}" CommandParameter="3" />
-                                                <Button Grid.Row="1" Grid.Column="0" Text="4" Style="{StaticResource Key}" Command="{Binding DigitCommand}" CommandParameter="4" />
-                                                <Button Grid.Row="1" Grid.Column="1" Text="5" Style="{StaticResource Key}" Command="{Binding DigitCommand}" CommandParameter="5" />
-                                                <Button Grid.Row="1" Grid.Column="2" Text="6" Style="{StaticResource Key}" Command="{Binding DigitCommand}" CommandParameter="6" />
-                                                <Button Grid.Row="2" Grid.Column="0" Text="7" Style="{StaticResource Key}" Command="{Binding DigitCommand}" CommandParameter="7" />
-                                                <Button Grid.Row="2" Grid.Column="1" Text="8" Style="{StaticResource Key}" Command="{Binding DigitCommand}" CommandParameter="8" />
-                                                <Button Grid.Row="2" Grid.Column="2" Text="9" Style="{StaticResource Key}" Command="{Binding DigitCommand}" CommandParameter="9" />
-                                                <Button Grid.Row="3" Grid.Column="0" Text="Clear" Style="{StaticResource Key}" FontSize="16" Command="{Binding ClearCommand}" />
-                                                <Button Grid.Row="3" Grid.Column="1" Text="0" Style="{StaticResource Key}" Command="{Binding DigitCommand}" CommandParameter="0" />
-                                                <Button Grid.Row="3" Grid.Column="2" Text="⌫" Style="{StaticResource Key}" SemanticProperties.Description="Delete the last digit" Command="{Binding BackspaceCommand}" />
-                                            </Grid>
+                                            <controls:PhonePinKeys BindingContext="{Binding Pin}" />
                                         </ContentView>
 
-                                        <Label Text="{Binding AutoHint}" Style="{StaticResource OnCard}" IsVisible="{Binding HasAutoHint}" />
+                                        <Label Text="{Binding AutoHint}" Style="{StaticResource PhoneOnCard}" IsVisible="{Binding HasAutoHint}" />
 
                                         <controls:LoadingButton Text="Sign in" LoadingText="Signing in…" Command="{Binding SignInCommand}" IsLoading="{Binding IsBusy}"
-                                                                ButtonStyle="{StaticResource WhiteButton}" SpinnerColor="{StaticResource Primary}"
+                                                                ButtonStyle="{StaticResource PhoneWhiteButton}" SpinnerColor="{StaticResource Primary}"
                                                                 WidthRequest="220" HorizontalOptions="Center" />
                                         <Grid>
-                                            <Button Text="Use password instead" Style="{StaticResource TextButton}" IsVisible="{Binding UsePin}"
+                                            <Button Text="Use password instead" Style="{StaticResource PhoneTextButton}" IsVisible="{Binding UsePin}"
                                                     Command="{Binding TogglePasswordCommand}" />
-                                            <Button Text="Use PIN instead" Style="{StaticResource TextButton}" IsVisible="{Binding UsePassword}"
+                                            <Button Text="Use PIN instead" Style="{StaticResource PhoneTextButton}" IsVisible="{Binding UsePassword}"
                                                     Command="{Binding TogglePasswordCommand}" />
                                         </Grid>
                                     </VerticalStackLayout>
@@ -206,24 +144,10 @@
                             </Grid>
                         </Border>
 
-                        <!-- The logo's own blue is the ring's blue, so the square file reads as a round badge. -->
-                        <Border WidthRequest="132" HeightRequest="132" HorizontalOptions="Center" VerticalOptions="Start" BackgroundColor="White"
-                                StrokeThickness="0" StrokeShape="Ellipse" SemanticProperties.Description="TindahanMate logo">
-                            <Border.Shadow>
-                                <Shadow Brush="#0B1F3A" Offset="0,4" Radius="12" Opacity="0.3" />
-                            </Border.Shadow>
-                            <Border WidthRequest="120" HeightRequest="120" HorizontalOptions="Center" VerticalOptions="Center"
-                                    BackgroundColor="White" Stroke="{StaticResource Primary}" StrokeThickness="3" StrokeShape="Ellipse">
-                                <Border WidthRequest="106" HeightRequest="106" HorizontalOptions="Center" VerticalOptions="Center"
-                                        BackgroundColor="{StaticResource Primary}" StrokeThickness="0" StrokeShape="Ellipse">
-                                    <Image Source="{x:Static ui:AppChrome.LogoImage}" WidthRequest="78" HeightRequest="78"
-                                           HorizontalOptions="Center" VerticalOptions="Center" />
-                                </Border>
-                            </Border>
-                        </Border>
+                        <controls:LogoBadge HorizontalOptions="Center" VerticalOptions="Start" />
                     </Grid>
 
-                    <Label x:Name="VersionLabel" Style="{StaticResource OnCard}" FontSize="12" />
+                    <Label x:Name="VersionLabel" Style="{StaticResource PhoneOnCard}" FontSize="12" />
                 </VerticalStackLayout>
             </ScrollView>
             <controls:ToastHost />
