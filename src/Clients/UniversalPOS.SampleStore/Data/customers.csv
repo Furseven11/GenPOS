@@ -1,0 +1,46 @@
+code,name,phone,address,notes,credit_limit,terms_days,opening_balance
+C0001,Aling Nena Bautista,0900 000 0001,"Purok 2, Barangay Sample",,1500,30,780.00
+C0002,Mang Tonyo Ramos,0900 000 0002,"Purok 3, Barangay Sample",,1500,15,
+C0003,Carinderia ni Aling Rosa,0900 000 0003,"Purok 4, Barangay Sample",Wholesale buyer,15000,30,6750.00
+C0004,Marites Villanueva,0900 000 0004,"Purok 5, Barangay Sample",,5000,7,
+C0005,Jun-Jun Salazar,0900 000 0005,"Purok 6, Barangay Sample",,5000,15,750.00
+C0006,Tess Mercado,0900 000 0006,"Purok 7, Barangay Sample",,2000,30,
+C0007,Kuya Boyet Flores,0900 000 0007,"Purok 1, Barangay Sample",Pays every 15th and 30th,1500,30,405.00
+C0008,Ate Luz Navarro,0900 000 0008,"Purok 2, Barangay Sample",,3000,30,
+C0009,Mang Erning Castro,0900 000 0009,"Purok 3, Barangay Sample",,,,
+C0010,Lorna Pascual,0900 000 0010,"Purok 4, Barangay Sample",,5000,15,
+C0011,Rodel Aquino,0900 000 0011,"Purok 5, Barangay Sample",,3000,7,1650.00
+C0012,Aling Baby Soriano,0900 000 0012,"Purok 6, Barangay Sample",,,,
+C0013,Kapitan Doming Reyes,0900 000 0013,"Purok 7, Barangay Sample",,1500,7,825.00
+C0014,Teacher Grace Lim,0900 000 0014,"Purok 1, Barangay Sample",Pays every 15th and 30th,5000,15,
+C0015,Nanay Pacing Dizon,0900 000 0015,"Purok 2, Barangay Sample",,,,
+C0016,Edgar Manalo,0900 000 0016,"Purok 3, Barangay Sample",,1000,30,
+C0017,Vangie Cortez,0900 000 0017,"Purok 4, Barangay Sample",,1000,30,250.00
+C0018,Mang Kanor Tolentino,0900 000 0018,"Purok 5, Barangay Sample",,,,
+C0019,Sheila Marquez,0900 000 0019,"Purok 6, Barangay Sample",,1000,7,340.00
+C0020,Arnel Hidalgo,0900 000 0020,"Purok 7, Barangay Sample",,2000,15,
+C0021,Ate Weng Domingo,0900 000 0021,"Purok 1, Barangay Sample",Pays every 15th and 30th,,,
+C0022,Nonoy Espino,0900 000 0022,"Purok 2, Barangay Sample",,5000,30,
+C0023,Aling Charing Velasco,0900 000 0023,"Purok 3, Barangay Sample",,3000,15,1800.00
+C0024,Bong Santiago,0900 000 0024,"Purok 4, Barangay Sample",,,,
+C0025,Tricycle Group 5,0900 000 0025,"Purok 5, Barangay Sample",,3000,30,1830.00
+C0026,Joy Almario,0900 000 0026,"Purok 6, Barangay Sample",,3000,7,
+C0027,Mang Isko Fajardo,0900 000 0027,"Purok 7, Barangay Sample",,,,
+C0028,Ruby Ann Gatchalian,0900 000 0028,"Purok 1, Barangay Sample",Pays every 15th and 30th,2000,7,
+C0029,Dante Ocampo,0900 000 0029,"Purok 2, Barangay Sample",,1000,15,230.00
+C0030,Lola Remy Abad,0900 000 0030,"Purok 3, Barangay Sample",,,,
+C0031,Barangay Day Care Center,0900 000 0031,"Purok 4, Barangay Sample",Wholesale buyer,15000,30,4650.00
+C0032,Manny Quiambao,0900 000 0032,"Purok 5, Barangay Sample",,3000,30,
+C0033,Irene Valdez,0900 000 0033,"Purok 6, Barangay Sample",,,,
+C0034,Poultry ni Mang Caloy,0900 000 0034,"Purok 7, Barangay Sample",Wholesale buyer,15000,15,
+C0035,Piggery ni Aling Mila,0900 000 0035,"Purok 1, Barangay Sample",Pays every 15th and 30th,15000,15,10200.00
+C0036,Cris Buenaventura,0900 000 0036,"Purok 2, Barangay Sample",,,,
+C0037,Alma Concepcion,0900 000 0037,"Purok 3, Barangay Sample",,5000,30,1850.00
+C0038,Rico Padilla,0900 000 0038,"Purok 4, Barangay Sample",,5000,15,
+C0039,Susan Magno,0900 000 0039,"Purok 5, Barangay Sample",,,,
+C0040,Mang Lito Evangelista,0900 000 0040,"Purok 6, Barangay Sample",,5000,7,
+C0041,Glenda Rosales,0900 000 0041,"Purok 7, Barangay Sample",,2000,7,1160.00
+C0042,Oscar Tiongson,0900 000 0042,"Purok 1, Barangay Sample",Pays every 15th and 30th,,,
+C0043,Melinda Sarmiento,0900 000 0043,"Purok 2, Barangay Sample",,2000,30,1060.00
+C0044,Jomar Legaspi,0900 000 0044,"Purok 3, Barangay Sample",,1500,30,
+C0045,Aling Violy Cabrera,0900 000 0045,"Purok 4, Barangay Sample",,,,

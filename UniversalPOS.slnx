@@ -4,6 +4,7 @@
     <Project Path="src/Clients/UniversalPOS.Admin/UniversalPOS.Admin.csproj" />
     <Project Path="src/Clients/UniversalPOS.Provider/UniversalPOS.Provider.csproj" />
     <Project Path="src/Clients/UniversalPOS.App/UniversalPOS.App.csproj" />
+    <Project Path="src/Clients/UniversalPOS.SampleStore/UniversalPOS.SampleStore.csproj" />
   </Folder>
   <Folder Name="/src/Core/">
     <Project Path="src/Core/UniversalPOS.Application/UniversalPOS.Application.csproj" />

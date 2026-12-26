@@ -4,6 +4,7 @@
     "projects": [
       "src/Clients/UniversalPOS.Admin/UniversalPOS.Admin.csproj",
       "src/Clients/UniversalPOS.Provider/UniversalPOS.Provider.csproj",
+      "src/Clients/UniversalPOS.SampleStore/UniversalPOS.SampleStore.csproj",
       "src/Core/UniversalPOS.Application/UniversalPOS.Application.csproj",
       "src/Core/UniversalPOS.Contracts/UniversalPOS.Contracts.csproj",
       "src/Core/UniversalPOS.Domain/UniversalPOS.Domain.csproj",
