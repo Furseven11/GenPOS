@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
@@ -30,15 +31,15 @@ public sealed class SelfOrderHandler(
     IIdGenerator ids,
     IClock clock,
     KioskPairing pairing,
+    KioskOrderPace pace,
     SelfOrderSignal signal)
 {
     public const int MaxLines = 30;
     public const int MaxQuantity = 20;
+    public const int MaxItems = 60;
     public const int MaxWaiting = 60;
+    public const int MaxWaitingPerKiosk = 20;
     public const int MaxKiosks = 10;
-
-    /// <summary>An order nobody paid for leaves the list after this long.</summary>
-    public static readonly TimeSpan ExpiresAfter = TimeSpan.FromMinutes(30);
 
     /// <summary>Closed orders are deleted after this long: they may hold a customer's name and nothing needs them.</summary>
     public static readonly TimeSpan KeptFor = TimeSpan.FromDays(30);
@@ -49,8 +50,15 @@ public sealed class SelfOrderHandler(
     // ---- Settings of this till ----
     internal static async Task<SelfOrderTillSettings> ReadSettingsAsync(IAppSettingsRepository settings, CancellationToken ct) =>
         await settings.GetAsync(AppSettingKeys.SelfOrderTill, ct) is { Length: > 0 } json
-            ? JsonSerializer.Deserialize<SelfOrderTillSettings>(json, Json) ?? SelfOrderTillSettings.Default
+            ? Usable(JsonSerializer.Deserialize<SelfOrderTillSettings>(json, Json) ?? SelfOrderTillSettings.Default)
             : SelfOrderTillSettings.Default;
+
+    /// <summary>A kiosk without a key was added by a test version from before the encryption. It has to be added again.</summary>
+    private static SelfOrderTillSettings Usable(SelfOrderTillSettings s) => s with { Kiosks = s.Kiosks.Where(k => k.Key is { Length: 64 }).ToList() };
+
+    /// <summary>True when customers can order now: on, and not paused by the cashier.</summary>
+    public async Task<bool> IsOpenAsync(CancellationToken cancellationToken = default) =>
+        await IsOnAsync(cancellationToken) && (await ReadSettingsAsync(appSettings, cancellationToken)).PauseEnd(clock.UtcNow) is null;
 
     /// <summary>True when this till should answer kiosks: switched on, with the fast food module on.</summary>
     public async Task<bool> IsOnAsync(CancellationToken cancellationToken = default) =>
@@ -69,8 +77,7 @@ public sealed class SelfOrderHandler(
 
         var clean = string.IsNullOrWhiteSpace(name) ? "Kiosk" : name.Trim();
         clean = clean.Length > SelfOrder.SourceNameMaxLength ? clean[..SelfOrder.SourceNameMaxLength] : clean;
-        var key = KioskKey.New();
-        var kiosk = new PairedKiosk(ids.NewId(), clean, KioskKey.Hash(key), clock.UtcNow);
+        var kiosk = new PairedKiosk(ids.NewId(), clean, Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), clock.UtcNow);
         await unitOfWork.ExecuteAsync(async ct =>
         {
             var before = await ReadSettingsAsync(appSettings, ct);
@@ -79,18 +86,37 @@ public sealed class SelfOrderHandler(
                 throw new ValidationException($"At most {MaxKiosks} kiosks. Remove one on the till first.");
             }
 
+            // Two kiosks with one name can't be told apart on the list, and the limit per kiosk goes by the name.
+            for (var n = 2; before.Kiosks.Any(k => string.Equals(k.Name, kiosk.Name, StringComparison.OrdinalIgnoreCase)); n++)
+            {
+                var number = $" {n}";
+                kiosk = kiosk with { Name = clean[..Math.Min(clean.Length, SelfOrder.SourceNameMaxLength - number.Length)] + number };
+            }
+
             await appSettings.SetAsync(AppSettingKeys.SelfOrderTill, JsonSerializer.Serialize(before with { Kiosks = [.. before.Kiosks, kiosk] }, Json), ct);
             await auditLog.AppendAsync(new AuditEntry("selforder.kiosk.paired", "kiosk", kiosk.Id, by.TenantId, by.BranchId, by.DeviceId, by.UserId,
                 null, AuditJson.Of(new { kiosk.Name })), ct);
         }, cancellationToken);
         signal.RaiseSettings();
-        return new PairKioskResult(key, await StoreNameAsync(by.TenantId, cancellationToken));
+        return new PairKioskResult(kiosk.Id, kiosk.Key, await StoreNameAsync(by.TenantId, cancellationToken));
     }
 
-    /// <summary>The paired kiosk this key belongs to, or null.</summary>
-    public async Task<PairedKiosk?> FindKioskAsync(string? key, CancellationToken cancellationToken = default) =>
-        string.IsNullOrWhiteSpace(key) || key.Length > 100 ? null
-            : (await ReadSettingsAsync(appSettings, cancellationToken)).Kiosks.FirstOrDefault(k => KioskKey.Matches(k.KeyHash, key));
+    /// <summary>The paired kiosk with this id, or null. The caller must still check that the request was made with its key.</summary>
+    public async Task<PairedKiosk?> FindKioskAsync(Guid kioskId, CancellationToken cancellationToken = default) =>
+        (await ReadSettingsAsync(appSettings, cancellationToken)).Kiosks.FirstOrDefault(k => k.Id == kioskId);
+
+    /// <summary>Tells the cashier that a device was blocked, and writes it in the audit trail at most once an hour.</summary>
+    public async Task ReportAttackAsync(string address, CancellationToken cancellationToken = default)
+    {
+        var now = clock.UtcNow;
+        var write = signal.LastAttack is not { } last || now - last.At >= TimeSpan.FromHours(1);
+        signal.RaiseAttack(new SelfOrderAttack(address, now));
+        if (write && await device.GetAsync(cancellationToken) is { } d)
+        {
+            await unitOfWork.ExecuteAsync(ct => auditLog.AppendAsync(new AuditEntry("selforder.blocked", "device", d.DeviceId, d.TenantId, d.BranchId,
+                d.DeviceId, null, null, AuditJson.Of(new { address })), ct), cancellationToken);
+        }
+    }
 
     // ---- Menu ----
     /// <summary>The menu board with every choice, as a customer sees it. Items without a price are left out.</summary>
@@ -187,21 +213,30 @@ public sealed class SelfOrderHandler(
         }
 
         var now = clock.UtcNow;
+        if (!pace.MaySend(kiosk.Id))
+        {
+            throw Busy();
+        }
+
+        var since = (await ReadSettingsAsync(appSettings, cancellationToken)).UnpaidSince(now);
         var zone = StoreTime.Zone((await branches.GetAsync(actor.BranchId, cancellationToken))?.TimeZone);
         var today = StoreTime.Bounds(StoreTime.Day(now, zone), zone).From;
         SelfOrder? order = null;
+        var added = false;
         await unitOfWork.ExecuteAsync(async ct =>
         {
+            added = false;
             order = await orders.FindByRequestAsync(actor.DeviceId, request.RequestId, ct); // two taps at the same moment
             if (order is not null)
             {
                 return;
             }
 
-            await CloseOldAsync(orders, actor.DeviceId, now, ct);
-            if ((await orders.ListWaitingAsync(actor.DeviceId, ct)).Count(o => o.PlacedAt > now - ExpiresAfter) >= MaxWaiting)
+            await CloseOldAsync(orders, actor.DeviceId, since, now, ct);
+            var waiting = (await orders.ListWaitingAsync(actor.DeviceId, ct)).Where(o => o.PlacedAt > since).ToList();
+            if (waiting.Count >= MaxWaiting || waiting.Count(o => o.SourceName == kiosk.Name) >= MaxWaitingPerKiosk)
             {
-                throw new SelfOrderRefusedException(SelfOrderRefusal.Busy, "Many orders are waiting now. " + Counter);
+                throw Busy();
             }
 
             var number = await orders.LastNumberAsync(actor.DeviceId, today, ct) + 1;
@@ -209,15 +244,21 @@ public sealed class SelfOrderHandler(
                 kiosk.Name, cart.OrderType, cart.CustomerName, JsonSerializer.Serialize(cart, Json), request.Lines!.Sum(l => l.Quantity),
                 new Money(priced.Total), now));
             orders.Add(order);
+            added = true;
         }, cancellationToken);
+        if (added)
+        {
+            pace.Sent(kiosk.Id);
+        }
+
         signal.RaiseOrders();
         return new SelfOrderReceived(order!.Code, order.Total.Amount);
     }
 
     /// <summary>Expires what waited too long and deletes what was closed long ago. Call it inside a unit of work.</summary>
-    internal static async Task CloseOldAsync(ISelfOrderRepository orders, Guid deviceId, DateTimeOffset now, CancellationToken ct)
+    internal static async Task CloseOldAsync(ISelfOrderRepository orders, Guid deviceId, DateTimeOffset unpaidSince, DateTimeOffset now, CancellationToken ct)
     {
-        foreach (var old in (await orders.ListWaitingAsync(deviceId, ct)).Where(o => o.PlacedAt <= now - ExpiresAfter))
+        foreach (var old in (await orders.ListWaitingAsync(deviceId, ct)).Where(o => o.PlacedAt <= unpaidSince))
         {
             old.Expire(now);
         }
@@ -245,6 +286,11 @@ public sealed class SelfOrderHandler(
         if (wanted.Any(l => l is null || l.Quantity is < 1 or > MaxQuantity))
         {
             throw new ValidationException($"Order 1 to {MaxQuantity} of an item. For more, order at the counter.");
+        }
+
+        if (wanted.Sum(l => l.Quantity) > MaxItems)
+        {
+            throw new ValidationException($"An order here can have at most {MaxItems} items. For more, order at the counter.");
         }
 
         var name = string.IsNullOrWhiteSpace(request.Name) ? null : new string(request.Name.Where(c => !char.IsControl(c)).ToArray()).Trim();
@@ -299,13 +345,15 @@ public sealed class SelfOrderHandler(
         }
     }
 
+    private static SelfOrderRefusedException Busy() => new(SelfOrderRefusal.Busy, "Many orders are waiting now. " + Counter);
+
     private static SelfOrderRefusedException Changed(Exception? why = null) =>
         new(SelfOrderRefusal.Changed, "The menu just changed. Please check your order.", why);
 
     /// <summary>This till with nobody signed in, when it may take orders now.</summary>
     private async Task<Actor> EnsureOpenAsync(CancellationToken ct)
     {
-        if (!await IsOnAsync(ct))
+        if (!await IsOpenAsync(ct))
         {
             throw new SelfOrderRefusedException(SelfOrderRefusal.Closed, Counter);
         }

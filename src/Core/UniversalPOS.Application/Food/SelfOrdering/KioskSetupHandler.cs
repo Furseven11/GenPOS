@@ -10,17 +10,21 @@ namespace UniversalPOS.Application.Food.SelfOrdering;
 
 /// <summary>Set while this device is a kiosk. It lies in the encrypted database, like every other secret-bearing setting of the device.</summary>
 /// <param name="TillAddress">"192.168.1.20" or "192.168.1.20:5190".</param>
-/// <param name="Key">This kiosk's key to the till.</param>
-public sealed record KioskSetup(string TillAddress, string Key, string Name, string StoreName, string ExitPinHash);
+/// <param name="KioskId">This kiosk's id on the till.</param>
+/// <param name="Key">This kiosk's key: messages are encrypted with it, and it is never sent.</param>
+public sealed record KioskSetup(string TillAddress, Guid KioskId, string Key, string Name, string StoreName, string ExitPinHash);
 
 /// <summary>Counts wrong exit PINs. The kiosk stands in public, so guessing must be slow.</summary>
 public sealed class KioskPinGuard(IClock clock)
 {
     public const int MaxTries = 5;
-    public static readonly TimeSpan Wait = TimeSpan.FromMinutes(1);
+
+    /// <summary>The wait after each five wrong PINs in a row; the last one repeats.</summary>
+    public static readonly IReadOnlyList<int> WaitMinutes = [1, 5, 15, 60];
 
     private readonly Lock _gate = new();
     private int _wrong;
+    private int _waits;
     private DateTimeOffset _until;
 
     internal void EnsureMayTry()
@@ -29,7 +33,8 @@ public sealed class KioskPinGuard(IClock clock)
         {
             if (clock.UtcNow < _until)
             {
-                throw new ValidationException("Too many wrong tries. Wait a minute.");
+                var minutes = Math.Max(1, (int)Math.Ceiling((_until - clock.UtcNow).TotalMinutes));
+                throw new ValidationException($"Too many wrong tries. Wait {minutes} minute{(minutes == 1 ? string.Empty : "s")}.");
             }
         }
     }
@@ -38,11 +43,17 @@ public sealed class KioskPinGuard(IClock clock)
     {
         lock (_gate)
         {
-            _wrong = right ? 0 : _wrong + 1;
+            if (right)
+            {
+                _wrong = _waits = 0;
+                return;
+            }
+
+            _wrong++;
             if (_wrong >= MaxTries)
             {
                 _wrong = 0;
-                _until = clock.UtcNow + Wait;
+                _until = clock.UtcNow + TimeSpan.FromMinutes(WaitMinutes[Math.Min(_waits++, WaitMinutes.Count - 1)]);
             }
         }
     }
@@ -70,10 +81,10 @@ public sealed class KioskSetupHandler(IAppSettingsRepository settings, ICredenti
         }
     }
 
-    public async Task SaveAsync(string tillAddress, string key, string name, string storeName, string exitPin, CancellationToken cancellationToken = default)
+    public async Task SaveAsync(string tillAddress, Guid kioskId, string key, string name, string storeName, string exitPin, CancellationToken cancellationToken = default)
     {
         await CheckAsync(exitPin, cancellationToken);
-        await WriteAsync(new KioskSetup(tillAddress, key, name, storeName, hasher.Hash(exitPin)), cancellationToken);
+        await WriteAsync(new KioskSetup(tillAddress, kioskId, key, name, storeName, hasher.Hash(exitPin)), cancellationToken);
     }
 
     /// <summary>The till got another address in the network. Needs the exit PIN.</summary>

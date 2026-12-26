@@ -64,7 +64,7 @@ public sealed class KioskGateway(KioskTillClient till, ILogger<KioskGateway> log
             case ("GET", "menu"):
             case ("POST", "price" or "orders"):
             case ("GET", _) when path.StartsWith("photo/", StringComparison.Ordinal) && path.IndexOfAny(['\\', '%', '?', '#']) < 0 && !path.Contains("..", StringComparison.Ordinal):
-                return await till.ForwardAsync(setup, request.Method, $"kiosk/{path}", request.Body, request.Header("If-None-Match"), ct)
+                return await till.ForwardAsync(setup, request.Method, path, request.Body, request.Header("If-None-Match"), ct)
                        ?? SelfOrderServer.Refuse(503, "offline", "Please order at the counter.");
             case ("POST", "exit"):
                 ExitAsked?.Invoke(this, EventArgs.Empty);

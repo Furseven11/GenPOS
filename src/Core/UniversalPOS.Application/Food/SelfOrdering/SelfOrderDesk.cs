@@ -26,13 +26,17 @@ public sealed class SelfOrderDesk(
     KioskPairing pairing,
     SelfOrderSignal signal)
 {
+    /// <summary>A pause ends by itself after this long, so nobody forgets it.</summary>
+    public static readonly TimeSpan PauseTime = TimeSpan.FromMinutes(30);
+
     /// <summary>Orders waiting for payment, the longest waiting first.</summary>
     public async Task<IReadOnlyList<SelfOrderRow>> WaitingAsync(CancellationToken cancellationToken = default)
     {
         var actor = await authorization.EnsureAsync(Permissions.SalesSell, null, cancellationToken);
         var now = clock.UtcNow;
+        var since = (await SelfOrderHandler.ReadSettingsAsync(appSettings, cancellationToken)).UnpaidSince(now);
         return (await orders.ListWaitingAsync(actor.DeviceId, cancellationToken))
-            .Where(o => o.TenantId == actor.TenantId && o.PlacedAt > now - SelfOrderHandler.ExpiresAfter)
+            .Where(o => o.TenantId == actor.TenantId && o.PlacedAt > since)
             .OrderBy(o => o.PlacedAt).ThenBy(o => o.Number)
             .Select(o => new SelfOrderRow(o.Id, o.Code, o.Name, o.OrderType, o.SourceName, o.ItemCount, o.Total.Amount, o.PlacedAt,
                 Math.Max(0, (int)(now - o.PlacedAt).TotalMinutes)))
@@ -67,7 +71,54 @@ public sealed class SelfOrderDesk(
         signal.RaiseOrders();
     }
 
+    /// <summary>Takes all unpaid orders off the list, for when someone played with the kiosk. Returns how many.</summary>
+    /// <param name="except">The order that is open in the cart now.</param>
+    public async Task<int> RemoveAllAsync(Guid? except = null, CancellationToken cancellationToken = default)
+    {
+        var actor = await authorization.EnsureAsync(Permissions.SalesSell, null, cancellationToken);
+        var removed = 0;
+        await unitOfWork.ExecuteAsync(async ct =>
+        {
+            var all = (await orders.ListWaitingAsync(actor.DeviceId, ct)).Where(o => o.TenantId == actor.TenantId && o.Id != except).ToList();
+            removed = all.Count;
+            if (removed == 0)
+            {
+                return;
+            }
+
+            foreach (var order in all)
+            {
+                Rule(() => order.Remove(actor.UserId, clock.UtcNow));
+            }
+
+            await auditLog.AppendAsync(new AuditEntry("selforder.removed_all", "device", actor.DeviceId, actor.TenantId, actor.BranchId, actor.DeviceId,
+                actor.UserId, null, AuditJson.Of(new { orders = all.Select(o => o.Code), total = all.Sum(o => o.Total.Amount) })), ct);
+        }, cancellationToken);
+        signal.RaiseOrders();
+        return removed;
+    }
+
+    /// <summary>Kiosks take no orders for half an hour, or again from now. The cashier may do this; orders on the list stay.</summary>
+    public async Task SetPausedAsync(bool paused, CancellationToken cancellationToken = default)
+    {
+        var actor = await authorization.EnsureAsync(Permissions.SalesSell, null, cancellationToken);
+        await SaveAsync(actor, s => s with { PausedUntil = paused ? clock.UtcNow + PauseTime : null }, paused ? "selforder.paused" : "selforder.resumed",
+            actor.DeviceId, null, cancellationToken);
+    }
+
     // ---- Set-up ----
+    /// <summary>How long an unpaid order stays on the list.</summary>
+    public async Task SetUnpaidMinutesAsync(int minutes, Guid? approvalId = null, CancellationToken cancellationToken = default)
+    {
+        var actor = await authorization.EnsureAsync(Permissions.FoodSettingsEdit, approvalId, cancellationToken);
+        if (minutes is < SelfOrderTillSettings.MinUnpaidMinutes or > SelfOrderTillSettings.MaxUnpaidMinutes)
+        {
+            throw new ValidationException($"Choose {SelfOrderTillSettings.MinUnpaidMinutes} to {SelfOrderTillSettings.MaxUnpaidMinutes} minutes.");
+        }
+
+        await SaveAsync(actor, s => s with { UnpaidMinutes = minutes }, "selforder.time_limit", actor.DeviceId, $"{minutes} minutes", cancellationToken);
+    }
+
     public async Task<SelfOrderTillSettings> GetSettingsAsync(CancellationToken cancellationToken = default)
     {
         _ = authorization.RequireSignedIn();
@@ -92,7 +143,7 @@ public sealed class SelfOrderDesk(
         var settings = await SelfOrderHandler.ReadSettingsAsync(appSettings, cancellationToken);
         return !settings.Enabled ? throw new ValidationException("Turn self-ordering on first.")
             : settings.Kiosks.Count >= SelfOrderHandler.MaxKiosks ? throw new ValidationException($"At most {SelfOrderHandler.MaxKiosks} kiosks. Remove one first.")
-            : pairing.New(actor);
+            : await Task.Run(() => pairing.New(actor), cancellationToken); // making its key takes a moment
     }
 
     /// <summary>The kiosk's key stops working at once.</summary>

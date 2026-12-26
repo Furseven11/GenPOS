@@ -9,9 +9,12 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
   order. It gets a number (Q12) and shows at once on the cashier's new **Waiting to pay** list; the cashier opens it, changes or discounts it
   as any other order, and takes the payment. Works over the store's Wi-Fi without internet. Guide and test list: docs/SPRINT-19.md.
 - A kiosk order is a request, not a sale: no receipt, no invoice number, no stock movement, in no total or report until it is paid. The till
-  works out the price again and refuses an order whose total changed. Unpaid orders go away after 30 minutes.
+  works out the price again and refuses an order whose total changed. Unpaid orders go away after 15 minutes, or the time the store sets.
 - Off until someone with the food settings right turns it on (*Set up fast food > Self-ordering kiosk*). A kiosk is added with a one-time code
   and can be removed at any time. It is left only with its own exit PIN.
+- Kiosk security: everything between kiosk and till is encrypted and can't be sent again; limits on orders per kiosk; the store's own time limit
+  for unpaid orders; the cashier can pause kiosks and remove all unpaid orders; a device that tries to break in is blocked and reported; wrong
+  exit PINs wait longer each time. What happens in each case: docs/SPRINT-19.md §6. A kiosk added with an earlier test build must be added again.
 - New local table `self_orders` (migration `S19_SelfOrders`, SQLite only; the app backs up first as always). Nothing new is uploaded and the
   server is unchanged. No new package. Release Android builds now allow plain HTTP to the device itself (127.0.0.1) for the kiosk's page.
 - The Beta sample store has a meal, sizes and changes in its café menu.

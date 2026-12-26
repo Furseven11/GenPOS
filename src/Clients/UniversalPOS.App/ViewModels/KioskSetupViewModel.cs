@@ -43,8 +43,8 @@ public sealed partial class KioskSetupViewModel(CommandRunner runner, INavigator
         {
             var setup = sp.GetRequiredService<KioskSetupHandler>();
             await setup.CheckAsync(ExitPin); // before the code is used up
-            var paired = await till.PairAsync(address, Code.Replace(" ", string.Empty, StringComparison.Ordinal), KioskName);
-            await setup.SaveAsync(address, paired.Key, KioskName.Trim(), paired.StoreName, ExitPin);
+            var paired = await till.PairAsync(address, Code, KioskName);
+            await setup.SaveAsync(address, paired.KioskId, paired.Key, KioskName.Trim(), paired.StoreName, ExitPin);
             if (session.Current is not null)
             {
                 await sp.GetRequiredService<SignInHandler>().SignOutAsync(); // customers must never reach a signed-in store

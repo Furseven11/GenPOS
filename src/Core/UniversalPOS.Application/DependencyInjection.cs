@@ -106,6 +106,7 @@ public static class DependencyInjection
         services.AddScoped<Food.OpenOrderHandler>();
         services.AddScoped<Food.FastFoodHandler>();
         services.TryAddSingleton<Food.SelfOrdering.KioskPairing>();
+        services.TryAddSingleton<Food.SelfOrdering.KioskOrderPace>();
         services.TryAddSingleton<Food.SelfOrdering.SelfOrderSignal>();
         services.AddScoped<Food.SelfOrdering.SelfOrderHandler>();
         services.AddScoped<Food.SelfOrdering.SelfOrderDesk>();

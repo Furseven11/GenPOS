@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Food.SelfOrdering;
@@ -9,8 +8,8 @@ using UniversalPOS.Application.Food.SelfOrdering;
 namespace UniversalPOS.Infrastructure.SelfOrdering;
 
 /// <summary>
-/// The kiosk's connection to the till. It only ever talks to an address in a private network: these requests are not encrypted, so
-/// they must not leave the store.
+/// The kiosk's connection to the till. Every message is encrypted with the kiosk's own key (<see cref="KioskSeal"/>), and it only ever
+/// talks to an address in a private network.
 /// </summary>
 public sealed class KioskTillClient(SelfOrderServerOptions options) : IDisposable
 {
@@ -19,6 +18,15 @@ public sealed class KioskTillClient(SelfOrderServerOptions options) : IDisposabl
         Timeout = TimeSpan.FromSeconds(10),
         MaxResponseContentBufferSize = 8 * 1024 * 1024,
     };
+
+    /// <summary>The till's round, as it last told us. Not a secret; wrong at first, and then the till says so.</summary>
+    private volatile byte[] _round = new byte[TillRound.Length];
+
+    /// <summary>A kiosk that was removed must not look like an intruder because its page asks for the menu and every photo.</summary>
+    private const int AskAgainAfter = 20_000;
+    private volatile Refused? _refused;
+
+    private sealed record Refused(Guid Kiosk, long At);
 
     /// <summary>"192.168.1.20" or "192.168.1.20:5190" as typed, checked and with the port.</summary>
     public Uri TillAddress(string? typed)
@@ -34,27 +42,31 @@ public sealed class KioskTillClient(SelfOrderServerOptions options) : IDisposabl
         return new Uri($"http://{ip}:{port.ToString(CultureInfo.InvariantCulture)}/");
     }
 
+    /// <summary>Makes this device a kiosk of the till. The code itself is never sent: only a till that made it can read the request.</summary>
     public async Task<PairKioskResult> PairAsync(string? address, string? code, string? name, CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(TillAddress(address), "kiosk/pair"))
+        var target = new Uri(TillAddress(address), "kiosk/pair");
+        var key = await Task.Run(() => KioskPairing.KeyFor(code), cancellationToken); // slow on purpose
+        var message = KioskSeal.Seal(key, SelfOrderServer.PairRequest, new SealedHead(), JsonSerializer.SerializeToUtf8Bytes(new PairBody(code, name), SelfOrderServer.Json));
+        if (await SendAsync(target, message, cancellationToken) is not { } answer)
         {
-            Content = new StringContent(JsonSerializer.Serialize(new PairBody(code, name), SelfOrderServer.Json), Encoding.UTF8, "application/json"),
-        };
+            throw new ValidationException("The till did not answer. Check that both devices are on the same Wi-Fi, that self-ordering is on, and the address.");
+        }
+
         try
         {
-            using var response = await _http.SendAsync(request, cancellationToken);
-            var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            if (response.IsSuccessStatusCode && JsonSerializer.Deserialize<PairKioskResult>(body, SelfOrderServer.Json) is { Key.Length: > 0 } result)
+            if (answer.Status != 200 || KioskSeal.Open(key, [.. SelfOrderServer.PairReply, .. message.AsSpan(0, KioskSeal.NonceLength)], answer.Body) is not { } opened)
+            {
+                throw new ValidationException("The code is not right or is too old. Get a new code on the till.");
+            }
+
+            if (opened.Head.Status == 200 && JsonSerializer.Deserialize<PairKioskResult>(opened.Body, SelfOrderServer.Json) is { Key.Length: > 0 } result)
             {
                 return result;
             }
 
-            throw new ValidationException(JsonSerializer.Deserialize<RefusalBody>(body, SelfOrderServer.Json) is { Code: "invalid" } refusal ? refusal.Message
-                : "Self-ordering is off on that till. Turn it on there first.");
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
-        {
-            throw new ValidationException("The till did not answer. Check that both devices are on the same Wi-Fi, that self-ordering is on, and the address.", ex);
+            throw new ValidationException(JsonSerializer.Deserialize<RefusalBody>(opened.Body, SelfOrderServer.Json) is { Code: "invalid" } refusal ? refusal.Message
+                : "Self-ordering is off or paused on that till. Turn it on there first.");
         }
         catch (JsonException ex)
         {
@@ -62,38 +74,69 @@ public sealed class KioskTillClient(SelfOrderServerOptions options) : IDisposabl
         }
     }
 
-    /// <summary>Passes one request on with the kiosk's key; null when the till can't be reached.</summary>
+    /// <summary>Passes one request on, sealed with the kiosk's key; null when the till can't be reached or its answer can't be trusted.</summary>
     internal async Task<SmallHttpReply?> ForwardAsync(KioskSetup setup, string method, string path, byte[] body, string? ifNoneMatch, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(TillAddress(setup.TillAddress), path));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", setup.Key);
-        if (ifNoneMatch is not null)
+        if (setup.KioskId == Guid.Empty || (_refused is { } refused && refused.Kiosk == setup.KioskId && Environment.TickCount64 - refused.At < AskAgainAfter))
         {
-            request.Headers.TryAddWithoutValidation("If-None-Match", ifNoneMatch);
+            return Unpaired; // set up by a test version from before the encryption, or the till just said so
         }
 
-        if (method == "POST")
+        var target = new Uri(TillAddress(setup.TillAddress), $"kiosk/{setup.KioskId:N}");
+        for (var attempt = 0; attempt < 3; attempt++)
         {
-            request.Content = new ByteArrayContent(body);
-            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        }
+            var round = _round;
+            var keys = new KioskKeys(setup.KioskId, setup.Key, round);
+            var message = keys.SealRequest(new SealedHead(method, path, ifNoneMatch), body);
+            if (await SendAsync(target, [.. round, .. message], cancellationToken) is not { } answer)
+            {
+                return null;
+            }
 
-        try
-        {
-            using var response = await _http.SendAsync(request, cancellationToken);
+            if (answer is { Status: 412, Body.Length: TillRound.Length })
+            {
+                _round = answer.Body; // the till started again: the same request once more, nothing was done with it
+                continue;
+            }
+
+            if (answer.Status == 401)
+            {
+                _refused = new Refused(setup.KioskId, Environment.TickCount64);
+                return Unpaired;
+            }
+
+            if (answer.Status != 200 || keys.OpenReply(message.AsSpan(0, KioskSeal.NonceLength), answer.Body) is not { } opened)
+            {
+                return null; // not from our till, or changed on the way
+            }
+
             var headers = new List<(string, string)>();
-            if (response.Headers.ETag?.Tag is { } tag)
+            if (opened.Head.ETag is { } tag)
             {
                 headers.Add(("ETag", tag));
             }
 
-            if (response.Headers.CacheControl?.ToString() is { Length: > 0 } cache)
+            if (opened.Head.Cache is { } cache)
             {
                 headers.Add(("Cache-Control", cache));
             }
 
-            var type = response.Content.Headers.ContentType?.MediaType is "image/jpeg" or "image/png" ? response.Content.Headers.ContentType.MediaType : "application/json";
-            return new SmallHttpReply((int)response.StatusCode, type, await response.Content.ReadAsByteArrayAsync(cancellationToken), headers);
+            return new SmallHttpReply(opened.Head.Status, opened.Head.Type is "image/jpeg" or "image/png" ? opened.Head.Type : "application/json", opened.Body, headers);
+        }
+
+        return null;
+    }
+
+    private static SmallHttpReply Unpaired => SelfOrderServer.Refuse(401, "unpaired", "Please order at the counter.");
+
+    private async Task<(int Status, byte[] Body)?> SendAsync(Uri target, byte[] message, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, target) { Content = new ByteArrayContent(message) };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue(SelfOrderServer.Sealed);
+        try
+        {
+            using var response = await _http.SendAsync(request, cancellationToken);
+            return ((int)response.StatusCode, await response.Content.ReadAsByteArrayAsync(cancellationToken));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
         {

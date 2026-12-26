@@ -261,7 +261,13 @@
                         <Label Text="Waiting to pay" Style="{StaticResource Title}" FontSize="22" VerticalOptions="Center" />
                         <Button Grid.Column="1" Text="Back" Style="{StaticResource Small}" Command="{Binding BackToTilesCommand}" />
                     </Grid>
-                    <Label Text="Orders from the kiosk. The kitchen gets an order when it is paid. Unpaid ones go away after 30 minutes." Style="{StaticResource Caption}" />
+                    <Label Text="{Binding WaitingNote}" Style="{StaticResource Caption}" />
+                    <Label Text="{Binding PausedText}" TextColor="{StaticResource WarningText}" IsVisible="{Binding KiosksPaused}" />
+                    <FlexLayout Wrap="Wrap">
+                        <Button Text="{Binding PauseButtonText}" Style="{StaticResource Small}" Margin="0,0,8,4" Command="{Binding PauseKiosksCommand}" />
+                        <Button Text="Remove all" Style="{StaticResource Small}" TextColor="{StaticResource Danger}" Margin="0,0,0,4" Command="{Binding RemoveAllWaitingCommand}"
+                                IsVisible="{Binding HasWaiting}" />
+                    </FlexLayout>
                     <Label Text="No orders are waiting." IsVisible="{Binding HasWaiting, Converter={StaticResource InvertedBoolConverter}}" />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding WaitingOrders}" Spacing="8">
                         <BindableLayout.ItemTemplate>

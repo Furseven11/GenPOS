@@ -68,11 +68,12 @@ public sealed class SelfOrderTests : IDisposable
         if (pair)
         {
             await Desk.SetEnabledAsync(true);
-            var code = await Desk.NewPairingCodeAsync();
-            var paired = await Customer.PairAsync(code.Code, "Door kiosk");
-            _kiosk = (await Customer.FindKioskAsync(paired.Key))!;
+            _kiosk = await PairAsync("Door kiosk");
         }
     }
+
+    private async Task<PairedKiosk> PairAsync(string name) =>
+        (await Customer.FindKioskAsync((await Customer.PairAsync((await Desk.NewPairingCodeAsync()).Code, name)).KioskId))!;
 
     private static SelfOrderRequest Order(decimal total, params SelfOrderLine[] lines) => new(Guid.CreateVersion7(), "TakeOut", "Ana", total, lines);
 
@@ -227,16 +228,104 @@ public sealed class SelfOrderTests : IDisposable
         Store.SelfOrders.ShouldHaveSingleItem().Status.ShouldBe(SelfOrderStatus.Waiting);
     }
 
+    private async Task BusyAsync(PairedKiosk kiosk) =>
+        (await Should.ThrowAsync<SelfOrderRefusedException>(() => Customer.SubmitAsync(kiosk, Order(40, Line(_coke))))).Reason.ShouldBe(SelfOrderRefusal.Busy);
+
     [Fact]
     public async Task Only_so_many_orders_can_wait()
     {
         await SetUpAsync();
-        for (var i = 0; i < SelfOrderHandler.MaxWaiting; i++)
+        await Desk.SetUnpaidMinutesAsync(120);
+        async Task FillAsync(PairedKiosk kiosk)
         {
-            await Customer.SubmitAsync(_kiosk, Order(40, Line(_coke)));
+            for (var i = 0; i < SelfOrderHandler.MaxWaitingPerKiosk; i++)
+            {
+                await Customer.SubmitAsync(kiosk, Order(40, Line(_coke)));
+                _app.Clock.UtcNow = _app.Clock.UtcNow.AddSeconds(30); // slow enough for the pace
+            }
+
+            await BusyAsync(kiosk);
         }
 
-        (await Should.ThrowAsync<SelfOrderRefusedException>(() => Customer.SubmitAsync(_kiosk, Order(40, Line(_coke))))).Reason.ShouldBe(SelfOrderRefusal.Busy);
+        await FillAsync(_kiosk);
+        await FillAsync(await PairAsync("Door kiosk")); // another kiosk still can
+        await FillAsync(await PairAsync("Window kiosk"));
+        await BusyAsync(await PairAsync("Fourth")); // the list is full
+        (await Desk.GetSettingsAsync()).Kiosks.Select(k => k.Name).ShouldBe(["Door kiosk", "Door kiosk 2", "Window kiosk", "Fourth"]);
+
+        // Someone played with the kiosks: the cashier clears the list at once, but not the order that is being paid.
+        var open = (await Desk.WaitingAsync())[0].Id;
+        (await Desk.RemoveAllAsync(open)).ShouldBe(SelfOrderHandler.MaxWaiting - 1);
+        (await Desk.WaitingAsync()).ShouldHaveSingleItem().Id.ShouldBe(open);
+        Store.Audit.Count(x => x.Action == "selforder.removed_all").ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task One_kiosk_cannot_send_order_after_order()
+    {
+        await SetUpAsync();
+        var first = Order(40, Line(_coke));
+        await Customer.SubmitAsync(_kiosk, first);
+        for (var i = 1; i < KioskOrderPace.MaxOrders; i++)
+        {
+            await Customer.SubmitAsync(_kiosk, Order(40, Line(_coke)));
+            await Customer.SubmitAsync(_kiosk, first); // a repeated send is no new order
+        }
+
+        await Desk.RemoveAllAsync(); // an empty list does not open the door again
+        await BusyAsync(_kiosk);
+        await Customer.SubmitAsync(await PairAsync("Other"), Order(40, Line(_coke)));
+        _app.Clock.UtcNow = _app.Clock.UtcNow + KioskOrderPace.Window;
+        await Customer.SubmitAsync(_kiosk, Order(40, Line(_coke)));
+
+        var big = await Should.ThrowAsync<ValidationException>(() => Customer.PriceAsync(Order(0, Line(_coke, 20), Line(_fries, 20), Line(_coke, 20), Line(_fries))));
+        big.Message.ShouldContain("at most 60 items");
+    }
+
+    [Fact]
+    public async Task The_cashier_can_pause_the_kiosks_and_the_pause_ends_by_itself()
+    {
+        await SetUpAsync();
+        await Desk.SetPausedAsync(true);
+        (await Should.ThrowAsync<SelfOrderRefusedException>(() => Customer.SubmitAsync(_kiosk, Order(40, Line(_coke))))).Reason.ShouldBe(SelfOrderRefusal.Closed);
+        (await Customer.IsOpenAsync()).ShouldBeFalse();
+        (await Customer.IsOnAsync()).ShouldBeTrue(); // it still answers, to say so
+        await Desk.SetPausedAsync(false);
+        await Customer.SubmitAsync(_kiosk, Order(40, Line(_coke)));
+
+        await Desk.SetPausedAsync(true);
+        _app.Clock.UtcNow = _app.Clock.UtcNow + SelfOrderDesk.PauseTime;
+        (await Customer.IsOpenAsync()).ShouldBeTrue();
+        Store.Audit.Select(x => x.Action).ShouldContain("selforder.paused");
+    }
+
+    [Fact]
+    public async Task The_store_chooses_how_long_an_unpaid_order_waits()
+    {
+        await SetUpAsync();
+        await Should.ThrowAsync<ValidationException>(() => Desk.SetUnpaidMinutesAsync(4));
+        await Should.ThrowAsync<ValidationException>(() => Desk.SetUnpaidMinutesAsync(121));
+        await Desk.SetUnpaidMinutesAsync(10);
+        await Customer.SubmitAsync(_kiosk, Order(40, Line(_coke)));
+        _app.Clock.UtcNow = _app.Clock.UtcNow.AddMinutes(9);
+        (await Desk.WaitingAsync()).Count.ShouldBe(1);
+        _app.Clock.UtcNow = _app.Clock.UtcNow.AddMinutes(1);
+        (await Desk.WaitingAsync()).ShouldBeEmpty();
+        await Customer.SubmitAsync(_kiosk, Order(40, Line(_coke)));
+        Store.SelfOrders[0].Status.ShouldBe(SelfOrderStatus.Expired);
+    }
+
+    [Fact]
+    public async Task A_blocked_device_is_shown_and_written_down_once_an_hour()
+    {
+        await SetUpAsync();
+        var shown = 0;
+        _app.Get<SelfOrderSignal>().Attacked += (_, _) => shown++;
+        await Customer.ReportAttackAsync("192.168.1.66");
+        await Customer.ReportAttackAsync("192.168.1.66");
+        shown.ShouldBe(2);
+        _app.Get<SelfOrderSignal>().LastAttack!.Address.ShouldBe("192.168.1.66");
+        Store.Audit.Count(x => x.Action == "selforder.blocked").ShouldBe(1);
     }
 
     [Fact]
@@ -258,37 +347,32 @@ public sealed class SelfOrderTests : IDisposable
     }
 
     [Fact]
-    public async Task A_pairing_code_works_once_for_ten_minutes_and_five_tries()
+    public async Task A_pairing_code_works_once_for_ten_minutes()
     {
         await SetUpAsync(pair: false);
         await Desk.SetEnabledAsync(true);
         Task<PairKioskResult> Pair(string code) => Customer.PairAsync(code, "Kiosk");
-        await Should.ThrowAsync<ValidationException>(() => Pair("123456")); // no code was made
+        await Should.ThrowAsync<ValidationException>(() => Pair("2345-6789-ABCD")); // no code was made
+        await Should.ThrowAsync<ValidationException>(() => Pair(""));
 
         var code = (await Desk.NewPairingCodeAsync()).Code;
-        var paired = await Pair(code);
+        code.ShouldMatch("^[2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}$");
+        await Should.ThrowAsync<ValidationException>(() => Pair("2345-6789-ABCD"));
+        var paired = await Pair(code.Replace("-", " ", StringComparison.Ordinal).ToLowerInvariant()); // typed another way
         await Should.ThrowAsync<ValidationException>(() => Pair(code));
-        var settings = await Desk.GetSettingsAsync();
-        settings.Kiosks.ShouldHaveSingleItem().KeyHash.ShouldNotContain(paired.Key);
-        (await Customer.FindKioskAsync(paired.Key))!.Name.ShouldBe("Kiosk");
-        (await Customer.FindKioskAsync(paired.Key + "0")).ShouldBeNull();
-        (await Customer.FindKioskAsync(null)).ShouldBeNull();
+        (await Customer.FindKioskAsync(paired.KioskId))!.Key.ShouldBe(paired.Key);
+        paired.Key.Length.ShouldBe(64);
+        (await Customer.FindKioskAsync(Guid.NewGuid())).ShouldBeNull();
+        Store.Audit.ShouldAllBe(a => a.NewValues == null || !a.NewValues.Contains(paired.Key));
 
         code = (await Desk.NewPairingCodeAsync()).Code;
-        var wrong = code == "000000" ? "000001" : "000000";
-        for (var i = 0; i < KioskPairing.MaxTries; i++)
-        {
-            await Should.ThrowAsync<ValidationException>(() => Pair(wrong));
-        }
-
-        await Should.ThrowAsync<ValidationException>(() => Pair(code)); // right, but tried too often
-
-        code = (await Desk.NewPairingCodeAsync()).Code;
+        var newer = (await Desk.NewPairingCodeAsync()).Code;
+        await Should.ThrowAsync<ValidationException>(() => Pair(code)); // replaced
         _app.Clock.UtcNow = _app.Clock.UtcNow.AddMinutes(10);
-        await Should.ThrowAsync<ValidationException>(() => Pair(code));
+        await Should.ThrowAsync<ValidationException>(() => Pair(newer));
 
-        await Desk.RemoveKioskAsync(settings.Kiosks[0].Id);
-        (await Customer.FindKioskAsync(paired.Key)).ShouldBeNull();
+        await Desk.RemoveKioskAsync(paired.KioskId);
+        (await Customer.FindKioskAsync(paired.KioskId)).ShouldBeNull();
         Store.Audit.Select(a => a.Action).ShouldContain("selforder.kiosk.removed");
     }
 
@@ -303,6 +387,9 @@ public sealed class SelfOrderTests : IDisposable
         await _app.Get<SignInHandler>().SignInWithPinAsync("carl", "975310");
 
         (await Desk.WaitingAsync()).Count.ShouldBe(1);
+        await Desk.SetPausedAsync(true); // against someone playing with the kiosk, a cashier must not wait for the owner
+        await Desk.SetPausedAsync(false);
+        await Should.ThrowAsync<Exception>(() => Desk.SetUnpaidMinutesAsync(60));
         await Should.ThrowAsync<Exception>(() => Desk.SetEnabledAsync(false));
         await Should.ThrowAsync<Exception>(() => Desk.NewPairingCodeAsync());
         await Should.ThrowAsync<Exception>(() => Desk.RemoveKioskAsync(_kiosk.Id));
@@ -315,20 +402,24 @@ public sealed class SelfOrderTests : IDisposable
         var kiosk = _app.Get<KioskSetupHandler>();
         (await kiosk.GetAsync()).ShouldBeNull();
         await Should.ThrowAsync<ValidationException>(() => kiosk.CheckAsync("12345"));
-        await kiosk.SaveAsync("192.168.1.20", "KEY", "Door kiosk", "Kape Diem", "246810");
+        await kiosk.SaveAsync("192.168.1.20", Guid.NewGuid(), "KEY", "Door kiosk", "Kape Diem", "246810");
         (await kiosk.GetAsync())!.ExitPinHash.ShouldNotBe("246810");
 
         await Should.ThrowAsync<ValidationException>(() => kiosk.LeaveAsync("111111"));
         await kiosk.ChangeAddressAsync("246810", "192.168.1.30");
         (await kiosk.GetAsync())!.TillAddress.ShouldBe("192.168.1.30");
 
-        for (var i = 0; i < KioskPinGuard.MaxTries; i++)
+        foreach (var minutes in new[] { 1, 5, 15, 60, 60 }) // guessing gets slower and slower
         {
-            await Should.ThrowAsync<ValidationException>(() => kiosk.LeaveAsync("111111"));
+            for (var i = 0; i < KioskPinGuard.MaxTries; i++)
+            {
+                (await Should.ThrowAsync<ValidationException>(() => kiosk.LeaveAsync("111111"))).Message.ShouldContain("not right");
+            }
+
+            (await Should.ThrowAsync<ValidationException>(() => kiosk.LeaveAsync("246810"))).Message.ShouldContain($"Wait {minutes} minute");
+            _app.Clock.UtcNow = _app.Clock.UtcNow.AddMinutes(minutes);
         }
 
-        await Should.ThrowAsync<ValidationException>(() => kiosk.LeaveAsync("246810")); // must wait first
-        _app.Clock.UtcNow = _app.Clock.UtcNow.AddMinutes(1);
         await kiosk.LeaveAsync("246810");
         (await kiosk.GetAsync()).ShouldBeNull();
     }

@@ -8,7 +8,8 @@ namespace UniversalPOS.Infrastructure.SelfOrdering;
 
 /// <param name="Path">Decoded path without the query, starting with "/".</param>
 /// <param name="Headers">Names in any case; a repeated header keeps its last value.</param>
-public sealed record SmallHttpRequest(string Method, string Path, IReadOnlyDictionary<string, string> Headers, byte[] Body)
+/// <param name="From">The address the request came from.</param>
+public sealed record SmallHttpRequest(string Method, string Path, IReadOnlyDictionary<string, string> Headers, byte[] Body, IPAddress From)
 {
     public string? Header(string name) => Headers.GetValueOrDefault(name);
 }
@@ -24,15 +25,21 @@ public sealed record SmallHttpReply(int Status, string ContentType, byte[] Body,
 /// HttpListener is not maintained, so this answers just what self-ordering needs: GET and POST with a Content-Length, one request per
 /// connection, with limits on size, time and number of connections. It knows nothing of the app; the handler does the work.
 /// </summary>
-public sealed class SmallHttpServer(Func<SmallHttpRequest, CancellationToken, Task<SmallHttpReply>> handler, ILogger logger) : IAsyncDisposable
+/// <param name="isBlocked">Addresses whose connections are closed without reading anything.</param>
+public sealed class SmallHttpServer(Func<SmallHttpRequest, CancellationToken, Task<SmallHttpReply>> handler, ILogger logger,
+    Func<IPAddress, bool>? isBlocked = null) : IAsyncDisposable
 {
     public const int MaxHeaderBytes = 8 * 1024;
     public const int MaxBodyBytes = 64 * 1024;
     public const int MaxConnections = 64;
+
+    /// <summary>So that one device can't take all connections.</summary>
+    public const int MaxConnectionsPerAddress = 16;
     public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _slots = new(MaxConnections, MaxConnections);
+    private readonly Dictionary<IPAddress, int> _open = [];
     private TcpListener? _listener;
     private Task _loop = Task.CompletedTask;
 
@@ -82,17 +89,45 @@ public sealed class SmallHttpServer(Func<SmallHttpRequest, CancellationToken, Ta
                 continue;
             }
 
-            if (client.Client.RemoteEndPoint is not IPEndPoint from || !IsLocal(from.Address) || !_slots.Wait(0, CancellationToken.None))
+            if (client.Client.RemoteEndPoint is not IPEndPoint { Address: var from } || !IsLocal(from) || isBlocked?.Invoke(from) == true || !Enter(from))
             {
                 client.Dispose();
                 continue;
             }
 
-            _ = ServeAsync(client, stop);
+            _ = ServeAsync(client, from, stop);
         }
     }
 
-    private async Task ServeAsync(TcpClient client, CancellationToken stop)
+    private bool Enter(IPAddress from)
+    {
+        lock (_open)
+        {
+            var count = _open.GetValueOrDefault(from);
+            if (count >= MaxConnectionsPerAddress || !_slots.Wait(0, CancellationToken.None))
+            {
+                return false;
+            }
+
+            _open[from] = count + 1;
+            return true;
+        }
+    }
+
+    private void Exit(IPAddress from)
+    {
+        lock (_open)
+        {
+            if (--_open[from] == 0)
+            {
+                _open.Remove(from);
+            }
+        }
+
+        _slots.Release();
+    }
+
+    private async Task ServeAsync(TcpClient client, IPAddress from, CancellationToken stop)
     {
         try
         {
@@ -101,7 +136,7 @@ public sealed class SmallHttpServer(Func<SmallHttpRequest, CancellationToken, Ta
             limit.CancelAfter(RequestTimeout);
             client.NoDelay = true;
             var stream = client.GetStream();
-            var (request, problem) = await ReadAsync(stream, limit.Token);
+            var (request, problem) = await ReadAsync(stream, from, limit.Token);
             if (request is null && problem is null)
             {
                 return; // the other side opened a connection and sent nothing
@@ -115,7 +150,7 @@ public sealed class SmallHttpServer(Func<SmallHttpRequest, CancellationToken, Ta
         }
         finally
         {
-            _slots.Release();
+            Exit(from);
         }
     }
 
@@ -132,7 +167,7 @@ public sealed class SmallHttpServer(Func<SmallHttpRequest, CancellationToken, Ta
         }
     }
 
-    private static async Task<(SmallHttpRequest? Request, SmallHttpReply? Problem)> ReadAsync(NetworkStream stream, CancellationToken ct)
+    private static async Task<(SmallHttpRequest? Request, SmallHttpReply? Problem)> ReadAsync(NetworkStream stream, IPAddress from, CancellationToken ct)
     {
         var buffer = new byte[MaxHeaderBytes];
         var used = 0;
@@ -199,7 +234,7 @@ public sealed class SmallHttpServer(Func<SmallHttpRequest, CancellationToken, Ta
         buffer.AsSpan(start, have).CopyTo(body);
         await stream.ReadExactlyAsync(body.AsMemory(have), ct);
         var path = first[1].Split('?', 2)[0];
-        return (new SmallHttpRequest(first[0], Uri.UnescapeDataString(path), headers, body), null);
+        return (new SmallHttpRequest(first[0], Uri.UnescapeDataString(path), headers, body, from), null);
     }
 
     private static async Task WriteAsync(NetworkStream stream, SmallHttpReply reply, CancellationToken ct)

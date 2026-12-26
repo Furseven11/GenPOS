@@ -59,19 +59,36 @@ public sealed record SelfOrderReceived(string Code, decimal Total);
 public sealed record SelfOrderRow(Guid Id, string Code, string? Name, OrderType OrderType, string SourceName, int ItemCount, decimal Total,
     DateTimeOffset PlacedAt, int Minutes);
 
-/// <param name="KeyHash">SHA-256 of the kiosk's key. The key itself is only on the kiosk.</param>
-public sealed record PairedKiosk(Guid Id, string Name, string KeyHash, DateTimeOffset PairedAt);
+/// <param name="Key">The kiosk's key, 256 random bits as hex: both sides encrypt with it and never send it. It lies in the encrypted database.</param>
+public sealed record PairedKiosk(Guid Id, string Name, string Key, DateTimeOffset PairedAt);
 
 /// <summary>Self-ordering on this till (app setting, per device).</summary>
-public sealed record SelfOrderTillSettings(bool Enabled, IReadOnlyList<PairedKiosk> Kiosks)
+/// <param name="UnpaidMinutes">An order nobody paid for leaves the list after this long.</param>
+/// <param name="PausedUntil">Kiosks take no orders until then.</param>
+public sealed record SelfOrderTillSettings(bool Enabled, IReadOnlyList<PairedKiosk> Kiosks, int UnpaidMinutes = SelfOrderTillSettings.DefaultUnpaidMinutes,
+    DateTimeOffset? PausedUntil = null)
 {
+    public const int DefaultUnpaidMinutes = 15;
+    public const int MinUnpaidMinutes = 5;
+    public const int MaxUnpaidMinutes = 120;
+
     public static SelfOrderTillSettings Default { get; } = new(false, []);
+
+    /// <summary>Orders placed at this time or before have waited too long.</summary>
+    internal DateTimeOffset UnpaidSince(DateTimeOffset now) => now - TimeSpan.FromMinutes(Math.Clamp(UnpaidMinutes, MinUnpaidMinutes, MaxUnpaidMinutes));
+
+    /// <summary>The end of the pause, while there is one. A date further away than a pause can last comes from a changed clock.</summary>
+    public DateTimeOffset? PauseEnd(DateTimeOffset now) => PausedUntil is { } until && until > now && until <= now + SelfOrderDesk.PauseTime ? until : null;
 }
 
-/// <param name="Code">Six digits, typed on the kiosk.</param>
+/// <param name="Code">Twelve letters and digits, typed on the kiosk.</param>
 public sealed record PairingCode(string Code, DateTimeOffset ExpiresAt);
 
-public sealed record PairKioskResult(string Key, string StoreName);
+/// <param name="Key">This kiosk's key, given once.</param>
+public sealed record PairKioskResult(Guid KioskId, string Key, string StoreName);
+
+/// <summary>A device in the store's network was blocked: it tried again and again without being a paired kiosk.</summary>
+public sealed record SelfOrderAttack(string Address, DateTimeOffset At);
 
 /// <summary>Raised when the list or the settings of self-ordering change on this device, from any thread.</summary>
 public sealed class SelfOrderSignal
@@ -80,7 +97,18 @@ public sealed class SelfOrderSignal
 
     public event EventHandler? SettingsChanged;
 
+    public event EventHandler? Attacked;
+
+    /// <summary>The last blocked device since the app started.</summary>
+    public SelfOrderAttack? LastAttack { get; private set; }
+
     internal void RaiseOrders() => OrdersChanged?.Invoke(this, EventArgs.Empty);
 
     internal void RaiseSettings() => SettingsChanged?.Invoke(this, EventArgs.Empty);
+
+    internal void RaiseAttack(SelfOrderAttack attack)
+    {
+        LastAttack = attack;
+        Attacked?.Invoke(this, EventArgs.Empty);
+    }
 }

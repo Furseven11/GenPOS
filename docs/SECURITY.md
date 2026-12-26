@@ -48,13 +48,14 @@ marked *later*.
 - **Integrity**: `PRAGMA integrity_check` on startup (quick) and nightly (full); flag device clock
   changes (compare with last server time and monotonic counters) in the audit log.
 - **Kiosk option**: support Android Lock Task mode so cashiers can't leave the POS app (setting).
-- **Self-ordering kiosks** (Sprint 19, docs/SPRINT-19.md): the till listens on the store's network (port 5190, Beta 5191) only while the owner
-  has it on, answers private addresses only, and only a paired kiosk: one-time 6-digit code (10 minutes, 5 tries), then a random 256-bit key of
-  which the till keeps the SHA-256. Without a signed-in user a kiosk can read the menu, price a cart and add an unpaid order; nothing else. Size,
-  time and number of requests are limited. The kiosk's page comes from the app itself on `127.0.0.1` under a random path, with a strict content
-  policy; that address is the only one release builds may reach without HTTPS in the web view. **Known limit:** the traffic between kiosk and till is not
-  encrypted, so someone on the store's Wi-Fi could read the menu and orders or copy a kiosk's key and send false, unpaid orders. It holds no
-  payment data, and the cashier sees every order before it counts. Keep customers on a separate guest Wi-Fi.
+- **Self-ordering kiosks** (Sprint 19, docs/SPRINT-19.md §2 and §6): the till listens on the store's network (port 5190, Beta 5191) only while
+  the owner has it on, and answers private addresses only. All traffic with a kiosk is sealed with AES-256-GCM under a random 256-bit key per
+  kiosk, handed over once under a key made from a one-time 12-character code (10 minutes, PBKDF2). Messages can't be read, changed or replayed.
+  Without a signed-in user a kiosk can read the menu, price a cart and add an unpaid order; nothing else. Size, time and number of requests and
+  orders are limited, an address that keeps trying is blocked and reported (audit `selforder.blocked`), and the cashier can pause kiosks and
+  clear the list. Wrong exit PINs cost 1, 5, 15, then 60 minutes. The kiosk's page comes from the app itself on `127.0.0.1` under a random path,
+  with a strict content policy; that address is the only one release builds may reach without HTTPS in the web view. **Known limit:** someone on
+  the store's Wi-Fi can still disturb the connection. Keep customers on a separate guest Wi-Fi.
 - Optional: `FLAG_SECURE` on payroll and customer-detail screens (blocks screenshots).
 - *Later*: certificate pinning with a backup pin, once the domain and certificates are stable.
 

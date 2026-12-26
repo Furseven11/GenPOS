@@ -47,21 +47,40 @@ public sealed partial class TillViewModel
     [ObservableProperty]
     public partial string WaitingText { get; set; } = "Waiting to pay";
 
+    /// <summary>What happens to unpaid orders, with the store's own time limit.</summary>
+    [ObservableProperty]
+    public partial string WaitingNote { get; set; } = string.Empty;
+
+    /// <summary>Set while the cashier paused the kiosks.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KiosksPaused))]
+    [NotifyPropertyChangedFor(nameof(PauseButtonText))]
+    public partial string? PausedText { get; set; }
+
+    public bool KiosksPaused => PausedText is not null;
+
+    public string PauseButtonText => KiosksPaused ? "Take kiosk orders again" : "Pause kiosk orders";
+
     private void StartWaiting()
     {
         StopWaiting();
         _selfOrderSignal.OrdersChanged += OnOrdersChanged;
+        _selfOrderSignal.Attacked += OnAttacked;
         _waitingTimer = new Timer(_ => _dispatcher.Post(() => _ = RefreshWaitingAsync()), null, WaitingRefresh, WaitingRefresh);
     }
 
     private void StopWaiting()
     {
         _selfOrderSignal.OrdersChanged -= OnOrdersChanged;
+        _selfOrderSignal.Attacked -= OnAttacked;
         _waitingTimer?.Dispose();
         _waitingTimer = null;
     }
 
     private void OnOrdersChanged(object? sender, EventArgs e) => _dispatcher.Post(() => _ = RefreshWaitingAsync());
+
+    private void OnAttacked(object? sender, EventArgs e) => _dispatcher.Post(() =>
+        Notify.Show(NoticeKind.Warning, "It was blocked and nothing was taken from it. Tell the owner.", "A device on the Wi-Fi tried to get into self-ordering"));
 
     private async Task RefreshWaitingAsync()
     {
@@ -74,7 +93,7 @@ public sealed partial class TillViewModel
             }
 
             var desk = sp.GetRequiredService<SelfOrderDesk>();
-            return (Rows: await desk.WaitingAsync(), On: (await desk.GetSettingsAsync()).Enabled);
+            return (Rows: await desk.WaitingAsync(), Settings: await desk.GetSettingsAsync());
         });
         if (error is not null || loaded.Rows is not { } rows)
         {
@@ -94,7 +113,10 @@ public sealed partial class TillViewModel
         }
 
         HasWaiting = rows.Count > 0;
-        CanShowWaiting = loaded.On || HasWaiting;
+        CanShowWaiting = loaded.Settings.Enabled || HasWaiting;
+        WaitingNote = $"Orders from the kiosk. The kitchen gets an order when it is paid. Unpaid ones go away after {loaded.Settings.UnpaidMinutes} minutes.";
+        PausedText = loaded.Settings.Enabled && loaded.Settings.PauseEnd(DateTimeOffset.UtcNow) is { } until
+            ? $"Kiosk orders are paused until {until.ToLocalTime():h:mm tt}. The kiosk sends customers to the counter." : null;
         WaitingText = HasWaiting ? $"Waiting to pay · {rows.Count}" : "Waiting to pay";
         if (isNew)
         {
@@ -114,6 +136,30 @@ public sealed partial class TillViewModel
         ErrorMessage = null;
         await RefreshWaitingAsync();
         Panel = TillPanel.Waiting;
+    }
+
+    [RelayCommand]
+    private async Task PauseKiosksAsync()
+    {
+        var pause = !KiosksPaused;
+        if (pause && !await _navigator.ConfirmAsync("Pause kiosk orders", "Kiosks take no orders for 30 minutes and send customers to the counter. You can start them again at any time.", "Pause", "Cancel"))
+        {
+            return;
+        }
+
+        await RunAsync((sp, _) => sp.GetRequiredService<SelfOrderDesk>().SetPausedAsync(pause));
+        await RefreshWaitingAsync();
+    }
+
+    [RelayCommand]
+    private async Task RemoveAllWaitingAsync()
+    {
+        var open = _selfOrderId is { } id && _lines.Count > 0 ? id : (Guid?)null;
+        if (await _navigator.ConfirmAsync("Remove all unpaid orders", "Take every order on this list off it? An order that is open in the cart stays.", "Remove all", "Cancel"))
+        {
+            await RunAsync((sp, _) => sp.GetRequiredService<SelfOrderDesk>().RemoveAllAsync(open));
+            await RefreshWaitingAsync();
+        }
     }
 
     [RelayCommand]

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Text;
@@ -82,6 +81,8 @@ public sealed class SelfOrderNetworkTests : IAsyncLifetime
         return await Client.PairAsync(Till, await CodeAsync(), "Door kiosk");
     }
 
+    private KioskSetup Setup(PairKioskResult paired, string? address = null) => new(address ?? Till, paired.KioskId, paired.Key, "Door kiosk", paired.StoreName, "x");
+
     private object Order(decimal total, Guid? id = null) => new { requestId = id ?? Guid.CreateVersion7(), orderType = "TakeOut", name = "Ana", total,
         lines = new[] { new { itemId = _coffee, quantity = 2, picks = Array.Empty<object>() } } };
 
@@ -97,7 +98,7 @@ public sealed class SelfOrderNetworkTests : IAsyncLifetime
     {
         var paired = await StartAndPairAsync();
         paired.StoreName.ShouldNotBeNullOrWhiteSpace();
-        var page = Gateway.Start(new KioskSetup(Till, paired.Key, "Door kiosk", paired.StoreName, "x"));
+        var page = Gateway.Start(Setup(paired));
 
         var index = await _http.GetAsync(page);
         index.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -144,15 +145,16 @@ public sealed class SelfOrderNetworkTests : IAsyncLifetime
     {
         var paired = await StartAndPairAsync();
         var till = new Uri($"http://{Till}/");
-        foreach (var path in new[] { "kiosk/menu", "kiosk/photo/a.jpg", "kiosk/anything" })
+        foreach (var path in new[] { "kiosk/menu", "kiosk/photo/a.jpg", $"kiosk/{paired.KioskId:N}" })
         {
-            (await _http.GetAsync(new Uri(till, path))).StatusCode.ShouldBe(HttpStatusCode.Unauthorized, path);
+            (await _http.GetAsync(new Uri(till, path))).StatusCode.ShouldBe(HttpStatusCode.NotFound, path);
         }
 
-        (await PostAsync(new Uri(till, "kiosk/orders"), Order(160))).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await PostAsync(new Uri(till, "kiosk/orders"), Order(160))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await PostAsync(new Uri(till, $"kiosk/{Guid.NewGuid():N}"), Order(160))).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await _http.GetAsync(till)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
-        var page = Gateway.Start(new KioskSetup(Till, paired.Key, "Door kiosk", "S", "x"));
+        var page = Gateway.Start(Setup(paired));
         (await _http.GetAsync(new Uri($"http://127.0.0.1:{page.Port}/index.html"))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await _http.GetAsync(new Uri($"http://127.0.0.1:{page.Port}/menu"))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
@@ -171,8 +173,7 @@ public sealed class SelfOrderNetworkTests : IAsyncLifetime
         await File.WriteAllBytesAsync(Path.Combine(_photos, "other.jpg"), [9]);
         await _db.WithDbAsync(db => db.Database.ExecuteSqlRawAsync("UPDATE products SET image_file = 'coffee.jpg' WHERE sku = 'COFFEE'"));
         var paired = await StartAndPairAsync();
-        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", paired.Key);
-        var till = new Uri($"http://{Till}/kiosk/photo/");
+        var till = new Uri(Gateway.Start(Setup(paired)), "photo/");
 
         var photo = await _http.GetAsync(new Uri(till, "coffee.jpg"));
         (photo.StatusCode, photo.Content.Headers.ContentType!.MediaType, (await photo.Content.ReadAsByteArrayAsync()).Length).ShouldBe((HttpStatusCode.OK, "image/jpeg", 3));
@@ -187,7 +188,7 @@ public sealed class SelfOrderNetworkTests : IAsyncLifetime
     {
         var paired = await StartAndPairAsync();
         var address = Till;
-        var page = Gateway.Start(new KioskSetup(address, paired.Key, "Door kiosk", "S", "x"));
+        var page = Gateway.Start(Setup(paired));
         await DoAsync<SelfOrderDesk>(d => d.SetEnabledAsync(false));
         await Server.RefreshAsync();
         Server.IsRunning.ShouldBeFalse();
@@ -217,16 +218,232 @@ public sealed class SelfOrderNetworkTests : IAsyncLifetime
         (await RawAsync("POST /kiosk/pair HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n")).ShouldStartWith("HTTP/1.1 411");
         (await RawAsync("POST /kiosk/pair HTTP/1.1\r\nContent-Length: 3\r\n\r\n{x}")).ShouldStartWith("HTTP/1.1 400");
         (await RawAsync("GET / HTTP/1.1\r\nX: " + new string('a', 9000) + "\r\n\r\n")).ShouldStartWith("HTTP/1.1 431");
-        (await _http.GetAsync(new Uri($"http://{Till}/kiosk/menu"))).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await _http.GetAsync(new Uri($"http://{Till}/kiosk/menu"))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
-    private async Task<string> RawAsync(string text)
+    private Task<string> RawAsync(string text) => RawAsync(Encoding.ASCII.GetBytes(text));
+
+    private async Task<string> RawAsync(byte[] message)
     {
         using var client = new TcpClient();
         await client.ConnectAsync(IPAddress.Loopback, Server.Port!.Value);
-        await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes(text));
+        await client.GetStream().WriteAsync(message);
         using var reader = new StreamReader(client.GetStream());
         return await reader.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(8));
+    }
+
+    // ---- Attacks (docs/SPRINT-19.md §6) ----
+    [Fact]
+    public async Task Someone_listening_on_the_wifi_learns_nothing_and_cannot_send_it_again()
+    {
+        await DoAsync<SelfOrderDesk>(d => d.SetEnabledAsync(true));
+        await Server.RefreshAsync();
+        await using var wire = new Wire(Server.Port!.Value);
+        var code = await CodeAsync();
+        var paired = await Client.PairAsync(wire.Address, code, "Door kiosk");
+        var page = Gateway.Start(Setup(paired, wire.Address));
+        (await (await _http.GetAsync(new Uri(page, "menu"))).Content.ReadAsStringAsync()).ShouldContain("Iced coffee");
+        (await PostAsync(new Uri(page, "orders"), Order(160))).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var heard = wire.Heard();
+        foreach (var secret in new[] { code, code.Replace("-", "", StringComparison.Ordinal), paired.Key, "Iced coffee", "TakeOut", "requestId", "orders", paired.StoreName })
+        {
+            heard.ShouldNotContain(secret, Case.Insensitive);
+        }
+
+        // The recorded messages, sent once more: refused, and no second order.
+        foreach (var message in wire.Requests())
+        {
+            (await RawAsync(message)).ShouldNotStartWith("HTTP/1.1 200");
+        }
+
+        await DoAsync<SelfOrderDesk>(async d => (await d.WaitingAsync()).Count.ShouldBe(1));
+
+        // The till started again: old recordings are worth nothing, and the kiosk goes on by itself.
+        var port = Server.Port!.Value;
+        await Server.DisposeAsync();
+        await using var again = ActivatorUtilities.CreateInstance<SelfOrderServer>(_db.Services, new SelfOrderServerOptions(port, _photos));
+        await again.RefreshAsync();
+        again.IsRunning.ShouldBeTrue(again.Problem);
+        using (var old = new TcpClient())
+        {
+            await old.ConnectAsync(IPAddress.Loopback, port);
+            await old.GetStream().WriteAsync(wire.Requests()[^1]);
+            using var reader = new StreamReader(old.GetStream());
+            (await reader.ReadToEndAsync()).ShouldStartWith("HTTP/1.1 412");
+        }
+
+        (await PostAsync(new Uri(page, "orders"), Order(160))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await DoAsync<SelfOrderDesk>(async d => (await d.WaitingAsync()).Count.ShouldBe(2));
+    }
+
+    [Fact]
+    public async Task A_message_changed_on_the_way_is_not_believed()
+    {
+        var paired = await StartAndPairAsync();
+        await using var wire = new Wire(Server.Port!.Value);
+        var page = Gateway.Start(Setup(paired, wire.Address));
+        (await _http.GetAsync(new Uri(page, "menu"))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var id = Guid.CreateVersion7();
+
+        wire.ChangeRequests = true;
+        (await PostAsync(new Uri(page, "orders"), Order(160, id))).StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        await DoAsync<SelfOrderDesk>(async d => (await d.WaitingAsync()).ShouldBeEmpty());
+
+        // The till took this one but the kiosk can't believe the answer: sending it again gives the same number.
+        (wire.ChangeRequests, wire.ChangeReplies) = (false, true);
+        (await PostAsync(new Uri(page, "orders"), Order(160, id))).StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        wire.ChangeReplies = false;
+        (await (await PostAsync(new Uri(page, "orders"), Order(160, id))).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString().ShouldBe("Q1");
+        await DoAsync<SelfOrderDesk>(async d => (await d.WaitingAsync()).Count.ShouldBe(1));
+    }
+
+    [Fact]
+    public async Task A_device_that_keeps_trying_is_blocked_and_reported_until_a_new_code_is_made()
+    {
+        var paired = await StartAndPairAsync();
+        var fake = Gateway.Start(Setup(paired with { Key = new string('A', 64) })); // knows the kiosk's id but not its key
+        for (var i = 0; i < IntruderMaxStrikes; i++)
+        {
+            (await PostAsync(new Uri(fake, "orders"), Order(160))).StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        }
+
+        var signal = _db.Services.GetRequiredService<SelfOrderSignal>();
+        signal.LastAttack!.Address.ShouldBe("127.0.0.1");
+        (await _db.WithDbAsync(db => db.AuditLogs.CountAsync(a => a.Action == "selforder.blocked"))).ShouldBe(1);
+        var page = Gateway.Start(Setup(paired));
+        (await _http.GetAsync(new Uri(page, "menu"))).StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable); // here it is the same address
+
+        await CodeAsync();
+        (await _http.GetAsync(new Uri(page, "menu"))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await DoAsync<SelfOrderDesk>(async d => (await d.WaitingAsync()).ShouldBeEmpty());
+    }
+
+    private const int IntruderMaxStrikes = 10;
+
+    [Fact]
+    public async Task One_device_cannot_take_all_connections()
+    {
+        await StartAndPairAsync();
+        var open = new List<TcpClient>();
+        try
+        {
+            for (var i = 0; i < SmallHttpServer.MaxConnectionsPerAddress; i++)
+            {
+                var client = new TcpClient();
+                open.Add(client);
+                await client.ConnectAsync(IPAddress.Loopback, Server.Port!.Value);
+            }
+
+            using var more = new TcpClient();
+            await more.ConnectAsync(IPAddress.Loopback, Server.Port!.Value);
+            var closed = false;
+            try
+            {
+                closed = await more.GetStream().ReadAsync(new byte[1]).AsTask().WaitAsync(TimeSpan.FromSeconds(5)) == 0;
+            }
+            catch (IOException)
+            {
+                closed = true;
+            }
+
+            closed.ShouldBeTrue();
+        }
+        finally
+        {
+            open.ForEach(c => c.Dispose());
+        }
+    }
+
+    [Fact]
+    public async Task A_wrong_code_and_a_pause_are_told_in_plain_words()
+    {
+        var paired = await StartAndPairAsync();
+        await CodeAsync();
+        (await Should.ThrowAsync<ValidationException>(() => Client.PairAsync(Till, "2345-6789-ABCD", "X"))).Message.ShouldContain("code is not right");
+
+        var page = Gateway.Start(Setup(paired));
+        (await _http.GetAsync(new Uri(page, "menu"))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await DoAsync<SelfOrderDesk>(d => d.SetPausedAsync(true));
+        var menu = await _http.GetAsync(new Uri(page, "menu"));
+        (menu.StatusCode, await CodeOf(menu)).ShouldBe((HttpStatusCode.Conflict, "closed")); // also the copy of the menu is not given out
+        (await Should.ThrowAsync<ValidationException>(() => PairPausedAsync())).Message.ShouldContain("paused");
+        await DoAsync<SelfOrderDesk>(d => d.SetPausedAsync(false));
+        (await _http.GetAsync(new Uri(page, "menu"))).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        async Task PairPausedAsync() => await Client.PairAsync(Till, await CodeAsync(), "X");
+    }
+
+    /// <summary>Someone between the kiosk and the till: hears everything and can change it.</summary>
+    private sealed class Wire : IAsyncDisposable
+    {
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        private readonly List<byte[]> _requests = [];
+        private readonly List<byte[]> _replies = [];
+        private readonly Task _loop;
+
+        public Wire(int till)
+        {
+            _listener.Start();
+            _loop = Task.Run(() => LoopAsync(till));
+        }
+
+        public string Address => $"127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}";
+
+        public bool ChangeRequests { get; set; }
+
+        public bool ChangeReplies { get; set; }
+
+        public IReadOnlyList<byte[]> Requests() => [.. _requests];
+
+        public string Heard() => string.Concat(_requests.Concat(_replies).Select(Encoding.Latin1.GetString));
+
+        private async Task LoopAsync(int till)
+        {
+            try
+            {
+                while (true)
+                {
+                    using var kiosk = await _listener.AcceptTcpClientAsync();
+                    using var server = new TcpClient();
+                    await server.ConnectAsync(IPAddress.Loopback, till);
+                    var request = await ReadRequestAsync(kiosk.GetStream());
+                    _requests.Add(request);
+                    await server.GetStream().WriteAsync(ChangeRequests ? Changed(request) : request);
+                    using var reply = new MemoryStream();
+                    await server.GetStream().CopyToAsync(reply);
+                    _replies.Add(reply.ToArray());
+                    await kiosk.GetStream().WriteAsync(ChangeReplies ? Changed(reply.ToArray()) : reply.ToArray());
+                }
+            }
+            catch (Exception ex) when (ex is SocketException or ObjectDisposedException or OperationCanceledException)
+            {
+            }
+        }
+
+        private static byte[] Changed(byte[] message) => [.. message[..^1], (byte)(message[^1] ^ 1)];
+
+        private static async Task<byte[]> ReadRequestAsync(NetworkStream stream)
+        {
+            var all = new List<byte>();
+            var buffer = new byte[8192];
+            while (true)
+            {
+                all.AddRange(buffer.AsSpan(0, await stream.ReadAsync(buffer)));
+                var text = Encoding.Latin1.GetString([.. all]);
+                var end = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                if (end > 0 && all.Count >= end + 4 + int.Parse(text[..end].Split("Content-Length: ")[1].Split("\r\n")[0], System.Globalization.CultureInfo.InvariantCulture))
+                {
+                    return [.. all];
+                }
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            _listener.Dispose();
+            await _loop;
+        }
     }
 
     [Fact]
