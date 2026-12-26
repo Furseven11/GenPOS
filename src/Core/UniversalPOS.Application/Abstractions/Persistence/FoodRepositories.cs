@@ -80,3 +80,21 @@ public interface IKitchenTicketRepository
 
     void Add(KitchenTicket ticket);
 }
+
+/// <summary>Orders customers made on a kiosk (Sprint 19): working notes of this till that never leave it.</summary>
+public interface ISelfOrderRepository
+{
+    Task<SelfOrder?> GetAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<SelfOrder?> FindByRequestAsync(Guid deviceId, Guid requestId, CancellationToken cancellationToken = default);
+
+    /// <summary>Orders with the status Waiting, also those that waited too long and are not closed yet.</summary>
+    Task<IReadOnlyList<SelfOrder>> ListWaitingAsync(Guid deviceId, CancellationToken cancellationToken = default);
+
+    Task<int> LastNumberAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken = default);
+
+    void Add(SelfOrder order);
+
+    /// <summary>Deletes orders that were closed before this time.</summary>
+    Task RemoveClosedBeforeAsync(Guid deviceId, DateTimeOffset beforeUtc, CancellationToken cancellationToken = default);
+}

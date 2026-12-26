@@ -14,6 +14,9 @@ public static class AppEdition
     public const string WindowsDeviceKeyName = "UniversalPOS.Beta.DeviceIdentity.v1";
     public const string WindowsBackupFolderName = "TindahanMate Beta Backups";
     public const string CrashLogFolderName = "UniversalPOS.Beta";
+
+    /// <summary>The port a till answers kiosks on (docs/SPRINT-19.md). Both apps can be tills on one PC.</summary>
+    public const string SelfOrderPort = "5191";
 #else
     public static bool IsBeta => false;
     public const string ProductName = "TindahanMate POS";
@@ -21,5 +24,6 @@ public static class AppEdition
     public const string WindowsDeviceKeyName = "UniversalPOS.DeviceIdentity.v1";
     public const string WindowsBackupFolderName = "TindahanMate Backups";
     public const string CrashLogFolderName = "UniversalPOS";
+    public const string SelfOrderPort = "5190";
 #endif
 }

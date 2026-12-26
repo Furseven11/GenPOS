@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.KioskSetupPage"
+             x:DataType="vm:KioskSetupViewModel"
+             Title="Use as a kiosk">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
+            <controls:BrandHeader />
+            <Label Text="Use this device as a kiosk" Style="{StaticResource Title}" />
+            <Label Text="Customers order on this device and pay at your till. It needs the same Wi-Fi as the till, not the internet." Style="{StaticResource Caption}" />
+            <Label Text="On the till, open Fast food and café, Set up, Self-ordering kiosk. Switch it on and tap Add a kiosk. The address and the code show there."
+                   Style="{StaticResource Caption}" />
+            <Label Text="This device already has a store. Its data stays, and you are signed out. When the device stops being a kiosk, the store opens again."
+                   TextColor="{StaticResource WarningText}" IsVisible="{Binding HasStore}" />
+
+            <Label Text="The till's address" />
+            <Entry Text="{Binding TillAddress}" Placeholder="e.g. 192.168.1.20" Keyboard="Url" MaxLength="30" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+            <Label Text="Code from the till (6 digits)" />
+            <Entry Text="{Binding Code}" Keyboard="Numeric" MaxLength="7" />
+            <Label Text="Name of this kiosk" />
+            <Entry Text="{Binding KioskName}" Placeholder="e.g. Kiosk at the door" MaxLength="40" />
+            <Label Text="Exit PIN (6 to 12 digits)" />
+            <Entry Text="{Binding ExitPin}" IsPassword="True" Keyboard="Numeric" MaxLength="12" />
+            <Label Text="Exit PIN again" />
+            <Entry Text="{Binding ExitPinConfirm}" IsPassword="True" Keyboard="Numeric" MaxLength="12" />
+            <Label Text="Remember this PIN. To leave the kiosk, hold the store name at the top of the screen for 3 seconds and type it. Android may ask to pin the screen when the kiosk starts: allow it."
+                   Style="{StaticResource Caption}" />
+
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Button Text="Start the kiosk" Command="{Binding StartCommand}" IsEnabled="{Binding IsNotBusy}" Margin="0,12,0,0" />
+            <Button Text="Back" Command="{Binding CancelCommand}" Style="{StaticResource SecondaryButton}" />
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

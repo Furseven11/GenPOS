@@ -83,6 +83,9 @@ public sealed partial class FirstRunViewModel(CommandRunner runner, INavigator n
     private Task LinkToAccountAsync() => navigator.GoToAsync(Routes.JoinAccount);
 
     [RelayCommand]
+    private Task UseAsKioskAsync() => navigator.GoToAsync(Routes.KioskSetup);
+
+    [RelayCommand]
     private Task RestoreFromFileAsync() => navigator.GoToAsync(Routes.Backup);
 
     private void ClearSecrets()

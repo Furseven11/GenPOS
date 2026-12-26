@@ -58,6 +58,16 @@ public static class DependencyInjection
         return services;
     }
 
+    /// <summary>Self-ordering (docs/SPRINT-19.md): the till's server, and what a kiosk needs to use it. Nothing listens until it is started.</summary>
+    public static IServiceCollection AddUniversalPosSelfOrdering(this IServiceCollection services, SelfOrdering.SelfOrderServerOptions options)
+    {
+        services.AddSingleton(options);
+        services.AddSingleton<SelfOrdering.SelfOrderServer>();
+        services.AddSingleton<SelfOrdering.KioskTillClient>();
+        services.AddSingleton<SelfOrdering.KioskGateway>();
+        return services;
+    }
+
     /// <summary>
     /// App update check: reads the manifest and downloads installers (docs/DEVELOPMENT.md §6c).
     /// No retries here: the app checks again on its own schedule.

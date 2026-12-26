@@ -62,6 +62,26 @@ internal sealed class OpenOrderConfiguration : IEntityTypeConfiguration<OpenOrde
     }
 }
 
+/// <summary>Orders from a kiosk that wait for payment (Sprint 19). Local working notes: no outbox, deleted some time after they closed.</summary>
+internal sealed class SelfOrderConfiguration : IEntityTypeConfiguration<SelfOrder>
+{
+    public void Configure(EntityTypeBuilder<SelfOrder> b)
+    {
+        b.ToTable("self_orders");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Name).HasMaxLength(SelfOrder.NameMaxLength);
+        b.Property(x => x.SourceName).HasMaxLength(SelfOrder.SourceNameMaxLength).IsRequired();
+        b.Property(x => x.CartJson).IsRequired();
+        b.Ignore(x => x.Code);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.DeviceId, x.RequestId }).IsUnique();
+        b.HasIndex(x => new { x.DeviceId, x.Status });
+        b.HasIndex(x => new { x.DeviceId, x.PlacedAt });
+    }
+}
+
 /// <summary>Recipes (Sprint 12): one per menu item and size, the ingredients as JSON.</summary>
 internal sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
 {

@@ -3,6 +3,21 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.31.0: self-ordering kiosk, step 1 (unreleased) — minor
+
+- Fast food & café: a second device can be a **kiosk** where customers choose dine-in or take-out, sizes, meals and changes, and send the
+  order. It gets a number (Q12) and shows at once on the cashier's new **Waiting to pay** list; the cashier opens it, changes or discounts it
+  as any other order, and takes the payment. Works over the store's Wi-Fi without internet. Guide and test list: docs/SPRINT-19.md.
+- A kiosk order is a request, not a sale: no receipt, no invoice number, no stock movement, in no total or report until it is paid. The till
+  works out the price again and refuses an order whose total changed. Unpaid orders go away after 30 minutes.
+- Off until someone with the food settings right turns it on (*Set up fast food > Self-ordering kiosk*). A kiosk is added with a one-time code
+  and can be removed at any time. It is left only with its own exit PIN.
+- New local table `self_orders` (migration `S19_SelfOrders`, SQLite only; the app backs up first as always). Nothing new is uploaded and the
+  server is unchanged. No new package. Release Android builds now allow plain HTTP to the device itself (127.0.0.1) for the kiosk's page.
+- The Beta sample store has a meal, sizes and changes in its café menu.
+- To check with the tax practitioner before live use: RMO 24-2023 seems to ask for registration and a Permit to Use for ordering machines.
+  No change to receipts, totals, numbering or tax.
+
 ## Beta: a second app and server to test updates first (unreleased) — minor
 
 - `-p:Beta=true` builds **TindahanMate Beta** (`com.universalpos.app.beta`) from the same code. It installs beside the live app with its own

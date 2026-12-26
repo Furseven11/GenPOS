@@ -123,9 +123,9 @@ public sealed partial class TillViewModel
     public bool ShowChoices => Panel == TillPanel.Choices;
 
     /// <summary>The board and the categories stay on screen while choosing, paying or looking at held orders is not going on.</summary>
-    public bool CanUseBoard => Panel is TillPanel.Tiles or TillPanel.Choices or TillPanel.Held;
+    public bool CanUseBoard => Panel is TillPanel.Tiles or TillPanel.Choices or TillPanel.Held or TillPanel.Waiting;
 
-    public bool CanPayFast => (Panel is TillPanel.Tiles or TillPanel.Held) && HasLines;
+    public bool CanPayFast => (Panel is TillPanel.Tiles or TillPanel.Held or TillPanel.Waiting) && HasLines;
 
     /// <summary>"Order A27": the number this order gets when it is paid.</summary>
     [ObservableProperty]
@@ -250,6 +250,7 @@ public sealed partial class TillViewModel
         }
 
         ShowBoardCategory();
+        await RefreshWaitingAsync();
         BoardNote = _board.Any(c => c.Tiles.Count > 0) ? null
             : CanArrange ? "No menu items yet. Add products of the type Menu item in Products, then tap Set up to arrange this screen."
             : "No menu items yet. The owner or a manager adds them in Products.";
@@ -540,6 +541,7 @@ public sealed partial class TillViewModel
 
     private void ResetFast()
     {
+        _selfOrderId = null;
         FastLines.Clear();
         FastCountText = "No items yet";
         VatText = Numbers.Money(0);

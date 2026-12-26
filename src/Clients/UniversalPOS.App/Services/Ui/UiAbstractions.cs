@@ -104,8 +104,12 @@ public static class Routes
     public const string SignIn = "//signin";
     public const string Home = "//home";
 
+    /// <summary>This device is a self-ordering kiosk (docs/SPRINT-19.md).</summary>
+    public const string Kiosk = "//kiosk";
+
     // Pushed screens.
     public const string JoinAccount = "joinaccount";
+    public const string KioskSetup = "setupkiosk";
     public const string Users = "users";
     public const string LockedUsers = "lockedusers";
     public const string UserEdit = "useredit";
@@ -213,6 +217,7 @@ public static class Routes
     public const string ItemSizes = "itemsizes";
     public const string Recipes = "recipes";
     public const string RecipeEdit = "recipeedit";
+    public const string SelfOrderSetup = "selfordering";
 
     /// <summary>Query parameter that carries the size (unit) of a recipe.</summary>
     public const string UnitParameter = "unit";

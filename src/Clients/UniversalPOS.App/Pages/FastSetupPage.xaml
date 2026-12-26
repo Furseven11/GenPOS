@@ -107,6 +107,19 @@
                     <Label Grid.Column="2" Text="{x:Static icons:Symbols.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
                 </Grid>
             </Border>
+            <Border Style="{StaticResource Card}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding SelfOrderingCommand}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <controls:AppIcon Name="{x:Static icons:Icons.Customers}" Look="Tile" Size="44" />
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                        <Label Text="Self-ordering kiosk" FontFamily="InterBold" FontSize="17" TextColor="{StaticResource Heading}" />
+                        <Label Text="Customers order on a second device and pay at the counter. Works without internet." Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Text="{x:Static icons:Symbols.ChevronRight}" FontFamily="Icons" FontSize="24" TextColor="{StaticResource Muted}" VerticalOptions="Center" />
+                </Grid>
+            </Border>
             <Label Text="Every day" Style="{StaticResource SectionTitle}" Margin="0,8,0,0" />
             <Border Style="{StaticResource Card}">
                 <Border.GestureRecognizers>

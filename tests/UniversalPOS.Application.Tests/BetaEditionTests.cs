@@ -50,6 +50,7 @@ public partial class BetaEditionTests
             ["WindowsDeviceKeyName"] = "UniversalPOS.DeviceIdentity.v1",
             ["WindowsBackupFolderName"] = "TindahanMate Backups",
             ["CrashLogFolderName"] = "UniversalPOS",
+            ["SelfOrderPort"] = "5190",
         }, ignoreOrder: true);
         beta.Keys.ShouldBe(live.Keys, ignoreOrder: true);
         beta.ShouldAllBe(b => live[b.Key] != b.Value);

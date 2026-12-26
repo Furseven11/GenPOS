@@ -81,6 +81,10 @@ thresholds that are marked *configurable*.
 - Periodic sales reporting to the BIR (eSales/e-reporting) — implement as an export per machine and
   month (including zero-sales months); confirm the current submission channel with the RDO.
 
+**Self-ordering kiosks (Sprint 19).** A kiosk takes a request, not a sale: it prints nothing, uses no series and adds to no total; the registered
+till issues the invoice when the cashier is paid. Our reading of RMO 24-2023 is that an ordering machine still needs registration and a Permit to
+Use, without accreditation. *Question for the tax practitioner:* confirm this, and what to file for each kiosk, before live use.
+
 ## 3. Special discounts (configurable rules engine)
 
 Implement discounts as **effective-dated, configurable rules** (rate, VAT treatment, eligible item

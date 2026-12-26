@@ -167,6 +167,7 @@ public static class SampleStoreBuilder
 
             await OrdersAsync();
             As(OwnerUsername);
+            await CafeChoicesAsync();
             var utang = await UseAsync<CustomerHandler, ReceivablesSummary>(h => h.SummaryAsync(cancellationToken: ct));
             var customers = Records("customers.csv").Count;
             return new SampleStoreResult(BusinessName, _goods.Count + _ulam.Count + _cafe.Count, customers, utang.TotalOwed, _sales);
@@ -237,6 +238,34 @@ public static class SampleStoreBuilder
                 new FastCategory(Guid.CreateVersion7(), "Meals", [.. _cafe.Take(6).Select(i => i.Id)]),
                 new FastCategory(Guid.CreateVersion7(), "Drinks", [.. _cafe.Skip(6).Select(i => i.Id)]),
             ], [])), ct));
+        }
+
+        /// <summary>Sizes, a meal and changes for the café menu, so the choices of a kiosk order (docs/SPRINT-19.md) can be tried.</summary>
+        private async Task CafeChoicesAsync()
+        {
+            Item Cafe(string sku) => _cafe.Single(i => i.Sku == sku);
+            Guid[] burgers = [Cafe("CAFE-01").Id, Cafe("CAFE-02").Id, Cafe("CAFE-03").Id];
+            var (fries, coffee, tea) = (Cafe("CAFE-04"), Cafe("CAFE-07"), Cafe("CAFE-12"));
+            await UseAsync<FastFoodHandler>(h => h.SaveSizesAsync(new SaveSizesCommand(Cafe("CAFE-10").Id, [new("Medium", 75), new("Large", 90)]), ct));
+            await UseAsync<FoodHandler>(async h => await h.SaveSettingsAsync(new SaveFoodSettingsCommand((await h.GetSettingsAsync(ct)) with
+            {
+                AddOnGroups =
+                [
+                    new AddOnGroup(Guid.CreateVersion7(), "Changes", 0, 3, [new("No onion"), new("No mayo"), new("More fries", fries.Id, 35)], burgers, []),
+                    new AddOnGroup(Guid.CreateVersion7(), "Sugar", 1, 1, [new("Regular sugar"), new("Less sugar"), new("No sugar")], [Cafe("CAFE-10").Id, Cafe("CAFE-11").Id], []),
+                ],
+            }), ct));
+            await UseAsync<FastFoodHandler>(async h => await h.SaveSettingsAsync(new SaveFastFoodCommand((await h.GetSettingsAsync(ct)) with
+            {
+                Meals =
+                [
+                    new MealOffer(Guid.CreateVersion7(), "Burger meal", burgers, [],
+                    [
+                        new MealPart(Guid.CreateVersion7(), "Side", [new MealChoice(fries.Id, fries.UnitId, 40)]),
+                        new MealPart(Guid.CreateVersion7(), "Drink", [new MealChoice(tea.Id, tea.UnitId, 25), new MealChoice(coffee.Id, coffee.UnitId, 50)]),
+                    ]),
+                ],
+            }), ct));
         }
 
         private async Task PeopleAsync()

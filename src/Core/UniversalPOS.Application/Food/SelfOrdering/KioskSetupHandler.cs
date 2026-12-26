@@ -1,0 +1,101 @@
+using System.Text.Json;
+using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.Abstractions.Security;
+using UniversalPOS.Application.Common;
+using UniversalPOS.Application.Identity;
+using UniversalPOS.Domain.Identity;
+
+namespace UniversalPOS.Application.Food.SelfOrdering;
+
+/// <summary>Set while this device is a kiosk. It lies in the encrypted database, like every other secret-bearing setting of the device.</summary>
+/// <param name="TillAddress">"192.168.1.20" or "192.168.1.20:5190".</param>
+/// <param name="Key">This kiosk's key to the till.</param>
+public sealed record KioskSetup(string TillAddress, string Key, string Name, string StoreName, string ExitPinHash);
+
+/// <summary>Counts wrong exit PINs. The kiosk stands in public, so guessing must be slow.</summary>
+public sealed class KioskPinGuard(IClock clock)
+{
+    public const int MaxTries = 5;
+    public static readonly TimeSpan Wait = TimeSpan.FromMinutes(1);
+
+    private readonly Lock _gate = new();
+    private int _wrong;
+    private DateTimeOffset _until;
+
+    internal void EnsureMayTry()
+    {
+        lock (_gate)
+        {
+            if (clock.UtcNow < _until)
+            {
+                throw new ValidationException("Too many wrong tries. Wait a minute.");
+            }
+        }
+    }
+
+    internal void Record(bool right)
+    {
+        lock (_gate)
+        {
+            _wrong = right ? 0 : _wrong + 1;
+            if (_wrong >= MaxTries)
+            {
+                _wrong = 0;
+                _until = clock.UtcNow + Wait;
+            }
+        }
+    }
+}
+
+/// <summary>Makes this device a kiosk and lets it out again (docs/SPRINT-19.md §4). A device that has a store keeps all its data.</summary>
+public sealed class KioskSetupHandler(IAppSettingsRepository settings, ICredentialHasher hasher, IUnitOfWork unitOfWork, DeviceContextReader device,
+    IAuthorizationService authorization, KioskPinGuard guard)
+{
+    public async Task<KioskSetup?> GetAsync(CancellationToken cancellationToken = default) =>
+        await settings.GetAsync(AppSettingKeys.KioskSetup, cancellationToken) is { Length: > 0 } json
+            ? JsonSerializer.Deserialize<KioskSetup>(json, SelfOrderHandler.Json) : null;
+
+    /// <summary>Call before pairing, so a code is never used up on a set-up that can't be saved.</summary>
+    public async Task CheckAsync(string? exitPin, CancellationToken cancellationToken = default)
+    {
+        if (exitPin is not { Length: >= SecuritySettings.AbsoluteMinPinLength and <= 12 } || !exitPin.All(char.IsAsciiDigit))
+        {
+            throw new ValidationException($"The exit PIN needs {SecuritySettings.AbsoluteMinPinLength} to 12 digits.");
+        }
+
+        if (await device.GetAsync(cancellationToken) is not null)
+        {
+            await authorization.EnsureAsync(Permissions.FoodSettingsEdit, null, cancellationToken); // this device has a store
+        }
+    }
+
+    public async Task SaveAsync(string tillAddress, string key, string name, string storeName, string exitPin, CancellationToken cancellationToken = default)
+    {
+        await CheckAsync(exitPin, cancellationToken);
+        await WriteAsync(new KioskSetup(tillAddress, key, name, storeName, hasher.Hash(exitPin)), cancellationToken);
+    }
+
+    /// <summary>The till got another address in the network. Needs the exit PIN.</summary>
+    public async Task ChangeAddressAsync(string exitPin, string tillAddress, CancellationToken cancellationToken = default) =>
+        await WriteAsync(await EnsurePinAsync(exitPin, cancellationToken) with { TillAddress = tillAddress }, cancellationToken);
+
+    /// <summary>The device stops being a kiosk. Needs the exit PIN.</summary>
+    public async Task LeaveAsync(string exitPin, CancellationToken cancellationToken = default)
+    {
+        await EnsurePinAsync(exitPin, cancellationToken);
+        await WriteAsync(null, cancellationToken);
+    }
+
+    public async Task<KioskSetup> EnsurePinAsync(string? exitPin, CancellationToken cancellationToken = default)
+    {
+        var setup = await GetAsync(cancellationToken) ?? throw new ValidationException("This device is not a kiosk.");
+        guard.EnsureMayTry();
+        var right = !string.IsNullOrEmpty(exitPin) && hasher.Verify(setup.ExitPinHash, exitPin) != CredentialCheck.Failed;
+        guard.Record(right);
+        return right ? setup : throw new ValidationException("The exit PIN is not right.");
+    }
+
+    private Task WriteAsync(KioskSetup? setup, CancellationToken cancellationToken) => unitOfWork.ExecuteAsync(ct =>
+        settings.SetAsync(AppSettingKeys.KioskSetup, setup is null ? string.Empty : JsonSerializer.Serialize(setup, SelfOrderHandler.Json), ct), cancellationToken);
+}
