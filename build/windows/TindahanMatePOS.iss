@@ -7,7 +7,8 @@
 ; delete the local database during an app update").
 ;
 ; AppId below must NEVER change: it is how Windows recognises an upgrade of the same app. A new AppId installs a
-; second copy side by side.
+; second copy side by side. That is what /DBeta does on purpose (docs/BETA.md): the Beta app has its own AppId, name and
+; folder, which must never change either.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -19,11 +20,22 @@
   #define OutputDir "."
 #endif
 
-#define AppName "TindahanMate POS"
-#define AppExe  "UniversalPOS.App.exe"
+#ifdef Beta
+  #define AppGuid    "{{0B7B5B0E-6A0F-4C57-8C0E-2F9D3A61C7B4}"
+  #define AppName    "TindahanMate Beta"
+  #define AppExe     "UniversalPOS.App.Beta.exe"
+  #define FilePrefix "TindahanMateBeta"
+  #define IconFile   "tindahanmate-beta.ico"
+#else
+  #define AppGuid    "{{6E0B3C52-8D7A-4F1E-9B2C-5A41D7E3F190}"
+  #define AppName    "TindahanMate POS"
+  #define AppExe     "UniversalPOS.App.exe"
+  #define FilePrefix "TindahanMatePOS"
+  #define IconFile   "tindahanmate.ico"
+#endif
 
 [Setup]
-AppId={{6E0B3C52-8D7A-4F1E-9B2C-5A41D7E3F190}
+AppId={#AppGuid}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
@@ -41,7 +53,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 UninstallDisplayIcon={app}\{#AppExe}
-SetupIconFile=tindahanmate.ico
+SetupIconFile={#IconFile}
 ; An earlier test build may have installed into ...\UniversalPOS: Inno Setup keeps that folder on upgrade (same AppId).
 UsePreviousAppDir=yes
 UninstallDisplayName={#AppName}
@@ -49,7 +61,7 @@ UninstallDisplayName={#AppName}
 CloseApplications=yes
 RestartApplications=no
 OutputDir={#OutputDir}
-OutputBaseFilename=TindahanMatePOS-Setup-{#AppVersion}-win-x64
+OutputBaseFilename={#FilePrefix}-Setup-{#AppVersion}-win-x64
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern

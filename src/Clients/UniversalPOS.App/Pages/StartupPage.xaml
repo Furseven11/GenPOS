@@ -2,12 +2,13 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:skia="clr-namespace:SkiaSharp.Extended.UI.Controls;assembly=SkiaSharp.Extended.UI"
+             xmlns:ui="clr-namespace:UniversalPOS.App.Services.Ui"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.StartupPage"
              x:DataType="vm:StartupViewModel"
              BackgroundColor="{StaticResource Primary}"
              SafeAreaEdges="None"
-             Title="TindahanMate POS">
+             Title="{x:Static ui:AppChrome.ProductName}">
     <!-- The loading screen: the same blue as the splash screen before it, the owner's logo, and moving blocks if opening takes
          longer. Nothing waits for the animation: the app moves on as soon as the data is open.
          On Android the logo stands exactly where the system's splash screen shows it, so the two look like one screen; it then

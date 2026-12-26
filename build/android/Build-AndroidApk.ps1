@@ -9,13 +9,18 @@
 
   Create the keystore first with New-AndroidKeystore.ps1. See docs/DEVELOPMENT.md §6.
 
+.PARAMETER Beta
+  Builds the Beta app instead (docs/BETA.md): TindahanMateBeta-<version>-android.apk, installed next to the live app.
+  Signed with the same release keystore.
+
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File build\android\Build-AndroidApk.ps1
 #>
 [CmdletBinding()]
 param(
     [string] $Keystore = (Join-Path $env:USERPROFILE 'TindahanMate-keys\universalpos-release.keystore'),
-    [string] $Alias = 'universalpos'
+    [string] $Alias = 'universalpos',
+    [switch] $Beta
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,7 +28,9 @@ Set-StrictMode -Version Latest
 
 $repoRoot   = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $appProject = Join-Path $repoRoot 'src\Clients\UniversalPOS.App\UniversalPOS.App.csproj'
-$publishDir = Join-Path $repoRoot 'artifacts\android\publish'
+$publishDir = Join-Path $repoRoot $(if ($Beta) { 'artifacts\beta\android' } else { 'artifacts\android\publish' })
+$product    = if ($Beta) { 'TindahanMate Beta' } else { 'TindahanMate POS' }
+$filePrefix = if ($Beta) { 'TindahanMateBeta' } else { 'TindahanMatePOS' }
 $outputDir  = Join-Path $repoRoot 'artifacts\android'
 
 if (-not (Test-Path $Keystore)) {
@@ -33,7 +40,7 @@ if (-not (Test-Path $Keystore)) {
 [xml] $csproj = Get-Content $appProject
 $version = $csproj.SelectSingleNode('//ApplicationDisplayVersion').InnerText.Trim()
 $code    = $csproj.SelectSingleNode('//ApplicationVersion').InnerText.Trim()
-Write-Host "TindahanMate POS $version (versionCode $code), signed with $Keystore" -ForegroundColor Cyan
+Write-Host "$product $version (versionCode $code), signed with $Keystore" -ForegroundColor Cyan
 
 $hadPassword = [bool] $env:UPOS_ANDROID_STORE_PASS
 if (-not $hadPassword) {
@@ -48,7 +55,8 @@ try {
     $env:UPOS_ANDROID_KEY_ALIAS = $Alias
 
     if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
-    & dotnet publish $appProject -f net10.0-android -c Release -p:AndroidPackageFormat=apk -o $publishDir
+    $edition = @(if ($Beta) { '-p:Beta=true' })
+    & dotnet publish $appProject -f net10.0-android -c Release -p:AndroidPackageFormat=apk @edition -o $publishDir
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
 }
 finally {
@@ -58,7 +66,8 @@ finally {
 
 $apk = Get-ChildItem $publishDir -Filter '*-Signed.apk' | Select-Object -First 1
 if (-not $apk) { throw "No signed APK in $publishDir" }
-$target = Join-Path $outputDir "TindahanMatePOS-$version-android.apk"
+$target = Join-Path $outputDir "$filePrefix-$version-android.apk"
+New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
 Copy-Item $apk.FullName $target -Force
 
 # Optional check of the signature with the SDK's apksigner (dev PC SDK at C:\Android\sdk).

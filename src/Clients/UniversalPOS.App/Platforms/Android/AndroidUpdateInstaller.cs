@@ -1,4 +1,5 @@
 using Android.Content;
+using UniversalPOS.App.Services;
 using UniversalPOS.App.Services.Updates;
 
 namespace UniversalPOS.App.Platforms;
@@ -21,11 +22,11 @@ public sealed class AndroidUpdateInstaller : IUpdateInstaller
                 Android.Net.Uri.Parse("package:" + context.PackageName));
             settings.AddFlags(ActivityFlags.NewTask);
             context.StartActivity(settings);
-            return (false, "Turn on \"Allow from this source\" for TindahanMate POS, come back, and tap Install update again. " +
+            return (false, $"Turn on \"Allow from this source\" for {AppEdition.ProductName}, come back, and tap Install update again. " +
                            "This is needed only once.");
         }
 
-        await Launcher.Default.OpenAsync(new OpenFileRequest("Install TindahanMate POS update", new ReadOnlyFile(path, ApkMime)));
+        await Launcher.Default.OpenAsync(new OpenFileRequest($"Install {AppEdition.ProductName} update", new ReadOnlyFile(path, ApkMime)));
         return (true, null);
     }
 }

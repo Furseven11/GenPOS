@@ -3,6 +3,18 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Beta: a second app and server to test updates first (unreleased) — minor
+
+- `-p:Beta=true` builds **TindahanMate Beta** (`com.universalpos.app.beta`) from the same code. It installs beside the live app with its own
+  icon, data, key, backups, server address and update list. Every Beta screen has an orange line and every Beta print says BETA TEST, NOT
+  VALID. It can't be registered with BIR, so it is not a training mode in a business build (COMPLIANCE-PH.md). Guide: docs/BETA.md.
+- Its first screen can fill it with a made-up store: 440 products with stock, 45 customers with utang, suppliers, staff, expenses and 30
+  days of sales. New project `UniversalPOS.SampleStore`, referenced by the Beta build only; it has no new package.
+- `tm-beta.sh` and `docker-compose.beta.yml` run a separate Beta copy of the server on the same machine. The live files are unchanged.
+- `Publish-Release.ps1` has `-Beta`, and `-SendTo` copies a release to the store's own server. A live release reminds you when that
+  version was not in Beta first.
+- The live app: same version, id, data and screens. No migration, no change to records, totals, numbering or tax.
+
 ## 0.30.1: one continuous opening screen on Android (unreleased) — minor
 
 - Opening the app no longer shows the logo, then plain blue, then the logo again. The splash screen now stays until the loading page's

@@ -1,0 +1,535 @@
+sku,name,receipt_name,type,category,brand,unit,qty_in_base,barcodes,price,tax,active,bnpc,opening_qty,opening_cost,reorder_level,used_in
+RICE-01,Sinandomeng Rice,Sinandomeng Rice,stock,Rice and grains > Rice,Sinandomeng,KG,1,,54.00,VAT-EXEMPT,yes,yes,,,50,store
+RICE-01,,,,,,SACK,25,,1289.00,,,,12,1188.00,,
+RICE-02,Dinorado Rice,Dinorado Rice,stock,Rice and grains > Rice,Dinorado,KG,1,,62.00,VAT-EXEMPT,yes,yes,,,50,store
+RICE-02,,,,,,SACK,25,,1480.00,,,,14,1364.00,,
+RICE-03,Doña Maria Jasmine Rice,Doña Maria Jasmine Rice,stock,Rice and grains > Rice,Doña Maria,KG,1,,68.00,VAT-EXEMPT,yes,yes,,,50,store
+RICE-03,,,,,,SACK,25,,1624.00,,,,6,1496.00,,
+RICE-04,Doña Maria Brown Rice,Doña Maria Brown Rice,stock,Rice and grains > Rice,Doña Maria,KG,1,,85.00,VAT-EXEMPT,yes,yes,,,50,store
+RICE-04,,,,,,SACK,25,,2029.00,,,,6,1870.00,,
+RICE-05,Well-Milled Rice,Well-Milled Rice,stock,Rice and grains > Rice,,KG,1,,48.00,VAT-EXEMPT,yes,yes,,,50,store
+RICE-05,,,,,,SACK,25,,1146.00,,,,12,1056.00,,
+RICE-06,Regular-Milled Rice,Regular-Milled Rice,stock,Rice and grains > Rice,,KG,1,,44.00,VAT-EXEMPT,yes,yes,,,50,store
+RICE-06,,,,,,SACK,25,,1050.00,,,,7,968.00,,
+RICE-07,Broken Rice (Binlid),Broken Rice (Binlid),stock,Rice and grains > Rice,,KG,1,,36.00,VAT-EXEMPT,yes,yes,,,50,store
+RICE-07,,,,,,SACK,25,,860.00,,,,6,792.00,,
+MALA-01,Malagkit White,Malagkit White,stock,Rice and grains > Glutinous rice,,KG,1,,78.00,VAT-EXEMPT,yes,no,,,50,store
+MALA-01,,,,,,SACK,25,,1862.00,,,,9,1716.00,,
+MALA-02,Malagkit Black (Pirurutong),Malagkit Black (Pirurutong),stock,Rice and grains > Glutinous rice,,KG,1,,120.00,VAT-EXEMPT,yes,no,,,50,store
+MALA-02,,,,,,SACK,25,,2865.00,,,,12,2640.00,,
+CORN-01,Corn Grits No. 14,Corn Grits No. 14,stock,Rice and grains > Corn grits,,KG,1,,42.00,VAT-EXEMPT,yes,no,,,50,store
+CORN-01,,,,,,SACK,25,,1003.00,,,,6,924.00,,
+CORN-02,Corn Grits No. 16,Corn Grits No. 16,stock,Rice and grains > Corn grits,,KG,1,,42.00,VAT-EXEMPT,yes,no,,,50,store
+CORN-02,,,,,,SACK,25,,1003.00,,,,10,924.00,,
+CFSH-01,Ligo Sardines in Tomato Sauce 155g,Ligo Sardines in Tomato Sauce 15,stock,Canned goods > Canned fish,Ligo,PC,1,2000000000121,27.00,VAT,yes,yes,144,22.15,29,store
+CFSH-01,,,,,,CASE,24,,616.00,,,,,,,
+CFSH-02,Ligo Sardines Chili 155g,Ligo Sardines Chili 155g,stock,Canned goods > Canned fish,Ligo,PC,1,2000000000138,28.00,VAT,yes,yes,96,22.95,19,store
+CFSH-02,,,,,,CASE,24,,638.00,,,,,,,
+CFSH-03,Mega Sardines Sardines Tomato Sauce 155g,Mega Sardines Sardines Tomato Sa,stock,Canned goods > Canned fish,Mega Sardines,PC,1,2000000000145,26.00,VAT,yes,yes,240,21.30,48,store
+CFSH-03,,,,,,CASE,24,,593.00,,,,,,,
+CFSH-04,Mega Sardines Sardines Chili 155g,Mega Sardines Sardines Chili 155,stock,Canned goods > Canned fish,Mega Sardines,PC,1,2000000000152,26.50,VAT,yes,yes,72,21.75,14,store
+CFSH-04,,,,,,CASE,24,,604.00,,,,,,,
+CFSH-05,555 Sardines Tomato Sauce 155g,555 Sardines Tomato Sauce 155g,stock,Canned goods > Canned fish,555,PC,1,2000000000169,24.00,VAT,yes,yes,240,19.70,48,store
+CFSH-05,,,,,,CASE,24,,547.00,,,,,,,
+CFSH-06,555 Fried Sardines Hot & Spicy 155g,555 Fried Sardines Hot & Spicy 1,stock,Canned goods > Canned fish,555,PC,1,2000000000176,33.00,VAT,yes,yes,120,29.05,24,store
+CFSH-06,,,,,,CASE,24,,752.00,,,,,,,
+CFSH-07,Young's Town Sardines Tomato Sauce 155g,Young's Town Sardines Tomato Sau,stock,Canned goods > Canned fish,Young's Town,PC,1,2000000000183,25.00,VAT,yes,yes,240,20.50,48,store
+CFSH-07,,,,,,CASE,24,,570.00,,,,,,,
+CFSH-08,Century Tuna Tuna Flakes in Oil 155g,Century Tuna Tuna Flakes in Oil,stock,Canned goods > Canned fish,Century Tuna,PC,1,2000000000190,42.00,VAT,yes,yes,4,36.95,7,store
+CFSH-08,,,,,,CASE,24,,958.00,,,,,,,
+CFSH-09,Century Tuna Tuna Hot & Spicy 155g,Century Tuna Tuna Hot & Spicy 15,stock,Canned goods > Canned fish,Century Tuna,PC,1,2000000000206,42.00,VAT,yes,yes,24,36.95,5,store
+CFSH-09,,,,,,CASE,24,,958.00,,,,,,,
+CFSH-10,555 Tuna Afritada 155g,555 Tuna Afritada 155g,stock,Canned goods > Canned fish,555,PC,1,2000000000213,33.00,VAT,yes,yes,240,29.05,48,store
+CFSH-10,,,,,,CASE,24,,752.00,,,,,,,
+CFSH-11,555 Tuna Mechado 155g,555 Tuna Mechado 155g,stock,Canned goods > Canned fish,555,PC,1,2000000000220,33.00,VAT,yes,yes,240,29.05,48,store
+CFSH-11,,,,,,CASE,24,,752.00,,,,,,,
+CFSH-12,San Marino Corned Tuna 150g,San Marino Corned Tuna 150g,stock,Canned goods > Canned fish,San Marino,PC,1,2000000000237,45.00,VAT,yes,yes,36,39.60,7,store
+CFSH-12,,,,,,CASE,24,,1026.00,,,,,,,
+CMEA-01,Argentina Corned Beef 150g,Argentina Corned Beef 150g,stock,Canned goods > Canned meat,Argentina,PC,1,2000000000244,42.00,VAT,yes,no,48,36.95,10,store
+CMEA-01,,,,,,CASE,24,,958.00,,,,,,,
+CMEA-02,Argentina Corned Beef 260g,Argentina Corned Beef 260g,stock,Canned goods > Canned meat,Argentina,PC,1,2000000000251,72.00,VAT,yes,no,24,63.35,5,store
+CMEA-02,,,,,,CASE,24,,1642.00,,,,,,,
+CMEA-03,Argentina Beef Loaf 150g,Argentina Beef Loaf 150g,stock,Canned goods > Canned meat,Argentina,PC,1,2000000000268,29.00,VAT,yes,no,240,23.80,48,store
+CMEA-03,,,,,,CASE,24,,661.00,,,,,,,
+CMEA-04,Argentina Meat Loaf 150g,Argentina Meat Loaf 150g,stock,Canned goods > Canned meat,Argentina,PC,1,2000000000275,28.00,VAT,yes,no,72,22.95,14,store
+CMEA-04,,,,,,CASE,24,,638.00,,,,,,,
+CMEA-05,Purefoods Corned Beef 150g,Purefoods Corned Beef 150g,stock,Canned goods > Canned meat,Purefoods,PC,1,2000000000282,62.00,VAT,yes,no,72,54.55,14,store
+CMEA-05,,,,,,CASE,24,,1414.00,,,,,,,
+CMEA-06,CDO Corned Beef Hash 150g,CDO Corned Beef Hash 150g,stock,Canned goods > Canned meat,CDO,PC,1,2000000000299,34.00,VAT,yes,no,72,29.90,14,store
+CMEA-06,,,,,,CASE,24,,775.00,,,,,,,
+CMEA-07,CDO Karne Norte 150g,CDO Karne Norte 150g,stock,Canned goods > Canned meat,CDO,PC,1,2000000000305,33.00,VAT,yes,no,240,29.05,48,store
+CMEA-07,,,,,,CASE,24,,752.00,,,,,,,
+CMEA-08,Libby's Vienna Sausage 130g,Libby's Vienna Sausage 130g,stock,Canned goods > Canned meat,Libby's,PC,1,2000000000312,58.00,VAT,yes,no,36,51.05,7,store
+CMEA-08,,,,,,CASE,24,,1322.00,,,,,,,
+CMEA-09,Spam Luncheon Meat 340g,Spam Luncheon Meat 340g,stock,Canned goods > Canned meat,Spam,PC,1,2000000000329,215.00,VAT,yes,no,60,189.20,12,store
+CMEA-09,,,,,,CASE,24,,4902.00,,,,,,,
+CMEA-10,Ma Ling Pork Luncheon Meat 397g,Ma Ling Pork Luncheon Meat 397g,stock,Canned goods > Canned meat,Ma Ling,PC,1,2000000000336,165.00,VAT,yes,no,72,145.20,14,store
+CMEA-10,,,,,,CASE,24,,3762.00,,,,,,,
+CMEA-11,Argentina Sisig 150g,Argentina Sisig 150g,stock,Canned goods > Canned meat,Argentina,PC,1,2000000000343,41.00,VAT,yes,no,60,36.10,12,store
+CMEA-11,,,,,,CASE,24,,935.00,,,,,,,
+CFRU-01,Del Monte Fruit Cocktail 432g,Del Monte Fruit Cocktail 432g,stock,Canned goods > Canned fruit and vegetables,Del Monte,PC,1,2000000000350,82.00,VAT,yes,no,48,72.15,10,store
+CFRU-02,Del Monte Pineapple Tidbits 227g,Del Monte Pineapple Tidbits 227g,stock,Canned goods > Canned fruit and vegetables,Del Monte,PC,1,2000000000367,46.00,VAT,yes,no,60,40.50,12,store
+CFRU-03,Dole Pineapple Chunks 560g,Dole Pineapple Chunks 560g,stock,Canned goods > Canned fruit and vegetables,Dole,PC,1,2000000000374,88.00,VAT,yes,no,72,77.45,14,store
+CFRU-04,Jolly Whole Kernel Corn 425g,Jolly Whole Kernel Corn 425g,stock,Canned goods > Canned fruit and vegetables,Jolly,PC,1,2000000000381,52.00,VAT,yes,no,9,45.75,12,store
+CFRU-05,Jolly Cream Style Corn 425g,Jolly Cream Style Corn 425g,stock,Canned goods > Canned fruit and vegetables,Jolly,PC,1,2000000000398,50.00,VAT,yes,no,48,44.00,10,store
+CFRU-06,Jolly Button Mushroom 400g,Jolly Button Mushroom 400g,stock,Canned goods > Canned fruit and vegetables,Jolly,PC,1,2000000000404,72.00,VAT,yes,no,48,63.35,10,store
+CFRU-07,Hunt's Pork & Beans 230g,Hunt's Pork & Beans 230g,stock,Canned goods > Canned fruit and vegetables,Hunt's,PC,1,2000000000411,38.00,VAT,yes,no,,,19,store
+CFRU-08,Hunt's Pork & Beans 175g,Hunt's Pork & Beans 175g,stock,Canned goods > Canned fruit and vegetables,Hunt's,PC,1,2000000000428,29.00,VAT,yes,no,96,23.80,19,store
+NOOD-01,Lucky Me! Pancit Canton Original 60g,Lucky Me! Pancit Canton Original,stock,Noodles and pasta > Instant noodles,Lucky Me!,PC,1,2000000000435,16.00,VAT,yes,yes,96,13.10,19,store
+NOOD-01,,,,,,BOX,72,,1094.00,,,,,,,
+NOOD-02,Lucky Me! Pancit Canton Chilimansi 60g,Lucky Me! Pancit Canton Chiliman,stock,Noodles and pasta > Instant noodles,Lucky Me!,PC,1,2000000000442,16.00,VAT,yes,yes,72,13.10,14,store
+NOOD-02,,,,,,BOX,72,,1094.00,,,,,,,
+NOOD-03,Lucky Me! Pancit Canton Extra Hot 60g,Lucky Me! Pancit Canton Extra Ho,stock,Noodles and pasta > Instant noodles,Lucky Me!,PC,1,2000000000459,16.00,VAT,yes,yes,240,13.10,48,store
+NOOD-03,,,,,,BOX,72,,1094.00,,,,,,,
+NOOD-04,Lucky Me! Pancit Canton Kalamansi 60g,Lucky Me! Pancit Canton Kalamans,stock,Noodles and pasta > Instant noodles,Lucky Me!,PC,1,2000000000466,16.00,VAT,yes,yes,120,13.10,24,store
+NOOD-04,,,,,,BOX,72,,1094.00,,,,,,,
+NOOD-05,Lucky Me! Instant Mami Beef 55g,Lucky Me! Instant Mami Beef 55g,stock,Noodles and pasta > Instant noodles,Lucky Me!,PC,1,2000000000473,11.00,VAT,yes,yes,240,9.00,48,store
+NOOD-05,,,,,,BOX,72,,752.00,,,,,,,
+NOOD-06,Lucky Me! Instant Mami Chicken 55g,Lucky Me! Instant Mami Chicken 5,stock,Noodles and pasta > Instant noodles,Lucky Me!,PC,1,2000000000480,11.00,VAT,yes,yes,144,9.00,29,store
+NOOD-06,,,,,,BOX,72,,752.00,,,,,,,
+NOOD-07,Lucky Me! La Paz Batchoy Cup 70g,Lucky Me! La Paz Batchoy Cup 70g,stock,Noodles and pasta > Instant noodles,Lucky Me!,PC,1,2000000000497,29.00,VAT,yes,yes,120,23.80,24,store
+NOOD-07,,,,,,BOX,72,,1984.00,,,,,,,
+NOOD-08,Nissin Cup Noodles Seafood 60g,Nissin Cup Noodles Seafood 60g,stock,Noodles and pasta > Instant noodles,Nissin,PC,1,2000000000503,38.00,VAT,yes,yes,144,33.45,29,store
+NOOD-08,,,,,,BOX,72,,2599.00,,,,,,,
+NOOD-09,Nissin Cup Noodles Beef 60g,Nissin Cup Noodles Beef 60g,stock,Noodles and pasta > Instant noodles,Nissin,PC,1,2000000000510,38.00,VAT,yes,yes,120,33.45,24,store
+NOOD-09,,,,,,BOX,72,,2599.00,,,,,,,
+NOOD-10,Nissin Yakisoba Savory Beef 59g,Nissin Yakisoba Savory Beef 59g,stock,Noodles and pasta > Instant noodles,Nissin,PC,1,2000000000527,17.00,VAT,yes,yes,240,13.95,48,store
+NOOD-10,,,,,,BOX,72,,1163.00,,,,,,,
+NOOD-11,Payless Instant Mami Beef 55g,Payless Instant Mami Beef 55g,stock,Noodles and pasta > Instant noodles,Payless,PC,1,2000000000534,9.50,VAT,yes,yes,72,7.80,14,store
+NOOD-11,,,,,,BOX,72,,650.00,,,,,,,
+NOOD-12,Payless Pancit Canton Xtra Big 130g,Payless Pancit Canton Xtra Big 1,stock,Noodles and pasta > Instant noodles,Payless,PC,1,2000000000541,25.00,VAT,yes,yes,72,20.50,14,store
+NOOD-12,,,,,,BOX,72,,1710.00,,,,,,,
+NOOD-13,Quickchow Pancit Shanghai 65g,Quickchow Pancit Shanghai 65g,stock,Noodles and pasta > Instant noodles,Quickchow,PC,1,2000000000558,13.00,VAT,yes,yes,240,10.65,48,store
+NOOD-13,,,,,,BOX,72,,889.00,,,,,,,
+PAST-01,Royal Spaghetti 900g,Royal Spaghetti 900g,stock,Noodles and pasta > Pasta,Royal,PC,1,2000000000565,92.00,VAT,yes,no,60,80.95,12,store
+PAST-02,Royal Spaghetti 450g,Royal Spaghetti 450g,stock,Noodles and pasta > Pasta,Royal,PC,1,2000000000572,49.00,VAT,yes,no,4,43.10,7,store
+PAST-03,Royal Elbow Macaroni 400g,Royal Elbow Macaroni 400g,stock,Noodles and pasta > Pasta,Royal,PC,1,2000000000589,48.00,VAT,yes,no,48,42.25,10,store
+PAST-04,Fiesta Spaghetti 900g,Fiesta Spaghetti 900g,stock,Noodles and pasta > Pasta,Fiesta,PC,1,2000000000596,88.00,VAT,yes,no,36,77.45,7,store
+PAST-05,El Real Spaghetti Party Pack 1kg,El Real Spaghetti Party Pack 1kg,stock,Noodles and pasta > Pasta,El Real,PC,1,2000000000602,96.00,VAT,yes,no,60,84.50,12,store
+BIHN-01,Bihon Special 454g,Bihon Special 454g,stock,Noodles and pasta > Bihon and canton,,PC,1,2000000000619,48.00,VAT,yes,no,60,42.25,12,store
+BIHN-02,Pancit Canton Dried 227g,Pancit Canton Dried 227g,stock,Noodles and pasta > Bihon and canton,,PC,1,2000000000626,35.00,VAT,yes,no,72,30.80,14,store
+BIHN-03,Sotanghon 250g,Sotanghon 250g,stock,Noodles and pasta > Bihon and canton,,PC,1,2000000000633,58.00,VAT,yes,no,24,51.05,5,store
+BIHN-04,Misua 160g,Misua 160g,stock,Noodles and pasta > Bihon and canton,,PC,1,2000000000640,18.00,VAT,yes,no,240,14.75,48,store
+BIHN-05,Odong 200g,Odong 200g,stock,Noodles and pasta > Bihon and canton,,PC,1,2000000000657,15.00,VAT,yes,no,240,12.30,48,store
+COFF-01,Nescafé 3-in-1 Original 27g,Nescafé 3-in-1 Original 27g,stock,"Coffee, tea and chocolate drinks",Nescafé,SACHET,1,2000000000664,9.00,VAT,yes,yes,120,7.40,24,store
+COFF-02,Nescafé Creamy White 3-in-1 28g,Nescafé Creamy White 3-in-1 28g,stock,"Coffee, tea and chocolate drinks",Nescafé,SACHET,1,2000000000671,10.00,VAT,yes,yes,120,8.20,24,store
+COFF-03,Nescafé Classic Stick 2g,Nescafé Classic Stick 2g,stock,"Coffee, tea and chocolate drinks",Nescafé,SACHET,1,2000000000688,3.50,VAT,yes,yes,120,2.85,24,store
+COFF-04,Nescafé Classic Refill 46g,Nescafé Classic Refill 46g,stock,"Coffee, tea and chocolate drinks",Nescafé,PC,1,2000000000695,58.00,VAT,yes,yes,72,51.05,14,store
+COFF-05,Kopiko Black 3-in-1 30g,Kopiko Black 3-in-1 30g,stock,"Coffee, tea and chocolate drinks",Kopiko,SACHET,1,2000000000701,10.00,VAT,yes,yes,144,8.20,29,store
+COFF-06,Kopiko Brown Coffee 27.5g,Kopiko Brown Coffee 27.5g,stock,"Coffee, tea and chocolate drinks",Kopiko,SACHET,1,2000000000718,10.00,VAT,yes,yes,240,8.20,48,store
+COFF-07,Kopiko Blanca 30g,Kopiko Blanca 30g,stock,"Coffee, tea and chocolate drinks",Kopiko,SACHET,1,2000000000725,10.00,VAT,yes,yes,144,8.20,29,store
+COFF-08,Great Taste White Twin Pack 50g,Great Taste White Twin Pack 50g,stock,"Coffee, tea and chocolate drinks",Great Taste,SACHET,1,2000000000732,15.00,VAT,yes,yes,72,12.30,14,store
+COFF-09,Great Taste 3-in-1 Original 33g,Great Taste 3-in-1 Original 33g,stock,"Coffee, tea and chocolate drinks",Great Taste,SACHET,1,2000000000749,9.00,VAT,yes,yes,72,7.40,14,store
+COFF-10,Blend 45 Classic 2g,Blend 45 Classic 2g,stock,"Coffee, tea and chocolate drinks",Blend 45,SACHET,1,2000000000756,2.50,VAT,yes,yes,120,2.05,24,store
+COFF-11,Café Puro Barako Ground 250g,Café Puro Barako Ground 250g,stock,"Coffee, tea and chocolate drinks",Café Puro,PC,1,2000000000763,128.00,VAT,yes,yes,9,112.65,12,store
+COFF-12,Milo Choco Malt 24g,Milo Choco Malt 24g,stock,"Coffee, tea and chocolate drinks",Milo,SACHET,1,2000000000770,11.00,VAT,yes,yes,72,9.00,14,store
+COFF-13,Milo Choco Malt 300g,Milo Choco Malt 300g,stock,"Coffee, tea and chocolate drinks",Milo,PC,1,2000000000787,118.00,VAT,yes,yes,24,103.85,5,store
+COFF-14,Ovaltine Chocolate Malt 28g,Ovaltine Chocolate Malt 28g,stock,"Coffee, tea and chocolate drinks",Ovaltine,SACHET,1,2000000000794,11.00,VAT,yes,yes,120,9.00,24,store
+COFF-15,Energen Cereal Drink Vanilla 40g,Energen Cereal Drink Vanilla 40g,stock,"Coffee, tea and chocolate drinks",Energen,SACHET,1,2000000000800,11.00,VAT,yes,yes,240,9.00,48,store
+COFF-16,Energen Cereal Drink Chocolate 40g,Energen Cereal Drink Chocolate 4,stock,"Coffee, tea and chocolate drinks",Energen,SACHET,1,2000000000817,11.00,VAT,yes,yes,144,9.00,29,store
+COFF-17,Swiss Miss Hot Cocoa 28g,Swiss Miss Hot Cocoa 28g,stock,"Coffee, tea and chocolate drinks",Swiss Miss,SACHET,1,2000000000824,18.00,VAT,yes,yes,,,24,store
+MPOW-01,Bear Brand Fortified 33g,Bear Brand Fortified 33g,stock,Milk > Powdered milk,Bear Brand,SACHET,1,2000000000831,13.00,VAT,yes,yes,144,10.65,29,store
+MPOW-02,Bear Brand Fortified 320g,Bear Brand Fortified 320g,stock,Milk > Powdered milk,Bear Brand,PC,1,2000000000848,122.00,VAT,yes,yes,48,107.35,10,store
+MPOW-03,Birch Tree Swak 26g,Birch Tree Swak 26g,stock,Milk > Powdered milk,Birch Tree,SACHET,1,2000000000855,11.00,VAT,yes,yes,72,9.00,14,store
+MPOW-04,Birch Tree Full Cream 300g,Birch Tree Full Cream 300g,stock,Milk > Powdered milk,Birch Tree,PC,1,2000000000862,135.00,VAT,yes,yes,60,118.80,12,store
+MPOW-05,Alaska Fortified 33g,Alaska Fortified 33g,stock,Milk > Powdered milk,Alaska,SACHET,1,2000000000879,12.00,VAT,yes,yes,120,9.85,24,store
+MPOW-06,Nido Full Cream 370g,Nido Full Cream 370g,stock,Milk > Powdered milk,Nido,PC,1,2000000000886,215.00,VAT,yes,yes,36,189.20,7,store
+MPOW-07,Lactum Milk Supplement 1-3 yrs 350g,Lactum Milk Supplement 1-3 yrs 3,stock,Milk > Powdered milk,Lactum,PC,1,2000000000893,260.00,VAT,yes,yes,72,228.80,14,store
+MEVA-01,Alaska Evaporada 370ml,Alaska Evaporada 370ml,stock,Milk > Evaporated and condensed milk,Alaska,PC,1,2000000000909,36.00,VAT,yes,yes,72,31.70,14,store
+MEVA-02,Alaska Condensada 300ml,Alaska Condensada 300ml,stock,Milk > Evaporated and condensed milk,Alaska,PC,1,2000000000916,48.00,VAT,yes,yes,60,42.25,12,store
+MEVA-03,Angel Evaporated Filled 410ml,Angel Evaporated Filled 410ml,stock,Milk > Evaporated and condensed milk,Angel,PC,1,2000000000923,34.00,VAT,yes,yes,72,29.90,14,store
+MEVA-04,Jersey Condensed 380g,Jersey Condensed 380g,stock,Milk > Evaporated and condensed milk,Jersey,PC,1,2000000000930,46.00,VAT,yes,yes,36,40.50,7,store
+MEVA-05,Liberty Condensed 392g,Liberty Condensed 392g,stock,Milk > Evaporated and condensed milk,Liberty,PC,1,2000000000947,52.00,VAT,yes,yes,48,45.75,10,store
+MEVA-06,Carnation Evap 370ml,Carnation Evap 370ml,stock,Milk > Evaporated and condensed milk,Carnation,PC,1,2000000000954,42.00,VAT,yes,yes,4,36.95,7,store
+MRTD-01,Selecta Fresh Milk 1L,Selecta Fresh Milk 1L,stock,Milk > Ready-to-drink milk,Selecta,PC,1,2000000000961,102.00,VAT,yes,no,36,89.75,7,store
+MRTD-02,Cowhead Fresh Milk 1L,Cowhead Fresh Milk 1L,stock,Milk > Ready-to-drink milk,Cowhead,PC,1,2000000000978,112.00,VAT,yes,no,60,98.55,12,store
+MRTD-03,Milo Chocolate Drink 180ml,Milo Chocolate Drink 180ml,stock,Milk > Ready-to-drink milk,Milo,PC,1,2000000000985,28.00,VAT,yes,no,144,22.95,29,store
+MRTD-04,Vitamilk Soy Milk 300ml,Vitamilk Soy Milk 300ml,stock,Milk > Ready-to-drink milk,Vitamilk,BOTTLE,1,2000000000992,38.00,VAT,yes,no,144,33.45,29,store
+MRTD-05,Yakult Cultured Milk 80ml,Yakult Cultured Milk 80ml,stock,Milk > Ready-to-drink milk,Yakult,BOTTLE,1,2000000001005,11.00,VAT,yes,no,72,9.00,14,store
+SOFT-01,Coca-Cola Cola 290ml,Coca-Cola Cola 290ml,stock,Beverages > Soft drinks,Coca-Cola,BOTTLE,1,2000000001012,18.00,VAT,yes,no,96,14.75,19,store
+SOFT-01,,,,,,CASE,24,,410.00,,,,,,,
+SOFT-02,Coca-Cola Cola 1.5L,Coca-Cola Cola 1.5L,stock,Beverages > Soft drinks,Coca-Cola,BOTTLE,1,2000000001029,78.00,VAT,yes,no,60,68.65,12,store
+SOFT-02,,,,,,CASE,24,,1778.00,,,,,,,
+SOFT-03,Coca-Cola Cola 330ml,Coca-Cola Cola 330ml,stock,Beverages > Soft drinks,Coca-Cola,CAN,1,2000000001036,38.00,VAT,yes,no,144,33.45,29,store
+SOFT-03,,,,,,CASE,24,,866.00,,,,,,,
+SOFT-04,Sprite Lemon-Lime 290ml,Sprite Lemon-Lime 290ml,stock,Beverages > Soft drinks,Sprite,BOTTLE,1,2000000001043,18.00,VAT,yes,no,240,14.75,48,store
+SOFT-04,,,,,,CASE,24,,410.00,,,,,,,
+SOFT-05,Sprite Lemon-Lime 1.5L,Sprite Lemon-Lime 1.5L,stock,Beverages > Soft drinks,Sprite,BOTTLE,1,2000000001050,78.00,VAT,yes,no,48,68.65,10,store
+SOFT-05,,,,,,CASE,24,,1778.00,,,,,,,
+SOFT-06,Royal Tru Orange 290ml,Royal Tru Orange 290ml,stock,Beverages > Soft drinks,Royal Tru,BOTTLE,1,2000000001067,18.00,VAT,yes,no,96,14.75,19,store
+SOFT-06,,,,,,CASE,24,,410.00,,,,,,,
+SOFT-07,Royal Tru Orange 1.5L,Royal Tru Orange 1.5L,stock,Beverages > Soft drinks,Royal Tru,BOTTLE,1,2000000001074,78.00,VAT,yes,no,60,68.65,12,store
+SOFT-07,,,,,,CASE,24,,1778.00,,,,,,,
+SOFT-08,Pepsi Cola 1.5L,Pepsi Cola 1.5L,stock,Beverages > Soft drinks,Pepsi,BOTTLE,1,2000000001081,72.00,VAT,yes,no,72,63.35,14,store
+SOFT-08,,,,,,CASE,24,,1642.00,,,,,,,
+SOFT-09,Mountain Dew Citrus 290ml,Mountain Dew Citrus 290ml,stock,Beverages > Soft drinks,Mountain Dew,BOTTLE,1,2000000001098,17.00,VAT,yes,no,120,13.95,24,store
+SOFT-09,,,,,,CASE,24,,388.00,,,,,,,
+SOFT-10,Mountain Dew Citrus 1.5L,Mountain Dew Citrus 1.5L,stock,Beverages > Soft drinks,Mountain Dew,BOTTLE,1,2000000001104,72.00,VAT,yes,no,60,63.35,12,store
+SOFT-10,,,,,,CASE,24,,1642.00,,,,,,,
+SOFT-11,RC Cola Cola 240ml,RC Cola Cola 240ml,stock,Beverages > Soft drinks,RC Cola,BOTTLE,1,2000000001111,13.00,VAT,yes,no,120,10.65,24,store
+SOFT-11,,,,,,CASE,24,,296.00,,,,,,,
+SOFT-12,RC Cola Cola 1L,RC Cola Cola 1L,stock,Beverages > Soft drinks,RC Cola,BOTTLE,1,2000000001128,38.00,VAT,yes,no,144,33.45,29,store
+SOFT-12,,,,,,CASE,24,,866.00,,,,,,,
+SOFT-13,Sarsi Sarsaparilla 1.5L,Sarsi Sarsaparilla 1.5L,stock,Beverages > Soft drinks,Sarsi,BOTTLE,1,2000000001135,74.00,VAT,yes,no,36,65.10,7,store
+SOFT-13,,,,,,CASE,24,,1687.00,,,,,,,
+JUIC-01,C2 Green Tea Apple 355ml,C2 Green Tea Apple 355ml,stock,Beverages > Juice,C2,BOTTLE,1,2000000001142,30.00,VAT,yes,no,16,24.60,19,store
+JUIC-02,C2 Green Tea Lemon 355ml,C2 Green Tea Lemon 355ml,stock,Beverages > Juice,C2,BOTTLE,1,2000000001159,30.00,VAT,yes,no,72,24.60,14,store
+JUIC-03,Zesto Orange Juice Drink 200ml,Zesto Orange Juice Drink 200ml,stock,Beverages > Juice,Zesto,PC,1,2000000001166,11.00,VAT,yes,no,96,9.00,19,store
+JUIC-04,Zesto Mango Juice Drink 200ml,Zesto Mango Juice Drink 200ml,stock,Beverages > Juice,Zesto,PC,1,2000000001173,11.00,VAT,yes,no,96,9.00,19,store
+JUIC-05,Tang Orange Powder 19g,Tang Orange Powder 19g,stock,Beverages > Juice,Tang,SACHET,1,2000000001180,21.00,VAT,yes,no,96,17.20,19,store
+JUIC-06,Tang Pineapple Powder 19g,Tang Pineapple Powder 19g,stock,Beverages > Juice,Tang,SACHET,1,2000000001197,21.00,VAT,yes,no,96,17.20,19,store
+JUIC-07,Eight O'Clock Dalandan Powder 25g,Eight O'Clock Dalandan Powder 25,stock,Beverages > Juice,Eight O'Clock,SACHET,1,2000000001203,13.00,VAT,yes,no,72,10.65,14,store
+JUIC-08,Nestea Iced Tea Lemon 25g,Nestea Iced Tea Lemon 25g,stock,Beverages > Juice,Nestea,SACHET,1,2000000001210,21.00,VAT,yes,no,144,17.20,29,store
+JUIC-09,Minute Maid Pulpy Orange 330ml,Minute Maid Pulpy Orange 330ml,stock,Beverages > Juice,Minute Maid,BOTTLE,1,2000000001227,32.00,VAT,yes,no,240,28.15,48,store
+JUIC-10,Del Monte Pineapple Juice 240ml,Del Monte Pineapple Juice 240ml,stock,Beverages > Juice,Del Monte,CAN,1,2000000001234,38.00,VAT,yes,no,,,19,store
+WATR-01,Wilkins Distilled Water 500ml,Wilkins Distilled Water 500ml,stock,Beverages > Bottled water,Wilkins,BOTTLE,1,2000000001241,20.00,VAT,yes,yes,120,16.40,24,store
+WATR-01,,,,,,CASE,24,,456.00,,,,,,,
+WATR-02,Wilkins Distilled Water 1L,Wilkins Distilled Water 1L,stock,Beverages > Bottled water,Wilkins,BOTTLE,1,2000000001258,32.00,VAT,yes,yes,120,28.15,24,store
+WATR-02,,,,,,CASE,24,,730.00,,,,,,,
+WATR-03,Nature's Spring Purified Water 500ml,Nature's Spring Purified Water 5,stock,Beverages > Bottled water,Nature's Spring,BOTTLE,1,2000000001265,14.00,VAT,yes,yes,72,11.50,14,store
+WATR-03,,,,,,CASE,24,,319.00,,,,,,,
+WATR-04,Nature's Spring Purified Water 1L,Nature's Spring Purified Water 1,stock,Beverages > Bottled water,Nature's Spring,BOTTLE,1,2000000001272,23.00,VAT,yes,yes,96,18.85,19,store
+WATR-04,,,,,,CASE,24,,524.00,,,,,,,
+WATR-05,Absolute Distilled Water 500ml,Absolute Distilled Water 500ml,stock,Beverages > Bottled water,Absolute,BOTTLE,1,2000000001289,18.00,VAT,yes,yes,144,14.75,29,store
+WATR-05,,,,,,CASE,24,,410.00,,,,,,,
+WATR-06,Summit Drinking Water 350ml,Summit Drinking Water 350ml,stock,Beverages > Bottled water,Summit,BOTTLE,1,2000000001296,13.00,VAT,yes,yes,240,10.65,48,store
+WATR-06,,,,,,CASE,24,,296.00,,,,,,,
+ENRG-01,Cobra Energy Drink Yellow 350ml,Cobra Energy Drink Yellow 350ml,stock,Beverages > Energy drinks,Cobra,BOTTLE,1,2000000001302,28.00,VAT,yes,no,120,22.95,24,store
+ENRG-02,Cobra Energy Drink Red 240ml,Cobra Energy Drink Red 240ml,stock,Beverages > Energy drinks,Cobra,BOTTLE,1,2000000001319,20.00,VAT,yes,no,240,16.40,48,store
+ENRG-03,Sting Energy Drink Strawberry 330ml,Sting Energy Drink Strawberry 33,stock,Beverages > Energy drinks,Sting,BOTTLE,1,2000000001326,25.00,VAT,yes,no,240,20.50,48,store
+ENRG-04,Gatorade Sports Drink Blue 500ml,Gatorade Sports Drink Blue 500ml,stock,Beverages > Energy drinks,Gatorade,BOTTLE,1,2000000001333,48.00,VAT,yes,no,7,42.25,10,store
+ENRG-05,Pocari Sweat Ion Drink 500ml,Pocari Sweat Ion Drink 500ml,stock,Beverages > Energy drinks,Pocari Sweat,BOTTLE,1,2000000001340,52.00,VAT,yes,no,36,45.75,7,store
+CHIP-01,Piattos Sour Cream & Onion 40g,Piattos Sour Cream & Onion 40g,stock,Snacks > Chips,Piattos,PC,1,2000000001357,21.00,VAT,yes,no,240,17.20,48,store
+CHIP-02,Piattos Cheese 85g,Piattos Cheese 85g,stock,Snacks > Chips,Piattos,PC,1,2000000001364,40.00,VAT,yes,no,240,35.20,48,store
+CHIP-03,Nova Country Cheddar 78g,Nova Country Cheddar 78g,stock,Snacks > Chips,Nova,PC,1,2000000001371,40.00,VAT,yes,no,72,35.20,14,store
+CHIP-04,Chippy BBQ Corn Chips 27g,Chippy BBQ Corn Chips 27g,stock,Snacks > Chips,Chippy,PC,1,2000000001388,9.00,VAT,yes,no,144,7.40,29,store
+CHIP-05,Chippy BBQ Corn Chips 110g,Chippy BBQ Corn Chips 110g,stock,Snacks > Chips,Chippy,PC,1,2000000001395,38.00,VAT,yes,no,240,33.45,48,store
+CHIP-06,Roller Coaster Potato Rings Cheese 85g,Roller Coaster Potato Rings Chee,stock,Snacks > Chips,Roller Coaster,PC,1,2000000001401,38.00,VAT,yes,no,144,33.45,29,store
+CHIP-07,V-Cut Spicy BBQ 60g,V-Cut Spicy BBQ 60g,stock,Snacks > Chips,V-Cut,PC,1,2000000001418,35.00,VAT,yes,no,144,30.80,29,store
+CHIP-08,Oishi Prawn Crackers Spicy 60g,Oishi Prawn Crackers Spicy 60g,stock,Snacks > Chips,Oishi,PC,1,2000000001425,18.00,VAT,yes,no,144,14.75,29,store
+CHIP-09,Oishi Prawn Crackers 24g,Oishi Prawn Crackers 24g,stock,Snacks > Chips,Oishi,PC,1,2000000001432,8.00,VAT,yes,no,144,6.55,29,store
+CHIP-10,Oishi Potato Fries Tomato 50g,Oishi Potato Fries Tomato 50g,stock,Snacks > Chips,Oishi,PC,1,2000000001449,18.00,VAT,yes,no,72,14.75,14,store
+CHIP-11,Clover Chips Corn Chips Cheese 85g,Clover Chips Corn Chips Cheese 8,stock,Snacks > Chips,Clover Chips,PC,1,2000000001456,34.00,VAT,yes,no,144,29.90,29,store
+CHIP-12,Jack 'n Jill Chicharon ni Mang Juan 90g,Jack 'n Jill Chicharon ni Mang J,stock,Snacks > Chips,Jack 'n Jill,PC,1,2000000001463,40.00,VAT,yes,no,144,35.20,29,store
+CHIP-13,Mr. Chips Nacho Cheese 100g,Mr. Chips Nacho Cheese 100g,stock,Snacks > Chips,Mr. Chips,PC,1,2000000001470,38.00,VAT,yes,no,72,33.45,14,store
+CHIP-14,Tortillos Nacho Chips 100g,Tortillos Nacho Chips 100g,stock,Snacks > Chips,Tortillos,PC,1,2000000001487,39.00,VAT,yes,no,96,34.30,19,store
+CHIP-15,Boy Bawang Garlic Cornick 100g,Boy Bawang Garlic Cornick 100g,stock,Snacks > Chips,Boy Bawang,PC,1,2000000001494,25.00,VAT,yes,no,72,20.50,14,store
+CHIP-16,Ding Dong Peanut Mix 100g,Ding Dong Peanut Mix 100g,stock,Snacks > Chips,Ding Dong,PC,1,2000000001500,26.00,VAT,yes,no,96,21.30,19,store
+CHIP-17,Growers Garlic Peanuts 100g,Growers Garlic Peanuts 100g,stock,Snacks > Chips,Growers,PC,1,2000000001517,34.00,VAT,yes,no,144,29.90,29,store
+BISC-01,Skyflakes Crackers 25g,Skyflakes Crackers 25g,stock,Snacks > Biscuits and crackers,Skyflakes,PC,1,2000000001524,8.00,VAT,yes,no,16,6.55,19,store
+BISC-02,Skyflakes Crackers 10s 250g,Skyflakes Crackers 10s 250g,stock,Snacks > Biscuits and crackers,Skyflakes,PC,1,2000000001531,62.00,VAT,yes,no,24,54.55,5,store
+BISC-03,Fita Crackers 30g,Fita Crackers 30g,stock,Snacks > Biscuits and crackers,Fita,PC,1,2000000001548,9.00,VAT,yes,no,120,7.40,24,store
+BISC-04,Magic Flakes Crackers Plain 28g,Magic Flakes Crackers Plain 28g,stock,Snacks > Biscuits and crackers,Magic Flakes,PC,1,2000000001555,8.00,VAT,yes,no,240,6.55,48,store
+BISC-05,Cream-O Sandwich Chocolate 33g,Cream-O Sandwich Chocolate 33g,stock,Snacks > Biscuits and crackers,Cream-O,PC,1,2000000001562,9.00,VAT,yes,no,72,7.40,14,store
+BISC-06,Hansel Sandwich Mocha 31g,Hansel Sandwich Mocha 31g,stock,Snacks > Biscuits and crackers,Hansel,PC,1,2000000001579,8.00,VAT,yes,no,72,6.55,14,store
+BISC-07,Presto Sandwich Peanut Butter 30g,Presto Sandwich Peanut Butter 30,stock,Snacks > Biscuits and crackers,Presto,PC,1,2000000001586,8.00,VAT,yes,no,72,6.55,14,store
+BISC-08,Oreo Chocolate Sandwich 28.5g,Oreo Chocolate Sandwich 28.5g,stock,Snacks > Biscuits and crackers,Oreo,PC,1,2000000001593,10.00,VAT,yes,no,240,8.20,48,store
+BISC-09,Rebisco Crackers Butter 32g,Rebisco Crackers Butter 32g,stock,Snacks > Biscuits and crackers,Rebisco,PC,1,2000000001609,8.00,VAT,yes,no,96,6.55,19,store
+BISC-10,Fudgee Barr Chocolate Cake 42g,Fudgee Barr Chocolate Cake 42g,stock,Snacks > Biscuits and crackers,Fudgee Barr,PC,1,2000000001616,10.00,VAT,yes,no,240,8.20,48,store
+BISC-11,Lala Cupcake Choco 42g,Lala Cupcake Choco 42g,stock,Snacks > Biscuits and crackers,Lala,PC,1,2000000001623,9.00,VAT,yes,no,72,7.40,14,store
+BISC-12,Dewberry Mocha Cake 42g,Dewberry Mocha Cake 42g,stock,Snacks > Biscuits and crackers,Dewberry,PC,1,2000000001630,9.00,VAT,yes,no,120,7.40,24,store
+CNDY-01,Choco Mucho Choco Wafer 33g,Choco Mucho Choco Wafer 33g,stock,Snacks > Candy and chocolates,Choco Mucho,PC,1,2000000001647,16.00,VAT,yes,no,,,48,store
+CNDY-02,Cloud 9 Chocolate Bar 26g,Cloud 9 Chocolate Bar 26g,stock,Snacks > Candy and chocolates,Cloud 9,PC,1,2000000001654,11.00,VAT,yes,no,72,9.00,14,store
+CNDY-03,Hany Milk Chocolate 21g,Hany Milk Chocolate 21g,stock,Snacks > Candy and chocolates,Hany,PC,1,2000000001661,3.00,VAT,yes,no,72,2.45,14,store
+CNDY-04,Nips Candy-Coated Choco 40g,Nips Candy-Coated Choco 40g,stock,Snacks > Candy and chocolates,Nips,PC,1,2000000001678,24.00,VAT,yes,no,96,19.70,19,store
+CNDY-05,Flat Tops 150s,Flat Tops 150s,stock,Snacks > Candy and chocolates,Flat Tops,PC,1,2000000001685,2.00,VAT,yes,no,240,1.65,48,store
+CNDY-06,Haw Flakes Roll,Haw Flakes Roll,stock,Snacks > Candy and chocolates,Haw Flakes,PC,1,2000000001692,3.00,VAT,yes,no,144,2.45,29,store
+CNDY-07,Mentos Mint Candy Roll 37g,Mentos Mint Candy Roll 37g,stock,Snacks > Candy and chocolates,Mentos,PC,1,2000000001708,32.00,VAT,yes,no,96,28.15,19,store
+CNDY-08,Halls Menthol Candy,Halls Menthol Candy,stock,Snacks > Candy and chocolates,Halls,PC,1,2000000001715,1.50,VAT,yes,no,21,1.25,24,store
+CNDY-09,Maxx Menthol Candy,Maxx Menthol Candy,stock,Snacks > Candy and chocolates,Maxx,PC,1,2000000001722,1.25,VAT,yes,no,120,1.00,24,store
+CNDY-10,Kopiko Coffee Candy,Kopiko Coffee Candy,stock,Snacks > Candy and chocolates,Kopiko,PC,1,2000000001739,1.50,VAT,yes,no,240,1.25,48,store
+CNDY-11,Stork Menthol Candy,Stork Menthol Candy,stock,Snacks > Candy and chocolates,Stork,PC,1,2000000001746,1.25,VAT,yes,no,120,1.00,24,store
+CNDY-12,Kitkat Wafer Bar 35g,Kitkat Wafer Bar 35g,stock,Snacks > Candy and chocolates,Kitkat,PC,1,2000000001753,45.00,VAT,yes,no,60,39.60,12,store
+CNDY-13,Toblerone Milk Chocolate 50g,Toblerone Milk Chocolate 50g,stock,Snacks > Candy and chocolates,Toblerone,PC,1,2000000001760,92.00,VAT,yes,no,24,80.95,5,store
+CNDY-14,Goya Milk Chocolate 35g,Goya Milk Chocolate 35g,stock,Snacks > Candy and chocolates,Goya,PC,1,2000000001777,35.00,VAT,yes,no,72,30.80,14,store
+BRED-01,Gardenia Classic White Bread 600g,Gardenia Classic White Bread 600,stock,Snacks > Bread,Gardenia,PC,1,2000000001784,96.00,VAT,yes,yes,60,84.50,12,store
+BRED-02,Gardenia Wheat Bread 600g,Gardenia Wheat Bread 600g,stock,Snacks > Bread,Gardenia,PC,1,2000000001791,105.00,VAT,yes,yes,60,92.40,12,store
+BRED-03,Pinoy Tasty Tasty Loaf 450g,Pinoy Tasty Tasty Loaf 450g,stock,Snacks > Bread,Pinoy Tasty,PC,1,2000000001807,45.00,VAT,yes,yes,60,39.60,12,store
+BRED-04,Pinoy Tasty Pinoy Pandesal 10s,Pinoy Tasty Pinoy Pandesal 10s,stock,Snacks > Bread,Pinoy Tasty,PC,1,2000000001814,28.00,VAT,yes,yes,144,22.95,29,store
+SOYV-01,Datu Puti Soy Sauce 200ml,Datu Puti Soy Sauce 200ml,stock,Condiments and sauces > Soy sauce and vinegar,Datu Puti,PC,1,2000000001821,13.00,VAT,yes,yes,120,10.65,24,store
+SOYV-02,Datu Puti Soy Sauce 1L,Datu Puti Soy Sauce 1L,stock,Condiments and sauces > Soy sauce and vinegar,Datu Puti,BOTTLE,1,2000000001838,56.00,VAT,yes,yes,24,49.30,5,store
+SOYV-03,Datu Puti Vinegar 200ml,Datu Puti Vinegar 200ml,stock,Condiments and sauces > Soy sauce and vinegar,Datu Puti,PC,1,2000000001845,11.00,VAT,yes,yes,96,9.00,19,store
+SOYV-04,Datu Puti Vinegar 1L,Datu Puti Vinegar 1L,stock,Condiments and sauces > Soy sauce and vinegar,Datu Puti,BOTTLE,1,2000000001852,48.00,VAT,yes,yes,24,42.25,5,store
+SOYV-05,Silver Swan Soy Sauce 385ml,Silver Swan Soy Sauce 385ml,stock,Condiments and sauces > Soy sauce and vinegar,Silver Swan,BOTTLE,1,2000000001869,26.00,VAT,yes,yes,120,21.30,24,store
+SOYV-06,Silver Swan Cane Vinegar 385ml,Silver Swan Cane Vinegar 385ml,stock,Condiments and sauces > Soy sauce and vinegar,Silver Swan,BOTTLE,1,2000000001876,22.00,VAT,yes,yes,120,18.05,24,store
+SOYV-07,Marca Piña Soy Sauce 1L,Marca Piña Soy Sauce 1L,stock,Condiments and sauces > Soy sauce and vinegar,Marca Piña,BOTTLE,1,2000000001883,58.00,VAT,yes,yes,60,51.05,12,store
+SOYV-08,Rufina Patis 350ml,Rufina Patis 350ml,stock,Condiments and sauces > Soy sauce and vinegar,Rufina,BOTTLE,1,2000000001890,44.00,VAT,yes,yes,36,38.70,7,store
+SOYV-09,Datu Puti Patis 150ml,Datu Puti Patis 150ml,stock,Condiments and sauces > Soy sauce and vinegar,Datu Puti,PC,1,2000000001906,18.00,VAT,yes,yes,45,14.75,48,store
+KTCH-01,UFC Banana Catsup 320g,UFC Banana Catsup 320g,stock,Condiments and sauces > Ketchup and sauces,UFC,BOTTLE,1,2000000001913,34.00,VAT,yes,no,72,29.90,14,store
+KTCH-02,UFC Banana Catsup 100g,UFC Banana Catsup 100g,stock,Condiments and sauces > Ketchup and sauces,UFC,PC,1,2000000001920,14.00,VAT,yes,no,96,11.50,19,store
+KTCH-03,Jufran Banana Catsup 320g,Jufran Banana Catsup 320g,stock,Condiments and sauces > Ketchup and sauces,Jufran,BOTTLE,1,2000000001937,38.00,VAT,yes,no,240,33.45,48,store
+KTCH-04,Del Monte Tomato Sauce Filipino 250g,Del Monte Tomato Sauce Filipino,stock,Condiments and sauces > Ketchup and sauces,Del Monte,PC,1,2000000001944,32.00,VAT,yes,no,120,28.15,24,store
+KTCH-05,Del Monte Spaghetti Sauce Sweet 1kg,Del Monte Spaghetti Sauce Sweet,stock,Condiments and sauces > Ketchup and sauces,Del Monte,PC,1,2000000001951,102.00,VAT,yes,no,36,89.75,7,store
+KTCH-06,Clara Ole Spaghetti Sauce 1kg,Clara Ole Spaghetti Sauce 1kg,stock,Condiments and sauces > Ketchup and sauces,Clara Ole,PC,1,2000000001968,96.00,VAT,yes,no,72,84.50,14,store
+KTCH-07,Mama Sita's Oyster Sauce 156g,Mama Sita's Oyster Sauce 156g,stock,Condiments and sauces > Ketchup and sauces,Mama Sita's,PC,1,2000000001975,36.00,VAT,yes,no,72,31.70,14,store
+KTCH-08,Mama Sita's Oyster Sauce 30g,Mama Sita's Oyster Sauce 30g,stock,Condiments and sauces > Ketchup and sauces,Mama Sita's,SACHET,1,2000000001982,9.00,VAT,yes,no,240,7.40,48,store
+KTCH-09,Lady's Choice Mayonnaise 80ml,Lady's Choice Mayonnaise 80ml,stock,Condiments and sauces > Ketchup and sauces,Lady's Choice,PC,1,2000000001999,36.00,VAT,yes,no,120,31.70,24,store
+SEAS-01,Knorr Pork Cube 10g,Knorr Pork Cube 10g,stock,Condiments and sauces > Seasoning and spices,Knorr,PC,1,2000000002002,7.00,VAT,yes,no,72,5.75,14,store
+SEAS-02,Knorr Chicken Cube 10g,Knorr Chicken Cube 10g,stock,Condiments and sauces > Seasoning and spices,Knorr,PC,1,2000000002019,7.00,VAT,yes,no,120,5.75,24,store
+SEAS-03,Knorr Sinigang Mix 44g,Knorr Sinigang Mix 44g,stock,Condiments and sauces > Seasoning and spices,Knorr,SACHET,1,2000000002026,24.00,VAT,yes,no,240,19.70,48,store
+SEAS-04,Maggi Magic Sarap 8g,Maggi Magic Sarap 8g,stock,Condiments and sauces > Seasoning and spices,Maggi,SACHET,1,2000000002033,5.00,VAT,yes,no,120,4.10,24,store
+SEAS-05,Ajinomoto Umami Seasoning 11g,Ajinomoto Umami Seasoning 11g,stock,Condiments and sauces > Seasoning and spices,Ajinomoto,SACHET,1,2000000002040,4.00,VAT,yes,no,96,3.30,19,store
+SEAS-06,Aji-Ginisa Ginisa Mix 7g,Aji-Ginisa Ginisa Mix 7g,stock,Condiments and sauces > Seasoning and spices,Aji-Ginisa,SACHET,1,2000000002057,4.00,VAT,yes,no,,,24,store
+SEAS-07,Mama Sita's Caldereta Mix 50g,Mama Sita's Caldereta Mix 50g,stock,Condiments and sauces > Seasoning and spices,Mama Sita's,SACHET,1,2000000002064,34.00,VAT,yes,no,96,29.90,19,store
+SEAS-08,Mama Sita's Kare-Kare Mix 57g,Mama Sita's Kare-Kare Mix 57g,stock,Condiments and sauces > Seasoning and spices,Mama Sita's,SACHET,1,2000000002071,38.00,VAT,yes,no,240,33.45,48,store
+SEAS-09,McCormick Black Pepper Ground 35g,McCormick Black Pepper Ground 35,stock,Condiments and sauces > Seasoning and spices,McCormick,PC,1,2000000002088,58.00,VAT,yes,no,72,51.05,14,store
+SEAS-10,Laurel Leaves 10g,Laurel Leaves 10g,stock,Condiments and sauces > Seasoning and spices,,PC,1,2000000002095,12.00,VAT,yes,no,45,9.85,48,store
+SEAS-11,Whole Peppercorn 10g,Whole Peppercorn 10g,stock,Condiments and sauces > Seasoning and spices,,PC,1,2000000002101,8.00,VAT,yes,no,120,6.55,24,store
+OILS-01,Minola Coconut Oil 1L,Minola Coconut Oil 1L,stock,"Cooking oil, sugar and salt",Minola,BOTTLE,1,2000000002118,118.00,VAT,yes,yes,36,103.85,7,store
+OILS-02,Minola Coconut Oil 350ml,Minola Coconut Oil 350ml,stock,"Cooking oil, sugar and salt",Minola,BOTTLE,1,2000000002125,45.00,VAT,yes,yes,72,39.60,14,store
+OILS-03,Baguio Oil Vegetable Oil 1L,Baguio Oil Vegetable Oil 1L,stock,"Cooking oil, sugar and salt",Baguio Oil,BOTTLE,1,2000000002132,112.00,VAT,yes,yes,36,98.55,7,store
+OILS-04,Spring Palm Oil Refill 1L,Spring Palm Oil Refill 1L,stock,"Cooking oil, sugar and salt",Spring,PC,1,2000000002149,96.00,VAT,yes,yes,36,84.50,7,store
+OILS-05,White Sugar,White Sugar,stock,"Cooking oil, sugar and salt",,KG,1,,88.00,VAT,yes,yes,60,77.45,12,store
+OILS-06,Brown Sugar,Brown Sugar,stock,"Cooking oil, sugar and salt",,KG,1,,76.00,VAT,yes,yes,90,66.90,18,store
+OILS-07,Washed Sugar,Washed Sugar,stock,"Cooking oil, sugar and salt",,KG,1,,82.00,VAT,yes,yes,40,72.15,8,store
+OILS-08,Iodized Salt 250g,Iodized Salt 250g,stock,"Cooking oil, sugar and salt",,PC,1,2000000002187,10.00,VAT,yes,yes,72,8.20,14,store
+OILS-09,Rock Salt,Rock Salt,stock,"Cooking oil, sugar and salt",,KG,1,,22.00,VAT,yes,yes,90,18.05,18,store
+FROZ-01,Tender Juicy Hotdog Jumbo 1kg,Tender Juicy Hotdog Jumbo 1kg,stock,Frozen and chilled > Hotdogs and processed meat,Tender Juicy,PC,1,2000000002200,215.00,VAT,yes,no,48,189.20,10,store
+FROZ-02,Tender Juicy Hotdog Regular 250g,Tender Juicy Hotdog Regular 250g,stock,Frozen and chilled > Hotdogs and processed meat,Tender Juicy,PC,1,2000000002217,62.00,VAT,yes,no,36,54.55,7,store
+FROZ-03,CDO Tocino 220g,CDO Tocino 220g,stock,Frozen and chilled > Hotdogs and processed meat,CDO,PC,1,2000000002224,82.00,VAT,yes,no,72,72.15,14,store
+FROZ-04,CDO Sweet Ham 250g,CDO Sweet Ham 250g,stock,Frozen and chilled > Hotdogs and processed meat,CDO,PC,1,2000000002231,95.00,VAT,yes,no,48,83.60,10,store
+FROZ-05,Purefoods Longganisa 220g,Purefoods Longganisa 220g,stock,Frozen and chilled > Hotdogs and processed meat,Purefoods,PC,1,2000000002248,88.00,VAT,yes,no,60,77.45,12,store
+FROZ-06,Magnolia Chicken Nuggets 200g,Magnolia Chicken Nuggets 200g,stock,Frozen and chilled > Hotdogs and processed meat,Magnolia,PC,1,2000000002255,105.00,VAT,yes,no,48,92.40,10,store
+EGGS-01,Bounty Fresh Egg Small,Bounty Fresh Egg Small,stock,Frozen and chilled > Eggs,Bounty Fresh,PC,1,2000000002262,7.50,VAT-EXEMPT,yes,yes,120,6.15,24,store
+EGGS-01,,,,,,TRAY,30,,214.00,,,,,,,
+EGGS-02,Bounty Fresh Egg Medium,Bounty Fresh Egg Medium,stock,Frozen and chilled > Eggs,Bounty Fresh,PC,1,2000000002279,8.50,VAT-EXEMPT,yes,yes,72,6.95,14,store
+EGGS-02,,,,,,TRAY,30,,242.00,,,,,,,
+EGGS-03,Bounty Fresh Egg Large,Bounty Fresh Egg Large,stock,Frozen and chilled > Eggs,Bounty Fresh,PC,1,2000000002286,9.50,VAT-EXEMPT,yes,yes,16,7.80,19,store
+EGGS-03,,,,,,TRAY,30,,271.00,,,,,,,
+EGGS-04,Salted Egg,Salted Egg,stock,Frozen and chilled > Eggs,,PC,1,2000000002293,14.00,VAT-EXEMPT,yes,yes,72,11.50,14,store
+EGGS-04,,,,,,TRAY,30,,399.00,,,,,,,
+SPRD-01,All-Purpose Flour,All-Purpose Flour,stock,Baking and spreads,,KG,1,,52.00,VAT,yes,no,90,45.75,18,store
+SPRD-02,Lily's Peanut Butter 170g,Lily's Peanut Butter 170g,stock,Baking and spreads,Lily's,JAR,1,2000000002316,78.00,VAT,yes,no,36,68.65,7,store
+SPRD-03,Lady's Choice Cheese Spread 220g,Lady's Choice Cheese Spread 220g,stock,Baking and spreads,Lady's Choice,JAR,1,2000000002323,98.00,VAT,yes,no,48,86.25,10,store
+SPRD-04,Eden Cheese Block 165g,Eden Cheese Block 165g,stock,Baking and spreads,Eden,PC,1,2000000002330,62.00,VAT,yes,no,36,54.55,7,store
+SPRD-05,Star Margarine Margarine 100g,Star Margarine Margarine 100g,stock,Baking and spreads,Star Margarine,PC,1,2000000002347,32.00,VAT,yes,no,144,28.15,29,store
+SPRD-06,Dari Creme Margarine 100g,Dari Creme Margarine 100g,stock,Baking and spreads,Dari Creme,PC,1,2000000002354,44.00,VAT,yes,no,72,38.70,14,store
+SPRD-07,Nutella Hazelnut Spread 200g,Nutella Hazelnut Spread 200g,stock,Baking and spreads,Nutella,JAR,1,2000000002361,225.00,VAT,yes,no,72,198.00,14,store
+SOAP-01,Safeguard Bar Soap White 60g,Safeguard Bar Soap White 60g,stock,Personal care > Soap,Safeguard,BAR,1,2000000002378,28.00,VAT,yes,yes,72,22.95,14,store
+SOAP-02,Safeguard Bar Soap White 130g,Safeguard Bar Soap White 130g,stock,Personal care > Soap,Safeguard,BAR,1,2000000002385,52.00,VAT,yes,yes,60,45.75,12,store
+SOAP-03,Palmolive Bar Soap Pink 55g,Palmolive Bar Soap Pink 55g,stock,Personal care > Soap,Palmolive,BAR,1,2000000002392,24.00,VAT,yes,yes,120,19.70,24,store
+SOAP-04,Dove Beauty Bar 90g,Dove Beauty Bar 90g,stock,Personal care > Soap,Dove,BAR,1,2000000002408,62.00,VAT,yes,yes,24,54.55,5,store
+SOAP-05,Bioderm Germicidal Soap 60g,Bioderm Germicidal Soap 60g,stock,Personal care > Soap,Bioderm,BAR,1,2000000002415,22.00,VAT,yes,yes,72,18.05,14,store
+SOAP-06,Silka Papaya Soap 65g,Silka Papaya Soap 65g,stock,Personal care > Soap,Silka,BAR,1,2000000002422,34.00,VAT,yes,yes,144,29.90,29,store
+SOAP-07,Likas Papaya Papaya Soap 135g,Likas Papaya Papaya Soap 135g,stock,Personal care > Soap,Likas Papaya,BAR,1,2000000002439,52.00,VAT,yes,yes,36,45.75,7,store
+SOAP-08,Kojie San Kojic Soap 65g,Kojie San Kojic Soap 65g,stock,Personal care > Soap,Kojie San,BAR,1,2000000002446,58.00,VAT,yes,yes,60,51.05,12,store
+SHAM-01,Sunsilk Shampoo Black 12ml,Sunsilk Shampoo Black 12ml,stock,Personal care > Shampoo and conditioner,Sunsilk,SACHET,1,2000000002453,7.00,VAT,yes,no,96,5.75,19,store
+SHAM-02,Sunsilk Shampoo Pink 12ml,Sunsilk Shampoo Pink 12ml,stock,Personal care > Shampoo and conditioner,Sunsilk,SACHET,1,2000000002460,7.00,VAT,yes,no,,,29,store
+SHAM-03,Rejoice Shampoo Rich 12ml,Rejoice Shampoo Rich 12ml,stock,Personal care > Shampoo and conditioner,Rejoice,SACHET,1,2000000002477,7.00,VAT,yes,no,21,5.75,24,store
+SHAM-04,Head & Shoulders Shampoo Cool Menthol 12ml,Head & Shoulders Shampoo Cool Me,stock,Personal care > Shampoo and conditioner,Head & Shoulders,SACHET,1,2000000002484,9.00,VAT,yes,no,72,7.40,14,store
+SHAM-05,Pantene Shampoo Hair Fall 12ml,Pantene Shampoo Hair Fall 12ml,stock,Personal care > Shampoo and conditioner,Pantene,SACHET,1,2000000002491,9.00,VAT,yes,no,144,7.40,29,store
+SHAM-06,Clear Shampoo Ice Cool 12ml,Clear Shampoo Ice Cool 12ml,stock,Personal care > Shampoo and conditioner,Clear,SACHET,1,2000000002507,9.00,VAT,yes,no,144,7.40,29,store
+SHAM-07,Cream Silk Conditioner Green 11ml,Cream Silk Conditioner Green 11m,stock,Personal care > Shampoo and conditioner,Cream Silk,SACHET,1,2000000002514,7.00,VAT,yes,no,144,5.75,29,store
+SHAM-08,Cream Silk Conditioner Pink 11ml,Cream Silk Conditioner Pink 11ml,stock,Personal care > Shampoo and conditioner,Cream Silk,SACHET,1,2000000002521,7.00,VAT,yes,no,72,5.75,14,store
+SHAM-09,Cream Silk Conditioner Green 180ml,Cream Silk Conditioner Green 180,stock,Personal care > Shampoo and conditioner,Cream Silk,BOTTLE,1,2000000002538,108.00,VAT,yes,no,36,95.05,7,store
+SHAM-10,Johnson's Baby Shampoo 100ml,Johnson's Baby Shampoo 100ml,stock,Personal care > Shampoo and conditioner,Johnson's,BOTTLE,1,2000000002545,88.00,VAT,yes,no,36,77.45,7,store
+ORAL-01,Colgate Toothpaste Red 20g,Colgate Toothpaste Red 20g,stock,Personal care > Toothpaste and oral care,Colgate,TUBE,1,2000000002552,15.00,VAT,yes,no,96,12.30,19,store
+ORAL-02,Colgate Toothpaste Red 150g,Colgate Toothpaste Red 150g,stock,Personal care > Toothpaste and oral care,Colgate,TUBE,1,2000000002569,108.00,VAT,yes,no,24,95.05,5,store
+ORAL-03,Close-Up Toothpaste Gel 20g,Close-Up Toothpaste Gel 20g,stock,Personal care > Toothpaste and oral care,Close-Up,TUBE,1,2000000002576,14.00,VAT,yes,no,96,11.50,19,store
+ORAL-04,Close-Up Toothpaste Gel 95ml,Close-Up Toothpaste Gel 95ml,stock,Personal care > Toothpaste and oral care,Close-Up,TUBE,1,2000000002583,82.00,VAT,yes,no,72,72.15,14,store
+ORAL-05,Hapee Toothpaste 50ml,Hapee Toothpaste 50ml,stock,Personal care > Toothpaste and oral care,Hapee,TUBE,1,2000000002590,32.00,VAT,yes,no,144,28.15,29,store
+ORAL-06,Colgate Toothbrush Medium,Colgate Toothbrush Medium,stock,Personal care > Toothpaste and oral care,Colgate,PC,1,2000000002606,32.00,VAT,yes,no,96,28.15,19,store
+ORAL-07,Oral-B Toothbrush Soft,Oral-B Toothbrush Soft,stock,Personal care > Toothpaste and oral care,Oral-B,PC,1,2000000002613,45.00,VAT,yes,no,72,39.60,14,store
+DEOD-01,Rexona Roll-On Women 25ml,Rexona Roll-On Women 25ml,stock,Personal care > Deodorant,Rexona,PC,1,2000000002620,62.00,VAT,yes,no,72,54.55,14,store
+DEOD-02,Rexona Roll-On Men 25ml,Rexona Roll-On Men 25ml,stock,Personal care > Deodorant,Rexona,PC,1,2000000002637,62.00,VAT,yes,no,60,54.55,12,store
+DEOD-03,Rexona Deo Lotion Sachet 3ml,Rexona Deo Lotion Sachet 3ml,stock,Personal care > Deodorant,Rexona,SACHET,1,2000000002644,8.00,VAT,yes,no,120,6.55,24,store
+DEOD-04,Nivea Roll-On Whitening 25ml,Nivea Roll-On Whitening 25ml,stock,Personal care > Deodorant,Nivea,PC,1,2000000002651,78.00,VAT,yes,no,36,68.65,7,store
+FEMC-01,Modess Napkin with Wings 8s,Modess Napkin with Wings 8s,stock,Personal care > Feminine care,Modess,PC,1,2000000002668,45.00,VAT,yes,no,11,39.60,14,store
+FEMC-02,Whisper Napkin Cottony 8s,Whisper Napkin Cottony 8s,stock,Personal care > Feminine care,Whisper,PC,1,2000000002675,48.00,VAT,yes,no,72,42.25,14,store
+FEMC-03,Charmee Napkin All Night 8s,Charmee Napkin All Night 8s,stock,Personal care > Feminine care,Charmee,PC,1,2000000002682,52.00,VAT,yes,no,36,45.75,7,store
+FEMC-04,Sisters Pantyliner 20s,Sisters Pantyliner 20s,stock,Personal care > Feminine care,Sisters,PC,1,2000000002699,32.00,VAT,yes,no,72,28.15,14,store
+BABY-01,EQ Diaper Small,EQ Diaper Small,stock,Personal care > Baby care,EQ,PC,1,2000000002705,9.50,VAT,yes,no,72,7.80,14,store
+BABY-02,EQ Diaper Medium,EQ Diaper Medium,stock,Personal care > Baby care,EQ,PC,1,2000000002712,10.50,VAT,yes,no,72,8.60,14,store
+BABY-03,EQ Diaper Large,EQ Diaper Large,stock,Personal care > Baby care,EQ,PC,1,2000000002729,12.00,VAT,yes,no,240,9.85,48,store
+BABY-04,Pampers Diaper Large,Pampers Diaper Large,stock,Personal care > Baby care,Pampers,PC,1,2000000002736,15.00,VAT,yes,no,96,12.30,19,store
+BABY-05,Huggies Diaper Pants XL,Huggies Diaper Pants XL,stock,Personal care > Baby care,Huggies,PC,1,2000000002743,17.00,VAT,yes,no,144,13.95,29,store
+BABY-06,Johnson's Baby Powder 50g,Johnson's Baby Powder 50g,stock,Personal care > Baby care,Johnson's,PC,1,2000000002750,38.00,VAT,yes,no,96,33.45,19,store
+BABY-07,Tiny Buds Baby Wipes 30s,Tiny Buds Baby Wipes 30s,stock,Personal care > Baby care,Tiny Buds,PC,1,2000000002767,48.00,VAT,yes,no,36,42.25,7,store
+DETR-01,Surf Powder Kalamansi 65g,Surf Powder Kalamansi 65g,stock,Household and laundry > Detergent,Surf,SACHET,1,2000000002774,8.00,VAT,yes,yes,72,6.55,14,store
+DETR-02,Surf Powder Blossom 65g,Surf Powder Blossom 65g,stock,Household and laundry > Detergent,Surf,SACHET,1,2000000002781,8.00,VAT,yes,yes,120,6.55,24,store
+DETR-03,Tide Powder Original 66g,Tide Powder Original 66g,stock,Household and laundry > Detergent,Tide,SACHET,1,2000000002798,12.00,VAT,yes,yes,96,9.85,19,store
+DETR-04,Ariel Powder Sunrise 66g,Ariel Powder Sunrise 66g,stock,Household and laundry > Detergent,Ariel,SACHET,1,2000000002804,14.00,VAT,yes,yes,120,11.50,24,store
+DETR-05,Breeze Powder Rose Gold 66g,Breeze Powder Rose Gold 66g,stock,Household and laundry > Detergent,Breeze,SACHET,1,2000000002811,14.00,VAT,yes,yes,240,11.50,48,store
+DETR-06,Champion Powder Supra 70g,Champion Powder Supra 70g,stock,Household and laundry > Detergent,Champion,SACHET,1,2000000002828,9.00,VAT,yes,yes,96,7.40,19,store
+DETR-07,Pride Powder 1kg,Pride Powder 1kg,stock,Household and laundry > Detergent,Pride,PC,1,2000000002835,98.00,VAT,yes,yes,72,86.25,14,store
+DETR-08,Champion Detergent Bar White 370g,Champion Detergent Bar White 370,stock,Household and laundry > Detergent,Champion,BAR,1,2000000002842,28.00,VAT,yes,yes,120,22.95,24,store
+DETR-09,Surf Detergent Bar Blue 380g,Surf Detergent Bar Blue 380g,stock,Household and laundry > Detergent,Surf,BAR,1,2000000002859,31.00,VAT,yes,yes,21,27.30,24,store
+DETR-10,Tide Detergent Bar 125g,Tide Detergent Bar 125g,stock,Household and laundry > Detergent,Tide,BAR,1,2000000002866,18.00,VAT,yes,yes,240,14.75,48,store
+DETR-11,Calla Powder 1kg,Calla Powder 1kg,stock,Household and laundry > Detergent,Calla,PC,1,2000000002873,92.00,VAT,yes,yes,,,12,store
+FABC-01,Downy Antibac 27ml,Downy Antibac 27ml,stock,Household and laundry > Fabric conditioner,Downy,SACHET,1,2000000002880,9.00,VAT,yes,no,96,7.40,19,store
+FABC-02,Downy Passion 25ml,Downy Passion 25ml,stock,Household and laundry > Fabric conditioner,Downy,SACHET,1,2000000002897,9.00,VAT,yes,no,72,7.40,14,store
+FABC-03,Downy Garden Bloom 25ml,Downy Garden Bloom 25ml,stock,Household and laundry > Fabric conditioner,Downy,SACHET,1,2000000002903,9.00,VAT,yes,no,120,7.40,24,store
+FABC-04,Del Blue 22ml,Del Blue 22ml,stock,Household and laundry > Fabric conditioner,Del,SACHET,1,2000000002910,6.00,VAT,yes,no,144,4.90,29,store
+FABC-05,Del Pink 22ml,Del Pink 22ml,stock,Household and laundry > Fabric conditioner,Del,SACHET,1,2000000002927,6.00,VAT,yes,no,240,4.90,48,store
+DISH-01,Joy Dishwashing Liquid Lemon 20ml,Joy Dishwashing Liquid Lemon 20m,stock,Household and laundry > Dishwashing,Joy,SACHET,1,2000000002934,8.00,VAT,yes,no,240,6.55,48,store
+DISH-02,Joy Dishwashing Liquid Lemon 250ml,Joy Dishwashing Liquid Lemon 250,stock,Household and laundry > Dishwashing,Joy,BOTTLE,1,2000000002941,68.00,VAT,yes,no,60,59.85,12,store
+DISH-03,Axion Dishwashing Paste 190g,Axion Dishwashing Paste 190g,stock,Household and laundry > Dishwashing,Axion,PC,1,2000000002958,42.00,VAT,yes,no,72,36.95,14,store
+DISH-04,Axion Dishwashing Liquid 250ml,Axion Dishwashing Liquid 250ml,stock,Household and laundry > Dishwashing,Axion,BOTTLE,1,2000000002965,58.00,VAT,yes,no,36,51.05,7,store
+DISH-05,Sponge with Scrub,Sponge with Scrub,stock,Household and laundry > Dishwashing,,PC,1,2000000002972,12.00,VAT,yes,no,240,9.85,48,store
+CLEN-01,Zonrox Bleach Original 250ml,Zonrox Bleach Original 250ml,stock,Household and laundry > Cleaning,Zonrox,BOTTLE,1,2000000002989,18.00,VAT,yes,no,96,14.75,19,store
+CLEN-02,Zonrox Bleach Original 1L,Zonrox Bleach Original 1L,stock,Household and laundry > Cleaning,Zonrox,BOTTLE,1,2000000002996,46.00,VAT,yes,no,72,40.50,14,store
+CLEN-03,Zonrox Colour Safe Bleach 450ml,Zonrox Colour Safe Bleach 450ml,stock,Household and laundry > Cleaning,Zonrox,BOTTLE,1,2000000003009,62.00,VAT,yes,no,72,54.55,14,store
+CLEN-04,Domex Toilet Cleaner 500ml,Domex Toilet Cleaner 500ml,stock,Household and laundry > Cleaning,Domex,BOTTLE,1,2000000003016,92.00,VAT,yes,no,24,80.95,5,store
+CLEN-05,Muriatic Acid 500ml,Muriatic Acid 500ml,stock,Household and laundry > Cleaning,,BOTTLE,1,2000000003023,35.00,VAT,yes,no,144,30.80,29,store
+CLEN-06,Lysol Disinfectant Spray 170g,Lysol Disinfectant Spray 170g,stock,Household and laundry > Cleaning,Lysol,CAN,1,2000000003030,198.00,VAT,yes,no,36,174.25,7,store
+CLEN-07,Walis Tambo,Walis Tambo,stock,Household and laundry > Cleaning,,PC,1,2000000003047,120.00,VAT,yes,no,11,105.60,14,store
+CLEN-08,Walis Tingting,Walis Tingting,stock,Household and laundry > Cleaning,,PC,1,2000000003054,45.00,VAT,yes,no,24,39.60,5,store
+CLEN-09,Trash Bag Medium 10s,Trash Bag Medium 10s,stock,Household and laundry > Cleaning,,ROLL,1,2000000003061,28.00,VAT,yes,no,96,22.95,19,store
+CLEN-10,Scott Toilet Tissue 2-Ply,Scott Toilet Tissue 2-Ply,stock,Household and laundry > Cleaning,Scott,ROLL,1,2000000003078,15.00,VAT,yes,no,96,12.30,19,store
+INSC-01,Katol Mosquito Coil 10s,Katol Mosquito Coil 10s,stock,Household and laundry > Insect control,Katol,BOX,1,2000000003085,32.00,VAT,yes,no,96,28.15,19,store
+INSC-02,Baygon Insect Killer Spray 300ml,Baygon Insect Killer Spray 300ml,stock,Household and laundry > Insect control,Baygon,CAN,1,2000000003092,182.00,VAT,yes,no,60,160.15,12,store
+INSC-03,Raid Insect Killer Spray 300ml,Raid Insect Killer Spray 300ml,stock,Household and laundry > Insect control,Raid,CAN,1,2000000003108,175.00,VAT,yes,no,72,154.00,14,store
+INSC-04,Off! Repellent Lotion 6ml,Off! Repellent Lotion 6ml,stock,Household and laundry > Insect control,Off!,SACHET,1,2000000003115,8.00,VAT,yes,no,72,6.55,14,store
+CIGS-01,Marlboro Red Cigarette,Marlboro Red Cigarette,stock,Cigarettes and lighters,Marlboro,STICK,1,2000000003122,9.50,VAT,yes,no,400,7.80,80,store
+CIGS-01,,,,,,PACK,20,,180.00,,,,,,,
+CIGS-02,Marlboro Gold Cigarette,Marlboro Gold Cigarette,stock,Cigarettes and lighters,Marlboro,STICK,1,2000000003139,9.50,VAT,yes,no,400,7.80,80,store
+CIGS-02,,,,,,PACK,20,,180.00,,,,,,,
+CIGS-03,Fortune Red Cigarette,Fortune Red Cigarette,stock,Cigarettes and lighters,Fortune,STICK,1,2000000003146,7.00,VAT,yes,no,400,5.75,80,store
+CIGS-03,,,,,,PACK,20,,133.00,,,,,,,
+CIGS-04,Hope Menthol Cigarette,Hope Menthol Cigarette,stock,Cigarettes and lighters,Hope,STICK,1,2000000003153,7.50,VAT,yes,no,400,6.15,80,store
+CIGS-04,,,,,,PACK,20,,142.00,,,,,,,
+CIGS-05,Winston Red Cigarette,Winston Red Cigarette,stock,Cigarettes and lighters,Winston,STICK,1,2000000003160,7.50,VAT,yes,no,400,6.15,80,store
+CIGS-05,,,,,,PACK,20,,142.00,,,,,,,
+CIGS-06,Bic Disposable Lighter,Bic Disposable Lighter,stock,Cigarettes and lighters,Bic,PC,1,2000000003177,38.00,VAT,yes,no,240,33.45,48,store
+CIGS-07,Disposable Lighter,Disposable Lighter,stock,Cigarettes and lighters,,PC,1,2000000003184,12.00,VAT,yes,no,144,9.85,29,store
+CIGS-08,Matches 10s,Matches 10s,stock,Cigarettes and lighters,,PC,1,2000000003191,10.00,VAT,yes,no,72,8.20,14,store
+ALCO-01,San Miguel Pale Pilsen 330ml,San Miguel Pale Pilsen 330ml,stock,Alcoholic drinks,San Miguel,BOTTLE,1,2000000003207,48.00,VAT,yes,no,72,42.25,14,store
+ALCO-02,San Miguel Light Beer 330ml,San Miguel Light Beer 330ml,stock,Alcoholic drinks,San Miguel,BOTTLE,1,2000000003214,52.00,VAT,yes,no,24,45.75,5,store
+ALCO-03,Red Horse Strong Beer 330ml,Red Horse Strong Beer 330ml,stock,Alcoholic drinks,Red Horse,BOTTLE,1,2000000003221,50.00,VAT,yes,no,36,44.00,7,store
+ALCO-04,Red Horse Strong Beer 500ml,Red Horse Strong Beer 500ml,stock,Alcoholic drinks,Red Horse,BOTTLE,1,2000000003238,68.00,VAT,yes,no,4,59.85,7,store
+ALCO-05,Red Horse Strong Beer 1L,Red Horse Strong Beer 1L,stock,Alcoholic drinks,Red Horse,BOTTLE,1,2000000003245,125.00,VAT,yes,no,48,110.00,10,store
+ALCO-06,Tanduay Rhum 5 Years 375ml,Tanduay Rhum 5 Years 375ml,stock,Alcoholic drinks,Tanduay,BOTTLE,1,2000000003252,88.00,VAT,yes,no,24,77.45,5,store
+ALCO-07,Tanduay Rhum 5 Years 750ml,Tanduay Rhum 5 Years 750ml,stock,Alcoholic drinks,Tanduay,BOTTLE,1,2000000003269,158.00,VAT,yes,no,24,139.05,5,store
+ALCO-08,Emperador Light Brandy 750ml,Emperador Light Brandy 750ml,stock,Alcoholic drinks,Emperador,BOTTLE,1,2000000003276,165.00,VAT,yes,no,72,145.20,14,store
+ALCO-09,Ginebra San Miguel Gin Round 350ml,Ginebra San Miguel Gin Round 350,stock,Alcoholic drinks,Ginebra San Miguel,BOTTLE,1,2000000003283,72.00,VAT,yes,no,,,12,store
+ALCO-10,Alfonso Light Brandy 700ml,Alfonso Light Brandy 700ml,stock,Alcoholic drinks,Alfonso,BOTTLE,1,2000000003290,335.00,VAT,yes,no,72,294.80,14,store
+SCHO-01,Mongol Pencil No. 2,Mongol Pencil No. 2,stock,School and office supplies,Mongol,PC,1,2000000003306,12.00,VAT,yes,no,72,9.85,14,store
+SCHO-02,HBW Ballpen Black,HBW Ballpen Black,stock,School and office supplies,HBW,PC,1,2000000003313,8.00,VAT,yes,no,72,6.55,14,store
+SCHO-03,Panda Ballpen Black,Panda Ballpen Black,stock,School and office supplies,Panda,PC,1,2000000003320,8.00,VAT,yes,no,144,6.55,29,store
+SCHO-04,Panda Ballpen Blue,Panda Ballpen Blue,stock,School and office supplies,Panda,PC,1,2000000003337,8.00,VAT,yes,no,120,6.55,24,store
+SCHO-05,Pilot Sign Pen Black,Pilot Sign Pen Black,stock,School and office supplies,Pilot,PC,1,2000000003344,48.00,VAT,yes,no,72,42.25,14,store
+SCHO-06,Veco Notebook 80 Leaves,Veco Notebook 80 Leaves,stock,School and office supplies,Veco,PC,1,2000000003351,28.00,VAT,yes,no,240,22.95,48,store
+SCHO-07,Orions Notebook 80 Leaves,Orions Notebook 80 Leaves,stock,School and office supplies,Orions,PC,1,2000000003368,18.00,VAT,yes,no,240,14.75,48,store
+SCHO-08,Orions Intermediate Pad,Orions Intermediate Pad,stock,School and office supplies,Orions,PC,1,2000000003375,24.00,VAT,yes,no,240,19.70,48,store
+SCHO-09,Orions Yellow Pad,Orions Yellow Pad,stock,School and office supplies,Orions,PC,1,2000000003382,38.00,VAT,yes,no,96,33.45,19,store
+SCHO-10,Panda Bond Paper Short,Panda Bond Paper Short,stock,School and office supplies,Panda,SHEET,1,2000000003399,1.00,VAT,yes,no,120,0.80,24,store
+SCHO-11,Long Folder,Long Folder,stock,School and office supplies,,PC,1,2000000003405,6.00,VAT,yes,no,144,4.90,29,store
+SCHO-12,Brown Envelope Long,Brown Envelope Long,stock,School and office supplies,,PC,1,2000000003412,6.00,VAT,yes,no,240,4.90,48,store
+SCHO-13,Crayons 8s,Crayons 8s,stock,School and office supplies,,BOX,1,2000000003429,24.00,VAT,yes,no,45,19.70,48,store
+SCHO-14,Glue 40g,Glue 40g,stock,School and office supplies,,BOTTLE,1,2000000003436,18.00,VAT,yes,no,144,14.75,29,store
+SCHO-15,Correction Tape,Correction Tape,stock,School and office supplies,,PC,1,2000000003443,28.00,VAT,yes,no,240,22.95,48,store
+MEDS-01,Biogesic Paracetamol 500mg,Biogesic Paracetamol 500mg,stock,Medicine (OTC),Biogesic,TABLET,1,2000000003450,5.00,VAT,yes,no,96,4.10,19,store
+MEDS-02,Neozep Cold Tablet,Neozep Cold Tablet,stock,Medicine (OTC),Neozep,TABLET,1,2000000003467,7.00,VAT,yes,no,240,5.75,48,store
+MEDS-03,Bioflu Flu Tablet,Bioflu Flu Tablet,stock,Medicine (OTC),Bioflu,TABLET,1,2000000003474,9.00,VAT,yes,no,120,7.40,24,store
+MEDS-04,Decolgen Cold Tablet,Decolgen Cold Tablet,stock,Medicine (OTC),Decolgen,TABLET,1,2000000003481,7.00,VAT,yes,no,240,5.75,48,store
+MEDS-05,Alaxan Ibuprofen + Paracetamol,Alaxan Ibuprofen + Paracetamol,stock,Medicine (OTC),Alaxan,TABLET,1,2000000003498,10.00,VAT,yes,no,96,8.20,19,store
+MEDS-06,Medicol Ibuprofen 200mg,Medicol Ibuprofen 200mg,stock,Medicine (OTC),Medicol,TABLET,1,2000000003504,8.00,VAT,yes,no,144,6.55,29,store
+MEDS-07,Kremil-S Antacid Tablet,Kremil-S Antacid Tablet,stock,Medicine (OTC),Kremil-S,TABLET,1,2000000003511,10.00,VAT,yes,no,96,8.20,19,store
+MEDS-08,Diatabs Loperamide 2mg,Diatabs Loperamide 2mg,stock,Medicine (OTC),Diatabs,CAPSULE,1,2000000003528,9.00,VAT,yes,no,144,7.40,29,store
+MEDS-09,Solmux Carbocisteine 500mg,Solmux Carbocisteine 500mg,stock,Medicine (OTC),Solmux,CAPSULE,1,2000000003535,12.00,VAT,yes,no,72,9.85,14,store
+MEDS-10,Poten-Cee Vitamin C 500mg,Poten-Cee Vitamin C 500mg,stock,Medicine (OTC),Poten-Cee,TABLET,1,2000000003542,8.00,VAT,yes,no,144,6.55,29,store
+MEDS-11,Green Cross Isopropyl Alcohol 70% 150ml,Green Cross Isopropyl Alcohol 70,stock,Medicine (OTC),Green Cross,BOTTLE,1,2000000003559,38.00,VAT,yes,no,144,33.45,29,store
+MEDS-12,Casino Ethyl Alcohol 70% 500ml,Casino Ethyl Alcohol 70% 500ml,stock,Medicine (OTC),Casino,BOTTLE,1,2000000003566,92.00,VAT,yes,no,48,80.95,10,store
+MEDS-13,Efficascent Liniment 50ml,Efficascent Liniment 50ml,stock,Medicine (OTC),Efficascent,BOTTLE,1,2000000003573,68.00,VAT,yes,no,24,59.85,5,store
+FHOG-01,B-MEG Hog Pre-Starter,B-MEG Hog Pre-Starter,stock,Animal feeds > Hog feeds,B-MEG,KG,1,,46.00,VAT-EXEMPT,yes,no,,,100,store
+FHOG-01,,,,,,SACK,50,,2196.00,,,,7,2025.00,,
+FHOG-02,B-MEG Hog Starter,B-MEG Hog Starter,stock,Animal feeds > Hog feeds,B-MEG,KG,1,,38.00,VAT-EXEMPT,yes,no,,,100,store
+FHOG-02,,,,,,SACK,50,,1814.00,,,,7,1673.00,,
+FHOG-03,B-MEG Hog Grower,B-MEG Hog Grower,stock,Animal feeds > Hog feeds,B-MEG,KG,1,,35.00,VAT-EXEMPT,yes,no,,,100,store
+FHOG-03,,,,,,SACK,50,,1671.00,,,,8,1540.00,,
+FHOG-04,Pigrolac Hog Finisher,Pigrolac Hog Finisher,stock,Animal feeds > Hog feeds,Pigrolac,KG,1,,34.00,VAT-EXEMPT,yes,no,,,100,store
+FHOG-04,,,,,,SACK,50,,1624.00,,,,1,1495.00,,
+FHOG-05,Pigrolac Hog Grower,Pigrolac Hog Grower,stock,Animal feeds > Hog feeds,Pigrolac,KG,1,,35.00,VAT-EXEMPT,yes,no,,,100,store
+FHOG-05,,,,,,SACK,50,,1671.00,,,,7,1540.00,,
+FPOU-01,B-MEG Chick Booster,B-MEG Chick Booster,stock,Animal feeds > Poultry feeds,B-MEG,KG,1,,44.00,VAT-EXEMPT,yes,no,,,100,store
+FPOU-01,,,,,,SACK,50,,2101.00,,,,8,1935.00,,
+FPOU-02,B-MEG Broiler Starter,B-MEG Broiler Starter,stock,Animal feeds > Poultry feeds,B-MEG,KG,1,,40.00,VAT-EXEMPT,yes,no,,,100,store
+FPOU-02,,,,,,SACK,50,,1910.00,,,,12,1760.00,,
+FPOU-03,Vitarich Layer Mash,Vitarich Layer Mash,stock,Animal feeds > Poultry feeds,Vitarich,KG,1,,36.00,VAT-EXEMPT,yes,no,,,100,store
+FPOU-03,,,,,,SACK,50,,1719.00,,,,11,1585.00,,
+FPOU-04,Pilmico Duck Layer,Pilmico Duck Layer,stock,Animal feeds > Poultry feeds,Pilmico,KG,1,,35.00,VAT-EXEMPT,yes,no,,,100,store
+FPOU-04,,,,,,SACK,50,,1671.00,,,,11,1540.00,,
+FGAM-01,Thunderbird Gamefowl Developer,Thunderbird Gamefowl Developer,stock,Animal feeds > Gamefowl feeds,Thunderbird,KG,1,,52.00,VAT-EXEMPT,yes,no,,,100,store
+FGAM-01,,,,,,SACK,50,,2483.00,,,,11,2288.00,,
+FGAM-02,Integra Gamefowl Maintenance,Integra Gamefowl Maintenance,stock,Animal feeds > Gamefowl feeds,Integra,KG,1,,48.00,VAT-EXEMPT,yes,no,,,100,store
+FGAM-02,,,,,,SACK,50,,2292.00,,,,14,2112.00,,
+FGAM-03,Sagupaan Gamefowl Conditioner,Sagupaan Gamefowl Conditioner,stock,Animal feeds > Gamefowl feeds,Sagupaan,KG,1,,58.00,VAT-EXEMPT,yes,no,,,18,store
+FGAM-03,,,,,,SACK,50,,2770.00,,,,,,,
+FGAM-04,Cracked Corn,Cracked Corn,stock,Animal feeds > Gamefowl feeds,,KG,1,,32.00,VAT-EXEMPT,yes,no,,,100,store
+FGAM-04,,,,,,SACK,50,,1528.00,,,,11,1408.00,,
+FPET-01,Vitality Dog Food Adult Beef,Vitality Dog Food Adult Beef,stock,Animal feeds > Dog and cat food,Vitality,KG,1,,125.00,VAT,yes,no,75,110.00,15,store
+FPET-02,Aozi Dog Food Puppy,Aozi Dog Food Puppy,stock,Animal feeds > Dog and cat food,Aozi,KG,1,,145.00,VAT,yes,no,40,127.60,8,store
+FPET-03,Pedigree Dog Food Pouch 130g,Pedigree Dog Food Pouch 130g,stock,Animal feeds > Dog and cat food,Pedigree,POUCH,1,2000000003733,48.00,VAT,yes,no,24,42.25,5,store
+FPET-04,Whiskas Cat Food Tuna,Whiskas Cat Food Tuna,stock,Animal feeds > Dog and cat food,Whiskas,KG,1,,185.00,VAT,yes,no,40,162.80,8,store
+FPET-05,Whiskas Cat Food Pouch 80g,Whiskas Cat Food Pouch 80g,stock,Animal feeds > Dog and cat food,Whiskas,POUCH,1,2000000003757,28.00,VAT,yes,no,72,22.95,14,store
+FFIS-01,Santeh Tilapia Grower,Santeh Tilapia Grower,stock,Animal feeds > Fish feeds,Santeh,KG,1,,48.00,VAT-EXEMPT,yes,no,,,50,store
+FFIS-01,,,,,,SACK,25,,1146.00,,,,6,1056.00,,
+FFIS-02,Santeh Tilapia Starter,Santeh Tilapia Starter,stock,Animal feeds > Fish feeds,Santeh,KG,1,,54.00,VAT-EXEMPT,yes,no,,,50,store
+FFIS-02,,,,,,SACK,25,,1289.00,,,,8,1188.00,,
+VVIT-01,Vetracin Multivitamins Powder 5g,Vetracin Multivitamins Powder 5g,stock,Veterinary products > Vitamins and supplements,Vetracin,SACHET,1,2000000003788,18.00,VAT,yes,no,144,14.75,29,store
+VVIT-02,Univet Electrolytes Powder 20g,Univet Electrolytes Powder 20g,stock,Veterinary products > Vitamins and supplements,Univet,SACHET,1,2000000003795,28.00,VAT,yes,no,120,22.95,24,store
+VVIT-03,Univet B-Complex Injectable 10ml,Univet B-Complex Injectable 10ml,stock,Veterinary products > Vitamins and supplements,Univet,VIAL,1,2000000003801,95.00,VAT,yes,no,9,83.60,12,store
+VDEW-01,Univet Piperazine Dewormer 5g,Univet Piperazine Dewormer 5g,stock,Veterinary products > Dewormers,Univet,SACHET,1,2000000003818,22.00,VAT,yes,no,96,18.05,19,store
+VDEW-02,Unahco Hog Dewormer Tablet,Unahco Hog Dewormer Tablet,stock,Veterinary products > Dewormers,Unahco,TABLET,1,2000000003825,16.00,VAT,yes,no,240,13.10,48,store
+SEED-01,East-West Seed Ampalaya Seeds,East-West Seed Ampalaya Seeds,stock,Seeds and planting,East-West Seed,PC,1,2000000003832,68.00,VAT-EXEMPT,yes,no,72,59.85,14,store
+SEED-02,East-West Seed Kalabasa Seeds,East-West Seed Kalabasa Seeds,stock,Seeds and planting,East-West Seed,PC,1,2000000003849,55.00,VAT-EXEMPT,yes,no,72,48.40,14,store
+SEED-03,Ramgo Pechay Seeds,Ramgo Pechay Seeds,stock,Seeds and planting,Ramgo,PC,1,2000000003856,35.00,VAT-EXEMPT,yes,no,144,30.80,29,store
+SEED-04,Ramgo Talong Seeds,Ramgo Talong Seeds,stock,Seeds and planting,Ramgo,PC,1,2000000003863,42.00,VAT-EXEMPT,yes,no,48,36.95,10,store
+SEED-05,Allied Botanical Okra Seeds,Allied Botanical Okra Seeds,stock,Seeds and planting,Allied Botanical,PC,1,2000000003870,38.00,VAT-EXEMPT,yes,no,72,33.45,14,store
+SEED-06,Allied Botanical Sitaw Seeds,Allied Botanical Sitaw Seeds,stock,Seeds and planting,Allied Botanical,PC,1,2000000003887,40.00,VAT-EXEMPT,yes,no,120,35.20,24,store
+FERT-01,Atlas Fertilizer Urea 46-0-0,Atlas Fertilizer Urea 46-0-0,stock,Fertilizers,Atlas Fertilizer,KG,1,,38.00,VAT-EXEMPT,yes,no,,,100,store
+FERT-01,,,,,,SACK,50,,1814.00,,,,12,1673.00,,
+FERT-02,Atlas Fertilizer Complete 14-14-14,Atlas Fertilizer Complete 14-14-,stock,Fertilizers,Atlas Fertilizer,KG,1,,40.00,VAT-EXEMPT,yes,no,,,100,store
+FERT-02,,,,,,SACK,50,,1910.00,,,,6,1760.00,,
+FERT-03,Yara Ammonium Sulfate 21-0-0,Yara Ammonium Sulfate 21-0-0,stock,Fertilizers,Yara,KG,1,,26.00,VAT-EXEMPT,yes,no,,,100,store
+FERT-03,,,,,,SACK,50,,1242.00,,,,7,1065.00,,
+FERT-04,Organic Fertilizer,Organic Fertilizer,stock,Fertilizers,,KG,1,,14.00,VAT-EXEMPT,yes,no,,,100,store
+FERT-04,,,,,,SACK,50,,668.00,,,,7,575.00,,
+PEST-01,Syngenta Herbicide 500ml,Syngenta Herbicide 500ml,stock,Pesticides and herbicides,Syngenta,BOTTLE,1,2000000003931,285.00,VAT,yes,no,48,250.80,10,store
+PEST-02,Bayer CropScience Insecticide 250ml,Bayer CropScience Insecticide 25,stock,Pesticides and herbicides,Bayer CropScience,BOTTLE,1,2000000003948,245.00,VAT,yes,no,24,215.60,5,store
+PEST-03,BASF Snail Killer 100g,BASF Snail Killer 100g,stock,Pesticides and herbicides,BASF,PC,1,2000000003955,78.00,VAT,yes,no,60,68.65,12,store
+FARM-01,Nylon Rope 5mm,Nylon Rope 5mm,stock,Farm supplies and tools,,M,1,,8.00,VAT,yes,no,75,6.55,15,store
+FARM-02,Garden Hose 1/2 in,Garden Hose 1/2 in,stock,Farm supplies and tools,,M,1,,28.00,VAT,yes,no,90,22.95,18,store
+FARM-03,Chicken Wire,Chicken Wire,stock,Farm supplies and tools,,M,1,,65.00,VAT,yes,no,60,57.20,12,store
+FARM-04,Bolo Knife,Bolo Knife,stock,Farm supplies and tools,,PC,1,2000000003993,280.00,VAT,yes,no,2,246.40,5,store
+FARM-05,Watering Can 5L,Watering Can 5L,stock,Farm supplies and tools,,PC,1,2000000004006,165.00,VAT,yes,no,72,145.20,14,store
+FARM-06,Poultry Drinker 1L,Poultry Drinker 1L,stock,Farm supplies and tools,,PC,1,2000000004013,48.00,VAT,yes,no,36,42.25,7,store
+FARM-07,Hog Feeder Bowl,Hog Feeder Bowl,stock,Farm supplies and tools,,PC,1,2000000004020,120.00,VAT,yes,no,24,105.60,5,store
+GADG-01,USB Flash Drive 32GB,USB Flash Drive 32GB,stock,Computers and accessories,,PC,1,2000000004037,320.00,VAT,yes,no,36,281.60,7,gadgets
+GADG-02,USB Flash Drive 64GB,USB Flash Drive 64GB,stock,Computers and accessories,,PC,1,2000000004044,450.00,VAT,yes,no,48,396.00,10,gadgets
+GADG-03,Wireless Mouse,Wireless Mouse,stock,Computers and accessories,,PC,1,2000000004051,380.00,VAT,yes,no,24,334.40,5,gadgets
+GADG-04,USB Keyboard,USB Keyboard,stock,Computers and accessories,,PC,1,2000000004068,420.00,VAT,yes,no,36,369.60,7,gadgets
+GADG-05,HDMI Cable 1.5m,HDMI Cable 1.5m,stock,Computers and accessories,,PC,1,2000000004075,180.00,VAT,yes,no,36,158.40,7,gadgets
+GADG-06,USB-C Charging Cable 1m,USB-C Charging Cable 1m,stock,Computers and accessories,,PC,1,2000000004082,120.00,VAT,yes,no,48,105.60,10,gadgets
+GADG-07,20W USB-C Charger,20W USB-C Charger,stock,Computers and accessories,,PC,1,2000000004099,350.00,VAT,yes,no,48,308.00,10,gadgets
+GADG-08,Bluetooth Earphones,Bluetooth Earphones,stock,Computers and accessories,,PC,1,2000000004105,590.00,VAT,yes,no,,,14,gadgets
+GADG-09,Power Bank 10000mAh,Power Bank 10000mAh,stock,Computers and accessories,,PC,1,2000000004112,790.00,VAT,yes,no,36,695.20,7,gadgets
+GADG-10,Phone Tempered Glass,Phone Tempered Glass,stock,Computers and accessories,,PC,1,2000000004129,80.00,VAT,yes,no,48,70.40,10,gadgets
+GADG-11,Webcam 1080p,Webcam 1080p,stock,Computers and accessories,,PC,1,2000000004136,890.00,VAT,yes,no,60,783.20,12,gadgets
+GADG-12,LAN Cable Cat6,LAN Cable Cat6,stock,Computers and accessories,,M,1,,22.00,VAT,yes,no,60,18.05,12,gadgets
+ULAM-01,Adobong Manok,Adobong Manok,menu,Carinderia menu,,ORDER,1,,75.00,VAT,yes,no,,,,carinderia
+ULAM-02,Adobong Baboy,Adobong Baboy,menu,Carinderia menu,,ORDER,1,,80.00,VAT,yes,no,,,,carinderia
+ULAM-03,Sinigang na Baboy,Sinigang na Baboy,menu,Carinderia menu,,BOWL,1,,85.00,VAT,yes,no,,,,carinderia
+ULAM-04,Menudo,Menudo,menu,Carinderia menu,,ORDER,1,,75.00,VAT,yes,no,,,,carinderia
+ULAM-05,Pinakbet,Pinakbet,menu,Carinderia menu,,ORDER,1,,55.00,VAT,yes,no,,,,carinderia
+ULAM-06,Ginisang Monggo,Ginisang Monggo,menu,Carinderia menu,,BOWL,1,,45.00,VAT,yes,no,,,,carinderia
+ULAM-07,Bicol Express,Bicol Express,menu,Carinderia menu,,ORDER,1,,80.00,VAT,yes,no,,,,carinderia
+ULAM-08,Fried Bangus,Fried Bangus,menu,Carinderia menu,,ORDER,1,,85.00,VAT,yes,no,,,,carinderia
+ULAM-09,Lechon Kawali,Lechon Kawali,menu,Carinderia menu,,ORDER,1,,95.00,VAT,yes,no,,,,carinderia
+ULAM-10,Pancit Guisado,Pancit Guisado,menu,Carinderia menu,,PLATE,1,,50.00,VAT,yes,no,,,,carinderia
+ULAM-11,Tortang Talong,Tortang Talong,menu,Carinderia menu,,ORDER,1,,45.00,VAT,yes,no,,,,carinderia
+ULAM-12,Extra Rice,Extra Rice,menu,Carinderia menu,,CUP,1,,15.00,VAT,yes,no,,,,carinderia
+ULAM-13,Lugaw with Egg,Lugaw with Egg,menu,Carinderia menu,,BOWL,1,,35.00,VAT,yes,no,,,,carinderia
+ULAM-14,Halo-Halo,Halo-Halo,menu,Carinderia menu,,GLASS,1,,65.00,VAT,yes,no,,,,carinderia
+CAFE-01,Regular Burger,Regular Burger,menu,Fast food and café menu,,PC,1,,55.00,VAT,yes,no,,,,fastfood
+CAFE-02,Cheeseburger,Cheeseburger,menu,Fast food and café menu,,PC,1,,69.00,VAT,yes,no,,,,fastfood
+CAFE-03,Chicken Burger,Chicken Burger,menu,Fast food and café menu,,PC,1,,79.00,VAT,yes,no,,,,fastfood
+CAFE-04,French Fries,French Fries,menu,Fast food and café menu,,PC,1,,49.00,VAT,yes,no,,,,fastfood
+CAFE-05,1-pc Chicken with Rice,1-pc Chicken with Rice,menu,Fast food and café menu,,PC,1,,99.00,VAT,yes,no,,,,fastfood
+CAFE-06,Spaghetti,Spaghetti,menu,Fast food and café menu,,PC,1,,59.00,VAT,yes,no,,,,fastfood
+CAFE-07,Iced Coffee,Iced Coffee,menu,Fast food and café menu,,CUP,1,,65.00,VAT,yes,no,,,,fastfood
+CAFE-08,Café Latte,Café Latte,menu,Fast food and café menu,,CUP,1,,95.00,VAT,yes,no,,,,fastfood
+CAFE-09,Caramel Macchiato,Caramel Macchiato,menu,Fast food and café menu,,CUP,1,,120.00,VAT,yes,no,,,,fastfood
+CAFE-10,Milk Tea Classic,Milk Tea Classic,menu,Fast food and café menu,,CUP,1,,75.00,VAT,yes,no,,,,fastfood
+CAFE-11,Milk Tea Wintermelon,Milk Tea Wintermelon,menu,Fast food and café menu,,CUP,1,,79.00,VAT,yes,no,,,,fastfood
+CAFE-12,Iced Tea,Iced Tea,menu,Fast food and café menu,,CUP,1,,35.00,VAT,yes,no,,,,fastfood

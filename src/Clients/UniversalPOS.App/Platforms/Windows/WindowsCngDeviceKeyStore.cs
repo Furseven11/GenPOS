@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using UniversalPOS.App.Services;
 using UniversalPOS.Application.Abstractions.Devices;
 
 namespace UniversalPOS.App.Platforms;
@@ -9,7 +10,7 @@ namespace UniversalPOS.App.Platforms;
 /// </summary>
 public sealed class WindowsCngDeviceKeyStore : IDeviceKeyStore
 {
-    private const string KeyName = "UniversalPOS.DeviceIdentity.v1";
+    private const string KeyName = AppEdition.WindowsDeviceKeyName;
 
     public Task<string> CreateKeyAsync(CancellationToken cancellationToken = default) => Task.Run(() =>
     {

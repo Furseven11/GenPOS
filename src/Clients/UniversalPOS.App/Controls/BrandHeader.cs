@@ -54,6 +54,10 @@ public sealed class BrandHeader : ContentView
         grid.Add(mark, 0);
         grid.Add(text, 1);
         grid.Add(_version, 2);
+#if BETA
+        Content = new VerticalStackLayout { Spacing = 0, Children = { new UniversalPOS.App.Beta.BetaStrip { Margin = new Thickness(0, 0, 0, 12) }, grid } };
+#else
         Content = grid;
+#endif
     }
 }

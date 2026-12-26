@@ -19,7 +19,7 @@ namespace UniversalPOS.App.Services.Ui;
 /// </summary>
 public sealed partial class AppChrome : ObservableObject
 {
-    public const string ProductName = "TindahanMate POS";
+    public const string ProductName = AppEdition.ProductName;
 
     /// <summary>The logo (Resources/Images/brand_mark.svg; MAUI turns it into a PNG at build).</summary>
     public const string LogoImage = "brand_mark.png";

@@ -34,7 +34,7 @@ public sealed class BackupFolder
     {
 #if WINDOWS
         var root = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        var path = System.IO.Path.Combine(root, "TindahanMate Backups");
+        var path = System.IO.Path.Combine(root, AppEdition.WindowsBackupFolderName);
 #elif ANDROID
         var external = Android.App.Application.Context.GetExternalFilesDir(null)?.AbsolutePath;
         var path = System.IO.Path.Combine(external ?? FileSystem.AppDataDirectory, "Backups");

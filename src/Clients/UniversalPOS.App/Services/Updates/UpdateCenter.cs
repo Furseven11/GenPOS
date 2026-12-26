@@ -131,8 +131,8 @@ public sealed partial class UpdateCenter : ObservableObject
         }
 
         var restart = _environment.Platform == UniversalPOS.Domain.Devices.DevicePlatform.Windows
-            ? "TindahanMate POS will close, install the update and open again."
-            : "Android will ask you to confirm the install. TindahanMate POS then restarts.";
+            ? AppEdition.ProductName + " will close, install the update and open again."
+            : $"Android will ask you to confirm the install. {AppEdition.ProductName} then restarts.";
         if (!await _navigator.ConfirmAsync($"Install version {offer.Version}?",
                 $"{restart} Finish any sale in progress first. Your data stays on this device.", "Install", "Not now"))
         {

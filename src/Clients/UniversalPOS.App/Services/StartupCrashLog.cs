@@ -15,7 +15,7 @@ public static class StartupCrashLog
     {
         get
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UniversalPOS");
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppEdition.CrashLogFolderName);
             return Path.Combine(dir, "crash.log");
         }
     }

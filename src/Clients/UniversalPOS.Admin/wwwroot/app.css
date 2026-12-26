@@ -464,3 +464,23 @@ html[data-busy]::before {
 @keyframes tm-busy { to { transform: scaleX(0.92); } }
 @media (prefers-reduced-motion: reduce) { html[data-busy]::before { animation: tm-busy-still 1ms 300ms forwards; } }
 @keyframes tm-busy-still { to { transform: scaleX(1); opacity: 0.6; } }
+
+/* The Beta copy of the portal (docs/BETA.md): on every page, over everything, never in the way of a click. */
+.test-copy {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  margin: 0;
+  padding: 6px 14px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  border-radius: var(--tm-radius-pill);
+  background: #f79009;
+  color: #0b1f3a;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
