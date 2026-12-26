@@ -68,6 +68,23 @@ public sealed partial class SignInViewModel : PageViewModel
 
     partial void OnUsernameChanged(string value) => _auto.Cancel();
 
+    /// <summary>Whether this phone can read a finger, and whose it opens here (one user per device).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowFingerprint), nameof(ShowFingerprintName), nameof(FingerprintName))]
+    public partial FingerprintState Fingerprint { get; set; } = FingerprintState.None;
+
+    /// <summary>
+    /// The round button beside Sign in. Also shown while nobody turned fingerprint on yet (a tap says how), but not on
+    /// the PIN of somebody else than the user it opens.
+    /// </summary>
+    public bool ShowFingerprint => Fingerprint.IsSupported
+        && (Fingerprint.UserId is null || !UseTiles || Fingerprint.IsOnFor(SelectedUser?.Id));
+
+    /// <summary>The button under the names, for the user who turned it on.</summary>
+    public bool ShowFingerprintName => ShowTiles && Users.Any(u => Fingerprint.IsOnFor(u.Id));
+
+    public string FingerprintName => $"Fingerprint: {Fingerprint.DisplayName}";
+
     /// <summary>Starts (or restarts) the pause before auto sign-in; typing again clears the last error.</summary>
     private void OnSecretTyped(string secret, int minimumLength)
     {
@@ -92,11 +109,11 @@ public sealed partial class SignInViewModel : PageViewModel
     public partial string StoreName { get; set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowTiles), nameof(ShowCredentials))]
+    [NotifyPropertyChangedFor(nameof(ShowTiles), nameof(ShowCredentials), nameof(ShowFingerprint), nameof(ShowFingerprintName))]
     public partial bool UseTiles { get; set; } = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowTiles), nameof(ShowCredentials), nameof(SelectedName))]
+    [NotifyPropertyChangedFor(nameof(ShowTiles), nameof(ShowCredentials), nameof(SelectedName), nameof(ShowFingerprint), nameof(ShowFingerprintName))]
     public partial SignInUser? SelectedUser { get; set; }
 
     [ObservableProperty]
@@ -128,7 +145,8 @@ public sealed partial class SignInViewModel : PageViewModel
             var settings = await sp.GetRequiredService<SecuritySettingsHandler>().GetAsync();
             var users = await sp.GetRequiredService<UserManagementHandler>().ListForSignInAsync();
             var business = await sp.GetRequiredService<GetCurrentBusinessHandler>().HandleAsync();
-            return (settings.SignInStyle, users, business?.BranchName, settings.MinPinLength);
+            var fingerprint = await sp.GetRequiredService<FingerprintHandler>().GetStateAsync();
+            return (settings.SignInStyle, users, business?.BranchName, settings.MinPinLength, fingerprint);
         });
 
         _minPinLength = Math.Max(loaded.MinPinLength, SecuritySettings.AbsoluteMinPinLength);
@@ -141,6 +159,9 @@ public sealed partial class SignInViewModel : PageViewModel
         {
             Users.Add(user);
         }
+
+        Fingerprint = loaded.fingerprint ?? FingerprintState.None;
+        OnPropertyChanged(nameof(ShowFingerprintName));
     }
 
     /// <summary>A tap on a name (phone screen; the card on larger screens binds the list's selection).</summary>
@@ -216,6 +237,49 @@ public sealed partial class SignInViewModel : PageViewModel
             return;
         }
 
+        await OpenHomeAsync();
+    }
+
+    /// <summary>The phone's own fingerprint window. Closing it, or a refusal, leaves the user at the PIN.</summary>
+    [RelayCommand]
+    private async Task UseFingerprintAsync()
+    {
+        _auto.Cancel();
+        if (IsBusy)
+        {
+            return;
+        }
+
+        if (Fingerprint.UserId is null)
+        {
+            InfoMessage = HowToTurnOnFingerprint;
+            return;
+        }
+
+        var owner = Users.FirstOrDefault(u => Fingerprint.IsOnFor(u.Id));
+        var session = await RunAsync((sp, _) => sp.GetRequiredService<FingerprintHandler>().SignInAsync());
+        if (session is not null)
+        {
+            await OpenHomeAsync();
+            return;
+        }
+
+        var message = ErrorMessage;
+        if (UseTiles)
+        {
+            SelectedUser ??= owner;
+        }
+
+        var state = await RunAsync((sp, _) => sp.GetRequiredService<FingerprintHandler>().GetStateAsync());
+        Fingerprint = state ?? FingerprintState.None;
+        ErrorMessage = message;
+    }
+
+    internal const string HowToTurnOnFingerprint =
+        "Fingerprint is not on yet. Use your PIN now, then tap your initials at the top and choose \"PIN, password and fingerprint\".";
+
+    private async Task OpenHomeAsync()
+    {
         Pin.Clear();
         Password = string.Empty;
 

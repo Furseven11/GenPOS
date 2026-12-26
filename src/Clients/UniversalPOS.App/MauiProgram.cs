@@ -92,6 +92,7 @@ public static class MauiProgram
         // Device cloud identity: key in the platform keystore, refresh token in SecureStorage.
 #if ANDROID
         services.AddSingleton<IDeviceKeyStore, UniversalPOS.App.Platforms.AndroidKeystoreDeviceKeyStore>();
+        services.AddSingleton<IFingerprintVault, UniversalPOS.App.Platforms.AndroidFingerprintVault>();
 #elif WINDOWS
         services.AddSingleton<IDeviceKeyStore, UniversalPOS.App.Platforms.WindowsCngDeviceKeyStore>();
 #endif

@@ -22,6 +22,9 @@
 	<!-- Product photos (Sprint 08c): take a picture with the camera; devices without one can still choose a file. -->
 	<uses-permission android:name="android.permission.CAMERA" />
 	<uses-feature android:name="android.hardware.camera" android:required="false" />
+	<!-- Fingerprint instead of the PIN (0.30.0). The phone checks the finger; the app never sees it. -->
+	<uses-permission android:name="android.permission.USE_BIOMETRIC" />
+	<uses-feature android:name="android.hardware.fingerprint" android:required="false" />
 	<!-- App updates (docs/DEVELOPMENT.md §6c): hand a downloaded, checksum-verified APK to Android's installer. Android still
 	     asks the user to confirm, and refuses any APK not signed with this app's release key. -->
 	<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

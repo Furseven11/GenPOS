@@ -35,6 +35,8 @@ public static class DependencyInjection
         services.AddScoped<IAuthorizationService, AuthorizationService>();
         services.AddScoped<ApprovalService>();
         services.AddScoped<SignInHandler>();
+        services.TryAddSingleton<IFingerprintVault, NoFingerprintVault>();
+        services.AddScoped<FingerprintHandler>();
         services.AddScoped<CurrentUserProfileHandler>();
         services.AddScoped<IdentitySeeder>();
         services.AddScoped<FirstUserHandler>();

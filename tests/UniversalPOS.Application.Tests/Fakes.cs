@@ -188,6 +188,53 @@ internal sealed class FixedClock(DateTimeOffset now) : IClock
     public void Advance(TimeSpan by) => UtcNow = UtcNow.Add(by);
 }
 
+/// <summary>A phone whose reader always accepts the finger, unless <see cref="Fail"/> says otherwise.</summary>
+internal sealed class FakeFingerprintVault : UniversalPOS.Application.Abstractions.Devices.IFingerprintVault
+{
+    private (Guid UserId, byte[] Secret)? _inside;
+
+    public UniversalPOS.Application.Abstractions.Devices.FingerprintSupport Support { get; set; } =
+        UniversalPOS.Application.Abstractions.Devices.FingerprintSupport.Ready;
+
+    public UniversalPOS.Application.Abstractions.Devices.FingerprintFailure? Fail { get; set; }
+
+    /// <summary>Runs while the phone's window is open.</summary>
+    public Action? WhileAsking { get; set; }
+
+    public UniversalPOS.Application.Abstractions.Devices.FingerprintSupport GetSupport() => Support;
+
+    public Task<Guid?> GetUserIdAsync(CancellationToken cancellationToken = default) => Task.FromResult(_inside?.UserId);
+
+    public Task SealAsync(Guid userId, byte[] secret, UniversalPOS.Application.Abstractions.Devices.FingerprintPrompt prompt,
+        CancellationToken cancellationToken = default)
+    {
+        Ask();
+        _inside = (userId, secret);
+        return Task.CompletedTask;
+    }
+
+    public Task<byte[]> OpenAsync(UniversalPOS.Application.Abstractions.Devices.FingerprintPrompt prompt, CancellationToken cancellationToken = default)
+    {
+        Ask();
+        return Task.FromResult(_inside!.Value.Secret);
+    }
+
+    public Task ClearAsync(CancellationToken cancellationToken = default)
+    {
+        _inside = null;
+        return Task.CompletedTask;
+    }
+
+    private void Ask()
+    {
+        WhileAsking?.Invoke();
+        if (Fail is { } failure)
+        {
+            throw new UniversalPOS.Application.Abstractions.Devices.FingerprintException(failure);
+        }
+    }
+}
+
 /// <summary>Fast fake hasher for unit tests. The real PBKDF2 hasher is tested in Infrastructure.Tests.</summary>
 internal sealed class FakeHasher : ICredentialHasher
 {
@@ -237,6 +284,7 @@ internal sealed class TestApp : IDisposable
         services.AddSingleton<IClock>(Clock);
         services.AddUniversalPosApplication();
         services.AddSingleton(Store);
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.IFingerprintVault>(Fingerprint);
         services.AddSingleton<ICredentialHasher, FakeHasher>();
         foreach (var type in typeof(FakeStore).GetInterfaces())
         {
@@ -265,6 +313,8 @@ internal sealed class TestApp : IDisposable
     public FakeStore Store { get; } = new();
 
     public FakeCloud Cloud { get; } = new();
+
+    public FakeFingerprintVault Fingerprint { get; } = new();
 
     public FakeBackup Backup { get; } = new();
 

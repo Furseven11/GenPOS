@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Abstractions.Security;
+using UniversalPOS.Application.Common;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Identity;
 
@@ -81,8 +82,64 @@ public sealed partial class SignInHandler(
         }
 
         await VerifyAsync(user, secret, usePassword, s.BranchId, s.DeviceId, cancellationToken);
+        await UnlockAsync(s, usePassword ? "password" : "pin", cancellationToken);
+    }
+
+    /// <summary>
+    /// The user's PIN again before something sensitive. Wrong PINs count towards lockout, and the one that locks the user
+    /// also signs them out.
+    /// </summary>
+    internal async Task<User> ConfirmPinAsync(Actor actor, string pin, CancellationToken cancellationToken)
+    {
+        var user = await users.GetAsync(actor.UserId, cancellationToken) ?? throw new NotSignedInException();
+        try
+        {
+            await VerifyAsync(user, pin, usePassword: false, actor.BranchId, actor.DeviceId, cancellationToken);
+        }
+        catch (SignInFailedException ex) when (ex.Reason == SignInFailureReason.InvalidCredentials)
+        {
+            throw new ValidationException("The PIN is wrong.", ex);
+        }
+
+        return user;
+    }
+
+    /// <summary>For <see cref="FingerprintHandler"/>, which has proved the user. Every other sign-in check still applies.</summary>
+    internal async Task<SessionInfo> SignInWithFingerprintAsync(User user, CancellationToken cancellationToken)
+    {
+        var context = await deviceContext.GetRequiredAsync(cancellationToken);
+        if (user.TenantId != context.TenantId)
+        {
+            throw new SignInFailedException(SignInFailureReason.NoAccessToStore);
+        }
+
+        if (session.Current is { } previous && previous.UserId != user.Id)
+        {
+            await SignOutAsync(cancellationToken);
+        }
+
+        var effective = await AdmitByFingerprintAsync(user, context.BranchId, context.DeviceId, cancellationToken);
+        return await StartAsync(user, effective, context.TenantId, context.BranchId, context.DeviceId, "fingerprint", cancellationToken);
+    }
+
+    /// <summary>For <see cref="FingerprintHandler"/>: unlocks the lock screen of the same user.</summary>
+    internal async Task ResumeWithFingerprintAsync(User user, CancellationToken cancellationToken)
+    {
+        var s = session.Current;
+        if (s is null || s.UserId != user.Id)
+        {
+            throw new NotSignedInException();
+        }
+
+        await AdmitByFingerprintAsync(user, s.BranchId, s.DeviceId, cancellationToken);
+        await UnlockAsync(s, "fingerprint", cancellationToken);
+    }
+
+    private async Task UnlockAsync(SessionInfo s, string method, CancellationToken cancellationToken)
+    {
         await unitOfWork.ExecuteAsync(ct => auditLog.AppendAsync(
-            new AuditEntry("session.resumed", "user", s.UserId, s.TenantId, s.BranchId, s.DeviceId, s.UserId), ct),
+            new AuditEntry("session.resumed", "user", s.UserId, s.TenantId, s.BranchId, s.DeviceId, s.UserId,
+                NewValues: AuditJson.Of(new { method })), ct),
             cancellationToken);
         session.Unlock();
     }
@@ -106,16 +163,44 @@ public sealed partial class SignInHandler(
         }
 
         var effective = await VerifyAsync(user, secret, usePassword, context.BranchId, context.DeviceId, ct);
-        var info = new SessionInfo(user.Id, user.Username, user.DisplayName, context.TenantId, context.BranchId,
-            context.DeviceId, effective.IsOwner, effective.Keys, clock.UtcNow, effective.NotInPlan);
+        return await StartAsync(user, effective, context.TenantId, context.BranchId, context.DeviceId, usePassword ? "password" : "pin", ct);
+    }
+
+    private async Task<SessionInfo> StartAsync(User user, EffectivePermissions effective, Guid tenantId, Guid branchId, Guid deviceId,
+        string method, CancellationToken ct)
+    {
+        var info = new SessionInfo(user.Id, user.Username, user.DisplayName, tenantId, branchId,
+            deviceId, effective.IsOwner, effective.Keys, clock.UtcNow, effective.NotInPlan);
 
         await unitOfWork.ExecuteAsync(c => auditLog.AppendAsync(new AuditEntry(
-            "session.signed_in", "user", user.Id, context.TenantId, context.BranchId, context.DeviceId, user.Id,
-            NewValues: AuditJson.Of(new { method = usePassword ? "password" : "pin" })), c), ct);
+            "session.signed_in", "user", user.Id, tenantId, branchId, deviceId, user.Id,
+            NewValues: AuditJson.Of(new { method })), c), ct);
 
         session.Start(info);
         LogSignedIn(logger, user.Id);
         return info;
+    }
+
+    /// <summary>The checks of <see cref="VerifyAsync"/> without a PIN: a locked or disabled user stays out.</summary>
+    private async Task<EffectivePermissions> AdmitByFingerprintAsync(User user, Guid branchId, Guid deviceId, CancellationToken ct)
+    {
+        var effective = await resolver.ResolveAsync(user, branchId, ct);
+        var (refusal, reason) = !user.IsActive ? (SignInFailureReason.Disabled, "disabled")
+            : user.IsLocked ? (SignInFailureReason.LockedOut, "locked")
+            : !effective.HasBranchAccess ? (SignInFailureReason.NoAccessToStore, "no_store_access")
+            : (default(SignInFailureReason), string.Empty);
+        if (reason.Length > 0)
+        {
+            await FailAsync(user, branchId, deviceId, reason, ct);
+            throw new SignInFailedException(refusal);
+        }
+
+        await unitOfWork.ExecuteAsync(_ =>
+        {
+            user.RecordSuccessfulSignIn(clock.UtcNow);
+            return Task.CompletedTask;
+        }, ct);
+        return effective;
     }
 
     private async Task<EffectivePermissions> VerifyAsync(User user, string secret, bool usePassword, Guid branchId, Guid deviceId,

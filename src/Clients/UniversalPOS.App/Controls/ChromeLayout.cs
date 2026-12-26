@@ -566,7 +566,7 @@ public sealed class ChromeLayout : Grid
             {
                 head,
                 new BoxView { HeightRequest = 1, Color = Res("CardBorder"), Margin = new Thickness(0, 2) },
-                MenuRow(Icons.Password, "Change my PIN or password", Res("Heading"), chrome.ChangeCredentialsCommand),
+                MenuRow(Icons.Password, "PIN, password and fingerprint", Res("Heading"), chrome.ChangeCredentialsCommand),
                 MenuRow(Icons.Lock, "Lock screen", Res("Heading"), chrome.LockCommand),
                 new BoxView { HeightRequest = 1, Color = Res("CardBorder"), Margin = new Thickness(0, 2) },
                 MenuRow(Icons.Logout, "Sign out", Res("Danger"), chrome.SignOutCommand),

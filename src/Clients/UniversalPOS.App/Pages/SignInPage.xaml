@@ -68,6 +68,11 @@
                                     </DataTemplate>
                                 </CollectionView.ItemTemplate>
                             </CollectionView>
+                            <Button Text="{Binding FingerprintName}" Style="{StaticResource SecondaryButton}" IsVisible="{Binding ShowFingerprintName}" Command="{Binding UseFingerprintCommand}">
+                                <Button.ImageSource>
+                                    <FontImageSource Glyph="{x:Static icons:Icons.Fingerprint}" FontFamily="Icons" Size="24" Color="{StaticResource Primary}" />
+                                </Button.ImageSource>
+                            </Button>
                             <!-- Skeleton while the names load -->
                             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" IsVisible="{Binding IsBusy}">
                                 <BoxView HeightRequest="84" CornerRadius="8" Color="{StaticResource SoftBackground}" />
@@ -118,6 +123,11 @@
                                    IsVisible="{Binding HasAutoHint}" />
 
                             <controls:LoadingButton Text="Sign in" LoadingText="Signing in…" Command="{Binding SignInCommand}" IsLoading="{Binding IsBusy}" />
+                            <Button Text="Use fingerprint" Style="{StaticResource SecondaryButton}" IsVisible="{Binding ShowFingerprint}" Command="{Binding UseFingerprintCommand}">
+                                <Button.ImageSource>
+                                    <FontImageSource Glyph="{x:Static icons:Icons.Fingerprint}" FontFamily="Icons" Size="24" Color="{StaticResource Primary}" />
+                                </Button.ImageSource>
+                            </Button>
                             <Grid ColumnDefinitions="*" >
                                 <Button Text="Use password instead" Style="{StaticResource SecondaryButton}" IsVisible="{Binding UsePin}"
                                         Command="{Binding TogglePasswordCommand}" />

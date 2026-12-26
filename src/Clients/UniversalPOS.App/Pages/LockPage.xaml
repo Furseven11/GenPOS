@@ -41,7 +41,13 @@
                         </Border>
                         <Label Text="{Binding AutoHint}" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" IsVisible="{Binding HasAutoHint}" />
 
+                        <Label Text="{Binding InfoMessage}" Style="{StaticResource Caption}" IsVisible="{Binding HasInfo}" />
                         <controls:LoadingButton Text="Unlock" LoadingText="Unlocking…" Command="{Binding UnlockCommand}" IsLoading="{Binding IsBusy}" />
+                        <Button Text="Use fingerprint" Style="{StaticResource SecondaryButton}" IsVisible="{Binding ShowFingerprint}" Command="{Binding UseFingerprintCommand}">
+                            <Button.ImageSource>
+                                <FontImageSource Glyph="{x:Static icons:Icons.Fingerprint}" FontFamily="Icons" Size="24" Color="{StaticResource Primary}" />
+                            </Button.ImageSource>
+                        </Button>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                             <Button Text="Use password" Style="{StaticResource SecondaryButton}" IsVisible="{Binding UsePin}"
                                     Command="{Binding TogglePasswordCommand}" />

@@ -3,6 +3,14 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.30.0: fingerprint instead of the PIN (unreleased) — minor
+
+- On Android 10 and later with a fingerprint reader, one user per device can sign in and unlock the screen with a finger. They turn it on
+  themselves with their PIN, in *PIN, password and fingerprint* (the menu under their initials). PIN and password keep working.
+- It turns itself off when the PIN is changed or reset, or a finger is added to the phone. Locked and disabled users stay out, and a
+  manager's approval still needs the PIN. Sign-in and unlock entries in the audit log say which way was used.
+- New Android permission `USE_BIOMETRIC`. No new package, no migration, no change to records, totals, numbering or tax.
+
 ## Provider portal builds again in Visual Studio (unreleased) — minor
 
 - Building the whole solution on Windows no longer fails from the second build on (MSB4018 in UniversalPOS.Provider). Build files only:
