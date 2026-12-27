@@ -82,6 +82,19 @@ public sealed partial class SalesTests : IDisposable
     private static TenderInput Cash(decimal amount) => new("CASH", amount);
 
     [Fact]
+    public async Task The_sale_on_screen_shows_the_full_product_name_and_the_receipt_keeps_the_receipt_name()
+    {
+        await SetUpAsync();
+        var id = await Products.CreateAsync(new CreateProductCommand("SARD", "555 Fried Sardines Hot & Spicy 155g", "555 Sardines Hot", ProductType.Stock, Unit("PC"),
+            Tax(DefaultTaxCategories.Vat), null, null, false, null, 24.50m));
+
+        var line = (await Till.PriceAsync(Cart(new CartLineInput(id, Unit("PC"), 1)))).Lines[0];
+
+        line.ScreenName.ShouldBe("555 Fried Sardines Hot & Spicy 155g");
+        line.Name.ShouldBe("555 Sardines Hot");
+    }
+
+    [Fact]
     public async Task Selling_rice_by_the_kilo_writes_the_sale_stock_movement_outbox_and_audit_together()
     {
         await SetUpAsync();

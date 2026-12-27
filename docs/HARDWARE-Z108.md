@@ -59,6 +59,10 @@ request form, and the Z108 page says to confirm the SDK package for the specific
 - Customer display: Android `Presentation` on the secondary display showing current item, total and
   change; hidden when no secondary display is present (Windows, other Android devices). Phase 4.
 - Layout: design the cashier screen for 800 × 1280 portrait first, then adapt to landscape tablets and Windows.
+  How many units wide the screen is depends on the terminal's display density, which is not confirmed yet: 800 × 1280 at 160 dpi, 600 × 960
+  at 213, 533 × 853 at 240, 400 × 640 at 320. Android calls it a tablet at the first two and a phone at the others, so do not choose a
+  layout by `OnIdiom` alone. Check new screens at all four. `adb shell wm density` shows the real value. The tills use
+  `TillPage.IsUprightAndroid`.
 - Performance: low-RAM device — avoid heavy images, paginate product grids, keep EF queries AsNoTracking.
 
 ## Developer setup on the Z108

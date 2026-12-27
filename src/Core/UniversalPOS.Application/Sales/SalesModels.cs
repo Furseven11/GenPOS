@@ -112,8 +112,12 @@ public sealed record PricedLine(
     Domain.Gadgets.SerialTracking SerialKind = Domain.Gadgets.SerialTracking.None,
     IReadOnlyList<string>? Serials = null,
     string? WarrantyText = null,
-    string? SalespersonName = null)
+    string? SalespersonName = null,
+    string? FullName = null)
 {
+    /// <summary>For the screen: receipts and records keep <see cref="Name"/>, the receipt name, which is cut to fit the paper.</summary>
+    public string ScreenName => FullName ?? Name;
+
     /// <summary>Units still to scan before the sale can be paid.</summary>
     public int SerialsMissing => SerialKind == Domain.Gadgets.SerialTracking.None ? 0
         : Math.Max(0, (int)Math.Ceiling(QuantityInBase) - (Serials?.Count ?? 0));

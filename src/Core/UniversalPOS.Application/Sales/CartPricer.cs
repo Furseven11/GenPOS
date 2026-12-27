@@ -301,7 +301,7 @@ public sealed partial class CartPricer(
                 input.Amount, product.AllowPriceOverride, warning, hint, choices, computed[i].SpecialDiscount.Amount,
                 computed[i].VatExemption.Amount, computed[i].SpecialKind is not null, d.Note, input.AddOnOf, product.Type == ProductType.Menu, d.MealName, IsMealPart(cart, i, addOns),
                 extras.On ? product.SerialTracking : Domain.Gadgets.SerialTracking.None, d.Gadget?.Serials, d.Gadget?.Warranty?.Text(extras.Today),
-                d.Gadget?.SalespersonName));
+                d.Gadget?.SalespersonName, product.SizeUnitIds.Contains(unit.Id) ? $"{product.Name} ({unit.Name})" : product.Name));
         }
 
         var complianceSettings = await compliance.SettingsAsync(actor.TenantId, ct);

@@ -92,11 +92,11 @@ public sealed partial class CartLineRow(PricedLine line, bool isSelected, string
     public int Index => Line.Index;
 
     /// <summary>Add-ons and set-meal choices show indented under their dish.</summary>
-    public string Title => Line.AddOnOf is null ? Line.Name : "   + " + Line.Name;
+    public string Title => Line.AddOnOf is null ? Line.ScreenName : "   + " + Line.ScreenName;
 
     public bool IsAddOn => Line.AddOnOf is not null;
 
-    public string Initials => string.Concat(Line.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+    public string Initials => string.Concat(Line.ScreenName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
 
     public string Detail
     {

@@ -3,6 +3,22 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.33.4: Sell screen on phones (unreleased) — minor
+
+- Phones: the Sell and Carinderia tills use the layout made for the Z108. Products are on top, one per row, with the whole name, price and stock;
+  the sale is below, with the total and *Pay* always in view. *Full list* gives the sale the whole screen and *More* shows the other buttons.
+- All devices: the sale on the screen shows the full product name. Receipts and saved sales keep the receipt name (at most 32 characters).
+- No database change, no new package. No change to receipts, totals or tax. The Z108 and Windows layouts are unchanged.
+
+## 0.33.3: Sell screen on the Z108 (unreleased) — minor
+
+- Z108 and other upright Android terminals: the Sell and Carinderia tills have their own layout. Products are on top as low, wide cards with
+  photo, name, price and stock; the sale is below, with the total and *Pay* on one line that never scrolls away. Before, the discount and
+  customer boxes left the list of sold items no height at all at some display sizes.
+- *Full list* gives the sale the whole screen (the scan box stays). *More* shows Drawer, Held carts, Sales, E-wallet & bills and Wholesale all.
+  Discount, customer and SC/PWD come after the last item of the sale. Payment uses the whole screen.
+- Ordinary phones and Windows are unchanged. No database change, no new package. No change to receipts, totals or tax.
+
 ## 0.33.2: USB receipt printers on Windows (unreleased) — minor
 
 - Windows: *Receipt printer* has a new choice, **Printer connected to this PC (USB)**, with a list of the printers installed in Windows. Receipts,
