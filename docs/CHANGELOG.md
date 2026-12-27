@@ -3,6 +3,13 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.33.1: cart items visible on phones (unreleased) — minor
+
+- Phones: the cart shows its items in full, also with the "No shift open" message. The message is one line (tap it to open a shift), the cart gets
+  more of the screen while selling, and *Drawer* and *Wholesale all* moved to the sideways-scrolling row of buttons above the products.
+- The cart scrolls to the item just added, on every device. Phone product tiles are shorter.
+- The scan box hint is shorter, so it is no longer cut off on PCs. No database change, no new package. No change to receipts, totals or tax.
+
 ## 0.33.0: QR menu over the internet, step 3 (unreleased) — minor
 
 - The QR menu can also **work over the internet** (switch under *Self-ordering*): customers use mobile data or any Wi-Fi, over HTTPS. The till needs

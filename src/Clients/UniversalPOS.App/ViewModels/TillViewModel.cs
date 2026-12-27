@@ -425,7 +425,7 @@ public sealed partial class TillViewModel : PageViewModel
     {
         var (status, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Cash.ShiftHandler>().GetStatusAsync());
         ShiftWarning = status is { Open: null, Settings.ShiftRequired: true }
-            ? "No shift open. Tap Drawer, count the starting cash and open a shift before selling."
+            ? "No shift open. Tap here to open one."
             : null;
     }
 

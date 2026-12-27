@@ -78,10 +78,10 @@
                     <Label Text="{Binding ChannelText}" IsVisible="{Binding IsDelivery}" VerticalOptions="Center" FontSize="14"
                            TextColor="{StaticResource Muted}" LineBreakMode="TailTruncation" MaximumWidthRequest="180" />
                 </HorizontalStackLayout>
-                <HorizontalStackLayout Spacing="6">
+                <HorizontalStackLayout x:Name="SaleTools" Spacing="6">
                     <Label Text="Wholesale all" VerticalOptions="Center" FontSize="14" TextColor="{StaticResource Muted}" LineBreakMode="NoWrap" />
                     <Switch IsToggled="{Binding WholesaleAll}" IsEnabled="{Binding CanEditCart}" VerticalOptions="Center" />
-                    <Button Text="Drawer" Style="{StaticResource Small}" Command="{Binding OpenDrawerScreenCommand}" LineBreakMode="NoWrap" />
+                    <Button x:Name="DrawerButton" Text="Drawer" Style="{StaticResource Small}" Command="{Binding OpenDrawerScreenCommand}" LineBreakMode="NoWrap" />
                 </HorizontalStackLayout>
             </FlexLayout>
 
@@ -93,7 +93,7 @@
                 </Label.GestureRecognizers>
             </Label>
 
-            <ScrollView Grid.Row="2">
+            <ScrollView Grid.Row="2" x:Name="CartScroll">
                 <VerticalStackLayout x:Name="CartList" Spacing="4">
                     <!-- Open order (Sprint 08e Step 2) -->
                     <Border Style="{StaticResource SoftPanel}" IsVisible="{Binding HasOrder}" Padding="10,8">
@@ -108,7 +108,7 @@
                     </Border>
                     <Label Text="Scan an item or tap a tile to start." Style="{StaticResource Caption}" Padding="4,12"
                            IsVisible="{Binding HasLines, Converter={StaticResource InvertedBoolConverter}}" />
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" Spacing="4">
+                    <VerticalStackLayout x:Name="CartLines" BindableLayout.ItemsSource="{Binding Lines}" Spacing="4">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:CartLineRow">
                                 <Border Padding="10,8" StrokeShape="RoundRectangle 6" StrokeThickness="1" Stroke="{StaticResource CardBorder}">
@@ -316,9 +316,9 @@
 
             <!-- Tiles -->
             <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8" IsVisible="{Binding ShowTiles}">
-                <!-- Scan box takes the whole row on phones; the two buttons wrap below it. -->
-                <FlexLayout Wrap="Wrap" AlignItems="Center" Margin="0,0,-8,-8">
-                    <Border FlexLayout.Grow="1" FlexLayout.Basis="300" Margin="0,0,8,8" Stroke="{StaticResource Primary}" StrokeThickness="2" StrokeShape="RoundRectangle 6" Padding="10,0" BackgroundColor="White">
+                <!-- On phones the scan box has this row to itself: the page moves the buttons into one row above the tiles (PhoneTools). -->
+                <FlexLayout x:Name="ScanRow" Wrap="Wrap" AlignItems="Center" Margin="0,0,-8,-8">
+                    <Border x:Name="ScanBox" FlexLayout.Grow="1" FlexLayout.Basis="300" Margin="0,0,8,8" Stroke="{StaticResource Primary}" StrokeThickness="2" StrokeShape="RoundRectangle 6" Padding="10,0" BackgroundColor="White">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                             <!-- The one scan button: opens the camera on phones and tablets. USB, Bluetooth and built-in
                                  scanners type into the box beside it and need no tap. -->
@@ -330,7 +330,7 @@
                                         SemanticProperties.Description="Scan a barcode" SemanticProperties.Hint="Opens the camera scanner on phones and tablets" />
                                 <controls:AppIcon Name="{x:Static icons:Icons.Scan}" Size="26" />
                             </Grid>
-                            <Entry Grid.Column="1" x:Name="ScanEntry" Text="{Binding ScanInput}" Placeholder="{OnIdiom Phone='Scan or type a name', Default='Scan, or type a name and press Enter'}"
+                            <Entry Grid.Column="1" x:Name="ScanEntry" Text="{Binding ScanInput}" Placeholder="Scan or type a name"
                                    ReturnCommand="{Binding SubmitCommand}" BackgroundColor="Transparent" />
                         </Grid>
                     </Border>
@@ -365,50 +365,55 @@
                     </HorizontalStackLayout>
                 </ScrollView>
                 <ScrollView Grid.Row="2">
-                    <FlexLayout BindableLayout.ItemsSource="{Binding Tiles}" Wrap="Wrap" JustifyContent="Start" AlignContent="Start">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:TileRow">
-                                <Border Style="{StaticResource Card}" WidthRequest="168" HeightRequest="232" Margin="0,0,10,10" Padding="0"
-                                        Opacity="{Binding TileOpacity}">
-                                    <Border.GestureRecognizers>
-                                        <TapGestureRecognizer Command="{Binding AddTileCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
-                                                              CommandParameter="{Binding .}" />
-                                    </Border.GestureRecognizers>
-                                    <Grid RowDefinitions="104,*,Auto" RowSpacing="0">
-                                        <!-- Photo, or initials when the product has none. -->
-                                        <Grid BackgroundColor="{StaticResource SoftBackground}">
-                                            <Image Source="{Binding ImagePath}" Aspect="AspectFill" IsVisible="{Binding HasImage}" />
-                                            <Label Text="{Binding Initials}" TextColor="{StaticResource Primary}" FontSize="30" FontFamily="InterExtraBold"
-                                                   HorizontalOptions="Center" VerticalOptions="Center"
-                                                   IsVisible="{Binding HasImage, Converter={StaticResource InvertedBoolConverter}}" />
-                                            <!-- Stock badge: colour always with words. -->
-                                            <Border Style="{StaticResource Badge}" Margin="6" BackgroundColor="{StaticResource SuccessSoft}" IsVisible="{Binding IsOk}">
-                                                <Label Text="{Binding Tile.OnHandText}" Style="{StaticResource BadgeText}" TextColor="{StaticResource SuccessText}" />
-                                            </Border>
-                                            <Border Style="{StaticResource Badge}" Margin="6" BackgroundColor="{StaticResource WarningSoft}" IsVisible="{Binding IsLow}">
-                                                <Label Text="{Binding Tile.OnHandText, StringFormat='Low · {0}'}" Style="{StaticResource BadgeText}"
-                                                       TextColor="{StaticResource WarningText}" />
-                                            </Border>
-                                            <Border Style="{StaticResource Badge}" Margin="6" BackgroundColor="{StaticResource Danger}" IsVisible="{Binding SoldOut}">
-                                                <Label Text="SOLD OUT" Style="{StaticResource BadgeText}" TextColor="White" />
-                                            </Border>
+                    <VerticalStackLayout>
+                        <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" IsVisible="{OnIdiom Phone=True, Default=False}">
+                            <HorizontalStackLayout x:Name="PhoneTools" />
+                        </ScrollView>
+                        <FlexLayout BindableLayout.ItemsSource="{Binding Tiles}" Wrap="Wrap" JustifyContent="Start" AlignContent="Start">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TileRow">
+                                    <Border Style="{StaticResource Card}" WidthRequest="{OnIdiom Phone=160, Default=168}" HeightRequest="{OnIdiom Phone=176, Default=232}" Margin="0,0,10,10" Padding="0"
+                                            Opacity="{Binding TileOpacity}">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding AddTileCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                                                  CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="0">
+                                            <!-- Photo, or initials when the product has none. -->
+                                            <Grid BackgroundColor="{StaticResource SoftBackground}" HeightRequest="{OnIdiom Phone=56, Default=104}">
+                                                <Image Source="{Binding ImagePath}" Aspect="AspectFill" IsVisible="{Binding HasImage}" />
+                                                <Label Text="{Binding Initials}" TextColor="{StaticResource Primary}" FontSize="30" FontFamily="InterExtraBold"
+                                                       HorizontalOptions="Center" VerticalOptions="Center"
+                                                       IsVisible="{Binding HasImage, Converter={StaticResource InvertedBoolConverter}}" />
+                                                <!-- Stock badge: colour always with words. -->
+                                                <Border Style="{StaticResource Badge}" Margin="6" BackgroundColor="{StaticResource SuccessSoft}" IsVisible="{Binding IsOk}">
+                                                    <Label Text="{Binding Tile.OnHandText}" Style="{StaticResource BadgeText}" TextColor="{StaticResource SuccessText}" />
+                                                </Border>
+                                                <Border Style="{StaticResource Badge}" Margin="6" BackgroundColor="{StaticResource WarningSoft}" IsVisible="{Binding IsLow}">
+                                                    <Label Text="{Binding Tile.OnHandText, StringFormat='Low · {0}'}" Style="{StaticResource BadgeText}"
+                                                           TextColor="{StaticResource WarningText}" />
+                                                </Border>
+                                                <Border Style="{StaticResource Badge}" Margin="6" BackgroundColor="{StaticResource Danger}" IsVisible="{Binding SoldOut}">
+                                                    <Label Text="SOLD OUT" Style="{StaticResource BadgeText}" TextColor="White" />
+                                                </Border>
+                                            </Grid>
+                                            <VerticalStackLayout Grid.Row="1" Padding="10,8,10,0" Spacing="2">
+                                                <Label Text="{Binding Tile.Name}" FontSize="15" FontFamily="InterSemiBold" MaxLines="2" LineBreakMode="TailTruncation" />
+                                                <Label Text="{Binding Tile.BreakHint}" FontSize="12" TextColor="{StaticResource Teal}" IsVisible="{Binding HasHint}"
+                                                       MaxLines="1" LineBreakMode="TailTruncation" />
+                                            </VerticalStackLayout>
+                                            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Padding="10,0,8,8">
+                                                <Label Text="{Binding PriceText}" FontSize="15" FontFamily="InterBold" TextColor="{StaticResource Heading}"
+                                                       VerticalOptions="Center" />
+                                                <!-- Add mark: the whole tile adds to the cart. -->
+                                                <controls:AppIcon Grid.Column="1" Name="{x:Static icons:Icons.Add}" Size="34" />
+                                            </Grid>
                                         </Grid>
-                                        <VerticalStackLayout Grid.Row="1" Padding="10,8,10,0" Spacing="2">
-                                            <Label Text="{Binding Tile.Name}" FontSize="15" FontFamily="InterSemiBold" MaxLines="2" LineBreakMode="TailTruncation" />
-                                            <Label Text="{Binding Tile.BreakHint}" FontSize="12" TextColor="{StaticResource Teal}" IsVisible="{Binding HasHint}"
-                                                   MaxLines="1" LineBreakMode="TailTruncation" />
-                                        </VerticalStackLayout>
-                                        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Padding="10,0,8,8">
-                                            <Label Text="{Binding PriceText}" FontSize="15" FontFamily="InterBold" TextColor="{StaticResource Heading}"
-                                                   VerticalOptions="Center" />
-                                            <!-- Add mark: the whole tile adds to the cart. -->
-                                            <controls:AppIcon Grid.Column="1" Name="{x:Static icons:Icons.Add}" Size="34" />
-                                        </Grid>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </FlexLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
+                    </VerticalStackLayout>
                 </ScrollView>
             </Grid>
 
