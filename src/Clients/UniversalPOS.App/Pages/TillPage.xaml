@@ -7,6 +7,7 @@
              xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              x:Class="UniversalPOS.App.Pages.TillPage"
              xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
+             xmlns:pages="clr-namespace:UniversalPOS.App.Pages"
              x:DataType="vm:TillViewModel"
              Title="{Binding PageTitle}">
     <ContentPage.Resources>
@@ -31,6 +32,45 @@
             <Setter Property="MinimumHeightRequest" Value="40" />
             <Setter Property="Padding" Value="0" />
         </Style>
+
+        <!-- Product on a counter terminal (Z108): a low, wide card, so several rows fit above the sale. TillPage.xaml.cs uses it. -->
+        <DataTemplate x:Key="CounterTile" x:DataType="vm:TileRow">
+            <!-- The gap is padding, because FlexLayout counts margins twice and then squeezes the card. -->
+            <Grid Padding="0,0,8,8" HeightRequest="96" FlexLayout.Shrink="0"
+                  WidthRequest="{Binding TileWidth, Source={RelativeSource AncestorType={x:Type pages:TillPage}}, x:DataType=pages:TillPage}">
+                <Border Style="{StaticResource Card}" Padding="0" Opacity="{Binding TileOpacity}">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding AddTileCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                              CommandParameter="{Binding .}" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="64,*" ColumnSpacing="10">
+                        <Grid BackgroundColor="{StaticResource SoftBackground}">
+                            <Image Source="{Binding ImagePath}" Aspect="AspectFill" IsVisible="{Binding HasImage}" />
+                            <Label Text="{Binding Initials}" TextColor="{StaticResource Primary}" FontSize="22" FontFamily="InterExtraBold"
+                                   HorizontalOptions="Center" VerticalOptions="Center"
+                                   IsVisible="{Binding HasImage, Converter={StaticResource InvertedBoolConverter}}" />
+                        </Grid>
+                        <Grid Grid.Column="1" RowDefinitions="*,Auto" Padding="0,5,8,5">
+                            <Label Text="{Binding Tile.Name}" FontSize="15" FontFamily="InterSemiBold" MaxLines="2" LineBreakMode="TailTruncation" />
+                            <VerticalStackLayout Grid.Row="1">
+                                <Label Text="{Binding PriceText}" FontSize="16" FontFamily="InterBold" TextColor="{StaticResource Heading}" MaxLines="1"
+                                       LineBreakMode="TailTruncation" />
+                                <!-- Stock (colour always with words) and the wholesale price. -->
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <Label Text="{Binding Tile.OnHandText, StringFormat='Stock {0}'}" Style="{StaticResource BadgeText}"
+                                           TextColor="{StaticResource SuccessText}" MaxLines="1" LineBreakMode="NoWrap" IsVisible="{Binding IsOk}" />
+                                    <Label Text="{Binding Tile.OnHandText, StringFormat='Low · {0}'}" Style="{StaticResource BadgeText}"
+                                           TextColor="{StaticResource WarningText}" MaxLines="1" LineBreakMode="NoWrap" IsVisible="{Binding IsLow}" />
+                                    <Label Text="SOLD OUT" Style="{StaticResource BadgeText}" TextColor="{StaticResource Danger}" IsVisible="{Binding SoldOut}" />
+                                    <Label Grid.Column="1" Text="{Binding Tile.BreakHint}" FontSize="12" TextColor="{StaticResource Teal}"
+                                           MaxLines="1" LineBreakMode="TailTruncation" IsVisible="{Binding HasHint}" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </DataTemplate>
     </ContentPage.Resources>
 
     <Grid x:Name="Root" ColumnDefinitions="3*,2*" RowDefinitions="*" ColumnSpacing="16" RowSpacing="12" Padding="{OnIdiom Phone=10, Default=16}">
@@ -40,7 +80,7 @@
         <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="{OnIdiom Phone=6, Default=10}">
             <!-- Header: the options wrap below the title. Phones leave the title out (the top bar already says Sell). -->
             <FlexLayout Wrap="Wrap" AlignItems="Center" JustifyContent="SpaceBetween">
-                <HorizontalStackLayout Spacing="6" Margin="0,0,8,0" IsVisible="{OnIdiom Phone=False, Default=True}">
+                <HorizontalStackLayout x:Name="CartTitle" Spacing="6" Margin="0,0,8,0" IsVisible="{OnIdiom Phone=False, Default=True}">
                     <controls:AppIcon Name="{x:Static icons:Icons.Sell}" Size="22" />
                     <Label Text="Current sale" FontFamily="InterBold" FontSize="20" TextColor="{StaticResource Heading}" VerticalOptions="Center"
                            LineBreakMode="NoWrap" />
@@ -82,6 +122,12 @@
                     <Label Text="Wholesale all" VerticalOptions="Center" FontSize="14" TextColor="{StaticResource Muted}" LineBreakMode="NoWrap" />
                     <Switch IsToggled="{Binding WholesaleAll}" IsEnabled="{Binding CanEditCart}" VerticalOptions="Center" />
                     <Button x:Name="DrawerButton" Text="Drawer" Style="{StaticResource Small}" Command="{Binding OpenDrawerScreenCommand}" LineBreakMode="NoWrap" />
+                </HorizontalStackLayout>
+                <!-- Counter terminals (Z108) only: Hold and Clear move in here, and "Full list" gives the sale the whole screen. -->
+                <HorizontalStackLayout x:Name="CounterActions" Spacing="6" IsVisible="False">
+                    <HorizontalStackLayout x:Name="CounterCartButtons" Spacing="6" IsVisible="{Binding CanEditCart}" />
+                    <Button x:Name="FullListButton" Text="Full list" Style="{StaticResource Small}" LineBreakMode="NoWrap"
+                            Clicked="OnFullListClicked" IsVisible="{Binding HasLines}" />
                 </HorizontalStackLayout>
             </FlexLayout>
 
@@ -288,24 +334,24 @@
                     <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="More…" Style="{StaticResource Small}" LineBreakMode="NoWrap"
                             Command="{Binding OrderMoreCommand}" IsVisible="{Binding HasOrder}" />
                 </FlexLayout>
-                <Border Style="{StaticResource SoftPanel}" Padding="{OnIdiom Phone='12,6', Default='14,12'}">
+                <Border x:Name="TotalPanel" Style="{StaticResource SoftPanel}" Padding="{OnIdiom Phone='12,6', Default='14,12'}">
                     <Grid ColumnDefinitions="*,Auto">
                         <VerticalStackLayout VerticalOptions="Center">
                             <Label Text="Total" FontFamily="InterSemiBold" FontSize="15" TextColor="{StaticResource Muted}" />
-                            <Label Text="{Binding SummaryText}" Style="{StaticResource Caption}" FontSize="13" />
+                            <Label x:Name="SummaryLabel" Text="{Binding SummaryText}" Style="{StaticResource Caption}" FontSize="13" />
                         </VerticalStackLayout>
-                        <Label Grid.Column="1" Text="{Binding TotalText}" FontFamily="InterExtraBold" FontSize="{OnIdiom Phone=28, Default=34}" TextColor="{StaticResource Heading}"
+                        <Label x:Name="TotalLabel" Grid.Column="1" Text="{Binding TotalText}" FontFamily="InterExtraBold" FontSize="{OnIdiom Phone=28, Default=34}" TextColor="{StaticResource Heading}"
                                VerticalOptions="Center" />
                     </Grid>
                 </Border>
             </VerticalStackLayout>
 
-            <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding CanEditCart}">
-                <Button Text="Pay" FontSize="24" MinimumHeightRequest="{OnIdiom Phone=56, Default=64}" Style="{StaticResource SuccessButton}" Command="{Binding PayCommand}"
+            <Grid x:Name="PayRow" Grid.Row="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding CanEditCart}">
+                <Button x:Name="PayButton" Text="Pay" FontSize="24" MinimumHeightRequest="{OnIdiom Phone=56, Default=64}" Style="{StaticResource SuccessButton}" Command="{Binding PayCommand}"
                         IsEnabled="{Binding HasLines}" />
-                <Button Grid.Column="1" Text="Hold" Style="{StaticResource SecondaryButton}" Command="{Binding HoldCommand}" IsEnabled="{Binding HasLines}"
+                <Button x:Name="HoldButton" Grid.Column="1" Text="Hold" Style="{StaticResource SecondaryButton}" Command="{Binding HoldCommand}" IsEnabled="{Binding HasLines}"
                         LineBreakMode="NoWrap" MinimumWidthRequest="80" IsVisible="{Binding CanHold}" />
-                <Button Grid.Column="2" Text="Clear" Style="{StaticResource SecondaryButton}" Command="{Binding ClearCommand}" IsEnabled="{Binding HasLines}"
+                <Button x:Name="ClearButton" Grid.Column="2" Text="Clear" Style="{StaticResource SecondaryButton}" Command="{Binding ClearCommand}" IsEnabled="{Binding HasLines}"
                         LineBreakMode="NoWrap" MinimumWidthRequest="80" />
             </Grid>
         </Grid>
@@ -334,7 +380,7 @@
                                    ReturnCommand="{Binding SubmitCommand}" BackgroundColor="Transparent" />
                         </Grid>
                     </Border>
-                    <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Orders" Style="{StaticResource Small}" LineBreakMode="NoWrap"
+                    <Button x:Name="OrdersButton" FlexLayout.Grow="1" Margin="0,0,8,8" Text="Orders" Style="{StaticResource Small}" LineBreakMode="NoWrap"
                             Command="{Binding ShowOrdersCommand}" IsVisible="{Binding FoodEnabled}" />
                     <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Held carts" Style="{StaticResource Small}" LineBreakMode="NoWrap"
                             Command="{Binding ShowHeldCommand}" />
@@ -344,8 +390,11 @@
                             Command="{Binding OpenServicesCommand}" IsVisible="{Binding ShowServices}" />
                     <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Today's menu" Style="{StaticResource Small}" LineBreakMode="NoWrap"
                             Command="{Binding OpenTodaysMenuCommand}" IsVisible="{Binding FoodEnabled}" />
+                    <!-- Counter terminals only: opens the row with Drawer, Held carts, Sales and the others. -->
+                    <Button x:Name="MoreButton" Margin="0,0,8,8" Text="More" Style="{StaticResource Small}" LineBreakMode="NoWrap"
+                            Clicked="OnMoreClicked" IsVisible="False" />
                 </FlexLayout>
-                <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                <ScrollView x:Name="CategoryRow" Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Categories}" Spacing="6">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:ChipRow">
@@ -364,12 +413,12 @@
                         </BindableLayout.ItemTemplate>
                     </HorizontalStackLayout>
                 </ScrollView>
-                <ScrollView Grid.Row="2">
+                <ScrollView x:Name="TileScroll" Grid.Row="2">
                     <VerticalStackLayout>
-                        <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" IsVisible="{OnIdiom Phone=True, Default=False}">
+                        <ScrollView x:Name="ToolsRow" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" IsVisible="{OnIdiom Phone=True, Default=False}">
                             <HorizontalStackLayout x:Name="PhoneTools" />
                         </ScrollView>
-                        <FlexLayout BindableLayout.ItemsSource="{Binding Tiles}" Wrap="Wrap" JustifyContent="Start" AlignContent="Start">
+                        <FlexLayout x:Name="TileList" BindableLayout.ItemsSource="{Binding Tiles}" Wrap="Wrap" JustifyContent="Start" AlignContent="Start">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:TileRow">
                                     <Border Style="{StaticResource Card}" WidthRequest="{OnIdiom Phone=160, Default=168}" HeightRequest="{OnIdiom Phone=176, Default=232}" Margin="0,0,10,10" Padding="0"
