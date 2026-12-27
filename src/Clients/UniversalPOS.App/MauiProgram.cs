@@ -71,7 +71,7 @@ public static class MauiProgram
 
         // Cloud API: reachability, device enrolment and tokens (Sprint 02).
         var apiBase = builder.Configuration["ApiBaseUrl"];
-        services.AddUniversalPosCloudClient(Uri.TryCreate(apiBase, UriKind.Absolute, out var uri) ? uri : null);
+        services.AddUniversalPosCloudClient(Uri.TryCreate(apiBase, UriKind.Absolute, out var uri) ? uri : null, AppInfo.Current.VersionString);
 
         // App updates: manifest on the update server, installers verified by SHA-256 (docs/DEVELOPMENT.md §6c).
         var manifestUrl = builder.Configuration["UpdateManifestUrl"];

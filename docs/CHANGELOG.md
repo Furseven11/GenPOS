@@ -3,6 +3,13 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.33.5 and server: the portal shows the last sync (unreleased) — minor
+
+- Owner portal, *Devices* and *Dashboard*: **Last sync** is the last time the device finished syncing, also when it had nothing new to send.
+  **Last new record** is the old "Last upload". Before, a till without new sales looked as if it had stopped syncing. Works with apps already installed.
+- The app says its version with every sync, so the portal shows an update within minutes and not only after the next sale (needs app 0.33.5).
+- The provider portal still shows the last new record. No migration, no new package. No change to receipts, totals or tax.
+
 ## 0.33.4: Sell screen on phones (unreleased) — minor
 
 - Phones: the Sell and Carinderia tills use the layout made for the Z108. Products are on top, one per row, with the whole name, price and stock;

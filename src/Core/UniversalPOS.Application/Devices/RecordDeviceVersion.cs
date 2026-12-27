@@ -5,23 +5,23 @@ using UniversalPOS.Application.Abstractions.Devices;
 namespace UniversalPOS.Application.Devices;
 
 /// <summary>
-/// Server side: keeps the app version a device reports with its uploads, so the portal shows the version it runs now
-/// and not the one it had when it was linked. Display only; never used for access. Unknown text is ignored.
+/// Server side: keeps when a device last synced and the app version it reports, so the portal shows a device that has nothing
+/// new to send as connected, with the version it runs now. Display only; never used for access. Unknown text is ignored.
 /// </summary>
 public sealed partial class RecordDeviceVersionHandler(ICloudDeviceStore store, IClock clock)
 {
+    /// <summary>Devices sync every 2 minutes; contacts closer together than this are not written again.</summary>
+    public static readonly TimeSpan Step = TimeSpan.FromMinutes(1);
+
     public async Task HandleAsync(Guid deviceId, string? appVersion, CancellationToken cancellationToken = default)
     {
-        if (appVersion is null || !VersionText().IsMatch(appVersion))
-        {
-            return;
-        }
-
+        var version = appVersion is not null && VersionText().IsMatch(appVersion) ? appVersion : null;
         await store.ExecuteAsync(async ct =>
         {
-            if (await store.GetDeviceAsync(deviceId, ct) is { } device && device.AppVersion != appVersion)
+            if (await store.GetDeviceAsync(deviceId, ct) is { } device
+                && ((version is not null && device.AppVersion != version) || clock.UtcNow - device.LastSeenAt >= Step))
             {
-                device.RecordSeen(appVersion, clock.UtcNow);
+                device.RecordSeen(version ?? device.AppVersion, clock.UtcNow);
             }
         }, cancellationToken);
     }

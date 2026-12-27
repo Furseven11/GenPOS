@@ -20,7 +20,7 @@ public static class DependencyInjection
     }
 
     /// <summary>HTTP clients for talking to the Cloud API from a device.</summary>
-    public static IServiceCollection AddUniversalPosCloudClient(this IServiceCollection services, Uri? apiBaseUrl)
+    public static IServiceCollection AddUniversalPosCloudClient(this IServiceCollection services, Uri? apiBaseUrl, string? appVersion = null)
     {
         services.AddHttpClient<ICloudHealthProbe, CloudHealthProbe>(c =>
         {
@@ -39,6 +39,10 @@ public static class DependencyInjection
         {
             c.BaseAddress = apiBaseUrl;
             c.Timeout = TimeSpan.FromSeconds(60);
+            if (!string.IsNullOrWhiteSpace(appVersion))
+            {
+                c.DefaultRequestHeaders.TryAddWithoutValidation(Contracts.Devices.DeviceSigning.AppVersionHeader, appVersion);
+            }
         }).AddHttpMessageHandler<DeviceAuthHandler>();
         services.AddHttpClient<ICloudCounterApi, CloudCounterClient>(c =>
         {

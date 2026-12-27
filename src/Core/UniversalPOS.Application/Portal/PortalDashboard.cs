@@ -153,9 +153,9 @@ public sealed class PortalDashboardHandler(IPortalQueries queries, IPortalReport
             {
                 attention.Add(new("device", $"{d.Name} ({d.StoreName}) has not uploaded anything yet.", "/devices"));
             }
-            else if (now - d.LastUploadAt > QuietDevice)
+            else if (now - d.LastSyncAt > QuietDevice)
             {
-                attention.Add(new("device", $"{d.Name} ({d.StoreName}) last uploaded {Ago(now - d.LastUploadAt.Value)} ago.", "/devices"));
+                attention.Add(new("device", $"{d.Name} ({d.StoreName}) last synced {Ago(now - d.LastSyncAt!.Value)} ago.", "/devices"));
             }
         }
 

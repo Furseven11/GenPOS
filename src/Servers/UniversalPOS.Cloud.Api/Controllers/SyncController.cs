@@ -121,6 +121,8 @@ public sealed class SyncController(
             return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
         }
 
+        // Every sync ends here, also with nothing to upload: the portal sees that the device is connected.
+        await versions.HandleAsync(device.Value.DeviceId, Request.Headers[DeviceSigning.AppVersionHeader].ToString(), cancellationToken);
         return Ok(await pullHandler.HandleAsync(device.Value.TenantId, after, max, cancellationToken));
     }
 
