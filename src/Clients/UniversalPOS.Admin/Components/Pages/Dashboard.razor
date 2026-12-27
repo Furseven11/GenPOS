@@ -69,7 +69,7 @@
                             <span class="rows-main"><strong>@d.Name</strong><span class="muted small">@d.StoreName</span></span>
                             <span class="rows-end">
                                 <Badge Kind="@DeviceState.Kind(d, Clock.UtcNow)" Text="@DeviceState.Text(d, Clock.UtcNow)" />
-                                @if (d.LastUploadAt is { } up) { <span class="muted small">@PortalDashboardHandler.Ago(Clock.UtcNow - up) ago</span> }
+                                @if (d.LastSyncAt is { } up) { <span class="muted small">@PortalDashboardHandler.Ago(Clock.UtcNow - up) ago</span> }
                             </span>
                         </li>
                     }

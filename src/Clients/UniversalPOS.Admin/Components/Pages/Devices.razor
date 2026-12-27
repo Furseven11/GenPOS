@@ -45,7 +45,8 @@
                 <div class="device-name"><strong>@d.Name</strong><span class="muted small">@d.StoreName</span></div>
                 <Badge Kind="@DeviceState.Kind(d, Clock.UtcNow)" Text="@DeviceState.Text(d, Clock.UtcNow)" />
                 <dl class="facts">
-                    <div><dt>Last upload</dt><dd>@Fmt.When(d.LastUploadAt, Zone)</dd></div>
+                    <div><dt>Last sync</dt><dd>@Fmt.When(d.LastSyncAt, Zone)</dd></div>
+                    <div><dt>Last new record</dt><dd>@Fmt.When(d.LastUploadAt, Zone)</dd></div>
                     <div><dt>App</dt><dd>@d.AppVersion on @d.Platform</dd></div>
                     <div><dt>Records received</dt><dd>@Fmt.Count(d.Done + d.Waiting)</dd></div>
                     <div><dt>Set aside</dt><dd>@if (d.Parked > 0) { <a href="devices/parked">@Fmt.Count(d.Parked)</a> } else { <text>0</text> }</dd></div>

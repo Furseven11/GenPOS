@@ -114,6 +114,9 @@ public static class DeviceSigning
     /// <summary>Header carrying the device's signature over <see cref="PushPayload"/> on <c>POST /api/sync/push</c>.</summary>
     public const string PushSignatureHeader = "X-Upos-Signature";
 
+    /// <summary>The running app's version, sent with every sync request. Shown on the portal only; never used for access.</summary>
+    public const string AppVersionHeader = "X-Upos-App-Version";
+
     /// <summary>
     /// What a device signs for a sync batch: the SHA-256 of the exact request body bytes, so nothing in the batch can be
     /// changed on the way without the server noticing (Sprint 10).

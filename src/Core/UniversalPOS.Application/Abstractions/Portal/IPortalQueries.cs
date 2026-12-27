@@ -33,7 +33,11 @@ public sealed record PortalDevice(
     int Done,
     int Parked,
     bool IsBlocked,
-    DateTimeOffset? BlockedAt);
+    DateTimeOffset? BlockedAt)
+{
+    /// <summary>The last complete sync, also when there was nothing new to send. Null until the first upload.</summary>
+    public DateTimeOffset? LastSyncAt => LastUploadAt is { } up && LastSeenAt is { } seen && seen > up ? seen : LastUploadAt;
+}
 
 public sealed record PortalParkedRecord(Guid Id, string DeviceName, string EventType, DateTimeOffset OccurredAt, DateTimeOffset ReceivedAt, string? Error);
 

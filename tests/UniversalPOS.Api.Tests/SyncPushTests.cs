@@ -61,6 +61,45 @@ public sealed class SyncPushTests(ApiFactory factory)
         (await AppVersionAsync(deviceId)).ShouldBe("0.21.0.22");
     }
 
+    [Fact]
+    public async Task A_device_with_nothing_to_upload_still_shows_its_contact_and_version()
+    {
+        var (client, deviceId, device) = await EnrolledClientAsync();
+        using var _ = client;
+        using var __ = device;
+        var before = await AppVersionAsync(deviceId);
+        await SetLastSeenAsync(deviceId, DateTimeOffset.UtcNow.AddDays(-2));
+
+        // Apps up to 0.33.4 don't say their version here: the contact counts, the version stays.
+        (await client.GetAsync(new Uri("/api/sync/pull", UriKind.Relative))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await LastSeenAsync(deviceId)).ShouldBeGreaterThan(DateTimeOffset.UtcNow.AddMinutes(-5));
+        (await AppVersionAsync(deviceId)).ShouldBe(before);
+
+        // An updated app shows its new version at once, also right after the last contact.
+        client.DefaultRequestHeaders.Add(DeviceSigning.AppVersionHeader, "0.33.5.43");
+        (await client.GetAsync(new Uri("/api/sync/pull", UriKind.Relative))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await AppVersionAsync(deviceId)).ShouldBe("0.33.5.43");
+    }
+
+    private async Task SetLastSeenAsync(Guid deviceId, DateTimeOffset at)
+    {
+        await using var conn = new NpgsqlConnection(factory.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("UPDATE identity.devices SET last_seen_at = @at WHERE id = @id", conn);
+        cmd.Parameters.AddWithValue("at", at);
+        cmd.Parameters.AddWithValue("id", deviceId);
+        (await cmd.ExecuteNonQueryAsync()).ShouldBe(1);
+    }
+
+    private async Task<DateTimeOffset> LastSeenAsync(Guid deviceId)
+    {
+        await using var conn = new NpgsqlConnection(factory.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("SELECT last_seen_at FROM identity.devices WHERE id = @id", conn);
+        cmd.Parameters.AddWithValue("id", deviceId);
+        return new DateTimeOffset((DateTime)(await cmd.ExecuteScalarAsync())!);
+    }
+
     private async Task<string> AppVersionAsync(Guid deviceId)
     {
         await using var conn = new NpgsqlConnection(factory.ConnectionString);

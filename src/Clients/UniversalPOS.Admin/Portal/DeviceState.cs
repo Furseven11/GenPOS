@@ -19,5 +19,5 @@ public static class DeviceState
 
     public static string Icon(PortalDevice d) => d.Platform == nameof(Domain.Devices.DevicePlatform.Windows) ? "computer" : "point_of_sale";
 
-    private static bool Quiet(PortalDevice d, DateTimeOffset now) => now - d.LastUploadAt > PortalDashboardHandler.QuietDevice;
+    private static bool Quiet(PortalDevice d, DateTimeOffset now) => now - d.LastSyncAt > PortalDashboardHandler.QuietDevice;
 }
