@@ -25,6 +25,7 @@
 | `https://pos.fourseventechnology.com/updates/…` | Signed APK/MSIX files + update manifest (static, read-only) |
 | `https://pos.fourseventechnology.com/health` | Public liveness check (no data) |
 | `http://localhost:5084` through SSH only | Provider portal (Sprint 16). Never public |
+| `https://<server LAN address>:5443`, chosen PCs only | The same portal on the office network or VPN, off until switched on (`deployment/cloud/README.md`) |
 
 Nginx routes by path. One DNS record and one Let's Encrypt certificate. API calls use bearer tokens; the
 portal uses its own cookies scoped to `/` with `Secure; HttpOnly; SameSite=Strict`. If the API ever

@@ -3,7 +3,7 @@
 Plan and reasons: `docs/SPRINT-10.md` §3. Using Claude Code on the server? Give it `SERVER-SETUP-FOR-CLAUDE-CODE.md`. Claude never logs in to the server: the owner (or the admin account) runs
 these commands. Nothing here holds a secret; the real `.env` is created on the server, mode 600.
 
-What runs: `tm-provider` (provider portal, on the server itself only, see below), `tm-postgres` (PostgreSQL 17, no published port, 1 GB cap), `tm-api` (Cloud API, 512 MB cap) and
+What runs: `tm-provider` (provider portal, on the server itself and, if switched on, for chosen PCs, see below), `tm-postgres` (PostgreSQL 17, no published port, 1 GB cap), `tm-api` (Cloud API, 512 MB cap) and
 `tm-portal` (owner portal, 512 MB cap), both read-only and non-root, under the user **`fursevenpos`** with its **own
 rootless Docker**. The root Docker, Caddy, `kwatroserv` and the other containers are not touched. On the office LAN
 only: the API at `http://<LAN IP>:5082`, the portal at `http://<LAN IP>:5083`.
@@ -99,12 +99,38 @@ it; if it is lost, everyone sets up the authenticator again (step 4).
 
 ## Provider portal
 
-Your own portal over all clients (`docs/SPRINT-16.md`). It is not on the internet or the office network: it opens only on a device that has an
-SSH key for this server.
+Your own portal over all clients (`docs/SPRINT-16.md`). It is never on the internet. There are two ways in, both with your password and
+authenticator code.
 
-1. Once, on the server, make your sign-in (it prints a temporary password once):
-   `... tm-admin.sh provider-user create --email <your email> --name "<your name>"`
-2. Once, on the server as posadmin: let SSH pass this one port and nothing else. Without it the tunnel says
+Once, on the server, make your sign-in (it prints a temporary password once):
+`... tm-admin.sh provider-user create --email <your email> --name "<your name>"`
+
+### A. From the PCs you choose, on the office network or its VPN
+
+Off until you switch it on. Encrypted, at `https://192.168.1.78:5443`; every device that is not on your list is stopped by the firewall.
+As posadmin on the server:
+
+```bash
+sudo bash /srv/tindahanmate/app/deployment/cloud/scripts/06-provider-lan.sh on     # first time; later: sudo tm-admin-portal on
+sudo tm-admin-portal allow 192.168.0.111 "Office PC"
+sudo tm-admin-portal pc        # prints one line to paste in PowerShell on each PC, so it trusts the portal's certificate
+```
+
+| Command (`sudo tm-admin-portal ...`) | Does |
+|---|---|
+| `tries` | Addresses that were stopped in the last hour. Open the address on a new PC first, then look here: this is the address to allow, also over VPN |
+| `allow <address> "<name>"` / `remove <address>` / `list` | Who may reach the sign-in page. A range up to /24 is possible, for example a VPN's own |
+| `off` / `on` | Close or open it. The list is kept; way B always works |
+| `renew` | New certificate, after 2 years or when `tm-watch.sh` says so. Every PC then needs the new `pc` line |
+
+- Give an allowed PC a fixed address in the router. Otherwise its address can pass to another device, which then reaches the sign-in page.
+- If the VPN shows every user under the router's address, allowing that address lets all VPN users reach the sign-in page.
+- A phone or tablet shows a certificate warning, because the line is for Windows only.
+- Switching it on or off restarts `tm-provider` only. Updates with `install.sh` keep it as it is.
+
+### B. Through SSH, from a device that has an SSH key for this server
+
+1. Once, on the server as posadmin: let SSH pass this one port and nothing else. Without it the tunnel says
    `administratively prohibited: open failed` when the server's SSH settings block forwarding.
 
    ```bash
@@ -118,13 +144,13 @@ SSH key for this server.
    ```
 
    Keep the SSH window you have open until a second one signs in. To undo: delete the file and reload ssh again.
-3. On the office PC (PowerShell) or the tablet (Termux), open the tunnel and leave it open:
+2. On the office PC (PowerShell) or the tablet (Termux), open the tunnel and leave it open:
    `ssh -N -L 5084:127.0.0.1:5084 posadmin@192.168.1.78`
-4. On the same device open `http://localhost:5084`. The first time, choose your own password and scan the QR code with an authenticator app.
-5. Finished: sign out, then close the tunnel with Ctrl+C.
+3. On the same device open `http://localhost:5084`. The first time, choose your own password and scan the QR code with an authenticator app.
+4. Finished: sign out, then close the tunnel with Ctrl+C.
 
 Lost the password or phone: `tm-admin.sh provider-user reset --email <your email>`. Someone leaves: `provider-user disable`.
-Never publish port 5084 on another address, and never add `tm-provider` to Caddy or the tunnel.
+Never publish port 5084 (not encrypted) on another address, and never add `tm-provider`, port 5084 or port 5443 to Caddy, the tunnel or the router's port forwarding.
 
 Emailed links for owners need the mailbox in `.env` (`SMTP_USER`, `SMTP_PASSWORD`, see [SIGN-UP.md](SIGN-UP.md)); sign-up can stay closed.
 

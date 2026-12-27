@@ -14,6 +14,10 @@ COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$APP/deployment/cloud/docker-
 if grep -q '^CLOUDFLARE_TUNNEL_TOKEN=.\+' "$ENV_FILE" 2>/dev/null; then
   COMPOSE+=(--profile internet)
 fi
+# The provider portal on the office network too, once 06-provider-lan.sh switched it on.
+if grep -q '^PROVIDER_LAN=on$' "$ENV_FILE" 2>/dev/null; then
+  COMPOSE+=(-f "$APP/deployment/cloud/docker-compose.provider-lan.yml")
+fi
 export DOCKER_HOST=${DOCKER_HOST:-unix://$XDG_RUNTIME_DIR/docker.sock}
 
 [[ $(id -un) == fursevenpos ]] || { echo "Run as fursevenpos (see the first lines of this script)."; exit 1; }
@@ -78,6 +82,7 @@ bash "$APP/deployment/cloud/scripts/tm-db-roles.sh"
 bash "$APP/deployment/cloud/scripts/tm-db-roles.sh"   # again: rights on the tables the update added
 
 echo "== Start"
+if grep -q '^PROVIDER_LAN=on$' "$ENV_FILE"; then bash "$APP/deployment/cloud/scripts/tm-provider-lan.sh" cert; fi
 "${COMPOSE[@]}" up -d --no-build
 trap - EXIT
 
@@ -106,7 +111,8 @@ for i in $(seq 1 30); do
     echo "Portal:    http://$LAN:5083/  (first owner: tm-admin.sh portal-user create ...)"
     curl -fsS --retry 10 --retry-delay 2 --retry-all-errors "http://localhost:5084/health" >/dev/null 2>&1 \
       || echo "WARNING: the provider portal did not answer; see: docker logs --tail 40 tm-provider"
-    echo "Provider:  http://localhost:5084/ through SSH only (README \"Provider portal\"; first sign-in: tm-admin.sh provider-user create ...)"
+    if grep -q '^PROVIDER_LAN=on$' "$ENV_FILE"; then echo "Provider:  https://$LAN:5443/ for the PCs in 'sudo tm-admin-portal list'"; fi
+    echo "Provider:  http://localhost:5084/ through SSH (README \"Provider portal\"; first sign-in: tm-admin.sh provider-user create ...)"
     "${COMPOSE[@]}" ps
     bash "$APP/deployment/cloud/scripts/tm-watch.sh" status
     exit 0

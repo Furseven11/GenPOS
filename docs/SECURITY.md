@@ -137,7 +137,8 @@ Fingerprint (0.30.0, `FingerprintHandler`, `AndroidFingerprintVault`), Android 1
 - Separate DB logins (Sprint 11, `deployment/cloud/db-roles.sql`): `tm_migrate` (DDL), `tm_api` and `tm_portal` (rows only,
   RLS forced, can't switch it off), `tm_support` (all accounts, only in the short-lived container of `tm-admin.sh`, every
   command audited). No service uses the superuser.
-- Provider portal (Sprint 16, `docs/SPRINT-16.md`): a separate site on 127.0.0.1, opened through SSH, with password + single-use authenticator
+- Provider portal (Sprint 16, `docs/SPRINT-16.md`): a separate site on 127.0.0.1, opened through SSH or, if switched on, over TLS
+  by the devices on the firewall's list (`06-provider-lan.sh`; never the internet), with password + single-use authenticator
   code, asked again for risky changes. `tm_provider` has no right on client tables; `tm_visit` reads report columns of one business only
   while `platform.visit_open()` is true, which only that business's owner can start. `ProviderSeparationTests` lists every right: a new one
   fails the test and is a privacy decision. Client reset links are made and emailed by the owner portal; the provider never sees them.
