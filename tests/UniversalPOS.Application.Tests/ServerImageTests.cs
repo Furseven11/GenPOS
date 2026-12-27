@@ -41,4 +41,29 @@ public class ServerImageTests
 
         lines.Single(l => l.StartsWith("RUN dotnet publish ", StringComparison.Ordinal)).ShouldEndWith("-o /app -p:UseAppHost=false && chmod -R a+rX /app");
     }
+
+    /// <summary>The provider portal manages every client. On the office network it may answer encrypted only, and never through the tunnel.</summary>
+    [Fact]
+    public void The_provider_portal_leaves_the_server_only_encrypted()
+    {
+        var cloud = Path.Combine(ComplianceGuardTests.FindRepoRoot(), "deployment", "cloud");
+        string[] Ports(string file) => File.ReadLines(Path.Combine(cloud, file)).Select(l => l.Trim())
+            .Where(l => l.StartsWith("- \"", StringComparison.Ordinal) && (l.Contains(":5084:", StringComparison.Ordinal) || l.Contains(":5443:", StringComparison.Ordinal))).ToArray();
+
+        Ports("docker-compose.yml").ShouldBe(["- \"127.0.0.1:5084:8080\""]);
+        Ports("docker-compose.provider-lan.yml").ShouldBe(["- \"${LAN_BIND:?set LAN_BIND in .env}:5443:8443\""]);
+        var lan = File.ReadAllText(Path.Combine(cloud, "docker-compose.provider-lan.yml"));
+        lan.ShouldContain("Kestrel__Endpoints__Lan__Url: \"https://+:8443\"");
+        lan.ShouldNotContain("networks:");
+        File.ReadAllText(Path.Combine(cloud, "edge", "Caddyfile")).ShouldNotContain("tm-provider");
+    }
+
+    [Fact]
+    public void An_update_keeps_the_provider_portal_open_for_the_chosen_pcs()
+    {
+        var install = File.ReadAllText(Path.Combine(ComplianceGuardTests.FindRepoRoot(), "deployment", "cloud", "scripts", "install.sh"));
+
+        install.ShouldContain("docker-compose.provider-lan.yml");
+        install.ShouldContain("tm-provider-lan.sh\" cert");
+    }
 }

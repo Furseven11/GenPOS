@@ -13,8 +13,9 @@ the most secure approach, with each client's privacy protected. Server only: no 
 3. **PostgreSQL enforces both.** Login `tm_provider` has no right on any client table, only on its own tables and functions. Login
    `tm_visit` is read-only on some columns of 11 tables, and its security rule needs a running visit of that one business. The website
    can't switch either off.
-4. **Not on the internet.** It answers on the server's own 127.0.0.1 only and is opened through SSH, so a device needs the server's SSH key
-   first, then the password, then the authenticator code.
+4. **Not on the internet.** It answers on the server's own 127.0.0.1, opened through SSH with the server's SSH key. Since Dec 27, 2026 (owner's
+   request) it can also be opened on the office network and its VPN, encrypted, at `https://192.168.1.78:5443`: only by the devices on the
+   owner's list, off until switched on. The password and the authenticator code are asked either way.
 5. **The code is asked again** to suspend or resume a client, block a device or reset an owner. A code works once; 5 wrong ones lock the
    sign-in for 15 minutes. A session ends after 30 minutes without use.
 6. **The provider never knows a client's password or link.** The only link the provider sees is the first one of a client that has no records
@@ -53,7 +54,7 @@ See `deployment/cloud/README.md`, *Provider portal*.
 Use a made-up client, not a real one.
 
 1. On the office PC: open the tunnel, open `http://localhost:5084`, sign in with the temporary password, choose your own, scan the QR code.
-2. `http://192.168.1.78:5084` and `https://pos.fourseventechnology.com:5084` must **not** open.
+2. `http://192.168.1.78:5084` and `https://pos.fourseventechnology.com:5084` must **not** open. `https://192.168.1.78:5443` opens only on a PC on the list (`sudo tm-admin-portal list`).
 3. *Clients* shows your own business with a number, plan and devices.
 4. *Add a client* with an email of yours, plan Free trial. Copy the link, open it in a private window, choose a password, set up the authenticator.
    The link must not open a second time.

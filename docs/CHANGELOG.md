@@ -3,6 +3,11 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server: provider portal on the office network (unreleased) — minor
+
+- The provider portal can also open without SSH, at `https://<server>:5443`, on the office network and its VPN. Encrypted, and only for the
+  devices you allow (`sudo tm-admin-portal`). Off until switched on; password and authenticator code as before. No app change, no migration.
+
 ## 0.33.1: cart items visible on phones (unreleased) — minor
 
 - Phones: the cart shows its items in full, also with the "No shift open" message. The message is one line (tap it to open a shift), the cart gets

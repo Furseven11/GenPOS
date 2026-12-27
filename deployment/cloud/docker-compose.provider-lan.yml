@@ -1,0 +1,15 @@
+# Opens the provider portal on the office network as well, encrypted (README "Provider portal", way A). Laid over
+# docker-compose.yml by tm-provider-lan.sh and install.sh while PROVIDER_LAN=on is in .env; never used alone.
+# Which devices get through is decided by the server's firewall (06-provider-lan.sh). The unencrypted port 5084 stays on 127.0.0.1.
+services:
+  tm-provider:
+    environment:
+      # Only these two names are answered: SSH's localhost and the server's own address.
+      AllowedHosts: "localhost;${LAN_BIND:?set LAN_BIND in .env}"
+      # These replace ASPNETCORE_URLS of the image, so the plain one for 127.0.0.1:5084 is named again.
+      Kestrel__Endpoints__Local__Url: "http://+:8080"
+      Kestrel__Endpoints__Lan__Url: "https://+:8443"
+      Kestrel__Endpoints__Lan__Certificate__Path: /keys/lan.crt
+      Kestrel__Endpoints__Lan__Certificate__KeyPath: /keys/lan.key
+    ports:
+      - "${LAN_BIND:?set LAN_BIND in .env}:5443:8443"
