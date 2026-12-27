@@ -110,10 +110,13 @@ public static class MauiProgram
         services.AddSingleton<IKitchenPrinter, KitchenPrinter>();
 #if ANDROID
         services.AddSingleton<IBluetoothPrinterLink, UniversalPOS.App.Platforms.AndroidBluetoothPrinterLink>();
+        services.AddSingleton<IPcPrinterLink, UnsupportedPcPrinterLink>();
 #elif WINDOWS
         services.AddSingleton<IBluetoothPrinterLink, UniversalPOS.App.Platforms.WindowsBluetoothPrinterLink>();
+        services.AddSingleton<IPcPrinterLink, UniversalPOS.App.Platforms.WindowsPcPrinterLink>();
 #else
         services.AddSingleton<IBluetoothPrinterLink, UnsupportedBluetoothPrinterLink>();
+        services.AddSingleton<IPcPrinterLink, UnsupportedPcPrinterLink>();
 #endif
         services.AddSingleton<IProductPhotoStore, ProductPhotoStore>();
         services.AddSingleton<ICameraScanner, CameraScanner>();

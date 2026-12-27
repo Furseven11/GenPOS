@@ -26,5 +26,6 @@
     <Project Path="tests/UniversalPOS.Application.Tests/UniversalPOS.Application.Tests.csproj" />
     <Project Path="tests/UniversalPOS.Domain.Tests/UniversalPOS.Domain.Tests.csproj" />
     <Project Path="tests/UniversalPOS.Infrastructure.Tests/UniversalPOS.Infrastructure.Tests.csproj" />
+    <Project Path="tests/UniversalPOS.Windows.Tests/UniversalPOS.Windows.Tests.csproj" />
   </Folder>
 </Solution>

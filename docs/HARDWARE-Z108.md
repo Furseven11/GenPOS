@@ -97,3 +97,7 @@ Until the ZCS SDK arrives, the Z108 (and any Android or Windows device) can prin
 printer: **Network** (LAN or Wi-Fi, raw TCP port 9100) or **Bluetooth** (classic SPP, paired in Android settings).
 Barcodes (GS k: EAN-13 / Code 128) and QR codes (GS ( k, model 2) use the printer's own commands. Check on the Z108:
 pairing a Bluetooth printer, the "Nearby devices" permission prompt, and a label print.
+
+On **Windows** the app also prints to any ESC/POS printer installed on the PC, such as a USB one (0.33.2): choose *Printer
+connected to this PC (USB)* and pick it from the list. It must show in Windows under *Printers & scanners* with a working driver.
+The bytes go through the Windows spooler unchanged (`WindowsPcPrinterLink`), so the driver's paper settings are not used.

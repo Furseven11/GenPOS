@@ -9,9 +9,15 @@
     <ScrollView>
         <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
             <Label Text="Receipt printer" Style="{StaticResource Title}" />
-            <Label Text="Settings for this device only. Network (LAN or Wi-Fi) and Bluetooth ESC/POS thermal printers are supported. The Z108's built-in printer will be added when the ZCS SDK arrives."
-                   Style="{StaticResource Caption}" />
+            <Label Text="{Binding Introduction}" Style="{StaticResource Caption}" />
             <Picker Title="Printer" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind, Mode=TwoWay}" />
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsPcPrinter}">
+                <Picker Title="Choose the receipt printer" ItemsSource="{Binding InstalledPrinters}" ItemDisplayBinding="{Binding Label, x:DataType=hw:PcPrinterInfo}"
+                        SelectedItem="{Binding SelectedPcPrinter, Mode=TwoWay}" />
+                <Label Text="These are the printers installed in Windows. Choose a thermal receipt printer; ordinary office printers can't print receipts from this app."
+                       Style="{StaticResource Caption}" />
+                <Button Text="Refresh the list" Style="{StaticResource SecondaryButton}" Command="{Binding FindInstalledCommand}" />
+            </VerticalStackLayout>
             <VerticalStackLayout Spacing="8" IsVisible="{Binding IsNetwork}">
                 <Entry Text="{Binding Host}" Placeholder="Printer IP address, e.g. 192.168.1.50" />
                 <Entry Text="{Binding Port}" Placeholder="Port (usually 9100)" Keyboard="Numeric" />
