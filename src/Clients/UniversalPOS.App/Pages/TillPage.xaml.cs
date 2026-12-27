@@ -219,7 +219,13 @@ public partial class TillPage : ContentPage, IQueryAttributable
         ShowCounterPanes();
     }
 
-    private void OnMoreClicked(object? sender, EventArgs e) => ToolsRow.IsVisible = !ToolsRow.IsVisible;
+    /// <summary>The buttons sit above the products, so from the full list More goes back to the products and shows them.</summary>
+    private void OnMoreClicked(object? sender, EventArgs e)
+    {
+        ToolsRow.IsVisible = _fullList || !ToolsRow.IsVisible;
+        _fullList = false;
+        ShowCounterPanes();
+    }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
