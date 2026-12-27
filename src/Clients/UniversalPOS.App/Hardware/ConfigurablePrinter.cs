@@ -5,10 +5,12 @@ namespace UniversalPOS.App.Hardware;
 
 /// <summary>
 /// The receipt printer chosen in Printer settings. "Preview only" prints nothing (the till shows the receipt on screen);
-/// "Network" sends ESC/POS over TCP (LAN or Wi-Fi printers); "Bluetooth" sends it to a paired Bluetooth printer. The ZCS
-/// built-in printer joins here when its SDK arrives.
+/// "Network" sends ESC/POS over TCP (LAN or Wi-Fi printers); "Bluetooth" sends it to a paired Bluetooth printer;
+/// "PcPrinter" sends it to a printer installed in Windows, such as a USB one. The ZCS built-in printer joins here when its
+/// SDK arrives.
 /// </summary>
-public sealed partial class ConfigurablePrinter(IPrinterSettingsStore settings, IBluetoothPrinterLink bluetooth, ILogger<ConfigurablePrinter> logger)
+public sealed partial class ConfigurablePrinter(IPrinterSettingsStore settings, IBluetoothPrinterLink bluetooth, IPcPrinterLink pcPrinters,
+    ILogger<ConfigurablePrinter> logger)
     : IReceiptPrinterService
 {
     public Task<PrinterStatus> GetStatusAsync(CancellationToken cancellationToken = default)
@@ -32,9 +34,12 @@ public sealed partial class ConfigurablePrinter(IPrinterSettingsStore settings, 
         LogPrinted(logger, s.Kind, receipt.Lines.Count);
     }
 
-    private Task SendAsync(PrinterSettings s, byte[] data, CancellationToken cancellationToken) => s.Kind == PrinterKind.Bluetooth
-        ? bluetooth.SendAsync(s.BluetoothAddress!, data, cancellationToken)
-        : EscPos.SendAsync(s.Host!, s.Port, data, cancellationToken);
+    private Task SendAsync(PrinterSettings s, byte[] data, CancellationToken cancellationToken) => s.Kind switch
+    {
+        PrinterKind.Bluetooth => bluetooth.SendAsync(s.BluetoothAddress!, data, cancellationToken),
+        PrinterKind.PcPrinter => pcPrinters.SendAsync(s.PcPrinterName!, data, cancellationToken),
+        _ => EscPos.SendAsync(s.Host!, s.Port, data, cancellationToken),
+    };
 
     public Task PrintTestPageAsync(CancellationToken cancellationToken = default)
     {

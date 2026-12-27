@@ -71,6 +71,21 @@ jobs:
           dotnet build src/Clients/UniversalPOS.Provider -c Debug
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # A real Windows printer whose "paper" is a file, so the test can compare what came out with what was sent.
+      - name: Test printing through Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Start-Service Spooler
+          $env:UPOS_TEST_PRINTER = 'POS-Test'
+          $env:UPOS_TEST_PRINTER_FILE = 'C:\Users\Public\pos-test.prn'
+          Add-PrinterDriver -Name 'Generic / Text Only'
+          Add-PrinterPort -Name $env:UPOS_TEST_PRINTER_FILE
+          Add-Printer -Name $env:UPOS_TEST_PRINTER -DriverName 'Generic / Text Only' -PortName $env:UPOS_TEST_PRINTER_FILE
+          Get-Printer | Format-Table Name, DriverName, PortName
+          dotnet test tests/UniversalPOS.Windows.Tests -c Release --logger "console;verbosity=normal"
+          exit $LASTEXITCODE
+
       - name: Install MAUI workload
         run: dotnet workload install maui
 

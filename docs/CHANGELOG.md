@@ -3,6 +3,13 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.33.2: USB receipt printers on Windows (unreleased) — minor
+
+- Windows: *Receipt printer* has a new choice, **Printer connected to this PC (USB)**, with a list of the printers installed in Windows. Receipts,
+  slips, readings, labels, kitchen tickets and the cash drawer use the chosen one. Android is unchanged.
+- If the printer is off, unplugged, paused or out of paper, the app says so, and that receipt does not come out later as a second copy.
+- No database change, no new package. No change to receipts, totals or tax.
+
 ## Server: provider portal on the office network (unreleased) — minor
 
 - The provider portal can also open without SSH, at `https://<server>:5443`, on the office network and its VPN. Encrypted, and only for the
