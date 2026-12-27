@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.App.ViewModels;
 
@@ -11,6 +12,8 @@ public partial class TillPage : ContentPage, IQueryAttributable
     /// <summary>Below this width (the Z108's portrait screen) the cart sits above the tiles instead of beside them.</summary>
     private const double SideBySideWidth = 900;
 
+    private static bool IsPhone => DeviceInfo.Idiom == DeviceIdiom.Phone;
+
     private readonly TillViewModel _viewModel;
     private bool? _wide;
 
@@ -19,11 +22,13 @@ public partial class TillPage : ContentPage, IQueryAttributable
         Resources.Add("InvertedBoolConverter", new CommunityToolkit.Maui.Converters.InvertedBoolConverter());
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
-        if (DeviceInfo.Idiom == DeviceIdiom.Phone)
+        if (IsPhone)
         {
             ScrollOptionsWithCart();
+            MoveToolsAboveTiles();
         }
 
+        _viewModel.PropertyChanged += OnViewModelChanged;
         Root.SizeChanged += (_, _) => Arrange();
     }
 
@@ -75,6 +80,61 @@ public partial class TillPage : ContentPage, IQueryAttributable
         }
     }
 
+    /// <summary>
+    /// Phones: Drawer, Held carts, Sales and the other buttons share one sideways-scrolling row that scrolls away with the
+    /// tiles. In rows of their own they took the height that the cart items need.
+    /// </summary>
+    private void MoveToolsAboveTiles()
+    {
+        SaleTools.Remove(DrawerButton);
+        ((Layout)SaleTools.Parent).Remove(SaleTools);
+        var tools = new List<View> { DrawerButton };
+        tools.AddRange(ScanRow.Children.OfType<View>().Where(v => v != ScanBox));
+        tools.Add(SaleTools);
+        foreach (var tool in tools)
+        {
+            ScanRow.Remove(tool);
+            tool.Margin = new Thickness(0, 0, 8, 8);
+            PhoneTools.Add(tool);
+        }
+    }
+
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TillViewModel.ShowTiles))
+        {
+            SizeStackedRows();
+        }
+        else if (e.PropertyName == nameof(TillViewModel.Selected) && _viewModel.Selected is not null)
+        {
+            // The list is rebuilt on every change: wait for its new layout before looking up where the line is.
+            Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(100), ShowSelectedLine);
+        }
+    }
+
+    /// <summary>New items go to the end of the cart: bring the selected one into view. Does nothing when it is already visible.</summary>
+    private void ShowSelectedLine()
+    {
+        if (_viewModel.Selected is { } selected && _viewModel.Lines.IndexOf(selected) is >= 0 and var at && at < CartLines.Count
+            && CartLines[at] is Element line)
+        {
+            _ = CartScroll.ScrollToAsync(line, ScrollToPosition.MakeVisible, animated: false);
+        }
+    }
+
+    /// <summary>Phones: the cart gets a little more than half while selling; payment and the other panels get an even half.</summary>
+    private void SizeStackedRows()
+    {
+        if (_wide != false)
+        {
+            return;
+        }
+
+        var (cart, side) = !IsPhone ? (5, 6) : _viewModel.ShowTiles ? (13, 11) : (1, 1);
+        Root.RowDefinitions[0].Height = new GridLength(cart, GridUnitType.Star);
+        Root.RowDefinitions[1].Height = new GridLength(side, GridUnitType.Star);
+    }
+
     /// <summary>Layout only: two columns on wide screens, two rows on narrow ones.</summary>
     private void Arrange()
     {
@@ -101,9 +161,9 @@ public partial class TillPage : ContentPage, IQueryAttributable
         else
         {
             Root.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            var cart = DeviceInfo.Idiom == DeviceIdiom.Phone ? 6 : 5;
-            Root.RowDefinitions.Add(new RowDefinition(new GridLength(cart, GridUnitType.Star)));
-            Root.RowDefinitions.Add(new RowDefinition(new GridLength(6, GridUnitType.Star)));
+            Root.RowDefinitions.Add(new RowDefinition(GridLength.Star));
+            Root.RowDefinitions.Add(new RowDefinition(GridLength.Star));
+            SizeStackedRows();
             Grid.SetRow(CartPane, 0);
             Grid.SetColumn(CartPane, 0);
             Grid.SetRow(SidePane, 1);
