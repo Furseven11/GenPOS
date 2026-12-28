@@ -227,7 +227,9 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
         return stores.Any(b => b.Id == branchId) ? null : stores.Count(b => b.Status == Domain.Organization.BranchStatus.Active);
     }
 
-    public Task SaveStoreAsync(CloudStoreRow store, CancellationToken cancellationToken = default)
+    public Task SaveStoreAsync(CloudStoreRow store, CancellationToken cancellationToken = default) => SaveStoreAsync(db, store, cancellationToken);
+
+    internal static Task SaveStoreAsync(CloudDbContext db, CloudStoreRow store, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(store);
         var status = (store.Active ? Domain.Organization.BranchStatus.Active : Domain.Organization.BranchStatus.Inactive).ToString();

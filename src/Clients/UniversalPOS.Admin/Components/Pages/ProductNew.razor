@@ -9,7 +9,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">Add product</h1>
-        <p class="muted">It appears on every device of your stores within moments while they are online, or on their next sync.</p>
+        <p class="muted">It appears on every counter of your branches within moments while they are online, or on their next sync.</p>
     </div>
 </div>
 
@@ -22,7 +22,7 @@
 {
     @if (f.Units.Count == 0)
     {
-        <section class="card"><p class="empty">Link and sync your first device before adding products here. It brings your units (piece, pack, kilo) to the portal.</p></section>
+        <section class="card"><p class="empty">Link and sync your first counter before adding products here. It brings your units (piece, pack, kilo) to the portal.</p></section>
         return;
     }
 
@@ -90,7 +90,7 @@
             }
             <label class="check">
                 <input type="checkbox" name="override" value="true" checked="@IsTicked("override", "true")" />
-                <span>Cashiers may change its price on the till</span>
+                <span>Cashiers may change its price on the counter</span>
             </label>
         </section>
 
@@ -106,18 +106,18 @@
                 </select>
             </label>
             <label class="field">
-                <span class="field-label">Price, all stores (₱, VAT included)</span>
+                <span class="field-label">Price, all branches (₱, VAT included)</span>
                 <input name="price" class="input" inputmode="decimal" value="@Typed("price")" placeholder="0.00" required autocomplete="off" />
             </label>
             <label class="field">
                 <span class="field-label">Barcode (optional)</span>
                 <input name="barcode" class="input" value="@Typed("barcode")" maxlength="48" autocomplete="off" data-next />
             </label>
-            <h3 class="field-label">By store</h3>
-            <p class="muted small">Leave a price empty to use the all-stores price. Opening stock is what is on the shelf now, for stock items.</p>
+            <h3 class="field-label">By branch</h3>
+            <p class="muted small">Leave a price empty to use the all-branches price. Opening stock is what is on the shelf now, for stock items.</p>
             <div class="table-wrap">
                 <table class="table table--form">
-                    <thead><tr><th scope="col">Store</th><th scope="col" class="num">Own price (₱)</th><th scope="col" class="num">Opening stock</th><th scope="col" class="num">Cost of one (₱)</th></tr></thead>
+                    <thead><tr><th scope="col">Branch</th><th scope="col" class="num">Own price (₱)</th><th scope="col" class="num">Opening stock</th><th scope="col" class="num">Cost of one (₱)</th></tr></thead>
                     <tbody>
                         @foreach (var s in f.Stores)
                         {

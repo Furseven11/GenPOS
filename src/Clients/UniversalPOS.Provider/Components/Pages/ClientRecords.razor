@@ -55,7 +55,7 @@ else if (Open is { } visit)
         </div>
         <div class="halves halves--top">
             <section class="card">
-                <h2 class="card-title">By store</h2>
+                <h2 class="card-title">By branch</h2>
                 <ul class="rows">@foreach (var t in Totals) { <li><span class="rows-main">@t.Name</span><span class="num strong">@Fmt.Peso(t.NetSales)</span></li> }</ul>
             </section>
             <section class="card">
@@ -67,7 +67,7 @@ else if (Open is { } visit)
     else if (Tab == "sales")
     {
         <section class="card card--table"><div class="table-wrap"><table class="table">
-            <thead><tr><th scope="col">Time</th><th scope="col">Number</th><th scope="col">Store</th><th scope="col" class="wide">Device</th><th scope="col" class="num wide">Discount</th><th scope="col" class="num">Total</th><th scope="col">Status</th></tr></thead>
+            <thead><tr><th scope="col">Time</th><th scope="col">Number</th><th scope="col">Branch</th><th scope="col" class="wide">Counter</th><th scope="col" class="num wide">Discount</th><th scope="col" class="num">Total</th><th scope="col">Status</th></tr></thead>
             <tbody>
                 @if (Sales.Count == 0) { <tr><td colspan="7" class="empty">No sales in this period.</td></tr> }
                 @foreach (var s in Sales)
@@ -80,7 +80,7 @@ else if (Open is { } visit)
     else if (Tab == "readings")
     {
         <section class="card card--table"><div class="table-wrap"><table class="table">
-            <thead><tr><th scope="col">Day</th><th scope="col">Store</th><th scope="col">Device</th><th scope="col" class="num">Z no.</th><th scope="col" class="num">Net</th><th scope="col" class="num wide">Grand total before</th><th scope="col" class="num wide">Grand total after</th></tr></thead>
+            <thead><tr><th scope="col">Day</th><th scope="col">Branch</th><th scope="col">Counter</th><th scope="col" class="num">Z no.</th><th scope="col" class="num">Net</th><th scope="col" class="num wide">Grand total before</th><th scope="col" class="num wide">Grand total after</th></tr></thead>
             <tbody>
                 @if (Readings.Count == 0) { <tr><td colspan="7" class="empty">No end-of-day readings in this period.</td></tr> }
                 @foreach (var z in Readings)
@@ -92,7 +92,7 @@ else if (Open is { } visit)
     else if (Tab == "stock")
     {
         <section class="card card--table"><div class="table-wrap"><table class="table">
-            <thead><tr><th scope="col">Product</th><th scope="col">Store</th><th scope="col" class="num">On hand</th><th scope="col" class="num">Reorder at</th></tr></thead>
+            <thead><tr><th scope="col">Product</th><th scope="col">Branch</th><th scope="col" class="num">On hand</th><th scope="col" class="num">Reorder at</th></tr></thead>
             <tbody>
                 @if (Stock.Count == 0) { <tr><td colspan="4" class="empty">No stock records.</td></tr> }
                 @foreach (var s in Stock)

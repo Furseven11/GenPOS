@@ -6,7 +6,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">Stock</h1>
-        <p class="muted">What each store has on hand, from all its devices together. Open an item to correct its stock.</p>
+        <p class="muted">What each branch has on hand, from all its counters together. Open an item to correct its stock.</p>
     </div>
     <div class="button-row">
         <a class="btn btn-secondary" href="stock/changes">Changes made here</a>
@@ -21,20 +21,21 @@
             <form method="get" action="stock" class="filters" role="search">
                 @if (v.Stores.Count > 1)
                 {
-                    <label for="store" class="sr-only">Store</label>
-                    <select id="store" name="store" class="input">
+                    <label for="store" class="sr-only">Branch</label>
+                    <select id="store" name="store" class="input" data-submit>
                         @foreach (var s in v.Stores)
                         {
                             <option value="@s.Id" selected="@(s.Id == store.Id)">@s.Name</option>
                         }
                     </select>
                 }
+                <ItemFilterFields Choices="v.Filter" />
                 <label for="q" class="sr-only">Search stock</label>
-                <input id="q" name="q" type="search" class="input" value="@v.Search" placeholder="Name or SKU" maxlength="60" />
+                <input id="q" name="q" type="search" class="input" value="@v.Filter.Chosen.Search" placeholder="Name or SKU" maxlength="60" />
                 <label class="check"><input type="checkbox" name="low" value="1" checked="@v.LowOnly" /> <span>Low only</span></label>
                 <button type="submit" class="btn btn-secondary">Show</button>
             </form>
-            <p class="toolbar-note"><strong>@Fmt.Count(v.Total)</strong> @(v.Total == 1 ? "item" : "items") at @store.Name</p>
+            <p class="toolbar-note"><strong>@Fmt.Count(v.Total)</strong> @(v.Total == 1 ? "item" : "items") at @store.Name @if (!v.Filter.Chosen.IsEmpty || v.LowOnly) { <a href="stock?store=@store.Id">Show all</a> }</p>
         </div>
         <div class="table-wrap">
             <table class="table">
@@ -52,11 +53,11 @@
                 <tbody>
                     @if (v.Rows.Count == 0)
                     {
-                        <tr><td colspan="7" class="empty">@(v.LowOnly ? "Nothing is low." : v.Search is null ? "No stock items yet." : "No item matches.")</td></tr>
+                        <tr><td colspan="7" class="empty">@(v.LowOnly ? "Nothing is low." : v.Filter.Chosen.IsEmpty ? "No stock items yet." : "No item matches.")</td></tr>
                     }
                     @foreach (var i in v.Rows)
                     {
-                        var link = $"stock/{store.Id}/{i.ProductId}";
+                        var link = $"stock/{store.Id}/{i.ProductId}" + (v.Filter.Chosen.Service is { } sv ? "?service=" + PortalServices.Key(sv) : string.Empty);
                         <tr>
                             <td><a class="row-link" href="@link">@i.Name</a><div class="narrow muted small">@i.Sku</div></td>
                             <td class="muted wide">@i.Sku</td>
@@ -83,7 +84,7 @@
 }
 else if (View is not null)
 {
-    <section class="card"><p class="empty">No stores yet. They appear here after your first device is linked.</p></section>
+    <section class="card"><p class="empty">No branches yet. They appear here after your first counter is linked.</p></section>
 }
 
 @code {
@@ -96,6 +97,12 @@ else if (View is not null)
     [SupplyParameterFromQuery(Name = "q")]
     private string? Search { get; set; }
 
+    [SupplyParameterFromQuery(Name = "category")]
+    private string? Category { get; set; }
+
+    [SupplyParameterFromQuery(Name = "service")]
+    private string? Service { get; set; }
+
     [SupplyParameterFromQuery(Name = "low")]
     private string? Low { get; set; }
 
@@ -105,8 +112,8 @@ else if (View is not null)
     private PortalStockView? View { get; set; }
 
     protected override async Task OnParametersSetAsync() =>
-        View = await Handler.ListAsync((await Auth).User.Actor(), Address.Id(StoreText), Address.Text(Search), Low == "1", Address.Page(PageNo));
+        View = await Handler.ListAsync((await Auth).User.Actor(), Address.Id(StoreText), PortalServices.Filter(Search, Category, Service), Low == "1", Address.Page(PageNo));
 
     private static string PageLink(PortalStockView v, int page) =>
-        $"stock?store={v.Store!.Id}&page={page}" + (v.LowOnly ? "&low=1" : string.Empty) + (v.Search is null ? string.Empty : "&q=" + Uri.EscapeDataString(v.Search));
+        $"stock?store={v.Store!.Id}&page={page}" + (v.LowOnly ? "&low=1" : string.Empty) + PortalServices.Query(v.Filter.Chosen);
 }

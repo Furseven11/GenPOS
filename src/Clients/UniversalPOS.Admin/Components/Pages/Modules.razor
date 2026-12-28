@@ -2,18 +2,18 @@
 @using UniversalPOS.Domain.Licensing
 @inject PortalModulesHandler Handler
 
-<PageTitle>Stores and modules · TindahanMate</PageTitle>
+<PageTitle>Branches and modules · TindahanMate</PageTitle>
 
 <div class="page-head">
     <div>
-        <h1 class="page-title">Stores and modules</h1>
-        <p class="muted">Choose what each store uses. A device takes the change on its next upload.</p>
+        <h1 class="page-title">Branches and modules</h1>
+        <p class="muted">Choose what each branch uses. A counter takes the change on its next upload.</p>
     </div>
 </div>
 
 @if (Saved is not null)
 {
-    <p class="alert alert--ok" role="status"><Icon Name="success" /> Saved for @Saved. Its devices change on their next upload.</p>
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> Saved for @Saved. Its counters change on their next upload.</p>
 }
 
 @if (Error is not null)
@@ -25,7 +25,7 @@
 {
     @if (v.Stores.Count == 0)
     {
-        <section class="card"><p class="empty">No stores yet. They appear here after your first device is linked.</p></section>
+        <section class="card"><p class="empty">No branches yet. They appear here after your first counter is linked.</p></section>
     }
     <div class="halves halves--top">
     @foreach (var s in v.Stores)
@@ -65,7 +65,7 @@
     {
         <p class="small muted">A paused module is off for everyone while your provider fixes something. Your records are safe, and it comes back by itself with your own switches as they were.</p>
     }
-    <p class="small muted">Switching a module off hides its screens and stops new sales of that kind in the store. Past records stay, and
+    <p class="small muted">Switching a module off hides its screens and stops new sales of that kind in the branch. Past records stay, and
         switching it back on brings everything back. To buy another module, contact us.</p>
 }
 

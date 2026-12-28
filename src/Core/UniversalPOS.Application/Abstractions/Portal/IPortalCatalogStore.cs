@@ -28,8 +28,15 @@ public sealed record PortalContactBalance(Guid ContactId, Guid StoreId, decimal 
 
 public sealed record PortalStoreBalance(string Store, decimal Balance);
 
+/// <summary>Which products an item list shows.</summary>
+/// <param name="Only">These products alone; null = all.</param>
+public sealed record PortalItemQuery(string? Search, Guid? CategoryId, bool NoCategory, IReadOnlyCollection<Guid>? Only);
+
 public interface IPortalCatalogStore
 {
+    /// <summary>How many branches count for the plan.</summary>
+    Task<int> ActiveBranchesAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
     /// <param name="kind">customer or supplier.</param>
     /// <param name="contactId">null: all of them.</param>
     Task<IReadOnlyList<PortalContactBalance>> BalancesAsync(Guid tenantId, string kind, Guid? contactId, CancellationToken cancellationToken = default);
@@ -41,13 +48,17 @@ public interface IPortalCatalogStore
     /// <summary>Newest first.</summary>
     Task<IReadOnlyList<PortalConflict>> ConflictsAsync(Guid tenantId, int max, CancellationToken cancellationToken = default);
 
-    Task<(IReadOnlyList<PortalProductRow> Rows, int Total)> ProductsAsync(Guid tenantId, string? search, int skip, int take,
+    Task<(IReadOnlyList<PortalProductRow> Rows, int Total)> ProductsAsync(Guid tenantId, PortalItemQuery query, int skip, int take,
         CancellationToken cancellationToken = default);
 
     /// <summary>The product's payload and version as the server holds it, or null when it is not in this business.</summary>
     Task<(string PayloadJson, long RowVersion)?> ProductAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PortalPrice>> PricesAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default);
+
+    /// <summary>The categories that products use, with null when some have none.</summary>
+    /// <param name="only">Look at these products alone; null = all.</param>
+    Task<IReadOnlySet<Guid?>> UsedCategoriesAsync(Guid tenantId, IReadOnlyCollection<Guid>? only, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PortalNamed>> CategoriesAsync(Guid tenantId, CancellationToken cancellationToken = default);
 

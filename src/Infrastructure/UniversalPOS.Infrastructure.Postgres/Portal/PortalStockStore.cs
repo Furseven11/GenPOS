@@ -9,17 +9,10 @@ namespace UniversalPOS.Infrastructure.Postgres.Portal;
 /// <summary>Stock changed on the portal (docs/SPRINT-23.md). Every movement goes through reporting.file_stock_movement, like the tills' ones.</summary>
 internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
 {
-    public async Task<(IReadOnlyList<PortalStockItem> Rows, int Total)> ItemsAsync(Guid tenantId, Guid storeId, string? search, bool lowOnly, int skip, int take,
+    public async Task<(IReadOnlyList<PortalStockItem> Rows, int Total)> ItemsAsync(Guid tenantId, Guid storeId, PortalItemQuery query, bool lowOnly, int skip, int take,
         CancellationToken cancellationToken = default)
     {
-        var q = Items(tenantId, storeId);
-        if (search is not null)
-        {
-            var like = "%" + search.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal)
-                .Replace("_", "\\_", StringComparison.Ordinal) + "%";
-            q = q.Where(x => EF.Functions.ILike(x.Name, like) || EF.Functions.ILike(x.Sku, like));
-        }
-
+        var q = Items(tenantId, storeId, query);
         if (lowOnly)
         {
             q = q.Where(x => x.Level > 0 && x.OnHand <= x.Level);
@@ -47,9 +40,11 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
 
     private static PortalStockItem Item(Row x) => new(x.Id, x.Sku, x.Name, x.Unit, x.IsActive, x.OnHand, x.Cost, x.Level);
 
+    private static readonly PortalItemQuery Everything = new(null, null, false, null);
+
     /// <summary>Stock items of the business with their stock in one store. Hidden ones only while something is left.</summary>
-    private IQueryable<Row> Items(Guid tenantId, Guid storeId) =>
-        from p in db.Products.AsNoTracking().Where(p => p.TenantId == tenantId && p.Type == "Stock")
+    private IQueryable<Row> Items(Guid tenantId, Guid storeId, PortalItemQuery? query = null) =>
+        from p in PortalCatalogStore.Matching(db.Products.AsNoTracking().Where(p => p.TenantId == tenantId && p.Type == "Stock"), query ?? Everything)
         join b in db.StockBalances.AsNoTracking().Where(b => b.TenantId == tenantId && b.BranchId == storeId) on p.Id equals b.ProductId into bs
         from b in bs.DefaultIfEmpty()
         join l in db.StockLevels.AsNoTracking().Where(l => l.TenantId == tenantId && l.BranchId == storeId) on p.Id equals l.ProductId into ls
@@ -76,7 +71,7 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
                               Number = w == null ? null : w.Number, Document = w == null ? (Guid?)null : w.Id })
             .ToListAsync(cancellationToken);
         return rows.Select(r => new PortalStockEntry(r.Id, r.OccurredAt, r.Type, r.QuantityDelta, r.UnitCost, r.Reason,
-            r.Device ?? (r.Number is null ? "A device" : null), r.Number, r.Document)).ToList();
+            r.Device ?? (r.Number is null ? "A counter" : null), r.Number, r.Document)).ToList();
     }
 
     public async Task<IReadOnlyList<PortalStockDocument>> DocumentsAsync(Guid tenantId, Guid? storeId, int max, CancellationToken cancellationToken = default) =>
@@ -139,7 +134,7 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
         var ids = post.Lines.Select(l => l.ProductId).Distinct().ToList();
         if (post.OnlyWithoutHistory && await db.StockMovements.AnyAsync(m => m.TenantId == tenant && m.BranchId == store && ids.Contains(m.ProductId), cancellationToken))
         {
-            return new PortalStockPosted(null, "This item already has stock changes in that store. Use \"Correct stock\" instead.");
+            return new PortalStockPosted(null, "This item already has stock changes in that branch. Use \"Correct stock\" instead.");
         }
 
         var balances = await db.StockBalances.AsNoTracking().Where(b => b.TenantId == tenant && b.BranchId == store && ids.Contains(b.ProductId))

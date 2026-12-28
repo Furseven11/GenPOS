@@ -61,7 +61,7 @@
                         <td class="when wide">@Say.Date(c.CreatedAt)</td>
                         <td class="when wide">@Say.Ago(c.LastSignIn, Clock.UtcNow)</td>
                         <td class="wide">@c.PlanName<div class="muted small">@(c.EndsAt is null ? Say.Ends(c) : "until " + Say.Ends(c))</div></td>
-                        <td class="num wide">@Say.Of(c.Devices, c.DeviceLimit)<div class="muted small">@(c.Stores == 1 ? "1 store" : $"{c.Stores} stores")</div></td>
+                        <td class="num wide">@Say.Of(c.Devices, c.DeviceLimit)<div class="muted small">@(c.Stores == 1 ? "1 branch" : $"{c.Stores} branches")</div></td>
                         <td><Badge Kind="@s.Kind" Text="@s.Text" /></td>
                     </tr>
                 }

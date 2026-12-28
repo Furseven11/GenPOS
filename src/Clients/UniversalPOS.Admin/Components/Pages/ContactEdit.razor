@@ -18,13 +18,13 @@ else
     <div class="page-head">
         <div>
             <h1 class="page-title">@Heading</h1>
-            <p class="muted">@(Contact is { } known ? $"Code {known.Code}." : string.Empty) @(IsCustomer ? "Used by all your stores." : "Used by all your stores. The TIN is typed on a device, where it is kept encrypted.")</p>
+            <p class="muted">@(Contact is { } known ? $"Code {known.Code}." : string.Empty) @(IsCustomer ? "Used by all your branches." : "Used by all your branches. The TIN is typed on a counter, where it is kept encrypted.")</p>
         </div>
     </div>
 
     @if (Saved || Added)
     {
-        <p class="alert alert--ok" role="status"><Icon Name="success" /> @(Added ? "Added." : "Saved.") Online devices have it within moments.</p>
+        <p class="alert alert--ok" role="status"><Icon Name="success" /> @(Added ? "Added." : "Saved.") Online counters have it within moments.</p>
     }
 
     @if (Error is not null)
@@ -74,7 +74,7 @@ else
             @if (IsCustomer)
             {
                 <label class="field">
-                    <span class="field-label">Credit limit at each store (₱, empty or 0: cash only)</span>
+                    <span class="field-label">Credit limit at each branch (₱, empty or 0: cash only)</span>
                     <input name="limit" class="input" inputmode="decimal" value="@Value("limit", D is { CreditLimit: > 0 } d ? FormNumbers.Text(d.CreditLimit) : null)" placeholder="0.00" autocomplete="off" />
                 </label>
             }
@@ -89,7 +89,7 @@ else
                     <select name="status" class="input">
                         <option value="Active" selected="@(Value("status", D?.Status) == "Active")">Active</option>
                         @if (IsCustomer) { <option value="Blocked" selected="@(Value("status", D?.Status) == "Blocked")">Blocked: a new charge needs a manager</option> }
-                        <option value="Inactive" selected="@(Value("status", D?.Status) == "Inactive")">Hidden from the till</option>
+                        <option value="Inactive" selected="@(Value("status", D?.Status) == "Inactive")">Hidden from the counter</option>
                     </select>
                 </label>
                 <h3 class="field-label">@(IsCustomer ? "Owes you" : "You owe")</h3>
@@ -101,13 +101,13 @@ else
                 {
                     <div class="table-wrap">
                         <table class="table">
-                            <thead><tr><th scope="col">Store</th><th scope="col" class="num">Balance</th></tr></thead>
+                            <thead><tr><th scope="col">Branch</th><th scope="col" class="num">Balance</th></tr></thead>
                             <tbody>
                                 @foreach (var b in c.Balances) { <tr><td>@b.Store</td><td class="num">@ContactWords.Balance(b.Balance)</td></tr> }
                             </tbody>
                         </table>
                     </div>
-                    <p class="muted small after">As uploaded by your devices. <a href="@(IsCustomer ? "reports?tab=utang" : "reports?tab=payables")">See the report</a></p>
+                    <p class="muted small after">As uploaded by your counters. <a href="@(IsCustomer ? "reports?tab=utang" : "reports?tab=payables")">See the report</a></p>
                 }
             }
         </section>

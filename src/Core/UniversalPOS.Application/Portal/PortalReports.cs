@@ -231,7 +231,7 @@ public sealed class PortalMonthlyExportHandler(IPortalQueries queries, IPortalRe
 {
     public static readonly string[] Columns =
     [
-        "Day", "Store", "Sales", "Gross", "Regular discounts", "Special discounts", "VAT exemptions", "Vatable sales", "VAT", "VAT-exempt sales",
+        "Day", "Branch", "Sales", "Gross", "Regular discounts", "Special discounts", "VAT exemptions", "Vatable sales", "VAT", "VAT-exempt sales",
         "Zero-rated sales", "Total", "Voids", "Void amount", "Returns", "Net",
     ];
 

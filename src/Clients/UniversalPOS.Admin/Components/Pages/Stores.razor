@@ -3,19 +3,27 @@
 @inject IPortalQueries Queries
 @inject UniversalPOS.Application.Abstractions.IClock Clock
 
-<PageTitle>My stores · TindahanMate</PageTitle>
+<PageTitle>My branches · TindahanMate</PageTitle>
 
 <div class="page-head">
     <div>
-        <h1 class="page-title">My stores</h1>
-        <p class="muted">Each store with its devices. Stock and prices belong to a store, so a change there reaches all its devices.</p>
+        <h1 class="page-title">My branches</h1>
+        <p class="muted">Each branch with its counters. Stock and prices belong to a branch, so a change there reaches all its counters.</p>
     </div>
-    <a class="btn btn-secondary" href="devices#add"><Icon Name="add" /> Add a device</a>
+    <div class="button-row">
+        <a class="btn btn-primary" href="stores/new"><Icon Name="add" /> Add a branch</a>
+        <a class="btn btn-secondary" href="devices#add"><Icon Name="add" /> Add a counter</a>
+    </div>
 </div>
+
+@if (All.FirstOrDefault(s => s.Id == Added) is { } fresh)
+{
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> @fresh.Name is added. Next: <a href="@($"devices?store={fresh.Id}#add")">make a code for its first counter</a>, and tick the branch for your people under <a href="staff">Staff</a>.</p>
+}
 
 @if (All.Count == 0)
 {
-    <section class="card"><p class="empty">No stores yet. They appear here after your first device is linked.</p></section>
+    <section class="card"><p class="empty">No branches yet. They appear here after your first counter is linked.</p></section>
 }
 
 @foreach (var s in All)
@@ -29,11 +37,12 @@
                 <a class="btn btn-secondary btn-small" href="stock/receive?store=@s.Id">Receive delivery</a>
                 <a class="btn btn-secondary btn-small" href="@($"?store={s.Id}")">Sales</a>
                 <a class="btn btn-secondary btn-small" href="modules">Modules</a>
+                <a class="btn btn-secondary btn-small" href="stores/@s.Id">Edit</a>
             </div>
         </div>
         @if (own.Count == 0)
         {
-            <p class="muted small">No device yet. <a href="devices#add">Make a code</a> to add one.</p>
+            <p class="muted small">No counter yet. <a href="@($"devices?store={s.Id}#add")">Make a code</a> to add one.</p>
         }
         <ul class="devices">
             @foreach (var d in own)
@@ -51,6 +60,11 @@
 @code {
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "added")]
+    private string? AddedText { get; set; }
+
+    private Guid? Added => Guid.TryParse(AddedText, out var id) ? id : null;
 
     private IReadOnlyList<PortalStore> All { get; set; } = [];
 

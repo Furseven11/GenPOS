@@ -25,7 +25,7 @@ public sealed class PortalDevicesHandler(
     public async Task<PortalDevice> BlockAsync(PortalActor actor, Guid deviceId, string? reason, CancellationToken cancellationToken = default)
     {
         var device = (await queries.DevicesAsync(actor.TenantId, cancellationToken)).FirstOrDefault(d => d.Id == deviceId)
-                     ?? throw new PortalNotFoundException("That device is not in your business.");
+                     ?? throw new PortalNotFoundException("That counter is not in your business.");
         if (device.IsBlocked)
         {
             return device;
@@ -42,7 +42,7 @@ public sealed class PortalDevicesHandler(
         CancellationToken cancellationToken = default)
     {
         var store = (await queries.StoresAsync(actor.TenantId, cancellationToken)).FirstOrDefault(s => s.Id == storeId)
-                    ?? throw new PortalNotFoundException("That store is not in your business.");
+                    ?? throw new PortalNotFoundException("That branch is not in your business.");
         var tenantCode = await queries.TenantCodeAsync(actor.TenantId, cancellationToken)
                          ?? throw new PortalNotFoundException("Business not found.");
         var created = await codes.HandleAsync(ActivationCodeKind.JoinBranch, tenantCode, store.Code, hours, note, cancellationToken);

@@ -13,7 +13,7 @@ using UniversalPOS.Domain.Inventory;
 namespace UniversalPOS.Application.Portal;
 
 public sealed record PortalStockView(IReadOnlyList<PortalStore> Stores, PortalStore? Store, IReadOnlyList<PortalStockItem> Rows, int Total, int Page, int PageSize,
-    string? Search, bool LowOnly);
+    PortalFilterChoices Filter, bool LowOnly);
 
 /// <param name="Factor">How many base units one of it holds.</param>
 public sealed record PortalUnitChoice(Guid UnitId, string Code, decimal Factor);
@@ -22,9 +22,11 @@ public sealed record PortalStockItemView(PortalStore Store, PortalStockItem Item
     IReadOnlyList<PortalStockEntry> History, IReadOnlyList<string> CountWarnings);
 
 /// <summary>What can be picked on a delivery line: one product in one of its units.</summary>
-public sealed record PortalReceiveChoice(Guid ProductId, Guid UnitId, string Label);
+/// <param name="Services">The services that list it.</param>
+public sealed record PortalReceiveChoice(Guid ProductId, Guid UnitId, string Label, Guid? CategoryId, BusinessArea Services);
 
-public sealed record PortalReceiveForm(IReadOnlyList<PortalStore> Stores, IReadOnlyList<PortalReceiveChoice> Choices, IReadOnlyList<string> Suppliers);
+public sealed record PortalReceiveForm(IReadOnlyList<PortalStore> Stores, IReadOnlyList<PortalReceiveChoice> Choices, IReadOnlyList<string> Suppliers,
+    IReadOnlyList<PortalNamed> Categories, IReadOnlyList<PortalAreaChoice> Services);
 
 /// <param name="Item">A label of the list, a barcode, an SKU or the exact name.</param>
 /// <param name="UnitCost">Cost of one of the picked unit, e.g. of one sack.</param>
@@ -52,7 +54,7 @@ public sealed record PortalOpening(Guid StoreId, decimal Quantity, decimal UnitC
 /// tills' own (InventoryHandler); the changes join the store's numbered stock log, so every till of the store gets them.
 /// </summary>
 public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogStore catalog, IPortalQueries queries, IPortalAuditLog audit, IClock clock,
-    IAccountStore accounts)
+    IAccountStore accounts, PortalItemFilters filters)
 {
     public const int PageSize = 50;
     public const int HistoryShown = 30;
@@ -61,20 +63,20 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
     private const decimal MaxQuantity = 9_999_999m;
     private const decimal MaxCost = 99_999_999m;
 
-    public async Task<PortalStockView> ListAsync(PortalActor actor, Guid? storeId, string? search, bool lowOnly, int page, CancellationToken ct = default)
+    public async Task<PortalStockView> ListAsync(PortalActor actor, Guid? storeId, PortalItemFilter filter, bool lowOnly, int page, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
         var stores = await queries.StoresAsync(actor.TenantId, ct);
         var store = stores.FirstOrDefault(s => s.Id == storeId) ?? stores.FirstOrDefault();
         page = Math.Max(1, page);
-        var text = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        var (choices, query) = await filters.ResolveAsync(actor, filter, ct);
         if (store is null)
         {
-            return new PortalStockView(stores, null, [], 0, page, PageSize, text, lowOnly);
+            return new PortalStockView(stores, null, [], 0, page, PageSize, choices, lowOnly);
         }
 
-        var (rows, total) = await stock.ItemsAsync(actor.TenantId, store.Id, text, lowOnly, (page - 1) * PageSize, PageSize, ct);
-        return new PortalStockView(stores, store, rows, total, page, PageSize, text, lowOnly);
+        var (rows, total) = await stock.ItemsAsync(actor.TenantId, store.Id, query, lowOnly, (page - 1) * PageSize, PageSize, ct);
+        return new PortalStockView(stores, store, rows, total, page, PageSize, choices, lowOnly);
     }
 
     public async Task<PortalStockItemView> ItemAsync(PortalActor actor, Guid storeId, Guid productId, CancellationToken ct = default)
@@ -107,7 +109,11 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             var active = !doc.RootElement.TryGetProperty("status", out var st) || st.GetString() != "Inactive";
             return active && doc.RootElement.TryGetProperty("name", out var n) ? n.GetString() : null;
         }).OfType<string>().Order(StringComparer.CurrentCultureIgnoreCase).ToList();
-        return new PortalReceiveForm(await queries.StoresAsync(actor.TenantId, ct), Choices(products, await catalog.UnitsAsync(actor.TenantId, ct)), suppliers);
+        var active = await filters.ActiveAsync(actor, ct);
+        var choices = Choices(products, await catalog.UnitsAsync(actor.TenantId, ct), active);
+        var used = choices.Select(c => c.CategoryId).ToHashSet();
+        return new PortalReceiveForm(await queries.StoresAsync(actor.TenantId, ct), choices, suppliers,
+            (await catalog.CategoriesAsync(actor.TenantId, ct)).Where(c => used.Contains(c.Id)).ToList(), PortalItemFilters.Services(active));
     }
 
     /// <returns>The document's number.</returns>
@@ -129,14 +135,14 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
 
         var products = await StockProductsAsync(actor, ct);
         var units = await UnitInfoAsync(actor, ct);
-        var choices = Choices(products, units.ToDictionary(u => u.Key, u => u.Value.Code));
+        var choices = Choices(products, units.ToDictionary(u => u.Key, u => u.Value.Code), BusinessArea.All);
         var lines = new List<PortalStockLinePost>();
         foreach (var line in input.Lines)
         {
             var (product, unit) = Find(line.Item, products, choices);
             if (HasSerials(product.Product))
             {
-                throw new PortalCatalogException($"{product.Product.Name} has serial numbers. Receive it on a device, where they are scanned.");
+                throw new PortalCatalogException($"{product.Product.Name} has serial numbers. Receive it on a counter, where they are scanned.");
             }
 
             CheckCost(line.UnitCost, product.Product.Name);
@@ -164,7 +170,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
 
         if (HasSerials(product))
         {
-            throw new PortalCatalogException($"{product.Name} has serial numbers. Correct its stock on a device, where they are scanned.");
+            throw new PortalCatalogException($"{product.Name} has serial numbers. Correct its stock on a counter, where they are scanned.");
         }
 
         var factor = Units(product).Where(u => u.UnitId == input.UnitId).Select(u => (decimal?)u.Factor).FirstOrDefault()
@@ -297,16 +303,16 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
     }
 
     private async Task<PortalStore> StoreAsync(PortalActor actor, Guid storeId, CancellationToken ct) =>
-        (await queries.StoresAsync(actor.TenantId, ct)).FirstOrDefault(s => s.Id == storeId) ?? throw new PortalNotFoundException("That store is not in your business.");
+        (await queries.StoresAsync(actor.TenantId, ct)).FirstOrDefault(s => s.Id == storeId) ?? throw new PortalNotFoundException("That branch is not in your business.");
 
     private async Task<RemoteProduct> ProductAsync(PortalActor actor, Guid id, CancellationToken ct)
     {
         var found = await catalog.ProductAsync(actor.TenantId, id, ct) ?? throw new PortalNotFoundException("This product is not in your business.");
         using var doc = JsonDocument.Parse(found.PayloadJson);
-        return ProductPayload.Read(doc.RootElement) ?? throw new PortalCatalogException("This product's record is incomplete. Save it once on a device.");
+        return ProductPayload.Read(doc.RootElement) ?? throw new PortalCatalogException("This product's record is incomplete. Save it once on a counter.");
     }
 
-    private sealed record StockProduct(Guid Id, RemoteProduct Product);
+    private sealed record StockProduct(Guid Id, RemoteProduct Product, BusinessArea Areas);
 
     private async Task<List<StockProduct>> StockProductsAsync(PortalActor actor, CancellationToken ct)
     {
@@ -316,19 +322,21 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             using var doc = JsonDocument.Parse(r.PayloadJson);
             if (ProductPayload.Read(doc.RootElement) is { Type: ProductType.Stock, IsActive: true } p)
             {
-                result.Add(new StockProduct(r.Id, p));
+                string? Text(string name) => doc.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+                result.Add(new StockProduct(r.Id, p, PortalBusinesses.AreasOf(new PortalProductArea(r.Id, Text("areas"), Text("type"), Text("serialTracking")))));
             }
         }
 
         return result.OrderBy(p => p.Product.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    private static List<PortalReceiveChoice> Choices(IReadOnlyList<StockProduct> products, IReadOnlyDictionary<Guid, string> codes) =>
+    private static List<PortalReceiveChoice> Choices(IReadOnlyList<StockProduct> products, IReadOnlyDictionary<Guid, string> codes, BusinessArea active) =>
         products.Where(p => !HasSerials(p.Product)).SelectMany(p => Units(p.Product).Select(u =>
         {
             var unit = codes.GetValueOrDefault(u.UnitId, "?");
             var holds = u.UnitId == p.Product.BaseUnitId ? unit : $"{unit} of {Num(u.Factor)} {codes.GetValueOrDefault(p.Product.BaseUnitId, "?")}";
-            return new PortalReceiveChoice(p.Id, u.UnitId, $"{p.Product.Name} · {holds} · {p.Product.Sku}");
+            return new PortalReceiveChoice(p.Id, u.UnitId, $"{p.Product.Name} · {holds} · {p.Product.Sku}", p.Product.CategoryId,
+                (p.Areas & active) == 0 ? active : p.Areas & active);
         })).ToList();
 
     private static (StockProduct Product, Guid Unit) Find(string typed, IReadOnlyList<StockProduct> products, IReadOnlyList<PortalReceiveChoice> choices)

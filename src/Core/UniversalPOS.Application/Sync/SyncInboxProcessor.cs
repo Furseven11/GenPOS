@@ -414,7 +414,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
         if (await store.OtherStoresIfNewAsync(tenantId, id, ct) is { } others
             && (await accounts.ForTenantAsync(tenantId, ct))?.Plan is { MaxStores: { } max } plan && others >= max)
         {
-            return $"The {plan.Name} plan is for {max} {(max == 1 ? "store" : "stores")}.";
+            return $"The {plan.Name} plan is for {max} {(max == 1 ? "branch" : "branches")}.";
         }
 
         await store.SaveStoreAsync(new CloudStoreRow(id, tenantId, code, name, Text(root, "address"),

@@ -231,7 +231,7 @@ public sealed partial class DeviceToCloudTests
             nena.Details.ShouldBe(new PortalContactDetails("Aling Nena", null, "0917 111", "Purok 1", null, 500m, 15));
             await contacts.SaveAsync(actor, PortalContactKind.Customer, fromTill, nena.RowVersion, nena.Details with { CreditLimit = 800m, Status = "Blocked" });
             (await Should.ThrowAsync<PortalCatalogException>(() => contacts.SaveAsync(actor, PortalContactKind.Customer, fromTill, nena.RowVersion, nena.Details)))
-                .Message.ShouldContain("changed on a device");
+                .Message.ShouldContain("changed on a counter");
             var juan = await contacts.GetAsync(actor, PortalContactKind.Supplier, supplierFromTill);
             await contacts.SaveAsync(actor, PortalContactKind.Supplier, supplierFromTill, juan.RowVersion, juan.Details with { TermsDays = 60 });
             var saved = (await contacts.GetAsync(actor, PortalContactKind.Supplier, supplierFromTill)).RowVersion;
@@ -269,5 +269,52 @@ public sealed partial class DeviceToCloudTests
             (await contacts.ListAsync(actor, PortalContactKind.Customer, "tomas", 1)).Rows.ShouldHaveSingleItem().Phone.ShouldBe("0919 333");
             return true;
         });
+    }
+
+    [Fact]
+    public async Task A_branch_added_on_the_portal_gets_its_own_counter_and_its_own_stock()
+    {
+        var (a, code, ids) = await LinkedBusinessAsync("PG");
+        var (item, unit) = await NewStockItemAsync(a, "700001");
+        await StockAsync(a, StockDocumentType.Delivery, item, unit, 10m, 5m);
+        await SyncAllAsync(a);
+        var branch = Guid.CreateVersion7();
+        await PortalAsync(ids.TenantId, async (sp, actor) =>
+        {
+            var branches = sp.GetRequiredService<PortalBranchHandler>();
+            await branches.AddAsync(actor, branch, "b2", "Town branch", "Rizal St.");
+            await branches.AddAsync(actor, branch, "b2", "Town branch", "Rizal St."); // the same form sent twice
+            (await Should.ThrowAsync<PortalCatalogException>(() => branches.AddAsync(actor, Guid.CreateVersion7(), "B2", "Other", null))).Message.ShouldContain("already used by Town branch");
+            (await Should.ThrowAsync<PortalCatalogException>(() => branches.AddAsync(actor, Guid.CreateVersion7(), "B 3", "Other", null))).Message.ShouldContain("Branch code may contain");
+            var saved = await branches.GetAsync(actor, branch);
+            await branches.SaveAsync(actor, branch, saved.RowVersion, "Town branch 2", saved.Address);
+            (await Should.ThrowAsync<PortalCatalogException>(() => branches.SaveAsync(actor, branch, saved.RowVersion, "Late", null))).Message.ShouldContain("while you were editing");
+            return true;
+        });
+
+        // The first counter knows the branch; a new counter joins it and sells from the branch's own stock.
+        await SyncAllAsync(a);
+        (await In(a, sp => sp.GetRequiredService<LocalDbContext>().Branches.AsNoTracking().SingleAsync(b => b.Id == branch)))
+            .ShouldSatisfyAllConditions(b => b.Code.ShouldBe("B2"), b => b.Name.ShouldBe("Town branch 2"), b => b.Address.ShouldBe("Rizal St."));
+        var town = await JoinTillAsync(code, "B2", "tina");
+        await PortalAsync(ids.TenantId, (sp, actor) => sp.GetRequiredService<PortalStockHandler>().ReceiveAsync(actor,
+            new PortalDelivery(Guid.CreateVersion7(), branch, null, null, null, [new PortalReceiveLine("700001", 4m, 6m)])));
+        await SyncAllAsync(a, town);
+        await SellOneItemAsync(town, item, unit, 1m);
+        await SyncAllAsync(town, a);
+        (await StockOfAsync(town))[item].OnHand.ShouldBe(3m);
+        (await StockOfAsync(a))[item].OnHand.ShouldBe(10m);
+        await PortalAsync(ids.TenantId, async (sp, actor) =>
+        {
+            var stock = sp.GetRequiredService<PortalStockHandler>();
+            (await stock.ItemAsync(actor, branch, item)).Item.OnHand.ShouldBe(3m);
+            (await stock.ItemAsync(actor, ids.BranchId, item)).Item.OnHand.ShouldBe(10m);
+            return true;
+        });
+
+        // An app that renames the branch is heard too.
+        await In(a, sp => sp.GetRequiredService<UniversalPOS.Application.Identity.BusinessAdministrationHandler>().UpdateBranchAsync(new(branch, "Town", null)));
+        await SyncAllAsync(a);
+        (await PortalAsync(ids.TenantId, (sp, actor) => sp.GetRequiredService<PortalBranchHandler>().GetAsync(actor, branch))).Name.ShouldBe("Town");
     }
 }

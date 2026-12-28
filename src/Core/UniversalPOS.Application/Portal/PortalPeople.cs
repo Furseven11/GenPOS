@@ -59,7 +59,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
         return (await store.MasterAsync(actor.TenantId, "user", cancellationToken))
             .Select(u => JsonNode.Parse(u.PayloadJson)!.AsObject() is var p
                 ? new PortalUserRow(u.Id, Str(p, "username") ?? "?", Str(p, "displayName") ?? "?", Str(p, "status") != "Disabled",
-                    string.Join(", ", Ids(p, "branches").Select(b => stores.GetValueOrDefault(b, "another store"))),
+                    string.Join(", ", Ids(p, "branches").Select(b => stores.GetValueOrDefault(b, "another branch"))),
                     string.Join(", ", Assignments(p).Select(a => roles.GetValueOrDefault(a.RoleId, "?")
                                                                 + (a.StoreId is { } s ? $" ({stores.GetValueOrDefault(s, "store")})" : string.Empty)).Distinct()))
                 : null!)
@@ -147,7 +147,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
                     ?? throw new PortalNotFoundException("This user is not in your business.");
         if (found.RowVersion != input.RowVersion)
         {
-            throw new PortalCatalogException("This user was changed on a device while you were editing. Open it again and redo your change.");
+            throw new PortalCatalogException("This user was changed on a counter while you were editing. Open it again and redo your change.");
         }
 
         var name = CheckName(input.DisplayName);
@@ -166,7 +166,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
             if (!others)
             {
                 throw new PortalCatalogException(input.ResetPassword && staysOwner
-                    ? "This is the only active owner. Change this password on a device (Settings › Users) instead."
+                    ? "This is the only active owner. Change this password on a counter (Settings › Users) instead."
                     : "This is the only active owner. Make someone else an owner first.");
             }
         }
@@ -187,7 +187,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
         var after = assignments.OrderBy(a => a.RoleId).ThenBy(a => a.StoreId).ToList();
         if (!before.SequenceEqual(after) || !Ids(p, "branches").Order().SequenceEqual(storeIds.Order()))
         {
-            changes.Add("store access or roles");
+            changes.Add("branch access or roles");
         }
 
         if (input.ResetPin)
@@ -226,7 +226,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
         if (!await store.SaveAsync(actor.TenantId, actor.UserId, [new PortalMasterWrite("user", input.Id, null, found.RowVersion, version, p.ToJsonString())],
                 now, cancellationToken))
         {
-            throw new PortalCatalogException("This user was changed on a device while you were editing. Open it again and redo your change.");
+            throw new PortalCatalogException("This user was changed on a counter while you were editing. Open it again and redo your change.");
         }
 
         await audit.WriteAsync(actor.TenantId, actor.UserId, input.ResetPassword ? "user.password_reset" : input.ResetPin ? "user.pin_reset" : "user.edited",
@@ -261,7 +261,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
 
         if (found.RowVersion != input.RowVersion)
         {
-            throw new PortalCatalogException("This role was changed on a device while you were editing. Open it again and redo your change.");
+            throw new PortalCatalogException("This role was changed on a counter while you were editing. Open it again and redo your change.");
         }
 
         var keys = input.Permissions.Distinct(StringComparer.Ordinal).ToList();
@@ -288,7 +288,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
         if (!await store.SaveAsync(actor.TenantId, actor.UserId, [new PortalMasterWrite("role", input.Id, null, found.RowVersion, version, p.ToJsonString())],
                 now, cancellationToken))
         {
-            throw new PortalCatalogException("This role was changed on a device while you were editing. Open it again and redo your change.");
+            throw new PortalCatalogException("This role was changed on a counter while you were editing. Open it again and redo your change.");
         }
 
         await audit.WriteAsync(actor.TenantId, actor.UserId, "role.edited",
@@ -300,7 +300,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
     {
         ArgumentNullException.ThrowIfNull(actor);
         return (await store.ConflictsAsync(actor.TenantId, ConflictsShown, cancellationToken))
-            .Select(c => new PortalConflictRow(c.At, KindName(c.Kind), c.RecordName ?? "(removed)", c.DeviceName ?? "a device", c.DeviceVersion, c.ServerVersion))
+            .Select(c => new PortalConflictRow(c.At, KindName(c.Kind), c.RecordName ?? "(removed)", c.DeviceName ?? "a counter", c.DeviceVersion, c.ServerVersion))
             .ToList();
     }
 
@@ -313,7 +313,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
         "brand" => "Brand",
         "customer" => "Customer",
         "supplier" => "Supplier",
-        "branch" => "Store",
+        "branch" => "Branch",
         "role" => "Role",
         "user" => "User",
         _ => kind,
@@ -333,7 +333,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
         var storeIds = storeIdsIn.Distinct().ToList();
         if (storeIds.Count == 0 || storeIds.Any(s => !stores.Contains(s)))
         {
-            throw new PortalCatalogException("Give the user at least one of your stores.");
+            throw new PortalCatalogException("Give the user at least one of your branches.");
         }
 
         var roles = await RolesCoreAsync(tenantId, ct);
@@ -346,7 +346,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
         assignments.AddRange(storeRoles.Where(kv => storeIds.Contains(kv.Key)).Select(kv => new Assigned(kv.Value, kv.Key)));
         if (assignments.Count == 0)
         {
-            throw new PortalCatalogException("Give the user a role for all stores or for each store.");
+            throw new PortalCatalogException("Give the user a role for all branches or for each branch.");
         }
 
         if (assignments.Any(a => roles.All(r => r.Id != a.RoleId)))

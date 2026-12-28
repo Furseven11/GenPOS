@@ -52,6 +52,12 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   position: relative; display: flex; align-items: center; gap: var(--tm-space-3); height: 40px; padding: 0 var(--tm-space-3);
   border-radius: var(--tm-radius-sm); color: var(--tm-nav-text); font: inherit; font-size: var(--tm-text-sm); font-weight: 500; white-space: nowrap;
 }
+.nav-service { display: flex; flex-direction: column; gap: 2px; }
+.nav-service > summary { list-style: none; cursor: pointer; }
+.nav-service > summary::-webkit-details-marker { display: none; }
+.nav-service > summary > .icon:last-child { margin-left: auto; transition: transform 0.15s; }
+.nav-service[open] > summary > .icon:last-child { transform: rotate(180deg); }
+.nav-item--sub { padding-left: calc(var(--tm-space-3) * 3); }
 .nav-item:hover { background: var(--tm-nav-hover); text-decoration: none; color: #fff; }
 .nav-item.active { background: var(--tm-nav-active); color: #fff; font-weight: 600; }
 .nav-item.active .icon { color: var(--tm-nav-mark); }
@@ -91,6 +97,8 @@ kbd { font: inherit; font-size: var(--tm-text-xs); line-height: 18px; color: var
   .shell--slim .sidebar { width: var(--tm-sidebar-slim); }
   .shell--slim .nav-text { display: none; }
   .shell--slim .nav-item { justify-content: center; padding: 0; }
+  .shell--slim .nav-service > summary > .icon:last-child { display: none; }
+  .shell--slim .nav-service[open] { background: var(--tm-nav-hover); border-radius: var(--tm-radius-sm); }
   .shell--slim .nav-group + .nav-group { border-top: 1px solid var(--tm-nav-active); padding-top: var(--tm-space-3); }
   .shell--slim .nav { gap: var(--tm-space-3); }
   .shell--slim .nav-count { position: absolute; top: 2px; right: 2px; min-width: 18px; padding: 0 4px; line-height: 16px; }
@@ -188,6 +196,7 @@ kbd { font: inherit; font-size: var(--tm-text-xs); line-height: 18px; color: var
 .card--table { padding-bottom: var(--tm-space-2); }
 .toolbar { display: flex; align-items: center; gap: var(--tm-space-3) var(--tm-space-4); flex-wrap: wrap; margin-bottom: var(--tm-space-4); }
 .toolbar-note { margin: 0 0 0 auto; font-size: var(--tm-text-sm); color: var(--tm-text-2); }
+.toolbar-note a { margin-left: var(--tm-space-2); }
 .toolbar-note strong { color: var(--tm-heading); }
 .search { position: relative; display: flex; gap: var(--tm-space-2); flex: 0 1 380px; min-width: 0; }
 .search > .icon { position: absolute; left: 10px; top: 10px; color: var(--tm-text-2); pointer-events: none; }

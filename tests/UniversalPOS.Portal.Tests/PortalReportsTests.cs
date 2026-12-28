@@ -227,7 +227,7 @@ public sealed class PortalReportsTests(PortalFactory factory)
         rows.Where(r => r.Day != today).ShouldAllBe(r => r.SalesCount == 0 && r.Total == 0);
 
         var csv = Encoding.UTF8.GetString(PortalMonthlyExportHandler.ToCsv(rows));
-        csv.ShouldStartWith("\uFEFFDay,Store,Sales,Gross");
+        csv.ShouldStartWith("\uFEFFDay,Branch,Sales,Gross");
         csv.ShouldContain($"{today:yyyy-MM-dd},Main store,1,1120.00,20.00,100.00");
     }
 

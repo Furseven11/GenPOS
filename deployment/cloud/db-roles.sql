@@ -114,7 +114,7 @@ BEGIN
     GRANT INSERT ON reporting.stock_movements, reporting.portal_stock_documents, reporting.products, reporting.categories TO tm_portal;
     GRANT UPDATE ON reporting.categories TO tm_portal;
     GRANT INSERT, UPDATE ON reporting.stock_balances, reporting.stock_levels TO tm_portal;
-    GRANT INSERT, UPDATE ON reporting.customers, reporting.suppliers TO tm_portal;
+    GRANT INSERT, UPDATE ON reporting.customers, reporting.suppliers, organization.branches TO tm_portal;
     REVOKE INSERT, UPDATE ON reporting.portal_stock_documents FROM tm_api;
     -- Last-piece check (docs/SPRINT-21.md): holds are short notes of a till's cart, not records, and are cleared by the API.
     GRANT DELETE ON sync.stock_holds TO tm_api;

@@ -11,7 +11,7 @@ using UniversalPOS.Domain.Common;
 
 namespace UniversalPOS.Application.Portal;
 
-public sealed record PortalProductsView(IReadOnlyList<PortalProductRow> Rows, int Total, int Page, int PageSize, string? Search);
+public sealed record PortalProductsView(IReadOnlyList<PortalProductRow> Rows, int Total, int Page, int PageSize, PortalFilterChoices Filter);
 
 /// <summary>One price box on the edit page: a unit in one price list (all stores, or one store).</summary>
 public sealed record PortalPriceCell(Guid PriceListId, string ListName, Guid? StoreId, Guid UnitId, string Unit, decimal? Amount);
@@ -50,8 +50,8 @@ public static class PortalPlan
         if (!HasCentral(account))
         {
             throw new PortalCatalogException(account!.IsStopped(PlanFeatures.Central)
-                ? "Changing records on the portal is paused by your provider for now. Change them on your device."
-                : $"Changing records on the portal is not in the {account!.Plan.Name} plan. Change them on your device.");
+                ? "Changing records on the portal is paused by your provider for now. Change them on your counter."
+                : $"Changing records on the portal is not in the {account!.Plan.Name} plan. Change them on your counter.");
         }
     }
 }
@@ -61,17 +61,18 @@ public static class PortalPlan
 /// one store. The change becomes a new version in the server's master store; devices take it on their next download
 /// (server wins). Prices are never overwritten: each change is a new price from now on, like on the device.
 /// </summary>
-public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueries queries, IPortalAuditLog audit, IClock clock, IAccountStore accounts)
+public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueries queries, IPortalAuditLog audit, IClock clock, IAccountStore accounts,
+    PortalItemFilters filters)
 {
     public const int PageSize = 50;
 
-    public async Task<PortalProductsView> ListAsync(PortalActor actor, string? search, int page, CancellationToken cancellationToken = default)
+    public async Task<PortalProductsView> ListAsync(PortalActor actor, PortalItemFilter filter, int page, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
         page = Math.Max(1, page);
-        var text = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
-        var (rows, total) = await store.ProductsAsync(actor.TenantId, text, (page - 1) * PageSize, PageSize, cancellationToken);
-        return new PortalProductsView(rows, total, page, PageSize, text);
+        var (choices, query) = await filters.ResolveAsync(actor, filter, cancellationToken);
+        var (rows, total) = await store.ProductsAsync(actor.TenantId, query, (page - 1) * PageSize, PageSize, cancellationToken);
+        return new PortalProductsView(rows, total, page, PageSize, choices);
     }
 
     public async Task<PortalProductEdit> GetAsync(PortalActor actor, Guid productId, CancellationToken cancellationToken = default)
@@ -107,7 +108,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         var found = await store.ProductAsync(actor.TenantId, input.Id, cancellationToken) ?? throw new PortalNotFoundException("This product is not in your business.");
         if (found.RowVersion != input.RowVersion)
         {
-            throw new PortalCatalogException("This product was changed on a device while you were editing. Open it again and redo your change.");
+            throw new PortalCatalogException("This product was changed on a counter while you were editing. Open it again and redo your change.");
         }
 
         var name = input.Name?.Trim() ?? string.Empty;
@@ -194,7 +195,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
 
         if (!await store.SaveAsync(actor.TenantId, actor.UserId, writes, now, cancellationToken))
         {
-            throw new PortalCatalogException("This product was changed on a device while you were editing. Open it again and redo your change.");
+            throw new PortalCatalogException("This product was changed on a counter while you were editing. Open it again and redo your change.");
         }
 
         await audit.WriteAsync(actor.TenantId, actor.UserId, "product.edited",
@@ -219,7 +220,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         RemoteProduct old;
         using (var doc = JsonDocument.Parse(p.ToJsonString()))
         {
-            old = ProductPayload.Read(doc.RootElement) ?? throw new PortalCatalogException("This product's record is incomplete. Save it once on a device.");
+            old = ProductPayload.Read(doc.RootElement) ?? throw new PortalCatalogException("This product's record is incomplete. Save it once on a counter.");
         }
 
         if (details.TaxCategoryId != old.TaxCategoryId && PortalNewProductHandler.Taxes(tenantId).All(t => t.Id != details.TaxCategoryId))

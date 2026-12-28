@@ -1,0 +1,29 @@
+@* The service and category boxes of an item list. The page goes to the choice at once (js/portal.js); the form's button does it without scripts. *@
+@if (Choices.Services.Count > 0)
+{
+    <label for="service" class="sr-only">Service</label>
+    <select id="service" name="service" class="input" data-submit>
+        <option value="">All services</option>
+        @foreach (var s in Choices.Services)
+        {
+            <option value="@PortalServices.Key(s.Area)" selected="@(Choices.Chosen.Service == s.Area)">@s.Name</option>
+        }
+    </select>
+}
+<label for="category" class="sr-only">Category</label>
+<select id="category" name="category" class="input" data-submit>
+    <option value="">All categories</option>
+    @foreach (var c in Choices.Categories)
+    {
+        <option value="@c.Id" selected="@(Choices.Chosen.CategoryId == c.Id)">@c.Name</option>
+    }
+    @if (Choices.HasUncategorized || Choices.Chosen.NoCategory)
+    {
+        <option value="@PortalServices.NoCategory" selected="@Choices.Chosen.NoCategory">No category</option>
+    }
+</select>
+
+@code {
+    [Parameter, EditorRequired]
+    public PortalFilterChoices Choices { get; set; } = null!;
+}

@@ -111,7 +111,7 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
             throw new PortalCatalogException("Choose VATable, VAT-exempt or zero-rated.");
         }
 
-        var price = Price(input.Price, "the price for all stores");
+        var price = Price(input.Price, "the price for all branches");
         var now = clock.UtcNow;
         var writes = new List<PortalMasterWrite>();
         var category = Category(actor, input, form.Categories, now, writes);
@@ -167,7 +167,7 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
 
         foreach (var (storeId, amount) in input.StorePrices)
         {
-            var at = form.Stores.FirstOrDefault(s => s.Id == storeId) ?? throw new PortalNotFoundException("That store is not in your business.");
+            var at = form.Stores.FirstOrDefault(s => s.Id == storeId) ?? throw new PortalNotFoundException("That branch is not in your business.");
             prices.Add(writes, PortalPriceLists.Of(actor.TenantId, at), baseUnit.Id, Price(amount, "a price for " + at.Name));
         }
 
@@ -262,7 +262,7 @@ internal sealed record PortalPriceListInfo(Guid Id, string Code, string Name, Gu
 /// <summary>The all-stores list and one list per store (made when first used, with the same ids the devices use).</summary>
 internal static class PortalPriceLists
 {
-    public static PortalPriceListInfo AllStores(Guid tenantId) => new(SeedIds.For(tenantId, "price-list:default"), PriceList.DefaultCode, "All stores", null);
+    public static PortalPriceListInfo AllStores(Guid tenantId) => new(SeedIds.For(tenantId, "price-list:default"), PriceList.DefaultCode, "All branches", null);
 
     public static PortalPriceListInfo Of(Guid tenantId, PortalStore s)
     {

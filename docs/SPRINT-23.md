@@ -15,10 +15,19 @@ editing on a device stays possible. Server only: migration `S23_PortalStock`, no
 | *Receive delivery* | Several items at once, by name, SKU or scanned barcode, in any unit of the item |
 | *Changes made here* | Every portal stock change with its number (`WEB-000001` per store), and *Cancel*, which adds the opposite change |
 | *Customers*, *Suppliers* | Find, add and edit them, hide them, block a customer's credit; what is owed at each store is shown |
-| *My stores* | Each store with its devices and links to its stock, deliveries and sales |
-| *One device* | Its state, and *Replace this device* (a code for the new device, then block the old one) |
+| *My branches* | Each branch with its counters and links to its stock, deliveries and sales; *Add a branch* (name, short code, address), rename |
+| *One counter* | Its state, and *Replace this device* (a code for the new device, then block the old one) |
 
 Selling, the cash drawer, shifts and Z-readings stay on the till. Stock and prices are chosen **by store**, not by device: all tills of a store share them.
+
+**Words** (owner, Dec 28, 2026), on every portal page and in the app: a **branch** is a place of the business; a **counter** is one POS linked to a branch;
+a **device** is only the machine itself (installing, replacing); **Store** is only the sari-sari and grocery side of a business. Addresses, field names and
+message kinds keep their old names (`/stores`, `store=`, `branch_id`).
+
+**Finding things** (owner, Dec 28, 2026: "add filter, or category for users to easily navigate"): *Products* and *Stock* can be narrowed to a service (Store,
+Carinderia, Fast food & café, Computers & gadgets) and a category; only the categories that service uses are offered. *Receive delivery* shortens its list of
+suggestions the same way; a scanned barcode always works. The side menu follows the app's approved one: Home, *Manage* with Products, Stock and Reports under each
+service, *Whole business*, *Branches*. `PortalItemFilters` holds the rule, which is the app's (`AreaFilter`).
 
 ## 2. Rules
 
@@ -32,6 +41,8 @@ Selling, the cash drawer, shifts and Z-readings stay on the till. Stock and pric
 - A portal delivery changes stock only. **What is owed to a supplier is not recorded**; receive it on a device under Suppliers for that.
 - Customers and suppliers follow the devices' rules (one name and phone, limits, terms). Added here they get codes of their own (`CW0001`, `SW0001`), so an
   offline till's next `C0001` or `S0001` never meets them. Charges, payments and a supplier's TIN stay on the device. The audit log keeps codes, no names.
+- A branch added here counts for the plan's number of branches, as one added in the app. Its code never changes. People get access to it under *Staff*; the
+  first counter joins with a code from *Counters*. Adding a branch is on every plan.
 - Only on plans with central management, as with products and staff before. Every change is in the portal's audit log.
 - `tm_portal` may add movements and documents, never change them (deployment/cloud/db-roles.sql).
 
@@ -53,7 +64,7 @@ The owner decided on Dec 28, 2026 that portal work skips Beta while only testers
 | 5 | Open the delivery under *Changes made here* and cancel it | 8 everywhere |
 | 6 | Change the price on the portal, then on a till | Each side shows the other's change |
 | 7 | *Customers › Add customer* with a credit limit, then change its phone on a till | It is on both tills; the portal shows the new phone |
-| 8 | *My stores* | Your store with both tills |
+| 8 | *My branches* | Your store with both tills |
 
 ## 5. Later
 

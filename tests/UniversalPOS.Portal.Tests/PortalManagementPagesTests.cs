@@ -170,7 +170,7 @@ public sealed partial class PortalManagementPagesTests(PortalFactory factory)
         var mine = await SignedInAsync();
         var other = await SignedInAsync();
         Text(await other.Client.GetStringAsync("/stores")).ShouldNotContain(mine.Device.ToString());
-        Text(await other.Client.GetStringAsync($"/devices/{mine.Device}")).ShouldContain("Device not found");
+        Text(await other.Client.GetStringAsync($"/devices/{mine.Device}")).ShouldContain("Counter not found");
         Text(await other.Client.GetStringAsync($"/stock/{mine.Main}/{Guid.CreateVersion7()}")).ShouldContain("Item not found");
         Text(await other.Client.GetStringAsync($"/stock/changes/{Guid.CreateVersion7()}")).ShouldContain("Record not found");
         var stock = await other.Client.GetAsync($"/stock?store={mine.Main}"); // falls back to their own first store
@@ -240,6 +240,106 @@ public sealed partial class PortalManagementPagesTests(PortalFactory factory)
         await Should.ThrowAsync<UniversalPOS.Application.Portal.PortalNotFoundException>(() => handler.SaveAsync(new(Guid.CreateVersion7(), other.Tenant),
             UniversalPOS.Application.Portal.PortalContactKind.Customer, Guid.Parse(id), 2, new("Taken over", null, null, null, null, 0, null)));
         Text(await b.Client.GetStringAsync($"/customers/{id}")).ShouldNotContain("Taken over");
+    }
+
+    [Fact]
+    public async Task Owner_adds_a_branch_as_far_as_the_plan_allows()
+    {
+        var b = await SignedInAsync();
+        var page = await b.Client.GetStringAsync("/stores/new");
+        var id = FormId().Match(page).Groups[1].Value;
+        var fields = new Dictionary<string, string> { ["_handler"] = "branch", ["id"] = id, ["name"] = "Market branch", ["code"] = "TOWN", ["address"] = "Public market" };
+        var refused = Text(await (await PostAsync(b.Client, "/stores/new", page, fields)).Content.ReadAsStringAsync());
+        refused.ShouldContain("already used by Town branch");
+        refused.ShouldContain("value=\"Market branch\"");
+        await SaveAsync("branch-new", refused);
+        fields["code"] = "B3";
+        var added = await PostAsync(b.Client, "/stores/new", page, fields);
+        added.Headers.Location!.ToString().ShouldEndWith($"stores?added={id}");
+        var list = Text(await b.Client.GetStringAsync($"/stores?added={id}"));
+        list.ShouldContain("Market branch is added.");
+        list.ShouldContain($"devices?store={id}#add");
+        await SaveAsync("branches", list);
+        await SaveAsync("counters", await b.Client.GetStringAsync($"/devices?store={id}"));
+        (await PostAsync(b.Client, $"/stores/{id}", await b.Client.GetStringAsync($"/stores/{id}"), new() { ["_handler"] = "branch", ["version"] = "1", ["name"] = "Market 2" }))
+            .Headers.Location!.ToString().ShouldEndWith($"stores/{id}?saved=1");
+        Text(await b.Client.GetStringAsync("/stores")).ShouldContain("Market 2");
+
+        // A plan for three branches has no room for a fourth, and another business can not open this one.
+        await using (var db = factory.OpenAll())
+        {
+            var plan = "T" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+            db.Plans.Add(new CloudPlanRecord { Code = plan, Name = "Three", MaxStores = 3, Features = ["store", "central"] });
+            db.Accounts.Add(new CloudAccountRecord { Id = Guid.CreateVersion7(), TenantId = b.Tenant, PlanCode = plan, CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        page = await b.Client.GetStringAsync("/stores/new");
+        Text(await (await PostAsync(b.Client, "/stores/new", page, new() { ["_handler"] = "branch", ["id"] = Guid.CreateVersion7().ToString(), ["name"] = "Fourth", ["code"] = "B4" }))
+            .Content.ReadAsStringAsync()).ShouldContain("Three plan is for 3 branches");
+        var other = await SignedInAsync();
+        Text(await other.Client.GetStringAsync($"/stores/{id}")).ShouldContain("Branch not found");
+    }
+
+    [Fact]
+    public async Task Lists_are_narrowed_to_a_service_and_a_category()
+    {
+        var b = await SignedInAsync();
+        await AddAsync("Pancit canton", "Noodles", BusinessArea.Store);
+        await AddAsync("Sardines", "Canned goods", BusinessArea.Store);
+        await AddAsync("Gaming laptop", "Laptops", BusinessArea.Gadgets);
+        await AddAsync("Mouse", "", BusinessArea.Gadgets);
+        await AddAsync("Drinking straw", "Supplies", BusinessArea.Store | BusinessArea.FastFood);
+
+        // Computers and gadgets shows its own items and offers its own categories only.
+        var page = Text(await b.Client.GetStringAsync("/products?service=gadgets"));
+        await SaveAsync("products-gadgets", page);
+        Listed(page).ShouldBe(["Gaming laptop", "Mouse"]);
+        Options(page, "category").ShouldBe(["All categories", "Laptops", "No category"]);
+        Listed(Text(await b.Client.GetStringAsync("/products?service=gadgets&category=none"))).ShouldBe(["Mouse"]);
+        Listed(Text(await b.Client.GetStringAsync("/products?service=fastfood"))).ShouldBe(["Drinking straw"]);
+        Listed(Text(await b.Client.GetStringAsync("/products"))).Count.ShouldBe(5);
+
+        // Stock takes the same filter, and a category of another service or a wrong word counts as not chosen.
+        var all = Text(await b.Client.GetStringAsync("/stock"));
+        var noodles = Regex.Match(all, "<option value=\"([0-9a-f-]{36})\"[^>]*>Noodles<").Groups[1].Value;
+        Listed(Text(await b.Client.GetStringAsync($"/stock?category={noodles}"))).ShouldBe(["Pancit canton"]);
+        Listed(Text(await b.Client.GetStringAsync($"/stock?service=store&category={noodles}&q=sard"))).ShouldBeEmpty();
+        Listed(Text(await b.Client.GetStringAsync($"/stock?service=gadgets&category={noodles}"))).ShouldBe(["Gaming laptop", "Mouse"]);
+        Listed(Text(await b.Client.GetStringAsync("/stock?service=nonsense&category=nonsense"))).Count.ShouldBe(5);
+        await SaveAsync("stock-store", await b.Client.GetStringAsync("/stock?service=store"));
+
+        // The delivery page marks every suggestion with its category and services for the script.
+        var receive = Text(await b.Client.GetStringAsync("/stock/receive"));
+        await SaveAsync("receive-filter", receive);
+        receive.ShouldMatch($"value=\"Pancit canton[^\"]*\" data-category=\"{noodles}\" data-services=\"store\"");
+        receive.ShouldMatch("value=\"Drinking straw[^\"]*\" data-category=\"[0-9a-f-]{36}\" data-services=\"store fastfood\"");
+        receive.ShouldMatch("value=\"Mouse[^\"]*\" data-category=\"none\" data-services=\"gadgets\"");
+
+        // The menu opens the service the page is about.
+        page.ShouldMatch("<details class=\"nav-service\"[^>]* open[^>]*>\\s*<summary[^>]*>.*?Computers & gadgets");
+        page.ShouldMatch("href=\"products\\?service=gadgets\"[^>]*aria-current=\"page\"");
+        Regex.Count(page, "aria-current=\"page\"").ShouldBe(1);
+
+        async Task AddAsync(string name, string category, BusinessArea areas)
+        {
+            var form = await b.Client.GetStringAsync("/products/new");
+            var fields = new List<KeyValuePair<string, string>>
+            {
+                new("__RequestVerificationToken", Token().Match(form).Groups[1].Value), new("_handler", "newproduct"), new("id", FormId().Match(form).Groups[1].Value),
+                new("sku", name.Replace(' ', '-')), new("name", name), new("type", "Stock"), new("unit", SeedIds.For(b.Tenant, "unit:PC").ToString()),
+                new("tax", SeedIds.For(b.Tenant, "tax:VAT").ToString()), new("newCategory", category), new("price", "10"),
+            };
+            fields.AddRange(Enum.GetValues<BusinessArea>().Where(a => a is not BusinessArea.None and not BusinessArea.All && (areas & a) != 0)
+                .Select(a => new KeyValuePair<string, string>("area", a.ToString())));
+            using var content = new FormUrlEncodedContent(fields);
+            (await b.Client.PostAsync("/products/new", content)).StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        }
+
+        static List<string> Listed(string html) => Regex.Matches(html, "class=\"row-link\"[^>]*>([^<]+)<").Select(m => m.Groups[1].Value).ToList();
+
+        static List<string> Options(string html, string select) =>
+            Regex.Matches(Regex.Match(html, $"<select id=\"{select}\".*?</select>", RegexOptions.Singleline).Value, "<option[^>]*>([^<]+)<").Select(m => m.Groups[1].Value).ToList();
     }
 
     /// <summary>With PORTAL_PAGES set to a folder the pages are kept there, to look at them in a browser.</summary>

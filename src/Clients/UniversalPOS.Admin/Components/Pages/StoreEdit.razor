@@ -1,0 +1,133 @@
+@page "/stores/new"
+@page "/stores/{Id:guid}"
+@inject PortalBranchHandler Handler
+@inject NavigationManager Nav
+
+<PageTitle>@Heading · TindahanMate</PageTitle>
+
+<a class="back" href="stores"><Icon Name="arrow_back" /> My branches</a>
+@if (NotFound)
+{
+    <h1 class="page-title">Branch not found</h1>
+    <p>A branch made on a counter appears here after that counter syncs.</p>
+    return;
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">@Heading</h1>
+        <p class="muted">@(Branch is null
+            ? "A branch has its own stock, sales and counters. Products, customers and suppliers are shared by all branches."
+            : $"Code {Branch.Code}. The code stays, because records carry it.")</p>
+    </div>
+</div>
+
+@if (Saved is not null && !Again)
+{
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> Saved. Online counters have it within moments.</p>
+}
+@if (Error is not null)
+{
+    <p class="alert alert--error" role="alert">@Error</p>
+}
+
+<form method="post" @formname="branch" @onsubmit="SaveAsync" class="form form--page">
+    <AntiforgeryToken />
+    <input type="hidden" name="id" value="@FormId" />
+    <input type="hidden" name="version" value="@Version" />
+    <section class="card card--narrow">
+        <label class="field">
+            <span class="field-label">Branch name</span>
+            <input name="name" class="input" value="@Value("name", Branch?.Name)" maxlength="200" required autocomplete="off" />
+        </label>
+        @if (Branch is null)
+        {
+            <label class="field">
+                <span class="field-label">Short code (letters and numbers, such as B2)</span>
+                <input name="code" class="input" value="@Value("code", null)" maxlength="20" required autocomplete="off" />
+            </label>
+        }
+        <label class="field">
+            <span class="field-label">Address (optional)</span>
+            <input name="address" class="input" value="@Value("address", Branch?.Address)" maxlength="500" autocomplete="off" />
+        </label>
+    </section>
+    <div class="button-row savebar">
+        <button type="submit" class="btn btn-primary">@(Branch is null ? "Add branch" : "Save")</button>
+        <a class="btn btn-secondary" href="stores">Cancel</a>
+    </div>
+</form>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [Parameter]
+    public Guid? Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "saved")]
+    private string? Saved { get; set; }
+
+    private PortalBranchEdit? Branch { get; set; }
+
+    private Guid FormId { get; set; } = Guid.CreateVersion7();
+
+    private long Version { get; set; }
+
+    private string? Error { get; set; }
+
+    private bool NotFound { get; set; }
+
+    private bool Again => HttpMethods.IsPost(Http.Request.Method);
+
+    private string Heading => Branch?.Name ?? (NotFound ? "Branch not found" : "Add a branch");
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id is not { } id)
+        {
+            return;
+        }
+
+        try
+        {
+            Branch = await Handler.GetAsync((await Auth).User.Actor(), id);
+            Version = Branch.RowVersion;
+        }
+        catch (PortalNotFoundException)
+        {
+            NotFound = true;
+        }
+    }
+
+    private string? Value(string key, string? saved) => Again ? Http.Request.Form[key].ToString() : saved;
+
+    private async Task SaveAsync()
+    {
+        var form = Http.Request.Form;
+        FormId = Guid.TryParse(form["id"], out var formId) ? formId : FormId;
+        var actor = (await Auth).User.Actor();
+        try
+        {
+            if (Branch is { } b)
+            {
+                Version = long.TryParse(form["version"], out var version) ? version : 0; // the one the page was opened with
+                await Handler.SaveAsync(actor, b.Id, Version, form["name"], form["address"]);
+            }
+            else
+            {
+                await Handler.AddAsync(actor, FormId, form["code"], form["name"], form["address"]);
+            }
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+            return;
+        }
+
+        Nav.NavigateTo(Branch is { } done ? $"stores/{done.Id}?saved=1" : $"stores?added={FormId}");
+    }
+}

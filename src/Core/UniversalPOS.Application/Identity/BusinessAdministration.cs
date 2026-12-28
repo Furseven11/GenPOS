@@ -145,7 +145,7 @@ public sealed class BusinessAdministrationHandler(
         }, cancellationToken);
     }
 
-    private static object BranchPayload(Branch b) => new
+    internal static object BranchPayload(Branch b) => new
     {
         b.Id,
         b.TenantId,

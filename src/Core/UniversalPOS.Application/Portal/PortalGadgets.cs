@@ -15,7 +15,7 @@ public sealed record PortalLenderRow(string Lender, int Sales, decimal Owed, dec
 
 public sealed record PortalDepositRow(string StoreName, string Number, string CustomerName, string Items, DateOnly Date, bool Overdue, decimal Held, decimal ToPay);
 
-/// <param name="Problem">"Sold twice", "Sold in two stores" or "Sold without being scanned in".</param>
+/// <param name="Problem">"Sold twice", "Sold in two branches" or "Sold without being scanned in".</param>
 public sealed record PortalSerialRow(string StoreName, string Sku, string ProductName, string Serial, string State, string? SaleNumber, DateTimeOffset? SoldAt,
     string? Problem, string? Supplier, string? Warranty, IReadOnlyList<string> Steps);
 
@@ -111,7 +111,7 @@ public static class PortalGadgets
             .GroupBy(u => (u.Unit.ProductId, u.Unit.Serial)).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
         return units.OrderByDescending(u => u.Unit.UpdatedAt).Select(u => (u.BranchId, new PortalSerialRow(u.StoreName, u.Unit.Sku, u.Unit.ProductName,
             u.Unit.UnitSerial.Display, SerialUnit.StateName(u.Unit.State), u.Unit.SaleNumber, u.Unit.SoldAt,
-            twoStores.Contains((u.Unit.ProductId, u.Unit.Serial)) && u.Unit.SaleId is not null ? "Sold in two stores"
+            twoStores.Contains((u.Unit.ProductId, u.Unit.Serial)) && u.Unit.SaleId is not null ? "Sold in two branches"
             : u.Unit.SoldTwice ? "Sold twice" : u.Unit.NeedsCheck ? "Sold without being scanned in" : null,
             u.Unit.SupplierName, u.Unit.Warranty?.StateOn(today),
             u.Unit.Entries.OrderBy(e => e.OccurredAt).ThenBy(e => e.Id).Select(e => string.Join(", ", new[] { SerialUnit.EntryName(e.Type), e.DocumentNumber, e.Party }

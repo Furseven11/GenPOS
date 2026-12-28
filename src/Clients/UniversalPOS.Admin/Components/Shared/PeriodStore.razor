@@ -1,5 +1,5 @@
-@* Period and store pickers in one row. Plain links, so they work without script and keep the address shareable. *@
-<div class="picker" role="navigation" aria-label="Period and store">
+@* Period and branch pickers in one row. Plain links, so they work without script and keep the address shareable. *@
+<div class="picker" role="navigation" aria-label="Period and branch">
     @if (ShowPeriod)
     {
         <div class="segments">
@@ -12,9 +12,9 @@
     @if (Stores.Count > 1)
     {
         <details class="menu" data-menu>
-            <summary class="btn btn-secondary"><Icon Name="home" /> <span class="menu-label">@(Store?.Name ?? "All stores")</span> <Icon Name="expand_more" /></summary>
+            <summary class="btn btn-secondary"><Icon Name="home" /> <span class="menu-label">@(Store?.Name ?? "All branches")</span> <Icon Name="expand_more" /></summary>
             <div class="menu-pop">
-                <a class="menu-item" href="@Link(Kind, null)" aria-current="@(Store is null ? "true" : null)">All stores @if (Store is null) { <Icon Name="check" /> }</a>
+                <a class="menu-item" href="@Link(Kind, null)" aria-current="@(Store is null ? "true" : null)">All branches @if (Store is null) { <Icon Name="check" /> }</a>
                 @foreach (var s in Stores)
                 {
                     <a class="menu-item" href="@Link(Kind, s.Id)" aria-current="@(Store?.Id == s.Id ? "true" : null)">@s.Name @if (Store?.Id == s.Id) { <Icon Name="check" /> }</a>

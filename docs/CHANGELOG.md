@@ -9,7 +9,10 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - New *Stock* and *Receive delivery* pages, by store: receive deliveries, correct or count stock, set low-stock levels, cancel a portal entry.
   Each entry has a number (`WEB-000001`) and stays on record.
 - New *Customers* and *Suppliers* pages: add, edit, hide, credit limit and terms, with the balance at each store.
-- New *My stores* page with each store's devices, and a page per device with *Replace this device*.
+- New *My branches* page with each branch's counters, *Add a branch* and renaming, and a page per counter with *Replace this device*.
+- *Products*, *Stock* and *Receive delivery* can be narrowed to a service and a category. The side menu has Home, *Manage* (Products, Stock and Reports under each
+  service), *Whole business* and *Branches*, as the app's new menu.
+- The portals say **Branch** for a place and **Counter** for a POS linked to it, everywhere. The monthly CSV's *Store* column is now *Branch*.
 - Online tills get a portal change within moments instead of on their next sync.
 - A portal delivery does not record what is owed to the supplier. Items with serial numbers are still received on a device.
 - Migration `S23_PortalStock` on the server only. No new package, no app update. No change to receipts, totals or tax.

@@ -9,7 +9,7 @@
     <div class="page-head">
         <div>
             <h1 class="page-title">@TabName(v.Tab)</h1>
-            <p class="muted small">@(UsesPeriod ? v.Period.Label : "As of now"), @(v.Store?.Name ?? "all stores"). From what the devices have uploaded.</p>
+            <p class="muted small">@(UsesPeriod ? v.Period.Label : "As of now"), @(v.Store?.Name ?? "all branches"). From what the counters have uploaded.</p>
         </div>
         <PeriodStore Kind="v.Period.Kind" Stores="v.Stores" Store="v.Store" ShowPeriod="UsesPeriod" Link="(kind, store) => Link(v.Tab, kind, store)" />
     </div>
@@ -72,7 +72,7 @@
             </section>
             <section class="card">
                 <h2 class="card-title">Monthly file for your accountant</h2>
-                <p class="muted small">One row per store and day with the BIR sales summary columns (vatable, VAT, VAT-exempt, zero-rated, discounts, voids, returns). Opens in Excel.</p>
+                <p class="muted small">One row per branch and day with the BIR sales summary columns (vatable, VAT, VAT-exempt, zero-rated, discounts, voids, returns). Opens in Excel.</p>
                 <form method="get" action="reports/monthly.csv" class="inline-form">
                     <label for="month">Month</label>
                     <input id="month" name="month" type="month" class="input" value="@ThisMonth" max="@ThisMonth" required />
@@ -94,8 +94,8 @@
                             <tr>
                                 <th scope="col">Taken</th>
                                 <th scope="col">Business day</th>
-                                @if (v.Stores.Count > 1) { <th scope="col">Store</th> }
-                                <th scope="col">Device</th>
+                                @if (v.Stores.Count > 1) { <th scope="col">Branch</th> }
+                                <th scope="col">Counter</th>
                                 <th scope="col" class="num">Z no.</th>
                                 <th scope="col" class="num">Net sales</th>
                                 <th scope="col" class="num">Grand total before</th>
@@ -123,7 +123,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="muted small">X-readings are printed on the device and not uploaded. The full reading (by payment, tax and order type) is on the device under Readings.</p>
+                <p class="muted small">X-readings are printed on the counter and not uploaded. The full reading (by payment, tax and order type) is on the counter under Readings.</p>
             </section>
             break;
 
@@ -136,7 +136,7 @@
             <section class="card">
                 <h2 class="card-title">On hand (@v.Stock.Count)</h2>
                 <StockTable Rows="v.Stock" ShowStore="v.Stores.Count > 1" Empty="No stock uploaded yet." />
-                <p class="muted small">Counted from the stock movements the devices uploaded. A device that has not uploaded yet is not included.</p>
+                <p class="muted small">Counted from the stock movements the counters uploaded. A counter that has not uploaded yet is not included.</p>
             </section>
             break;
 
@@ -353,7 +353,7 @@
                 </div>
             </section>
             <section class="card">
-                <h2 class="card-title">Stock transfers between stores (@v.Transfers.Count)</h2>
+                <h2 class="card-title">Stock transfers between branches (@v.Transfers.Count)</h2>
                 <div class="table-wrap">
                     <table class="table">
                         <thead>
@@ -394,7 +394,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="muted small">Goods on the way are in neither store's stock. Transfers are made, received and settled on the devices.</p>
+                <p class="muted small">Goods on the way are in neither branch's stock. Transfers are made, received and settled on the counters.</p>
             </section>
             break;
 
@@ -424,7 +424,7 @@
                     <input type="hidden" name="tab" value="gadgets" />
                     <label for="serial" class="sr-only">Serial number or IMEI</label>
                     <input id="serial" name="serial" class="input" value="@Serial" placeholder="Serial number or IMEI" maxlength="60" />
-                    <button type="submit" class="btn btn-secondary"><Icon Name="search" /> Find in all stores</button>
+                    <button type="submit" class="btn btn-secondary"><Icon Name="search" /> Find in all branches</button>
                 </form>
                 @if (g.Found is { } found)
                 {
@@ -455,14 +455,14 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="muted small">Voided sales are left out. Returned items are not taken off here; the device's own report takes them off.</p>
+                <p class="muted small">Voided sales are left out. Returned items are not taken off here; the counter's own report takes them off.</p>
             </section>
 
             <section class="card">
                 <h2 class="card-title">Open claims and repairs (@g.Jobs.Count)</h2>
                 <div class="table-wrap">
                     <table class="table">
-                        <thead><tr><th scope="col">Received</th><th scope="col">Job</th><th scope="col">Store</th><th scope="col">Item</th><th scope="col">Customer</th><th scope="col">Status</th><th scope="col">Sent to</th><th scope="col" class="num">Days</th></tr></thead>
+                        <thead><tr><th scope="col">Received</th><th scope="col">Job</th><th scope="col">Branch</th><th scope="col">Item</th><th scope="col">Customer</th><th scope="col">Status</th><th scope="col">Sent to</th><th scope="col" class="num">Days</th></tr></thead>
                         <tbody>
                             @if (g.Jobs.Count == 0) { <tr><td colspan="8" class="empty">No open claims or repairs.</td></tr> }
                             @foreach (var j in g.Jobs)
@@ -503,7 +503,7 @@
                 <h2 class="card-title">Reservations and pre-orders (@g.Deposits.Count)</h2>
                 <div class="table-wrap">
                     <table class="table">
-                        <thead><tr><th scope="col">Pick-up</th><th scope="col">Number</th><th scope="col">Store</th><th scope="col">Customer</th><th scope="col">Items</th><th scope="col" class="num">Deposit held</th><th scope="col" class="num">To pay</th></tr></thead>
+                        <thead><tr><th scope="col">Pick-up</th><th scope="col">Number</th><th scope="col">Branch</th><th scope="col">Customer</th><th scope="col">Items</th><th scope="col" class="num">Deposit held</th><th scope="col" class="num">To pay</th></tr></thead>
                         <tbody>
                             @if (g.Deposits.Count == 0) { <tr><td colspan="7" class="empty">No open reservations.</td></tr> }
                             @foreach (var d in g.Deposits)
@@ -523,7 +523,7 @@
                 <h2 class="card-title">Serial numbers to check (@g.ToCheck.Count)</h2>
                 <div class="table-wrap">
                     <table class="table">
-                        <thead><tr><th scope="col">Problem</th><th scope="col">Product</th><th scope="col">Serial</th><th scope="col">Store</th><th scope="col">Sale</th></tr></thead>
+                        <thead><tr><th scope="col">Problem</th><th scope="col">Product</th><th scope="col">Serial</th><th scope="col">Branch</th><th scope="col">Sale</th></tr></thead>
                         <tbody>
                             @if (g.ToCheck.Count == 0) { <tr><td colspan="5" class="empty">Nothing to check.</td></tr> }
                             @foreach (var s in g.ToCheck)
@@ -533,7 +533,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="muted small">A manager marks a unit as checked on the device, in Serial numbers.</p>
+                <p class="muted small">A manager marks a unit as checked on the counter, in Serial numbers.</p>
             </section>
             <BusinessStock Business="v.Business!" ShowStore="v.Stores.Count > 1" />
             break;

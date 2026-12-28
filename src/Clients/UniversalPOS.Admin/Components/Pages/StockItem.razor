@@ -41,7 +41,7 @@ else if (View is { } v)
                         <tbody>
                             @if (v.History.Count == 0)
                             {
-                                <tr><td colspan="4" class="empty">No changes yet at this store.</td></tr>
+                                <tr><td colspan="4" class="empty">No changes yet at this branch.</td></tr>
                             }
                             @foreach (var h in v.History)
                             {
@@ -61,13 +61,13 @@ else if (View is { } v)
             <section class="card">
                 <h2 class="card-title">On hand now</h2>
                 <p class="stock-now">@FormNumbers.Text(v.Item.OnHand) @unit</p>
-                <p class="muted small">Average cost @Fmt.Peso(v.Item.AverageCost) per @unit. Sales a device has not uploaded yet are not in this number.</p>
+                <p class="muted small">Average cost @Fmt.Peso(v.Item.AverageCost) per @unit. Sales a counter has not uploaded yet are not in this number.</p>
             </section>
             <section class="card" id="correct">
                 <h2 class="card-title">Correct stock</h2>
                 @if (v.HasSerials)
                 {
-                    <p class="small">This item has serial numbers. Correct its stock on a device, where they are scanned.</p>
+                    <p class="small">This item has serial numbers. Correct its stock on a counter, where they are scanned.</p>
                 }
                 else
                 {
@@ -185,7 +185,7 @@ else if (View is { } v)
                 Enum.TryParse<PortalCorrectionKind>(form["kind"], out var kind) ? kind : 0, Guid.TryParse(form["unit"], out var unit) ? unit : Guid.Empty,
                 FormNumbers.Read(form["quantity"], "the quantity") ?? throw new PortalCatalogException("Type the quantity."),
                 FormNumbers.Read(form["shown"], "the stock") ?? 0, Enum.TryParse<AdjustmentReason>(form["reason"], out var reason) ? reason : null, form["notes"]));
-            Saved = $"Saved as {number}. The devices of this store get it within moments while online.";
+            Saved = $"Saved as {number}. The counters of this branch get it within moments while online.";
         }
         catch (PortalCatalogException ex)
         {

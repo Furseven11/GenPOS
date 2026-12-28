@@ -4,21 +4,21 @@
 @inject UniversalPOS.Application.Abstractions.Devices.IAccountStore Accounts
 @inject UniversalPOS.Application.Abstractions.IClock Clock
 
-<PageTitle>Devices · TindahanMate</PageTitle>
+<PageTitle>Counters · TindahanMate</PageTitle>
 
 <div class="page-head">
     <div>
-        <h1 class="page-title">Devices</h1>
-        <p class="muted">Every till linked to the cloud, and how its uploads are going.</p>
+        <h1 class="page-title">Counters</h1>
+        <p class="muted">Every counter linked to the cloud, and how its uploads are going.</p>
     </div>
 </div>
 
 @if (Created is { } c)
 {
     <section class="card card--info" role="status">
-        <h2 class="card-title">New device code</h2>
+        <h2 class="card-title">Code for the new counter</h2>
         <p class="code-big">@c.Code</p>
-        <p class="small">On a new device, type it under "Link to account" at first start. To reconnect a device of this store that was blocked
+        <p class="small">On the new device, type it under "Link to account" at first start. To reconnect a counter of this branch that was blocked
             or signed out, type it there under Settings › Cloud account. Single use, valid until
             @Fmt.When(c.ExpiresAt, Zone). It is not stored in readable form, so write it down now.</p>
     </section>
@@ -32,10 +32,10 @@
 <div class="board board--even">
 <div class="board-main">
 <section class="card card--table">
-    <h2 class="card-title">Linked devices</h2>
+    <h2 class="card-title">Linked counters</h2>
     @if (Rows.Count == 0)
     {
-        <p class="empty">No devices yet. Make a code under "Add a device" and type it on the device.</p>
+        <p class="empty">No counters yet. Make a code under "Add a counter" and type it on the device.</p>
     }
     <ul class="devices">
         @foreach (var d in Rows)
@@ -64,12 +64,12 @@
 </div>
 <div class="board-side">
 <section class="card" id="add">
-    <h2 class="card-title">Add a device to a store</h2>
-    <p class="small muted">Makes a one-time code. The new device joins the store you pick and starts uploading.
+    <h2 class="card-title">Add a counter to a branch</h2>
+    <p class="small muted">Makes a one-time code. The new counter joins the branch you pick and starts uploading.
         No app on it yet? <a href="install">Install the app</a> first.</p>
     <EditForm Model="Input" FormName="code" OnValidSubmit="CreateAsync" method="post" class="form">
         <label class="field">
-            <span class="field-label">Store</span>
+            <span class="field-label">Branch</span>
             <InputSelect @bind-Value="Input.StoreId" class="input">
                 @foreach (var s in Stores)
                 {
@@ -100,7 +100,7 @@
         <p>@PlanText(a)</p>
         @if (a.Suspended)
         {
-            <p class="alert alert--error">This account is suspended. New sales are stopped on your devices; every record stays viewable and exportable.</p>
+            <p class="alert alert--error">This account is suspended. New sales are stopped on your counters; every record stays viewable and exportable.</p>
         }
         else if (a.EndsAt is { } ends)
         {
@@ -114,6 +114,9 @@
 @code {
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "store")]
+    private string? Chosen { get; set; }
 
     [SupplyParameterFromForm(FormName = "code")]
     private CodeInput Input { get; set; } = default!;
@@ -139,7 +142,7 @@
         Stores = await Queries.StoresAsync(actor.TenantId);
         if (Input.StoreId == Guid.Empty)
         {
-            Input.StoreId = Stores.FirstOrDefault()?.Id ?? Guid.Empty;
+            Input.StoreId = (Stores.FirstOrDefault(s => s.Id.ToString() == Chosen) ?? Stores.FirstOrDefault())?.Id ?? Guid.Empty;
         }
 
         Zone = PortalPeriod.Zone(Stores.FirstOrDefault()?.TimeZone);
@@ -161,9 +164,9 @@
     }
 
     private static string PlanText(UniversalPOS.Application.Abstractions.Devices.AccountInfo a) =>
-        $"{Limit(a.Plan.MaxStores, "store")}, {Limit(a.Plan.MaxDevices, "device")}.";
+        $"{Limit(a.Plan.MaxStores, "branch", "branches")}, {Limit(a.Plan.MaxDevices, "counter", "counters")}.";
 
-    private static string Limit(int? max, string what) => max is { } n ? $"{n} {what}{(n == 1 ? "" : "s")}" : $"Any number of {what}s";
+    private static string Limit(int? max, string one, string many) => max is { } n ? $"{n} {(n == 1 ? one : many)}" : $"Any number of {many}";
 
     private sealed class CodeInput
     {

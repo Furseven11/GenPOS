@@ -1,3 +1,4 @@
+using UniversalPOS.Infrastructure.Postgres.Persistence.Records;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Portal;
@@ -10,16 +11,10 @@ namespace UniversalPOS.Infrastructure.Postgres.Portal;
 /// <summary>Portal side of the master store (Sprint 10 Step 3). Every query and write is limited to the caller's business.</summary>
 internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStore
 {
-    public async Task<(IReadOnlyList<PortalProductRow> Rows, int Total)> ProductsAsync(Guid tenantId, string? search, int skip, int take,
+    public async Task<(IReadOnlyList<PortalProductRow> Rows, int Total)> ProductsAsync(Guid tenantId, PortalItemQuery query, int skip, int take,
         CancellationToken cancellationToken = default)
     {
-        var q = db.Products.AsNoTracking().Where(p => p.TenantId == tenantId);
-        if (search is not null)
-        {
-            var like = "%" + search.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal)
-                .Replace("_", "\\_", StringComparison.Ordinal) + "%";
-            q = q.Where(p => EF.Functions.ILike(p.Name, like) || EF.Functions.ILike(p.Sku, like));
-        }
+        var q = Matching(db.Products.AsNoTracking().Where(p => p.TenantId == tenantId), query);
 
         var total = await q.CountAsync(cancellationToken);
         var rows = await (from p in q
@@ -41,6 +36,33 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
                 .OrderByDescending(x => x.Price.EffectiveFrom).ThenByDescending(x => x.Price.CreatedAt).Select(x => x.Price.Amount).FirstOrDefault()))
             .ToList(), total);
     }
+
+    /// <summary>The search, category and service filter, the same for products and stock.</summary>
+    internal static IQueryable<CloudProductRecord> Matching(IQueryable<CloudProductRecord> products, PortalItemQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (query.Search is { } search)
+        {
+            var like = "%" + search.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal)
+                .Replace("_", "\\_", StringComparison.Ordinal) + "%";
+            products = products.Where(p => EF.Functions.ILike(p.Name, like) || EF.Functions.ILike(p.Sku, like));
+        }
+
+        if (query.NoCategory)
+        {
+            products = products.Where(p => p.CategoryId == null);
+        }
+        else if (query.CategoryId is { } category)
+        {
+            products = products.Where(p => p.CategoryId == category);
+        }
+
+        return query.Only is { } only ? products.Where(p => only.Contains(p.Id)) : products;
+    }
+
+    public async Task<IReadOnlySet<Guid?>> UsedCategoriesAsync(Guid tenantId, IReadOnlyCollection<Guid>? only, CancellationToken cancellationToken = default) =>
+        (await Matching(db.Products.AsNoTracking().Where(p => p.TenantId == tenantId), new PortalItemQuery(null, null, false, only))
+            .Select(p => p.CategoryId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
 
     public async Task<(string PayloadJson, long RowVersion)?> ProductAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default)
     {
@@ -129,6 +151,9 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
             .ToList();
     }
 
+    public Task<int> ActiveBranchesAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        db.Branches.CountAsync(b => b.TenantId == tenantId && b.Status == Domain.Organization.BranchStatus.Active, cancellationToken);
+
     public async Task<IReadOnlyList<PortalContactBalance>> BalancesAsync(Guid tenantId, string kind, Guid? contactId, CancellationToken cancellationToken = default) =>
         kind == "customer"
             ? await db.CustomerLedger.AsNoTracking().Where(l => l.TenantId == tenantId && (contactId == null || l.CustomerId == contactId))
@@ -185,7 +210,15 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
                 return false; // the transaction is rolled back on dispose
             }
 
-            if (w.Kind is "customer" or "supplier")
+            if (w.Kind == "branch")
+            {
+                using var doc = JsonDocument.Parse(w.PayloadJson);
+                var p = doc.RootElement;
+                await CloudInboxProcessing.SaveStoreAsync(db, new CloudStoreRow(w.Id, tenantId, Text(p, "code") ?? string.Empty, Text(p, "name") ?? string.Empty,
+                    Text(p, "address"), Text(p, "timeZone") ?? Domain.Organization.BusinessProfile.DefaultTimeZone, Text(p, "status") != "Inactive", w.NewVersion, at),
+                    cancellationToken);
+            }
+            else if (w.Kind is "customer" or "supplier")
             {
                 using var doc = JsonDocument.Parse(w.PayloadJson);
                 var p = doc.RootElement;

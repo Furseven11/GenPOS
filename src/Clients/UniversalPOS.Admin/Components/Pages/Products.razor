@@ -6,7 +6,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">Products</h1>
-        <p class="muted">A change made here reaches every device within moments while it is online, or on its next sync.</p>
+        <p class="muted">A change made here reaches every counter within moments while it is online, or on its next sync.</p>
     </div>
     <a class="btn btn-primary" href="products/new"><Icon Name="add" /> Add product</a>
 </div>
@@ -15,13 +15,13 @@
 {
     <section class="card card--table">
         <div class="toolbar">
-            <form method="get" action="products" class="search" role="search">
-                <Icon Name="search" />
+            <form method="get" action="products" class="filters" role="search">
+                <ItemFilterFields Choices="v.Filter" />
                 <label for="q" class="sr-only">Search products</label>
-                <input id="q" name="q" type="search" class="input" value="@Search" placeholder="Name or SKU" maxlength="60" />
-                <button type="submit" class="btn btn-secondary">Search</button>
+                <input id="q" name="q" type="search" class="input" value="@v.Filter.Chosen.Search" placeholder="Name or SKU" maxlength="60" />
+                <button type="submit" class="btn btn-secondary">Show</button>
             </form>
-            <p class="toolbar-note"><strong>@Fmt.Count(v.Total)</strong> @(v.Search is null ? "products" : $"found for “{v.Search}”") @if (v.Search is not null) { <a href="products">Show all</a> }</p>
+            <p class="toolbar-note"><strong>@Fmt.Count(v.Total)</strong> @(v.Total == 1 ? "product" : "products") @if (!v.Filter.Chosen.IsEmpty) { <a href="products">Show all</a> }</p>
         </div>
         <div class="table-wrap">
             <table class="table">
@@ -30,7 +30,7 @@
                         <th scope="col">Product</th>
                         <th scope="col" class="wide">SKU</th>
                         <th scope="col" class="wide">Category</th>
-                        <th scope="col" class="num">Price (all stores)</th>
+                        <th scope="col" class="num">Price (all branches)</th>
                         <th scope="col" class="wide">Status</th>
                         <th scope="col" class="actions"><span class="sr-only">Edit</span></th>
                     </tr>
@@ -38,17 +38,17 @@
                 <tbody>
                     @if (v.Rows.Count == 0)
                     {
-                        <tr><td colspan="6" class="empty">@(v.Search is null ? "No products yet. Add one here or on a device." : "No product matches.")</td></tr>
+                        <tr><td colspan="6" class="empty">@(v.Filter.Chosen.IsEmpty ? "No products yet. Add one here or on a counter." : "No product matches.")</td></tr>
                     }
                     @foreach (var p in v.Rows)
                     {
                         <tr>
-                            <td><a class="row-link" href="products/@p.Id">@p.Name</a><div class="narrow muted small">@p.Sku@(p.IsActive ? string.Empty : ", hidden")</div></td>
+                            <td><a class="row-link" href="@EditLink(p.Id)">@p.Name</a><div class="narrow muted small">@p.Sku@(p.IsActive ? string.Empty : ", hidden")</div></td>
                             <td class="muted wide">@p.Sku</td>
                             <td class="wide">@(p.CategoryName ?? "—")</td>
                             <td class="num">@(p.Price is { } price ? Fmt.Peso(price) + (p.Unit is null ? string.Empty : " / " + p.Unit) : "—")</td>
                             <td class="wide">@if (p.IsActive) { <Badge Kind="success" Text="On sale" /> } else { <Badge Kind="neutral" Text="Hidden" /> }</td>
-                            <td class="actions"><a class="btn btn-quiet" href="products/@p.Id">Edit</a></td>
+                            <td class="actions"><a class="btn btn-quiet" href="@EditLink(p.Id)">Edit</a></td>
                         </tr>
                     }
                 </tbody>
@@ -73,13 +73,22 @@
     [SupplyParameterFromQuery(Name = "q")]
     private string? Search { get; set; }
 
+    [SupplyParameterFromQuery(Name = "category")]
+    private string? Category { get; set; }
+
+    [SupplyParameterFromQuery(Name = "service")]
+    private string? Service { get; set; }
+
     [SupplyParameterFromQuery(Name = "page")]
     private string? PageNo { get; set; }
 
     private PortalProductsView? View { get; set; }
 
     protected override async Task OnParametersSetAsync() =>
-        View = await Handler.ListAsync((await Auth).User.Actor(), Address.Text(Search), Address.Page(PageNo));
+        View = await Handler.ListAsync((await Auth).User.Actor(), PortalServices.Filter(Search, Category, Service), Address.Page(PageNo));
 
-    private string PageLink(int page) => $"products?page={page}" + (Search is null ? string.Empty : "&q=" + Uri.EscapeDataString(Search));
+    /// <summary>Keeps the service, so the menu stays where it was.</summary>
+    private string EditLink(Guid id) => $"products/{id}" + (View!.Filter.Chosen.Service is { } s ? "?service=" + PortalServices.Key(s) : string.Empty);
+
+    private string PageLink(int page) => $"products?page={page}" + PortalServices.Query(View!.Filter.Chosen);
 }

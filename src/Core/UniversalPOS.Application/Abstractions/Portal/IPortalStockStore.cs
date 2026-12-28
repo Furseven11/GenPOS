@@ -30,7 +30,7 @@ public sealed record PortalStockPosted(string? Number, string? Problem, bool Alr
 
 public interface IPortalStockStore
 {
-    Task<(IReadOnlyList<PortalStockItem> Rows, int Total)> ItemsAsync(Guid tenantId, Guid storeId, string? search, bool lowOnly, int skip, int take,
+    Task<(IReadOnlyList<PortalStockItem> Rows, int Total)> ItemsAsync(Guid tenantId, Guid storeId, PortalItemQuery query, bool lowOnly, int skip, int take,
         CancellationToken cancellationToken = default);
 
     Task<PortalStockItem?> ItemAsync(Guid tenantId, Guid storeId, Guid productId, CancellationToken cancellationToken = default);

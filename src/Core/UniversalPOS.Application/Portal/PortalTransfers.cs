@@ -72,7 +72,7 @@ public static class PortalTransfers
             }
             else if (r.Status == StockTransferStatus.Difference)
             {
-                yield return new("transfer", $"Transfer {r.Number}: goods are missing at {r.ToStore}. {r.FromStore} settles it on its device.", link);
+                yield return new("transfer", $"Transfer {r.Number}: goods are missing at {r.ToStore}. {r.FromStore} settles it on its counter.", link);
             }
         }
     }

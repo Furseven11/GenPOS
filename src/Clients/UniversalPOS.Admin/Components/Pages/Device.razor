@@ -3,13 +3,13 @@
 @inject IPortalQueries Queries
 @inject UniversalPOS.Application.Abstractions.IClock Clock
 
-<PageTitle>Device · TindahanMate</PageTitle>
+<PageTitle>Counter · TindahanMate</PageTitle>
 
-<a class="back" href="stores"><Icon Name="arrow_back" /> My stores</a>
+<a class="back" href="stores"><Icon Name="arrow_back" /> My branches</a>
 @if (Row is not { } d)
 {
-    <h1 class="page-title">Device not found</h1>
-    <p><a href="devices">Back to devices</a></p>
+    <h1 class="page-title">Counter not found</h1>
+    <p><a href="devices">Back to counters</a></p>
 }
 else
 {
@@ -38,7 +38,7 @@ else
         <p class="alert alert--error" role="alert">@Message</p>
     }
     <section class="card">
-        <h2 class="card-title">This device</h2>
+        <h2 class="card-title">This counter</h2>
         <dl class="facts">
             <div><dt>Last sync</dt><dd>@Fmt.When(d.LastSyncAt, Zone)</dd></div>
             <div><dt>Last new record</dt><dd>@Fmt.When(d.LastUploadAt, Zone)</dd></div>
@@ -46,18 +46,18 @@ else
             <div><dt>Records received</dt><dd>@Fmt.Count(d.Done + d.Waiting)</dd></div>
             <div><dt>Set aside</dt><dd>@Fmt.Count(d.Parked)</dd></div>
         </dl>
-        <p class="muted small after">Stock, prices and products belong to the store: <a href="stock?store=@d.StoreId">stock of @d.StoreName</a>, <a href="products">products and prices</a>.
+        <p class="muted small after">Stock, prices and products belong to the branch: <a href="stock?store=@d.StoreId">stock of @d.StoreName</a>, <a href="products">products and prices</a>.
             Printer, scanner and the open shift are on the device itself.</p>
     </section>
     <section class="card card--narrow">
         <h2 class="card-title">Replace this device</h2>
-        <p class="small">For a new phone, tablet or till that takes over from @d.Name. The new device joins @d.StoreName, and all uploaded records stay in the cloud.</p>
-        <p class="small muted">Sync @d.Name one last time first when it still works: sales that were never uploaded exist only on it. The new device starts its own invoice numbers. When your plan has no room for one more device, block the old one first.</p>
+        <p class="small">For a new phone, tablet or PC that takes over from @d.Name. The new device joins @d.StoreName, and all uploaded records stay in the cloud.</p>
+        <p class="small muted">Sync @d.Name one last time first when it still works: sales that were never uploaded exist only on it. The new device starts its own invoice numbers. When your plan has no room for one more counter, block the old one first.</p>
         <form method="post" @formname="replace" @onsubmit="ReplaceAsync" class="form">
             <AntiforgeryToken />
             <div class="button-row">
                 <button type="submit" class="btn btn-primary">Make a code for the new device</button>
-                @if (!d.IsBlocked) { <a class="btn btn-secondary" href="@($"devices/{d.Id}/block")">Block this device</a> }
+                @if (!d.IsBlocked) { <a class="btn btn-secondary" href="@($"devices/{d.Id}/block")">Block this counter</a> }
             </div>
         </form>
     </section>

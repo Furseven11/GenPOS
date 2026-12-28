@@ -10,18 +10,18 @@
 }
 else if (Product is { } p)
 {
-    <a class="back" href="products"><Icon Name="arrow_back" /> Products</a>
+    <a class="back" href="@("products" + (PortalServices.Read(Service) is { } s ? "?service=" + PortalServices.Key(s) : string.Empty))"><Icon Name="arrow_back" /> Products</a>
     <div class="page-head">
         <div>
             <h1 class="page-title">@p.Name</h1>
-            <p class="muted">SKU @p.Sku. Photos, serial numbers and warranty are changed on a device.</p>
+            <p class="muted">SKU @p.Sku. Photos, serial numbers and warranty are changed on a counter.</p>
         </div>
         @if (p.Type == "Stock") { <a class="btn btn-secondary" href="@($"stock?q={Uri.EscapeDataString(p.Sku)}")"><Icon Name="stock" /> See stock</a> }
     </div>
 
     @if (Saved || Added)
     {
-        <p class="alert alert--ok" role="status"><Icon Name="success" /> @(Added ? "Product added." : "Saved.") Online devices have it within moments.</p>
+        <p class="alert alert--ok" role="status"><Icon Name="success" /> @(Added ? "Product added." : "Saved.") Online counters have it within moments.</p>
     }
 
     @if (Error is not null)
@@ -51,7 +51,7 @@ else if (Product is { } p)
                 <label class="field">
                     <span class="field-label">Tax</span>
                     <select name="tax" class="input">
-                        @if (p.Taxes.All(t => t.Id != d.TaxCategoryId)) { <option value="@d.TaxCategoryId" selected>As set on the device</option> }
+                        @if (p.Taxes.All(t => t.Id != d.TaxCategoryId)) { <option value="@d.TaxCategoryId" selected>As set on the counter</option> }
                         @foreach (var t in p.Taxes)
                         {
                             <option value="@t.Id" selected="@(t.Id == d.TaxCategoryId)">@t.Name</option>
@@ -71,20 +71,20 @@ else if (Product is { } p)
             </label>
             <label class="check">
                 <input type="checkbox" name="active" value="true" checked="@p.IsActive" />
-                <span>On sale (untick to hide it on the tills)</span>
+                <span>On sale (untick to hide it on the counters)</span>
             </label>
             @if (p.Details is { } o)
             {
                 <label class="check">
                     <input type="checkbox" name="override" value="true" checked="@o.AllowPriceOverride" />
-                    <span>Cashiers may change its price on the till</span>
+                    <span>Cashiers may change its price on the counter</span>
                 </label>
             }
         </section>
 
         <section class="card">
             <h2 class="card-title">Prices</h2>
-            <p class="muted small">A new price applies from now on; earlier sales keep the price they were sold at. Leave a store's price empty to use the all-stores price.</p>
+            <p class="muted small">A new price applies from now on; earlier sales keep the price they were sold at. Leave a branch's price empty to use the all-branches price.</p>
             <div class="table-wrap">
                 <table class="table">
                     <thead>
@@ -103,7 +103,7 @@ else if (Product is { } p)
                                 <td class="num">
                                     <input name="@($"price.{cell.PriceListId}:{cell.UnitId}")" class="input input--num" inputmode="decimal"
                                            value="@cell.Amount?.ToString("0.00", CultureInfo.InvariantCulture)" aria-label="@($"{cell.ListName} price per {cell.Unit}")"
-                                           placeholder="@(cell.StoreId is null ? "0.00" : "all-stores price")" />
+                                           placeholder="@(cell.StoreId is null ? "0.00" : "all-branches price")" />
                                 </td>
                             </tr>
                         }
@@ -190,6 +190,9 @@ else if (Product is { } p)
     private PortalProductEdit? Product { get; set; }
 
     private bool NotFound { get; set; }
+
+    [SupplyParameterFromQuery(Name = "service")]
+    private string? Service { get; set; }
 
     [SupplyParameterFromQuery(Name = "added")]
     private string? AddedText { get; set; }

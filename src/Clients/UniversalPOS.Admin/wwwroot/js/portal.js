@@ -119,6 +119,35 @@
         body.append(row);
     });
 
+    // A filter box that goes to its choice at once.
+    document.addEventListener('change', function (e) {
+        if (e.target.matches('select[data-submit]')) { e.target.form.requestSubmit(); }
+        const filter = e.target.closest && e.target.closest('[data-narrow]');
+        if (filter) { narrow(filter); }
+    });
+
+    // Shorten a list of suggestions to one service and category. A disabled suggestion isn't offered, but can still be typed.
+    function narrow(filter) {
+        const service = filter.querySelector('[data-narrow-service]');
+        const category = filter.querySelector('[data-narrow-category]');
+        const items = Array.from(document.getElementById(filter.dataset.narrow).options);
+        const inService = items.filter(function (o) { return !service || !service.value || o.dataset.services.split(' ').includes(service.value); });
+        if (category) {
+            const used = new Set(inService.map(function (o) { return o.dataset.category; }));
+            Array.from(category.options).forEach(function (o) { o.hidden = o.disabled = o.value !== '' && !used.has(o.value); });
+            if (category.selectedOptions.length === 0 || category.selectedOptions[0].disabled) { category.value = ''; }
+        }
+        const shown = new Set(inService.filter(function (o) { return !category || !category.value || o.dataset.category === category.value; }));
+        items.forEach(function (o) { o.disabled = !shown.has(o); });
+        filter.querySelector('[data-narrow-count]').textContent = shown.size === 1 ? '1 choice' : shown.size + ' choices';
+    }
+
+    function showNarrow() {
+        document.querySelectorAll('[data-narrow]').forEach(function (filter) { filter.hidden = false; narrow(filter); });
+    }
+
+    showNarrow();
+
     function closeDrawer() {
         const toggle = document.getElementById('nav-toggle');
         if (toggle) { toggle.checked = false; }
@@ -235,6 +264,7 @@
     if (window.Blazor && window.Blazor.addEventListener) {
         window.Blazor.addEventListener('enhancedload', function () {
             ready();
+            showNarrow();
             lastLoad = Date.now();
             if (tip) { tip.remove(); tip = null; }
         });

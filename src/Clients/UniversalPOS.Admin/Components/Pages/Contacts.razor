@@ -8,7 +8,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">@Title</h1>
-        <p class="muted">@(IsCustomers ? "Shared by all your stores. Charges and payments are made on the till." : "Shared by all your stores. Deliveries on terms and payments are made on a device.")</p>
+        <p class="muted">@(IsCustomers ? "Shared by all your branches. Charges and payments are made on the counter." : "Shared by all your branches. Deliveries on terms and payments are made on a counter.")</p>
     </div>
     <a class="btn btn-primary" href="@Base/new"><Icon Name="add" /> Add @One</a>
 </div>
@@ -41,7 +41,7 @@
                 <tbody>
                     @if (v.Rows.Count == 0)
                     {
-                        <tr><td colspan="7" class="empty">@(v.Search is null ? $"No {Base} yet. Add one here or on a device." : "Nothing matches.")</td></tr>
+                        <tr><td colspan="7" class="empty">@(v.Search is null ? $"No {Base} yet. Add one here or on a counter." : "Nothing matches.")</td></tr>
                     }
                     @foreach (var c in v.Rows)
                     {

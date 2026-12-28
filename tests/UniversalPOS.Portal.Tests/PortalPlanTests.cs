@@ -50,7 +50,7 @@ public sealed class PortalPlanTests(PortalFactory factory)
             new Dictionary<Guid, Guid>())))).Message.ShouldContain("Free trial");
         await Should.ThrowAsync<PortalCatalogException>(() => products.SaveAsync(actor, new PortalProductSave(Guid.NewGuid(), 1, "x", null, null, true,
             new Dictionary<string, decimal?>())));
-        (await Should.ThrowAsync<CloudRequestException>(() => devices.CreateJoinCodeAsync(actor, branch, 24, null))).Message.ShouldContain("1 device");
+        (await Should.ThrowAsync<CloudRequestException>(() => devices.CreateJoinCodeAsync(actor, branch, 24, null))).Message.ShouldContain("1 counter");
     }
 
     [Fact]

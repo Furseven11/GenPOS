@@ -305,7 +305,7 @@ public sealed class SyncPushTests(ApiFactory factory)
             }
         }
 
-        results[events[0].EventId].ShouldContain("1 store");
+        results[events[0].EventId].ShouldContain("1 branch");
         results[events[1].EventId].ShouldStartWith("processed");
         results[events[2].EventId].ShouldStartWith("parked");
         results[events[3].EventId].ShouldContain("Only the receiving store");

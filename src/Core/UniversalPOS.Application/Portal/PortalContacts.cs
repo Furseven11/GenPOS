@@ -60,7 +60,7 @@ public sealed class PortalContactsHandler(IPortalCatalogStore store, IPortalQuer
         var contact = Read(await FindAsync(actor, kind, id, cancellationToken), kind);
         var stores = (await queries.StoresAsync(actor.TenantId, cancellationToken)).ToDictionary(s => s.Id, s => s.Name);
         var balances = (await store.BalancesAsync(actor.TenantId, Kind(kind), id, cancellationToken)).Where(b => b.Balance != 0)
-            .Select(b => new PortalStoreBalance(stores.GetValueOrDefault(b.StoreId, "A store"), b.Balance)).OrderBy(b => b.Store, StringComparer.CurrentCultureIgnoreCase);
+            .Select(b => new PortalStoreBalance(stores.GetValueOrDefault(b.StoreId, "A branch"), b.Balance)).OrderBy(b => b.Store, StringComparer.CurrentCultureIgnoreCase);
         return contact with { Balances = balances.ToList() };
     }
 
@@ -108,7 +108,7 @@ public sealed class PortalContactsHandler(IPortalCatalogStore store, IPortalQuer
         ArgumentNullException.ThrowIfNull(input);
         await PortalPlan.EnsureCentralAsync(accounts, actor, cancellationToken);
         var found = await FindAsync(actor, kind, id, cancellationToken);
-        var changedMeanwhile = $"This {Kind(kind)} was changed on a device while you were editing. Open it again and redo your change.";
+        var changedMeanwhile = $"This {Kind(kind)} was changed on a counter while you were editing. Open it again and redo your change.";
         if (found.RowVersion != rowVersion)
         {
             throw new PortalCatalogException(changedMeanwhile);

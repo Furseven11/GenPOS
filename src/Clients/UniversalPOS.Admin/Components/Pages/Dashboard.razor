@@ -4,14 +4,14 @@
 @inject BackupStatusReader Backups
 @inject UniversalPOS.Application.Abstractions.IClock Clock
 
-<PageTitle>Dashboard · TindahanMate</PageTitle>
+<PageTitle>Home · TindahanMate</PageTitle>
 
 @if (View is { } v)
 {
     <div class="page-head" data-refresh="120">
         <div>
             <h1 class="page-title">@v.BusinessName</h1>
-            <p class="muted small">Updated @Fmt.Time(Clock.UtcNow, v.Zone). Devices upload every 2 minutes while online.</p>
+            <p class="muted small">Updated @Fmt.Time(Clock.UtcNow, v.Zone). Counters upload every 2 minutes while online.</p>
         </div>
         <PeriodStore Kind="v.Period.Kind" Stores="v.Stores" Store="v.Store" Link="Link" />
     </div>
@@ -35,7 +35,7 @@
                 <h2 class="card-title">Needs attention</h2>
                 @if (v.Attention.Count == 0 && Backup.Problems.Count == 0)
                 {
-                    <p class="ok-line"><Icon Name="success" /> All devices are uploading. Nothing set aside.</p>
+                    <p class="ok-line"><Icon Name="success" /> All counters are uploading. Nothing set aside.</p>
                 }
                 else
                 {
@@ -56,10 +56,10 @@
                 }
             </section>
             <section class="card">
-                <div class="card-head"><h2 class="card-title">Devices</h2><a class="small" href="devices">Manage</a></div>
+                <div class="card-head"><h2 class="card-title">Counters</h2><a class="small" href="devices">Manage</a></div>
                 @if (Tills.Count == 0)
                 {
-                    <p class="empty">No devices linked yet. <a href="devices#add">Add the first one</a></p>
+                    <p class="empty">No counters linked yet. <a href="devices#add">Add the first one</a></p>
                 }
                 <ul class="rows">
                     @foreach (var d in Tills.Take(6))
@@ -142,14 +142,14 @@
     @if (v.Stores.Count > 1 && v.Store is null)
     {
         <section class="card">
-            <h2 class="card-title">By store</h2>
-            <TotalsTable Rows="v.ByStore" Zone="v.Zone" FirstColumn="Store" />
+            <h2 class="card-title">By branch</h2>
+            <TotalsTable Rows="v.ByStore" Zone="v.Zone" FirstColumn="Branch" />
         </section>
     }
 
     <section class="card">
-        <h2 class="card-title">By device</h2>
-        <TotalsTable Rows="v.ByDevice" Zone="v.Zone" FirstColumn="Device" ShowStore="v.Stores.Count > 1" />
+        <h2 class="card-title">By counter</h2>
+        <TotalsTable Rows="v.ByDevice" Zone="v.Zone" FirstColumn="Counter" ShowStore="v.Stores.Count > 1" />
     </section>
 }
 
