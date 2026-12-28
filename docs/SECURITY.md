@@ -151,6 +151,8 @@ Fingerprint (0.30.0, `FingerprintHandler`, `AndroidFingerprintVault`), Android 1
 - Device licence (Sprint 11): signed with the ES256 device-token key over `upos-licence-v1`, bound to device and tenant. It limits
   what a plan includes; it is not copy protection. Someone who controls the device can remove it, and an unlinked install has none.
 - The machine id for "one trial per device" leaves the device only as a SHA-256 hash and is used for nothing else.
+- Forgotten portal password (docs/SPRINT-22.md): an emailed link, once, 60 minutes, changes the password only; the authenticator code is still
+  asked. The page and its speed are the same for every address, and an owner without an authenticator on an unproved address gets no link.
 - Public sign-up (Sprint 11): off by default and refused without HTTPS, mailbox and Turnstile; email code hashed, 15 minutes, 5 tries; limits per
   internet address and email address; no page tells whether an address has an account; the portal login can only open a trial, never
   change a plan. The Content Security Policy allows `challenges.cloudflare.com` only when Turnstile is on. Emails are sent in the

@@ -170,7 +170,7 @@ this order. Sign-up stays closed (`Portal:SignUpOpen=false`) until Sprint 10 Ste
 - Limits: 15 sign-up and 30 sign-in forms per internet address (per hour, per 5 minutes), 3 emails an hour and 6 a day per address, 80 a
   day in all. Sign-ups that aren't confirmed are removed after 24 hours.
 - New package **MailKit** (free, MIT): .NET's own mail client can't use the encrypted port 465 of the mailbox.
-- Not built: "forgot password" by email. The owner writes to possupport@ and you reset it on the server.
+- "Forgot password" by email came later: docs/SPRINT-22.md.
 - Tested here with a stand-in mailbox, robot check and Google answer. The real Hostinger mailbox, Turnstile and Google can only be
   tried once Step 4 of Sprint 10 is live.
 

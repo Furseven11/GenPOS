@@ -15,6 +15,11 @@
 <h1 class="auth-title">Sign in</h1>
 <p class="muted">Owner access to your stores' sales and devices.</p>
 
+@if (ResetResult == "done" && Message is null)
+{
+    <p class="ok-line" role="status"><Icon Name="success" /> Your new password is saved. Sign in with it.</p>
+}
+
 @if (Message is not null)
 {
     <p class="alert alert--error" role="alert">@Message</p>
@@ -35,6 +40,7 @@
     <HumanCheck Action="login" />
     <button type="submit" class="btn btn-primary btn-block">Continue</button>
 </EditForm>
+<p class="muted small"><a href="forgot">Forgot your password?</a></p>
 @if (Features.Google)
 {
     <div class="auth-or"><span>or</span></div>
@@ -48,12 +54,7 @@
 @if (SignUps.Open)
 {
     <p class="muted small">New here? <a href="signup">Try it free</a></p>
-    <p class="muted small">Forgot your password or lost your phone? Write to possupport@fourseventechnology.com from your account's email address.</p>
     <p class="muted small"><a href="terms">Terms</a> · <a href="privacy">Privacy notice</a></p>
-}
-else
-{
-    <p class="muted small">Forgot your password? It is reset on the server (<code>admin portal-user reset</code>).</p>
 }
 
 @code {
@@ -76,6 +77,9 @@ else
 
     [SupplyParameterFromQuery(Name = "google")]
     private string? GoogleResult { get; set; }
+
+    [SupplyParameterFromQuery(Name = "reset")]
+    private string? ResetResult { get; set; }
 
     protected override void OnInitialized()
     {
