@@ -3,7 +3,7 @@
     @if (ShowPeriod)
     {
         <div class="segments">
-            @foreach (var kind in Enum.GetValues<PortalPeriodKind>())
+            @foreach (var kind in Periods)
             {
                 <a class="segment @(kind == Kind ? "segment--on" : null)" href="@Link(kind, Store?.Id)" aria-current="@(kind == Kind ? "true" : null)">@Name(kind)</a>
             }
@@ -37,6 +37,9 @@
     [Parameter]
     public bool ShowPeriod { get; set; } = true;
 
+    [Parameter]
+    public IReadOnlyList<PortalPeriodKind> Periods { get; set; } = PortalPeriod.Usual;
+
     /// <summary>The page's address for a period and store (null = all stores).</summary>
     [Parameter, EditorRequired]
     public Func<PortalPeriodKind, Guid?, string> Link { get; set; } = null!;
@@ -46,6 +49,7 @@
         PortalPeriodKind.Yesterday => "Yesterday",
         PortalPeriodKind.ThisWeek => "This week",
         PortalPeriodKind.ThisMonth => "This month",
+        PortalPeriodKind.LastMonth => "Last month",
         _ => "Today",
     };
 }

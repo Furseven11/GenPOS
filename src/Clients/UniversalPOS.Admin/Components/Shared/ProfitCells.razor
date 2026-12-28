@@ -1,0 +1,12 @@
+@* The money columns that every table of the profit page shares: income less costs is gross profit. *@
+<td class="num wide">@Fmt.Peso(Sum.Income)</td>
+<td class="num wide">@Fmt.Peso(Sum.Costs)</td>
+<td class="num strong">@Fmt.Peso(Sum.Gross)
+    @if (Sum.NoCost > 0) { <div class="small warn-text">Too high: @Fmt.Peso(Sum.NoCost) without a cost</div> }
+</td>
+<td class="num wide">@(Sum.Margin is { } m ? m.ToString("0%", CultureInfo.InvariantCulture) : "—")</td>
+
+@code {
+    [Parameter, EditorRequired]
+    public PortalProfitSum Sum { get; set; } = null!;
+}

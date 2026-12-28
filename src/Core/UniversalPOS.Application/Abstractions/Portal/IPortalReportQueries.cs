@@ -73,6 +73,16 @@ public interface IPortalReportQueries
     Task<(int Sales, IReadOnlyList<PortalSoldProduct> Products)> SoldAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
         PortalSoldBy by, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Money by counter and store-local day, and the expenses by store and day, for the profit page. Expenses go by their spent-on date.
+    /// </summary>
+    Task<(IReadOnlyList<PortalProfitDay> Days, IReadOnlyList<PortalExpenseDay> Expenses)> ProfitDaysAsync(Guid tenantId, Guid? storeId,
+        DateTimeOffset fromUtc, DateTimeOffset toUtc, DateOnly fromDay, DateOnly toDayExclusive, TimeZoneInfo zone, CancellationToken cancellationToken = default);
+
+    /// <summary>What each counter sold, by product. Recorded costs are given as they are, also when they are zero.</summary>
+    Task<IReadOnlyList<PortalProfitLine>> ProfitLinesAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
+
     /// <summary>All steps of the jobs, reservations and installments with something uploaded since <paramref name="sinceUtc"/>.</summary>
     Task<IReadOnlyList<PortalStoreEvent>> StoreEventsAsync(Guid tenantId, Guid? storeId, DateTimeOffset sinceUtc,
         CancellationToken cancellationToken = default);

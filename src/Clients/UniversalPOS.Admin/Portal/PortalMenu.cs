@@ -12,6 +12,7 @@ public static class PortalMenu
     public static readonly IReadOnlyList<PortalMenuItem> Pages =
     [
         new("Overview", "Dashboard", "", "home", Words: "home totals today"),
+        new("Overview", "Profit", "profit", "cash_drawer", Words: "tubo kita earnings income cost margin branch counter business"),
         new("Overview", "Sales", "sales", "receipt", Words: "receipts voids benta"),
         new("Overview", "Reports", "reports", "reports", Words: "profit"),
         new("Manage", "Products", "products", "products", true, "prices items presyo"),

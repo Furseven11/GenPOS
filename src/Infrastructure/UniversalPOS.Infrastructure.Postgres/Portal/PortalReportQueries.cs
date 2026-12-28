@@ -251,6 +251,75 @@ internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQuer
         return (count, rows);
     }
 
+    public async Task<(IReadOnlyList<PortalProfitDay> Days, IReadOnlyList<PortalExpenseDay> Expenses)> ProfitDaysAsync(Guid tenantId, Guid? storeId,
+        DateTimeOffset fromUtc, DateTimeOffset toUtc, DateOnly fromDay, DateOnly toDayExclusive, TimeZoneInfo zone, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        var (from, to) = (fromUtc.ToUniversalTime(), toUtc.ToUniversalTime());
+        // The kind of a sale is decided here the same way as in SoldBy; a return goes by its sale.
+        var days = await db.Database.SqlQuery<PortalProfitDay>($"""
+            WITH money AS (
+                SELECT s.branch_id, s.device_id, s.order_code, s.order_type, s.occurred_at, s.total AS net, s.vat, s.cost_total AS cost,
+                       s.channel_commission, 0::numeric AS service_commission
+                FROM reporting.sales s
+                WHERE s.tenant_id = {tenantId} AND ({storeId}::uuid IS NULL OR s.branch_id = {storeId}) AND s.voided_at IS NULL
+                  AND s.occurred_at >= {from} AND s.occurred_at < {to}
+                UNION ALL
+                SELECT r.branch_id, r.device_id, s.order_code, s.order_type, r.occurred_at, -r.total, -r.vat, -r.cost_total, 0, 0
+                FROM reporting.sale_returns r LEFT JOIN reporting.sales s ON s.tenant_id = r.tenant_id AND s.id = r.sale_id
+                WHERE r.tenant_id = {tenantId} AND ({storeId}::uuid IS NULL OR r.branch_id = {storeId})
+                  AND r.occurred_at >= {from} AND r.occurred_at < {to}
+                UNION ALL
+                SELECT v.branch_id, v.device_id, NULL, NULL, v.occurred_at, 0, 0, 0, 0, v.commission
+                FROM reporting.services v
+                WHERE v.tenant_id = {tenantId} AND ({storeId}::uuid IS NULL OR v.branch_id = {storeId}) AND v.voided_at IS NULL
+                  AND v.occurred_at >= {from} AND v.occurred_at < {to})
+            SELECT branch_id, device_id,
+                   CASE WHEN order_code IS NOT NULL THEN 2 WHEN order_type IS NOT NULL AND order_type <> 'None' THEN 1 ELSE 0 END AS kind,
+                   (occurred_at AT TIME ZONE {zone.Id})::date AS day, sum(net) AS net, sum(vat) AS vat, sum(cost) AS cost,
+                   sum(channel_commission) AS channel_commission, sum(service_commission) AS service_commission
+            FROM money GROUP BY 1, 2, 3, 4
+            """).ToListAsync(cancellationToken);
+        var expenses = await db.Expenses.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && (storeId == null || x.BranchId == storeId) && x.SpentOn >= fromDay && x.SpentOn < toDayExclusive
+                        && x.VoidedAt == null)
+            .GroupBy(x => new { x.BranchId, x.SpentOn })
+            .Select(g => new PortalExpenseDay(g.Key.BranchId, g.Key.SpentOn, g.Sum(x => x.Amount)))
+            .ToListAsync(cancellationToken);
+        return (days, expenses);
+    }
+
+    public async Task<IReadOnlyList<PortalProfitLine>> ProfitLinesAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var (from, to) = (fromUtc.ToUniversalTime(), toUtc.ToUniversalTime());
+        return await db.Database.SqlQuery<PortalProfitLine>($"""
+            WITH lines AS (
+                SELECT s.branch_id, s.device_id, s.order_code, s.order_type, l.product_id, l.sku, l.name, l.quantity, l.net, l.vat, l.cost
+                FROM reporting.sales s JOIN reporting.sale_lines l ON l.tenant_id = s.tenant_id AND l.sale_id = s.id
+                WHERE s.tenant_id = {tenantId} AND ({storeId}::uuid IS NULL OR s.branch_id = {storeId}) AND s.voided_at IS NULL
+                  AND s.occurred_at >= {from} AND s.occurred_at < {to}
+                UNION ALL
+                SELECT r.branch_id, r.device_id, s.order_code, s.order_type, l.product_id, l.sku, NULL, -l.quantity, -l.net, -l.vat, -l.cost
+                FROM reporting.sale_returns r JOIN reporting.sale_return_lines l ON l.tenant_id = r.tenant_id AND l.return_id = r.id
+                LEFT JOIN reporting.sales s ON s.tenant_id = r.tenant_id AND s.id = r.sale_id
+                WHERE r.tenant_id = {tenantId} AND ({storeId}::uuid IS NULL OR r.branch_id = {storeId})
+                  AND r.occurred_at >= {from} AND r.occurred_at < {to}),
+            sums AS (
+                SELECT branch_id, device_id,
+                       CASE WHEN order_code IS NOT NULL THEN 2 WHEN order_type IS NOT NULL AND order_type <> 'None' THEN 1 ELSE 0 END AS kind,
+                       product_id, max(sku) AS sku, max(name) AS name, sum(net) AS net, sum(vat) AS vat, sum(cost) AS cost,
+                       coalesce(sum(quantity) FILTER (WHERE cost = 0 AND net <> 0), 0) AS bare_quantity,
+                       coalesce(sum(net - vat) FILTER (WHERE cost = 0 AND net <> 0), 0) AS bare_net
+                FROM lines GROUP BY 1, 2, 3, 4)
+            SELECT x.branch_id, x.device_id, x.kind, x.product_id, x.sku, coalesce(x.name, p.name, x.sku) AS name, x.net, x.vat, x.cost,
+                   x.bare_quantity, x.bare_net, CASE WHEN b.average_cost > 0 THEN b.average_cost END AS average_cost
+            FROM sums x
+            LEFT JOIN reporting.products p ON p.tenant_id = {tenantId} AND p.id = x.product_id
+            LEFT JOIN reporting.stock_balances b ON b.tenant_id = {tenantId} AND b.branch_id = x.branch_id AND b.product_id = x.product_id
+            """).ToListAsync(cancellationToken);
+    }
+
     /// <summary>The sales a business can have lines on: food by the order on the sale, goods by what the store sells.</summary>
     private static IQueryable<CloudSaleRecord> SoldBy(PortalSoldBy by, IQueryable<CloudSaleRecord> sales)
     {

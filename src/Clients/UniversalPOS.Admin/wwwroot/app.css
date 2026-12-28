@@ -501,3 +501,16 @@ html[data-busy]::before {
   text-align: center;
   pointer-events: none;
 }
+
+/* Profit page */
+.alert--warn { background: var(--tm-warning-soft); color: var(--tm-warning-text); display: flex; gap: var(--tm-space-2); }
+.alert--warn a { color: inherit; text-decoration: underline; }
+.warn-text { color: var(--tm-warning-text); font-weight: 400; white-space: normal; max-width: 150px; margin-left: auto; }
+@media (max-width: 720px) {
+  .segments:has(> :nth-child(5)) .segment { padding-left: 4px; padding-right: 4px; font-size: var(--tm-text-xs); }
+  .table--profit td, .table--profit th { padding-left: 6px; padding-right: 6px; }
+  .table--profit .strong { min-width: 0; }
+  .table--profit .warn-text { max-width: 104px; }
+}
+.notes { margin: 0; padding-left: var(--tm-space-5); max-width: 80ch; }
+.notes li + li { margin-top: var(--tm-space-2); }

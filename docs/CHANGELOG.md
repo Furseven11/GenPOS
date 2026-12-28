@@ -3,6 +3,13 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server: profit of all counters on the owner portal (unreleased) — minor
+
+- New *Profit* page (docs/SPRINT-24.md): income, costs, gross profit, expenses and profit after expenses for today, yesterday, this week, this month or last
+  month. Below it the same by business (Store, Carinderia, Fast food & café, Computers & gadgets, E-wallet & bills), by branch, by counter and day by day.
+- Sales that were recorded without a cost are pointed out, with the items, the reason and an estimate. Recorded sales are not changed.
+- No migration, no new package, no app update. No change to receipts, totals or tax.
+
 ## Server: manage products and stock on the owner portal (unreleased) — minor
 
 - The portal adds products with packs, barcodes, prices per store and opening stock, and changes SKU, tax, packs and barcodes (docs/SPRINT-23.md).
