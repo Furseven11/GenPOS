@@ -67,7 +67,7 @@ BEGIN
        OR to_regclass('platform.store_modules') IS NULL
        OR to_regprocedure('platform.visit_open()') IS NULL OR to_regclass('portal.owner_invites') IS NULL OR to_regclass('provider.clients') IS NULL
        OR to_regclass('platform.server_errors') IS NULL OR to_regclass('reporting.stock_balances') IS NULL
-       OR to_regclass('sync.stock_holds') IS NULL THEN
+       OR to_regclass('sync.stock_holds') IS NULL OR to_regclass('reporting.portal_stock_documents') IS NULL THEN
         RETURN;
     END IF;
 
@@ -106,10 +106,15 @@ BEGIN
 
     GRANT USAGE ON SEQUENCE sync.master_seq TO tm_api, tm_portal;
     -- Shared stock (docs/SPRINT-20.md): numbered and added up by the filing functions, which run with the caller's own rights.
-    GRANT USAGE ON SEQUENCE sync.stock_seq TO tm_api;
+    GRANT USAGE ON SEQUENCE sync.stock_seq TO tm_api, tm_portal;
     GRANT EXECUTE ON FUNCTION reporting.apply_stock_balance(uuid, uuid, uuid, text, numeric, numeric, boolean),
         reporting.file_stock_movement(uuid, uuid, uuid, uuid, text, numeric, numeric, timestamptz, uuid, uuid, uuid, numeric, uuid, text, uuid),
-        reporting.file_stock_level(uuid, uuid, uuid, numeric, bigint, timestamptz) TO tm_api;
+        reporting.file_stock_level(uuid, uuid, uuid, numeric, bigint, timestamptz) TO tm_api, tm_portal;
+    -- The owner's own stock changes and new products (docs/SPRINT-23.md). Movements and documents are only ever added.
+    GRANT INSERT ON reporting.stock_movements, reporting.portal_stock_documents, reporting.products, reporting.categories TO tm_portal;
+    GRANT UPDATE ON reporting.categories TO tm_portal;
+    GRANT INSERT, UPDATE ON reporting.stock_balances, reporting.stock_levels TO tm_portal;
+    REVOKE INSERT, UPDATE ON reporting.portal_stock_documents FROM tm_api;
     -- Last-piece check (docs/SPRINT-21.md): holds are short notes of a till's cart, not records, and are cleared by the API.
     GRANT DELETE ON sync.stock_holds TO tm_api;
     GRANT EXECUTE ON FUNCTION platform.current_tenant() TO tm_api, tm_portal;

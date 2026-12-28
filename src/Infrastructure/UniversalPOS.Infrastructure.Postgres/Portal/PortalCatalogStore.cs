@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Portal;
+using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
+using UniversalPOS.Infrastructure.Postgres.Sync;
 
 namespace UniversalPOS.Infrastructure.Postgres.Portal;
 
@@ -174,21 +176,22 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
                 return false; // the transaction is rolled back on dispose
             }
 
-            if (w.Kind == "product")
+            if (w.Kind is "product" or "category")
             {
                 using var doc = JsonDocument.Parse(w.PayloadJson);
                 var p = doc.RootElement;
-                Guid? category = p.TryGetProperty("categoryId", out var c) && c.ValueKind == JsonValueKind.String && Guid.TryParse(c.GetString(), out var g) ? g : null;
-                var active = !p.TryGetProperty("isActive", out var a) || a.ValueKind != JsonValueKind.False;
-                await db.Database.ExecuteSqlInterpolatedAsync($"""
-                    UPDATE reporting.products SET name = {p.GetProperty("name").GetString()}, category_id = {category}, is_active = {active},
-                        row_version = {w.NewVersion}
-                    WHERE tenant_id = {tenantId} AND id = {w.Id}
-                    """, cancellationToken);
+                await CloudInboxProcessing.UpsertMasterAsync(db, new CloudMasterRow(w.Kind, w.Id, tenantId, w.NewVersion, Text(p, "sku") ?? string.Empty,
+                    Text(p, "name") ?? string.Empty, Text(p, "type"), null, Id(p, "baseUnitId"), Id(p, "categoryId"), 0, 0,
+                    !p.TryGetProperty("isActive", out var a) || a.ValueKind != JsonValueKind.False), cancellationToken);
             }
         }
 
+        await PortalChanges.NotifyAsync(db, tenantId, null, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return true;
     }
+
+    private static string? Text(JsonElement p, string name) => p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    private static Guid? Id(JsonElement p, string name) => Guid.TryParse(Text(p, name), out var g) ? g : null;
 }

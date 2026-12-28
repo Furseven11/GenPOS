@@ -124,7 +124,10 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
         db.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT reporting.file_stock_level({tenantId}, {branchId}, {productId}, {level}, {rowVersion}, {receivedAt})", cancellationToken);
 
-    public Task UpsertMasterAsync(CloudMasterRow r, CancellationToken cancellationToken = default)
+    public Task UpsertMasterAsync(CloudMasterRow r, CancellationToken cancellationToken = default) => UpsertMasterAsync(db, r, cancellationToken);
+
+    /// <summary>The portal files its own changes the same way.</summary>
+    internal static Task UpsertMasterAsync(CloudDbContext db, CloudMasterRow r, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(r);
         // The highest row_version wins; a row is never moved to another business (the WHERE checks tenant_id too).

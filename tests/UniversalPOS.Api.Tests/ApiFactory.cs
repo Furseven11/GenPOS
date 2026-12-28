@@ -38,6 +38,27 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         return _support.CreateAsyncScope();
     }
 
+    private ServiceProvider? _portal;
+
+    /// <summary>The owner portal's handlers for one signed-in owner: same registrations and login (tm_portal) as the portal itself.</summary>
+    public AsyncServiceScope PortalScope(Guid tenantId)
+    {
+        if (_portal is null)
+        {
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddUniversalPosPortalApplication();
+            services.AddUniversalPosPortalData(_database.As("tm_portal"));
+            services.AddUniversalPosSecurity();
+            services.AddSingleton(new DeviceTokenOptions());
+            _portal = services.BuildServiceProvider();
+        }
+
+        var scope = _portal.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Abstractions.Devices.ITenantScope>().Enter(tenantId);
+        return scope;
+    }
+
     /// <summary>Overrides for a test that needs different settings (e.g. low rate limits).</summary>
     public Dictionary<string, string?> Settings { get; } = new();
 

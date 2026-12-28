@@ -76,6 +76,24 @@ internal sealed class CloudStockBalanceConfiguration : IEntityTypeConfiguration<
     }
 }
 
+internal sealed class CloudPortalStockDocumentConfiguration : IEntityTypeConfiguration<CloudPortalStockDocumentRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudPortalStockDocumentRecord> b)
+    {
+        b.ToTable("portal_stock_documents", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Number).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Type).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Supplier).HasMaxLength(100);
+        b.Property(x => x.Reference).HasMaxLength(60);
+        b.Property(x => x.Reason).HasMaxLength(30);
+        b.Property(x => x.Notes).HasMaxLength(300);
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.Number }).IsUnique();
+        b.HasIndex(x => x.ReversalOfId).IsUnique();
+    }
+}
+
 internal sealed class CloudStockHoldConfiguration : IEntityTypeConfiguration<CloudStockHoldRecord>
 {
     public void Configure(EntityTypeBuilder<CloudStockHoldRecord> b)

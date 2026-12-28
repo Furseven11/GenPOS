@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalReportQueries, Portal.PortalReportQueries>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalVisits, Portal.PortalVisits>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalCatalogStore, Portal.PortalCatalogStore>();
+        services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalStockStore, Portal.PortalStockStore>();
         return services;
     }
 

@@ -61,6 +61,14 @@ try
         builder.Services.AddHostedService<UniversalPOS.Cloud.Api.Sync.InboxProcessingService>();
     }
 
+    if (!isAdmin)
+    {
+        builder.Services.AddSingleton(sp => new UniversalPOS.Infrastructure.Postgres.Portal.PortalChangeListener(connectionString,
+            sp.GetRequiredService<UniversalPOS.Application.Sync.StoreChangeSignal>(),
+            sp.GetRequiredService<ILogger<UniversalPOS.Infrastructure.Postgres.Portal.PortalChangeListener>>()));
+        builder.Services.AddHostedService<UniversalPOS.Cloud.Api.Sync.PortalChangeService>();
+    }
+
     builder.Services.AddSingleton<UniversalPOS.Cloud.Api.SelfOrdering.PhoneRelay>();
     builder.Services.AddTrustedProxyHeaders(builder.Configuration);
     builder.Services.AddProblemDetails();

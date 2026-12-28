@@ -470,25 +470,16 @@ public sealed class MasterDataApplier(
             return null;
         }
 
-        if (!Enum.TryParse<ProductType>(Text(p, "type"), out var type) || Id(p, "baseUnitId") is not { } baseUnit
-            || Id(p, "taxCategoryId") is not { } taxCategory)
+        if (Catalog.ProductPayload.Read(p) is not { } remote)
         {
             return "The product record is incomplete.";
         }
 
-        var packs = Items(p, "units").Where(u => Id(u, "unitId") is not null)
-            .Select(u => (Id(u, "unitId")!.Value, new Quantity(Decimal(u, "quantityInBase")))).ToList();
-        var codes = Items(p, "barcodes").Where(b => Text(b, "code") is not null && Id(b, "unitId") is not null)
-            .Select(b => (Text(b, "code")!, Id(b, "unitId")!.Value)).ToList();
-        var remote = new RemoteProduct(Text(p, "sku") ?? string.Empty, Text(p, "name") ?? "?", Text(p, "receiptName"), type, baseUnit, taxCategory,
-            Id(p, "categoryId"), Id(p, "brandId"), Bool(p, "allowPriceOverride") ?? false, Bool(p, "scPwdQualified") ?? false, Bool(p, "bnpc") ?? false,
-            Bool(p, "returnable") ?? true, Bool(p, "isActive") ?? true, packs, codes,
-            Enum.TryParse<SerialTracking>(Text(p, "serialTracking"), out var serials) ? new RemoteGadget(serials, Text(p, "specs"), Warranty(p)) : null,
-            Enum.TryParse<BusinessArea>(Text(p, "areas"), out var areas) ? areas : null);
+        var (type, baseUnit, taxCategory, packs, codes) = (remote.Type, remote.BaseUnitId, remote.TaxCategoryId, remote.Units, remote.Barcodes);
 
         // Everything it points to must be here first (it usually is: those records come earlier in the download).
         var unitIds = (await units.ListAsync(tenantId, ct)).Select(u => u.Id).ToHashSet();
-        if (!unitIds.Contains(baseUnit) || packs.Any(u => !unitIds.Contains(u.Item1)))
+        if (!unitIds.Contains(baseUnit) || packs.Any(u => !unitIds.Contains(u.UnitId)))
         {
             return "Waiting for one of its units.";
         }

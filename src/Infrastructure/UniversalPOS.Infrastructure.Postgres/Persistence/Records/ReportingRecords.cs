@@ -97,6 +97,30 @@ public sealed class CloudStockBalanceRecord
 }
 
 /// <summary>
+/// Stock received, corrected or counted by the owner on the portal (docs/SPRINT-23.md). Its lines are the stock movements that carry
+/// its id; those have no device. Never changed: a mistake is taken back by a second document that points at it.
+/// </summary>
+public sealed class CloudPortalStockDocumentRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+
+    /// <summary>WEB-000001, without gaps per store.</summary>
+    public string Number { get; set; } = null!;
+    public string Type { get; set; } = null!;
+    public string? Supplier { get; set; }
+    public string? Reference { get; set; }
+    public string? Reason { get; set; }
+    public string? Notes { get; set; }
+    public DateTimeOffset PostedAt { get; set; }
+
+    /// <summary>The portal user.</summary>
+    public Guid PostedBy { get; set; }
+    public Guid? ReversalOfId { get; set; }
+}
+
+/// <summary>
 /// An almost-out item a till has in its cart, or sold and not filed yet (docs/SPRINT-21.md). Short-lived: replaced with every question
 /// of the till, and it ends by itself.
 /// </summary>

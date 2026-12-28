@@ -7,6 +7,7 @@ using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Common;
 
 namespace UniversalPOS.Application.Portal;
 
@@ -24,12 +25,16 @@ public sealed record PortalProductEdit(
     Guid? CategoryId,
     bool IsActive,
     string Type,
+    Guid? BaseUnitId,
     IReadOnlyList<PortalNamed> Categories,
-    IReadOnlyList<PortalPriceCell> Prices);
+    IReadOnlyList<PortalPriceCell> Prices,
+    PortalProductDetails? Details,
+    IReadOnlyList<PortalTaxChoice> Taxes,
+    IReadOnlyList<PortalUnit> Units);
 
 /// <summary>What the owner typed. Price keys are "listId:unitId"; an empty price for a store means "use the all-stores price".</summary>
 public sealed record PortalProductSave(Guid Id, long RowVersion, string Name, string? ReceiptName, Guid? CategoryId, bool IsActive,
-    IReadOnlyDictionary<string, decimal?> Prices);
+    IReadOnlyDictionary<string, decimal?> Prices, PortalProductDetails? Details = null);
 
 public sealed class PortalCatalogException(string message) : Exception(message);
 
@@ -89,8 +94,9 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         }
 
         return new PortalProductEdit(productId, found.RowVersion, Str(p, "sku") ?? string.Empty, Str(p, "name") ?? string.Empty, Str(p, "receiptName"),
-            Id(p, "categoryId"), p["isActive"]?.GetValue<bool>() ?? true, Str(p, "type") ?? string.Empty,
-            await store.CategoriesAsync(actor.TenantId, cancellationToken), cells);
+            Id(p, "categoryId"), p["isActive"]?.GetValue<bool>() ?? true, Str(p, "type") ?? string.Empty, Id(p, "baseUnitId"),
+            await store.CategoriesAsync(actor.TenantId, cancellationToken), cells, Details(found.PayloadJson), PortalNewProductHandler.Taxes(actor.TenantId),
+            (await PortalUnit.ListAsync(store, actor.TenantId, cancellationToken)).Where(u => u.IsActive || UnitIds(p).Contains(u.Id)).ToList());
     }
 
     public async Task SaveAsync(PortalActor actor, PortalProductSave input, CancellationToken cancellationToken = default)
@@ -123,15 +129,21 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
 
         var now = clock.UtcNow;
         var p = JsonNode.Parse(found.PayloadJson)!.AsObject();
+        var before = p.ToJsonString();
+        if (input.Details is { } details)
+        {
+            await SetDetailsAsync(actor.TenantId, input.Id, p, details, name, receipt, input.CategoryId, input.IsActive, now, cancellationToken);
+        }
+
         var units = UnitIds(p).ToHashSet();
         var lists = await ListsAsync(actor.TenantId, cancellationToken);
         var prices = await store.PricesAsync(actor.TenantId, input.Id, cancellationToken);
-        var existingLists = (await store.PriceListsAsync(actor.TenantId, cancellationToken)).Select(l => l.Id).ToHashSet();
+        var newPrices = new PortalPriceWrites(actor.TenantId, input.Id, (await store.PriceListsAsync(actor.TenantId, cancellationToken)).Select(l => l.Id), now);
         var writes = new List<PortalMasterWrite>();
         var changes = new List<string>();
 
         var oldName = Str(p, "name");
-        var detailsChanged = oldName != name || Str(p, "receiptName") != (receipt ?? Default(name)) || Id(p, "categoryId") != input.CategoryId
+        var detailsChanged = before != p.ToJsonString() || oldName != name || Str(p, "receiptName") != (receipt ?? Default(name)) || Id(p, "categoryId") != input.CategoryId
                              || (p["isActive"]?.GetValue<bool>() ?? true) != input.IsActive;
         if (detailsChanged)
         {
@@ -171,21 +183,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
                 continue;
             }
 
-            if (!existingLists.Contains(listId))
-            {
-                writes.Add(new PortalMasterWrite("price_list", listId, null, 0, 1, JsonSerializer.Serialize(new
-                {
-                    id = listId, tenantId = actor.TenantId, code = list.Code, name = list.Name, branchId = list.StoreId,
-                })));
-                existingLists.Add(listId);
-            }
-
-            var priceId = Guid.CreateVersion7();
-            writes.Add(new PortalMasterWrite("price", priceId, input.Id, 0, 1, JsonSerializer.Serialize(new
-            {
-                id = priceId, tenantId = actor.TenantId, priceListId = listId, productId = input.Id, unitId, amount, usesDefault = amount is null,
-                effectiveFrom = now, createdAt = now, createdBy = (Guid?)null,
-            })));
+            newPrices.Add(writes, list, unitId, amount);
             changes.Add(string.Create(CultureInfo.InvariantCulture, $"{list.Name} price {(amount is null ? "uses all-stores" : amount.Value.ToString("0.00", CultureInfo.InvariantCulture))}"));
         }
 
@@ -203,21 +201,78 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
             $"{Str(p, "sku")} {name}: {string.Join("; ", changes)}", cancellationToken);
     }
 
-    private sealed record ListInfo(Guid Id, string Code, string Name, Guid? StoreId);
+    private async Task<IReadOnlyList<PortalPriceListInfo>> ListsAsync(Guid tenantId, CancellationToken ct) =>
+        [PortalPriceLists.AllStores(tenantId), .. (await queries.StoresAsync(tenantId, ct)).Select(s => PortalPriceLists.Of(tenantId, s))];
 
-    /// <summary>The all-stores list and one list per store (made when first used, with the same ids the devices use).</summary>
-    private async Task<IReadOnlyList<ListInfo>> ListsAsync(Guid tenantId, CancellationToken ct)
+    private static PortalProductDetails? Details(string payload)
     {
-        var stores = await queries.StoresAsync(tenantId, ct);
-        var lists = new List<ListInfo> { new(SeedIds.For(tenantId, "price-list:default"), PriceList.DefaultCode, "All stores", null) };
-        foreach (var s in stores)
+        using var doc = JsonDocument.Parse(payload);
+        return ProductPayload.Read(doc.RootElement) is not { } p ? null : new PortalProductDetails(p.Sku, p.TaxCategoryId, p.AllowPriceOverride,
+            p.Units.Where(u => u.UnitId != p.BaseUnitId).Select(u => new PortalPack(u.UnitId, u.QuantityInBase.Value)).ToList(),
+            p.Barcodes.Select(b => new PortalBarcode(b.Code, b.UnitId)).ToList());
+    }
+
+    /// <summary>Puts the packs, barcodes, SKU and tax into the record, after the devices' own rules agreed with them. The rest of the record stays.</summary>
+    private async Task SetDetailsAsync(Guid tenantId, Guid id, JsonObject p, PortalProductDetails details, string name, string? receipt, Guid? category, bool active,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        RemoteProduct old;
+        using (var doc = JsonDocument.Parse(p.ToJsonString()))
         {
-            var name = $"{s.Name} prices";
-            lists.Add(new ListInfo(SeedIds.For(tenantId, "price-list:branch:" + s.Id.ToString("N")), "S-" + s.Id.ToString("N")[..8].ToUpperInvariant(),
-                name.Length <= 100 ? name : name[..100], s.Id));
+            old = ProductPayload.Read(doc.RootElement) ?? throw new PortalCatalogException("This product's record is incomplete. Save it once on a device.");
         }
 
-        return lists;
+        if (details.TaxCategoryId != old.TaxCategoryId && PortalNewProductHandler.Taxes(tenantId).All(t => t.Id != details.TaxCategoryId))
+        {
+            throw new PortalCatalogException("Choose VATable, VAT-exempt or zero-rated.");
+        }
+
+        var known = await store.UnitsAsync(tenantId, ct);
+        if (details.Packs.Any(u => !known.ContainsKey(u.UnitId)))
+        {
+            throw new PortalCatalogException("Choose a unit for each pack.");
+        }
+
+        var product = PortalNewProductHandler.Rule(() =>
+        {
+            var made = new Product(id, tenantId, details.Sku, name, receipt, old.Type, old.BaseUnitId, details.TaxCategoryId, category, old.BrandId,
+                details.AllowPriceOverride, now);
+            made.ApplyRemote(old with
+            {
+                Sku = details.Sku, Name = name, ReceiptName = receipt, TaxCategoryId = details.TaxCategoryId, CategoryId = category,
+                AllowPriceOverride = details.AllowPriceOverride, IsActive = active,
+                Units = details.Packs.Select(u => (u.UnitId, new Quantity(u.Quantity))).Prepend((old.BaseUnitId, Quantity.One)).ToList(),
+                Barcodes = details.Barcodes.Select(b => (b.Code, b.UnitId)).ToList(),
+            }, 1, now);
+            return made;
+        });
+        await PortalNewProductHandler.EnsureFreeAsync(store, tenantId, id, product.Sku, product.Barcodes.Select(b => b.Code), ct);
+        // Only what differs is written, so an unchanged form makes no new version.
+        if (product.Sku != old.Sku)
+        {
+            p["sku"] = product.Sku;
+        }
+
+        if (product.TaxCategoryId != old.TaxCategoryId)
+        {
+            p["taxCategoryId"] = product.TaxCategoryId.ToString();
+        }
+
+        if (product.AllowPriceOverride != old.AllowPriceOverride)
+        {
+            p["allowPriceOverride"] = product.AllowPriceOverride;
+        }
+
+        var packs = product.Units.Select(u => (u.UnitId, u.QuantityInBase)).ToHashSet();
+        if (!packs.SetEquals(old.Units.Select(u => (u.UnitId, u.QuantityInBase)).Append((old.BaseUnitId, Quantity.One))))
+        {
+            p["units"] = JsonSerializer.SerializeToNode(product.Units.Select(u => new { u.UnitId, QuantityInBase = u.QuantityInBase.Value }), JsonSerializerOptions.Web);
+        }
+
+        if (!product.Barcodes.Select(b => (b.Code, b.UnitId)).ToHashSet().SetEquals(old.Barcodes.Select(b => (b.Code, b.UnitId))))
+        {
+            p["barcodes"] = JsonSerializer.SerializeToNode(product.Barcodes.Select(b => new { b.Code, b.UnitId }), JsonSerializerOptions.Web);
+        }
     }
 
     private static PortalPrice? InForce(IReadOnlyList<PortalPrice> prices, Guid listId, Guid unitId, DateTimeOffset at) =>
