@@ -14,6 +14,7 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Sales are always saved before downloads. Saving a delivery, a transfer or a low-stock level no longer fails when a download changes the same item.
 - Needs the server update and app 0.34.0 **on every till of the store**. An older till still uploads its changes but does not receive the others'.
 - Not shared yet: utang and supplier balances. Two offline tills can still both sell the last piece; the stock then shows below zero.
+- Release script: the Android build checks the keystore password at the start and asks again when it is mistyped.
 - Migrations `S20_SharedStock` in both databases. No new package. No change to receipts, totals or tax.
 
 ## 0.33.5 and server: the portal shows the last sync (unreleased) — minor
