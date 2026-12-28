@@ -1,8 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using UniversalPOS.Application.Customers;
 using UniversalPOS.Application.Portal;
+using UniversalPOS.Application.Purchasing;
 using UniversalPOS.Application.Sync;
 using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Customers;
 using UniversalPOS.Domain.Inventory;
 using UniversalPOS.Infrastructure.Sqlite.Persistence;
 
@@ -196,5 +199,75 @@ public sealed partial class DeviceToCloudTests
     {
         await using var db = new Infrastructure.Postgres.Persistence.CloudDbContext(TestSupport.CloudTestDatabase.CloudOptions(factory.ConnectionString));
         return await db.Branches.Where(x => x.Id == branch).Select(x => x.TenantId).SingleAsync();
+    }
+
+    [Fact]
+    public async Task Customers_and_suppliers_go_both_ways_between_the_portal_and_the_tills()
+    {
+        var (a, code, ids) = await LinkedBusinessAsync("PF");
+        await SyncAllAsync(a);
+        var b = await JoinTillAsync(code, "MAIN", "ben");
+        await SyncAllAsync(a, b);
+        var fromTill = await In(a, sp => sp.GetRequiredService<CustomerHandler>().AddAsync(new AddCustomerCommand(null, "Aling Nena", "0917 111", "Purok 1", null, 500m, 15)));
+        var supplierFromTill = await In(a, sp => sp.GetRequiredService<SupplierHandler>().AddAsync(new AddSupplierCommand(null,
+            new SupplierInput("Juan Trading", "Juan", "0918 222", null, "123-456-789-00000", 30, null))));
+        await SyncAllAsync(a, b);
+
+        var (customer, supplier) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        await PortalAsync(ids.TenantId, async (sp, actor) =>
+        {
+            var contacts = sp.GetRequiredService<PortalContactsHandler>();
+            var mang = new PortalContactDetails("Mang Tomas", null, "0919 333", null, "Pays on Friday", 1500m, 7);
+            await contacts.AddAsync(actor, PortalContactKind.Customer, customer, null, mang);
+            await contacts.AddAsync(actor, PortalContactKind.Customer, customer, null, mang); // the same form sent twice
+            (await Should.ThrowAsync<PortalCatalogException>(() => contacts.AddAsync(actor, PortalContactKind.Customer, Guid.CreateVersion7(), null, mang)))
+                .Message.ShouldContain("already exists with the same phone");
+            (await Should.ThrowAsync<PortalCatalogException>(() => contacts.AddAsync(actor, PortalContactKind.Customer, Guid.CreateVersion7(), "c0001", mang with { Phone = "1" })))
+                .Message.ShouldContain("already used by Aling Nena");
+            await Should.ThrowAsync<PortalCatalogException>(() => contacts.AddAsync(actor, PortalContactKind.Customer, Guid.CreateVersion7(), null, mang with { Phone = "1", CreditLimit = -1 }));
+            await contacts.AddAsync(actor, PortalContactKind.Supplier, supplier, null, new PortalContactDetails("Feeds Depot", "Liza", null, "Lipa", null, 0, 45));
+
+            var nena = await contacts.GetAsync(actor, PortalContactKind.Customer, fromTill);
+            nena.Details.ShouldBe(new PortalContactDetails("Aling Nena", null, "0917 111", "Purok 1", null, 500m, 15));
+            await contacts.SaveAsync(actor, PortalContactKind.Customer, fromTill, nena.RowVersion, nena.Details with { CreditLimit = 800m, Status = "Blocked" });
+            (await Should.ThrowAsync<PortalCatalogException>(() => contacts.SaveAsync(actor, PortalContactKind.Customer, fromTill, nena.RowVersion, nena.Details)))
+                .Message.ShouldContain("changed on a device");
+            var juan = await contacts.GetAsync(actor, PortalContactKind.Supplier, supplierFromTill);
+            await contacts.SaveAsync(actor, PortalContactKind.Supplier, supplierFromTill, juan.RowVersion, juan.Details with { TermsDays = 60 });
+            var saved = (await contacts.GetAsync(actor, PortalContactKind.Supplier, supplierFromTill)).RowVersion;
+            await contacts.SaveAsync(actor, PortalContactKind.Supplier, supplierFromTill, saved, juan.Details with { TermsDays = 60 }); // nothing new: no new version
+            (await contacts.GetAsync(actor, PortalContactKind.Supplier, supplierFromTill)).RowVersion.ShouldBe(saved);
+            return true;
+        });
+
+        await SyncAllAsync(a, b);
+        foreach (var till in new[] { a, b })
+        {
+            await In(till, async sp =>
+            {
+                var db = sp.GetRequiredService<LocalDbContext>();
+                (await db.Customers.AsNoTracking().SingleAsync(c => c.Id == customer)).ShouldSatisfyAllConditions(c => c.Code.ShouldBe("CW0001"), c => c.Name.ShouldBe("Mang Tomas"),
+                    c => c.CreditLimit.Amount.ShouldBe(1500m), c => c.TermsDays.ShouldBe(7), c => c.Notes.ShouldBe("Pays on Friday"));
+                (await db.Customers.AsNoTracking().SingleAsync(c => c.Id == fromTill)).ShouldSatisfyAllConditions(c => c.CreditLimit.Amount.ShouldBe(800m),
+                    c => c.Status.ShouldBe(CustomerStatus.Blocked), c => c.Address.ShouldBe("Purok 1"));
+                (await db.Suppliers.AsNoTracking().SingleAsync(x => x.Id == supplier)).ShouldSatisfyAllConditions(x => x.Code.ShouldBe("SW0001"), x => x.ContactPerson.ShouldBe("Liza"));
+                (await db.Suppliers.AsNoTracking().SingleAsync(x => x.Id == supplierFromTill)).TermsDays.ShouldBe(60);
+                return true;
+            });
+        }
+
+        // The TIN typed on the first till is still there, and the till's own numbering goes on by itself.
+        (await In(a, sp => sp.GetRequiredService<LocalDbContext>().Suppliers.AsNoTracking().SingleAsync(x => x.Id == supplierFromTill))).TinProtected.ShouldNotBeNull();
+        var next = await In(b, sp => sp.GetRequiredService<CustomerHandler>().AddAsync(new AddCustomerCommand(null, "Ka Pedring", null, null, null, 0m, null)));
+        await In(b, sp => sp.GetRequiredService<CustomerHandler>().UpdateAsync(new UpdateCustomerCommand(customer, "Mang Tomas Cruz", "0919 333", null, null, 1500m, 7, CustomerStatus.Active)));
+        await SyncAllAsync(b);
+        await PortalAsync(ids.TenantId, async (sp, actor) =>
+        {
+            var contacts = sp.GetRequiredService<PortalContactsHandler>();
+            (await contacts.GetAsync(actor, PortalContactKind.Customer, next)).Code.ShouldBe("C0002");
+            (await contacts.GetAsync(actor, PortalContactKind.Customer, customer)).Details.Name.ShouldBe("Mang Tomas Cruz");
+            (await contacts.ListAsync(actor, PortalContactKind.Customer, "tomas", 1)).Rows.ShouldHaveSingleItem().Phone.ShouldBe("0919 333");
+            return true;
+        });
     }
 }

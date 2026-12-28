@@ -129,6 +129,15 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
             .ToList();
     }
 
+    public async Task<IReadOnlyList<PortalContactBalance>> BalancesAsync(Guid tenantId, string kind, Guid? contactId, CancellationToken cancellationToken = default) =>
+        kind == "customer"
+            ? await db.CustomerLedger.AsNoTracking().Where(l => l.TenantId == tenantId && (contactId == null || l.CustomerId == contactId))
+                .GroupBy(l => new { l.CustomerId, l.BranchId })
+                .Select(g => new PortalContactBalance(g.Key.CustomerId, g.Key.BranchId, g.Sum(l => l.Amount))).ToListAsync(cancellationToken)
+            : await db.SupplierLedger.AsNoTracking().Where(l => l.TenantId == tenantId && (contactId == null || l.SupplierId == contactId))
+                .GroupBy(l => new { l.SupplierId, l.BranchId })
+                .Select(g => new PortalContactBalance(g.Key.SupplierId, g.Key.BranchId, g.Sum(l => l.Amount))).ToListAsync(cancellationToken);
+
     private static string? NameOf(string? payload)
     {
         if (payload is null)
@@ -176,7 +185,16 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
                 return false; // the transaction is rolled back on dispose
             }
 
-            if (w.Kind is "product" or "category")
+            if (w.Kind is "customer" or "supplier")
+            {
+                using var doc = JsonDocument.Parse(w.PayloadJson);
+                var p = doc.RootElement;
+                await CloudInboxProcessing.UpsertMasterAsync(db, new CloudMasterRow(w.Kind, w.Id, tenantId, w.NewVersion, Text(p, "code") ?? string.Empty,
+                    Text(p, "name") ?? string.Empty, Text(p, "phone"), Text(p, "status"), null, null,
+                    p.TryGetProperty("creditLimit", out var limit) && limit.ValueKind == JsonValueKind.Number ? limit.GetDecimal() : 0,
+                    p.TryGetProperty("termsDays", out var terms) && terms.ValueKind == JsonValueKind.Number ? terms.GetInt32() : 0, true), cancellationToken);
+            }
+            else if (w.Kind is "product" or "category")
             {
                 using var doc = JsonDocument.Parse(w.PayloadJson);
                 var p = doc.RootElement;

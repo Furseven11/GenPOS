@@ -169,7 +169,7 @@
 
     private PortalMenuItem? Here => PortalMenu.For(Path);
 
-    private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "stock" or "staff" or "changes";
+    private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "stock" or "customers" or "suppliers" or "staff" or "changes";
 
     private bool Shown(PortalMenuItem item) => Central || !item.Central;
 

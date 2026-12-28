@@ -17,6 +17,8 @@ public static class PortalMenu
         new("Manage", "Products", "products", "products", true, "prices items presyo"),
         new("Manage", "Stock", "stock", "stock", true, "inventory on hand low count correct"),
         new("Manage", "Receive delivery", "stock/receive", "suppliers", true, "supplier purchase incoming stock in"),
+        new("Manage", "Customers", "customers", "customers", true, "utang credit limit terms suki phone"),
+        new("Manage", "Suppliers", "suppliers", "bills", true, "vendors contact terms"),
         new("Manage", "Staff", "staff", "staff", true, "cashiers users roles pin password"),
         new("Stores", "My stores", "stores", "home", Words: "branches overview devices tills"),
         new("Stores", "Stores and modules", "modules", "settings", Words: "carinderia fast food computers gadgets switch on off"),
@@ -48,6 +50,8 @@ public static class PortalMenu
     [
         new("Do", "Add a product", "products/new", "add", true, "item new"),
         new("Do", "Stock changes made here", "stock/changes", "readings", true, "deliveries corrections cancel"),
+        new("Do", "Add a customer", "customers/new", "add", true, "utang credit new"),
+        new("Do", "Add a supplier", "suppliers/new", "add", true, "vendor new"),
         new("Do", "Add a person", "staff/new", "add", true, "cashier staff new"),
         new("Do", "Add a device", "devices#add", "add", Words: "code link new till"),
         new("Do", "See lost edits", "changes", "readings", true, "conflicts"),

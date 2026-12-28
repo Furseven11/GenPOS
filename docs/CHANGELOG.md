@@ -8,6 +8,7 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - The portal adds products with packs, barcodes, prices per store and opening stock, and changes SKU, tax, packs and barcodes (docs/SPRINT-23.md).
 - New *Stock* and *Receive delivery* pages, by store: receive deliveries, correct or count stock, set low-stock levels, cancel a portal entry.
   Each entry has a number (`WEB-000001`) and stays on record.
+- New *Customers* and *Suppliers* pages: add, edit, hide, credit limit and terms, with the balance at each store.
 - New *My stores* page with each store's devices, and a page per device with *Replace this device*.
 - Online tills get a portal change within moments instead of on their next sync.
 - A portal delivery does not record what is owed to the supplier. Items with serial numbers are still received on a device.

@@ -14,6 +14,7 @@ editing on a device stays possible. Server only: migration `S23_PortalStock`, no
 | *Stock › one item* | Latest changes and who made them; correct stock (counted, add, take out with a reason); low-stock level |
 | *Receive delivery* | Several items at once, by name, SKU or scanned barcode, in any unit of the item |
 | *Changes made here* | Every portal stock change with its number (`WEB-000001` per store), and *Cancel*, which adds the opposite change |
+| *Customers*, *Suppliers* | Find, add and edit them, hide them, block a customer's credit; what is owed at each store is shown |
 | *My stores* | Each store with its devices and links to its stock, deliveries and sales |
 | *One device* | Its state, and *Replace this device* (a code for the new device, then block the old one) |
 
@@ -29,6 +30,8 @@ Selling, the cash drawer, shifts and Z-readings stay on the till. Stock and pric
 - A new product is made with the same domain class as on a device. An SKU or barcode that another product has is refused, because devices would refuse it.
 - Items with serial numbers are received and corrected on a device, where the serials are scanned.
 - A portal delivery changes stock only. **What is owed to a supplier is not recorded**; receive it on a device under Suppliers for that.
+- Customers and suppliers follow the devices' rules (one name and phone, limits, terms). Added here they get codes of their own (`CW0001`, `SW0001`), so an
+  offline till's next `C0001` or `S0001` never meets them. Charges, payments and a supplier's TIN stay on the device. The audit log keeps codes, no names.
 - Only on plans with central management, as with products and staff before. Every change is in the portal's audit log.
 - `tm_portal` may add movements and documents, never change them (deployment/cloud/db-roles.sql).
 
@@ -49,11 +52,12 @@ The owner decided on Dec 28, 2026 that portal work skips Beta while only testers
 | 4 | Open the item, *Correct stock*, counted, 20 | 20 everywhere, "Count -1" in Latest changes |
 | 5 | Open the delivery under *Changes made here* and cancel it | 8 everywhere |
 | 6 | Change the price on the portal, then on a till | Each side shows the other's change |
-| 7 | *My stores* | Your store with both tills |
+| 7 | *Customers › Add customer* with a credit limit, then change its phone on a till | It is on both tills; the portal shows the new phone |
+| 8 | *My stores* | Your store with both tills |
 
 ## 5. Later
 
-Customers and suppliers on the portal (adding and editing), quantity prices, stock transfers, and settings per device (printer, scanner), which need an app update.
+Quantity prices, stock transfers, and settings per device (printer, scanner), which need an app update.
 
 ## 6. Tests in the repository
 

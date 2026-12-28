@@ -184,6 +184,64 @@ public sealed partial class PortalManagementPagesTests(PortalFactory factory)
             new(Guid.CreateVersion7(), mine.Main, null, null, null, [new("000001", 1, 1)])));
     }
 
+    [Fact]
+    public async Task Owner_adds_and_edits_customers_and_suppliers()
+    {
+        var b = await SignedInAsync();
+        var page = await b.Client.GetStringAsync("/customers/new");
+        var id = FormId().Match(page).Groups[1].Value;
+        var fields = new Dictionary<string, string>
+        {
+            ["_handler"] = "contact", ["id"] = id, ["name"] = "Aling Nena", ["phone"] = "0917 111 2222", ["limit"] = "1,500", ["terms"] = "15.5",
+        };
+        var refused = Text(await (await PostAsync(b.Client, "/customers/new", page, fields)).Content.ReadAsStringAsync());
+        refused.ShouldContain("whole number from 1 to 365");
+        refused.ShouldContain("value=\"Aling Nena\"");
+        refused.ShouldContain($"name=\"id\" value=\"{id}\"");
+        fields["terms"] = "15";
+        var added = await PostAsync(b.Client, "/customers/new", page, fields);
+        added.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        added.Headers.Location!.ToString().ShouldEndWith($"customers/{id}?added=1");
+        await using (var db = factory.OpenAll())
+        {
+            db.CustomerLedger.Add(new CloudCustomerLedgerRecord { Id = Guid.CreateVersion7(), TenantId = b.Tenant, BranchId = b.Main, CustomerId = Guid.Parse(id), Type = "Charge", Amount = 350m, OccurredAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        var edit = Text(await b.Client.GetStringAsync($"/customers/{id}?added=1"));
+        edit.ShouldContain("CW0001");
+        edit.ShouldContain("350.00");
+        edit.ShouldContain("1,500");
+        await SaveAsync("customer", edit);
+        fields["status"] = "Blocked";
+        fields["version"] = "1";
+        (await PostAsync(b.Client, $"/customers/{id}", edit, fields)).Headers.Location!.ToString().ShouldEndWith($"customers/{id}?saved=1");
+        Text(await (await PostAsync(b.Client, $"/customers/{id}", edit, new(fields) { ["status"] = "Active" })).Content.ReadAsStringAsync()).ShouldContain("while you were editing");
+        var list = Text(await b.Client.GetStringAsync("/customers"));
+        list.ShouldContain("Aling Nena");
+        list.ShouldContain("Blocked");
+        await SaveAsync("customers", list);
+        Text(await b.Client.GetStringAsync("/suppliers")).ShouldNotContain("Aling Nena");
+
+        page = await b.Client.GetStringAsync("/suppliers/new");
+        var supplier = FormId().Match(page).Groups[1].Value;
+        (await PostAsync(b.Client, "/suppliers/new", page, new() { ["_handler"] = "contact", ["id"] = supplier, ["name"] = "Juan Trading", ["person"] = "Juan", ["terms"] = "30" }))
+            .StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        Text(await b.Client.GetStringAsync("/suppliers")).ShouldContain("Juan Trading");
+        await SaveAsync("supplier", await b.Client.GetStringAsync($"/suppliers/{supplier}"));
+
+        // Another business sees none of it.
+        var other = await SignedInAsync();
+        Text(await other.Client.GetStringAsync($"/customers/{id}")).ShouldContain("Customer not found");
+        Text(await other.Client.GetStringAsync("/customers")).ShouldNotContain("Aling Nena");
+        (await PostAsync(other.Client, $"/customers/{id}", await other.Client.GetStringAsync("/customers/new"), fields)).IsSuccessStatusCode.ShouldBeFalse();
+        await using var scope = factory.Scope(other.Tenant);
+        var handler = scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Portal.PortalContactsHandler>();
+        await Should.ThrowAsync<UniversalPOS.Application.Portal.PortalNotFoundException>(() => handler.SaveAsync(new(Guid.CreateVersion7(), other.Tenant),
+            UniversalPOS.Application.Portal.PortalContactKind.Customer, Guid.Parse(id), 2, new("Taken over", null, null, null, null, 0, null)));
+        Text(await b.Client.GetStringAsync($"/customers/{id}")).ShouldNotContain("Taken over");
+    }
+
     /// <summary>With PORTAL_PAGES set to a folder the pages are kept there, to look at them in a browser.</summary>
     private static Task SaveAsync(string name, string html) =>
         Environment.GetEnvironmentVariable("PORTAL_PAGES") is { Length: > 0 } folder ? File.WriteAllTextAsync(Path.Combine(folder, name + ".html"), html) : Task.CompletedTask;

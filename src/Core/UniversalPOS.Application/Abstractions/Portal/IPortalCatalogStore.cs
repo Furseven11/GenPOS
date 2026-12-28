@@ -23,8 +23,17 @@ public sealed record PortalMasterRecord(Guid Id, long RowVersion, string Payload
 public sealed record PortalConflict(DateTimeOffset At, string Kind, Guid RecordId, string? RecordName, string? DeviceName, long DeviceVersion,
     long ServerVersion, string DevicePayloadJson);
 
+/// <summary>What one customer owes one store, or one store owes one supplier.</summary>
+public sealed record PortalContactBalance(Guid ContactId, Guid StoreId, decimal Balance);
+
+public sealed record PortalStoreBalance(string Store, decimal Balance);
+
 public interface IPortalCatalogStore
 {
+    /// <param name="kind">customer or supplier.</param>
+    /// <param name="contactId">null: all of them.</param>
+    Task<IReadOnlyList<PortalContactBalance>> BalancesAsync(Guid tenantId, string kind, Guid? contactId, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<PortalMasterRecord>> MasterAsync(Guid tenantId, string kind, CancellationToken cancellationToken = default);
 
     Task<PortalMasterRecord?> MasterAsync(Guid tenantId, string kind, Guid id, CancellationToken cancellationToken = default);
