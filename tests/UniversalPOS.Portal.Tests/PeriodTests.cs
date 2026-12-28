@@ -87,6 +87,18 @@ public sealed class PeriodTests
         PortalDashboardHandler.Compare([(november.To, 5m), (november.To.AddMinutes(-1), 7m)], november, month, Manila, now).NetSales.ShouldBe(7m);
     }
 
+    [Fact]
+    public void Last_month_is_the_whole_calendar_month_also_over_new_year()
+    {
+        var now = new DateTimeOffset(2027, 1, 5, 2, 0, 0, TimeSpan.Zero);
+        var last = PortalPeriod.For(PortalPeriodKind.LastMonth, now, Manila);
+        (last.From, last.To, last.ByHour).ShouldBe((PortalPeriod.ToUtc(new DateOnly(2026, 12, 1), Manila), PortalPeriod.ToUtc(new DateOnly(2027, 1, 1), Manila), false));
+        var before = last.Before(Manila);
+        (before.From, before.To).ShouldBe((PortalPeriod.ToUtc(new DateOnly(2026, 11, 1), Manila), last.From));
+        PortalDashboardHandler.SameTime(before, last, now).ShouldBe(before.To);
+        PortalPeriod.Parse(PortalPeriod.Key(PortalPeriodKind.LastMonth)).ShouldBe(PortalPeriodKind.LastMonth);
+    }
+
     [Theory]
     [InlineData("/", "/")]
     [InlineData("/sales?period=week", "/sales?period=week")]

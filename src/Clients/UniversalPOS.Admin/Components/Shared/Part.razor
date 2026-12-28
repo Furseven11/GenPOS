@@ -1,0 +1,17 @@
+@* A bar and a percentage of a whole; a dash when the whole or the part is a loss. *@
+@if (Of > 0 && Value >= 0)
+{
+    <span class="share"><ShareBar Share="Value / Of" /> @((Value / Of).ToString("0%", CultureInfo.InvariantCulture))</span>
+}
+else
+{
+    <span class="muted">—</span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public decimal Of { get; set; }
+
+    [Parameter, EditorRequired]
+    public decimal Value { get; set; }
+}

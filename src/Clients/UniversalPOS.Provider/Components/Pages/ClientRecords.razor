@@ -37,7 +37,7 @@ else if (Open is { } visit)
             @if (Tab != "stock")
             {
                 <div class="segments" role="navigation" aria-label="Period">
-                    @foreach (var kind in Enum.GetValues<PortalPeriodKind>())
+                    @foreach (var kind in PortalPeriod.Usual)
                     {
                         <a class="segment @(kind == Kind ? "segment--on" : null)" href="@Link(Tab!, kind)" aria-current="@(kind == Kind ? "true" : null)">@PeriodName(kind)</a>
                     }
@@ -277,6 +277,7 @@ else
         PortalPeriodKind.Yesterday => "Yesterday",
         PortalPeriodKind.ThisWeek => "This week",
         PortalPeriodKind.ThisMonth => "This month",
+        PortalPeriodKind.LastMonth => "Last month",
         _ => "Today",
     };
 }

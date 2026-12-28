@@ -243,7 +243,7 @@ public sealed class PortalReportsTests(PortalFactory factory)
     public async Task Reports_and_the_monthly_file_need_a_signed_in_owner()
     {
         var anonymous = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        foreach (var path in new[] { "/reports", "/reports?tab=stock", "/reports/monthly.csv?month=2026-12" })
+        foreach (var path in new[] { "/profit", "/reports", "/reports?tab=stock", "/reports/monthly.csv?month=2026-12" })
         {
             var response = await anonymous.GetAsync(path);
             response.StatusCode.ShouldBe(HttpStatusCode.Redirect, path);

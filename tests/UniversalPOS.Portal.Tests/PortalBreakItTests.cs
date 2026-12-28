@@ -28,7 +28,7 @@ public sealed class PortalBreakItTests(PortalFactory factory)
         foreach (var n in Nasty)
         {
             paths.AddRange([$"/?store={n}", $"/?period={n}", $"/sales?store={n}&period={n}", $"/products?q={n}", $"/products?page={n}",
-                $"/reports?tab={n}", $"/reports?tab=stock&store={n}", $"/reports?tab=gadgets&serial={n}", $"/reports?period={n}",
+                $"/profit?store={n}&period={n}", $"/reports?tab={n}", $"/reports?tab=stock&store={n}", $"/reports?tab=gadgets&serial={n}", $"/reports?period={n}",
                 $"/reports/monthly.csv?month={n}", $"/reports/monthly.csv?month=2026-12&store={n}", $"/welcome?code={n}", $"/login?returnUrl={n}&google={n}"]);
         }
 
