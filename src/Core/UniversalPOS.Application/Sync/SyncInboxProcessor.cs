@@ -26,7 +26,7 @@ namespace UniversalPOS.Application.Sync;
 /// Other record types (open orders, settings) stay in the inbox as processed.
 /// </summary>
 public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTerminalStore terminals, TransferSyncHandler transfers, GadgetSyncHandler gadgets, ICloudGadgetStore gadgetStore,
-    IAccountStore accounts, ITenantScope tenantScope, IClock clock)
+    IAccountStore accounts, ITenantScope tenantScope, IClock clock, StoreChangeSignal changes)
 {
     /// <summary>At most this many records per account and round, so one busy account can't hold up the others.</summary>
     public const int BatchSize = 200;
@@ -40,14 +40,30 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
         foreach (var tenantId in await store.TenantsWithPendingAsync(AccountsPerRound, cancellationToken))
         {
             tenantScope.Enter(tenantId);
-            handled += await RunAccountAsync(cancellationToken);
+            handled += await RunAccountAsync(tenantId, cancellationToken);
         }
 
         return handled;
     }
 
-    private async Task<int> RunAccountAsync(CancellationToken cancellationToken)
+    /// <summary>Records that carry stock movements or a reorder level: news for the devices of the same store only.</summary>
+    private static readonly HashSet<string> StockEvents = new(StringComparer.Ordinal)
     {
+        SalesEvents.SaleCompleted, SalesEvents.SaleVoided, ReturnHandler.ReturnCompleted, InventoryEvents.DocumentPosted, InventoryEvents.ReorderLevelSet,
+        StockTransferEvents.Sent, StockTransferEvents.Entry, GadgetEvents.Stock,
+    };
+
+    /// <summary>Records the devices don't download at all.</summary>
+    private static readonly HashSet<string> NotShared = new(StringComparer.Ordinal)
+    {
+        SyncEventTypes.TerminalState, CustomerEvents.TransactionPosted, PurchasingEvents.LedgerPosted, ServiceEvents.Recorded, ServiceEvents.Voided,
+        ExpenseEvents.Recorded, ExpenseEvents.Voided, CashEvents.ZReading,
+    };
+
+    private async Task<int> RunAccountAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        var stockOf = new HashSet<Guid>();
+        var other = false;
         var pending = await store.NextPendingAsync(BatchSize, cancellationToken);
         foreach (var e in pending)
         {
@@ -69,6 +85,13 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
             if (problem is null)
             {
                 await store.MarkProcessedAsync(e.Id, clock.UtcNow, cancellationToken);
+                if (StockEvents.Contains(e.EventType) && e.BranchId is { } branch)
+                {
+                    stockOf.Add(branch);
+                }
+
+                other |= e.EventType is StockTransferEvents.Sent or StockTransferEvents.Entry
+                         || (!StockEvents.Contains(e.EventType) && !NotShared.Contains(e.EventType));
             }
             else
             {
@@ -76,6 +99,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
             }
         }
 
+        changes.Notify(tenantId, stockOf, other); // after they are saved
         return pending.Count;
     }
 
@@ -145,7 +169,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                         Text(root, "orderCode"),
                         Lines(root, "net")), ct);
                 await SalespeopleAsync(tenantId, branchId, Guid(root, "id") ?? e.AggregateId, Time(root, "occurredAt") ?? e.OccurredAt, root, ct);
-                await MovementsAsync(tenantId, branchId, root, ct);
+                await MovementsAsync(e, tenantId, branchId, root, ct);
                 return null;
 
             case SalesEvents.SaleVoided:
@@ -156,7 +180,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
 
                 await store.MarkSaleVoidedAsync(tenantId, saleId, Time(root, "occurredAt") ?? e.OccurredAt,
                     Text(root, "seriesNumber") ?? Text(root, "number"), ct);
-                await MovementsAsync(tenantId, branchId, root, ct);
+                await MovementsAsync(e, tenantId, branchId, root, ct);
                 return null;
 
             case ReturnHandler.ReturnCompleted:
@@ -164,11 +188,11 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                     Guid(root, "deviceId") ?? e.SourceDeviceId, Guid(root, "saleId"), Text(root, "number") ?? string.Empty, Text(root, "seriesNumber"),
                     Amount(root, "total"), Amount(root, "vat"), Items(root, "lines").Sum(l => Amount(l, "costAmount")),
                     Time(root, "occurredAt") ?? e.OccurredAt, Lines(root, "amount")), ct);
-                await MovementsAsync(tenantId, branchId, root, ct);
+                await MovementsAsync(e, tenantId, branchId, root, ct);
                 return null;
 
             case InventoryEvents.DocumentPosted:
-                await MovementsAsync(tenantId, branchId, root, ct);
+                await MovementsAsync(e, tenantId, branchId, root, ct);
                 return null;
 
             case StockTransferEvents.Sent:
@@ -178,7 +202,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                     return setAside;
                 }
 
-                await MovementsAsync(tenantId, branchId, root, ct);
+                await MovementsAsync(e, tenantId, branchId, root, ct);
                 return null;
 
             case GadgetEvents.Serials:
@@ -189,7 +213,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                 return await gadgets.FileAsync(e, tenantId, branchId, ct);
 
             case GadgetEvents.Stock:
-                await MovementsAsync(tenantId, branchId, root, ct);
+                await MovementsAsync(e, tenantId, branchId, root, ct);
                 return null;
 
             case InventoryEvents.ReorderLevelSet:
@@ -198,7 +222,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                     return "The reorder level does not say which product it is for.";
                 }
 
-                await store.SetReorderLevelAsync(tenantId, branchId, productId, Amount(root, "reorderLevel"), Long(root, "rowVersion"), ct);
+                await store.SetReorderLevelAsync(tenantId, branchId, productId, Amount(root, "reorderLevel"), Long(root, "rowVersion"), e.ReceivedAt, ct);
                 return null;
 
             case CatalogEvents.ProductCreated:
@@ -236,6 +260,17 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                 }
 
                 await FileAsync(e, tenantId, "price", root, pricedProduct);
+                return null;
+
+            case SalesEvents.PriceBreaksSet:
+                if (Guid(root, "productId") is not { } brokenProduct || Guid(root, "priceListId") is null || Guid(root, "unitId") is null)
+                {
+                    return "The quantity prices do not say which product, unit and price list they are for.";
+                }
+
+                // Append-only like prices: each change is its own record, and the newest effective date counts on every device.
+                await store.FileMasterAsync(new CloudMasterIn(e.Id, tenantId, "price_breaks", e.Id, brokenProduct, 1, root.GetRawText(), e.SourceDeviceId,
+                    clock.UtcNow), ct);
                 return null;
 
             case CustomerEvents.CustomerSaved:
@@ -401,12 +436,16 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
         return rows.Count == 0 ? Task.CompletedTask : gadgetStore.SetSalespeopleAsync(tenantId, branchId, saleId, at, rows, ct);
     }
 
-    private Task MovementsAsync(Guid tenantId, Guid branchId, JsonElement root, CancellationToken ct)
+    private Task MovementsAsync(PendingInboxEvent e, Guid tenantId, Guid branchId, JsonElement root, CancellationToken ct)
     {
+        // Who did it and which document it belongs to stand on the record, not on each movement.
+        var document = Guid(root, "transferId") ?? Guid(root, "jobId") ?? Guid(root, "id") ?? e.AggregateId;
+        var user = Guid(root, "userId") ?? Guid(root, "postedBy") ?? Guid(root, "sentBy");
         var list = Items(root, "movements")
             .Where(m => Guid(m, "id") is not null && Guid(m, "productId") is not null)
             .Select(m => new CloudMovementRow(Guid(m, "id")!.Value, Guid(m, "productId")!.Value, Text(m, "type") ?? string.Empty,
-                Amount(m, "quantityDelta"), Amount(m, "unitCost"), Time(m, "occurredAt") ?? clock.UtcNow))
+                Amount(m, "quantityDelta"), Amount(m, "unitCost"), Time(m, "occurredAt") ?? e.OccurredAt, e.SourceDeviceId, user, Guid(m, "unitId"),
+                m.TryGetProperty("quantityEntered", out _) ? Amount(m, "quantityEntered") : null, document, Text(m, "reason"), Guid(m, "reversalOfId")))
             .ToList();
         return list.Count == 0 ? Task.CompletedTask : store.AddMovementsAsync(tenantId, branchId, list, ct);
     }

@@ -1,0 +1,30 @@
+namespace UniversalPOS.Contracts.Sync;
+
+/// <summary>One stock change of the store, from any of its devices (docs/SPRINT-20.md). Never changes once filed.</summary>
+/// <param name="Sequence">Server-issued order; the device's cursor.</param>
+/// <param name="UnitId">Unit the quantity was entered in; null when the upload did not say.</param>
+public sealed record StockMovementDto(long Sequence, Guid Id, Guid ProductId, Guid DeviceId, Guid UserId, string Type, decimal QuantityDelta,
+    Guid? UnitId, decimal? QuantityEntered, decimal UnitCost, Guid? DocumentId, string? Reason, Guid? ReversalOfId, DateTimeOffset OccurredAt);
+
+/// <summary>The store's average cost of a product, worked out by the server from all devices' changes.</summary>
+public sealed record StockCostDto(Guid ProductId, decimal AverageCost);
+
+public sealed record StockLevelDto(Guid ProductId, decimal ReorderLevel);
+
+/// <summary>Answer to <c>GET /api/sync/pull/stock</c>. <paramref name="Costs"/> covers the products in <paramref name="Movements"/>.</summary>
+public sealed record StockPullResponse(long Cursor, bool HasMore, IReadOnlyList<StockMovementDto> Movements, IReadOnlyList<StockCostDto> Costs,
+    IReadOnlyList<StockLevelDto> Levels);
+
+public sealed record StockTotalDto(Guid ProductId, decimal OnHand, long MovementCount);
+
+/// <summary>The store's stock as the server adds it up at <paramref name="Cursor"/>; a device at the same cursor must agree.</summary>
+public sealed record StockTotalsResponse(long Cursor, IReadOnlyList<StockTotalDto> Totals);
+
+/// <summary>Another till of the store, for the check before a stock count.</summary>
+public sealed record StoreTillDto(Guid DeviceId, string Name, string? AppVersion, DateTimeOffset? LastSeenAt);
+
+public sealed record StoreTillsResponse(DateTimeOffset Now, IReadOnlyList<StoreTillDto> Tills);
+
+/// <summary>Answer to <c>GET /api/sync/changes</c>: what to download. Carries no data.</summary>
+/// <param name="Token">Send it with the next question.</param>
+public sealed record ChangesResponse(string Token, bool Stock, bool Other);

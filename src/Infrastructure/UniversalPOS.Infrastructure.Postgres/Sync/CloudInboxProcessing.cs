@@ -113,21 +113,16 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
         foreach (var m in movements)
         {
             await db.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO reporting.stock_movements (id, tenant_id, branch_id, product_id, type, quantity_delta, unit_cost, occurred_at)
-                VALUES ({m.Id}, {tenantId}, {branchId}, {m.ProductId}, {Cut(m.Type, 30)}, {m.QuantityDelta}, {m.UnitCost}, {m.OccurredAt})
-                ON CONFLICT (id) DO NOTHING
+                SELECT reporting.file_stock_movement({m.Id}, {tenantId}, {branchId}, {m.ProductId}, {Cut(m.Type, 30)}, {m.QuantityDelta}, {m.UnitCost},
+                    {m.OccurredAt}, {m.DeviceId}, {m.UserId}, {m.UnitId}, {m.QuantityEntered}, {m.DocumentId}, {Cut(m.Reason, 30)}, {m.ReversalOfId})
                 """, cancellationToken);
         }
     }
 
-    public Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, decimal level, long rowVersion,
+    public Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, decimal level, long rowVersion, DateTimeOffset receivedAt,
         CancellationToken cancellationToken = default) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO reporting.stock_levels (tenant_id, branch_id, product_id, reorder_level, row_version)
-            VALUES ({tenantId}, {branchId}, {productId}, {level}, {rowVersion})
-            ON CONFLICT (tenant_id, branch_id, product_id) DO UPDATE SET reorder_level = EXCLUDED.reorder_level, row_version = EXCLUDED.row_version
-            WHERE reporting.stock_levels.row_version <= EXCLUDED.row_version
-            """, cancellationToken);
+        db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT reporting.file_stock_level({tenantId}, {branchId}, {productId}, {level}, {rowVersion}, {receivedAt})", cancellationToken);
 
     public Task UpsertMasterAsync(CloudMasterRow r, CancellationToken cancellationToken = default)
     {

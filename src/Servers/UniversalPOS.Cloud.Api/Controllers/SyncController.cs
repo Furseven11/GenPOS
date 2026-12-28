@@ -22,6 +22,9 @@ public sealed class SyncController(
     TransferSyncHandler transfers,
     GadgetSyncHandler gadgets,
     ContinueCounterHandler counters,
+    ICloudStockLog stock,
+    StoreChangeSignal changes,
+    Sync.InboxWake inbox,
     RecordDeviceVersionHandler versions,
     IValidator<PushBatchRequest> validator,
     ICloudDeviceStore devices,
@@ -95,6 +98,7 @@ public sealed class SyncController(
         }
 
         var response = await pushHandler.HandleAsync(device.Value.DeviceId, device.Value.TenantId, device.Value.BranchId, request, cancellationToken);
+        inbox.Wake(); // the store's other tills wait for it
         await versions.HandleAsync(device.Value.DeviceId, request.AppVersion, cancellationToken); // portal shows the version it runs now
         return Ok(response);
     }
@@ -154,6 +158,69 @@ public sealed class SyncController(
         }
 
         return Ok(await gadgets.PullAsync(device.TenantId, device.BranchId, after, max, cancellationToken));
+    }
+
+    /// <summary>
+    /// Sprint 20: the stock changes and reorder levels of this device's store, from all its devices, oldest first. Also its own: a device
+    /// restored from an older backup gets back what it uploaded since.
+    /// </summary>
+    [HttpGet("pull/stock")]
+    [EnableRateLimiting(RateLimitPolicies.Till)]
+    [ProducesResponseType<StockPullResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<StockPullResponse>> PullStock([FromQuery] long after = 0, [FromQuery] int max = PullMasterHandler.MaxPage,
+        CancellationToken cancellationToken = default)
+    {
+        if (await ActiveDeviceAsync(cancellationToken) is not { } device)
+        {
+            return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        return Ok(await stock.AfterAsync(device.TenantId, device.BranchId, Math.Max(0, after), Math.Clamp(max, 1, PullMasterHandler.MaxPage), cancellationToken));
+    }
+
+    /// <summary>Sprint 20: the store's stock as the server adds it up, for the device's own check.</summary>
+    [HttpGet("pull/stock/totals")]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [ProducesResponseType<StockTotalsResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<StockTotalsResponse>> StockTotals(CancellationToken cancellationToken = default)
+    {
+        if (await ActiveDeviceAsync(cancellationToken) is not { } device)
+        {
+            return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        return Ok(await stock.TotalsAsync(device.TenantId, device.BranchId, cancellationToken));
+    }
+
+    /// <summary>Sprint 20: the other tills of the store and when they last synced, asked before a stock count.</summary>
+    [HttpGet("tills")]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [ProducesResponseType<StoreTillsResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<StoreTillsResponse>> Tills(CancellationToken cancellationToken = default)
+    {
+        if (await ActiveDeviceAsync(cancellationToken) is not { } device)
+        {
+            return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        return Ok(new StoreTillsResponse(DateTimeOffset.UtcNow, await stock.OtherTillsAsync(device.TenantId, device.BranchId, device.DeviceId, cancellationToken)));
+    }
+
+    /// <summary>
+    /// Sprint 20: waits up to 20 seconds for something new in this device's store and says what to download. Carries no data, and holds
+    /// no database connection while it waits.
+    /// </summary>
+    [HttpGet("changes")]
+    [EnableRateLimiting(RateLimitPolicies.Till)]
+    [ProducesResponseType<ChangesResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<ChangesResponse>> Changes([FromQuery] string? token = null, CancellationToken cancellationToken = default)
+    {
+        if (await ActiveDeviceAsync(cancellationToken) is not { } device)
+        {
+            return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        return Ok(await changes.WaitAsync(device.TenantId, device.BranchId, token is { Length: > 100 } ? null : token, StoreChangeSignal.WaitTime, cancellationToken));
     }
 
     /// <summary>Sprint 14: a serial number in every store of the business, without the names of the other stores' customers.</summary>

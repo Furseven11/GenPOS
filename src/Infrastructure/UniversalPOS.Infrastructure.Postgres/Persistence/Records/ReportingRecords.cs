@@ -73,6 +73,27 @@ public sealed class CloudStockMovementRecord
     public decimal QuantityDelta { get; set; }
     public decimal UnitCost { get; set; }
     public DateTimeOffset OccurredAt { get; set; }
+
+    /// <summary>Order in which the server filed it, the store's devices download by it (docs/SPRINT-20.md).</summary>
+    public long Seq { get; set; }
+    public Guid? DeviceId { get; set; }
+    public Guid? UserId { get; set; }
+    public Guid? UnitId { get; set; }
+    public decimal? QuantityEntered { get; set; }
+    public Guid? DocumentId { get; set; }
+    public string? Reason { get; set; }
+    public Guid? ReversalOfId { get; set; }
+}
+
+/// <summary>Stock of a product in a store: all its movements added up, written together with each of them.</summary>
+public sealed class CloudStockBalanceRecord
+{
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid ProductId { get; set; }
+    public decimal OnHand { get; set; }
+    public decimal AverageCost { get; set; }
+    public long MovementCount { get; set; }
 }
 
 /// <summary>Reorder level of a product in a store.</summary>
@@ -83,6 +104,10 @@ public sealed class CloudStockLevelRecord
     public Guid ProductId { get; set; }
     public decimal ReorderLevel { get; set; }
     public long RowVersion { get; set; }
+    public long Seq { get; set; }
+
+    /// <summary>When the server received it: the last one received counts, whatever the devices' clocks say.</summary>
+    public DateTimeOffset SetAt { get; set; }
 }
 
 public sealed class CloudProductRecord

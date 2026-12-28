@@ -151,6 +151,7 @@ public static class DependencyInjection
         services.TryAddSingleton<IClock, SystemClock>();
         services.TryAddSingleton<IIdGenerator, GuidV7Generator>();
         services.AddScoped<ReceivePushBatchHandler>();
+        services.TryAddSingleton<StoreChangeSignal>();
         services.AddScoped<SyncInboxProcessor>();
         services.AddScoped<PullMasterHandler>();
         services.AddScoped<TransferSyncHandler>();

@@ -61,7 +61,18 @@ internal sealed class CloudStockMovementConfiguration : IEntityTypeConfiguration
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Type).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Reason).HasMaxLength(30);
         b.HasIndex(x => new { x.TenantId, x.BranchId, x.ProductId });
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.Seq }).IsUnique();
+    }
+}
+
+internal sealed class CloudStockBalanceConfiguration : IEntityTypeConfiguration<CloudStockBalanceRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudStockBalanceRecord> b)
+    {
+        b.ToTable("stock_balances", CloudDbContext.ReportingSchema);
+        b.HasKey(x => new { x.TenantId, x.BranchId, x.ProductId });
     }
 }
 
