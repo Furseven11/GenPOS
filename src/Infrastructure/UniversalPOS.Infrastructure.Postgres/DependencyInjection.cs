@@ -25,6 +25,8 @@ public static class DependencyInjection
         services.AddScoped<UniversalPOS.Application.Sync.ICloudTerminalStore, CloudTerminalStore>();
         services.AddScoped<UniversalPOS.Application.Sync.ICloudTransferStore, CloudTransferStore>();
         services.AddScoped<UniversalPOS.Application.Sync.ICloudGadgetStore, CloudGadgetStore>();
+        services.AddScoped<UniversalPOS.Application.Sync.ICloudStockLog, CloudStockLog>();
+        services.AddScoped<UniversalPOS.Application.Sync.ICloudStockHolds, CloudStockHolds>();
         services.AddScoped<ICloudDeviceStore, CloudDeviceStore>();
         services.AddScoped<IAccountStore, AccountStore>();
         services.AddScoped<UniversalPOS.Application.Abstractions.IServerErrorLog, ServerErrorLog>();

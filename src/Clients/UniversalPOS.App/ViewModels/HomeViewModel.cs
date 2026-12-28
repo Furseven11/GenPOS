@@ -503,6 +503,7 @@ public sealed partial class HomeViewModel : PageViewModel
             CanBackup ? new Tile(Icons.Backup, "Backup, restore and move", "Save a copy, or move to another device.", Routes.Backup) : null,
             CanLinkAccount ? new Tile(Icons.Online, "Cloud account", "Link this store to your account.", Routes.CloudAccount) : null,
             new Tile(Icons.Sync, "Sync with the cloud", "What is waiting to upload, and the last sync.", Routes.Sync),
+            CanEditSettings ? new Tile(Icons.Stock, "Last-piece check", "Stop two tills from selling the same last piece.", Routes.LastPiece) : null,
         ]));
 
     [RelayCommand]

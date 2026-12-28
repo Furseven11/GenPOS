@@ -54,6 +54,16 @@ public static class DependencyInjection
             c.BaseAddress = apiBaseUrl;
             c.Timeout = TimeSpan.FromSeconds(30);
         }).AddHttpMessageHandler<DeviceAuthHandler>();
+        services.AddHttpClient<ICloudStockApi, CloudStockClient>(c =>
+        {
+            c.BaseAddress = apiBaseUrl;
+            c.Timeout = CloudStockClient.Timeout;
+        }).AddHttpMessageHandler<DeviceAuthHandler>();
+        services.AddHttpClient<ILastPieceDecider, CloudStockClient>(c =>
+        {
+            c.BaseAddress = apiBaseUrl;
+            c.Timeout = TimeSpan.FromSeconds(15);
+        }).AddHttpMessageHandler<DeviceAuthHandler>();
         services.AddHttpClient<ICloudTransferApi, CloudTransferClient>(c =>
         {
             c.BaseAddress = apiBaseUrl;

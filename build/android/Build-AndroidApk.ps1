@@ -3,7 +3,8 @@
   Builds the signed TindahanMate POS release APK for sideloading on the Z108 and other Android devices.
 
 .DESCRIPTION
-  1. Asks for the keystore password (not shown, not saved; lives only in this PowerShell process while it builds).
+  1. Asks for the keystore password (not shown, not saved; lives only in this PowerShell process while it builds)
+     and checks it against the keystore, so a typing mistake shows now and not after the whole build.
   2. dotnet publish -c Release for net10.0-android (trimmed, not debuggable), signed with the release keystore.
   3. Copies the APK to artifacts/android/TindahanMatePOS-<version>-android.apk and prints its SHA-256.
 
@@ -42,12 +43,44 @@ $version = $csproj.SelectSingleNode('//ApplicationDisplayVersion').InnerText.Tri
 $code    = $csproj.SelectSingleNode('//ApplicationVersion').InnerText.Trim()
 Write-Host "$product $version (versionCode $code), signed with $Keystore" -ForegroundColor Cyan
 
-$hadPassword = [bool] $env:UPOS_ANDROID_STORE_PASS
-if (-not $hadPassword) {
-    $secure = Read-Host 'Keystore password' -AsSecureString
-    $env:UPOS_ANDROID_STORE_PASS = [System.Net.NetworkCredential]::new('', $secure).Password
+# keytool comes with the JDK. Without it the check is skipped and signing checks the password at the end, as before.
+$keytool = @(
+    $(if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\keytool.exe' }),
+    (Get-Command 'keytool' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source),
+    (Get-ChildItem 'C:\Program Files\Microsoft\jdk-*\bin\keytool.exe', 'C:\Program Files\Eclipse Adoptium\*\bin\keytool.exe',
+        'C:\Program Files\Java\*\bin\keytool.exe', 'C:\Program Files (x86)\Android\openjdk\*\bin\keytool.exe' `
+        -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+
+# $false only when keytool says the password is wrong. Any other trouble is a warning: the signing step has the last word.
+# keytool reads the password from the environment, so it is never on a command line or in the output.
+function Test-KeystorePassword {
+    if (-not $keytool) {
+        Write-Warning 'keytool not found, so the password is only checked at the end of the build.'
+        return $true
+    }
+    $ErrorActionPreference = 'Continue'   # Windows PowerShell treats error text of a program as a failure under 'Stop'
+    $output = & $keytool -list -keystore $Keystore -alias $Alias '-storepass:env' UPOS_ANDROID_STORE_PASS 2>&1 | Out-String
+    if ($LASTEXITCODE -eq 0) { return $true }
+    if ($output -match 'password was incorrect') { return $false }
+    Write-Warning "The password could not be checked before the build. $($output.Trim())"
+    return $true
 }
+
+$hadPassword = [bool] $env:UPOS_ANDROID_STORE_PASS
 try {
+    $tries = 0
+    while ($true) {
+        if (-not $hadPassword) {
+            $secure = Read-Host 'Keystore password' -AsSecureString
+            $env:UPOS_ANDROID_STORE_PASS = [System.Net.NetworkCredential]::new('', $secure).Password
+        }
+        if ($env:UPOS_ANDROID_STORE_PASS -and (Test-KeystorePassword)) { break }
+        $tries++
+        if ($hadPassword -or $tries -ge 3) { throw "Wrong keystore password for $Keystore. Nothing was built." }
+        Write-Host 'That password does not open the keystore. Try again.' -ForegroundColor Yellow
+    }
+
     # PKCS12 keystores use the same password for the key. The csproj reads both with the "env:" prefix, so the
     # password never appears on the command line or in build logs.
     $env:UPOS_ANDROID_KEY_PASS  = $env:UPOS_ANDROID_STORE_PASS

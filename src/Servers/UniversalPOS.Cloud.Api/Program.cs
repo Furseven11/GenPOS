@@ -55,6 +55,7 @@ try
     builder.Services.AddUniversalPosSecurity();
     builder.Services.AddSingleton<IValidator<PushBatchRequest>, PushBatchRequestValidator>();
     builder.Services.AddDeviceAuthentication(builder.Configuration);
+    builder.Services.AddSingleton<UniversalPOS.Cloud.Api.Sync.InboxWake>();
     if (!isAdmin && builder.Configuration.GetValue("Sync:ProcessInbox", true))
     {
         builder.Services.AddHostedService<UniversalPOS.Cloud.Api.Sync.InboxProcessingService>();

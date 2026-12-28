@@ -22,6 +22,10 @@ public sealed partial class SyncViewModel(CommandRunner runner, SyncCenter cente
     [ObservableProperty]
     public partial string LastUploadText { get; set; } = string.Empty;
 
+    /// <summary>When this device last had the store's stock from all tills (docs/SPRINT-20.md).</summary>
+    [ObservableProperty]
+    public partial string StockText { get; set; } = string.Empty;
+
     [ObservableProperty]
     public partial string ProblemText { get; set; } = string.Empty;
 
@@ -44,7 +48,7 @@ public sealed partial class SyncViewModel(CommandRunner runner, SyncCenter cente
 
         IsLinked = s.IsLinked;
         LinkText = s.IsLinked
-            ? "This device uploads its records to the cloud by itself every 2 minutes while the app is open."
+            ? "This device uploads its records right after each save and downloads what the store's other tills did, while the app is open and online."
             : "Not linked to a cloud account. Records are kept on this device and upload after linking (Settings › Cloud account).";
         WaitingText = s.Pending == 0
             ? "Nothing waiting to upload."
@@ -62,6 +66,11 @@ public sealed partial class SyncViewModel(CommandRunner runner, SyncCenter cente
 
         LastUploadText = (s.LastSuccessAt is { } ok ? $"Last complete upload: {ok.ToLocalTime():g}." : "No complete upload yet.")
                          + (s.LastAttemptAt is { } at ? $" Last try: {at.ToLocalTime():g}." : string.Empty);
+        if (await RunAsync((sp, _) => sp.GetRequiredService<StockFreshnessHandler>().GetAsync()) is { } fresh)
+        {
+            StockText = StockViewModel.Fresh(fresh);
+        }
+
         ProblemText = s.LastError ?? string.Empty;
         HasProblem = s.LastError is not null;
         WarnText = $"Warn on Home after {s.WarnAfterHours} hours without an upload";

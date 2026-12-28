@@ -35,6 +35,21 @@ public sealed class CommandRunner(
         return error;
     }
 
+    /// <summary>For something on the side that nobody waits for: no message and no other screen when it fails, only a log line.</summary>
+    public async Task<T?> RunQuietlyAsync<T>(Func<IServiceProvider, Task<T>> command)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            return await command(scope.ServiceProvider);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            logger.LogInformation(ex, "A command on the side failed");
+            return default;
+        }
+    }
+
     /// <summary>Runs a command that returns a value. On failure, Value is default and Error says why.</summary>
     public async Task<(T? Value, string? Error)> RunAsync<T>(Func<IServiceProvider, Guid?, Task<T>> command)
     {

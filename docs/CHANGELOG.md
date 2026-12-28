@@ -3,6 +3,31 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.35.0 and server: last-piece check (unreleased) — minor
+
+- New setting for each store, **off until turned on**: *Settings › Last-piece check* (docs/SPRINT-21.md). When a sale would leave an item almost out,
+  the till that punches it first gets the last pieces and the other till sees "The last piece is being sold on ...".
+- Removing the item, clearing the cart or paying lets go of it at once. A forgotten cart lets go after 5 minutes.
+- Selling a piece that the store's stock does not have, or that another till holds, asks "Sell anyway" and needs a new right (managers have it;
+  a cashier asks for a manager's PIN). The audit log keeps which items.
+- A till without internet warns and sells, or asks for a manager if the store chooses that. Normal items are sold without a check.
+- Needs the server update first, then app 0.35.0 on every till of the store. Older apps go on as before, without the check.
+- Migration `S21_LastPiece` on the server only. No new package. No change to receipts, totals or tax.
+
+## 0.34.0 and server: one stock for all tills of a store (unreleased) — minor
+
+- Tills of the same store share their stock (docs/SPRINT-20.md): a delivery, sale, void, return, adjustment, count or transfer on one till changes the
+  stock on the others, normally within seconds while they are online. Offline tills go on selling and catch up by themselves.
+- Tills that counted separately until now come together by themselves: each gets the other's changes. **Do not correct the numbers by hand before the update.**
+- Quantity prices and low-stock levels are shared too. Ones made earlier are sent to the other tills after the server update.
+- *Stock* and *Sync* show when the stock was last updated. The history of an item says "other till" where it applies. Starting a stock count warns
+  when another till is not online or has an older app.
+- Sales are always saved before downloads. Saving a delivery, a transfer or a low-stock level no longer fails when a download changes the same item.
+- Needs the server update and app 0.34.0 **on every till of the store**. An older till still uploads its changes but does not receive the others'.
+- Not shared yet: utang and supplier balances. Two offline tills can still both sell the last piece; the stock then shows below zero.
+- Release script: the Android build checks the keystore password at the start and asks again when it is mistyped.
+- Migrations `S20_SharedStock` in both databases. No new package. No change to receipts, totals or tax.
+
 ## 0.33.5 and server: the portal shows the last sync (unreleased) — minor
 
 - Owner portal, *Devices* and *Dashboard*: **Last sync** is the last time the device finished syncing, also when it had nothing new to send.

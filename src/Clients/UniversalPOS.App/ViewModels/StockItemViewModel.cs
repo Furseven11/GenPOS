@@ -84,6 +84,7 @@ public sealed partial class StockItemViewModel(CommandRunner runner, INavigator 
                     $"{sign}{Numbers.Quantity(m.QuantityDelta)} {d.BaseUnitCode} (entered {m.Entered})",
                     m.DocumentNumber,
                     m.UserName,
+                    m.OtherTill ? "other till" : null,
                 }.Where(x => !string.IsNullOrEmpty(x))) + cost;
             if (m.DocumentId is { } transferId
                 && m.Type is StockMovementType.TransferOut or StockMovementType.TransferIn or StockMovementType.TransferBack)

@@ -2,11 +2,44 @@ using UniversalPOS.Application.Sync;
 
 namespace UniversalPOS.Cloud.Api.Sync;
 
+/// <summary>Starts the next round at once when a device has uploaded, so the store's other tills don't wait for the timer.</summary>
+public sealed class InboxWake : IDisposable
+{
+    private readonly SemaphoreSlim _uploads = new(0, 1);
+
+    public void Wake()
+    {
+        try
+        {
+            _uploads.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // a round is already due
+        }
+    }
+
+    /// <summary>Until <see cref="Wake"/>, or at most <paramref name="longest"/>.</summary>
+    public async Task WaitAsync(TimeSpan longest, CancellationToken ct)
+    {
+        try
+        {
+            await _uploads.WaitAsync(longest, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            // stopping
+        }
+    }
+
+    public void Dispose() => _uploads.Dispose();
+}
+
 /// <summary>
 /// Runs the inbox processor in the background (Sprint 10): every few seconds, or straight away again while there is a
 /// backlog. Errors are logged and retried on the next round; they never stop the API.
 /// </summary>
-internal sealed class InboxProcessingService(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<InboxProcessingService> logger)
+internal sealed class InboxProcessingService(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<InboxProcessingService> logger, InboxWake wake)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -31,7 +64,7 @@ internal sealed class InboxProcessingService(IServiceScopeFactory scopes, IConfi
 
             if (handled < SyncInboxProcessor.BatchSize)
             {
-                await Task.Delay(idle, stoppingToken).ContinueWith(_ => { }, TaskScheduler.Default);
+                await wake.WaitAsync(idle, stoppingToken);
             }
         }
     }

@@ -8,9 +8,10 @@ namespace UniversalPOS.App.Services.Sync;
 /// <summary>
 /// Uploads the outbox in the background (Sprint 10): shortly after start, then every 2 minutes while the app is open,
 /// when the network comes back and right after a Z-reading. Selling never waits for it; failures are retried by the
-/// upload's own back-off. Also keeps the Home "not synced" warning up to date.
+/// upload's own back-off. <see cref="LiveSync"/> does the quick part from version 0.34.0: uploads after each save and downloads what
+/// the store's other tills did. Also keeps the Home "not synced" warning up to date.
 /// </summary>
-public sealed partial class SyncCenter(IServiceProvider services, ISyncService sync, ILogger<SyncCenter> log) : ObservableObject
+public sealed partial class SyncCenter(IServiceProvider services, ISyncService sync, LiveSync live, ILogger<SyncCenter> log) : ObservableObject
 {
     public static readonly TimeSpan FirstRun = TimeSpan.FromSeconds(15);
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(2);
@@ -44,6 +45,7 @@ public sealed partial class SyncCenter(IServiceProvider services, ISyncService s
             await RunAsync();
         };
         _timer.Start();
+        live.Start();
         Connectivity.Current.ConnectivityChanged += (_, e) =>
         {
             if (e.NetworkAccess is NetworkAccess.Internet or NetworkAccess.ConstrainedInternet or NetworkAccess.Local)

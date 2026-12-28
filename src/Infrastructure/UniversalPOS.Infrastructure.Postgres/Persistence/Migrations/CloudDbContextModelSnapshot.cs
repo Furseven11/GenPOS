@@ -26,6 +26,8 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
 
             modelBuilder.HasSequence("master_seq", "sync");
 
+            modelBuilder.HasSequence("stock_seq", "sync");
+
             modelBuilder.Entity("UniversalPOS.Domain.Devices.ActivationCode", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1699,6 +1701,77 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                     b.ToTable("services", "reporting");
                 });
 
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudStockBalanceRecord", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<decimal>("AverageCost")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("average_cost");
+
+                    b.Property<long>("MovementCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("movement_count");
+
+                    b.Property<decimal>("OnHand")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("on_hand");
+
+                    b.HasKey("TenantId", "BranchId", "ProductId")
+                        .HasName("pk_stock_balances");
+
+                    b.ToTable("stock_balances", "reporting");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudStockHoldRecord", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("MovementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("movement_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("quantity");
+
+                    b.HasKey("TenantId", "BranchId", "DeviceId", "ProductId", "MovementId")
+                        .HasName("pk_stock_holds");
+
+                    b.ToTable("stock_holds", "sync");
+                });
+
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudStockLevelRecord", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -1722,6 +1795,14 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("row_version");
 
+                    b.Property<long>("Seq")
+                        .HasColumnType("bigint")
+                        .HasColumnName("seq");
+
+                    b.Property<DateTimeOffset>("SetAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("set_at");
+
                     b.HasKey("TenantId", "BranchId", "ProductId")
                         .HasName("pk_stock_levels");
 
@@ -1738,6 +1819,14 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("branch_id");
 
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
@@ -1750,6 +1839,24 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasPrecision(19, 4)
                         .HasColumnType("numeric(19,4)")
                         .HasColumnName("quantity_delta");
+
+                    b.Property<decimal?>("QuantityEntered")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("quantity_entered");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("ReversalOfId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reversal_of_id");
+
+                    b.Property<long>("Seq")
+                        .HasColumnType("bigint")
+                        .HasColumnName("seq");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -1766,13 +1873,66 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasColumnType("numeric(19,4)")
                         .HasColumnName("unit_cost");
 
+                    b.Property<Guid?>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
                     b.HasKey("Id")
                         .HasName("pk_stock_movements");
 
                     b.HasIndex("TenantId", "BranchId", "ProductId")
                         .HasDatabaseName("ix_stock_movements_tenant_id_branch_id_product_id");
 
+                    b.HasIndex("TenantId", "BranchId", "Seq")
+                        .IsUnique()
+                        .HasDatabaseName("ix_stock_movements_tenant_id_branch_id_seq");
+
                     b.ToTable("stock_movements", "reporting");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudStockRulesRecord", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<decimal>("AlmostOut")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("almost_out");
+
+                    b.Property<bool>("LastPieceOn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("last_piece_on");
+
+                    b.Property<bool>("OfflineNeedsManager")
+                        .HasColumnType("boolean")
+                        .HasColumnName("offline_needs_manager");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("UpdatedByDevice")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_device");
+
+                    b.HasKey("TenantId", "BranchId")
+                        .HasName("pk_stock_rules");
+
+                    b.ToTable("stock_rules", "sync");
                 });
 
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudStoppedFeatureRecord", b =>

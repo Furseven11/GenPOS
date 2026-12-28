@@ -32,6 +32,7 @@ internal sealed class InboxConfiguration : IEntityTypeConfiguration<InboxRecord>
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Stream).HasMaxLength(100).IsRequired();
         b.Property(x => x.Status).HasMaxLength(16).HasDefaultValue("pending");
+        b.Property(x => x.Reason).HasMaxLength(300);
         b.HasIndex(x => x.EventId).IsUnique();
     }
 }

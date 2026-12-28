@@ -130,17 +130,30 @@ internal static class SyncPullRunner
         return (pulled, null);
     }
 
-    /// <summary>The whole page in one transaction; on any failure, one record per transaction.</summary>
     private static async Task<List<(SyncChangeDto Change, string Reason)>> ApplyPageAsync(IServiceScopeFactory scopes, Guid tenantId,
         IReadOnlyList<SyncChangeDto> changes, CancellationToken ct)
     {
+        // In small steps that let sales go first (docs/SPRINT-20.md). The cursor is saved after the whole page; applying again changes nothing.
         var ordered = changes.OrderBy(x => Rank(x.Kind)).ThenBy(x => x.Sequence).ToList();
+        var result = new List<(SyncChangeDto, string)>();
+        foreach (var step in ordered.Chunk(SharedStockRunner.StepSize))
+        {
+            result.AddRange(await ApplyStepAsync(scopes, tenantId, step, ct));
+        }
+
+        return result;
+    }
+
+    /// <summary>The whole step in one transaction; on any failure, one record per transaction.</summary>
+    private static async Task<List<(SyncChangeDto Change, string Reason)>> ApplyStepAsync(IServiceScopeFactory scopes, Guid tenantId,
+        IReadOnlyList<SyncChangeDto> ordered, CancellationToken ct)
+    {
         var waiting = new List<(SyncChangeDto, string)>();
         try
         {
             await using var scope = scopes.CreateAsyncScope();
             var applier = scope.ServiceProvider.GetRequiredService<MasterDataApplier>();
-            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteAsync(async t =>
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteLowAsync(async t =>
             {
                 foreach (var change in ordered)
                 {
@@ -174,7 +187,7 @@ internal static class SyncPullRunner
         {
             await using var scope = scopes.CreateAsyncScope();
             var applier = scope.ServiceProvider.GetRequiredService<MasterDataApplier>();
-            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteAsync(async t =>
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteLowAsync(async t =>
             {
                 if (await applier.ApplyAsync(tenantId, change, t) is { } reason)
                 {
@@ -241,7 +254,7 @@ internal static class SyncPullRunner
     {
         await using var scope = scopes.CreateAsyncScope();
         var settings = scope.ServiceProvider.GetRequiredService<IAppSettingsRepository>();
-        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteAsync(async t =>
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteLowAsync(async t =>
         {
             await settings.SetAsync(cursorKey, cursor.ToString(CultureInfo.InvariantCulture), t);
             await settings.SetAsync(AppSettingKeys.SyncPullProblems, problems.Count == 0 ? string.Empty : JsonSerializer.Serialize(problems, Json), t);

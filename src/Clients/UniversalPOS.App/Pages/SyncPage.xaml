@@ -13,6 +13,7 @@
                 <VerticalStackLayout Spacing="8">
                     <Label Text="{Binding WaitingText}" FontFamily="InterSemiBold" />
                     <Label Text="{Binding LastUploadText}" Style="{StaticResource Caption}" />
+                    <Label Text="{Binding StockText}" Style="{StaticResource Caption}" IsVisible="{Binding IsLinked}" />
                     <Label Text="{Binding ProblemText}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasProblem}" />
                     <Button Text="Sync now" Command="{Binding SyncNowCommand}" IsEnabled="{Binding IsNotBusy}" IsVisible="{Binding IsLinked}" />
                     <ActivityIndicator IsRunning="{Binding Center.IsRunning}" IsVisible="{Binding Center.IsRunning}" />

@@ -177,7 +177,7 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
     }
 
     public async Task<StockBalance?> GetBalanceAsync(Guid branchId, Guid productId, CancellationToken cancellationToken = default) =>
-        db.StockBalances.Local.FirstOrDefault(b => b.BranchId == branchId && b.ProductId == productId)
+        await FreshAsync(db.StockBalances.Local.FirstOrDefault(b => b.BranchId == branchId && b.ProductId == productId), cancellationToken)
         ?? await db.StockBalances.FirstOrDefaultAsync(b => b.BranchId == branchId && b.ProductId == productId, cancellationToken);
 
     public async Task<IReadOnlyList<StockBalance>> ListBalancesAsync(Guid branchId, IReadOnlyCollection<Guid>? productIds,
@@ -219,10 +219,21 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
 
     public void Add(CostLot lot) => db.CostLots.Add(lot);
 
-    /// <summary>Read-only rows from the database, replaced by the tracked (possibly changed or staged) instance where there is one.</summary>
+    /// <summary>One read earlier and not changed here may be out of date: a download can have changed the stock since.</summary>
+    private async Task<StockBalance?> FreshAsync(StockBalance? tracked, CancellationToken cancellationToken)
+    {
+        if (tracked is not null && db.Entry(tracked) is { State: EntityState.Unchanged } entry)
+        {
+            await entry.ReloadAsync(cancellationToken);
+        }
+
+        return tracked;
+    }
+
+    /// <summary>Read-only rows from the database, replaced by the tracked instance where it was changed or staged here.</summary>
     private List<StockBalance> Merge(List<StockBalance> saved, Func<StockBalance, bool> filter)
     {
-        var tracked = db.StockBalances.Local.Where(filter).ToDictionary(b => b.Id);
+        var tracked = db.StockBalances.Local.Where(filter).Where(b => db.Entry(b).State is EntityState.Added or EntityState.Modified).ToDictionary(b => b.Id);
         var result = saved.Where(b => !tracked.ContainsKey(b.Id)).ToList();
         result.AddRange(tracked.Values);
         return result;

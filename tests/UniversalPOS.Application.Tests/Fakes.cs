@@ -303,6 +303,7 @@ internal sealed class TestApp : IDisposable
 
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.IOutboxSender, FakeSyncUpload>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudSyncApi, FakeSyncUpload>();
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ISharedStockStore, FakeSharedStock>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudCounterApi, FakeCounterApi>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudTransferApi>(Transfers);
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudGadgetApi, FakeGadgetApi>();

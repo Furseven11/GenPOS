@@ -7,4 +7,10 @@ namespace UniversalPOS.Application.Abstractions.Persistence;
 public interface IUnitOfWork
 {
     Task ExecuteAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The same for downloads: waits until nobody at the till is saving, and lets anyone who starts meanwhile go first
+    /// (docs/SPRINT-20.md). Keep <paramref name="work"/> short.
+    /// </summary>
+    Task ExecuteLowAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken = default) => ExecuteAsync(work, cancellationToken);
 }

@@ -91,6 +91,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.RoleEdit, typeof(RoleEditPage));
         Routing.RegisterRoute(Routes.Business, typeof(BusinessPage));
         Routing.RegisterRoute(Routes.SecuritySettings, typeof(SecuritySettingsPage));
+        Routing.RegisterRoute(Routes.LastPiece, typeof(LastPiecePage));
         Routing.RegisterRoute(Routes.AuditLog, typeof(AuditLogPage));
         Routing.RegisterRoute(Routes.CloudAccount, typeof(CloudAccountPage));
         Routing.RegisterRoute(Routes.Sync, typeof(SyncPage));

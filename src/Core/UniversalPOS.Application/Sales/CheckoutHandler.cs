@@ -81,7 +81,8 @@ public sealed partial class CheckoutHandler(
     Cash.CashDrawer drawer,
     Food.OpenOrderHandler openOrders,
     Gadgets.GadgetSales gadgets,
-    ISelfOrderRepository selfOrders)
+    ISelfOrderRepository selfOrders,
+    LastPieceCheck lastPieces)
 {
     public const string SalePrefix = "SAL";
     public const string VoidPrefix = "VOD";
@@ -150,9 +151,16 @@ public sealed partial class CheckoutHandler(
             customer = await customerLedger.LoadAsync(actor, customerId.Value, cancellationToken);
         }
 
+        var last = LastPieceOutcome.None;
         if (!trustedPrices)
         {
-            actor = await EnsurePriceRightsAsync(actor, priced, command.ApprovalId, credit, cancellationToken);
+            last = await lastPieces.BeforeSaleAsync(actor, priced.Drafts, cancellationToken);
+            if (last.Stops && !command.SellAnyway)
+            {
+                throw new LastPieceException(string.Join('\n', last.Notes.Where(n => n.Stops).Select(n => $"{n.Name}: {n.Text}")));
+            }
+
+            actor = await EnsurePriceRightsAsync(actor, priced, command.ApprovalId, credit, last.Stops, cancellationToken);
         }
         var customerName = string.IsNullOrWhiteSpace(command.Cart.CustomerName) ? customer?.Name : command.Cart.CustomerName;
         var special = priced.Special;
@@ -176,6 +184,7 @@ public sealed partial class CheckoutHandler(
         Sale? sale = null;
         CustomerTransaction? charge = null;
         IReadOnlyList<Food.KitchenTicketPrint> kitchen = [];
+        List<StockMovement> movements = [];
         await unitOfWork.ExecuteAsync(async ct =>
         {
             var number = await numberer.NextAsync(actor.BranchId, actor.DeviceId, SalePrefix, ct);
@@ -249,7 +258,7 @@ public sealed partial class CheckoutHandler(
                     null, credit.Issues.Count > 0 ? actor.ApprovedBy : null, ct);
             }
 
-            var movements = new List<StockMovement>();
+            movements = [];
             foreach (var line in sale.Lines.Where(l => l.TracksStock))
             {
                 var balance = await stock.GetBalanceAsync(actor.BranchId, line.ProductId, ct);
@@ -307,6 +316,7 @@ public sealed partial class CheckoutHandler(
                     selfOrder = command.Cart.SelfOrderId,
                     channel = sale.ChannelName,
                     channelOrder = sale.ChannelOrderId,
+                    lastPiece = last.Notes.Count == 0 ? null : last.Notes.Select(n => new { n.ProductId, n.Text }),
                     approvedBy = actor.ApprovedBy,
                 })), ct);
             var creditInfo = charge is not null && customer is not null
@@ -316,6 +326,7 @@ public sealed partial class CheckoutHandler(
             await compliance.JournalAsync(actor, DocumentTypes.Sale, sale.Id, invoiceNumber, receipt, ct);
         }, cancellationToken);
 
+        lastPieces.Sold(last, movements);
         var s = sale!;
         decimal? customerBalance = charge is not null ? charge.BalanceAfter.Amount
             : customer is not null ? (await customerLedger.BalanceAsync(actor.BranchId, customer.Id, cancellationToken)).Amount
@@ -582,7 +593,7 @@ public sealed partial class CheckoutHandler(
         return cart;
     }
 
-    private async Task<Actor> EnsurePriceRightsAsync(Actor actor, PricingResult priced, Guid? approvalId, CreditCheck? credit, CancellationToken ct)
+    private async Task<Actor> EnsurePriceRightsAsync(Actor actor, PricingResult priced, Guid? approvalId, CreditCheck? credit, bool lastPiece, CancellationToken ct)
     {
         var needed = new List<string>();
         if (credit is not null)
@@ -594,6 +605,11 @@ public sealed partial class CheckoutHandler(
             }
 
             needed.Add(Permissions.CustomersCharge);
+        }
+
+        if (lastPiece)
+        {
+            needed.Add(Permissions.SalesLastPiece);
         }
 
         if (priced.Cart.HasOverride)

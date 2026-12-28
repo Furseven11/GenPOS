@@ -42,6 +42,7 @@ internal sealed class OutboxWriter(LocalDbContext db, IIdGenerator ids, IClock c
             OccurredAt = clock.UtcNow,
             SyncStatus = OutboxStatus.Pending,
         });
+        db.HasNewOutboxRows = true;
         return Task.FromResult(eventId);
     }
 }

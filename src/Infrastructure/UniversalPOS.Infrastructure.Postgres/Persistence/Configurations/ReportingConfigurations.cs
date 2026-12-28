@@ -61,7 +61,36 @@ internal sealed class CloudStockMovementConfiguration : IEntityTypeConfiguration
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Type).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Reason).HasMaxLength(30);
         b.HasIndex(x => new { x.TenantId, x.BranchId, x.ProductId });
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.Seq }).IsUnique();
+    }
+}
+
+internal sealed class CloudStockBalanceConfiguration : IEntityTypeConfiguration<CloudStockBalanceRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudStockBalanceRecord> b)
+    {
+        b.ToTable("stock_balances", CloudDbContext.ReportingSchema);
+        b.HasKey(x => new { x.TenantId, x.BranchId, x.ProductId });
+    }
+}
+
+internal sealed class CloudStockHoldConfiguration : IEntityTypeConfiguration<CloudStockHoldRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudStockHoldRecord> b)
+    {
+        b.ToTable("stock_holds", CloudDbContext.SyncSchema);
+        b.HasKey(x => new { x.TenantId, x.BranchId, x.DeviceId, x.ProductId, x.MovementId });
+    }
+}
+
+internal sealed class CloudStockRulesConfiguration : IEntityTypeConfiguration<CloudStockRulesRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudStockRulesRecord> b)
+    {
+        b.ToTable("stock_rules", CloudDbContext.SyncSchema);
+        b.HasKey(x => new { x.TenantId, x.BranchId });
     }
 }
 

@@ -54,7 +54,8 @@ public sealed record CloudPaymentRow(int LineNumber, string MethodCode, string M
 public sealed record CloudReturnRow(Guid Id, Guid TenantId, Guid BranchId, Guid DeviceId, Guid? SaleId, string Number, string? SeriesNumber,
     decimal Total, decimal Vat, decimal CostTotal, DateTimeOffset OccurredAt, IReadOnlyList<CloudSaleLineRow> Lines);
 
-public sealed record CloudMovementRow(Guid Id, Guid ProductId, string Type, decimal QuantityDelta, decimal UnitCost, DateTimeOffset OccurredAt);
+public sealed record CloudMovementRow(Guid Id, Guid ProductId, string Type, decimal QuantityDelta, decimal UnitCost, DateTimeOffset OccurredAt,
+    Guid DeviceId, Guid? UserId, Guid? UnitId, decimal? QuantityEntered, Guid? DocumentId, string? Reason, Guid? ReversalOfId);
 
 /// <summary>Master data the portal shows by name. Kept at the highest row_version seen (several devices may send it).</summary>
 public sealed record CloudMasterRow(string Kind, Guid Id, Guid TenantId, long RowVersion, string Code, string Name, string? Extra1, string? Extra2,
@@ -140,7 +141,9 @@ public interface ICloudInboxProcessing
 
     Task AddMovementsAsync(Guid tenantId, Guid branchId, IReadOnlyList<CloudMovementRow> movements, CancellationToken cancellationToken = default);
 
-    Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, decimal level, long rowVersion, CancellationToken cancellationToken = default);
+    /// <summary>The level received last counts; an older upload filed again changes nothing.</summary>
+    Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, decimal level, long rowVersion, DateTimeOffset receivedAt,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Kind: product, unit, category, customer, supplier.</summary>
     Task UpsertMasterAsync(CloudMasterRow row, CancellationToken cancellationToken = default);

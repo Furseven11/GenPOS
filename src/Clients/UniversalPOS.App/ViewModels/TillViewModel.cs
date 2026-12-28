@@ -827,6 +827,7 @@ public sealed partial class TillViewModel : PageViewModel
         ResetGadgets();
         OnPropertyChanged(nameof(HasLines));
         ResetFast();
+        _ = WatchLastPiecesAsync(null);
     }
 
     private CartInput? BuildCart(List<CartLineInput> lines)
@@ -923,6 +924,7 @@ public sealed partial class TillViewModel : PageViewModel
         SummaryText = string.Join(" · ", parts);
         SpecialText = _special is null ? null : SpecialSummary(priced);
         AgreedText = priced.AgreedNote;
+        _ = WatchLastPiecesAsync(priced);
         OnPropertyChanged(nameof(HasLines));
         if (_fastMode)
         {
@@ -1278,14 +1280,34 @@ public sealed partial class TillViewModel : PageViewModel
         var width = _printerSettings.Get().PaperWidth;
         var orderId = _order?.Id;
         var partOfOrder = _splitLines is not null && !SplitPaysAll();
-        var outcome = await RunAsync(async (sp, approvalId) =>
+        string? lastPiece = null;
+        Task<(CompleteSaleResult result, ReceiptDocument receipt)> Pay(bool sellAnyway) => RunAsync(async (sp, approvalId) =>
         {
             var checkout = sp.GetRequiredService<CheckoutHandler>();
-            var result = await checkout.CompleteAsync(new CompleteSaleCommand(cart,
-                tenders.Select(t => new TenderInput(t.Method.Code, t.Amount, t.Reference, t.Installment)).ToList(), approvalId, buyer, recipient, orderId, tip, width));
+            CompleteSaleResult result;
+            try
+            {
+                result = await checkout.CompleteAsync(new CompleteSaleCommand(cart,
+                    tenders.Select(t => new TenderInput(t.Method.Code, t.Amount, t.Reference, t.Installment)).ToList(), approvalId, buyer, recipient, orderId, tip,
+                    width, sellAnyway));
+            }
+            catch (LastPieceException ex)
+            {
+                lastPiece = ex.Message;
+                return default;
+            }
+
             var receipt = await checkout.GetReceiptAsync(result.SaleId, width);
             return (result, receipt);
         });
+
+        var outcome = await Pay(sellAnyway: false);
+        if (lastPiece is not null && await _navigator.ConfirmAsync("Is it on the shelf?",
+                lastPiece + "\n\nSell it only when you have the item in your hand. The stock may go below zero.", "Sell anyway", "Go back"))
+        {
+            outcome = await Pay(sellAnyway: true);
+        }
+
         if (outcome.result is null)
         {
             return;

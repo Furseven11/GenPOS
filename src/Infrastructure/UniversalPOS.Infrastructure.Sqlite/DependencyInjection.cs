@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Abstractions.Sync;
+using UniversalPOS.Application.Sync;
 using UniversalPOS.Infrastructure.Sqlite.Audit;
 using UniversalPOS.Infrastructure.Sqlite.Persistence;
 using UniversalPOS.Infrastructure.Sqlite.Persistence.Repositories;
@@ -30,7 +32,10 @@ public static class DependencyInjection
         services.AddDbContextFactory<LocalDbContext>(Configure);
 
         services.AddSingleton<DatabaseInitializer>();
+        services.AddSingleton<WriteGate>();
+        services.TryAddSingleton<OutboxSignal>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<ISharedStockStore, SharedStockStore>();
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<IBusinessProfileRepository, BusinessProfileRepository>();
         services.AddScoped<IBranchRepository, BranchRepository>();
