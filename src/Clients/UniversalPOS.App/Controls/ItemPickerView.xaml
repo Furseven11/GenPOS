@@ -15,7 +15,7 @@
                     <VerticalStackLayout Padding="8,8" Spacing="1" MinimumHeightRequest="48" BackgroundColor="Transparent">
                         <VerticalStackLayout.GestureRecognizers>
                             <TapGestureRecognizer CommandParameter="{Binding .}"
-                                                  Command="{Binding BindingContext.ChooseRowCommand, Source={RelativeSource AncestorType={x:Type controls:ItemPickerView}}, x:DataType=controls:ItemPickerView}" />
+                                                  Command="{Binding ChooseRowCommand, Source={RelativeSource AncestorType={x:Type vm:StockProductPicker}}, x:DataType=vm:StockProductPicker}" />
                         </VerticalStackLayout.GestureRecognizers>
                         <Label Text="{Binding Title}" FontFamily="InterSemiBold" TextColor="{StaticResource Primary}" />
                         <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
