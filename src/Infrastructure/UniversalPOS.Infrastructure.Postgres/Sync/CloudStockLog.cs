@@ -48,7 +48,7 @@ internal sealed class CloudStockLog(CloudDbContext db) : ICloudStockLog
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken);
         var top = await TopAsync(tenantId, branchId, cancellationToken);
         var totals = await db.StockBalances.AsNoTracking().Where(b => b.TenantId == tenantId && b.BranchId == branchId)
-            .Select(b => new StockTotalDto(b.ProductId, b.OnHand, b.MovementCount)).ToListAsync(cancellationToken);
+            .Select(b => new StockTotalDto(b.ProductId, b.OnHand, b.MovementCount, b.AverageCost)).ToListAsync(cancellationToken);
         return new StockTotalsResponse(top, totals);
     }
 

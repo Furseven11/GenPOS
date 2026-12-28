@@ -110,6 +110,12 @@ public static class AppSettingKeys
     /// <summary>Downloaded records that could not be applied yet (JSON list, tried again on every download).</summary>
     public const string SyncPullProblems = "sync.pull_problems";
 
+    /// <summary>Shared stock (docs/SPRINT-20.md): when this device last had everything the server knew about the store's stock.</summary>
+    public const string StockUpdatedAt = "sync.stock_updated_at";
+
+    /// <summary>When this device last compared its stock with the server's totals.</summary>
+    public const string StockCheckedAt = "sync.stock_checked_at";
+
     /// <summary>JSON map: the cloud's id of a system role → this device's own role of the same code (Sprint 10 Step 3b).</summary>
     public const string SyncRoleAliases = "sync.role_aliases";
 

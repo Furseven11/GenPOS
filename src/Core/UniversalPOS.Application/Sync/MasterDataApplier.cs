@@ -33,6 +33,7 @@ public sealed class MasterDataApplier(
     IRoleRepository roles,
     IUserRepository users,
     IAppSettingsRepository settings,
+    IPriceBreakRepository priceBreaks,
     Inventory.StockTransferApplier transfers,
     Gadgets.GadgetApplier gadgets)
 {
@@ -62,6 +63,7 @@ public sealed class MasterDataApplier(
             "brand" => await BrandAsync(tenantId, change, p, at, ct),
             "price_list" => await PriceListAsync(tenantId, change, p, at, ct),
             "price" => await PriceAsync(tenantId, change, p, ct),
+            "price_breaks" => await PriceBreaksAsync(tenantId, p, ct),
             "product" => await ProductAsync(tenantId, change, p, at, ct),
             "customer" => await CustomerAsync(tenantId, change, p, at, ct),
             "supplier" => await SupplierAsync(tenantId, change, p, at, ct),
@@ -422,6 +424,41 @@ public sealed class MasterDataApplier(
             : new Money(Decimal(p, "amount"));
         var created = Time(p, "createdAt") ?? DateTimeOffset.UtcNow;
         prices.Add(new ProductPrice(c.Id, tenantId, listId, productId, unitId, amount, Time(p, "effectiveFrom") ?? created, created, Id(p, "createdBy")));
+        return null;
+    }
+
+    /// <summary>One change of a product's quantity prices (docs/SPRINT-20.md). Append-only like prices.</summary>
+    private async Task<string?> PriceBreaksAsync(Guid tenantId, JsonElement p, CancellationToken ct)
+    {
+        if (Id(p, "productId") is not { } productId || Id(p, "priceListId") is not { } listId || Id(p, "unitId") is not { } unitId)
+        {
+            return "The quantity prices do not say which product, unit and price list they are for.";
+        }
+
+        if (await products.GetAsync(productId, ct) is null)
+        {
+            return "Waiting for its product.";
+        }
+
+        if ((await priceLists.ListAsync(tenantId, ct)).All(x => x.Id != listId))
+        {
+            return "Waiting for its price list.";
+        }
+
+        var known = (await priceBreaks.ListForProductsAsync([productId], ct)).Select(x => x.Id).ToHashSet();
+        foreach (var row in Items(p, "rows"))
+        {
+            if (Id(row, "id") is not { } id || !known.Add(id))
+            {
+                continue;
+            }
+
+            var created = Time(row, "createdAt") ?? DateTimeOffset.UtcNow;
+            var price = row.TryGetProperty("price", out var amount) && amount.ValueKind == JsonValueKind.Number ? new Money(amount.GetDecimal()) : (Money?)null;
+            priceBreaks.Add(new Domain.Sales.PriceBreak(id, tenantId, listId, productId, unitId, new Quantity(Decimal(row, "minQuantity")), price,
+                Time(row, "effectiveFrom") ?? created, created, Id(row, "createdBy")));
+        }
+
         return null;
     }
 

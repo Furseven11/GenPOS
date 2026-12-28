@@ -136,6 +136,66 @@ public sealed class StockBalance : Entity, ITenantOwned
         RowVersion++;
     }
 
+    /// <summary>
+    /// Adds a change another device of the store made (docs/SPRINT-20.md). It already happened, so it is never refused, also when it
+    /// takes the stock below zero. The cost rule is the server's (reporting.apply_stock_balance), so every device ends at the same cost.
+    /// </summary>
+    public void ApplyRemote(StockMovement movement, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(movement);
+        if (movement.ProductId != ProductId || movement.BranchId != BranchId)
+        {
+            throw new DomainException("The movement is for another product or store.");
+        }
+
+        var delta = movement.QuantityDelta.Value;
+        var after = OnHand.Value + delta;
+        var newValue = Value.Amount + delta * movement.UnitCost.Amount;
+        if (delta > 0)
+        {
+            // Stock that comes back from a sale made without a known cost says nothing about the cost.
+            if (movement.UnitCost > Money.Zero || movement.Type is StockMovementType.Opening or StockMovementType.Receipt or StockMovementType.TransferIn
+                    or StockMovementType.ConversionIn)
+            {
+                AverageCost = OnHand <= Quantity.Zero ? movement.UnitCost : new Money(newValue / after);
+            }
+        }
+        else if ((movement.ReversalOfId is not null || movement.Type == StockMovementType.TransferIn) && after > 0)
+        {
+            AverageCost = new Money(Math.Max(0m, newValue) / after);
+        }
+
+        OnHand += movement.QuantityDelta;
+        Revalue();
+        Applied(now);
+    }
+
+    /// <summary>The store's cost as the server worked it out from all devices.</summary>
+    /// <returns>Whether anything changed.</returns>
+    public bool AdoptCost(Money averageCost, DateTimeOffset now)
+    {
+        if (averageCost == AverageCost || averageCost.IsNegative)
+        {
+            return false;
+        }
+
+        AverageCost = averageCost;
+        Revalue();
+        UpdatedAt = Guard.Utc(now, nameof(now));
+        RowVersion++;
+        return true;
+    }
+
+    /// <summary>Puts the projection back in line with the ledger; only the store's own check after a download does this.</summary>
+    public void Rebuild(Quantity onHand, long movementCount, DateTimeOffset now)
+    {
+        OnHand = onHand;
+        MovementCount = movementCount;
+        Revalue();
+        UpdatedAt = Guard.Utc(now, nameof(now));
+        RowVersion++;
+    }
+
     private void Revalue() => Value = new Money(OnHand.Value * AverageCost.Amount);
 
     private void Applied(DateTimeOffset now)

@@ -103,6 +103,13 @@ public sealed class StockTransferHandler(
         }
 
         Rule(transfer.Validate);
+        await unitOfWork.ExecuteAsync(ct => SendAsync(actor, transfer, isNew: existing is null, to.Name, now, ct), cancellationToken);
+        return new EditStockTransferResult(transfer.Id, transfer.Number);
+    }
+
+    /// <summary>In the transaction that writes it, so the stock can't change between the check and the save. The same goes for the steps below.</summary>
+    private async Task SendAsync(Actor actor, StockTransfer transfer, bool isNew, string toName, DateTimeOffset now, CancellationToken cancellationToken)
+    {
         var work = new StockWork(actor, transfer.Id, now);
         var costs = new Dictionary<int, Money>();
         foreach (var line in transfer.Lines)
@@ -122,7 +129,7 @@ public sealed class StockTransferHandler(
             costs[line.LineNumber] = cost;
             var units = line.Serials.Select(GadgetSales.Split).ToList();
             await serials.EnsureCanLeaveAsync(actor.BranchId, line.ProductId, line.ProductName, units, null, cancellationToken);
-            work.Units.AddRange(Units(line, line.Serials, SerialEntryType.TransferOut, transfer, to.Name));
+            work.Units.AddRange(Units(line, line.Serials, SerialEntryType.TransferOut, transfer, toName));
             work.Movements.Add(Movement(work, line, StockMovementType.TransferOut, -line.QuantityInBase, cost));
         }
 
@@ -131,7 +138,7 @@ public sealed class StockTransferHandler(
         {
             var number = await numberer.NextAsync(actor.BranchId, actor.DeviceId, NumberPrefix, ct);
             transfer.MarkSent(number, costs, now, actor.UserId, userName, actor.ApprovedBy);
-            if (existing is null)
+            if (isNew)
             {
                 transfers.Add(transfer);
             }
@@ -139,9 +146,8 @@ public sealed class StockTransferHandler(
             await StageAsync(work, number, ct);
             await outbox.EnqueueAsync(StockTransferEvents.Sent, "stock_transfer", transfer.Id, TransferSentPayload.From(transfer, work.Movements), ct);
             await AuditAsync(work, transfer, "stock.transfer_sent",
-                new { number, to = to.Name, lines = transfer.Lines.Count, value = transfer.ValueSent.Amount, approvedBy = actor.ApprovedBy }, ct);
+                new { number, to = toName, lines = transfer.Lines.Count, value = transfer.ValueSent.Amount, approvedBy = actor.ApprovedBy }, ct);
         }, cancellationToken);
-        return new EditStockTransferResult(transfer.Id, transfer.Number);
     }
 
     public async Task DeleteDraftAsync(DeleteTransferDraftCommand command, CancellationToken cancellationToken = default)
@@ -198,14 +204,17 @@ public sealed class StockTransferHandler(
 
         var now = clock.UtcNow;
         var entry = Entry(entryId, StockTransferEntryType.Cancellation, actor, userName, now, []);
-        var work = new StockWork(actor, transfer.Id, now);
-        foreach (var line in transfer.Lines)
+        await unitOfWork.ExecuteAsync(async ct =>
         {
-            await PutBackAsync(work, line, line.QuantityInBase, cancellationToken);
-            work.Units.AddRange(Units(line, line.Serials, SerialEntryType.TransferBack, transfer, transfer.ToStoreName, "Transfer cancelled"));
-        }
+            var work = new StockWork(actor, transfer.Id, now);
+            foreach (var line in transfer.Lines)
+            {
+                await PutBackAsync(work, line, line.QuantityInBase, ct);
+                work.Units.AddRange(Units(line, line.Serials, SerialEntryType.TransferBack, transfer, transfer.ToStoreName, "Transfer cancelled"));
+            }
 
-        await RecordAsync(work, transfer, entry, "stock.transfer_cancelled", cancellationToken);
+            await RecordAsync(work, transfer, entry, "stock.transfer_cancelled", ct);
+        }, cancellationToken);
     }
 
     /// <summary>The receiving store counts goods into its stock at the cost they left with.</summary>
@@ -213,6 +222,11 @@ public sealed class StockTransferHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
         var actor = await authorization.EnsureAsync(Permissions.InventoryReceive, command.ApprovalId, cancellationToken);
+        await unitOfWork.ExecuteAsync(ct => ReceiveInsideAsync(actor, command, ct), cancellationToken);
+    }
+
+    private async Task ReceiveInsideAsync(Actor actor, ReceiveStockTransferCommand command, CancellationToken cancellationToken)
+    {
         var transfer = await LoadAsync(actor, command.TransferId, cancellationToken);
         if (transfer.ToBranchId != actor.BranchId)
         {
@@ -250,6 +264,11 @@ public sealed class StockTransferHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
         var actor = await authorization.EnsureAsync(Permissions.InventoryTransfer, command.ApprovalId, cancellationToken);
+        await unitOfWork.ExecuteAsync(ct => SettleInsideAsync(actor, command, ct), cancellationToken);
+    }
+
+    private async Task SettleInsideAsync(Actor actor, SettleStockTransferCommand command, CancellationToken cancellationToken)
+    {
         var transfer = await SentHereAsync(actor, command.TransferId, cancellationToken);
         if (command.PutBack && transfer.FromDeviceId != actor.DeviceId)
         {
@@ -285,6 +304,11 @@ public sealed class StockTransferHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
         var actor = await authorization.EnsureAsync(Permissions.InventoryTransfer, command.ApprovalId, cancellationToken);
+        await unitOfWork.ExecuteAsync(ct => ReverseReceiptInsideAsync(actor, command, ct), cancellationToken);
+    }
+
+    private async Task ReverseReceiptInsideAsync(Actor actor, ReverseTransferReceiptCommand command, CancellationToken cancellationToken)
+    {
         var transfer = await LoadAsync(actor, command.TransferId, cancellationToken);
         var receipt = Rule(() => transfer.CheckReceiptReversal(command.ReceiptId));
         if (receipt.DeviceId != actor.DeviceId || receipt.BranchId != actor.BranchId)

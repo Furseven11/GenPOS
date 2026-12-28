@@ -352,6 +352,13 @@ public sealed class InventoryHandler(
         var original = await LoadAsync(command.DocumentId, cancellationToken);
         var actor = await authorization.EnsureAsync(Permissions.InventoryAdjust, command.ApprovalId, cancellationToken);
         CheckStore(actor, original);
+        string number = null!;
+        await unitOfWork.ExecuteAsync(async ct => number = await ReverseInsideAsync(actor, original, ct), cancellationToken);
+        return number;
+    }
+
+    private async Task<string> ReverseInsideAsync(Actor actor, StockDocument original, CancellationToken cancellationToken)
+    {
         var now = clock.UtcNow;
         Rule(() => original.MarkReversed(now));
 
@@ -420,12 +427,12 @@ public sealed class InventoryHandler(
         var actor = await authorization.EnsureAsync(Permissions.InventoryAdjust, command.ApprovalId, cancellationToken);
         var product = await StockProductAsync(actor, command.ProductId, cancellationToken);
         var now = clock.UtcNow;
-        var created = new List<StockBalance>();
-        var balance = await BalanceAsync(actor, product.Id, [], created, now, cancellationToken);
-        var old = balance.ReorderLevel.Value;
-        Rule(() => balance.SetReorderLevel(new Quantity(command.Level), now));
         await unitOfWork.ExecuteAsync(async ct =>
         {
+            var created = new List<StockBalance>();
+            var balance = await BalanceAsync(actor, product.Id, [], created, now, ct);
+            var old = balance.ReorderLevel.Value;
+            Rule(() => balance.SetReorderLevel(new Quantity(command.Level), now));
             created.ForEach(stock.Add);
             await outbox.EnqueueAsync(InventoryEvents.ReorderLevelSet, "stock_balance", balance.Id,
                 new { balance.Id, balance.TenantId, balance.BranchId, balance.ProductId, ReorderLevel = balance.ReorderLevel.Value, balance.RowVersion },
@@ -436,8 +443,17 @@ public sealed class InventoryHandler(
         }, cancellationToken);
     }
 
+    /// <summary>Reads the stock and writes in one transaction, so a download or a sale in between can't change what was read.</summary>
     private async Task<ReceiptDocument?> PostCoreAsync(Actor actor, StockDocument doc, CancellationToken cancellationToken, bool isNew = false,
         Purchasing.DeliveryPlan? plan = null, PaperWidth width = PaperWidth.Mm80)
+    {
+        ReceiptDocument? slip = null;
+        await unitOfWork.ExecuteAsync(async ct => slip = await PostInsideAsync(actor, doc, isNew, plan, width, ct), cancellationToken);
+        return slip;
+    }
+
+    private async Task<ReceiptDocument?> PostInsideAsync(Actor actor, StockDocument doc, bool isNew, Purchasing.DeliveryPlan? plan, PaperWidth width,
+        CancellationToken cancellationToken)
     {
         ReceiptDocument? slip = null;
         var now = clock.UtcNow;

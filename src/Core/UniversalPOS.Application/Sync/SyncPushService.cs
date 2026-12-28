@@ -23,6 +23,7 @@ public sealed class SyncPushService(
     IServiceScopeFactory scopes,
     IDeviceKeyStore keys,
     IDeviceCredentialVault vault,
+    StockSyncState stockState,
     IClock clock) : ISyncService
 {
     public const int BatchSize = 100;
@@ -35,6 +36,7 @@ public sealed class SyncPushService(
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private volatile bool _fullRun;
 
     /// <summary>Wait before the next try after <paramref name="failures"/> failed deliveries of the same rows.</summary>
     public static TimeSpan Backoff(int failures)
@@ -45,19 +47,138 @@ public sealed class SyncPushService(
 
     public async Task<SyncRunResult> SyncNowAsync(CancellationToken cancellationToken = default)
     {
-        if (!await _gate.WaitAsync(0, cancellationToken))
+        if (_fullRun)
         {
             return new SyncRunResult(0, 0, 0, null); // a run is already going
         }
 
+        await _gate.WaitAsync(cancellationToken); // after a short upload or download of the live sync
+        _fullRun = true;
         try
         {
             return await RunAsync(cancellationToken);
         }
         finally
         {
+            _fullRun = false;
             _gate.Release();
         }
+    }
+
+    /// <summary>Only the upload, right after a save (docs/SPRINT-20.md).</summary>
+    /// <param name="retryNow">Don't wait for the next try of records that failed: the server has just answered.</param>
+    public async Task<SyncRunResult> PushAsync(bool retryNow, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (await vault.GetAsync(cancellationToken) is not { } credential)
+            {
+                return new SyncRunResult(0, 0, 0, null);
+            }
+
+            await using var scope = scopes.CreateAsyncScope();
+            var sp = scope.ServiceProvider;
+            if (await sp.GetRequiredService<DeviceAccessState>().GetRevokedAtAsync(cancellationToken) is not null)
+            {
+                return new SyncRunResult(0, 0, 0, null);
+            }
+
+            var (result, stopped) = await UploadAsync(sp, credential.DeviceId, retryNow, cancellationToken);
+            if (!stopped && result.Pushed + result.Rejected > 0)
+            {
+                await RecordAsync(sp, AppSettingKeys.SyncLastSuccessAt, Now(), cancellationToken);
+                await RecordAsync(sp, AppSettingKeys.SyncLastError, string.Empty, cancellationToken);
+            }
+
+            return result;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Only the download of what the server said is new, until everything is here.</summary>
+    /// <returns>Why it stopped, or null when done.</returns>
+    public async Task<string?> PullChangesAsync(bool stock, bool other, CancellationToken cancellationToken = default)
+    {
+        while (stock || other)
+        {
+            await _gate.WaitAsync(cancellationToken);
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                var sp = scope.ServiceProvider;
+                if (await vault.GetAsync(cancellationToken) is not { } credential
+                    || await sp.GetRequiredService<IDeviceRepository>().GetAsync(credential.DeviceId, cancellationToken) is not { } self)
+                {
+                    return null;
+                }
+
+                var (_, more, error) = await PullAsync(sp, self, other, cancellationToken);
+                if (error is not null)
+                {
+                    return error;
+                }
+
+                (stock, other) = more;
+            }
+            finally
+            {
+                _gate.Release(); // a waiting upload goes first
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Products first, so stock changes find theirs; the stock always follows, because some may have waited for a product.</summary>
+    private async Task<(int Pulled, (bool Stock, bool Other) More, string? Error)> PullAsync(IServiceProvider sp, Domain.Devices.Device self, bool other,
+        CancellationToken ct)
+    {
+        var pulled = 0;
+        var moreOther = false;
+        if (other)
+        {
+            var (count, error) = await SyncPullRunner.RunAsync(scopes, sp.GetRequiredService<ICloudSyncApi>(), self.TenantId, clock.UtcNow, ct);
+            pulled += count;
+            moreOther = count >= SyncPullRunner.PageSize * SyncPullRunner.MaxPagesPerRun;
+            if (error is null && sp.GetService<ICloudTransferApi>() is { } transfers)
+            {
+                (count, error) = await SyncPullRunner.RunTransfersAsync(scopes, transfers, self.TenantId, clock.UtcNow, ct);
+                pulled += count;
+            }
+
+            if (error is null && sp.GetService<ICloudGadgetApi>() is { } gadgets)
+            {
+                (count, error) = await SyncPullRunner.RunStoreAsync(scopes, gadgets, self.TenantId, clock.UtcNow, ct);
+                pulled += count;
+            }
+
+            if (error is not null)
+            {
+                return (pulled, default, error);
+            }
+        }
+
+        var moreStock = false;
+        if (self.BranchId is { } branchId && sp.GetService<ICloudStockApi>() is { } api)
+        {
+            (var count, moreStock, var error) = await SharedStockRunner.RunAsync(scopes, api, self.TenantId, branchId, clock, stockState, ct);
+            pulled += count;
+            if (error is null && !moreStock)
+            {
+                moreStock = await SharedStockRunner.CheckAsync(scopes, api, branchId, clock, ct);
+            }
+
+            if (error is not null)
+            {
+                return (pulled, default, error);
+            }
+        }
+
+        return (pulled, (moreStock, moreOther), null);
     }
 
     public async Task<SyncRunResult> DownloadAsync(CancellationToken cancellationToken = default)
@@ -101,8 +222,6 @@ public sealed class SyncPushService(
 
         await using var scope = scopes.CreateAsyncScope();
         var sp = scope.ServiceProvider;
-        var outbox = sp.GetRequiredService<IOutboxSender>();
-        var api = sp.GetRequiredService<ICloudSyncApi>(); // typed HTTP client: resolved per run, never held by this singleton
         if (await sp.GetRequiredService<DeviceAccessState>().GetRevokedAtAsync(ct) is not null)
         {
             return new SyncRunResult(0, 0, 0, "The cloud no longer accepts this device. The owner can reconnect it in Settings › Cloud account.");
@@ -111,7 +230,37 @@ public sealed class SyncPushService(
         await RecordAsync(sp, AppSettingKeys.SyncLastAttemptAt, Now(), ct);
         await RenewLicenceAsync(sp, credential.DeviceId, ct);
         await TerminalState.EnqueueIfChangedAsync(sp, credential.DeviceId, ct);
-        var appVersion = (await sp.GetRequiredService<IDeviceRepository>().GetAsync(credential.DeviceId, ct))?.AppVersion;
+        var (result, stopped) = await UploadAsync(sp, credential.DeviceId, retryNow: false, ct);
+        var (pushed, rejected) = (result.Pushed, result.Rejected);
+        if (stopped)
+        {
+            return result;
+        }
+
+        // Step 3: after a clean upload, download what changed on the server (products, prices, stock …).
+        var pulled = 0;
+        if (await sp.GetRequiredService<IDeviceRepository>().GetAsync(credential.DeviceId, ct) is { } self)
+        {
+            (pulled, _, var pullError) = await PullAsync(sp, self, other: true, ct);
+            if (pullError is not null)
+            {
+                await RecordAsync(sp, AppSettingKeys.SyncLastError, pullError, ct);
+                return new SyncRunResult(pushed, rejected, pulled, pullError);
+            }
+        }
+
+        await RecordAsync(sp, AppSettingKeys.SyncLastSuccessAt, Now(), ct);
+        await RecordAsync(sp, AppSettingKeys.SyncLastError, string.Empty, ct);
+        await ReportProblemsAsync(sp, ct);
+        return new SyncRunResult(pushed, rejected, pulled, null);
+    }
+
+    /// <returns>Stopped = something has to wait for its next try, so nothing after it was sent.</returns>
+    private async Task<(SyncRunResult Result, bool Stopped)> UploadAsync(IServiceProvider sp, Guid deviceId, bool retryNow, CancellationToken ct)
+    {
+        var outbox = sp.GetRequiredService<IOutboxSender>();
+        var api = sp.GetRequiredService<ICloudSyncApi>(); // typed HTTP client: resolved per run, never held by this singleton
+        var appVersion = (await sp.GetRequiredService<IDeviceRepository>().GetAsync(deviceId, ct))?.AppVersion;
         int pushed = 0, rejected = 0;
         for (var i = 0; i < MaxBatchesPerRun; i++)
         {
@@ -121,13 +270,13 @@ public sealed class SyncPushService(
                 break;
             }
 
-            if (batch[0].NextAttemptAt is { } wait && wait > clock.UtcNow)
+            if (batch[0].NextAttemptAt is { } wait && wait > clock.UtcNow && !retryNow)
             {
                 // Keep the order: the oldest rows are waiting for their next try.
-                return new SyncRunResult(pushed, rejected, 0, await ReadAsync(sp, AppSettingKeys.SyncLastError, ct));
+                return (new SyncRunResult(pushed, rejected, 0, await ReadAsync(sp, AppSettingKeys.SyncLastError, ct)), true);
             }
 
-            var request = new PushBatchRequest(Guid.CreateVersion7(), credential.DeviceId, batch.Select(ToDto).ToList(), appVersion);
+            var request = new PushBatchRequest(Guid.CreateVersion7(), deviceId, batch.Select(ToDto).ToList(), appVersion);
             var body = JsonSerializer.SerializeToUtf8Bytes(request, Json);
             PushBatchResponse response;
             try
@@ -140,7 +289,7 @@ public sealed class SyncPushService(
                 var ids = batch.Select(b => b.EventId).ToList();
                 await outbox.MarkFailedAsync(ids, ex.Message, clock.UtcNow + Backoff(batch[0].RetryCount), ct);
                 await RecordAsync(sp, AppSettingKeys.SyncLastError, ex.Message, ct);
-                return new SyncRunResult(pushed, rejected, 0, ex.Message);
+                return (new SyncRunResult(pushed, rejected, 0, ex.Message), true);
             }
 
             var accepted = new List<Guid>();
@@ -166,7 +315,7 @@ public sealed class SyncPushService(
                 const string missing = "The server did not answer for some records; they will be sent again.";
                 await outbox.MarkFailedAsync(unanswered, missing, clock.UtcNow + Backoff(batch[0].RetryCount), ct);
                 await RecordAsync(sp, AppSettingKeys.SyncLastError, missing, ct);
-                return new SyncRunResult(pushed, rejected, 0, missing);
+                return (new SyncRunResult(pushed, rejected, 0, missing), true);
             }
 
             if (batch.Count < BatchSize)
@@ -175,35 +324,7 @@ public sealed class SyncPushService(
             }
         }
 
-        // Step 3: after a clean upload, download what changed on the server (products, prices …). Server wins.
-        var pulled = 0;
-        if (await sp.GetRequiredService<IDeviceRepository>().GetAsync(credential.DeviceId, ct) is { } self)
-        {
-            var (count, pullError) = await SyncPullRunner.RunAsync(scopes, api, self.TenantId, clock.UtcNow, ct);
-            pulled = count;
-            if (pullError is null && sp.GetService<ICloudTransferApi>() is { } transfers)
-            {
-                (count, pullError) = await SyncPullRunner.RunTransfersAsync(scopes, transfers, self.TenantId, clock.UtcNow, ct);
-                pulled += count;
-            }
-
-            if (pullError is null && sp.GetService<ICloudGadgetApi>() is { } gadgets)
-            {
-                (count, pullError) = await SyncPullRunner.RunStoreAsync(scopes, gadgets, self.TenantId, clock.UtcNow, ct);
-                pulled += count;
-            }
-
-            if (pullError is not null)
-            {
-                await RecordAsync(sp, AppSettingKeys.SyncLastError, pullError, ct);
-                return new SyncRunResult(pushed, rejected, pulled, pullError);
-            }
-        }
-
-        await RecordAsync(sp, AppSettingKeys.SyncLastSuccessAt, Now(), ct);
-        await RecordAsync(sp, AppSettingKeys.SyncLastError, string.Empty, ct);
-        await ReportProblemsAsync(sp, ct);
-        return new SyncRunResult(pushed, rejected, pulled, null);
+        return (new SyncRunResult(pushed, rejected, 0, null), false);
     }
 
     /// <summary>
@@ -290,7 +411,7 @@ public sealed class SyncPushService(
     private static Task RecordAsync(IServiceProvider sp, string key, string value, CancellationToken ct)
     {
         var settings = sp.GetRequiredService<IAppSettingsRepository>();
-        return sp.GetRequiredService<IUnitOfWork>().ExecuteAsync(c => settings.SetAsync(key, value, c), ct);
+        return sp.GetRequiredService<IUnitOfWork>().ExecuteLowAsync(c => settings.SetAsync(key, value, c), ct);
     }
 }
 

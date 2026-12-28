@@ -36,6 +36,12 @@ public sealed class InboxRecord
     public DateTimeOffset ReceivedAt { get; set; }
     public DateTimeOffset? ProcessedAt { get; set; }
     public string Status { get; set; } = "pending";
+
+    /// <summary>The record as downloaded, for one that waits (docs/SPRINT-20.md).</summary>
+    public string? Payload { get; set; }
+
+    /// <summary>What it waits for.</summary>
+    public string? Reason { get; set; }
 }
 
 public sealed class SyncCursor

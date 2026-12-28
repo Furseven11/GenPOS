@@ -37,6 +37,8 @@ public sealed record OnHandSummary(Guid ProductId, decimal OnHand, string OnHand
 
 public sealed record StockListResult(IReadOnlyList<StockRow> Rows, int LowCount, int OutCount, decimal? TotalValue, bool Truncated);
 
+/// <param name="DocumentId">Null when there is nothing to open here: another till's document stays on that till.</param>
+/// <param name="OtherTill">Made on another till of this store (docs/SPRINT-20.md).</param>
 public sealed record StockMovementRow(
     DateTimeOffset OccurredAt,
     StockMovementType Type,
@@ -47,7 +49,8 @@ public sealed record StockMovementRow(
     string? DocumentNumber,
     Guid? DocumentId,
     string? UserName,
-    bool IsReversal);
+    bool IsReversal,
+    bool OtherTill = false);
 
 public sealed record ProductStockDetails(
     Guid ProductId,
@@ -202,9 +205,10 @@ public sealed class InventoryQueries(
                 $"{m.QuantityEntered.Value.ToString("0.###", CultureInfo.CurrentCulture)} {unitCodes.GetValueOrDefault(m.UnitId, "?")}",
                 showCost ? m.UnitCost.Amount : null,
                 m.DocumentId is { } d ? docNumbers.GetValueOrDefault(d) : null,
-                m.DocumentId,
+                m.DeviceId != actor.DeviceId && (m.DocumentId is not { } other || docNumbers.GetValueOrDefault(other) is null) ? null : m.DocumentId,
                 userNames.GetValueOrDefault(m.UserId),
-                m.ReversalOfId is not null))
+                m.ReversalOfId is not null,
+                m.DeviceId != actor.DeviceId))
             .ToList();
         return new ProductStockDetails(row.ProductId, row.Sku, row.Name, row.BaseUnitCode, row.OnHand, row.OnHandText, row.Status,
             row.ReorderLevel, row.AverageCost, row.Value, history);

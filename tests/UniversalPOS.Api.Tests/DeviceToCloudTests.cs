@@ -62,13 +62,17 @@ public sealed partial class DeviceToCloudTests(ApiFactory factory) : IAsyncLifet
         services.AddSingleton<IDeviceKeyStore, SoftwareDeviceKeyStore>();
         services.AddSingleton<IDeviceCredentialVault, InMemoryDeviceCredentialVault>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudSyncApi>(sp =>
-            new CloudSyncClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
+            new CloudSyncClient(factory.CreateDefaultClient(new OfflineSwitch(sp.GetRequiredService<OfflineSwitch.State>()), new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudCounterApi>(sp =>
             new CloudCounterClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudTransferApi>(sp =>
             new CloudTransferClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudGadgetApi>(sp =>
             new CloudGadgetClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudStockApi>(sp =>
+            new CloudStockClient(factory.CreateDefaultClient(new OfflineSwitch(sp.GetRequiredService<OfflineSwitch.State>()),
+                new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
+        services.AddSingleton<OfflineSwitch.State>();
         services.AddUniversalPosSelfOrdering(new UniversalPOS.Infrastructure.SelfOrdering.SelfOrderServerOptions(0, Path.Combine(dir, "photos")));
         services.AddSingleton(sp => new CloudPhoneMenuClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });

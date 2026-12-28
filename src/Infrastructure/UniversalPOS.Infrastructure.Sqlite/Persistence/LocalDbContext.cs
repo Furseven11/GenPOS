@@ -20,6 +20,9 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<OutboxMessage> SyncOutbox => Set<OutboxMessage>();
+    /// <summary>Set by the outbox writer, read when the transaction is saved.</summary>
+    internal bool HasNewOutboxRows { get; set; }
+
     public DbSet<InboxRecord> SyncInbox => Set<InboxRecord>();
     public DbSet<SyncCursor> SyncCursors => Set<SyncCursor>();
     public DbSet<SyncConflict> SyncConflicts => Set<SyncConflict>();

@@ -241,7 +241,7 @@ internal sealed class RestoreState(SqliteDatabaseOptions options, LocalConnectio
             await using (var settings = connection.CreateCommand())
             {
                 settings.Transaction = tx;
-                settings.CommandText = "DELETE FROM app_settings WHERE key LIKE 'cloud.%' OR key LIKE 'backup.%' OR key = $moved;";
+                settings.CommandText = "DELETE FROM app_settings WHERE key LIKE 'cloud.%' OR key LIKE 'backup.%' OR key LIKE 'sync.stock%' OR key = $moved;";
                 settings.Parameters.AddWithValue("$moved", AppSettingKeys.DeviceMovedAt);
                 await settings.ExecuteNonQueryAsync(cancellationToken);
             }

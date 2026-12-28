@@ -15,7 +15,7 @@ public sealed record StockLevelDto(Guid ProductId, decimal ReorderLevel);
 public sealed record StockPullResponse(long Cursor, bool HasMore, IReadOnlyList<StockMovementDto> Movements, IReadOnlyList<StockCostDto> Costs,
     IReadOnlyList<StockLevelDto> Levels);
 
-public sealed record StockTotalDto(Guid ProductId, decimal OnHand, long MovementCount);
+public sealed record StockTotalDto(Guid ProductId, decimal OnHand, long MovementCount, decimal AverageCost = 0m);
 
 /// <summary>The store's stock as the server adds it up at <paramref name="Cursor"/>; a device at the same cursor must agree.</summary>
 public sealed record StockTotalsResponse(long Cursor, IReadOnlyList<StockTotalDto> Totals);
