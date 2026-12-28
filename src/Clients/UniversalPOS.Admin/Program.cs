@@ -55,6 +55,7 @@ try
         .AddClaimsPrincipalFactory<PortalClaimsFactory>()
         .AddDefaultTokenProviders();
 
+    builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = PasswordResetService.LinkLife);
     builder.Services.Configure<SecurityStampValidatorOptions>(o => o.OnRefreshingPrincipal = PortalClaims.KeepSignInMethodAsync);
 
     var requireHttps = builder.Configuration.GetValue("Portal:RequireHttps", true);
@@ -107,6 +108,9 @@ try
     builder.Services.AddScoped<LinkCodeService>();
     builder.Services.AddScoped<OwnerInviteService>();
     builder.Services.AddHostedService<OwnerInviteMailer>();
+    builder.Services.AddScoped<PasswordResetService>();
+    builder.Services.AddSingleton<PasswordResetQueue>();
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<PasswordResetQueue>());
     builder.Services.AddSingleton<AppDownloads>();
     builder.Services.AddPortalRateLimits(builder.Configuration);
 

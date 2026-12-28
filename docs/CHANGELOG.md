@@ -14,6 +14,15 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Needs the server update first, then app 0.35.0 on every till of the store. Older apps go on as before, without the check.
 - Migration `S21_LastPiece` on the server only. No new package. No change to receipts, totals or tax.
 
+## Server: "Forgot your password?" on the owner portal (unreleased) — minor
+
+- The sign-in page has *Forgot your password?* (docs/SPRINT-22.md). The owner types their email and gets a link to choose a new password. It works once,
+  for 60 minutes. The authenticator code is still asked, so a lost phone is still sorted out with `portal-user reset` or from the provider portal.
+- The page says the same for every address, so nobody can find out who has an account. 3 emails an hour and 6 a day per address.
+- After a change the owner gets an email about it, the lock after 5 wrong tries is lifted, and other open sessions end within 30 minutes.
+- The sign-in page no longer shows a server command. Without a mailbox on the server the page says to write to possupport@.
+- No migration, no new package, no app update.
+
 ## 0.34.0 and server: one stock for all tills of a store (unreleased) — minor
 
 - Tills of the same store share their stock (docs/SPRINT-20.md): a delivery, sale, void, return, adjustment, count or transfer on one till changes the

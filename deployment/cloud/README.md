@@ -71,7 +71,8 @@ that business's records that are in the backup but missing now. It changes no ex
 3. On a PC or phone on the office Wi-Fi open `http://192.168.1.78:5083`, sign in, choose your own password and scan
    the QR code with a free authenticator app (Google Authenticator, Microsoft Authenticator or Aegis). From then on:
    email, password and the 6-digit code.
-4. Forgot the password or lost the phone: `tm-admin.sh portal-user reset --email <your email>`.
+4. Forgot the password: *Forgot your password?* on the sign-in page (needs the mailbox in `.env`). Lost the phone, or no mailbox:
+   `tm-admin.sh portal-user reset --email <your email>`.
 
 ### Sign in with Google (optional)
 
