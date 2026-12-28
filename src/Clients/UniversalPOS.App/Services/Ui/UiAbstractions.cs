@@ -117,6 +117,7 @@ public static class Routes
     public const string RoleEdit = "roleedit";
     public const string Business = "business";
     public const string SecuritySettings = "securitysettings";
+    public const string LastPiece = "lastpiece";
     public const string AuditLog = "auditlog";
     public const string CloudAccount = "cloudaccount";
 

@@ -170,6 +170,7 @@ public static class MauiProgram
         AddScreen<RoleEditPage, RoleEditViewModel>(services);
         AddScreen<BusinessPage, BusinessViewModel>(services);
         AddScreen<SecuritySettingsPage, SecuritySettingsViewModel>(services);
+        AddScreen<LastPiecePage, LastPieceViewModel>(services);
         AddScreen<AuditLogPage, AuditLogViewModel>(services);
         AddScreen<CloudAccountPage, CloudAccountViewModel>(services);
         AddScreen<SyncPage, SyncViewModel>(services);

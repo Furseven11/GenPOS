@@ -1,10 +1,10 @@
 # Sprint 20: many tills, one store, one set of numbers
 
-Plan: "many tills, one store" (six steps). The owner approved **step 1 only** on Dec 28, 2026, for Beta. Steps 2 to 6 (last-piece check, utang and
-supplier balances, store Wi-Fi sync, portal stock and prices, device control) are not approved.
+Plan: "many tills, one store" (six steps). The owner approved step 1 on Dec 28, 2026. Step 2 is docs/SPRINT-21.md.
+Steps 3 to 6 (utang and supplier balances, store Wi-Fi sync, portal stock and prices, device control) are not approved.
 
-Step 1: shared stock, quantity prices and low-stock levels. App 0.34.0 (44) and server. Status: built and tested on the development machine;
-owner's Beta test (§5) pending. Not run on a Z108 or a Windows PC yet.
+Step 1: shared stock, quantity prices and low-stock levels. App 0.34.0 (44) and server. Status: built; the owner's
+Beta test (§5) passed on both devices on Dec 28, 2026.
 
 ## 1. Rules
 

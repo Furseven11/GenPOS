@@ -48,7 +48,7 @@ public sealed class UpgradeTests(PostgresFixture fixture)
         var superuser = new NpgsqlConnectionStringBuilder(fixture.Database.ConnectionString) { Database = name }.ConnectionString;
         var migrate = new NpgsqlConnectionStringBuilder(fixture.Database.As("tm_migrate")) { Database = name }.ConnectionString;
         await using var db = new CloudDbContext(CloudTestDatabase.CloudOptions(migrate));
-        await db.GetService<IMigrator>().MigrateAsync(db.Database.GetMigrations().Last(m => !m.EndsWith("_S20_SharedStock", StringComparison.Ordinal)));
+        await db.GetService<IMigrator>().MigrateAsync(db.Database.GetMigrations().TakeWhile(m => !m.EndsWith("_S20_SharedStock", StringComparison.Ordinal)).Last());
         Guid tenant = Id(1), store = Id(2), till1 = Id(3), till2 = Id(4), item = Id(5), user = Id(6), unit = Id(7), delivery = Id(8), sale = Id(9);
         await RunAsync(superuser, $$"""
             INSERT INTO sync.sync_inbox (id, event_id, tenant_id, branch_id, source_device_id, event_type, aggregate_type, aggregate_id, schema_version, payload, occurred_at,

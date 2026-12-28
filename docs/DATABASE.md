@@ -315,6 +315,11 @@ per business, so numbers never appear out of order. Quantity prices are filed as
 the place in the stock list (stream `stock`); `sync_inbox` gains payload and reason and keeps changes that wait for their product. The device's
 `stock_movements` holds the movements of all tills of the store, each with the device that made it.
 
+**Sprint 21 last-piece check (server migration `S21_LastPiece`, docs/SPRINT-21.md)** — `sync.stock_holds` (tenant, branch, device, product, movement_id,
+quantity, expires_at): pieces in a till's cart (movement_id zero) or sold but not uploaded yet. Working data, not a ledger: the API may delete rows.
+`sync.stock_rules` (tenant + branch: last_piece_on, almost_out, offline_needs_manager, updated_by, updated_by_device, updated_at). Both forced RLS.
+Device: only the setting `sync.stock_rules` in `app_settings`.
+
 **Sync & config (device)** — `sync_outbox` **S1** · `sync_inbox` **S1** · `sync_conflicts` **S1** ·
 `sync_cursors` **S1** · `document_sequences` **S1** (branch, terminal, doc type, prefix, next_value) ·
 `app_settings` **S1**.

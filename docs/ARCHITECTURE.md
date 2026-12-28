@@ -135,6 +135,9 @@ Two stores that are both offline cannot exchange data; they converge when each r
   `POST /api/sync/push` needs a device access token.
 - Shared stock (Sprint 20): `GET /api/sync/pull/stock?after=` (the store's stock changes and low-stock levels), `GET /api/sync/pull/stock/totals`
   (daily check), `GET /api/sync/tills`, and `GET /api/sync/changes?token=`, which waits up to 20 s and says only that there is something to fetch.
+- Last-piece check (Sprint 21): `PUT /api/sync/holds` (what this till's cart holds and what it sold; the answer says what is free) and
+  `PUT /api/sync/last-piece` (the store's setting). The rules come down with `pull/stock`. Tills use it through `ILastPieceDecider`, so a store host on
+  local Wi-Fi can answer later.
 - Planned: `GET /api/sync/status`,
   `GET /api/monitoring/{dashboard|sales|inventory}`, `GET /api/updates/latest`.
 - Transport-agnostic core: the same push/pull contract can later run against a store-host device on
