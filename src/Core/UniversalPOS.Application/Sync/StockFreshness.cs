@@ -26,6 +26,9 @@ public sealed class StockFreshnessHandler(
     /// <summary>Another till that has not been in touch for this long may hold sales nobody else knows.</summary>
     public static readonly TimeSpan TillSilent = TimeSpan.FromMinutes(5);
 
+    /// <summary>Nobody waits longer than this for the answer; then it counts as offline.</summary>
+    private static readonly TimeSpan LongestAsk = TimeSpan.FromSeconds(8);
+
     /// <summary>The first version that shares stock; an older till still counts only for itself.</summary>
     public static readonly Version FirstSharing = new(0, 34, 0);
 
@@ -57,7 +60,9 @@ public sealed class StockFreshnessHandler(
         var problems = new List<string>();
         try
         {
-            var tills = await cloud.TillsAsync(cancellationToken);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            limit.CancelAfter(LongestAsk);
+            var tills = await cloud.TillsAsync(limit.Token);
             foreach (var till in tills.Tills)
             {
                 if (!Shares(till.AppVersion))

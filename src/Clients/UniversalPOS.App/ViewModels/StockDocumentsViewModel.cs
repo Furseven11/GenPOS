@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Inventory;
+using UniversalPOS.Application.Sync;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Inventory;
 using Permissions = UniversalPOS.Domain.Identity.Permissions;
@@ -109,6 +110,14 @@ public sealed partial class StockDocumentsViewModel(CommandRunner runner, INavig
         if (incoming > 0 && !await navigator.ConfirmAsync("Transfers not received yet",
                 $"{incoming} transfer(s) from other stores are not received yet. If the goods are already here, receive them first, or they will be counted twice. Start the count anyway?",
                 "Start count", "Not yet"))
+        {
+            return;
+        }
+
+        // A count records the difference with the stock shown here, so the other tills' sales must be in it.
+        var problems = await RunAsync((sp, _) => sp.GetRequiredService<StockFreshnessHandler>().BeforeCountAsync());
+        if (problems is { Count: > 0 } && !await navigator.ConfirmAsync("Not a good moment to count",
+                string.Join("\n", problems) + "\n\nA count now can make the stock of all tills wrong. Start anyway?", "Start count", "Not yet"))
         {
             return;
         }

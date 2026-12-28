@@ -3,6 +3,19 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.34.0 and server: one stock for all tills of a store (unreleased) — minor
+
+- Tills of the same store share their stock (docs/SPRINT-20.md): a delivery, sale, void, return, adjustment, count or transfer on one till changes the
+  stock on the others, normally within seconds while they are online. Offline tills go on selling and catch up by themselves.
+- Tills that counted separately until now come together by themselves: each gets the other's changes. **Do not correct the numbers by hand before the update.**
+- Quantity prices and low-stock levels are shared too. Ones made earlier are sent to the other tills after the server update.
+- *Stock* and *Sync* show when the stock was last updated. The history of an item says "other till" where it applies. Starting a stock count warns
+  when another till is not online or has an older app.
+- Sales are always saved before downloads. Saving a delivery, a transfer or a low-stock level no longer fails when a download changes the same item.
+- Needs the server update and app 0.34.0 **on every till of the store**. An older till still uploads its changes but does not receive the others'.
+- Not shared yet: utang and supplier balances. Two offline tills can still both sell the last piece; the stock then shows below zero.
+- Migrations `S20_SharedStock` in both databases. No new package. No change to receipts, totals or tax.
+
 ## 0.33.5 and server: the portal shows the last sync (unreleased) — minor
 
 - Owner portal, *Devices* and *Dashboard*: **Last sync** is the last time the device finished syncing, also when it had nothing new to send.

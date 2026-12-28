@@ -50,6 +50,7 @@ internal sealed class LocalDatabase : IAsyncDisposable
         services.AddUniversalPosSecurity();
         services.AddUniversalPosCloudClient(null);
         services.AddTransient<UniversalPOS.Application.Abstractions.Sync.ICloudTransferApi, NoTransfersApi>();
+        services.AddTransient<UniversalPOS.Application.Abstractions.Sync.ICloudStockApi, NoStockApi>();
         services.AddTransient<UniversalPOS.Application.Abstractions.Sync.ICloudGadgetApi, NoGadgetsApi>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.IDeviceKeyStore, UniversalPOS.Infrastructure.Security.SoftwareDeviceKeyStore>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.IDeviceCredentialVault, UniversalPOS.Infrastructure.Security.InMemoryDeviceCredentialVault>();
@@ -111,6 +112,20 @@ internal sealed class LocalDatabase : IAsyncDisposable
             // Best effort cleanup of temp files.
         }
     }
+}
+
+/// <summary>A server from before shared stock (404); the real one is used in the API's end-to-end tests.</summary>
+internal sealed class NoStockApi : UniversalPOS.Application.Abstractions.Sync.ICloudStockApi
+{
+    private static UniversalPOS.Application.Devices.CloudRequestException NotFound => new(string.Empty, 404, "Not found.");
+
+    public Task<UniversalPOS.Contracts.Sync.StockPullResponse> PullAsync(long after, int max, CancellationToken cancellationToken = default) => throw NotFound;
+
+    public Task<UniversalPOS.Contracts.Sync.StockTotalsResponse> TotalsAsync(CancellationToken cancellationToken = default) => throw NotFound;
+
+    public Task<UniversalPOS.Contracts.Sync.StoreTillsResponse> TillsAsync(CancellationToken cancellationToken = default) => throw NotFound;
+
+    public Task<UniversalPOS.Contracts.Sync.ChangesResponse> WaitForChangesAsync(string? token, CancellationToken cancellationToken = default) => throw NotFound;
 }
 
 /// <summary>A server from before stock transfers (404); the real one is used in the API's end-to-end tests.</summary>

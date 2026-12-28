@@ -307,6 +307,14 @@ vat_exempt, eligible_categories, caps, effective_from/to) · `tax_settings` (vat
 thresholds; effective-dated) · `retention_policies`.
 `audit_logs` gains `prev_hash` and `hash` (per-terminal chain).
 
+**Sprint 20 shared stock (migration `S20_SharedStock` in both databases, docs/SPRINT-20.md)** — PostgreSQL: sequence `sync.stock_seq`;
+`reporting.stock_movements` gains seq (unique per store), device_id, user_id, unit_id, quantity_entered, document_id, reason, reversal_of_id;
+`reporting.stock_levels` gains seq and set_at (the last one received counts); new `reporting.stock_balances` (tenant + branch + product: on_hand,
+average_cost, movement_count; forced RLS). Rows are written only by `reporting.file_stock_movement` and `reporting.file_stock_level`, which take a lock
+per business, so numbers never appear out of order. Quantity prices are filed as `price_breaks` in `sync.master_records`. Device: `sync_cursors` holds
+the place in the stock list (stream `stock`); `sync_inbox` gains payload and reason and keeps changes that wait for their product. The device's
+`stock_movements` holds the movements of all tills of the store, each with the device that made it.
+
 **Sync & config (device)** — `sync_outbox` **S1** · `sync_inbox` **S1** · `sync_conflicts` **S1** ·
 `sync_cursors` **S1** · `document_sequences` **S1** (branch, terminal, doc type, prefix, next_value) ·
 `app_settings` **S1**.

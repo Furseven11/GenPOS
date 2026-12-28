@@ -41,9 +41,9 @@ public sealed class PortalReportsTests(PortalFactory factory)
         var other = new CloudProductRecord { Id = Guid.CreateVersion7(), TenantId = t, Sku = "000002", Name = "Sugar", Type = "Stock", IsActive = true };
         db.AddRange(unit, product, other);
         db.StockMovements.AddRange(
-            new CloudStockMovementRecord { Id = Guid.CreateVersion7(), TenantId = t, BranchId = b, ProductId = product.Id, Type = "Receipt", QuantityDelta = 10, OccurredAt = now },
-            new CloudStockMovementRecord { Id = Guid.CreateVersion7(), TenantId = t, BranchId = b, ProductId = product.Id, Type = "Sale", QuantityDelta = -7, OccurredAt = now },
-            new CloudStockMovementRecord { Id = Guid.CreateVersion7(), TenantId = t, BranchId = b, ProductId = other.Id, Type = "Receipt", QuantityDelta = 50, OccurredAt = now });
+            new CloudStockMovementRecord { Id = Guid.CreateVersion7(), TenantId = t, BranchId = b, ProductId = product.Id, Type = "Receipt", QuantityDelta = 10, OccurredAt = now, Seq = 1 },
+            new CloudStockMovementRecord { Id = Guid.CreateVersion7(), TenantId = t, BranchId = b, ProductId = product.Id, Type = "Sale", QuantityDelta = -7, OccurredAt = now, Seq = 2 },
+            new CloudStockMovementRecord { Id = Guid.CreateVersion7(), TenantId = t, BranchId = b, ProductId = other.Id, Type = "Receipt", QuantityDelta = 50, OccurredAt = now, Seq = 3 });
         db.StockLevels.Add(new CloudStockLevelRecord { TenantId = t, BranchId = b, ProductId = product.Id, ReorderLevel = 5 });
 
         var sale = new CloudSaleRecord

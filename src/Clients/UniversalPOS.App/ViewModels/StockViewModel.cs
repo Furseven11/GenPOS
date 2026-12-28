@@ -6,6 +6,7 @@ using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Inventory;
+using UniversalPOS.Application.Sync;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Inventory;
 using Permissions = UniversalPOS.Domain.Identity.Permissions;
@@ -52,6 +53,13 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
 
     [ObservableProperty]
     public partial string Summary { get; set; } = string.Empty;
+
+    /// <summary>"Stock updated 10:32 PM", on a device that is linked to the cloud account.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFreshText))]
+    public partial string FreshText { get; set; } = string.Empty;
+
+    public bool HasFreshText => FreshText.Length > 0;
 
     [ObservableProperty]
     public partial bool CanReceive { get; set; }
@@ -115,7 +123,7 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
             return;
         }
 
-        Items.Clear();
+        var rows = new List<ListRow>();
         foreach (var r in result.Rows)
         {
             var status = r.Status switch
@@ -125,9 +133,10 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
                 _ => string.Empty,
             };
             var value = r.Value is { } v ? $" · {Numbers.Money(v)}" : string.Empty;
-            Items.Add(new ListRow(r.ProductId, r.Name, $"{r.Sku} · {r.OnHandText}{status}{value}"));
+            rows.Add(new ListRow(r.ProductId, r.Name, $"{r.Sku} · {r.OnHandText}{status}{value}"));
         }
 
+        Show(rows);
         var parts = new List<string> { $"{result.Rows.Count}{(result.Truncated ? "+" : string.Empty)} item(s)" };
         if (result.LowCount > 0)
         {
@@ -145,6 +154,36 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
         }
 
         Summary = string.Join(" · ", parts) + (result.Truncated ? ". Showing the first 500; type to narrow the list." : string.Empty);
+        if (await RunAsync((sp, _) => sp.GetRequiredService<StockFreshnessHandler>().GetAsync()) is { } fresh)
+        {
+            FreshText = Fresh(fresh);
+        }
+    }
+
+    public static string Fresh(StockFreshness fresh) => !fresh.IsLinked ? string.Empty
+        : fresh.UpdatedAt is not { } at ? "Stock of the store's other tills has not been downloaded yet."
+        : at.ToLocalTime() is var local && local.Date == DateTime.Today ? $"Stock updated {local:t}" : $"Stock updated {local:g}";
+
+    /// <summary>Another till sold or received something while this list is open.</summary>
+    public Task RefreshAsync() => _ready && IsNotBusy ? SearchAsync() : Task.CompletedTask;
+
+    /// <summary>The same items in the same order only get their new numbers, so the list stays where it was scrolled to.</summary>
+    private void Show(List<ListRow> rows)
+    {
+        if (!Items.Select(i => i.Id).SequenceEqual(rows.Select(r => r.Id)))
+        {
+            Items.Clear();
+            rows.ForEach(Items.Add);
+            return;
+        }
+
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (Items[i] != rows[i])
+            {
+                Items[i] = rows[i];
+            }
+        }
     }
 
     [RelayCommand]

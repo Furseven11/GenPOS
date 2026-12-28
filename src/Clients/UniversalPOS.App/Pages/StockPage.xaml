@@ -16,6 +16,7 @@
         <VerticalStackLayout Grid.Row="3">
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding Summary}" Style="{StaticResource Caption}" />
+            <Label Text="{Binding FreshText}" Style="{StaticResource Caption}" IsVisible="{Binding HasFreshText}" />
         </VerticalStackLayout>
         <CollectionView Grid.Row="4" ItemsSource="{Binding Items}" SelectionMode="Single"
                         SelectedItem="{Binding SelectedItem, Mode=TwoWay}" SelectionChangedCommand="{Binding OpenSelectedCommand}">
