@@ -6,8 +6,9 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">Products</h1>
-        <p class="muted">A change made here reaches every device on its next sync, about every 2 minutes while online.</p>
+        <p class="muted">A change made here reaches every device within moments while it is online, or on its next sync.</p>
     </div>
+    <a class="btn btn-primary" href="products/new"><Icon Name="add" /> Add product</a>
 </div>
 
 @if (View is { } v)
@@ -37,7 +38,7 @@
                 <tbody>
                     @if (v.Rows.Count == 0)
                     {
-                        <tr><td colspan="6" class="empty">@(v.Search is null ? "No products uploaded yet. Sync a device first." : "No product matches.")</td></tr>
+                        <tr><td colspan="6" class="empty">@(v.Search is null ? "No products yet. Add one here or on a device." : "No product matches.")</td></tr>
                     }
                     @foreach (var p in v.Rows)
                     {

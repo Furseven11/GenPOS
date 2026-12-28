@@ -95,13 +95,13 @@
             {
                 <PageTitle>Paused · TindahanMate</PageTitle>
                 <h1 class="page-title">Paused by your provider</h1>
-                <p class="muted">Changing products, prices and staff on the portal is off for everyone for now. You can still change them on your device.</p>
+                <p class="muted">Changing products, prices, stock and staff on the portal is off for everyone for now. You can still change them on your device.</p>
             }
             else
             {
                 <PageTitle>Not in your plan · TindahanMate</PageTitle>
                 <h1 class="page-title">Not in your plan</h1>
-                <p class="muted">Changing products, prices and staff on the portal is part of the paid plan. On the @PlanName plan you change them on your device.</p>
+                <p class="muted">Changing products, prices, stock and staff on the portal is part of the paid plan. On the @PlanName plan you change them on your device.</p>
                 <p><a class="btn btn-secondary" href="devices">See your plan</a></p>
             }
         </main>
@@ -169,7 +169,7 @@
 
     private PortalMenuItem? Here => PortalMenu.For(Path);
 
-    private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "staff" or "changes";
+    private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "stock" or "staff" or "changes";
 
     private bool Shown(PortalMenuItem item) => Central || !item.Central;
 

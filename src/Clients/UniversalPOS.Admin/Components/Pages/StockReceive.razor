@@ -1,0 +1,154 @@
+@page "/stock/receive"
+@inject PortalStockHandler Handler
+@inject NavigationManager Nav
+
+<PageTitle>Receive delivery · TindahanMate</PageTitle>
+
+<a class="back" href="stock"><Icon Name="arrow_back" /> Stock</a>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Receive delivery</h1>
+        <p class="muted">Adds the items to the store's stock on every device there. Receive each delivery once, here or on one device.</p>
+    </div>
+</div>
+
+@if (Error is not null)
+{
+    <p class="alert alert--error" role="alert">@Error</p>
+}
+
+@if (Form is { } f)
+{
+    @if (f.Stores.Count == 0 || f.Choices.Count == 0)
+    {
+        <section class="card"><p class="empty">@(f.Stores.Count == 0 ? "No stores yet. They appear here after your first device is linked." : "No stock items yet. Add a product first.")</p></section>
+        return;
+    }
+
+    <form method="post" @formname="receive" @onsubmit="SaveAsync" class="form form--page">
+        <AntiforgeryToken />
+        <input type="hidden" name="id" value="@FormId" />
+        <section class="card">
+            <h2 class="card-title">Delivery</h2>
+            <div class="halves">
+                <label class="field">
+                    <span class="field-label">Store that received it</span>
+                    <select name="store" class="input" required>
+                        @if (f.Stores.Count > 1) { <option value="">Choose a store…</option> }
+                        @foreach (var s in f.Stores)
+                        {
+                            <option value="@s.Id" selected="@((Typed("store") ?? StoreText) == s.Id.ToString())">@s.Name (@s.Code)</option>
+                        }
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="field-label">Supplier (optional)</span>
+                    <input name="supplier" class="input" list="suppliers" maxlength="100" value="@Typed("supplier")" autocomplete="off" />
+                    <datalist id="suppliers">
+                        @foreach (var s in f.Suppliers) { <option value="@s"></option> }
+                    </datalist>
+                </label>
+                <label class="field">
+                    <span class="field-label">Delivery receipt or invoice number (optional)</span>
+                    <input name="reference" class="input" maxlength="50" value="@Typed("reference")" autocomplete="off" />
+                </label>
+                <label class="field">
+                    <span class="field-label">Note (optional)</span>
+                    <input name="notes" class="input" maxlength="300" value="@Typed("notes")" autocomplete="off" />
+                </label>
+            </div>
+            <p class="muted small after">This changes stock only. When you still owe the supplier for it, receive it on a device under Suppliers, so the amount you owe is recorded too.</p>
+        </section>
+        <section class="card">
+            <h2 class="card-title">Items</h2>
+            <p class="muted small">Pick from the list, or scan or type a barcode or SKU. The cost is for one of the unit you picked, such as one sack.</p>
+            <div class="table-wrap">
+                <table class="table table--form">
+                    <thead><tr><th scope="col">Item and unit</th><th scope="col" class="num">Quantity</th><th scope="col" class="num">Cost of one (₱)</th></tr></thead>
+                    <tbody data-grow="@PortalStockHandler.MaxLines">
+                        @for (var i = 0; i < Rows; i++)
+                        {
+                            var n = i;
+                            <tr>
+                                <td class="line-item" data-label="Item and unit"><input name="@($"item.{n}")" class="input" list="items" value="@Typed($"item.{n}")" maxlength="250" autocomplete="off" data-next aria-label="Item" /></td>
+                                <td data-label="Quantity" class="num"><input name="@($"quantity.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"quantity.{n}")" autocomplete="off" data-next aria-label="Quantity" /></td>
+                                <td data-label="Cost of one (₱)" class="num"><input name="@($"cost.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"cost.{n}")" autocomplete="off" data-next aria-label="Cost of one" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <datalist id="items">
+                @foreach (var c in f.Choices) { <option value="@c.Label"></option> }
+            </datalist>
+        </section>
+        <div class="button-row savebar">
+            <button type="submit" class="btn btn-primary">Receive into stock</button>
+            <a class="btn btn-secondary" href="stock">Cancel</a>
+        </div>
+    </form>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "store")]
+    private string? StoreText { get; set; }
+
+    private PortalReceiveForm? Form { get; set; }
+
+    private Guid FormId { get; set; } = Guid.CreateVersion7();
+
+    private int Rows { get; set; } = 5;
+
+    private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync() => Form = await Handler.ReceiveFormAsync((await Auth).User.Actor());
+
+    private string? Typed(string key) => HttpMethods.IsPost(Http.Request.Method) && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
+
+    private async Task SaveAsync()
+    {
+        var form = Http.Request.Form;
+        FormId = Guid.TryParse(form["id"], out var id) ? id : FormId;
+        try
+        {
+            var lines = new List<PortalReceiveLine>();
+            for (var i = 0; i < PortalStockHandler.MaxLines; i++)
+            {
+                var (item, quantity, cost) = (form[$"item.{i}"].ToString().Trim(), form[$"quantity.{i}"].ToString(), form[$"cost.{i}"].ToString());
+                if (item.Length + quantity.Trim().Length + cost.Trim().Length == 0)
+                {
+                    continue;
+                }
+
+                Rows = Math.Max(Rows, i + 2);
+                if (item.Length == 0)
+                {
+                    throw new PortalCatalogException($"Choose the item on line {i + 1}.");
+                }
+
+                lines.Add(new PortalReceiveLine(item, FormNumbers.Read(quantity, "the quantity") ?? throw new PortalCatalogException($"Type the quantity of {item}."),
+                    FormNumbers.Read(cost, "the cost") ?? throw new PortalCatalogException($"Type the cost of {item} (0 when it was free).")));
+            }
+
+            if (!Guid.TryParse(form["store"], out var store))
+            {
+                throw new PortalCatalogException("Choose the store that received it.");
+            }
+
+            await Handler.ReceiveAsync((await Auth).User.Actor(), new PortalDelivery(FormId, store, form["supplier"], form["reference"], form["notes"], lines));
+        }
+        catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
+        {
+            Error = ex.Message;
+            return;
+        }
+
+        Nav.NavigateTo($"stock/changes/{FormId}?saved=1");
+    }
+}

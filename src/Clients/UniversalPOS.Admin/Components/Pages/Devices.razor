@@ -42,7 +42,7 @@
         {
             <li class="@(d.IsBlocked ? "device device--blocked" : "device")">
                 <span class="tile" aria-hidden="true"><Icon Name="@DeviceState.Icon(d)" Look="tile" /></span>
-                <div class="device-name"><strong>@d.Name</strong><span class="muted small">@d.StoreName</span></div>
+                <div class="device-name"><strong><a class="row-link" href="devices/@d.Id">@d.Name</a></strong><span class="muted small">@d.StoreName</span></div>
                 <Badge Kind="@DeviceState.Kind(d, Clock.UtcNow)" Text="@DeviceState.Text(d, Clock.UtcNow)" />
                 <dl class="facts">
                     <div><dt>Last sync</dt><dd>@Fmt.When(d.LastSyncAt, Zone)</dd></div>

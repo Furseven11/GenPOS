@@ -112,3 +112,9 @@ block) inside a `.tile`. Used exactly as drawn, never redrawn or recoloured. **M
 signs the set lacks: arrows, close, menu, download, clock, phone, computer, POS device, block.
 No photos, illustrations, gradients, glass effects or emoji. The only image is the TindahanMate mark: the owner's logo
 file `wwwroot/favicon.svg`, used as it is (never redrawn or recoloured), 36 px beside the product name.
+
+## Form tables (Sprint 23)
+
+`table table--form` for lines with input boxes. Give each cell a `data-label`: on phones the row becomes a stacked block and shows it. `<tbody data-grow="100">`
+adds an empty line when the last one is used (box names end in `.number`). `data-next` on a box: Enter, which a barcode scanner sends, goes to the next box.
+Numbers are read with `FormNumbers`. A form that adds something carries a hidden `id` made with the page, so sending it twice adds it once.

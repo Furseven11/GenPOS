@@ -1,0 +1,112 @@
+@page "/stock"
+@inject PortalStockHandler Handler
+
+<PageTitle>Stock · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Stock</h1>
+        <p class="muted">What each store has on hand, from all its devices together. Open an item to correct its stock.</p>
+    </div>
+    <div class="button-row">
+        <a class="btn btn-secondary" href="stock/changes">Changes made here</a>
+        <a class="btn btn-primary" href="@("stock/receive" + (View?.Store is { } at ? "?store=" + at.Id : string.Empty))"><Icon Name="add" /> Receive delivery</a>
+    </div>
+</div>
+
+@if (View is { Store: { } store } v)
+{
+    <section class="card card--table">
+        <div class="toolbar">
+            <form method="get" action="stock" class="filters" role="search">
+                @if (v.Stores.Count > 1)
+                {
+                    <label for="store" class="sr-only">Store</label>
+                    <select id="store" name="store" class="input">
+                        @foreach (var s in v.Stores)
+                        {
+                            <option value="@s.Id" selected="@(s.Id == store.Id)">@s.Name</option>
+                        }
+                    </select>
+                }
+                <label for="q" class="sr-only">Search stock</label>
+                <input id="q" name="q" type="search" class="input" value="@v.Search" placeholder="Name or SKU" maxlength="60" />
+                <label class="check"><input type="checkbox" name="low" value="1" checked="@v.LowOnly" /> <span>Low only</span></label>
+                <button type="submit" class="btn btn-secondary">Show</button>
+            </form>
+            <p class="toolbar-note"><strong>@Fmt.Count(v.Total)</strong> @(v.Total == 1 ? "item" : "items") at @store.Name</p>
+        </div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Item</th>
+                        <th scope="col" class="wide">SKU</th>
+                        <th scope="col" class="num">On hand</th>
+                        <th scope="col" class="num wide">Average cost</th>
+                        <th scope="col" class="num wide">Low at</th>
+                        <th scope="col" class="wide">Status</th>
+                        <th scope="col" class="actions"><span class="sr-only">Correct</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (v.Rows.Count == 0)
+                    {
+                        <tr><td colspan="7" class="empty">@(v.LowOnly ? "Nothing is low." : v.Search is null ? "No stock items yet." : "No item matches.")</td></tr>
+                    }
+                    @foreach (var i in v.Rows)
+                    {
+                        var link = $"stock/{store.Id}/{i.ProductId}";
+                        <tr>
+                            <td><a class="row-link" href="@link">@i.Name</a><div class="narrow muted small">@i.Sku</div></td>
+                            <td class="muted wide">@i.Sku</td>
+                            <td class="num"><strong>@FormNumbers.Text(i.OnHand)</strong> @i.Unit</td>
+                            <td class="num wide">@Fmt.Peso(i.AverageCost)</td>
+                            <td class="num wide">@(i.ReorderLevel > 0 ? FormNumbers.Text(i.ReorderLevel) : "—")</td>
+                            <td class="wide">@if (i.OnHand <= 0) { <Badge Kind="error" Text="@(i.OnHand < 0 ? "Below zero" : "Out")" /> } else if (i.ReorderLevel > 0 && i.OnHand <= i.ReorderLevel) { <Badge Kind="warning" Text="Low" /> } else { <Badge Kind="success" Text="In stock" /> }</td>
+                            <td class="actions"><a class="btn btn-quiet" href="@link">Open</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (v.Total > v.PageSize)
+        {
+            var pages = (v.Total + v.PageSize - 1) / v.PageSize;
+            <nav class="pager" aria-label="Pages">
+                <span class="muted small">Page @v.Page of @pages</span>
+                @if (v.Page > 1) { <a class="btn btn-secondary" href="@PageLink(v, v.Page - 1)">Previous</a> }
+                @if (v.Page < pages) { <a class="btn btn-secondary" href="@PageLink(v, v.Page + 1)">Next</a> }
+            </nav>
+        }
+    </section>
+}
+else if (View is not null)
+{
+    <section class="card"><p class="empty">No stores yet. They appear here after your first device is linked.</p></section>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "store")]
+    private string? StoreText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "q")]
+    private string? Search { get; set; }
+
+    [SupplyParameterFromQuery(Name = "low")]
+    private string? Low { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    private string? PageNo { get; set; }
+
+    private PortalStockView? View { get; set; }
+
+    protected override async Task OnParametersSetAsync() =>
+        View = await Handler.ListAsync((await Auth).User.Actor(), Address.Id(StoreText), Address.Text(Search), Low == "1", Address.Page(PageNo));
+
+    private static string PageLink(PortalStockView v, int page) =>
+        $"stock?store={v.Store!.Id}&page={page}" + (v.LowOnly ? "&low=1" : string.Empty) + (v.Search is null ? string.Empty : "&q=" + Uri.EscapeDataString(v.Search));
+}

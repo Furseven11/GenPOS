@@ -98,6 +98,27 @@
         if (e.target.matches('[data-filter-rows]')) { filterRows(e.target); }
     });
 
+    // A barcode scanner ends with Enter: go to the next box instead of sending a half-filled form.
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('input[data-next]')) { return; }
+        e.preventDefault();
+        const boxes = Array.from(e.target.form.querySelectorAll('input:not([type=hidden]), select')).filter(function (b) { return b.offsetParent !== null; });
+        const next = boxes[boxes.indexOf(e.target) + 1];
+        if (next) { next.focus(); }
+    });
+
+    // A list that always has an empty line at the end: <tbody data-grow="most lines">, names end in ".number".
+    document.addEventListener('input', function (e) {
+        const body = e.target.closest && e.target.closest('tbody[data-grow]');
+        if (!body || !body.lastElementChild.contains(e.target) || body.children.length >= Number(body.dataset.grow)) { return; }
+        const row = body.lastElementChild.cloneNode(true);
+        row.querySelectorAll('input').forEach(function (box) {
+            box.value = '';
+            box.name = box.name.replace(/\d+$/, String(body.children.length));
+        });
+        body.append(row);
+    });
+
     function closeDrawer() {
         const toggle = document.getElementById('nav-toggle');
         if (toggle) { toggle.checked = false; }

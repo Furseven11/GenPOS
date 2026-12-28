@@ -3,6 +3,16 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server: manage products and stock on the owner portal (unreleased) — minor
+
+- The portal adds products with packs, barcodes, prices per store and opening stock, and changes SKU, tax, packs and barcodes (docs/SPRINT-23.md).
+- New *Stock* and *Receive delivery* pages, by store: receive deliveries, correct or count stock, set low-stock levels, cancel a portal entry.
+  Each entry has a number (`WEB-000001`) and stays on record.
+- New *My stores* page with each store's devices, and a page per device with *Replace this device*.
+- Online tills get a portal change within moments instead of on their next sync.
+- A portal delivery does not record what is owed to the supplier. Items with serial numbers are still received on a device.
+- Migration `S23_PortalStock` on the server only. No new package, no app update. No change to receipts, totals or tax.
+
 ## 0.35.0 and server: last-piece check (unreleased) — minor
 
 - New setting for each store, **off until turned on**: *Settings › Last-piece check* (docs/SPRINT-21.md). When a sale would leave an item almost out,

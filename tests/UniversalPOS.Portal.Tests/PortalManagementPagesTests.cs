@@ -1,0 +1,190 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using UniversalPOS.Application.Catalog;
+using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Devices;
+using UniversalPOS.Domain.Organization;
+using UniversalPOS.Infrastructure.Postgres.Persistence.Records;
+using UniversalPOS.Infrastructure.Postgres.Portal;
+
+namespace UniversalPOS.Portal.Tests;
+
+/// <summary>Sprint 23 through the real pages: the owner adds a product, receives a delivery, corrects stock and looks at their stores.</summary>
+[Collection(PortalCollection.Name)]
+public sealed partial class PortalManagementPagesTests(PortalFactory factory)
+{
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
+    private sealed record Business(HttpClient Client, Guid Tenant, Guid Main, Guid Branch2, Guid Device);
+
+    /// <summary>An owner who is signed in, with two stores, one device and the usual units.</summary>
+    private async Task<Business> SignedInAsync()
+    {
+        var email = await PortalSetupTests.CreateUserAsync(factory);
+        await PortalSetupTests.FinishSetupAsync(factory, email);
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await PortalSetupTests.PostAsync(client, "/login", await client.GetStringAsync("/login"), new() { ["Input.Email"] = email, ["Input.Password"] = "temporary password 1" });
+        await PortalSetupTests.PostAsync(client, "/login/code", await client.GetStringAsync("/login/code"), new() { ["Input.Code"] = await PortalSetupTests.CodeAsync(factory, email) });
+
+        Guid t;
+        await using (var scope = factory.Scope())
+        {
+            t = await scope.ServiceProvider.GetRequiredService<PortalIdentityDbContext>().Users.Where(u => u.Email == email).Select(u => u.TenantId!.Value).SingleAsync();
+        }
+
+        await using var db = factory.OpenAll();
+        var now = DateTimeOffset.UtcNow;
+        var main = new Branch(Guid.CreateVersion7(), t, "MAIN", "Main store", null, now);
+        var second = new Branch(Guid.CreateVersion7(), t, "TOWN", "Town branch", null, now);
+        var device = new Device(Guid.CreateVersion7(), main, "Counter 1", DevicePlatform.Android, "0.34.0", now);
+        db.AddRange(main, second, device);
+        foreach (var (code, name, decimals) in DefaultUnits.All)
+        {
+            var id = SeedIds.For(t, "unit:" + code);
+            db.Units.Add(new CloudUnitRecord { Id = id, TenantId = t, Code = code, Name = name, RowVersion = 1 });
+            db.MasterRecords.Add(new CloudMasterRecord
+            {
+                TenantId = t, Kind = "unit", Id = id, RowVersion = 1, UpdatedAt = now, Origin = "device",
+                Payload = JsonSerializer.Serialize(new { id, tenantId = t, code, name, decimalPlaces = decimals, isActive = true }, Web),
+            });
+        }
+
+        await db.SaveChangesAsync();
+        return new Business(client, t, main.Id, second.Id, device.Id);
+    }
+
+    /// <summary>Sends one form of a page that may hold several.</summary>
+    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, string page, Dictionary<string, string> fields)
+    {
+        fields["__RequestVerificationToken"] = Token().Match(page).Groups[1].Value;
+        using var content = new FormUrlEncodedContent(fields);
+        return await client.PostAsync(path, content);
+    }
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]
+    private static partial Regex Token();
+
+    [GeneratedRegex("name=\"id\" value=\"([^\"]+)\"")]
+    private static partial Regex FormId();
+
+    private static string Text(string html) => WebUtility.HtmlDecode(html);
+
+    [Fact]
+    public async Task Owner_adds_a_product_receives_it_and_corrects_the_count()
+    {
+        var b = await SignedInAsync();
+        var (kg, sack) = (SeedIds.For(b.Tenant, "unit:KG"), SeedIds.For(b.Tenant, "unit:SACK"));
+
+        // Add a product with a pack, a store price and opening stock.
+        var page = await b.Client.GetStringAsync("/products/new");
+        page.ShouldContain("Town branch");
+        var product = Guid.Parse(FormId().Match(page).Groups[1].Value);
+        var fields = new Dictionary<string, string>
+        {
+            ["_handler"] = "newproduct", ["id"] = product.ToString(), ["sku"] = "000001", ["name"] = "Hog grower feed", ["type"] = "Stock", ["unit"] = kg.ToString(),
+            ["tax"] = SeedIds.For(b.Tenant, "tax:VAT-EXEMPT").ToString(), ["newCategory"] = "Feeds", ["price"] = "not a price", [$"price.{b.Branch2}"] = "48",
+            [$"open.{b.Main}"] = "100", [$"cost.{b.Main}"] = "36", ["pack.unit.0"] = sack.ToString(), ["pack.holds.0"] = "50", ["pack.price.0"] = "2,150",
+            ["pack.code.0"] = "SACK-HG-1",
+        };
+        var refused = await PostAsync(b.Client, "/products/new", page, fields);
+        var again = Text(await refused.Content.ReadAsStringAsync());
+        again.ShouldContain("\"not a price\" is not a number");
+        again.ShouldContain("value=\"Hog grower feed\""); // nothing typed is lost
+        again.ShouldContain($"name=\"id\" value=\"{product}\"");
+        fields["price"] = "46.50";
+        var added = await PostAsync(b.Client, "/products/new", page, fields);
+        added.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        added.Headers.Location!.ToString().ShouldEndWith($"products/{product}?added=1");
+        var edit = Text(await b.Client.GetStringAsync($"/products/{product}?added=1"));
+        edit.ShouldContain("Product added.");
+        edit.ShouldContain("SACK-HG-1");
+        Text(await b.Client.GetStringAsync("/products")).ShouldContain("Hog grower feed");
+        Text(await b.Client.GetStringAsync($"/stock?store={b.Main}")).ShouldContain("Hog grower feed");
+        await SaveAsync("product-new", page);
+        await SaveAsync("product-edit", edit);
+
+        // Receive two sacks at the main store.
+        page = await b.Client.GetStringAsync($"/stock/receive?store={b.Main}");
+        await SaveAsync("receive", page);
+        var form = FormId().Match(page).Groups[1].Value;
+        var received = await PostAsync(b.Client, "/stock/receive", page, new()
+        {
+            ["_handler"] = "receive", ["id"] = form, ["store"] = b.Main.ToString(), ["supplier"] = "Feed Depot", ["reference"] = "DR 55",
+            ["item.0"] = "Hog grower feed · SACK of 50 KG · 000001", ["quantity.0"] = "2", ["cost.0"] = "1,900",
+        });
+        received.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        var change = Text(await b.Client.GetStringAsync($"/stock/changes/{form}?saved=1"));
+        change.ShouldContain("WEB-000002"); // 1 is the opening stock
+        change.ShouldContain("+100");
+        change.ShouldContain("₱3,800.00");
+        await SaveAsync("change", change);
+        Text(await b.Client.GetStringAsync("/stock/changes")).ShouldContain("Feed Depot");
+
+        // Counted: 198 instead of 200.
+        var item = $"/stock/{b.Main}/{product}";
+        page = await b.Client.GetStringAsync(item);
+        page.ShouldContain("200 KG");
+        var corrected = await PostAsync(b.Client, item, page, new()
+        {
+            ["_handler"] = "correct", ["id"] = FormId().Match(page).Groups[1].Value, ["shown"] = "200.0000", ["kind"] = "Counted", ["quantity"] = "198", ["unit"] = kg.ToString(),
+            ["reason"] = "Other",
+        });
+        var after = Text(await corrected.Content.ReadAsStringAsync());
+        after.ShouldContain("Saved as WEB-000003");
+        after.ShouldContain("198 KG");
+        await PostAsync(b.Client, item, after, new() { ["_handler"] = "level", ["level"] = "250" });
+        await SaveAsync("item", await b.Client.GetStringAsync(item));
+        var low = Text(await b.Client.GetStringAsync($"/stock?store={b.Main}&low=1"));
+        low.ShouldContain("Hog grower feed");
+        low.ShouldContain("Low");
+        await SaveAsync("stock", low);
+        Text(await b.Client.GetStringAsync($"/stock?store={b.Branch2}&low=1")).ShouldContain("Nothing is low.");
+
+        await using var db = factory.OpenAll();
+        (await db.StockBalances.AsNoTracking().SingleAsync(x => x.TenantId == b.Tenant)).ShouldSatisfyAllConditions(
+            x => x.BranchId.ShouldBe(b.Main), x => x.OnHand.ShouldBe(198m), x => x.AverageCost.ShouldBe(37m));
+    }
+
+    [Fact]
+    public async Task My_stores_shows_each_store_with_its_devices_and_a_device_can_be_replaced()
+    {
+        var b = await SignedInAsync();
+        var stores = Text(await b.Client.GetStringAsync("/stores"));
+        stores.ShouldContain("Main store");
+        stores.ShouldContain("Town branch");
+        stores.ShouldContain($"devices/{b.Device}");
+        await SaveAsync("stores", stores);
+        var page = await b.Client.GetStringAsync($"/devices/{b.Device}");
+        var made = Text(await (await PostAsync(b.Client, $"/devices/{b.Device}", page, new() { ["_handler"] = "replace" })).Content.ReadAsStringAsync());
+        made.ShouldContain("Code for the new device");
+        await SaveAsync("device", made);
+    }
+
+    [Fact]
+    public async Task Another_business_can_not_open_or_change_any_of_it()
+    {
+        var mine = await SignedInAsync();
+        var other = await SignedInAsync();
+        Text(await other.Client.GetStringAsync("/stores")).ShouldNotContain(mine.Device.ToString());
+        Text(await other.Client.GetStringAsync($"/devices/{mine.Device}")).ShouldContain("Device not found");
+        Text(await other.Client.GetStringAsync($"/stock/{mine.Main}/{Guid.CreateVersion7()}")).ShouldContain("Item not found");
+        Text(await other.Client.GetStringAsync($"/stock/changes/{Guid.CreateVersion7()}")).ShouldContain("Record not found");
+        var stock = await other.Client.GetAsync($"/stock?store={mine.Main}"); // falls back to their own first store
+        var shown = Text(await stock.Content.ReadAsStringAsync());
+        shown.ShouldContain($"stock/receive?store={other.Main}");
+        shown.Replace($"stock?store={mine.Main}#content", string.Empty, StringComparison.Ordinal).ShouldNotContain(mine.Main.ToString()); // only the typed address
+
+        await using var scope = factory.Scope(other.Tenant);
+        var handler = scope.ServiceProvider.GetRequiredService<UniversalPOS.Application.Portal.PortalStockHandler>();
+        await Should.ThrowAsync<UniversalPOS.Application.Portal.PortalNotFoundException>(() => handler.ReceiveAsync(new(Guid.CreateVersion7(), other.Tenant),
+            new(Guid.CreateVersion7(), mine.Main, null, null, null, [new("000001", 1, 1)])));
+    }
+
+    /// <summary>With PORTAL_PAGES set to a folder the pages are kept there, to look at them in a browser.</summary>
+    private static Task SaveAsync(string name, string html) =>
+        Environment.GetEnvironmentVariable("PORTAL_PAGES") is { Length: > 0 } folder ? File.WriteAllTextAsync(Path.Combine(folder, name + ".html"), html) : Task.CompletedTask;
+}

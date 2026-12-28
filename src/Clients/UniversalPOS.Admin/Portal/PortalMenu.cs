@@ -15,8 +15,11 @@ public static class PortalMenu
         new("Overview", "Sales", "sales", "receipt", Words: "receipts voids benta"),
         new("Overview", "Reports", "reports", "reports", Words: "profit"),
         new("Manage", "Products", "products", "products", true, "prices items presyo"),
+        new("Manage", "Stock", "stock", "stock", true, "inventory on hand low count correct"),
+        new("Manage", "Receive delivery", "stock/receive", "suppliers", true, "supplier purchase incoming stock in"),
         new("Manage", "Staff", "staff", "staff", true, "cashiers users roles pin password"),
-        new("Stores", "Stores and modules", "modules", "home", Words: "carinderia fast food computers gadgets switch on off"),
+        new("Stores", "My stores", "stores", "home", Words: "branches overview devices tills"),
+        new("Stores", "Stores and modules", "modules", "settings", Words: "carinderia fast food computers gadgets switch on off"),
         new("Stores", "Devices", "devices", "point_of_sale", Words: "tills phones plan code block"),
         new("Stores", "Install the app", "install", "download", Words: "installer download setup apk android windows exe phone pc update"),
         new("Stores", "Support access", "support-access", "approve", Words: "provider help allow privacy records"),
@@ -43,6 +46,8 @@ public static class PortalMenu
     /// <summary>Things to do, for the quick search only.</summary>
     public static readonly IReadOnlyList<PortalMenuItem> Actions =
     [
+        new("Do", "Add a product", "products/new", "add", true, "item new"),
+        new("Do", "Stock changes made here", "stock/changes", "readings", true, "deliveries corrections cancel"),
         new("Do", "Add a person", "staff/new", "add", true, "cashier staff new"),
         new("Do", "Add a device", "devices#add", "add", Words: "code link new till"),
         new("Do", "See lost edits", "changes", "readings", true, "conflicts"),

@@ -14,13 +14,14 @@ else if (Product is { } p)
     <div class="page-head">
         <div>
             <h1 class="page-title">@p.Name</h1>
-            <p class="muted">SKU @p.Sku. Devices take your changes on their next sync. Barcodes, units, photos, serial numbers and warranty are changed on a device.</p>
+            <p class="muted">SKU @p.Sku. Photos, serial numbers and warranty are changed on a device.</p>
         </div>
+        @if (p.Type == "Stock") { <a class="btn btn-secondary" href="@($"stock?q={Uri.EscapeDataString(p.Sku)}")"><Icon Name="stock" /> See stock</a> }
     </div>
 
-    @if (Saved)
+    @if (Saved || Added)
     {
-        <p class="alert alert--ok" role="status"><Icon Name="success" /> Saved. Devices update on their next sync.</p>
+        <p class="alert alert--ok" role="status"><Icon Name="success" /> @(Added ? "Product added." : "Saved.") Online devices have it within moments.</p>
     }
 
     @if (Error is not null)
@@ -41,6 +42,23 @@ else if (Product is { } p)
                 <span class="field-label">Name on the receipt (up to 32 characters)</span>
                 <input name="receiptName" class="input" value="@p.ReceiptName" maxlength="32" />
             </label>
+            @if (p.Details is { } d)
+            {
+                <label class="field">
+                    <span class="field-label">SKU</span>
+                    <input name="sku" class="input" value="@d.Sku" maxlength="40" required autocomplete="off" />
+                </label>
+                <label class="field">
+                    <span class="field-label">Tax</span>
+                    <select name="tax" class="input">
+                        @if (p.Taxes.All(t => t.Id != d.TaxCategoryId)) { <option value="@d.TaxCategoryId" selected>As set on the device</option> }
+                        @foreach (var t in p.Taxes)
+                        {
+                            <option value="@t.Id" selected="@(t.Id == d.TaxCategoryId)">@t.Name</option>
+                        }
+                    </select>
+                </label>
+            }
             <label class="field">
                 <span class="field-label">Category</span>
                 <select name="category" class="input">
@@ -55,6 +73,13 @@ else if (Product is { } p)
                 <input type="checkbox" name="active" value="true" checked="@p.IsActive" />
                 <span>On sale (untick to hide it on the tills)</span>
             </label>
+            @if (p.Details is { } o)
+            {
+                <label class="check">
+                    <input type="checkbox" name="override" value="true" checked="@o.AllowPriceOverride" />
+                    <span>Cashiers may change its price on the till</span>
+                </label>
+            }
         </section>
 
         <section class="card">
@@ -86,6 +111,65 @@ else if (Product is { } p)
                 </table>
             </div>
         </section>
+        @if (p.Details is { } packs)
+        {
+            <section class="card span-all">
+                <h2 class="card-title">Units, packs and barcodes</h2>
+                <p class="muted small">Stock is counted in @Code(p, p.BaseUnitId). Separate several barcodes with a comma.</p>
+                <div class="table-wrap">
+                    <table class="table table--form">
+                        <thead>
+                            <tr>
+                                <th scope="col">Unit</th>
+                                <th scope="col" class="num">Holds (@Code(p, p.BaseUnitId))</th>
+                                <th scope="col">Barcodes</th>
+                                <th scope="col" class="num">Price (₱)</th>
+                                <th scope="col">Remove</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>@Code(p, p.BaseUnitId)</strong></td>
+                                <td data-label="Holds" class="num">1</td>
+                                <td data-label="Barcodes"><input name="@($"codes.{p.BaseUnitId}")" class="input" value="@Codes(packs, p.BaseUnitId)" autocomplete="off" data-next aria-label="Barcodes of one @Code(p, p.BaseUnitId)" /></td>
+                                <td data-label="Price" class="num muted small">in Prices</td>
+                                <td></td>
+                            </tr>
+                            @foreach (var pack in packs.Packs)
+                            {
+                                var name = Code(p, pack.UnitId);
+                                <tr>
+                                    <td><strong>@name</strong></td>
+                                    <td data-label="Holds" class="num"><input name="@($"holds.{pack.UnitId}")" class="input input--num" inputmode="decimal" value="@FormNumbers.Text(pack.Quantity)" aria-label="@($"How many one {name} holds")" /></td>
+                                    <td data-label="Barcodes"><input name="@($"codes.{pack.UnitId}")" class="input" value="@Codes(packs, pack.UnitId)" autocomplete="off" data-next aria-label="@($"Barcodes of one {name}")" /></td>
+                                    <td data-label="Price" class="num muted small">in Prices</td>
+                                    <td data-label="Remove"><input type="checkbox" name="remove" value="@pack.UnitId" aria-label="@($"Remove {name}")" /></td>
+                                </tr>
+                            }
+                            @for (var i = 0; i < 2; i++)
+                            {
+                                var n = i;
+                                <tr>
+                                    <td>
+                                        <select name="@($"new.unit.{n}")" class="input" aria-label="New pack">
+                                            <option value="">Add a pack…</option>
+                                            @foreach (var u in p.Units.Where(u => u.IsActive && u.Id != p.BaseUnitId && packs.Packs.All(x => x.UnitId != u.Id)))
+                                            {
+                                                <option value="@u.Id">@u.Name (@u.Code)</option>
+                                            }
+                                        </select>
+                                    </td>
+                                    <td data-label="Holds" class="num"><input name="@($"new.holds.{n}")" class="input input--num" inputmode="decimal" placeholder="e.g. 24" aria-label="How many the new pack holds" /></td>
+                                    <td data-label="Barcodes"><input name="@($"new.codes.{n}")" class="input" autocomplete="off" data-next aria-label="Barcodes of the new pack" /></td>
+                                    <td data-label="Price (₱)" class="num"><input name="@($"new.price.{n}")" class="input input--num" inputmode="decimal" placeholder="0.00" aria-label="Price of the new pack" /></td>
+                                    <td></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
         <div class="button-row savebar">
             <button type="submit" class="btn btn-primary">Save changes</button>
             <a class="btn btn-secondary" href="products">Cancel</a>
@@ -107,6 +191,11 @@ else if (Product is { } p)
 
     private bool NotFound { get; set; }
 
+    [SupplyParameterFromQuery(Name = "added")]
+    private string? AddedText { get; set; }
+
+    private bool Added => AddedText == "1" && HttpMethods.IsGet(Http.Request.Method);
+
     private bool Saved { get; set; }
 
     private string? Error { get; set; }
@@ -125,35 +214,33 @@ else if (Product is { } p)
         }
     }
 
+    private static string Code(PortalProductEdit p, Guid? unit) => p.Units.FirstOrDefault(u => u.Id == unit)?.Code ?? "unit";
+
+    private static string Codes(PortalProductDetails d, Guid? unit) => string.Join(", ", d.Barcodes.Where(b => b.UnitId == unit).Select(b => b.Code));
+
+    private static IEnumerable<PortalBarcode> Barcodes(string? typed, Guid unit) =>
+        (typed ?? string.Empty).Split([',', ';', ' ', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(c => new PortalBarcode(c, unit));
+
     private async Task SaveAsync()
     {
-        var form = Http.Request.Form;
-        var prices = new Dictionary<string, decimal?>();
-        foreach (var key in form.Keys.Where(k => k.StartsWith("price.", StringComparison.Ordinal)))
+        if (Product is not { } p)
         {
-            var text = form[key].ToString().Replace(",", string.Empty, StringComparison.Ordinal).Replace("₱", string.Empty, StringComparison.Ordinal).Trim();
-            if (text.Length == 0)
-            {
-                prices[key["price.".Length..]] = null;
-            }
-            else if (decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount))
-            {
-                prices[key["price.".Length..]] = Math.Round(amount, 2);
-            }
-            else
-            {
-                Error = $"\"{form[key]}\" is not a price. Type it like 65.50.";
-                await LoadAsync();
-                return;
-            }
+            return;
         }
 
+        var form = Http.Request.Form;
         try
         {
+            var prices = new Dictionary<string, decimal?>();
+            foreach (var key in form.Keys.Where(k => k.StartsWith("price.", StringComparison.Ordinal)))
+            {
+                prices[key["price.".Length..]] = FormNumbers.Money(form[key], "a price");
+            }
+
             await Handler.SaveAsync((await Auth).User.Actor(), new PortalProductSave(Id,
                 long.TryParse(form["version"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : -1,
                 form["name"].ToString(), form["receiptName"].ToString(), Guid.TryParse(form["category"], out var cat) ? cat : null,
-                form["active"].ToString() == "true", prices));
+                form["active"].ToString() == "true", prices, Details(p, form, prices)));
             Saved = true;
         }
         catch (PortalCatalogException ex)
@@ -162,5 +249,40 @@ else if (Product is { } p)
         }
 
         await LoadAsync();
+    }
+
+    private static PortalProductDetails? Details(PortalProductEdit p, IFormCollection form, Dictionary<string, decimal?> prices)
+    {
+        if (p.Details is null || p.BaseUnitId is not { } baseUnit || !form.ContainsKey("sku"))
+        {
+            return null;
+        }
+
+        var packs = new List<PortalPack>();
+        var codes = Barcodes(form[$"codes.{baseUnit}"], baseUnit).ToList();
+        var removed = form["remove"].ToHashSet();
+        foreach (var key in form.Keys.Where(k => k.StartsWith("holds.", StringComparison.Ordinal)))
+        {
+            if (Guid.TryParse(key["holds.".Length..], out var unit) && !removed.Contains(unit.ToString()))
+            {
+                packs.Add(new PortalPack(unit, FormNumbers.Read(form[key], "how many the pack holds") ?? 0));
+                codes.AddRange(Barcodes(form[$"codes.{unit}"], unit));
+            }
+        }
+
+        var allStores = p.Prices.FirstOrDefault(c => c.StoreId is null)?.PriceListId;
+        for (var i = 0; i < 2; i++)
+        {
+            if (!Guid.TryParse(form[$"new.unit.{i}"], out var unit))
+            {
+                continue;
+            }
+
+            packs.Add(new PortalPack(unit, FormNumbers.Read(form[$"new.holds.{i}"], "how many the pack holds") ?? 0));
+            codes.AddRange(Barcodes(form[$"new.codes.{i}"], unit));
+            prices[$"{allStores}:{unit}"] = FormNumbers.Money(form[$"new.price.{i}"], "a price") ?? throw new PortalCatalogException("Type a price for the new pack.");
+        }
+
+        return new PortalProductDetails(form["sku"].ToString(), Guid.TryParse(form["tax"], out var tax) ? tax : Guid.Empty, form["override"].ToString() == "true", packs, codes);
     }
 }

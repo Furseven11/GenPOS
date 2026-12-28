@@ -1,0 +1,104 @@
+@page "/devices/{Id:guid}"
+@inject PortalDevicesHandler Handler
+@inject IPortalQueries Queries
+@inject UniversalPOS.Application.Abstractions.IClock Clock
+
+<PageTitle>Device · TindahanMate</PageTitle>
+
+<a class="back" href="stores"><Icon Name="arrow_back" /> My stores</a>
+@if (Row is not { } d)
+{
+    <h1 class="page-title">Device not found</h1>
+    <p><a href="devices">Back to devices</a></p>
+}
+else
+{
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">@d.Name</h1>
+            <p class="muted">@d.StoreName</p>
+        </div>
+        <Badge Kind="@DeviceState.Kind(d, Clock.UtcNow)" Text="@DeviceState.Text(d, Clock.UtcNow)" />
+    </div>
+    @if (Created is { } c)
+    {
+        <section class="card card--info" role="status">
+            <h2 class="card-title">Code for the new device</h2>
+            <p class="code-big">@c.Code</p>
+            <ol class="small">
+                <li><a href="install">Install the app</a> on the new device.</li>
+                <li>At first start choose "Link to account" and type this code. It joins @d.StoreName and downloads products, prices, staff and stock.</li>
+                <li>When it works and @d.Name has nothing left to upload, <a href="@($"devices/{d.Id}/block")">block @d.Name</a>.</li>
+            </ol>
+            <p class="small">Single use, valid until @Fmt.When(c.ExpiresAt, Zone). It is not stored in readable form, so write it down now.</p>
+        </section>
+    }
+    @if (Message is not null)
+    {
+        <p class="alert alert--error" role="alert">@Message</p>
+    }
+    <section class="card">
+        <h2 class="card-title">This device</h2>
+        <dl class="facts">
+            <div><dt>Last sync</dt><dd>@Fmt.When(d.LastSyncAt, Zone)</dd></div>
+            <div><dt>Last new record</dt><dd>@Fmt.When(d.LastUploadAt, Zone)</dd></div>
+            <div><dt>App</dt><dd>@d.AppVersion on @d.Platform</dd></div>
+            <div><dt>Records received</dt><dd>@Fmt.Count(d.Done + d.Waiting)</dd></div>
+            <div><dt>Set aside</dt><dd>@Fmt.Count(d.Parked)</dd></div>
+        </dl>
+        <p class="muted small after">Stock, prices and products belong to the store: <a href="stock?store=@d.StoreId">stock of @d.StoreName</a>, <a href="products">products and prices</a>.
+            Printer, scanner and the open shift are on the device itself.</p>
+    </section>
+    <section class="card card--narrow">
+        <h2 class="card-title">Replace this device</h2>
+        <p class="small">For a new phone, tablet or till that takes over from @d.Name. The new device joins @d.StoreName, and all uploaded records stay in the cloud.</p>
+        <p class="small muted">Sync @d.Name one last time first when it still works: sales that were never uploaded exist only on it. The new device starts its own invoice numbers. When your plan has no room for one more device, block the old one first.</p>
+        <form method="post" @formname="replace" @onsubmit="ReplaceAsync" class="form">
+            <AntiforgeryToken />
+            <div class="button-row">
+                <button type="submit" class="btn btn-primary">Make a code for the new device</button>
+                @if (!d.IsBlocked) { <a class="btn btn-secondary" href="@($"devices/{d.Id}/block")">Block this device</a> }
+            </div>
+        </form>
+    </section>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    private PortalDevice? Row { get; set; }
+
+    private TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+
+    private UniversalPOS.Application.Devices.CreatedActivationCode? Created { get; set; }
+
+    private string? Message { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        Row = (await Handler.ListAsync(actor)).FirstOrDefault(d => d.Id == Id);
+        Zone = PortalPeriod.Zone((await Queries.StoresAsync(actor.TenantId)).FirstOrDefault(s => s.Id == Row?.StoreId)?.TimeZone);
+    }
+
+    private async Task ReplaceAsync()
+    {
+        if (Row is null)
+        {
+            return;
+        }
+
+        try
+        {
+            Created = await Handler.CreateJoinCodeAsync((await Auth).User.Actor(), Row.StoreId, 24, $"Replaces {Row.Name}"[..Math.Min(100, Row.Name.Length + 9)]);
+        }
+        catch (Exception ex) when (ex is PortalNotFoundException or UniversalPOS.Application.Devices.CloudRequestException)
+        {
+            Message = ex.Message;
+        }
+    }
+}

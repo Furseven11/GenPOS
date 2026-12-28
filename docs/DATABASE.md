@@ -320,6 +320,10 @@ quantity, expires_at): pieces in a till's cart (movement_id zero) or sold but no
 `sync.stock_rules` (tenant + branch: last_piece_on, almost_out, offline_needs_manager, updated_by, updated_by_device, updated_at). Both forced RLS.
 Device: only the setting `sync.stock_rules` in `app_settings`.
 
+**Sprint 23 portal stock (server migration `S23_PortalStock`, docs/SPRINT-23.md)** — `reporting.portal_stock_documents` (id, tenant, branch, number unique
+per store, type, supplier, reference, reason, notes, posted_at, posted_by, reversal_of_id unique). Its lines are the `reporting.stock_movements` with its id as
+`document_id` and no device. Added only, never changed.
+
 **Sync & config (device)** — `sync_outbox` **S1** · `sync_inbox` **S1** · `sync_conflicts` **S1** ·
 `sync_cursors` **S1** · `document_sequences` **S1** (branch, terminal, doc type, prefix, next_value) ·
 `app_settings` **S1**.

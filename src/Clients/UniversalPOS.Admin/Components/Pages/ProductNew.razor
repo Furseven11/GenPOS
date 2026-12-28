@@ -1,0 +1,249 @@
+@page "/products/new"
+@using UniversalPOS.Domain.Catalog
+@inject PortalNewProductHandler Handler
+@inject NavigationManager Nav
+
+<PageTitle>Add product · TindahanMate</PageTitle>
+
+<a class="back" href="products"><Icon Name="arrow_back" /> Products</a>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Add product</h1>
+        <p class="muted">It appears on every device of your stores within moments while they are online, or on their next sync.</p>
+    </div>
+</div>
+
+@if (Error is not null)
+{
+    <p class="alert alert--error" role="alert">@Error</p>
+}
+
+@if (Form is { } f)
+{
+    @if (f.Units.Count == 0)
+    {
+        <section class="card"><p class="empty">Link and sync your first device before adding products here. It brings your units (piece, pack, kilo) to the portal.</p></section>
+        return;
+    }
+
+    <form method="post" @formname="newproduct" @onsubmit="AddAsync" class="form form--page form--split">
+        <AntiforgeryToken />
+        <input type="hidden" name="id" value="@ProductId" />
+        <section class="card">
+            <h2 class="card-title">Details</h2>
+            <label class="field">
+                <span class="field-label">Name</span>
+                <input name="name" class="input" value="@Typed("name")" maxlength="120" required autocomplete="off" />
+            </label>
+            <label class="field">
+                <span class="field-label">Name on the receipt (optional, up to 32 characters)</span>
+                <input name="receiptName" class="input" value="@Typed("receiptName")" maxlength="32" autocomplete="off" />
+            </label>
+            <label class="field">
+                <span class="field-label">SKU</span>
+                <input name="sku" class="input" value="@(Typed("sku") ?? f.Sku)" maxlength="40" required autocomplete="off" />
+            </label>
+            <label class="field">
+                <span class="field-label">Kind</span>
+                <select name="type" class="input">
+                    <option value="Stock" selected="@Chosen("type", "Stock", true)">Stock item (counted)</option>
+                    <option value="NonStock" selected="@Chosen("type", "NonStock")">Sold but not counted</option>
+                    <option value="Service" selected="@Chosen("type", "Service")">Service</option>
+                    @if (f.Areas.Any(a => a.Area is BusinessArea.Carinderia or BusinessArea.FastFood))
+                    {
+                        <option value="Menu" selected="@Chosen("type", "Menu")">Menu item (dish or drink)</option>
+                    }
+                </select>
+            </label>
+            <label class="field">
+                <span class="field-label">Category</span>
+                <select name="category" class="input">
+                    <option value="">No category</option>
+                    @foreach (var c in f.Categories)
+                    {
+                        <option value="@c.Id" selected="@Chosen("category", c.Id.ToString())">@c.Name</option>
+                    }
+                </select>
+            </label>
+            <label class="field">
+                <span class="field-label">Or a new category</span>
+                <input name="newCategory" class="input" value="@Typed("newCategory")" maxlength="100" autocomplete="off" />
+            </label>
+            <label class="field">
+                <span class="field-label">Tax</span>
+                <select name="tax" class="input">
+                    @foreach (var t in f.Taxes)
+                    {
+                        <option value="@t.Id" selected="@Chosen("tax", t.Id.ToString(), t.Code == DefaultTaxCategories.Vat)">@t.Name</option>
+                    }
+                </select>
+            </label>
+            @if (f.Areas.Count > 1)
+            {
+                <fieldset class="field field--set">
+                    <legend class="field-label">Show it under (none ticked: the usual place for its kind)</legend>
+                    @foreach (var a in f.Areas)
+                    {
+                        <label class="check"><input type="checkbox" name="area" value="@a.Area" checked="@IsTicked("area", a.Area.ToString())" /> <span>@a.Name</span></label>
+                    }
+                </fieldset>
+            }
+            <label class="check">
+                <input type="checkbox" name="override" value="true" checked="@IsTicked("override", "true")" />
+                <span>Cashiers may change its price on the till</span>
+            </label>
+        </section>
+
+        <section class="card">
+            <h2 class="card-title">Unit and price</h2>
+            <label class="field">
+                <span class="field-label">Counted and sold by</span>
+                <select name="unit" class="input">
+                    @foreach (var u in f.Units)
+                    {
+                        <option value="@u.Id" selected="@Chosen("unit", u.Id.ToString(), u.Code == "PC")">@u.Name (@u.Code)</option>
+                    }
+                </select>
+            </label>
+            <label class="field">
+                <span class="field-label">Price, all stores (₱, VAT included)</span>
+                <input name="price" class="input" inputmode="decimal" value="@Typed("price")" placeholder="0.00" required autocomplete="off" />
+            </label>
+            <label class="field">
+                <span class="field-label">Barcode (optional)</span>
+                <input name="barcode" class="input" value="@Typed("barcode")" maxlength="48" autocomplete="off" data-next />
+            </label>
+            <h3 class="field-label">By store</h3>
+            <p class="muted small">Leave a price empty to use the all-stores price. Opening stock is what is on the shelf now, for stock items.</p>
+            <div class="table-wrap">
+                <table class="table table--form">
+                    <thead><tr><th scope="col">Store</th><th scope="col" class="num">Own price (₱)</th><th scope="col" class="num">Opening stock</th><th scope="col" class="num">Cost of one (₱)</th></tr></thead>
+                    <tbody>
+                        @foreach (var s in f.Stores)
+                        {
+                            <tr>
+                                <td>@s.Name</td>
+                                <td data-label="Own price (₱)" class="num"><input name="@($"price.{s.Id}")" class="input input--num" inputmode="decimal" value="@Typed($"price.{s.Id}")" aria-label="@($"Price at {s.Name}")" /></td>
+                                <td data-label="Opening stock" class="num"><input name="@($"open.{s.Id}")" class="input input--num" inputmode="decimal" value="@Typed($"open.{s.Id}")" aria-label="@($"Opening stock at {s.Name}")" /></td>
+                                <td data-label="Cost of one (₱)" class="num"><input name="@($"cost.{s.Id}")" class="input input--num" inputmode="decimal" value="@Typed($"cost.{s.Id}")" aria-label="@($"Cost at {s.Name}")" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="card span-all">
+            <h2 class="card-title">Packs (optional)</h2>
+            <p class="muted small">Other sizes sold from the same stock, such as 1 box of 24 or 1 sack of 50 kilos.</p>
+            <div class="table-wrap">
+                <table class="table table--form">
+                    <thead><tr><th scope="col">Pack</th><th scope="col" class="num">Holds</th><th scope="col" class="num">Price (₱)</th><th scope="col">Barcode</th></tr></thead>
+                    <tbody>
+                        @for (var i = 0; i < PackRows; i++)
+                        {
+                            var n = i;
+                            <tr>
+                                <td>
+                                    <select name="@($"pack.unit.{n}")" class="input" aria-label="Pack">
+                                        <option value="">None</option>
+                                        @foreach (var u in f.Units)
+                                        {
+                                            <option value="@u.Id" selected="@Chosen($"pack.unit.{n}", u.Id.ToString())">@u.Name (@u.Code)</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td data-label="Holds" class="num"><input name="@($"pack.holds.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"pack.holds.{n}")" placeholder="e.g. 24" aria-label="How many it holds" /></td>
+                                <td data-label="Price (₱)" class="num"><input name="@($"pack.price.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"pack.price.{n}")" placeholder="0.00" aria-label="Price of the pack" /></td>
+                                <td data-label="Barcode"><input name="@($"pack.code.{n}")" class="input" value="@Typed($"pack.code.{n}")" maxlength="48" autocomplete="off" data-next aria-label="Barcode of the pack" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <div class="button-row savebar">
+            <button type="submit" class="btn btn-primary">Add product</button>
+            <a class="btn btn-secondary" href="products">Cancel</a>
+        </div>
+    </form>
+}
+
+@code {
+    private const int PackRows = 3;
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private PortalProductForm? Form { get; set; }
+
+    private Guid ProductId { get; set; } = Guid.CreateVersion7();
+
+    private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync() => Form = await Handler.FormAsync((await Auth).User.Actor());
+
+    private bool Again => HttpMethods.IsPost(Http.Request.Method);
+
+    private string? Typed(string key) => Again && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
+
+    private bool Chosen(string key, string value, bool usual = false) => Typed(key) is { } typed ? typed == value : usual && !Again;
+
+    private bool IsTicked(string key, string value) => Again && Http.Request.Form[key].Contains(value);
+
+    private async Task AddAsync()
+    {
+        var form = Http.Request.Form;
+        ProductId = Guid.TryParse(form["id"], out var id) ? id : ProductId;
+        try
+        {
+            var stores = Form!.Stores;
+            var prices = new Dictionary<Guid, decimal>();
+            var openings = new List<PortalOpening>();
+            foreach (var s in stores)
+            {
+                if (FormNumbers.Money(form[$"price.{s.Id}"], "a price") is { } own)
+                {
+                    prices[s.Id] = own;
+                }
+
+                if (FormNumbers.Read(form[$"open.{s.Id}"], "the opening stock") is { } quantity and not 0)
+                {
+                    openings.Add(new PortalOpening(s.Id, quantity, FormNumbers.Read(form[$"cost.{s.Id}"], "the cost") ?? 0));
+                }
+            }
+
+            var packs = new List<PortalNewPack>();
+            for (var i = 0; i < PackRows; i++)
+            {
+                if (Guid.TryParse(form[$"pack.unit.{i}"], out var unit))
+                {
+                    packs.Add(new PortalNewPack(unit, FormNumbers.Read(form[$"pack.holds.{i}"], "how many the pack holds") ?? 0,
+                        FormNumbers.Money(form[$"pack.price.{i}"], "a price"), form[$"pack.code.{i}"]));
+                }
+                else if ($"{form[$"pack.holds.{i}"]}{form[$"pack.price.{i}"]}{form[$"pack.code.{i}"]}".Trim().Length > 0)
+                {
+                    throw new PortalCatalogException("Choose a unit for each pack.");
+                }
+            }
+
+            var areas = form["area"].Aggregate(BusinessArea.None, (all, a) => Enum.TryParse<BusinessArea>(a, out var one) ? all | one : all);
+            await Handler.CreateAsync((await Auth).User.Actor(), new PortalProductNew(ProductId, form["sku"].ToString(), form["name"].ToString(), Typed("receiptName"),
+                Enum.TryParse<ProductType>(form["type"], out var type) && Enum.IsDefined(type) ? type : ProductType.Stock, Read("unit"), Read("tax"),
+                Guid.TryParse(form["category"], out var category) ? category : null, Typed("newCategory"), areas == BusinessArea.None ? null : areas,
+                form["override"].ToString() == "true", Typed("barcode"), FormNumbers.Money(form["price"], "the price"), prices, packs, openings));
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+            return;
+        }
+
+        Nav.NavigateTo($"products/{ProductId}?added=1");
+
+        Guid Read(string key) => Guid.TryParse(form[key], out var value) ? value : Guid.Empty;
+    }
+}
