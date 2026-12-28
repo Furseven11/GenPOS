@@ -107,6 +107,10 @@ public static class Routes
     /// <summary>This device is a self-ordering kiosk (docs/SPRINT-19.md).</summary>
     public const string Kiosk = "//kiosk";
 
+    // The menu (docs/SPRINT-25.md). The tools of each service have their own routes: see ServiceMenu ("store-products").
+    public const string Manage = "manage";
+    public const string Whole = "whole";
+
     // Pushed screens.
     public const string JoinAccount = "joinaccount";
     public const string KioskSetup = "setupkiosk";
@@ -140,7 +144,6 @@ public static class Routes
     public const string Transfer = "transfer";
 
     // Computers and gadgets (docs/SPRINT-14.md).
-    public const string Gadgets = "gadgets";
     public const string Serials = "serials";
     public const string Jobs = "jobs";
     public const string Job = "job";
@@ -165,6 +168,12 @@ public static class Routes
     public const string FoodTill = "foodtill";
 
     public const string ModeParameter = "mode";
+
+    /// <summary>Values of <see cref="ModeParameter"/> on the stock documents screen: count sheets only.</summary>
+    public const string CountMode = "count";
+
+    /// <summary>The item a new stock document starts with.</summary>
+    public const string ProductParameter = "product";
 
     public const string FoodMode = "food";
     public const string Sales = "sales";
@@ -192,13 +201,11 @@ public static class Routes
     public const string TodaysMenu = "todaysmenu";
     public const string FoodSettings = "foodsettings";
 
-    // One screen per business (docs/SPRINT-15.md), with Gadgets above.
-    public const string Store = "store";
-    public const string Carinderia = "carinderia";
-    public const string FastFood = "fastfood";
-
     /// <summary>Query parameter (a <c>BusinessArea</c>) that keeps a shared screen to the items of one business.</summary>
     public const string AreaParameter = "area";
+
+    /// <summary>Query parameter (a <c>ServiceTool</c>): which tool of the service a shared screen is.</summary>
+    public const string ToolParameter = "tool";
 
     /// <summary>Query parameter (a <c>ProductKind</c>) that keeps the product list to menu items or to goods and supplies.</summary>
     public const string KindParameter = "kind";
@@ -227,6 +234,9 @@ public static class Routes
     public const string PanelParameter = "panel";
 
     public const string OrdersPanel = "orders";
+
+    /// <summary>Value of <see cref="ModeParameter"/> on the product screen: it opens with the Add stock box ready.</summary>
+    public const string AddStockMode = "add";
     public const string Backup = "backup";
 
     /// <summary>Query parameter that carries the supplier of a new purchase order.</summary>

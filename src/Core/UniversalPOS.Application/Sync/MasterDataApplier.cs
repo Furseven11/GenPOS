@@ -147,7 +147,7 @@ public sealed class MasterDataApplier(
             var code = Text(p, "code") ?? string.Empty;
             if ((await branches.ListAsync(tenantId, ct)).FirstOrDefault(b => string.Equals(b.Code, code, StringComparison.OrdinalIgnoreCase)) is { } other)
             {
-                return $"Store code {code} is already used here by {other.Name}.";
+                return $"Branch code {code} is already used here by {other.Name}.";
             }
 
             local = new Branch(c.Id, tenantId, code, name, Text(p, "address"), at, Text(p, "timeZone") ?? BusinessProfile.DefaultTimeZone);
@@ -225,7 +225,7 @@ public sealed class MasterDataApplier(
             .Where(g => g != Guid.Empty).ToList();
         if (branchIds.FirstOrDefault(b => !localBranches.Contains(b)) is var missingBranch && missingBranch != Guid.Empty)
         {
-            return "Waiting for one of the user's stores.";
+            return "Waiting for one of the user's branches.";
         }
 
         var assignments = new List<(Guid RoleId, Guid? BranchId)>();

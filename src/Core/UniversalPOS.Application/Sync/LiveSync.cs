@@ -120,7 +120,7 @@ public sealed class LiveSync(IServiceScopeFactory scopes, SyncPushService sync, 
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                logger.LogInformation(ex, "Not connected to the store's other tills; trying again in {Seconds} s", wait.TotalSeconds);
+                logger.LogInformation(ex, "Not connected to the other counters of this branch; trying again in {Seconds} s", wait.TotalSeconds);
                 wasOffline = true;
                 pause = wait;
                 wait = wait * 2 > LongestWait ? LongestWait : wait * 2;

@@ -138,9 +138,9 @@ public sealed class StockTransfer : Entity, ITenantOwned
     {
         ArgumentNullException.ThrowIfNull(lines);
         RequireDraft();
-        if (Guard.NotEmpty(toBranchId, "The receiving store") == FromBranchId)
+        if (Guard.NotEmpty(toBranchId, "The receiving branch") == FromBranchId)
         {
-            throw new DomainException("Choose another store to send to.");
+            throw new DomainException("Choose another branch to send to.");
         }
 
         var list = lines.ToList();
@@ -150,8 +150,8 @@ public sealed class StockTransfer : Entity, ITenantOwned
         }
 
         ToBranchId = toBranchId;
-        FromStoreName = Guard.Required(fromStoreName, "Store name", 200);
-        ToStoreName = Guard.Required(toStoreName, "Store name", 200);
+        FromStoreName = Guard.Required(fromStoreName, "Branch name", 200);
+        ToStoreName = Guard.Required(toStoreName, "Branch name", 200);
         Notes = Guard.Optional(notes, "Notes", 300);
         for (var i = 0; i < list.Count; i++)
         {
@@ -168,7 +168,7 @@ public sealed class StockTransfer : Entity, ITenantOwned
         RequireDraft();
         if (ToBranchId == Guid.Empty)
         {
-            throw new DomainException("Choose the store to send to.");
+            throw new DomainException("Choose the branch to send to.");
         }
 
         if (_lines.Count == 0)
@@ -202,7 +202,7 @@ public sealed class StockTransfer : Entity, ITenantOwned
         ArgumentNullException.ThrowIfNull(lines);
         if (Status == StockTransferStatus.Cancelled)
         {
-            throw new DomainException("The sending store cancelled this transfer.");
+            throw new DomainException("The sending branch cancelled this transfer.");
         }
 
         if (!CanReceive)
@@ -210,7 +210,7 @@ public sealed class StockTransfer : Entity, ITenantOwned
             throw new DomainException("This transfer is already received.");
         }
 
-        CheckOpen(lines, "Only {0} {1} of {2} is still expected. If more arrived, the sending store makes another transfer for it.");
+        CheckOpen(lines, "Only {0} {1} of {2} is still expected. If more arrived, the sending branch makes another transfer for it.");
         if (moreComing && lines.All(l => l.QuantityInBase == Quantity.Zero))
         {
             throw new DomainException("Enter what arrived first.");
@@ -246,7 +246,7 @@ public sealed class StockTransfer : Entity, ITenantOwned
 
         if (_entries.Count > 0)
         {
-            throw new DomainException("The other store already received this transfer, so it can't be cancelled. Ask them to send the goods back.");
+            throw new DomainException("The other branch already received this transfer, so it can't be cancelled. Ask them to send the goods back.");
         }
     }
 
@@ -257,7 +257,7 @@ public sealed class StockTransfer : Entity, ITenantOwned
             ?? throw new DomainException("Receipt not found.");
         if (Problem == StockTransferProblem.None)
         {
-            throw new DomainException("A receipt can't be changed. To return goods, make a new transfer to the other store.");
+            throw new DomainException("A receipt can't be changed. To return goods, make a new transfer to the other branch.");
         }
 
         if (IsReversed(receipt))

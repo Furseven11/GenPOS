@@ -18,7 +18,7 @@ public sealed partial class FirstRunViewModel(CommandRunner runner, INavigator n
     public partial string BusinessCode { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string BranchName { get; set; } = "Main Store";
+    public partial string BranchName { get; set; } = "Main branch";
 
     [ObservableProperty]
     public partial string BranchCode { get; set; } = "MAIN";

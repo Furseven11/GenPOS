@@ -23,8 +23,8 @@ public sealed class Branch : AuditableEntity, ITenantOwned
         : base(id, createdAt, createdBy)
     {
         TenantId = Guard.NotEmpty(tenantId, nameof(tenantId));
-        Code = Guard.Code(code, "Store code");
-        Name = Guard.Required(name, "Store name", 200);
+        Code = Guard.Code(code, "Branch code");
+        Name = Guard.Required(name, "Branch name", 200);
         Address = Guard.Optional(address, nameof(address), 500);
         TimeZone = Guard.Required(timeZone, nameof(timeZone), 64);
         Status = BranchStatus.Active;
@@ -47,13 +47,13 @@ public sealed class Branch : AuditableEntity, ITenantOwned
 
     public void Rename(string name, DateTimeOffset now)
     {
-        Name = Guard.Required(name, "Store name", 200);
+        Name = Guard.Required(name, "Branch name", 200);
         Touch(now);
     }
 
     public void Update(string name, string? address, DateTimeOffset now)
     {
-        Name = Guard.Required(name, "Store name", 200);
+        Name = Guard.Required(name, "Branch name", 200);
         Address = Guard.Optional(address, nameof(address), 500);
         Touch(now);
     }
@@ -63,10 +63,10 @@ public sealed class Branch : AuditableEntity, ITenantOwned
     {
         if (!Enum.IsDefined(status))
         {
-            throw new DomainException("Unknown store status.");
+            throw new DomainException("Unknown branch status.");
         }
 
-        Name = Guard.Required(name, "Store name", 200);
+        Name = Guard.Required(name, "Branch name", 200);
         Address = Guard.Optional(address, nameof(address), 500);
         Status = status;
         AdoptRemoteVersion(rowVersion, updatedAt);

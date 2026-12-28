@@ -202,7 +202,7 @@ public sealed class DeviceCloudLinkHandler(
         var actor = await EnsureOwnerAsync(command.OwnerPassword, cancellationToken);
         var tenant = await tenants.GetAsync(actor.TenantId, cancellationToken) ?? throw new ValidationException("Business not found.");
         var profile = await profiles.GetByTenantAsync(actor.TenantId, cancellationToken) ?? throw new ValidationException("Business profile not found.");
-        var branch = await branches.GetAsync(actor.BranchId, cancellationToken) ?? throw new ValidationException("Store not found.");
+        var branch = await branches.GetAsync(actor.BranchId, cancellationToken) ?? throw new ValidationException("Branch not found.");
         var device = await devices.GetAsync(actor.DeviceId, cancellationToken) ?? throw new ValidationException("Device not found.");
         if (await GetStatusAsync(cancellationToken) is { IsLinked: true, RevokedAt: null })
         {

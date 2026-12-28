@@ -43,7 +43,7 @@ public sealed partial class PurchaseOrderViewModel : StockPickerViewModel
         };
     }
 
-    public StockProductPicker Picker { get; } = new();
+    public StockProductPicker Picker => field ??= new(this);
 
     public ObservableCollection<PurchaseOrderLineRow> Lines { get; } = [];
 
@@ -83,6 +83,7 @@ public sealed partial class PurchaseOrderViewModel : StockPickerViewModel
     public async Task LoadAsync(Guid? orderId, Guid? supplierId)
     {
         _orderId = orderId;
+        await LoadCategoriesAsync(Picker);
         if (orderId is not { } id)
         {
             _supplierId = supplierId ?? Guid.Empty;

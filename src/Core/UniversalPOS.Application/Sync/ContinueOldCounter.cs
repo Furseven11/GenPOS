@@ -119,7 +119,7 @@ public sealed class ContinueOldCounterHandler(
     {
         if (await vault.GetAsync(ct) is null)
         {
-            throw new ValidationException("Link this counter to the cloud account first (Settings › Cloud account).");
+            throw new ValidationException("Link this counter to the cloud account first (App settings › Cloud account).");
         }
     }
 

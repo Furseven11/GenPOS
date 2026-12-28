@@ -21,6 +21,7 @@
                     <controls:AppIcon Name="{x:Static icons:Icons.Scan}" Size="24" />
                 </Grid>
             </Grid>
+            <controls:CategoryBar BindingContext="{Binding Categories}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" />
             <CollectionView ItemsSource="{Binding Matches}" IsVisible="{Binding HasMatches}" SelectionMode="None">

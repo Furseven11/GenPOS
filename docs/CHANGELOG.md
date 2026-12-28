@@ -3,6 +3,16 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.36.0: new menu (unreleased) — minor
+
+- The menu is *Home, Sell, Manage, Whole business*. Under Manage every service has the same tools in the same order: Products, Stock, Orders, Reports,
+  Settings (docs/SPRINT-25.md). A sidebar on a PC, a bar at the bottom on phones and the Z108.
+- The product page starts with *Change price* and *Add stock*. Stock shows out and low items first, with *Add* beside each.
+- Category buttons on every list of items, with only the categories that the service uses.
+- *Branch* is a place, *Counter* is one POS, *Store* is only the grocery service. Codes and records keep their names.
+- Phones that darken apps by themselves no longer do it to this one, so typed text stays readable.
+- No migration, no server update, no new package. No change to receipts, totals or tax.
+
 ## Server: manage products and stock on the owner portal (unreleased) — minor
 
 - The portal adds products with packs, barcodes, prices per store and opening stock, and changes SKU, tax, packs and barcodes (docs/SPRINT-23.md).

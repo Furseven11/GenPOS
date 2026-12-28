@@ -78,7 +78,7 @@ public sealed class PostRestoreHandler(
             var deviceId = ctx.DeviceId;
             if (restore.Mode == RestoreMode.CopyMasterData && ctx.DeviceId == m.DeviceId)
             {
-                var branch = await branches.GetAsync(ctx.BranchId, ct) ?? throw new ValidationException("The file's store is missing.");
+                var branch = await branches.GetAsync(ctx.BranchId, ct) ?? throw new ValidationException("The file's branch is missing.");
                 var device = new Device(ids.NewId(), branch, deviceName, platform, appVersion, now);
                 devices.Add(device);
                 await settings.SetAsync(AppSettingKeys.CurrentDeviceId, device.Id.ToString(), ct);

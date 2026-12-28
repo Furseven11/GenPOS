@@ -79,7 +79,7 @@ public sealed class TransferSyncHandler(ICloudTransferStore store, IClock clock)
             StockTransferApplier.EntryKind, payload.Type, deviceId, JsonSerializer.Serialize(payload, TransferEntryPayload.Json), payload.OccurredAt, now),
             cancellationToken);
         return grant.Refused
-            ? throw new CancelTransferException("The other store already received this transfer, so it can't be cancelled. Ask them to send the goods back.")
+            ? throw new CancelTransferException("The other branch already received this transfer, so it can't be cancelled. Ask them to send the goods back.")
             : new CancelTransferResponse(grant.EntryId);
     }
 
@@ -91,7 +91,7 @@ public sealed class TransferSyncHandler(ICloudTransferStore store, IClock clock)
             var sent = JsonSerializer.Deserialize<TransferSentPayload>(e.PayloadJson, TransferEntryPayload.Json)!;
             if (sent.BranchId != branchId || sent.DeviceId != e.SourceDeviceId)
             {
-                return "A transfer is recorded by the device and store that send it.";
+                return "A transfer is recorded by the device and branch that send it.";
             }
 
             if (Check(() => sent.ToTransfer(clock.UtcNow)) is { } wrong)
@@ -123,7 +123,7 @@ public sealed class TransferSyncHandler(ICloudTransferStore store, IClock clock)
         var byReceiver = entry.Type is nameof(StockTransferEntryType.Receipt) or nameof(StockTransferEntryType.ReceiptReversal);
         if (branchId != (byReceiver ? header.ToBranchId : header.FromBranchId))
         {
-            return byReceiver ? "Only the receiving store can receive this transfer." : "Only the sending store can cancel or settle this transfer.";
+            return byReceiver ? "Only the receiving branch can receive this transfer." : "Only the sending branch can cancel or settle this transfer.";
         }
 
         await store.AppendAsync(new CloudTransferEvent(entry.Id, entry.TransferId, tenantId, header.FromBranchId, header.ToBranchId,

@@ -18,6 +18,9 @@ public sealed record TransferListRow(Guid Id, string Title, string Detail, strin
 /// <summary>Stock transfers this store sends and receives (docs/SPRINT-13.md).</summary>
 public sealed partial class TransfersViewModel(CommandRunner runner, INavigator navigator) : PageViewModel(runner)
 {
+    /// <summary>The service this screen was opened for; its items come first on a new transfer.</summary>
+    public UniversalPOS.Domain.Catalog.BusinessArea? Area { get; set; }
+
     public ObservableCollection<TransferListRow> Transfers { get; } = [];
 
     [ObservableProperty]
@@ -68,7 +71,7 @@ public sealed partial class TransfersViewModel(CommandRunner runner, INavigator 
 
         Summary = string.Join(" · ", new[]
         {
-            loaded.List.ValueOnTheWay is { } v and > 0 ? $"On the way from this store: {Numbers.Money(v)}" : string.Empty,
+            loaded.List.ValueOnTheWay is { } v and > 0 ? $"On the way from this branch: {Numbers.Money(v)}" : string.Empty,
             loaded.List.LostThisYear is { } lost and > 0 ? $"Lost in transit this year: {Numbers.Money(lost)}" : string.Empty,
         }.Where(x => x.Length > 0));
     }
@@ -96,11 +99,11 @@ public sealed partial class TransfersViewModel(CommandRunner runner, INavigator 
         }
 
         SelectedTransfer = null;
-        await navigator.GoToAsync(Routes.Transfer, new Dictionary<string, object> { [Routes.IdParameter] = row.Id });
+        await navigator.GoToAsync(Routes.Transfer, AreaQuery.With(Area, (Routes.IdParameter, row.Id)));
     }
 
     [RelayCommand]
-    private Task NewAsync() => navigator.GoToAsync(Routes.Transfer);
+    private Task NewAsync() => navigator.GoToAsync(Routes.Transfer, AreaQuery.With(Area));
 
     private sealed record Loaded(StockTransferList List, bool OtherStores);
 }

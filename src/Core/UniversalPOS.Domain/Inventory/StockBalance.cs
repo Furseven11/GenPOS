@@ -145,7 +145,7 @@ public sealed class StockBalance : Entity, ITenantOwned
         ArgumentNullException.ThrowIfNull(movement);
         if (movement.ProductId != ProductId || movement.BranchId != BranchId)
         {
-            throw new DomainException("The movement is for another product or store.");
+            throw new DomainException("The movement is for another product or branch.");
         }
 
         var delta = movement.QuantityDelta.Value;

@@ -71,6 +71,7 @@ public partial class TillPage : ContentPage, IQueryAttributable
     {
         ArgumentNullException.ThrowIfNull(query);
         _viewModel.SetMode(query.TryGetValue(Routes.ModeParameter, out var mode) && mode is string m && m == Routes.FoodMode);
+        _viewModel.Area = query.AreaOf();
         _openOrders = query.TryGetValue(Routes.PanelParameter, out var panel) && panel is string p && p == Routes.OrdersPanel;
         Guid? Id(string key) => query.TryGetValue(key, out var value) && value is Guid id ? id : null;
         _agreed = (Id(Routes.QuotationParameter), Id(Routes.ReservationParameter), Id(Routes.JobParameter));

@@ -52,7 +52,7 @@ public sealed class LastPieceSettingsHandler(
 
         if (decider is null || await vault.GetAsync(cancellationToken) is null)
         {
-            throw new ValidationException("Link this device to your cloud account first. The check works between the tills of a store.");
+            throw new ValidationException("Link this device to your cloud account first. The check works between the counters of a branch.");
         }
 
         var before = await ReadAsync(settings, cancellationToken);

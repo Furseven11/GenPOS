@@ -129,7 +129,7 @@ public sealed partial class TransferViewModel(
     SyncCenter sync,
     ILogger<TransferViewModel> logger) : StockPickerViewModel(runner)
 {
-    public StockProductPicker Picker { get; } = new();
+    public StockProductPicker Picker => field ??= new(this);
 
     public ObservableCollection<Option> Stores { get; } = [];
 
@@ -190,7 +190,7 @@ public sealed partial class TransferViewModel(
 
     public string CountHint => CanReceive
         ? "Scan the items or type how many arrived. If everything is there, tap All arrived."
-        : "Put back goods that never left this store. Record the rest as a loss.";
+        : "Put back goods that never left this branch. Record the rest as a loss.";
 
     [ObservableProperty]
     public partial string ScanText { get; set; } = string.Empty;
@@ -260,7 +260,7 @@ public sealed partial class TransferViewModel(
         Problem = v.Problem switch
         {
             StockTransferProblem.ReceivedTwice => "More was received than was sent, usually because two devices received it. A manager takes one receipt back below, on the device that recorded it.",
-            StockTransferProblem.ReceivedAfterCancel => "The sending store cancelled this transfer before the receipt arrived. A manager takes the receipt back below, on the device that recorded it.",
+            StockTransferProblem.ReceivedAfterCancel => "The sending branch cancelled this transfer before the receipt arrived. A manager takes the receipt back below, on the device that recorded it.",
             _ => string.Empty,
         };
         CanReceive = v.CanReceive;
@@ -322,12 +322,6 @@ public sealed partial class TransferViewModel(
     };
 
     // ---- Draft -------------------------------------------------------------------------------------------------------
-
-    [RelayCommand]
-    private Task FindProductAsync() => FindAsync(Picker);
-
-    [RelayCommand]
-    private Task ChooseResultAsync(ListRow row) => ChooseAsync(Picker, row);
 
     protected override void OnChosen(StockProductPicker picker)
     {
@@ -402,7 +396,7 @@ public sealed partial class TransferViewModel(
     {
         if (SelectedStore is not { } store)
         {
-            ErrorMessage = "Choose the store to send to.";
+            ErrorMessage = "Choose the branch to send to.";
             return;
         }
 
@@ -413,7 +407,7 @@ public sealed partial class TransferViewModel(
         }
 
         if (await navigator.ConfirmAsync("Send transfer",
-                $"The goods leave this store's stock now and are on the way to {store.Title} until they count them. Send now?", "Send", "Not yet"))
+                $"The goods leave this branch's stock now and are on the way to {store.Title} until they count them. Send now?", "Send", "Not yet"))
         {
             await SaveAsync(send: true);
         }
@@ -423,7 +417,7 @@ public sealed partial class TransferViewModel(
     {
         if (SelectedStore is not { } store)
         {
-            ErrorMessage = "Choose the store to send to.";
+            ErrorMessage = "Choose the branch to send to.";
             return;
         }
 
@@ -501,7 +495,7 @@ public sealed partial class TransferViewModel(
         var rows = Counts.Where(c => c.ProductId == hit.ProductId).ToList();
         if (rows.Count == 0)
         {
-            ErrorMessage = $"{hit.Name} is not on this transfer. Set it aside and tell the sending store.";
+            ErrorMessage = $"{hit.Name} is not on this transfer. Set it aside and tell the sending branch.";
             return;
         }
 
@@ -548,7 +542,7 @@ public sealed partial class TransferViewModel(
 
             moreComing = answer == later;
         }
-        else if (!await navigator.ConfirmAsync("Receive", "Everything arrived. Add it to this store's stock?", "Receive", "Not yet"))
+        else if (!await navigator.ConfirmAsync("Receive", "Everything arrived. Add it to this branch's stock?", "Receive", "Not yet"))
         {
             return;
         }
@@ -559,12 +553,12 @@ public sealed partial class TransferViewModel(
         {
             await DoneAsync(id, missingRows.Count == 0 ? "Received. Stock is updated."
                 : moreComing ? "Stock is updated. The transfer stays open for the rest."
-                : "Stock is updated. The sending store settles what is missing.");
+                : "Stock is updated. The sending branch settles what is missing.");
         }
     }
 
     [RelayCommand]
-    private Task PutBackAsync() => SettleAsync(putBack: true, "Put back", "The goods never left: add them back to this store's stock?", "Back in stock.");
+    private Task PutBackAsync() => SettleAsync(putBack: true, "Put back", "The goods never left: add them back to this branch's stock?", "Back in stock.");
 
     [RelayCommand]
     private Task RecordLossAsync() => SettleAsync(putBack: false, "Record loss", "Record these goods as lost or damaged on the way? This can't be changed afterwards.",
@@ -601,7 +595,7 @@ public sealed partial class TransferViewModel(
     private async Task CancelTransferAsync()
     {
         if (TransferId is { } id
-            && await navigator.ConfirmAsync("Cancel transfer", "The goods go back into this store's stock. Cancel this transfer?", "Cancel transfer", "Keep it")
+            && await navigator.ConfirmAsync("Cancel transfer", "The goods go back into this branch's stock. Cancel this transfer?", "Cancel transfer", "Keep it")
             && await RunAsync((sp, approvalId) => sp.GetRequiredService<StockTransferHandler>().CancelAsync(new CancelStockTransferCommand(id, approvalId))))
         {
             await DoneAsync(id, "Transfer cancelled. The goods are back in stock.");

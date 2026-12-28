@@ -91,7 +91,7 @@ public sealed partial class CartPricer(
         if (cart.OrderType != OrderType.None && food is not { Enabled: true })
         {
             // Dine-in, take-out and delivery belong to the Carinderia till; a store sale never carries them.
-            throw new ValidationException("Dine-in, take-out and delivery need food service switched on (Settings › Carinderia and restaurant).");
+            throw new ValidationException("Dine-in, take-out and delivery need food service switched on (App settings › Carinderia and restaurant).");
         }
 
         var extras = await GadgetsAsync(actor, cart, now, ct);

@@ -224,7 +224,7 @@ public sealed class SyncPushService(
         var sp = scope.ServiceProvider;
         if (await sp.GetRequiredService<DeviceAccessState>().GetRevokedAtAsync(ct) is not null)
         {
-            return new SyncRunResult(0, 0, 0, "The cloud no longer accepts this device. The owner can reconnect it in Settings › Cloud account.");
+            return new SyncRunResult(0, 0, 0, "The cloud no longer accepts this device. The owner can reconnect it in App settings › Cloud account.");
         }
 
         await RecordAsync(sp, AppSettingKeys.SyncLastAttemptAt, Now(), ct);
@@ -432,7 +432,7 @@ public sealed record SyncStatusView(
 
 public sealed record SetSyncWarningCommand(int Hours);
 
-/// <summary>Device side: the Sync screen (Settings › Sync) and the "not synced" warning.</summary>
+/// <summary>Device side: the Sync screen (App settings › Sync) and the "not synced" warning.</summary>
 public sealed class SyncStatusHandler(
     IAuthorizationService authorization,
     IOutboxSender outbox,

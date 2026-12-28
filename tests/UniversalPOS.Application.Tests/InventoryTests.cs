@@ -67,6 +67,31 @@ public sealed class InventoryTests : IDisposable
         PostAsync(StockDocumentType.Delivery, [new StockLineInput(productId, unitId, qty, cost)], supplier: "NFA Trading");
 
     [Fact]
+    public async Task Add_stock_on_the_product_is_a_delivery_at_the_cost_typed_or_the_present_average()
+    {
+        await SetUpAsync();
+        var rice = await RiceAsync();
+
+        // Nothing to take the cost from yet, so it is asked for and nothing is saved.
+        (await Should.ThrowAsync<ValidationException>(() => Inventory.AddStockAsync(new AddStockCommand(rice, Unit("KG"), 5m))))
+            .Message.ShouldContain("Type what one costs you");
+        Store.Movements.ShouldNotContain(m => m.ProductId == rice);
+
+        await Inventory.AddStockAsync(new AddStockCommand(rice, Unit("SACK"), 1m, 1250m)); // 25 kg at 50.00
+        await Inventory.AddStockAsync(new AddStockCommand(rice, Unit("SACK"), 1m));        // 25 kg at the average
+
+        Balance(rice).OnHand.Value.ShouldBe(50m);
+        Balance(rice).AverageCost.Amount.ShouldBe(50m);
+        Store.Movements.Count(m => m.ProductId == rice && m.Type == StockMovementType.Receipt).ShouldBe(2);
+        await Should.ThrowAsync<ValidationException>(() => Inventory.AddStockAsync(new AddStockCommand(rice, Unit("KG"), 0m)));
+
+        await SignIn.SignOutAsync();
+        await SignIn.SignInWithPinAsync("carl", CashierPin);
+        await Should.ThrowAsync<Exception>(() => Inventory.AddStockAsync(new AddStockCommand(rice, Unit("KG"), 5m)));
+        Balance(rice).OnHand.Value.ShouldBe(50m);
+    }
+
+    [Fact]
     public async Task Deliveries_by_the_sack_add_base_units_re_average_the_cost_and_keep_a_cost_lot_each()
     {
         await SetUpAsync();

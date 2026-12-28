@@ -44,7 +44,20 @@ public sealed partial class StockCountViewModel(CommandRunner runner, INavigator
     private readonly List<CountLineRow> _all = [];
     private Guid _documentId;
 
+    /// <summary>The items of the chosen category; null = all.</summary>
+    private IReadOnlySet<Guid>? _inCategory;
+
     public ObservableCollection<CountLineRow> Lines { get; } = [];
+
+    /// <summary>The service that is counted; null = the whole branch.</summary>
+    public UniversalPOS.Domain.Catalog.BusinessArea? Area { get; set; }
+
+    /// <summary>Shows one category of the sheet at a time, so two people can count different shelves.</summary>
+    public CategoryFilter Categories => field ??= new(async () =>
+    {
+        _inCategory = await Categories.ItemsAsync(Runner);
+        ApplyFilter();
+    });
 
     [ObservableProperty]
     public partial string Heading { get; set; } = "Stock count";
@@ -79,6 +92,7 @@ public sealed partial class StockCountViewModel(CommandRunner runner, INavigator
             _all.Add(new CountLineRow(l.ProductId, l.Name, l.Sku + expected, l.BaseUnitCode, l.Expected, l.Counted));
         }
 
+        await Categories.LoadAsync(Runner, Area, stockOnly: true);
         ApplyFilter();
     }
 
@@ -88,9 +102,9 @@ public sealed partial class StockCountViewModel(CommandRunner runner, INavigator
     {
         var words = (Filter ?? string.Empty).Trim();
         Lines.Clear();
-        foreach (var l in _all.Where(l => words.Length == 0
+        foreach (var l in _all.Where(l => _inCategory?.Contains(l.ProductId) != false && (words.Length == 0
                                          || l.Name.Contains(words, StringComparison.CurrentCultureIgnoreCase)
-                                         || l.Detail.Contains(words, StringComparison.CurrentCultureIgnoreCase)))
+                                         || l.Detail.Contains(words, StringComparison.CurrentCultureIgnoreCase))))
         {
             Lines.Add(l);
         }

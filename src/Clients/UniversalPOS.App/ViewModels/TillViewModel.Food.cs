@@ -103,7 +103,7 @@ public sealed partial class TillViewModel
     /// <summary>Asks for the delivery channel and the app's order number. False when the cashier cancels.</summary>
     private async Task<bool> AskChannelAsync()
     {
-        const string none = "No channel (own delivery, store prices)";
+        const string none = "No channel (own delivery, branch prices)";
         var channels = _food.ChannelList.Where(c => c.Active).ToList();
         var pick = await _navigator.ChooseAsync("Delivery channel", [.. channels.Select(c => c.Name), none]);
         if (pick is null)

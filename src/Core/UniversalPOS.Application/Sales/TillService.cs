@@ -1,6 +1,7 @@
 using System.Globalization;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Identity;
@@ -92,39 +93,26 @@ public sealed class TillService(
     /// <summary>
     /// Top-level categories for the till chips. <paramref name="which"/> keeps only the categories that hold items for that
     /// till: menu items for the Carinderia till, everything else for the Sell till (food service on).
+    /// <paramref name="area"/> keeps the Sell till to one service.
     /// </summary>
-    public async Task<IReadOnlyList<TillCategory>> ListCategoriesAsync(TillProducts which = TillProducts.All, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<TillCategory>> ListCategoriesAsync(TillProducts which = TillProducts.All, CancellationToken cancellationToken = default,
+        BusinessArea? area = null)
     {
         var actor = authorization.RequireSignedIn();
         var all = await categories.ListAsync(actor.TenantId, cancellationToken);
-        HashSet<Guid>? keep = null;
-        if (which != TillProducts.All)
+        if (which == TillProducts.All && area is null)
         {
-            var parents = all.ToDictionary(c => c.Id, c => c.ParentId);
-            var modules = await pricer.ModulesAsync(actor.TenantId, cancellationToken);
-            IEnumerable<Guid> used = which == TillProducts.MenuOnly
-                ? [.. await products.ListCategoryIdsAsync(actor.TenantId, ProductType.Menu, null, Lists(BusinessArea.Carinderia, modules), cancellationToken),
-                    .. await products.ListCategoryIdsAsync(actor.TenantId, null, ProductType.Menu, CarinderiaGoods, cancellationToken)]
-                : await products.ListCategoryIdsAsync(actor.TenantId, null, ProductType.Menu, Lists(SellTill, modules), cancellationToken);
-            keep = [];
-            foreach (var id in used)
-            {
-                // Roll up to the top-level category (at most three levels, guarded against loops).
-                var top = id;
-                for (var i = 0; i < 5 && parents.GetValueOrDefault(top) is { } parent; i++)
-                {
-                    top = parent;
-                }
-
-                keep.Add(top);
-            }
+            return [.. all.Where(c => c.IsActive && c.ParentId is null).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(c => new TillCategory(c.Id, c.Name))];
         }
 
-        return all
-            .Where(c => c.IsActive && c.ParentId is null && (keep is null || keep.Contains(c.Id)))
-            .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(c => new TillCategory(c.Id, c.Name))
-            .ToList();
+        var modules = await pricer.ModulesAsync(actor.TenantId, cancellationToken);
+        IEnumerable<Guid> used = which == TillProducts.MenuOnly
+            ? [.. await products.ListCategoryIdsAsync(actor.TenantId, ProductType.Menu, null, Lists(BusinessArea.Carinderia, modules), cancellationToken),
+                .. await products.ListCategoryIdsAsync(actor.TenantId, null, ProductType.Menu, CarinderiaGoods, cancellationToken)]
+            : await products.ListCategoryIdsAsync(actor.TenantId, null, which == TillProducts.ExceptMenu ? ProductType.Menu : null,
+                Lists(area ?? SellTill, modules), cancellationToken);
+        return [.. CategoryTree.TopLevel(all, used).Select(c => new TillCategory(c.Id, c.Name))];
     }
 
     public async Task<IReadOnlyList<PaymentMethodSetting>> ListPaymentMethodsAsync(CancellationToken cancellationToken = default)
@@ -185,12 +173,12 @@ public sealed class TillService(
     /// <paramref name="exceptMenu"/> leaves menu items out (the Sell till while food service is on).
     /// </summary>
     public async Task<IReadOnlyList<TillTile>> ListTilesAsync(string? text, Guid? categoryId, int take = DefaultTileCount,
-        CancellationToken cancellationToken = default, bool menuOnly = false, bool exceptMenu = false)
+        CancellationToken cancellationToken = default, bool menuOnly = false, bool exceptMenu = false, BusinessArea? only = null)
     {
         var actor = authorization.RequireSignedIn();
         take = Math.Clamp(take, 1, 200);
         var modules = await pricer.ModulesAsync(actor.TenantId, cancellationToken);
-        var area = menuOnly ? Lists(BusinessArea.Carinderia, modules) : exceptMenu ? Lists(SellTill, modules) : null;
+        var area = menuOnly ? Lists(BusinessArea.Carinderia, modules) : exceptMenu || only is not null ? Lists(only ?? SellTill, modules) : null;
         ProductType? type = menuOnly ? ProductType.Menu : null;
         ProductType? except = exceptMenu && !menuOnly ? ProductType.Menu : null;
 

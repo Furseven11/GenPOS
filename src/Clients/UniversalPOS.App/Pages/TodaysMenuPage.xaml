@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.TodaysMenuPage"
              x:DataType="vm:TodaysMenuViewModel"
@@ -15,6 +16,7 @@
             <Button Grid.Column="2" Text="Add dish" Style="{StaticResource SecondaryButton}" Command="{Binding AddMenuItemCommand}" LineBreakMode="NoWrap" />
         </Grid>
         <VerticalStackLayout Grid.Row="3" Spacing="4">
+            <controls:CategoryBar BindingContext="{Binding Categories}" />
             <Label Text="{Binding SummaryText}" FontAttributes="Bold" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />

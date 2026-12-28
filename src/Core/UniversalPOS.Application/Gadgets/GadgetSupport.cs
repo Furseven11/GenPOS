@@ -53,7 +53,7 @@ public sealed class GadgetSupport(
         await licences.EnsureFeatureAsync(Domain.Licensing.PlanFeatures.Gadgets, ct);
         if (!(await licences.ModulesAsync(foodSettings, tenantId, ct)).Gadgets)
         {
-            throw new ValidationException("Computers and gadgets is off for this store. It can be turned on in Settings › What does this store sell?");
+            throw new ValidationException("Computers and gadgets is off for this branch. It can be turned on in App settings › What does this branch sell?");
         }
 
         await licences.EnsureCanSellAsync(ct);

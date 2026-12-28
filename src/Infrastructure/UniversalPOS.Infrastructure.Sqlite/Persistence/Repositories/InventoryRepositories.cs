@@ -38,7 +38,8 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
                 parameters.Add(new SqliteParameter($"$c{i}", Key(id)));
                 return $"$c{i}";
             }).ToList();
-            where.Append(names.Count == 0 ? " AND 0" : $" AND p.category_id IN ({string.Join(", ", names)})");
+            var none = query.CategoryIds.Contains(Guid.Empty) ? " OR p.category_id IS NULL" : string.Empty;
+            where.Append(names.Count == 0 ? " AND 0" : $" AND (p.category_id IN ({string.Join(", ", names)}){none})");
         }
 
         if (query.Area is { } area)
@@ -73,9 +74,9 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
                 "COALESCE(b.average_cost, 0) AS average_cost, COALESCE(b.value, 0) AS value, COALESCE(b.reorder_level, 0) AS reorder_level, " +
                 $"CASE WHEN {status} THEN 1 ELSE 0 END AS m, SUM(CASE WHEN {status} THEN 1 ELSE 0 END) OVER () AS matching, " +
                 $"SUM(CASE WHEN {isLow} THEN 1 ELSE 0 END) OVER () AS low, SUM(CASE WHEN {isOut} THEN 1 ELSE 0 END) OVER () AS out_count, " +
-                $"SUM(COALESCE(b.value, 0)) OVER () AS total {from}";
+                $"SUM(COALESCE(b.value, 0)) OVER () AS total, CASE WHEN {isOut} THEN 0 WHEN {isLow} THEN 1 ELSE 2 END AS level {from}";
             await using (var cmd = Command(connection, parameters,
-                $"SELECT * FROM ({inner}) ORDER BY m DESC, name COLLATE NOCASE LIMIT $take"))
+                $"SELECT * FROM ({inner}) ORDER BY m DESC, {(query.LowFirst ? "level, " : string.Empty)}name COLLATE NOCASE LIMIT $take"))
             await using (var r = await cmd.ExecuteReaderAsync(cancellationToken))
             {
                 // Matching rows come first; a first row that does not match still carries the totals.

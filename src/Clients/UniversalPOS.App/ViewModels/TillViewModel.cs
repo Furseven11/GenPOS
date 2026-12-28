@@ -369,8 +369,59 @@ public sealed partial class TillViewModel : PageViewModel
 
     private ReceiptDocument? _lastReceipt;
 
+    /// <summary>The service on sale: the tiles and categories are its own. A search and a scan still find every item.</summary>
+    public UniversalPOS.Domain.Catalog.BusinessArea? Area { get; set; }
+
+    /// <summary>
+    /// The menu is one tap away on every screen, so leaving a sale with items asks what to do with them. False = stay here.
+    /// </summary>
+    private async Task<bool> MayLeaveAsync()
+    {
+        const string hold = "Hold it and go";
+        const string clear = "Clear it and go";
+        const string save = "Save the order and go";
+        const string forget = "Go without saving the changes";
+        if (_lines.Count == 0 || Panel == TillPanel.Done)
+        {
+            return true;
+        }
+
+        if (HasOrder)
+        {
+            // An order without changes stays under Orders as it is.
+            return !_orderDirty || await _navigator.ChooseAsync("This order has changes that are not saved", [save, forget]) switch
+            {
+                save => await SaveOrderCoreAsync() is not null,
+                forget => true,
+                _ => false,
+            };
+        }
+
+        if (_selfOrderId is not null)
+        {
+            return true; // still under Waiting to pay
+        }
+
+        switch (await _navigator.ChooseAsync("This sale is not paid yet", [hold, clear]))
+        {
+            case hold:
+                await HoldAsync();
+                return _lines.Count == 0;
+            case clear:
+                ResetCart();
+                return true;
+            default:
+                return false;
+        }
+    }
+
     public async Task LoadAsync()
     {
+        if (AppChrome.Current is { } chrome)
+        {
+            chrome.BeforeLeavingSale = MayLeaveAsync;
+        }
+
         _scanner.BarcodeScanned -= OnBarcodeScanned;
         _scanner.BarcodeScanned += OnBarcodeScanned;
         await RefreshShiftAsync();
@@ -393,7 +444,7 @@ public sealed partial class TillViewModel : PageViewModel
             return;
         }
 
-        var (cats, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<TillService>().ListCategoriesAsync(TileFilter));
+        var (cats, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<TillService>().ListCategoriesAsync(TileFilter, default, Area));
         ErrorMessage = error;
         Categories.Clear();
         Categories.Add(new ChipRow(null, "All", true));
@@ -532,7 +583,8 @@ public sealed partial class TillViewModel : PageViewModel
         var category = _categoryId;
         var which = TileFilter;
         var (tiles, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<TillService>().ListTilesAsync(text, category,
-            TillService.DefaultTileCount, default, which == TillProducts.MenuOnly, which == TillProducts.ExceptMenu));
+            TillService.DefaultTileCount, default, which == TillProducts.MenuOnly, which == TillProducts.ExceptMenu,
+            only: string.IsNullOrWhiteSpace(text) ? Area : null));
         if (error is not null)
         {
             ErrorMessage = error;

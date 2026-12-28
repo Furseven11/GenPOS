@@ -9,6 +9,7 @@ public partial class ReportsPage : ContentPage, IQueryAttributable
     private readonly ReportsViewModel _viewModel;
     private bool _bir;
     private BusinessArea? _area;
+    private bool _tool;
     private bool _loaded;
 
     public ReportsPage(ReportsViewModel viewModel)
@@ -22,6 +23,7 @@ public partial class ReportsPage : ContentPage, IQueryAttributable
         ArgumentNullException.ThrowIfNull(query);
         _bir = query.TryGetValue(Routes.TypeParameter, out var value) && value is string s && s == ReportsViewModel.BirMode;
         _area = query.AreaOf();
+        _tool = query.ContainsKey(Routes.ToolParameter);
     }
 
     protected override async void OnAppearing()
@@ -30,7 +32,7 @@ public partial class ReportsPage : ContentPage, IQueryAttributable
         if (!_loaded)
         {
             _loaded = true;
-            await _viewModel.LoadAsync(_bir, _area);
+            await _viewModel.LoadAsync(_bir, _area, _tool);
         }
     }
 }

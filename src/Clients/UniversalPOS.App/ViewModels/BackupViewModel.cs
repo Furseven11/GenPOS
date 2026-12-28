@@ -246,16 +246,16 @@ public sealed partial class BackupViewModel(
         }
 
         var m = options.Manifest;
-        FileInfo = $"{BackupTexts.Kind(m.Kind)} of {m.BusinessName} · store {m.BranchName} · device {m.DeviceName}\n"
+        FileInfo = $"{BackupTexts.Kind(m.Kind)} of {m.BusinessName} · branch {m.BranchName} · device {m.DeviceName}\n"
                    + $"Saved {m.CreatedAt.ToLocalTime():MMM d, yyyy h:mm tt} · app {m.AppVersion}\n"
                    + $"{m.Products:N0} products · {m.Customers:N0} customers · {m.Sales:N0} sales · {m.Photos:N0} photos · "
                    + $"last receipt no. {m.Series.SalesNumber:0000000000}";
         CanRestoreEverything = options.EverythingBlockedReason is null;
         EverythingNote = options.EverythingBlockedReason
-                         ?? "Everything comes back and this device continues as the same terminal (same numbers, sales, stock, utang, users).";
+                         ?? "Everything comes back and this device continues as the same counter (same numbers, sales, stock, utang, users).";
         CanCopy = options.CopyBlockedReason is null;
         CopyNote = options.CopyBlockedReason
-                   ?? "Products, prices, photos, customers, suppliers, users and settings. This device becomes a new terminal with its own numbers; "
+                   ?? "Products, prices, photos, customers, suppliers, users and settings. This device becomes a new counter with its own numbers; "
                    + "no sales, stock quantities or balances come across.";
         CanImport = IsSignedIn && options.ImportBlockedReason is null;
         ImportNote = options.ImportBlockedReason
@@ -305,7 +305,7 @@ public sealed partial class BackupViewModel(
     {
         if (_opened is not { } opened
             || !await navigator.ConfirmAsync("Copy to this device",
-                "Copy products, customers, suppliers, users and settings from the file and make this device a new terminal?", "Copy", "Cancel"))
+                "Copy products, customers, suppliers, users and settings from the file and make this device a new counter?", "Copy", "Cancel"))
         {
             return;
         }

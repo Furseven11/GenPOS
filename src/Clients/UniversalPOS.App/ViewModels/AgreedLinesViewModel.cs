@@ -106,7 +106,7 @@ public abstract partial class AgreedLinesViewModel(CommandRunner runner, INaviga
 
     // ---- Items -------------------------------------------------------------------------------------------------------
 
-    public StockProductPicker Picker { get; } = new();
+    public StockProductPicker Picker => field ??= new(this);
 
     public ObservableCollection<AgreedRow> Rows { get; } = [];
 
@@ -132,17 +132,14 @@ public abstract partial class AgreedLinesViewModel(CommandRunner runner, INaviga
 
     protected override bool StockOnly => false;
 
+    /// <summary>Quotations, reservations and repairs belong to Computers and gadgets.</summary>
+    protected override BusinessArea? ItemsOf => BusinessArea.Gadgets;
+
     /// <summary>True where the units themselves are chosen now (set aside, or used in a repair).</summary>
     protected virtual bool TakesSerials => false;
 
     /// <summary>The service item behind <see cref="ServiceText"/>.</summary>
     protected virtual Task<ServiceItem> ServiceAsync(GadgetSettingsHandler settings) => settings.AssemblyAsync();
-
-    [RelayCommand]
-    private Task FindProductAsync() => FindAsync(Picker);
-
-    [RelayCommand]
-    private Task ChooseResultAsync(ListRow row) => ChooseAsync(Picker, row);
 
     protected override void OnChosen(StockProductPicker picker)
     {

@@ -134,7 +134,7 @@ public sealed partial class User : AuditableEntity, ITenantOwned
         var ids = branchIds.Where(id => id != Guid.Empty).Distinct().ToList();
         if (ids.Count == 0)
         {
-            throw new DomainException("A user needs access to at least one store.");
+            throw new DomainException("A user needs access to at least one branch.");
         }
 
         _branches.RemoveAll(b => !ids.Contains(b.BranchId));
@@ -163,7 +163,7 @@ public sealed partial class User : AuditableEntity, ITenantOwned
             Guard.NotEmpty(roleId, nameof(roleId));
             if (branchId is { } b && !HasBranch(b))
             {
-                throw new DomainException("A role can only be given for a store the user has access to.");
+                throw new DomainException("A role can only be given for a branch the user has access to.");
             }
         }
 

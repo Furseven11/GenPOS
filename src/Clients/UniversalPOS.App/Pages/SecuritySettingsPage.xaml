@@ -8,7 +8,7 @@
     <ScrollView>
         <VerticalStackLayout Spacing="10" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
             <Label Text="Security settings" Style="{StaticResource Title}" />
-            <Label Text="These apply to every store of the business." Style="{StaticResource Caption}" />
+            <Label Text="These apply to every branch of the business." Style="{StaticResource Caption}" />
             <Label Text="Wrong PINs before a user is locked" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <Label Text="{Binding MaxFailedAttempts, StringFormat='{0:0}'}" FontSize="20" VerticalOptions="Center" />

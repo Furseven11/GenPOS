@@ -113,7 +113,7 @@ public sealed partial class FirstUserViewModel(CommandRunner runner, INavigator 
             else
             {
                 Heading = "Create the store admin account";
-                Explanation = "The cloud has no owner account for this business yet. This account manages users and settings for this store.";
+                Explanation = "The cloud has no owner account for this business yet. This account manages users and settings for this branch.";
             }
         }
 

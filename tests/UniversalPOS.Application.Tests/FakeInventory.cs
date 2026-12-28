@@ -16,7 +16,7 @@ internal sealed partial class FakeStore : IStockRepository, IStockDocumentReposi
     {
         var words = Domain.Catalog.CatalogText.SearchKey(query.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var items = (await ListStockItemsAsync(query.TenantId, null, cancellationToken))
-            .Where(i => query.CategoryIds is null || (i.CategoryId is { } c && query.CategoryIds.Contains(c)))
+            .Where(i => query.CategoryIds is null || query.CategoryIds.Contains(i.CategoryId ?? Guid.Empty))
             .Where(i => query.Area?.Includes(i.Areas) != false)
             .Where(i => words.All(w => Products.Single(p => p.Id == i.ProductId).SearchKey.Contains(w, StringComparison.Ordinal)))
             .Select(i =>
@@ -33,6 +33,7 @@ internal sealed partial class FakeStore : IStockRepository, IStockDocumentReposi
                 StockStatusFilter.LowOrOut => x.Status != StockStatus.InStock,
                 _ => true,
             })
+            .OrderBy(x => !query.LowFirst ? 0 : x.Status == StockStatus.Out ? 0 : x.Status == StockStatus.Low ? 1 : 2)
             .Select(x => x.Row)
             .ToList();
         return new StockQueryResult(matching.Take(query.Take).ToList(), matching.Count, status.Count(x => x.Status == StockStatus.Low),

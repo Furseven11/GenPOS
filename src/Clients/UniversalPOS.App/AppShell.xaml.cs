@@ -1,5 +1,7 @@
 using UniversalPOS.App.Pages;
 using UniversalPOS.App.Services.Ui;
+using UniversalPOS.Application.Navigation;
+using UniversalPOS.Domain.Catalog;
 
 namespace UniversalPOS.App;
 
@@ -17,6 +19,17 @@ public partial class AppShell : Shell
 
         // The menu follows the screen that is really open, also after Back or a cancelled move.
         Navigated += (_, e) => AppChrome.Current?.SetActive(e.Current?.Location?.OriginalString);
+
+        // The menu: the two places with a screen of their own, and the tools of every service (docs/SPRINT-25.md).
+        Routing.RegisterRoute(Routes.Manage, typeof(ManagePage));
+        Routing.RegisterRoute(Routes.Whole, typeof(WholeBusinessPage));
+        foreach (var service in ServiceMenu.All)
+        {
+            foreach (var tool in service.Tools)
+            {
+                Routing.RegisterRoute(tool.Route, ScreenOf(service, tool.Tool));
+            }
+        }
 
         // Screens pushed on top of Home or First run (back button returns).
         Routing.RegisterRoute(Routes.JoinAccount, typeof(JoinAccountPage));
@@ -36,7 +49,6 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.OpenSack, typeof(OpenSackPage));
         Routing.RegisterRoute(Routes.Transfers, typeof(TransfersPage));
         Routing.RegisterRoute(Routes.Transfer, typeof(TransferPage));
-        Routing.RegisterRoute(Routes.Gadgets, typeof(GadgetsHubPage));
         Routing.RegisterRoute(Routes.Serials, typeof(SerialsPage));
         Routing.RegisterRoute(Routes.Jobs, typeof(JobsPage));
         Routing.RegisterRoute(Routes.Job, typeof(JobPage));
@@ -71,9 +83,6 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.ServiceWallets, typeof(ServiceWalletsPage));
         Routing.RegisterRoute(Routes.TodaysMenu, typeof(TodaysMenuPage));
         Routing.RegisterRoute(Routes.FoodSettings, typeof(FoodSettingsPage));
-        Routing.RegisterRoute(Routes.Store, typeof(StoreHubPage));
-        Routing.RegisterRoute(Routes.Carinderia, typeof(CarinderiaHubPage));
-        Routing.RegisterRoute(Routes.FastFood, typeof(FastFoodHubPage));
         Routing.RegisterRoute(Routes.StoreModules, typeof(StoreModulesPage));
         Routing.RegisterRoute(Routes.FastOrder, typeof(FastOrderPage));
         Routing.RegisterRoute(Routes.ReadyList, typeof(ReadyListPage));
@@ -97,4 +106,14 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.Sync, typeof(SyncPage));
         Routing.RegisterRoute(Routes.ChangeCredentials, typeof(ChangeCredentialsPage));
     }
+
+    private static Type ScreenOf(MenuService service, ServiceTool tool) => tool switch
+    {
+        ServiceTool.Reports => typeof(ReportsPage),
+        _ when service.Area is null => typeof(ServiceWalletsPage),
+        ServiceTool.Products => typeof(ProductsPage),
+        ServiceTool.Stock => typeof(StockPage),
+        ServiceTool.Orders when service.Area == BusinessArea.FastFood => typeof(ReadyListPage),
+        _ => typeof(ServiceToolPage),
+    };
 }

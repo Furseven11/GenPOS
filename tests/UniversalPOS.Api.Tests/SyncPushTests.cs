@@ -308,7 +308,7 @@ public sealed class SyncPushTests(ApiFactory factory)
         results[events[0].EventId].ShouldContain("1 store");
         results[events[1].EventId].ShouldStartWith("processed");
         results[events[2].EventId].ShouldStartWith("parked");
-        results[events[3].EventId].ShouldContain("Only the receiving store");
+        results[events[3].EventId].ShouldContain("Only the receiving branch");
         results[events[4].EventId].ShouldContain("was not received");
 
         // The download shows this store its own transfer; cancelling one the server doesn't know is "not found".

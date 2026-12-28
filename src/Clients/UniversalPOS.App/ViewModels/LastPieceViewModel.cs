@@ -53,7 +53,7 @@ public sealed partial class LastPieceViewModel(CommandRunner runner) : PageViewM
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<LastPieceSettingsHandler>().SaveAsync(
                 new SaveLastPieceCommand(IsOn, almostOut, OfflineIndex == 1, approvalId))))
         {
-            Notify.Show(NoticeKind.Success, IsOn ? "Last-piece check is on for this store." : "Last-piece check is off for this store.");
+            Notify.Show(NoticeKind.Success, IsOn ? "Last-piece check is on for this branch." : "Last-piece check is off for this branch.");
         }
     }
 }

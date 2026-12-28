@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
+using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Food;
 
 namespace UniversalPOS.App.ViewModels;
@@ -25,6 +26,8 @@ public sealed partial class ItemSizesViewModel(CommandRunner runner) : PageViewM
     private FoodProductRef? _item;
 
     public ObservableCollection<MenuItemRow> Items { get; } = [];
+
+    public CategoryFilter Categories => field ??= new(FindAsync);
 
     public ObservableCollection<SizeEditor> Sizes { get; } = [];
 
@@ -55,8 +58,10 @@ public sealed partial class ItemSizesViewModel(CommandRunner runner) : PageViewM
             return;
         }
 
+        await Categories.LoadAsync(Runner, null, ProductKind.MenuItems);
+        var inCategory = await Categories.ItemsAsync(Runner);
         Items.Clear();
-        foreach (var r in rows)
+        foreach (var r in rows.Where(r => inCategory?.Contains(r.ProductId) != false))
         {
             Items.Add(r);
         }

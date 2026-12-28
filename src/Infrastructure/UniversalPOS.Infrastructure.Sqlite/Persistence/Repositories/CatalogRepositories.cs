@@ -106,7 +106,7 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
     public async Task<IReadOnlyList<Guid>> ListCategoryIdsAsync(Guid tenantId, ProductType? type, ProductType? exceptType, AreaFilter? area = null,
         CancellationToken cancellationToken = default)
     {
-        var q = db.Products.AsNoTracking().Where(p => p.TenantId == tenantId && p.IsActive && p.CategoryId != null);
+        var q = db.Products.AsNoTracking().Where(p => p.TenantId == tenantId && p.IsActive);
         if (type is { } t)
         {
             q = q.Where(p => p.Type == t);
@@ -122,7 +122,7 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
             q = q.Where(p => (p.Areas & area.Show) != 0 || (p.Areas & area.Active) == 0);
         }
 
-        return await q.Select(p => p.CategoryId!.Value).Distinct().ToListAsync(cancellationToken);
+        return await q.Select(p => p.CategoryId ?? Guid.Empty).Distinct().ToListAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<Product>> SearchAsync(ProductSearch search, CancellationToken cancellationToken = default)
@@ -137,6 +137,12 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
         if (search.CategoryId is { } categoryId)
         {
             q = q.Where(p => p.CategoryId == categoryId);
+        }
+
+        if (search.CategoryIds is { } categoryIds)
+        {
+            var none = categoryIds.Contains(Guid.Empty);
+            q = q.Where(p => p.CategoryId == null ? none : categoryIds.Contains(p.CategoryId.Value));
         }
 
         if (search.Type is { } type)

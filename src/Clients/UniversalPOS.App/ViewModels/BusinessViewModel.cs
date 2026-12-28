@@ -37,7 +37,7 @@ public sealed partial class BusinessViewModel(CommandRunner runner, INavigator n
 
     public bool IsExistingBranch => EditingBranchId is not null;
 
-    public string BranchHeading => IsNewBranch ? "Add a store" : "Edit store";
+    public string BranchHeading => IsNewBranch ? "Add a branch" : "Edit branch";
 
     [ObservableProperty]
     public partial string BranchCode { get; set; } = string.Empty;
@@ -125,7 +125,7 @@ public sealed partial class BusinessViewModel(CommandRunner runner, INavigator n
         if (ok)
         {
             await LoadAsync();
-            Notify.Show(NoticeKind.Success, "Store saved.");
+            Notify.Show(NoticeKind.Success, "Branch saved.");
         }
     }
 
@@ -133,7 +133,7 @@ public sealed partial class BusinessViewModel(CommandRunner runner, INavigator n
     private async Task CloseBranchAsync()
     {
         if (EditingBranchId is not { } id
-            || !await navigator.ConfirmAsync("Close store", $"Close {BranchName}? Its records are kept."))
+            || !await navigator.ConfirmAsync("Close branch", $"Close {BranchName}? Its records are kept."))
         {
             return;
         }
@@ -142,7 +142,7 @@ public sealed partial class BusinessViewModel(CommandRunner runner, INavigator n
                 sp.GetRequiredService<BusinessAdministrationHandler>().CloseBranchAsync(new CloseBranchCommand(id, approvalId))))
         {
             await LoadAsync();
-            Notify.Show(NoticeKind.Success, "Store closed.");
+            Notify.Show(NoticeKind.Success, "Branch closed.");
         }
     }
 

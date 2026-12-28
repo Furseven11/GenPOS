@@ -45,7 +45,7 @@
         <!-- ===== Middle: board, choices, payment, done, held ===== -->
         <Grid x:Name="MiddlePane" Grid.Column="1" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding CanUseBoard}">
-                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                <Grid ColumnDefinitions="{OnIdiom Phone='Auto,Auto,Auto', Default='*,*,*'}" ColumnSpacing="8">
                     <Button Text="Dine-in" Style="{StaticResource Small}" Command="{Binding SetOrderTypeCommand}" CommandParameter="DineIn">
                         <Button.Triggers>
                             <DataTrigger TargetType="Button" Binding="{Binding IsDineIn}" Value="True">
@@ -74,7 +74,7 @@
                 </Grid>
                 <HorizontalStackLayout Grid.Column="1" Spacing="8">
                     <Button Text="{Binding ReadyListText}" Style="{StaticResource Small}" Command="{Binding OpenReadyListCommand}" />
-                    <Button Text="Set up" Style="{StaticResource Small}" Command="{Binding OpenFastSetupCommand}" IsVisible="{Binding CanArrange}" />
+                    <Button Text="Set up" Style="{StaticResource Small}" Command="{Binding OpenFastSetupCommand}" IsVisible="{Binding ShowSetUp}" />
                 </HorizontalStackLayout>
             </Grid>
 

@@ -345,7 +345,7 @@ public sealed partial class CheckoutHandler(
             : (modules.Food, "Carinderia");
         if (!on)
         {
-            throw new ValidationException($"{name} is off for this store. It can be turned on in Settings › What does this store sell?");
+            throw new ValidationException($"{name} is off for this branch. It can be turned on in App settings › What does this branch sell?");
         }
     }
 

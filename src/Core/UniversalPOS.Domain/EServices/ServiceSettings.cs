@@ -169,7 +169,7 @@ public sealed record ServiceSettings(
     {
         if (Wallets.Count == 0)
         {
-            throw new DomainException("Keep at least one store wallet.");
+            throw new DomainException("Keep at least one wallet.");
         }
 
         foreach (var w in Wallets)
@@ -198,7 +198,7 @@ public sealed record ServiceSettings(
 
             if (Wallet(p.WalletCode) is null)
             {
-                throw new DomainException($"{p.Name}: choose one of the store wallets.");
+                throw new DomainException($"{p.Name}: choose one of the wallets.");
             }
 
             if (p.CommissionPercent is < 0 or > 50)
