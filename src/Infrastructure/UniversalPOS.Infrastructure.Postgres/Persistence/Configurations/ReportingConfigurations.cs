@@ -76,6 +76,24 @@ internal sealed class CloudStockBalanceConfiguration : IEntityTypeConfiguration<
     }
 }
 
+internal sealed class CloudStockHoldConfiguration : IEntityTypeConfiguration<CloudStockHoldRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudStockHoldRecord> b)
+    {
+        b.ToTable("stock_holds", CloudDbContext.SyncSchema);
+        b.HasKey(x => new { x.TenantId, x.BranchId, x.DeviceId, x.ProductId, x.MovementId });
+    }
+}
+
+internal sealed class CloudStockRulesConfiguration : IEntityTypeConfiguration<CloudStockRulesRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudStockRulesRecord> b)
+    {
+        b.ToTable("stock_rules", CloudDbContext.SyncSchema);
+        b.HasKey(x => new { x.TenantId, x.BranchId });
+    }
+}
+
 internal sealed class CloudStockLevelConfiguration : IEntityTypeConfiguration<CloudStockLevelRecord>
 {
     public void Configure(EntityTypeBuilder<CloudStockLevelRecord> b)

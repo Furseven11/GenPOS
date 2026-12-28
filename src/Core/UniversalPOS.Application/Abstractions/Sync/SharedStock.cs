@@ -16,6 +16,17 @@ public interface ICloudStockApi
     Task<ChangesResponse> WaitForChangesAsync(string? token, CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// Decides who gets the last piece (docs/SPRINT-21.md). One decider per store, so two tills are never both told yes: the server now, a
+/// main till on the store's Wi-Fi later.
+/// </summary>
+public interface ILastPieceDecider
+{
+    Task<StockHoldResponse> HoldAsync(StockHoldRequest request, CancellationToken cancellationToken = default);
+
+    Task<LastPieceRules> SetRulesAsync(SetLastPieceRulesRequest request, CancellationToken cancellationToken = default);
+}
+
 /// <summary>A downloaded stock change or low-stock level that waits for its product.</summary>
 /// <param name="Movement">Null when <paramref name="Level"/> is set.</param>
 public sealed record WaitingStock(StockMovementDto? Movement, StockLevelDto? Level);

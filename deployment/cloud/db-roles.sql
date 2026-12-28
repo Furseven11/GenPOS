@@ -66,7 +66,8 @@ BEGIN
        OR to_regprocedure('platform.open_trial(uuid, text, timestamptz)') IS NULL OR to_regclass('portal.sign_ups') IS NULL
        OR to_regclass('platform.store_modules') IS NULL
        OR to_regprocedure('platform.visit_open()') IS NULL OR to_regclass('portal.owner_invites') IS NULL OR to_regclass('provider.clients') IS NULL
-       OR to_regclass('platform.server_errors') IS NULL OR to_regclass('reporting.stock_balances') IS NULL THEN
+       OR to_regclass('platform.server_errors') IS NULL OR to_regclass('reporting.stock_balances') IS NULL
+       OR to_regclass('sync.stock_holds') IS NULL THEN
         RETURN;
     END IF;
 
@@ -109,6 +110,8 @@ BEGIN
     GRANT EXECUTE ON FUNCTION reporting.apply_stock_balance(uuid, uuid, uuid, text, numeric, numeric, boolean),
         reporting.file_stock_movement(uuid, uuid, uuid, uuid, text, numeric, numeric, timestamptz, uuid, uuid, uuid, numeric, uuid, text, uuid),
         reporting.file_stock_level(uuid, uuid, uuid, numeric, bigint, timestamptz) TO tm_api;
+    -- Last-piece check (docs/SPRINT-21.md): holds are short notes of a till's cart, not records, and are cleared by the API.
+    GRANT DELETE ON sync.stock_holds TO tm_api;
     GRANT EXECUTE ON FUNCTION platform.current_tenant() TO tm_api, tm_portal;
     GRANT EXECUTE ON FUNCTION identity.tenant_of_device(uuid), platform.business_clash(uuid, text), sync.tenants_with_pending(integer) TO tm_api;
 

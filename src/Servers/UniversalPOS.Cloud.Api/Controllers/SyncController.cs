@@ -23,6 +23,7 @@ public sealed class SyncController(
     GadgetSyncHandler gadgets,
     ContinueCounterHandler counters,
     ICloudStockLog stock,
+    ICloudStockHolds holds,
     StoreChangeSignal changes,
     Sync.InboxWake inbox,
     RecordDeviceVersionHandler versions,
@@ -221,6 +222,55 @@ public sealed class SyncController(
         }
 
         return Ok(await changes.WaitAsync(device.TenantId, device.BranchId, token is { Length: > 100 } ? null : token, StoreChangeSignal.WaitTime, cancellationToken));
+    }
+
+    /// <summary>
+    /// Sprint 21: this till's cart has these almost-out items; the answer says what it can sell. Decided one till at a time, so two tills
+    /// never both get the last piece.
+    /// </summary>
+    [HttpPut("holds")]
+    [EnableRateLimiting(RateLimitPolicies.Till)]
+    [RequestSizeLimit(256 * 1024)]
+    [ProducesResponseType<StockHoldResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<StockHoldResponse>> Hold(StockHoldRequest request, CancellationToken cancellationToken = default)
+    {
+        if (await ActiveDeviceAsync(cancellationToken) is not { } device)
+        {
+            return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        if (request.Items is not { Count: <= StockHoldRequest.MaxItems } || request.Sold is not { Count: <= StockHoldRequest.MaxSold }
+            || request.Items.Any(i => i.ProductId == Guid.Empty || !Usual(i.Quantity)) || request.Items.DistinctBy(i => i.ProductId).Count() != request.Items.Count
+            || request.Sold.Any(s => s.ProductId == Guid.Empty || s.MovementId == Guid.Empty || !Usual(s.Quantity))
+            || request.Sold.DistinctBy(s => s.MovementId).Count() != request.Sold.Count)
+        {
+            return Problem(detail: "The list of items is not valid.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        return Ok(await holds.HoldAsync(device.TenantId, device.BranchId, device.DeviceId, request, DateTimeOffset.UtcNow, cancellationToken));
+
+        static bool Usual(decimal quantity) => quantity is > 0 and < 1_000_000_000m;
+    }
+
+    /// <summary>Sprint 21: turns the store's last-piece check on or off. The till checks the person's right, as with every upload.</summary>
+    [HttpPut("last-piece")]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [ProducesResponseType<LastPieceRules>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<LastPieceRules>> SetLastPiece(SetLastPieceRulesRequest request, CancellationToken cancellationToken = default)
+    {
+        if (await ActiveDeviceAsync(cancellationToken) is not { } device)
+        {
+            return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        if (request.AlmostOut is <= 0 or > LastPieceRules.MaxAlmostOut || request.UserId == Guid.Empty)
+        {
+            return Problem(detail: "The numbers are not valid.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var rules = await holds.SetRulesAsync(device.TenantId, device.BranchId, device.DeviceId, request, DateTimeOffset.UtcNow, cancellationToken);
+        changes.Notify(device.TenantId, [device.BranchId], false); // the other tills follow within seconds
+        return Ok(rules);
     }
 
     /// <summary>Sprint 14: a serial number in every store of the business, without the names of the other stores' customers.</summary>

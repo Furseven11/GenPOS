@@ -13,6 +13,20 @@ public interface ICloudStockLog
     Task<IReadOnlyList<StoreTillDto>> OtherTillsAsync(Guid tenantId, Guid branchId, Guid deviceId, CancellationToken cancellationToken = default);
 }
 
+/// <summary>Who gets the last piece, decided for one store (docs/SPRINT-21.md).</summary>
+public interface ICloudStockHolds
+{
+    /// <summary>A forgotten cart lets go of its pieces after this time. A till asks again when it pays, so a slow sale loses nothing.</summary>
+    static readonly TimeSpan CartTime = TimeSpan.FromMinutes(5);
+
+    /// <summary>A sold piece counts until its sale is filed; this only clears up after a till that never came back.</summary>
+    static readonly TimeSpan SoldTime = TimeSpan.FromHours(24);
+
+    Task<StockHoldResponse> HoldAsync(Guid tenantId, Guid branchId, Guid deviceId, StockHoldRequest request, DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    Task<LastPieceRules> SetRulesAsync(Guid tenantId, Guid branchId, Guid deviceId, SetLastPieceRulesRequest request, DateTimeOffset now, CancellationToken cancellationToken = default);
+}
+
 /// <summary>
 /// Tells waiting tills that something new was filed (docs/SPRINT-20.md). In memory and without data: it only says "fetch". A
 /// restart, or a missed message, is covered by the tills' own sync every 2 minutes. One API process serves all tills.

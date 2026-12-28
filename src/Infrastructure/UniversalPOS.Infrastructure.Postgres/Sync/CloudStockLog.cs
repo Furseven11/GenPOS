@@ -17,7 +17,7 @@ internal sealed class CloudStockLog(CloudDbContext db) : ICloudStockLog
         var top = await TopAsync(tenantId, branchId, cancellationToken);
         if (top <= after)
         {
-            return new StockPullResponse(after, false, [], [], []);
+            return new StockPullResponse(after, false, [], [], [], await CloudStockHolds.RulesAsync(db, tenantId, branchId, cancellationToken));
         }
 
         var rows = await db.StockMovements.AsNoTracking()
@@ -39,7 +39,8 @@ internal sealed class CloudStockLog(CloudDbContext db) : ICloudStockLog
 
         // Every movement comes from an upload that names its device and user; the store stands in should one ever be missing.
         return new StockPullResponse(cursor, more, page.Select(m => new StockMovementDto(m.Seq, m.Id, m.ProductId, m.DeviceId ?? branchId, m.UserId ?? branchId,
-            m.Type, m.QuantityDelta, m.UnitId, m.QuantityEntered, m.UnitCost, m.DocumentId, m.Reason, m.ReversalOfId, m.OccurredAt)).ToList(), costs, levels);
+            m.Type, m.QuantityDelta, m.UnitId, m.QuantityEntered, m.UnitCost, m.DocumentId, m.Reason, m.ReversalOfId, m.OccurredAt)).ToList(), costs, levels,
+            await CloudStockHolds.RulesAsync(db, tenantId, branchId, cancellationToken));
     }
 
     public async Task<StockTotalsResponse> TotalsAsync(Guid tenantId, Guid branchId, CancellationToken cancellationToken = default)

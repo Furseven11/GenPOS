@@ -116,6 +116,9 @@ public static class AppSettingKeys
     /// <summary>When this device last compared its stock with the server's totals.</summary>
     public const string StockCheckedAt = "sync.stock_checked_at";
 
+    /// <summary>JSON of the store's last-piece check as the server last said (docs/SPRINT-21.md).</summary>
+    public const string StockRules = "sync.stock_rules";
+
     /// <summary>JSON map: the cloud's id of a system role → this device's own role of the same code (Sprint 10 Step 3b).</summary>
     public const string SyncRoleAliases = "sync.role_aliases";
 

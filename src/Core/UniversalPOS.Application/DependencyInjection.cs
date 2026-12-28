@@ -143,6 +143,10 @@ public static class DependencyInjection
         services.TryAddSingleton<OutboxSignal>();
         services.TryAddSingleton<LiveSync>();
         services.AddScoped<StockFreshnessHandler>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<Sales.LastPieceDesk>();
+        services.AddScoped<Sales.LastPieceCheck>();
+        services.AddScoped<LastPieceSettingsHandler>();
         services.TryAddSingleton<SyncPushService>();
         services.TryAddSingleton<UniversalPOS.Application.Abstractions.Sync.ISyncService>(sp => sp.GetRequiredService<SyncPushService>());
         services.AddScoped<SyncStatusHandler>();

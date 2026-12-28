@@ -82,6 +82,7 @@ public static class Permissions
     public const string JobsManage = "jobs.manage";
     public const string JobsReplace = "jobs.replace";
     public const string InstallmentsManage = "installments.manage";
+    public const string SalesLastPiece = "sales.last_piece";
     public const string BackupExport = "backup.export";
     public const string BackupRestore = "backup.restore";
 
@@ -90,8 +91,8 @@ public static class Permissions
     /// 8 = Sprint 08 (suppliers, expenses, reports), 9 = Sprint 08d (e-wallet, load and bills services),
     /// 10 = Sprint 08e (carinderia and restaurant), 11 = Sprint 09 (backup, restore and transfer),
     /// 12 = Sprint 08e Step 2 (open orders and kitchen tickets), 13 = Sprint 13 (stock transfers between stores),
-    /// 14 = Sprint 14 (computers and gadgets).</summary>
-    public const int CatalogVersion = 14;
+    /// 14 = Sprint 14 (computers and gadgets), 15 = Sprint 21 (last-piece check).</summary>
+    public const int CatalogVersion = 15;
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -168,6 +169,7 @@ public static class Permissions
         new(JobsManage, "Open and update warranty claims and repairs", Approvable: true, Since: 14),
         new(JobsReplace, "Give a replacement unit or free parts under warranty", Approvable: true, Since: 14),
         new(InstallmentsManage, "Record what banks and lenders paid the store", Approvable: true, Since: 14),
+        new(SalesLastPiece, "Sell an item that is out of stock or in another till's sale (last-piece check)", Approvable: true, Since: 15),
     ];
 
     public static PermissionDefinition? Find(string key) => All.FirstOrDefault(p => p.Key == key);
@@ -213,7 +215,7 @@ public static class SystemRoles
             Identity.Permissions.BackupExport,
             Identity.Permissions.SerialsManage, Identity.Permissions.QuotesManage, Identity.Permissions.ReservationsManage,
             Identity.Permissions.ReservationsRefund, Identity.Permissions.JobsManage, Identity.Permissions.JobsReplace,
-            Identity.Permissions.InstallmentsManage,
+            Identity.Permissions.InstallmentsManage, Identity.Permissions.SalesLastPiece,
         ]),
         (Cashier, "Cashier",
         [

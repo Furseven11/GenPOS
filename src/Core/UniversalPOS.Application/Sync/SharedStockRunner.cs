@@ -57,7 +57,7 @@ internal static class SharedStockRunner
                 if (!response.HasMore)
                 {
                     pulled += await RetryWaitingAsync(scopes, tenantId, branchId, ct);
-                    await UpToDateAsync(scopes, clock, state, ct);
+                    await UpToDateAsync(scopes, clock, state, response.Rules, ct);
                     if (pulled > 0)
                     {
                         state.RaiseStockChanged();
@@ -95,12 +95,18 @@ internal static class SharedStockRunner
         return applied;
     }
 
-    private static async Task UpToDateAsync(IServiceScopeFactory scopes, IClock clock, StockSyncState state, CancellationToken ct)
+    private static async Task UpToDateAsync(IServiceScopeFactory scopes, IClock clock, StockSyncState state, LastPieceRules? rules, CancellationToken ct)
     {
         var now = clock.UtcNow;
         await WriteAsync(scopes, async (sp, t) =>
         {
-            await sp.GetRequiredService<IAppSettingsRepository>().SetAsync(AppSettingKeys.StockUpdatedAt, now.ToString("O", CultureInfo.InvariantCulture), t);
+            var settings = sp.GetRequiredService<IAppSettingsRepository>();
+            await settings.SetAsync(AppSettingKeys.StockUpdatedAt, now.ToString("O", CultureInfo.InvariantCulture), t);
+            if (rules is not null)
+            {
+                await settings.SetAsync(AppSettingKeys.StockRules, LastPieceSettingsHandler.Write(rules), t);
+            }
+
             return 0;
         }, ct);
         state.Confirm(now);

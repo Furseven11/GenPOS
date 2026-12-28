@@ -5,7 +5,7 @@ using UniversalPOS.Contracts.Sync;
 namespace UniversalPOS.Infrastructure.Cloud;
 
 /// <summary>Device side of the shared stock (docs/SPRINT-20.md). Token from <see cref="DeviceAuthHandler"/>.</summary>
-public sealed class CloudStockClient(HttpClient http) : ICloudStockApi
+public sealed class CloudStockClient(HttpClient http) : ICloudStockApi, ILastPieceDecider
 {
     /// <summary>Longer than the server keeps a question open (20 seconds).</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(40);
@@ -22,4 +22,10 @@ public sealed class CloudStockClient(HttpClient http) : ICloudStockApi
 
     public Task<ChangesResponse> WaitForChangesAsync(string? token, CancellationToken cancellationToken = default) =>
         CloudRequests.SendAsync<ChangesResponse>(http, HttpMethod.Get, "api/sync/changes?token=" + Uri.EscapeDataString(token ?? string.Empty), null, cancellationToken);
+
+    public Task<StockHoldResponse> HoldAsync(StockHoldRequest request, CancellationToken cancellationToken = default) =>
+        CloudRequests.SendAsync<StockHoldResponse>(http, HttpMethod.Put, "api/sync/holds", request, cancellationToken);
+
+    public Task<LastPieceRules> SetRulesAsync(SetLastPieceRulesRequest request, CancellationToken cancellationToken = default) =>
+        CloudRequests.SendAsync<LastPieceRules>(http, HttpMethod.Put, "api/sync/last-piece", request, cancellationToken);
 }

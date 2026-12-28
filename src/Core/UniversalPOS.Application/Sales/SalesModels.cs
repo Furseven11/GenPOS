@@ -162,9 +162,11 @@ public sealed record TenderInput(string MethodCode, decimal Amount, string? Refe
 /// <param name="Tip">Cash tip (Sprint 08e Step 3, when tips are on): taken out of the cash handed over and kept in the
 /// drawer as a non-sale line.</param>
 /// <param name="TicketWidth">Paper width of the kitchen tickets a fast order prints.</param>
+/// <param name="SellAnyway">The person was told that an item is out of stock or in another till's sale (<see cref="LastPieceException"/>)
+/// and goes on. It still needs the right to do so.</param>
 public sealed record CompleteSaleCommand(CartInput Cart, IReadOnlyList<TenderInput> Tenders, Guid? ApprovalId = null,
     Compliance.BuyerInput? Buyer = null, DiscountRecipientInput? DiscountRecipient = null, Guid? OpenOrderId = null, decimal Tip = 0,
-    Abstractions.Hardware.PaperWidth TicketWidth = Abstractions.Hardware.PaperWidth.Mm80);
+    Abstractions.Hardware.PaperWidth TicketWidth = Abstractions.Hardware.PaperWidth.Mm80, bool SellAnyway = false);
 
 /// <summary>Optional name and ID number of the customer who got a cashier or manager discount (internal record).</summary>
 public sealed record DiscountRecipientInput(string? Name, string? IdNumber);

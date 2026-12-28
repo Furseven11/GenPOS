@@ -12,8 +12,9 @@ public sealed record StockCostDto(Guid ProductId, decimal AverageCost);
 public sealed record StockLevelDto(Guid ProductId, decimal ReorderLevel);
 
 /// <summary>Answer to <c>GET /api/sync/pull/stock</c>. <paramref name="Costs"/> covers the products in <paramref name="Movements"/>.</summary>
+/// <param name="Rules">The store's last-piece check; null from a server that does not have it.</param>
 public sealed record StockPullResponse(long Cursor, bool HasMore, IReadOnlyList<StockMovementDto> Movements, IReadOnlyList<StockCostDto> Costs,
-    IReadOnlyList<StockLevelDto> Levels);
+    IReadOnlyList<StockLevelDto> Levels, LastPieceRules? Rules = null);
 
 public sealed record StockTotalDto(Guid ProductId, decimal OnHand, long MovementCount, decimal AverageCost = 0m);
 

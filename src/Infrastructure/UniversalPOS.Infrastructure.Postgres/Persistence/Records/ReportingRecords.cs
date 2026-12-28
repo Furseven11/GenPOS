@@ -96,6 +96,36 @@ public sealed class CloudStockBalanceRecord
     public long MovementCount { get; set; }
 }
 
+/// <summary>
+/// An almost-out item a till has in its cart, or sold and not filed yet (docs/SPRINT-21.md). Short-lived: replaced with every question
+/// of the till, and it ends by itself.
+/// </summary>
+public sealed class CloudStockHoldRecord
+{
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid DeviceId { get; set; }
+    public Guid ProductId { get; set; }
+
+    /// <summary>The stock movement of a sold piece; empty for a piece in the cart. Counts only until that movement is filed.</summary>
+    public Guid MovementId { get; set; }
+    public decimal Quantity { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+}
+
+/// <summary>A store's last-piece check (docs/SPRINT-21.md). No row = off.</summary>
+public sealed class CloudStockRulesRecord
+{
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public bool LastPieceOn { get; set; }
+    public decimal AlmostOut { get; set; }
+    public bool OfflineNeedsManager { get; set; }
+    public Guid UpdatedBy { get; set; }
+    public Guid UpdatedByDevice { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
 /// <summary>Reorder level of a product in a store.</summary>
 public sealed class CloudStockLevelRecord
 {
