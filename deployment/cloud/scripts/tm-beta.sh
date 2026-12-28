@@ -89,7 +89,9 @@ install_beta() {
   if [[ ${TM_IMAGES_READY:-0} != 1 ]]; then
     echo "== Images (some minutes)"
     for part in api portal provider; do
-      docker build -q -t "tindahanmate/$part:beta" -f "$CLOUD/$part.Dockerfile" "$APP" >/dev/null
+      version=()
+      if [[ $part == portal ]]; then version=(--build-arg "TM_VERSION=$(git -C "$APP" log -1 --format='%cs %h')"); fi
+      docker build -q -t "tindahanmate/$part:beta" "${version[@]}" -f "$CLOUD/$part.Dockerfile" "$APP" >/dev/null
     done
   fi
 

@@ -27,7 +27,7 @@ message kinds keep their old names (`/stores`, `store=`, `branch_id`).
 **Finding things** (owner, Dec 28, 2026: "add filter, or category for users to easily navigate"): *Products* and *Stock* can be narrowed to a service (Store,
 Carinderia, Fast food & café, Computers & gadgets) and a category; only the categories that service uses are offered. *Receive delivery* shortens its list of
 suggestions the same way; a scanned barcode always works. The side menu follows the app's approved one: Home, *Manage* with Products, Stock and Reports under each
-service, *Whole business*, *Branches*. `PortalItemFilters` holds the rule, which is the app's (`AreaFilter`).
+service, *Whole business*, *Branches*. The bottom of the menu shows the version (`TM_VERSION`, set by install.sh). `PortalItemFilters` holds the rule, which is the app's (`AreaFilter`).
 
 ## 2. Rules
 

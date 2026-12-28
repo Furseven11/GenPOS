@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using UniversalPOS.Admin.Portal;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Devices;
@@ -315,6 +316,10 @@ public sealed partial class PortalManagementPagesTests(PortalFactory factory)
         receive.ShouldMatch($"value=\"Pancit canton[^\"]*\" data-category=\"{noodles}\" data-services=\"store\"");
         receive.ShouldMatch("value=\"Drinking straw[^\"]*\" data-category=\"[0-9a-f-]{36}\" data-services=\"store fastfood\"");
         receive.ShouldMatch("value=\"Mouse[^\"]*\" data-category=\"none\" data-services=\"gadgets\"");
+
+        // The version is on every page.
+        page.ShouldMatch("Version [^<]*[0-9a-f]{7}<");
+        PortalVersion.Text("2026-12-28 9d1fb2f").ShouldBe("Dec 28, 2026 · 9d1fb2f");
 
         // The menu opens the service the page is about.
         page.ShouldMatch("<details class=\"nav-service\"[^>]* open[^>]*>\\s*<summary[^>]*>.*?Computers & gadgets");

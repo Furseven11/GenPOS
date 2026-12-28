@@ -19,6 +19,7 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - New *My branches* page with each branch's counters, *Add a branch* and renaming, and a page per counter with *Replace this device*.
 - *Products*, *Stock* and *Receive delivery* can be narrowed to a service and a category. The side menu has Home, *Manage* (Products, Stock and Reports under each
   service), *Whole business* and *Branches*, as the app's new menu.
+- The bottom of the menu shows which version of the portal runs, with the same code as the "Version:" line of the install.
 - The portals say **Branch** for a place and **Counter** for a POS linked to it, everywhere. The monthly CSV's *Store* column is now *Branch*.
 - Online tills get a portal change within moments instead of on their next sync.
 - A portal delivery does not record what is owed to the supplier. Items with serial numbers are still received on a device.

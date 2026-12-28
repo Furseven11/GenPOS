@@ -4,6 +4,7 @@
 @inject IPortalVisits Visits
 @inject UniversalPOS.Application.Abstractions.IClock Clock
 @inject NavigationManager Nav
+@inject IConfiguration Settings
 
 <a class="skip-link" href="@(Nav.ToBaseRelativePath(Nav.Uri).Split('#')[0])#content">Skip to the page</a>
 <div class="shell @(Slim ? "shell--slim" : null)" data-shell>
@@ -56,6 +57,7 @@
         </nav>
         <div class="nav-foot">
             <p class="nav-note nav-text">@(Central ? "Changes made here reach every counter on its next sync." : "Products, prices and staff are changed on your counter.")</p>
+            <p class="nav-note nav-text">Version @PortalVersion.Text(Settings[PortalVersion.Setting])</p>
             <button type="button" class="nav-item nav-slim" data-slim aria-pressed="@(Slim ? "true" : "false")" title="@(Slim ? "Widen the menu" : null)">
                 <Icon Name="@(Slim ? "left_panel_open" : "left_panel_close")" /><span class="nav-text">Narrow the menu</span>
             </button>

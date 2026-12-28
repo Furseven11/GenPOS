@@ -24,4 +24,7 @@ ENV ASPNETCORE_URLS=http://+:8080 \
     ASPNETCORE_ENVIRONMENT=Production \
     DOTNET_gcServer=0
 EXPOSE 8080
+# The version at the bottom of the menu, from install.sh: "2026-12-28 9d1fb2f". Last, so it doesn't rebuild what is above.
+ARG TM_VERSION=
+ENV TM_VERSION=$TM_VERSION
 ENTRYPOINT ["dotnet", "UniversalPOS.Admin.dll"]
