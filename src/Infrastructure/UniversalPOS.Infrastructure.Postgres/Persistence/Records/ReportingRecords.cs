@@ -313,6 +313,30 @@ public sealed class CloudExpenseRecord
     public DateTimeOffset? VoidedAt { get; set; }
 }
 
+/// <summary>One line of a device's audit trail, for the owner's Logs page (docs/SPRINT-35.md). Only ever added.</summary>
+public sealed class CloudDeviceLogRecord
+{
+    public Guid TenantId { get; set; }
+
+    /// <summary>The audit entry's own id on the device.</summary>
+    public Guid Id { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid DeviceId { get; set; }
+    public long Sequence { get; set; }
+    public DateTimeOffset OccurredAt { get; set; }
+    public DateTimeOffset ReceivedAt { get; set; }
+    public Guid? UserId { get; set; }
+    public string Action { get; set; } = null!;
+    public string Kind { get; set; } = null!;
+    public bool NeedsLook { get; set; }
+    public string EntityType { get; set; } = null!;
+    public Guid EntityId { get; set; }
+
+    /// <summary>JSON object of text values, only the names in <see cref="UniversalPOS.Contracts.Sync.DeviceLogFacts.Known"/>.</summary>
+    public string Facts { get; set; } = null!;
+    public string? Before { get; set; }
+}
+
 /// <summary>A Z-reading of a terminal (end of day), with its grand totals.</summary>
 public sealed class CloudZReadingRecord
 {

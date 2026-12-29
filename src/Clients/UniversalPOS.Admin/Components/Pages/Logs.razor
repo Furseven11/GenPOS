@@ -1,0 +1,182 @@
+@page "/logs"
+@inject PortalDeviceLogHandler Handler
+@inject IPortalQueries Queries
+@inject UniversalPOS.Application.Abstractions.IClock Clock
+
+<PageTitle>Logs · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Logs</h1>
+        <p class="muted small">What happened on each counter, newest first.</p>
+    </div>
+    <PeriodStore Kind="Period" Stores="Stores" Store="Store" Periods="Periods" Link="(p, s) => Link(p, s, s is not null && CounterRow?.StoreId != s ? null : Counter)" />
+</div>
+
+@if (View.TooOld.Count > 0)
+{
+    <p class="alert alert--info" role="status">@string.Join(", ", View.TooOld.Select(d => d.Name)): only sales show here until the app is updated to @PortalDeviceLogHandler.FirstApp.ToString(3).
+        <a href="install">Install the app</a></p>
+}
+<section class="card card--table">
+    <div class="toolbar log-tools">
+        <div class="search"><Icon Name="search" /><input type="search" class="input" data-filter-rows="log-table" placeholder="Name, number or word" aria-label="Filter the lines on this page" /></div>
+        <details class="menu" data-menu>
+            <summary class="btn btn-secondary"><Icon Name="point_of_sale" /> <span class="menu-label">@(CounterRow?.Name ?? "All counters")</span> <Icon Name="expand_more" /></summary>
+            <div class="menu-pop">
+                @Choice("All counters", Counter is null, Link(Period, Store?.Id, null))
+                @foreach (var d in View.Devices.Where(d => Store is null || d.StoreId == Store.Id))
+                {
+                    @Choice(Stores.Count > 1 && Store is null ? $"{d.Name}, {d.StoreName}" : d.Name, d.Id == Counter, Link(Period, Store?.Id, d.Id))
+                }
+            </div>
+        </details>
+        <details class="menu" data-menu>
+            <summary class="btn btn-secondary"><Icon Name="@(Kind is null ? "reports" : LogWords.Icon(Kind))" /> <span class="menu-label">@(Kind is null ? "Everything" : LogWords.Kinds.First(k => k.Key == Kind).Name)</span> <Icon Name="expand_more" /></summary>
+            <div class="menu-pop">
+                @Choice("Everything", Kind is null, Link(Period, Store?.Id, Counter, kind: ""))
+                @foreach (var k in LogWords.Kinds)
+                {
+                    @Choice(k.Name, k.Key == Kind, Link(Period, Store?.Id, Counter, kind: k.Key))
+                }
+            </div>
+        </details>
+        <details class="menu" data-menu>
+            <summary class="btn btn-secondary"><Icon Name="staff" /> <span class="menu-label">@(View.People.FirstOrDefault(p => p.Id == Person)?.Name ?? "Everybody")</span> <Icon Name="expand_more" /></summary>
+            <div class="menu-pop">
+                @Choice("Everybody", Person is null, Link(Period, Store?.Id, Counter, person: ""))
+                @foreach (var p in View.People)
+                {
+                    @Choice(p.Name, p.Id == Person, Link(Period, Store?.Id, Counter, person: p.Id.ToString()))
+                }
+            </div>
+        </details>
+        <div class="segments log-look">
+            <a class="segment @(Look ? null : "segment--on")" href="@Link(Period, Store?.Id, Counter, look: false)" aria-current="@(Look ? null : "true")">All</a>
+            <a class="segment @(Look ? "segment--on" : null)" href="@Link(Period, Store?.Id, Counter, look: true)" aria-current="@(Look ? "true" : null)" title="Voids, refunds, cash differences, refused sign-ins and errors">To check</a>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table class="table log" id="log-table">
+            <thead>
+                <tr>
+                    <th scope="col" class="log-time">Time</th>
+                    <th scope="col">What happened</th>
+                    <th scope="col" class="wide">Details</th>
+                    <th scope="col" class="wide">Who</th>
+                    <th scope="col" class="wide">Counter</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr data-none hidden="@(View.Rows.Count > 0)"><td colspan="5" class="empty">@(View.Rows.Count > 0 ? "No line on this page matches." : Look ? "Nothing to check in this period." : "Nothing in this period.")</td></tr>
+                @foreach (var day in View.Rows.GroupBy(r => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(r.Line.OccurredAt, Zone).DateTime)))
+                {
+                    if (Period is not (PortalPeriodKind.Today or PortalPeriodKind.Yesterday))
+                    {
+                        <tr class="log-day"><th scope="colgroup" colspan="5">@day.Key.ToString("dddd, MMM d", CultureInfo.InvariantCulture)</th></tr>
+                    }
+                    @foreach (var r in day)
+                    {
+                        var (what, details) = LogWords.Of(r, Zone);
+                        <tr>
+                            <td class="when log-time">@Fmt.Time(r.Line.OccurredAt, Zone)</td>
+                            <td>
+                                <span class="log-what"><Icon Name="@LogWords.Icon(r.Line.Kind)" /><strong>@what</strong>@if (r.Line.NeedsLook) { <Badge Kind="warning" Text="Check" /> }</span>
+                                <div class="narrow muted small log-under">@details<div>@string.Join(" · ", new[] { r.Person, r.Device }.Where(x => x is not null))</div></div>
+                            </td>
+                            <td class="wide log-details">@details</td>
+                            <td class="wide log-name">@(r.Person ?? "—")</td>
+                            <td class="wide log-name">@r.Device@if (Stores.Count > 1 && Store is null) { <span class="muted"> · @r.Store</span> }</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (Page > 1 || View.More)
+    {
+        <nav class="log-pages" aria-label="Pages">
+            @if (Page > 1) { <a class="btn btn-secondary" href="@Link(Period, Store?.Id, Counter, page: Page - 1)"><Icon Name="arrow_back" /> Newer</a> }
+            <span class="muted small">Page @Page</span>
+            @if (View.More) { <a class="btn btn-secondary" href="@Link(Period, Store?.Id, Counter, page: Page + 1)">Older <Icon Name="arrow_forward" /></a> }
+        </nav>
+    }
+</section>
+
+@code {
+    private static readonly IReadOnlyList<PortalPeriodKind> Periods = [.. PortalPeriod.Usual, PortalPeriodKind.LastMonth];
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "period")]
+    private string? PeriodKey { get; set; }
+
+    [SupplyParameterFromQuery(Name = "store")]
+    private string? StoreId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "device")]
+    private string? DeviceId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "who")]
+    private string? Who { get; set; }
+
+    [SupplyParameterFromQuery(Name = "kind")]
+    private string? KindKey { get; set; }
+
+    [SupplyParameterFromQuery(Name = "look")]
+    private string? LookKey { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    private string? PageKey { get; set; }
+
+    private PortalPeriodKind Period { get; set; }
+
+    private IReadOnlyList<PortalStore> Stores { get; set; } = [];
+
+    private PortalStore? Store { get; set; }
+
+    private Guid? Counter { get; set; }
+
+    private PortalDevice? CounterRow => View.Devices.FirstOrDefault(d => d.Id == Counter);
+
+    private Guid? Person { get; set; }
+
+    private string? Kind { get; set; }
+
+    private bool Look { get; set; }
+
+    private int Page { get; set; } = 1;
+
+    private TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+
+    private PortalLogView View { get; set; } = new([], false, [], [], []);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        Stores = await Queries.StoresAsync(actor.TenantId);
+        Store = Address.Id(StoreId) is { } id ? Stores.FirstOrDefault(s => s.Id == id) : null;
+        Zone = PortalPeriod.Zone(Store?.TimeZone ?? Stores.FirstOrDefault()?.TimeZone);
+        Period = PortalPeriod.Parse(PeriodKey);
+        Counter = Address.Id(DeviceId);
+        Person = Address.Id(Who);
+        Kind = LogWords.Kinds.Any(k => k.Key == KindKey) ? KindKey : null;
+        Look = LookKey == "1";
+        Page = Math.Min(Address.Page(PageKey), PortalDeviceLogHandler.MaxPage);
+        var range = PortalPeriod.For(Period, Clock.UtcNow, Zone);
+        View = await Handler.PageAsync(actor, new PortalLogFilter(Store?.Id, Counter, Person, Kind, Look, range.From, range.To, Page));
+    }
+
+    /// <summary>This page with one thing changed; the other choices stay. A new choice starts on the first page.</summary>
+    private string Link(PortalPeriodKind period, Guid? store, Guid? counter, string? kind = null, string? person = null, bool? look = null, int page = 1)
+    {
+        kind ??= Kind;
+        person ??= Person?.ToString();
+        return $"logs?period={PortalPeriod.Key(period)}" + (store is { } s ? $"&store={s}" : string.Empty) + (counter is { } c ? $"&device={c}" : string.Empty)
+            + (string.IsNullOrEmpty(kind) ? string.Empty : "&kind=" + kind) + (string.IsNullOrEmpty(person) ? string.Empty : "&who=" + person)
+            + (look ?? Look ? "&look=1" : string.Empty) + (page > 1 ? $"&page={page.ToString(CultureInfo.InvariantCulture)}" : string.Empty);
+    }
+
+    private static RenderFragment Choice(string name, bool chosen, string href) => @<a class="menu-item" href="@href" aria-current="@(chosen ? "true" : null)">@name @if (chosen) { <Icon Name="check" /> }</a>;
+}

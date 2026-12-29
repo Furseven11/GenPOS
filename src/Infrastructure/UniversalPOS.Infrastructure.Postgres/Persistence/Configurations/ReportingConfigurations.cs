@@ -261,6 +261,22 @@ internal sealed class CloudExpenseConfiguration : IEntityTypeConfiguration<Cloud
     }
 }
 
+internal sealed class CloudDeviceLogConfiguration : IEntityTypeConfiguration<CloudDeviceLogRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudDeviceLogRecord> b)
+    {
+        b.ToTable("device_log", CloudDbContext.ReportingSchema);
+        b.HasKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Action).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Kind).HasMaxLength(20).IsRequired();
+        b.Property(x => x.EntityType).HasMaxLength(40).IsRequired();
+        b.Property(x => x.Facts).HasColumnType("jsonb").IsRequired();
+        b.Property(x => x.Before).HasColumnType("jsonb");
+        b.HasIndex(x => new { x.TenantId, x.OccurredAt });
+        b.HasIndex(x => new { x.TenantId, x.DeviceId, x.OccurredAt });
+    }
+}
+
 internal sealed class CloudZReadingConfiguration : IEntityTypeConfiguration<CloudZReadingRecord>
 {
     public void Configure(EntityTypeBuilder<CloudZReadingRecord> b)

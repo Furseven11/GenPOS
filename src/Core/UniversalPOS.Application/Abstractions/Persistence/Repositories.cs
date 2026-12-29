@@ -131,6 +131,9 @@ public static class AppSettingKeys
     /// <summary>The last terminal snapshot queued for upload (without its time), so an unchanged one isn't sent again.</summary>
     public const string SyncTerminalStateSent = "sync.terminal_state_sent";
 
+    /// <summary>How far the audit trail was sent to the owner's Logs page (docs/SPRINT-35.md).</summary>
+    public const string SyncDeviceLogSent = "sync.device_log_sent";
+
     /// <summary>The cloud id of the counter whose numbering this counter continues (restore from the cloud).</summary>
     public const string TerminalContinuedFrom = "terminal.continued_from";
 }

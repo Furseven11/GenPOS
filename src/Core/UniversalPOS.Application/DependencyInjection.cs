@@ -162,6 +162,7 @@ public static class DependencyInjection
         services.TryAddSingleton<IClock, SystemClock>();
         services.TryAddSingleton<IIdGenerator, GuidV7Generator>();
         services.AddScoped<ReceivePushBatchHandler>();
+        services.AddScoped<ReceiveDeviceLogHandler>();
         services.TryAddSingleton<StoreChangeSignal>();
         services.AddScoped<SyncInboxProcessor>();
         services.AddScoped<PullMasterHandler>();
@@ -188,6 +189,7 @@ public static class DependencyInjection
         services.AddScoped<RevokeDeviceHandler>();
         services.AddScoped<Portal.PortalDashboardHandler>();
         services.AddScoped<Portal.PortalDevicesHandler>();
+        services.AddScoped<Portal.PortalDeviceLogHandler>();
         services.AddScoped<Portal.PortalModulesHandler>();
         services.AddScoped<Portal.PortalReportsHandler>();
         services.AddScoped<Portal.PortalProfitHandler>();

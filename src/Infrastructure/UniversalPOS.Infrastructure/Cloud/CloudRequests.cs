@@ -10,7 +10,8 @@ internal static class CloudRequests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public static async Task<T> SendAsync<T>(HttpClient http, HttpMethod method, string path, object? body, CancellationToken ct)
+    public static async Task<T> SendAsync<T>(HttpClient http, HttpMethod method, string path, object? body, CancellationToken ct,
+        Action<HttpRequestMessage>? prepare = null)
     {
         if (http.BaseAddress is null)
         {
@@ -21,7 +22,8 @@ internal static class CloudRequests
         try
         {
             using var message = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
-            message.Content = body is null ? null : JsonContent.Create(body, body.GetType(), options: Json);
+            message.Content = body is null ? null : body as HttpContent ?? JsonContent.Create(body, body.GetType(), options: Json);
+            prepare?.Invoke(message);
             response = await http.SendAsync(message, ct);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)

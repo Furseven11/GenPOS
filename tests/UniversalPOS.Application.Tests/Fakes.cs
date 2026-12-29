@@ -179,6 +179,12 @@ internal sealed partial class FakeStore : IUnitOfWork, ITenantRepository, IBusin
                 a.BranchId, a.OldValues, a.NewValues))
             .Where(a => query.ActionPrefix is null || a.Action.StartsWith(query.ActionPrefix, StringComparison.Ordinal))
             .Reverse().Take(query.Take).ToList());
+
+    public Task<IReadOnlyList<AuditLogItem>> AfterAsync(long sequence, int max, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<AuditLogItem>>(Audit
+            .Select((a, i) => new AuditLogItem(i + 1, DateTimeOffset.UnixEpoch, a.Action, a.EntityType, a.EntityId, a.UserId,
+                a.BranchId, a.OldValues, a.NewValues, Guid.CreateVersion7(), a.DeviceId))
+            .Where(a => a.Sequence > sequence).Take(max).ToList());
 }
 
 internal sealed class FixedClock(DateTimeOffset now) : IClock

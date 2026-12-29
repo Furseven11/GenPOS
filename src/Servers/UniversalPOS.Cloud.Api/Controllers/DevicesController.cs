@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Application.Licensing;
+using UniversalPOS.Application.Sync;
 using UniversalPOS.Cloud.Api.Auth;
 using UniversalPOS.Contracts.Devices;
 
@@ -18,6 +19,7 @@ public sealed class DevicesController(
     MoveDeviceHandler move,
     DeviceLicenceIssuer licences,
     IServerErrorLog problems,
+    ReceiveDeviceLogHandler logs,
     IClock clock) : ControllerBase
 {
     /// <summary>Enrols a device with a one-time activation code.</summary>
@@ -138,6 +140,7 @@ public sealed class DevicesController(
             await problems.WriteAsync("app", device.TenantId, $"{p.Place}, app {p.AppVersion}", p.Kind, cancellationToken);
         }
 
+        await logs.AddProblemsAsync(device.DeviceId, device.TenantId, device.BranchId, reported, cancellationToken);
         return Ok(request);
     }
 

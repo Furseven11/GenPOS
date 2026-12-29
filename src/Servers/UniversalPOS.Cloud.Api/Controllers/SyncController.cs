@@ -27,6 +27,7 @@ public sealed class SyncController(
     StoreChangeSignal changes,
     Sync.InboxWake inbox,
     RecordDeviceVersionHandler versions,
+    ReceiveDeviceLogHandler logs,
     IValidator<PushBatchRequest> validator,
     ICloudDeviceStore devices,
     IDeviceSignatureVerifier signatures) : ControllerBase
@@ -55,21 +56,9 @@ public sealed class SyncController(
             return Unauthorized();
         }
 
-        // Read the exact bytes first: the signature covers them, not a re-serialised copy.
-        byte[] body;
-        using (var buffer = new MemoryStream())
+        if (await SignedBodyAsync(device.Value.DeviceId, cancellationToken) is not { } body)
         {
-            await Request.Body.CopyToAsync(buffer, cancellationToken);
-            body = buffer.ToArray();
-        }
-
-        var signature = Request.Headers[DeviceSigning.PushSignatureHeader].ToString();
-        var credential = await devices.GetCredentialAsync(device.Value.DeviceId, cancellationToken);
-        if (string.IsNullOrEmpty(signature) || credential is not { Status: DeviceCredentialStatus.Active }
-            || !signatures.Verify(credential.PublicKeySpki, DeviceSigning.PushPayload(body), signature))
-        {
-            return Problem(detail: "The batch signature is missing or does not match this device's key.",
-                statusCode: StatusCodes.Status401Unauthorized, type: "https://pos.fourseventechnology.com/problems/bad-signature");
+            return BadSignature();
         }
 
         PushBatchRequest? request;
@@ -102,6 +91,43 @@ public sealed class SyncController(
         inbox.Wake(); // the store's other tills wait for it
         await versions.HandleAsync(device.Value.DeviceId, request.AppVersion, cancellationToken); // portal shows the version it runs now
         return Ok(response);
+    }
+
+    /// <summary>
+    /// Sprint 35: new lines of this device's audit trail, for the owner's Logs page. Signed like an upload. The same line sent twice is
+    /// filed once, and only the facts in <see cref="DeviceLogFacts.Known"/> are kept.
+    /// </summary>
+    [HttpPost("logs")]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [RequestSizeLimit(1024 * 1024)]
+    [Consumes("application/json")]
+    [ProducesResponseType<DeviceLogResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<DeviceLogResponse>> Logs(CancellationToken cancellationToken)
+    {
+        if (DeviceClaims.Read(User) is not { } device)
+        {
+            return Unauthorized();
+        }
+
+        if (await SignedBodyAsync(device.DeviceId, cancellationToken) is not { } body)
+        {
+            return BadSignature();
+        }
+
+        DeviceLogRequest? request;
+        try
+        {
+            request = JsonSerializer.Deserialize<DeviceLogRequest>(body, Json);
+        }
+        catch (JsonException)
+        {
+            request = null;
+        }
+
+        return request?.Entries is not { Count: > 0 and <= DeviceLogRequest.MaxEntries }
+            ? Problem(detail: "The log is not in the right form.", statusCode: StatusCodes.Status400BadRequest)
+            : Ok(await logs.HandleAsync(device.DeviceId, device.TenantId, device.BranchId, request, cancellationToken));
     }
 
     /// <summary>
@@ -356,6 +382,20 @@ public sealed class SyncController(
             return Problem(type: DeviceProblemTypes.Conflict, detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
         }
     }
+
+    /// <summary>The exact bytes that were sent, because the signature covers them. Null when the device is blocked or didn't sign them.</summary>
+    private async Task<byte[]?> SignedBodyAsync(Guid deviceId, CancellationToken ct)
+    {
+        using var buffer = new MemoryStream();
+        await Request.Body.CopyToAsync(buffer, ct);
+        var body = buffer.ToArray();
+        var signature = Request.Headers[DeviceSigning.PushSignatureHeader].ToString();
+        return !string.IsNullOrEmpty(signature) && await devices.GetCredentialAsync(deviceId, ct) is { Status: DeviceCredentialStatus.Active } credential
+            && signatures.Verify(credential.PublicKeySpki, DeviceSigning.PushPayload(body), signature) ? body : null;
+    }
+
+    private ObjectResult BadSignature() => Problem(detail: "The batch signature is missing or does not match this device's key.",
+        statusCode: StatusCodes.Status401Unauthorized, type: "https://pos.fourseventechnology.com/problems/bad-signature");
 
     private async Task<(Guid DeviceId, Guid TenantId, Guid BranchId)?> ActiveDeviceAsync(CancellationToken ct)
     {

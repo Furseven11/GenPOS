@@ -59,6 +59,7 @@ else
             <div><dt>Records received</dt><dd>@Fmt.Count(d.Done + d.Waiting)</dd></div>
             <div><dt>Set aside</dt><dd>@Fmt.Count(d.Parked)</dd></div>
         </dl>
+        <p class="after"><a class="btn btn-secondary" href="logs?period=week&device=@d.Id">See its logs</a></p>
         <p class="muted small after">Stock, prices and products belong to the branch: <a href="stock?store=@d.StoreId">stock of @d.StoreName</a>, <a href="products">products and prices</a>.
             Printer, scanner and the open shift are on the device itself.</p>
     </section>

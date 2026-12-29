@@ -3,6 +3,15 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.40.0 and server: logs of each device on the owner portal (unreleased) — minor
+
+- New *Logs* page under Branches: what happened on every counter in plain words, newest first, by period, branch, counter, kind and person
+  (docs/SPRINT-35.md). *To check* shows only voids, refunds, failed sign-ins, short drawers, app errors and the like.
+- The app sends a cut-down copy of its audit trail after each complete sync, up to 90 days back the first time. Sales already show for every app version.
+- The device now also records *back online* and *app updated*. The audit trail itself, its hashes and what may be changed on a device stay as they were.
+- Migration `S35_DeviceLog` on the server only, and new database rights (`db-roles.sql`). No new package. No change to receipts, totals or tax. Install
+  the server first, then the app.
+
 ## Server: short edits in pop-up forms on the owner portal (unreleased) — minor
 
 - Category, brand, customer, supplier, branch, stock correction and low-stock warning open in a pop-up over the list, with a double click or double tap

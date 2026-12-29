@@ -34,6 +34,9 @@ public sealed class SyncPushService(
     public static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(30);
     public static readonly TimeSpan MaxRetry = TimeSpan.FromMinutes(30);
 
+    /// <summary>Without the cloud for this long: the log says so once it is back.</summary>
+    public static readonly TimeSpan NotedGap = TimeSpan.FromMinutes(15);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile bool _fullRun;
@@ -249,9 +252,11 @@ public sealed class SyncPushService(
             }
         }
 
+        await NoteBackOnlineAsync(sp, ct);
         await RecordAsync(sp, AppSettingKeys.SyncLastSuccessAt, Now(), ct);
         await RecordAsync(sp, AppSettingKeys.SyncLastError, string.Empty, ct);
         await ReportProblemsAsync(sp, ct);
+        await DeviceLogRunner.RunAsync(sp, keys, credential.DeviceId, clock.UtcNow, ct);
         return new SyncRunResult(pushed, rejected, pulled, null);
     }
 
@@ -365,6 +370,22 @@ public sealed class SyncPushService(
         }
 
         sp.GetRequiredService<ICurrentSession>().ApplyPlan(await gate.NotInPlanAsync(ct));
+    }
+
+    /// <summary>One line in the audit trail after a time without the cloud, for the owner's Logs page. Short gaps are not noted.</summary>
+    private async Task NoteBackOnlineAsync(IServiceProvider sp, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(await ReadAsync(sp, AppSettingKeys.SyncLastError, ct))
+            || !DateTimeOffset.TryParse(await ReadAsync(sp, AppSettingKeys.SyncLastSuccessAt, ct), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var last)
+            || clock.UtcNow - last < NotedGap
+            || await sp.GetRequiredService<DeviceContextReader>().GetAsync(ct) is not { } context)
+        {
+            return;
+        }
+
+        var audit = sp.GetRequiredService<IAuditLog>();
+        await sp.GetRequiredService<IUnitOfWork>().ExecuteLowAsync(c => audit.AppendAsync(new AuditEntry("sync.back_online", "device", context.DeviceId,
+            context.TenantId, context.BranchId, context.DeviceId, NewValues: AuditJson.Of(new { since = last })), c), ct);
     }
 
     /// <summary>Tells the provider what went wrong inside the app (Sprint 18). The records went first, and a failure here changes nothing for them.</summary>

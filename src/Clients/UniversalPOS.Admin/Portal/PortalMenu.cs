@@ -55,6 +55,7 @@ public static class PortalMenu
         new("Branches", "My branches", "stores", "home", Words: "stores overview devices tills counters"),
         new("Branches", "Branches and modules", "modules", "settings", Words: "carinderia fast food computers gadgets switch on off"),
         new("Branches", "Counters", "devices", "point_of_sale", Words: "devices tills phones plan code block"),
+        new("Branches", "Logs", "logs", "search", Words: "activity history audit trail who did what sign-in void sync error counter device"),
         new("Branches", "Install the app", "install", "download", Words: "installer download setup apk android windows exe phone pc update"),
         new("Branches", "Support access", "support-access", "approve", Words: "provider help allow privacy records"),
         new("Branches", "Set-aside records", "devices/parked", "warning", Words: "problems errors"),
