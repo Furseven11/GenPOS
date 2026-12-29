@@ -38,7 +38,7 @@ public static class PlanLimits
         if (account?.Plan.MaxDevices is { } max && await accounts.CountDevicesAsync(tenantId, device, cancellationToken) >= max)
         {
             throw new CloudRequestException(DeviceProblemTypes.PlanLimit, 409,
-                $"The {account.Plan.Name} plan is for {max} {(max == 1 ? "device" : "devices")}. Block one you no longer use, or ask for a bigger plan.");
+                $"The {account.Plan.Name} plan is for {max} {(max == 1 ? "counter" : "counters")}. Block one you no longer use, or ask for a bigger plan.");
         }
     }
 }

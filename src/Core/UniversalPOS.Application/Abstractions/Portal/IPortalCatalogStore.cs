@@ -23,22 +23,66 @@ public sealed record PortalMasterRecord(Guid Id, long RowVersion, string Payload
 public sealed record PortalConflict(DateTimeOffset At, string Kind, Guid RecordId, string? RecordName, string? DeviceName, long DeviceVersion,
     long ServerVersion, string DevicePayloadJson);
 
+/// <summary>What stands in the way of deleting a product, customer or supplier completely.</summary>
+/// <param name="Used">A sale, stock change, delivery, balance or any other record of a counter names it.</param>
+/// <param name="OnHand">Products: what is left in all branches together.</param>
+public sealed record PortalUse(bool Used, decimal OnHand = 0);
+
+/// <summary>The last e-wallet setup one counter uploaded, from before the setup was shared (docs/SPRINT-31.md).</summary>
+public sealed record PortalCounterSetup(string DeviceName, DateTimeOffset At, string PayloadJson);
+
+/// <summary>What one customer owes one store, or one store owes one supplier.</summary>
+public sealed record PortalContactBalance(Guid ContactId, Guid StoreId, decimal Balance);
+
+public sealed record PortalStoreBalance(string Store, decimal Balance);
+
+/// <summary>Which products an item list shows.</summary>
+/// <param name="Only">These products alone; null = all.</param>
+public sealed record PortalItemQuery(string? Search, Guid? CategoryId, bool NoCategory, IReadOnlyCollection<Guid>? Only);
+
 public interface IPortalCatalogStore
 {
+    /// <summary>How many branches count for the plan.</summary>
+    Task<int> ActiveBranchesAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    /// <param name="kind">customer or supplier.</param>
+    /// <param name="contactId">null: all of them.</param>
+    Task<IReadOnlyList<PortalContactBalance>> BalancesAsync(Guid tenantId, string kind, Guid? contactId, CancellationToken cancellationToken = default);
+
+    /// <summary>The newest e-wallet setup of each counter that changed its own, newest first.</summary>
+    Task<IReadOnlyList<PortalCounterSetup>> CounterSetupsAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<PortalMasterRecord>> MasterAsync(Guid tenantId, string kind, CancellationToken cancellationToken = default);
 
     Task<PortalMasterRecord?> MasterAsync(Guid tenantId, string kind, Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>The records the owner deleted. Every other method leaves them out.</summary>
+    Task<IReadOnlyList<PortalMasterRecord>> DeletedAsync(Guid tenantId, string kind, CancellationToken cancellationToken = default);
+
+    Task<PortalUse> UseAsync(Guid tenantId, string kind, Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes one record (docs/SPRINT-28.md), all of it in one transaction.</summary>
+    /// <param name="mark">What the devices download in place of the record, so that they delete it too.</param>
+    /// <param name="erase">Never used: its rows go. Otherwise they stay for the old records, out of every list.</param>
+    /// <param name="first">Records that pointed at it and no longer do.</param>
+    /// <returns>False when something changed meanwhile, or when it is used after all; then nothing is deleted.</returns>
+    Task<bool> DeleteAsync(Guid tenantId, Guid userId, PortalMasterWrite mark, bool erase, IReadOnlyList<PortalMasterWrite> first, DateTimeOffset at,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Newest first.</summary>
     Task<IReadOnlyList<PortalConflict>> ConflictsAsync(Guid tenantId, int max, CancellationToken cancellationToken = default);
 
-    Task<(IReadOnlyList<PortalProductRow> Rows, int Total)> ProductsAsync(Guid tenantId, string? search, int skip, int take,
+    Task<(IReadOnlyList<PortalProductRow> Rows, int Total)> ProductsAsync(Guid tenantId, PortalItemQuery query, int skip, int take,
         CancellationToken cancellationToken = default);
 
     /// <summary>The product's payload and version as the server holds it, or null when it is not in this business.</summary>
     Task<(string PayloadJson, long RowVersion)?> ProductAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PortalPrice>> PricesAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default);
+
+    /// <summary>The categories that products use, with null when some have none.</summary>
+    /// <param name="only">Look at these products alone; null = all.</param>
+    Task<IReadOnlySet<Guid?>> UsedCategoriesAsync(Guid tenantId, IReadOnlyCollection<Guid>? only, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PortalNamed>> CategoriesAsync(Guid tenantId, CancellationToken cancellationToken = default);
 

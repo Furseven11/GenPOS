@@ -151,6 +151,12 @@ Fingerprint (0.30.0, `FingerprintHandler`, `AndroidFingerprintVault`), Android 1
 - Device licence (Sprint 11): signed with the ES256 device-token key over `upos-licence-v1`, bound to device and tenant. It limits
   what a plan includes; it is not copy protection. Someone who controls the device can remove it, and an unlinked install has none.
 - The machine id for "one trial per device" leaves the device only as a SHA-256 hash and is used for nothing else.
+- Forgotten portal password (docs/SPRINT-22.md): an emailed link, once, 60 minutes, changes the password only; the authenticator code is still
+  asked. The page and its speed are the same for every address, and an owner without an authenticator on an unproved address gets no link.
+- "Remember this device" on the owner portal (docs/SPRINT-26.md, asked for by the owner Dec 29, 2026): the authenticator code is a second step per
+  *browser*, at least every 15 days (`Portal:RememberDays`, 0 = every sign-in), not per sign-in. Opt-in, password always asked; a 256-bit secret in
+  an HttpOnly, Secure, SameSite=Strict cookie, only its SHA-256 on the server; fixed end; ended by a new password or any reset through the security
+  stamp; the owner can forget one or sign out everywhere else; all audited. The provider portal has no such thing and must not get it.
 - Public sign-up (Sprint 11): off by default and refused without HTTPS, mailbox and Turnstile; email code hashed, 15 minutes, 5 tries; limits per
   internet address and email address; no page tells whether an address has an account; the portal login can only open a trial, never
   change a plan. The Content Security Policy allows `challenges.cloudflare.com` only when Turnstile is on. Emails are sent in the
@@ -204,6 +210,8 @@ device/token revocation tools.
   replaced database and field key; the old device's cloud token is never restored. A moved device is read-only.
   Restore/move need `backup.restore` (Owner/Admin); on a device not yet set up, the passphrase is the gate.
 - **Sprint 16**: provider portal without access to clients' records; support visits the client's owner allows, 1 hour, logged per page.
+- **Sprint 30**: moving a device to another branch needs a one-time code from the portal and the owner password on the device. The old credential is revoked,
+  the new branch gives a new one. The old encrypted database stays on the device as `*.kept`.
 - **Phase 6–7**: signed sync, RLS, rate limiting, revocation.
 - **Phase 8**: portal MFA, security headers. **Phase 10**: signed releases, accredited channel.
 - **Before any real business use**: run the MASVS/ASVS checklists, a dependency audit, a restore test,

@@ -76,6 +76,35 @@ internal sealed class CloudStockBalanceConfiguration : IEntityTypeConfiguration<
     }
 }
 
+internal sealed class CloudPortalStockDocumentConfiguration : IEntityTypeConfiguration<CloudPortalStockDocumentRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudPortalStockDocumentRecord> b)
+    {
+        b.ToTable("portal_stock_documents", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Number).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Type).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Supplier).HasMaxLength(100);
+        b.Property(x => x.Reference).HasMaxLength(60);
+        b.Property(x => x.Reason).HasMaxLength(30);
+        b.Property(x => x.Notes).HasMaxLength(300);
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.Number }).IsUnique();
+        b.HasIndex(x => x.ReversalOfId).IsUnique();
+        b.Property(x => x.LineRemarks).HasColumnType("jsonb");
+    }
+}
+
+internal sealed class CloudDeliveryDraftConfiguration : IEntityTypeConfiguration<CloudDeliveryDraftRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudDeliveryDraftRecord> b)
+    {
+        b.ToTable("delivery_drafts", CloudDbContext.ReportingSchema);
+        b.HasKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Content).HasColumnType("jsonb").IsRequired();
+    }
+}
+
 internal sealed class CloudStockHoldConfiguration : IEntityTypeConfiguration<CloudStockHoldRecord>
 {
     public void Configure(EntityTypeBuilder<CloudStockHoldRecord> b)
@@ -113,6 +142,7 @@ internal sealed class CloudProductConfiguration : IEntityTypeConfiguration<Cloud
         b.Property(x => x.Sku).HasMaxLength(40).IsRequired();
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();
         b.Property(x => x.Type).HasMaxLength(20).IsRequired();
+        b.HasQueryFilter(x => x.DeletedAt == null); // a deleted one is in no list; its history asks for it with IgnoreQueryFilters
         b.HasIndex(x => new { x.TenantId, x.Sku });
     }
 }
@@ -138,6 +168,7 @@ internal sealed class CloudCategoryConfiguration : IEntityTypeConfiguration<Clou
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.HasQueryFilter(x => x.DeletedAt == null); // a deleted one is in no list; its history asks for it with IgnoreQueryFilters
         b.HasIndex(x => x.TenantId);
     }
 }
@@ -193,7 +224,11 @@ internal sealed class CloudSupplierLedgerConfiguration : IEntityTypeConfiguratio
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Type).HasMaxLength(30).IsRequired();
         b.Property(x => x.ReferenceNumber).HasMaxLength(40);
+        b.Property(x => x.Note).HasMaxLength(200);
         b.HasIndex(x => new { x.TenantId, x.SupplierId, x.OccurredAt });
+        b.HasIndex(x => x.DocumentId).HasFilter("document_id IS NOT NULL");
+        // One line can be taken back once.
+        b.HasIndex(x => x.ReversalOfId).IsUnique().HasFilter("reversal_of_id IS NOT NULL");
     }
 }
 
@@ -223,6 +258,22 @@ internal sealed class CloudExpenseConfiguration : IEntityTypeConfiguration<Cloud
         b.Property(x => x.Description).HasMaxLength(200);
         b.Property(x => x.PaidFrom).HasMaxLength(20).IsRequired();
         b.HasIndex(x => new { x.TenantId, x.BranchId, x.OccurredAt });
+    }
+}
+
+internal sealed class CloudDeviceLogConfiguration : IEntityTypeConfiguration<CloudDeviceLogRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudDeviceLogRecord> b)
+    {
+        b.ToTable("device_log", CloudDbContext.ReportingSchema);
+        b.HasKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Action).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Kind).HasMaxLength(20).IsRequired();
+        b.Property(x => x.EntityType).HasMaxLength(40).IsRequired();
+        b.Property(x => x.Facts).HasColumnType("jsonb").IsRequired();
+        b.Property(x => x.Before).HasColumnType("jsonb");
+        b.HasIndex(x => new { x.TenantId, x.OccurredAt });
+        b.HasIndex(x => new { x.TenantId, x.DeviceId, x.OccurredAt });
     }
 }
 

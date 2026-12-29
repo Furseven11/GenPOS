@@ -1,0 +1,133 @@
+@page "/stock/changes/{Id:guid}"
+@inject PortalStockHandler Handler
+@inject PortalPayablesHandler Payables
+
+<PageTitle>Stock change · TindahanMate</PageTitle>
+
+<a class="back" href="stock/changes"><Icon Name="arrow_back" /> Stock changes made here</a>
+@if (NotFound)
+{
+    <h1 class="page-title">Record not found</h1>
+}
+else if (View is { } v)
+{
+    var d = v.Document;
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">@(d.ReversalOfId is null ? StockWords.Document(d.Type) : "Cancellation") @d.Number</h1>
+            <p class="muted">@v.Store.Name, @Fmt.When(d.PostedAt, PortalPeriod.Zone(v.Store.TimeZone))</p>
+        </div>
+        @if (d.Type == "Delivery" && d.ReversalOfId is null) { <a class="btn btn-secondary" href="@($"stock/receive?store={v.Store.Id}")">Receive another</a> }
+    </div>
+    @if (Message is not null || SavedText == "1")
+    {
+        <p class="alert alert--ok" role="status"><Icon Name="success" /> @(Message ?? "Saved. The counters of this branch get it within moments while online.")</p>
+    }
+    @if (Error is not null)
+    {
+        <p class="alert alert--error" role="alert">@Error</p>
+    }
+    <section class="card card--table">
+        <dl class="facts">
+            @if (d.Supplier is not null) { <div><dt>Supplier</dt><dd>@d.Supplier</dd></div> }
+            @foreach (var o in Owed)
+            {
+                <div><dt>@SupplierWords.Line(o.Type)</dt><dd><a href="@($"suppliers/{o.SupplierId}#owed")">@Fmt.Peso(Math.Abs(o.Amount))</a>@(o.DueDate is { } due ? $", due {Fmt.Day(due)}" : string.Empty)</dd></div>
+            }
+            @if (d.Reference is not null) { <div><dt>Their number</dt><dd>@d.Reference</dd></div> }
+            @if (d.Reason is not null) { <div><dt>Reason</dt><dd>@StockWords.Reason(d.Reason)</dd></div> }
+            @if (d.Notes is not null) { <div><dt>Note</dt><dd>@d.Notes</dd></div> }
+            @if (d.ReversedBy is not null) { <div><dt>Status</dt><dd>Cancelled by @d.ReversedBy</dd></div> }
+        </dl>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th scope="col">Item</th><th scope="col" class="num">Entered</th><th scope="col" class="num">Stock change</th><th scope="col" class="num wide">Cost (base unit)</th><th scope="col" class="num">Value</th></tr></thead>
+                <tbody>
+                    @foreach (var l in v.Lines)
+                    {
+                        <tr>
+                            <td><a class="row-link" href="@($"stock/{v.Store.Id}/{l.ProductId}")">@l.Name</a>@if (l.Remark is not null) { <p class="muted small">Remark: @l.Remark</p> }</td>
+                            <td class="num">@(l.QuantityEntered is { } q ? FormNumbers.Text(q) + " " + l.Unit : "—")</td>
+                            <td class="num"><strong>@StockWords.Change(l.Delta)</strong></td>
+                            <td class="num wide">@Fmt.Peso(l.UnitCost)</td>
+                            <td class="num">@Fmt.Peso(l.Delta * l.UnitCost)</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot><tr><td colspan="3"><strong>Total</strong></td><td class="wide"></td><td class="num"><strong>@Fmt.Peso(v.Lines.Sum(l => l.Delta * l.UnitCost))</strong></td></tr></tfoot>
+            </table>
+        </div>
+    </section>
+    @if (d.ReversalOfId is null && d.ReversedBy is null)
+    {
+        <section class="card card--narrow">
+            <h2 class="card-title">Entered by mistake?</h2>
+            <p class="small muted">Cancelling adds the opposite change. This record stays, marked as cancelled.@(Owed.Count > 0 ? " What you owe for it is taken back too." : string.Empty)@(Owed.Any(o => o.Type == "Payment") ? " What you paid stays as an advance at the supplier. If you never paid it, take the payment back on the supplier's page." : string.Empty)</p>
+            <form method="post" @formname="cancel" @onsubmit="CancelAsync" class="form">
+                <AntiforgeryToken />
+                <label class="check"><input type="checkbox" name="sure" value="yes" required /> <span>Yes, take @d.Number back out of the stock</span></label>
+                <button type="submit" class="btn btn-danger">Cancel this record</button>
+            </form>
+        </section>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "saved")]
+    private string? SavedText { get; set; }
+
+    private (PortalStockDocument Document, PortalStore Store, IReadOnlyList<PortalStockDocumentLine> Lines)? View { get; set; }
+
+    private IReadOnlyList<PortalSupplierLine> Owed { get; set; } = [];
+
+    private bool NotFound { get; set; }
+
+    private string? Message { get; set; }
+
+    private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            View = await Handler.DocumentAsync((await Auth).User.Actor(), Id);
+            Owed = await Payables.OfDocumentAsync((await Auth).User.Actor(), Id);
+        }
+        catch (PortalNotFoundException)
+        {
+            NotFound = true;
+        }
+    }
+
+    private async Task CancelAsync()
+    {
+        if (Http.Request.Form["sure"] != "yes")
+        {
+            Error = "Tick the box first.";
+            return;
+        }
+
+        SavedText = null;
+        try
+        {
+            Message = $"Cancelled with {await Handler.CancelAsync((await Auth).User.Actor(), Id)}.";
+        }
+        catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
+        {
+            Error = ex.Message;
+        }
+
+        await LoadAsync();
+    }
+}

@@ -117,6 +117,49 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
                     {m.OccurredAt}, {m.DeviceId}, {m.UserId}, {m.UnitId}, {m.QuantityEntered}, {m.DocumentId}, {Cut(m.Reason, 30)}, {m.ReversalOfId})
                 """, cancellationToken);
         }
+
+        foreach (var product in movements.Select(m => m.ProductId).Distinct())
+        {
+            await RestoreErasedAsync(tenantId, "product", product, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// A counter used it while offline, before it heard that the owner deleted it (docs/SPRINT-28.md): it becomes one that is out of every list but
+    /// keeps its records, on every device.
+    /// </summary>
+    private async Task RestoreErasedAsync(Guid tenantId, string kind, Guid id, CancellationToken ct)
+    {
+        var restored = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE sync.master_records SET row_version = row_version + 1, seq = nextval('sync.master_seq'),
+                payload = payload || jsonb_build_object('erased', false, 'rowVersion', row_version + 1)
+            WHERE tenant_id = {tenantId} AND kind = {kind} AND id = {id} AND payload->>'erased' = 'true'
+            """, ct);
+        if (restored == 0)
+        {
+            return;
+        }
+
+        if (kind == "customer")
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO reporting.customers (id, tenant_id, code, name, phone, credit_limit, terms_days, status, row_version, deleted_at)
+                SELECT id, tenant_id, left(coalesce(payload->>'code', ''), 20), left(coalesce(payload->>'name', '?'), 120), NULL, 0, 0, 'Inactive', row_version,
+                    (payload->>'deletedAt')::timestamptz
+                FROM sync.master_records WHERE tenant_id = {tenantId} AND kind = 'customer' AND id = {id}
+                ON CONFLICT (id) DO NOTHING
+                """, ct);
+        }
+        else if (kind == "supplier")
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO reporting.suppliers (id, tenant_id, code, name, terms_days, status, row_version, deleted_at)
+                SELECT id, tenant_id, left(coalesce(payload->>'code', ''), 20), left(coalesce(payload->>'name', '?'), 120), 0, 'Inactive', row_version,
+                    (payload->>'deletedAt')::timestamptz
+                FROM sync.master_records WHERE tenant_id = {tenantId} AND kind = 'supplier' AND id = {id}
+                ON CONFLICT (id) DO NOTHING
+                """, ct);
+        }
     }
 
     public Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, decimal level, long rowVersion, DateTimeOffset receivedAt,
@@ -124,7 +167,53 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
         db.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT reporting.file_stock_level({tenantId}, {branchId}, {productId}, {level}, {rowVersion}, {receivedAt})", cancellationToken);
 
-    public Task UpsertMasterAsync(CloudMasterRow r, CancellationToken cancellationToken = default)
+    public Task UpsertMasterAsync(CloudMasterRow r, CancellationToken cancellationToken = default) => InTransactionAsync(async () =>
+    {
+        // The owner deleted it: a counter that still sends it does not bring it back (docs/SPRINT-28.md).
+        if (await IsDeletedAsync(r.TenantId, r.Kind, r.Id, cancellationToken))
+        {
+            return false;
+        }
+
+        if (r is { Kind: "product", Ref2: { } category } && await IsDeletedAsync(r.TenantId, "category", category, cancellationToken))
+        {
+            r = r with { Ref2 = null };
+        }
+
+        await UpsertMasterAsync(db, r, cancellationToken);
+        return true;
+    }, cancellationToken);
+
+    /// <summary>Holds the record until the end of the transaction, so that a delete at the same moment waits for it.</summary>
+    private async Task<bool> IsDeletedAsync(Guid tenantId, string kind, Guid id, CancellationToken ct) =>
+        (await db.Database.SqlQuery<bool>($"""
+            SELECT payload ->> 'deletedAt' IS NOT NULL AS "Value" FROM sync.master_records WHERE tenant_id = {tenantId} AND kind = {kind} AND id = {id} FOR SHARE
+            """).ToListAsync(ct)).FirstOrDefault();
+
+    private async Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken)
+    {
+        var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+        try
+        {
+            var result = await work();
+            if (own is not null)
+            {
+                await own.CommitAsync(cancellationToken);
+            }
+
+            return result;
+        }
+        finally
+        {
+            if (own is not null)
+            {
+                await own.DisposeAsync();
+            }
+        }
+    }
+
+    /// <summary>The portal files its own changes the same way.</summary>
+    internal static Task UpsertMasterAsync(CloudDbContext db, CloudMasterRow r, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(r);
         // The highest row_version wins; a row is never moved to another business (the WHERE checks tenant_id too).
@@ -168,7 +257,14 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
         };
     }
 
-    public Task AddLedgerLineAsync(string kind, CloudLedgerRow r, CancellationToken cancellationToken = default) => kind switch
+    public async Task AddLedgerLineAsync(string kind, CloudLedgerRow r, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(r);
+        await FileLedgerLineAsync(kind, r, cancellationToken);
+        await RestoreErasedAsync(r.TenantId, kind, r.PartyId, cancellationToken);
+    }
+
+    private Task FileLedgerLineAsync(string kind, CloudLedgerRow r, CancellationToken cancellationToken) => kind switch
     {
         "customer" => db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO reporting.customer_ledger (id, tenant_id, branch_id, customer_id, type, amount, due_date, reference_number, occurred_at)
@@ -216,7 +312,7 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
             ON CONFLICT (id) DO NOTHING
             """, cancellationToken);
 
-    private sealed record MasterState(long RowVersion, bool Same);
+    private sealed record MasterState(long RowVersion, bool Same, bool Deleted);
 
     public async Task<int?> OtherStoresIfNewAsync(Guid tenantId, Guid branchId, CancellationToken cancellationToken = default)
     {
@@ -224,7 +320,9 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
         return stores.Any(b => b.Id == branchId) ? null : stores.Count(b => b.Status == Domain.Organization.BranchStatus.Active);
     }
 
-    public Task SaveStoreAsync(CloudStoreRow store, CancellationToken cancellationToken = default)
+    public Task SaveStoreAsync(CloudStoreRow store, CancellationToken cancellationToken = default) => SaveStoreAsync(db, store, cancellationToken);
+
+    internal static Task SaveStoreAsync(CloudDbContext db, CloudStoreRow store, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(store);
         var status = (store.Active ? Domain.Organization.BranchStatus.Active : Domain.Organization.BranchStatus.Inactive).ToString();
@@ -237,28 +335,41 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
             """, cancellationToken);
     }
 
-    public async Task<MasterFileResult> FileMasterAsync(CloudMasterIn r, CancellationToken cancellationToken = default)
+    public Task<bool> HasMasterAsync(Guid tenantId, string kind, Guid id, CancellationToken cancellationToken = default) =>
+        db.MasterRecords.AnyAsync(m => m.TenantId == tenantId && m.Kind == kind && m.Id == id, cancellationToken);
+
+    public Task<MasterFileResult> FileMasterAsync(CloudMasterIn r, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(r);
-        var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
-        try
+        return InTransactionAsync(async () =>
         {
             var result = await FileMasterCoreAsync(r, cancellationToken);
-            if (own is not null)
+            if (result is MasterFileResult.Inserted or MasterFileResult.Updated)
             {
-                await own.CommitAsync(cancellationToken);
+                foreach (var (field, kind) in r.Kind switch
+                {
+                    "product" => [("categoryId", "category"), ("brandId", "brand")],
+                    "category" => [("parentId", "category")],
+                    _ => Array.Empty<(string, string)>(),
+                })
+                {
+                    await DropDeletedLinkAsync(r, field, kind, cancellationToken);
+                }
             }
 
             return result;
-        }
-        finally
-        {
-            if (own is not null)
-            {
-                await own.DisposeAsync();
-            }
-        }
+        }, cancellationToken);
     }
+
+    /// <summary>A counter may still choose a category or brand that the owner just deleted; no other device could follow that (docs/SPRINT-28.md).</summary>
+    private Task DropDeletedLinkAsync(CloudMasterIn r, string field, string kind, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE sync.master_records m SET row_version = m.row_version + 1, seq = nextval('sync.master_seq'),
+                payload = m.payload || jsonb_build_object({field}::text, NULL, 'rowVersion', m.row_version + 1)
+            WHERE m.tenant_id = {r.TenantId} AND m.kind = {r.Kind} AND m.id = {r.Id} AND EXISTS (
+                SELECT 1 FROM sync.master_records d WHERE d.tenant_id = m.tenant_id AND d.kind = {kind} AND d.id::text = lower(m.payload->>{field}::text)
+                    AND d.payload->>'deletedAt' IS NOT NULL)
+            """, ct);
 
     public async Task<Guid?> CanonicalSystemRoleAsync(Guid tenantId, Guid roleId, string code, CancellationToken cancellationToken = default)
     {
@@ -306,6 +417,15 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
             return MasterFileResult.Unchanged;
         }
 
+        // A price of a product that the owner deleted completely: no device has the product any more.
+        if (r is { Kind: "price" or "price_breaks", ParentId: { } product } && (await db.Database.SqlQuery<bool>($"""
+            SELECT payload->>'erased' = 'true' AS "Value" FROM sync.master_records WHERE tenant_id = {r.TenantId} AND kind = 'product' AND id = {product}
+                AND payload->>'erased' IS NOT NULL
+            """).ToListAsync(ct)).FirstOrDefault())
+        {
+            return MasterFileResult.Unchanged;
+        }
+
         var inserted = r.ContentOnly ? 0 : await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO sync.master_records (tenant_id, kind, id, parent_id, row_version, payload, updated_at, origin, origin_device_id)
             VALUES ({r.TenantId}, {r.Kind}, {r.Id}, {r.ParentId}, {r.RowVersion}, {r.PayloadJson}::jsonb, {r.At}, 'device', {r.DeviceId})
@@ -318,7 +438,8 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
 
         var state = (await db.Database.SqlQuery<MasterState>($"""
             SELECT row_version,
-                payload - 'id' - 'rowVersion' - 'updatedAt' = {r.PayloadJson}::jsonb - 'id' - 'rowVersion' - 'updatedAt' AS same
+                payload - 'id' - 'rowVersion' - 'updatedAt' = {r.PayloadJson}::jsonb - 'id' - 'rowVersion' - 'updatedAt' AS same,
+                payload->>'deletedAt' IS NOT NULL AS deleted
             FROM sync.master_records WHERE tenant_id = {r.TenantId} AND kind = {r.Kind} AND id = {r.Id}
             FOR UPDATE
             """).ToListAsync(ct)).SingleOrDefault();
@@ -327,7 +448,7 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
             return MasterFileResult.Unchanged; // content-only copy of a record the server no longer has: nothing to compare
         }
 
-        if (!r.ContentOnly && r.RowVersion > state.RowVersion)
+        if (!r.ContentOnly && r.RowVersion > state.RowVersion && !state.Deleted)
         {
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE sync.master_records SET row_version = {r.RowVersion}, payload = {r.PayloadJson}::jsonb, parent_id = {r.ParentId},

@@ -320,6 +320,10 @@ quantity, expires_at): pieces in a till's cart (movement_id zero) or sold but no
 `sync.stock_rules` (tenant + branch: last_piece_on, almost_out, offline_needs_manager, updated_by, updated_by_device, updated_at). Both forced RLS.
 Device: only the setting `sync.stock_rules` in `app_settings`.
 
+**Sprint 23 portal stock (server migration `S23_PortalStock`, docs/SPRINT-23.md)** — `reporting.portal_stock_documents` (id, tenant, branch, number unique
+per store, type, supplier, reference, reason, notes, posted_at, posted_by, reversal_of_id unique). Its lines are the `reporting.stock_movements` with its id as
+`document_id` and no device. Added only, never changed.
+
 **Sync & config (device)** — `sync_outbox` **S1** · `sync_inbox` **S1** · `sync_conflicts` **S1** ·
 `sync_cursors` **S1** · `document_sequences` **S1** (branch, terminal, doc type, prefix, next_value) ·
 `app_settings` **S1**.
@@ -387,3 +391,17 @@ ciphertext.
 | Customer payment | Cash | Accounts receivable |
 
 Account mappings are tenant configuration; treatments should be reviewed by the business's accountant.
+
+**Sprint 28 (PostgreSQL, migration `S28_DeletedRecords`)** — `deleted_at` on `reporting.products`, `categories`, `customers` and `suppliers`. A record with
+sales, stock or ledger lines gets it and stays; an unused one is deleted. `sync.master_records` keeps a mark (`deletedAt`, `erased`) for the devices
+(docs/SPRINT-28.md).
+
+**Sprint 29 (PostgreSQL, migration `S29_PortalPayables`)** — `document_id`, `reversal_of_id` (unique), `note` and `posted_by` on `reporting.supplier_ledger`,
+filled only on lines written on the portal.
+
+**Sprint 32 (PostgreSQL, migration `S32_DeliveryDrafts`)** — `reporting.delivery_drafts` (tenant and id, page that kept it last, number of items, typed
+content as jsonb, when and by whom): unfinished deliveries, deleted once received. `line_remarks` (jsonb) on `reporting.portal_stock_documents`.
+
+**Sprint 35 (PostgreSQL, migration `S35_DeviceLog`)** — `reporting.device_log` (tenant and id, branch, device, place in the device's audit trail, when, who,
+action, kind, `needs_look`, `facts` and `before` as jsonb): a cut-down copy of each device's audit trail for the owner's Logs page. Insert only for the API;
+row-level security per account. On the device the place reached is one app setting, no migration.

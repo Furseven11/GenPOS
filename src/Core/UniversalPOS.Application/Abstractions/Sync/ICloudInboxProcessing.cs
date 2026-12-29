@@ -168,6 +168,8 @@ public interface ICloudInboxProcessing
 
     Task<IReadOnlyList<DeviceSyncSummary>> DeviceSummaryAsync(CancellationToken cancellationToken = default);
 
+    Task<bool> HasMasterAsync(Guid tenantId, string kind, Guid id, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Files a master-data record. Each inbox event is filed once. A higher version replaces the server's copy; the same
     /// version with the same content changes nothing; anything else is a conflict: the server's copy stays, gets a version

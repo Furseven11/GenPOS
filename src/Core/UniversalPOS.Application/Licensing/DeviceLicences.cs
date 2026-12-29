@@ -214,7 +214,7 @@ public sealed class LicenceGate(IAppSettingsRepository settings, IDeviceSignatur
     private static string Text(DateTimeOffset at) => at.ToString("O", CultureInfo.InvariantCulture);
 
     private static string NotIncluded(DeviceLicence licence, string feature) => licence.Bought(feature)
-        ? $"{PlanFeatures.Describe(feature)} is switched off for this store. The owner can switch it on in the portal, under Stores and modules."
+        ? $"{PlanFeatures.Describe(feature)} is switched off for this branch. The owner can switch it on in the portal, under Stores and modules."
         : $"{PlanFeatures.Describe(feature)} is not included in the {licence.PlanName} plan. {LicenceText.Contact}";
 }
 
@@ -285,7 +285,7 @@ internal static class LicenceText
         var off = PlanFeatures.StoreModules.Where(f => licence.Bought(f) && licence.IsOffForStore(f)).Select(PlanFeatures.Describe).ToList();
         if (off.Count > 0)
         {
-            parts.Add($"Switched off for this store: {string.Join("; ", off)}.");
+            parts.Add($"Switched off for this branch: {string.Join("; ", off)}.");
         }
 
         return string.Join(' ', parts);

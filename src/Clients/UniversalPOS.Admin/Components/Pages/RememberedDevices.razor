@@ -1,0 +1,92 @@
+@page "/remembered-devices"
+@inject RememberedDeviceService Devices
+@inject UserManager<PortalUser> Users
+@inject IPortalQueries Queries
+
+<PageTitle>Remembered devices · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Remembered devices</h1>
+        <p class="muted">Here you sign in with only your email and password. The authenticator code is asked everywhere else.</p>
+    </div>
+</div>
+
+@if (Message is not null)
+{
+    <p class="alert alert--info" role="status">@Message</p>
+}
+
+<section class="card card--narrow">
+    @if (List.Count == 0)
+    {
+        <p class="empty">@(Devices.Days == 0 ? "Remembering devices is switched off. The code is asked at every sign-in."
+            : $"None. To add one, tick “Remember this device for {Devices.Days} days” when you type your code at sign-in.")</p>
+    }
+    else
+    {
+        <ul class="rows">
+            @foreach (var d in List)
+            {
+                <li>
+                    <span class="rows-main">
+                        <strong>@d.Name@(d.IsThis ? " (this device)" : null)</strong>
+                        <span class="muted small">Last sign-in @Fmt.When(d.UsedAt, Zone). Remembered until @Fmt.When(d.EndsAt, Zone).</span>
+                    </span>
+                    <button type="submit" form="forget" name="device" value="@d.Id" class="btn btn-secondary" aria-label="@($"Forget {d.Name}")">Forget</button>
+                </li>
+            }
+        </ul>
+    }
+    <form id="forget" method="post" @formname="forget" @onsubmit="ForgetAsync">
+        <AntiforgeryToken />
+    </form>
+</section>
+
+<section class="card card--narrow">
+    <h2 class="card-title">Lost a phone or computer?</h2>
+    <p>This forgets every remembered device and signs you out everywhere except here. Open pages on the other devices close within 30 minutes.
+        If someone may know your password, <a href="profile">change it</a> too.</p>
+    <form method="post" @formname="others" @onsubmit="OthersAsync">
+        <AntiforgeryToken />
+        <button type="submit" class="btn btn-danger">Sign out everywhere else</button>
+    </form>
+</section>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private PortalUser Me { get; set; } = null!;
+
+    private IReadOnlyList<RememberedDevice> List { get; set; } = [];
+
+    private TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+
+    private string? Message { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await Auth).User;
+        Me = await Users.GetUserAsync(user) ?? throw new InvalidOperationException("Not signed in.");
+        Zone = PortalPeriod.Zone((await Queries.StoresAsync(user.Actor().TenantId)).FirstOrDefault()?.TimeZone);
+        List = await Devices.ListAsync(Http, Me);
+    }
+
+    private async Task ForgetAsync()
+    {
+        Message = await Devices.RemoveAsync(Http, Me, Http.Request.Form["device"])
+            ? "Forgotten. The code is asked at the next sign-in there." : "That device was already forgotten.";
+        List = await Devices.ListAsync(Http, Me);
+    }
+
+    private async Task OthersAsync()
+    {
+        await Devices.SignOutOthersAsync(Http, Me);
+        Message = "Done. Every other device needs your password and a code to sign in again.";
+        List = await Devices.ListAsync(Http, Me);
+    }
+}

@@ -116,4 +116,10 @@ internal sealed class AuditLogQueries(LocalDbContext db) : IAuditLogQueries
                 a.OldValues, a.NewValues))
             .ToList();
     }
+
+    public async Task<IReadOnlyList<AuditLogItem>> AfterAsync(long sequence, int max, CancellationToken cancellationToken = default) =>
+        await db.AuditLogs.AsNoTracking().Where(a => a.Sequence > sequence).OrderBy(a => a.Sequence).Take(max)
+            .Select(a => new AuditLogItem(a.Sequence, a.OccurredAt, a.Action, a.EntityType, a.EntityId, a.UserId, a.BranchId,
+                a.OldValues, a.NewValues, a.Id, a.DeviceId))
+            .ToListAsync(cancellationToken);
 }

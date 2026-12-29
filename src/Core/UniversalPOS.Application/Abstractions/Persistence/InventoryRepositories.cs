@@ -19,6 +19,8 @@ public enum StockStatusFilter
 }
 
 /// <param name="Text">Words that must all appear in the product's search key (name, receipt name, SKU).</param>
+/// <param name="CategoryIds">Only these categories; <see cref="Guid.Empty"/> in it stands for items without a category.</param>
+/// <param name="LowFirst">Items that are out come first, then low ones, then the rest; by name within each.</param>
 public sealed record StockQuery(
     Guid TenantId,
     Guid BranchId,
@@ -26,7 +28,8 @@ public sealed record StockQuery(
     IReadOnlyCollection<Guid>? CategoryIds,
     StockStatusFilter Status,
     int Take,
-    AreaFilter? Area = null);
+    AreaFilter? Area = null,
+    bool LowFirst = false);
 
 public sealed record StockQueryRow(StockItem Item, decimal OnHand, decimal AverageCost, decimal Value, decimal ReorderLevel);
 

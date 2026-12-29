@@ -261,7 +261,7 @@ public sealed partial class JobViewModel(
 
         if ((found.FirstOrDefault(u => u.CanClaim) ?? found.FirstOrDefault()) is not { } u)
         {
-            FoundText = "This serial number is not in this store's list. Type the details from the receipt or warranty card, or ask the other stores.";
+            FoundText = "This serial number is not in this branch's list. Type the details from the receipt or warranty card, or ask the other branches.";
             CanAskOthers = true;
             return;
         }
@@ -294,7 +294,7 @@ public sealed partial class JobViewModel(
         CanAskOthers = false;
         if ((found.FirstOrDefault(u => u.SaleNumber is not null) ?? found.FirstOrDefault()) is not { } u)
         {
-            FoundText = "No store of this business knows this serial number.";
+            FoundText = "No branch of this business knows this serial number.";
             return;
         }
 

@@ -1,0 +1,164 @@
+@* What the branches owe one supplier, its latest lines and a payment (docs/SPRINT-29.md). On the supplier's page. *@
+@inject PortalPayablesHandler Handler
+@inject NavigationManager Nav
+
+@if (View is { } v)
+{
+    <div class="board board--even span-top" id="owed">
+        <section class="card card--table">
+            <h2 class="card-title">What you owe</h2>
+            @if (Done is not null)
+            {
+                <p class="alert alert--ok" role="status"><Icon Name="success" /> @(Done == "back" ? "The payment is taken back." : $"Payment {Done} is saved.")</p>
+            }
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th scope="col">Branch</th><th scope="col" class="num">Balance</th></tr></thead>
+                    <tbody>
+                        @if (!v.Balances.Any(b => b.Value != 0)) { <tr><td colspan="2" class="empty">You owe nothing.</td></tr> }
+                        @foreach (var s in v.Stores.Where(s => v.Balances.GetValueOrDefault(s.Id) != 0))
+                        {
+                            <tr><td>@s.Name</td><td class="num"><strong>@ContactWords.Balance(v.Balances[s.Id])</strong></td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted small after">Recorded here and on your counters. Unpaid deliveries of this portal show here, not on the counters. <a href="reports?tab=payables">See what is due</a></p>
+        </section>
+        <section class="card">
+            <h2 class="card-title">Record a payment</h2>
+            @if (Error is not null) { <p class="alert alert--error" role="alert">@Error</p> }
+            <form method="post" action="@($"suppliers/{SupplierId}#owed")" @formname="pay" @onsubmit="PayAsync" class="form">
+                <AntiforgeryToken />
+                <input type="hidden" name="payment" value="@FormId" />
+                <label class="field">
+                    <span class="field-label">Branch that pays</span>
+                    <select name="paystore" class="input" required>
+                        @if (Suggested is null) { <option value="">Choose a branch…</option> }
+                        @foreach (var s in v.Stores)
+                        {
+                            <option value="@s.Id" selected="@((Typed("paystore") ?? Suggested) == s.Id.ToString())">@s.Name (@s.Code)</option>
+                        }
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="field-label">Amount paid (₱)</span>
+                    <input name="amount" class="input" inputmode="decimal" value="@Typed("amount")" placeholder="0.00" required autocomplete="off" />
+                </label>
+                <label class="field">
+                    <span class="field-label">Note, such as GCash or a cheque number (optional)</span>
+                    <input name="paynote" class="input" value="@Typed("paynote")" maxlength="200" autocomplete="off" />
+                </label>
+                <button type="submit" class="btn btn-primary">Save payment</button>
+                <p class="muted small">Cash from a counter's drawer? Record it on that counter instead, so its cash count stays right.</p>
+            </form>
+        </section>
+    </div>
+    @if (v.Lines.Count > 0)
+    {
+        <section class="card card--table">
+            <h2 class="card-title">Deliveries and payments</h2>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th scope="col" class="wide">When</th><th scope="col">What</th><th scope="col" class="wide">Branch</th><th scope="col" class="wide">Due</th><th scope="col" class="num">Amount</th></tr></thead>
+                    <tbody>
+                        @foreach (var l in v.Lines)
+                        {
+                            var store = v.Stores.FirstOrDefault(s => s.Id == l.StoreId);
+                            <tr>
+                                <td class="wide">@Fmt.When(l.At, PortalPeriod.Zone(store?.TimeZone))</td>
+                                <td>
+                                    <span>@SupplierWords.Line(l.Type)@(" ")@if (l.DocumentId is { } doc) { <a href="stock/changes/@doc">@l.Number</a> } else { @l.Number }</span>
+                                    @if (l.TakenBack) { <Badge Kind="neutral" Text="Taken back" /> }
+                                    @if (l.Note is not null) { <div class="muted small">@l.Note</div> }
+                                    <div class="narrow muted small">@Fmt.When(l.At, PortalPeriod.Zone(store?.TimeZone)), @store?.Name@(l.DueDate is { } d ? $", due {Fmt.Day(d)}" : string.Empty)</div>
+                                    @if (l is { OnPortal: true, Type: "Payment", TakenBack: false })
+                                    {
+                                        <details class="take-back">
+                                            <summary>Take back…</summary>
+                                            <form method="post" action="@($"suppliers/{SupplierId}#owed")">
+                                                <input type="hidden" name="_handler" value="takeback" />
+                                                <AntiforgeryToken />
+                                                <input type="hidden" name="line" value="@l.Id" />
+                                                <button type="submit" class="btn btn-danger">Yes, it was a mistake</button>
+                                            </form>
+                                        </details>
+                                    }
+                                </td>
+                                <td class="wide">@store?.Name</td>
+                                <td class="wide">@(l.DueDate is { } due ? Fmt.Day(due) : "—")</td>
+                                <td class="num">@SupplierWords.Amount(l.Amount)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (v.More) { <p class="muted small after">Only the latest @PortalPayablesHandler.LinesShown are listed.</p> }
+        </section>
+    }
+    @* One handler for all the "Take back" forms above. *@
+    <form method="post" @formname="takeback" @onsubmit="TakeBackAsync" hidden></form>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid SupplierId { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private PortalPayablesView? View { get; set; }
+
+    private Guid FormId { get; set; } = Guid.CreateVersion7();
+
+    private string? Error { get; set; }
+
+    private string? Done => HttpMethods.IsPost(Http.Request.Method) ? null : Http.Request.Query["paid"].ToString() is { Length: > 0 and <= 20 } t ? t : null;
+
+    /// <summary>The only branch that owes something, or the only branch.</summary>
+    private string? Suggested => View is not { } v ? null
+        : v.Stores.Count == 1 ? v.Stores[0].Id.ToString()
+        : v.Balances.Where(b => b.Value > 0).Select(b => b.Key).ToList() is [var one] ? one.ToString() : null;
+
+    protected override async Task OnInitializedAsync() => View = await Handler.ViewAsync((await Auth).User.Actor(), SupplierId);
+
+    private string? Typed(string key) => HttpMethods.IsPost(Http.Request.Method) && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
+
+    private Task PayAsync() => RunAsync(async actor =>
+    {
+        var form = Http.Request.Form;
+        FormId = Guid.TryParse(form["payment"], out var id) ? id : FormId;
+        if (!Guid.TryParse(form["paystore"], out var store))
+        {
+            throw new PortalCatalogException("Choose the branch that pays.");
+        }
+
+        return await Handler.PayAsync(actor, new PortalSupplierPayment(FormId, store, SupplierId,
+            FormNumbers.Read(form["amount"], "the amount paid") ?? throw new PortalCatalogException("Type the amount paid."), form["paynote"]));
+    });
+
+    private Task TakeBackAsync() => RunAsync(async actor =>
+    {
+        await Handler.TakeBackAsync(actor, SupplierId, Guid.TryParse(Http.Request.Form["line"], out var line) ? line : Guid.Empty);
+        return "back";
+    });
+
+    private async Task RunAsync(Func<PortalActor, Task<string>> run)
+    {
+        string done;
+        try
+        {
+            done = await run((await Auth).User.Actor());
+        }
+        catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
+        {
+            Error = ex.Message;
+            return;
+        }
+
+        Nav.NavigateTo($"suppliers/{SupplierId}?paid={done}#owed");
+    }
+}

@@ -84,6 +84,9 @@ services:
       # domain (Step 4) or http://localhost (SSH tunnel), because Google refuses LAN IP return addresses.
       Portal__Google__ClientId: "${PORTAL_GOOGLE_CLIENT_ID:-}"
       Portal__Google__ClientSecret: "${PORTAL_GOOGLE_CLIENT_SECRET:-}"
+      # How long "Remember this device" skips the authenticator code: 0 (off) to 90 days. And where the sign-in page's portfolio link goes.
+      Portal__RememberDays: "${PORTAL_REMEMBER_DAYS:-15}"
+      Portal__PortfolioUrl: "${PORTAL_PORTFOLIO_URL:-}"
       Proxy__Trusted: "172.30.10.250"
       # Server backup results (tm-backup.sh writes a copy without secrets here) for the dashboard.
       Portal__BackupStatusPath: /status/backup.txt

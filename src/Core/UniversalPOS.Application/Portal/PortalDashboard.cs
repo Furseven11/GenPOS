@@ -13,16 +13,22 @@ public enum PortalPeriodKind
     Yesterday,
     ThisWeek,
     ThisMonth,
+    LastMonth,
 }
 
 /// <summary>A reporting period in the business's time zone, as a UTC range [From, To).</summary>
 public sealed record PortalPeriod(PortalPeriodKind Kind, DateTimeOffset From, DateTimeOffset To, bool ByHour, string Label)
 {
+    /// <summary>The periods most pages offer.</summary>
+    public static readonly IReadOnlyList<PortalPeriodKind> Usual =
+        [PortalPeriodKind.Today, PortalPeriodKind.Yesterday, PortalPeriodKind.ThisWeek, PortalPeriodKind.ThisMonth];
+
     public static PortalPeriodKind Parse(string? value) => value?.ToLowerInvariant() switch
     {
         "yesterday" => PortalPeriodKind.Yesterday,
         "week" => PortalPeriodKind.ThisWeek,
         "month" => PortalPeriodKind.ThisMonth,
+        "lastmonth" => PortalPeriodKind.LastMonth,
         _ => PortalPeriodKind.Today,
     };
 
@@ -31,6 +37,7 @@ public sealed record PortalPeriod(PortalPeriodKind Kind, DateTimeOffset From, Da
         PortalPeriodKind.Yesterday => "yesterday",
         PortalPeriodKind.ThisWeek => "week",
         PortalPeriodKind.ThisMonth => "month",
+        PortalPeriodKind.LastMonth => "lastmonth",
         _ => "today",
     };
 
@@ -44,6 +51,7 @@ public sealed record PortalPeriod(PortalPeriodKind Kind, DateTimeOffset From, Da
             PortalPeriodKind.Yesterday => (today.AddDays(-1), today, "Yesterday"),
             PortalPeriodKind.ThisWeek => (today.AddDays(-(((int)today.DayOfWeek + 6) % 7)), today.AddDays(1), "This week"),
             PortalPeriodKind.ThisMonth => (new DateOnly(today.Year, today.Month, 1), today.AddDays(1), "This month"),
+            PortalPeriodKind.LastMonth => (new DateOnly(today.Year, today.Month, 1).AddMonths(-1), new DateOnly(today.Year, today.Month, 1), "Last month"),
             _ => (today, today.AddDays(1), "Today"),
         };
         return new PortalPeriod(kind, ToUtc(start, zone), ToUtc(endExclusive, zone), endExclusive.DayNumber - start.DayNumber == 1, label);
@@ -58,6 +66,7 @@ public sealed record PortalPeriod(PortalPeriodKind Kind, DateTimeOffset From, Da
             PortalPeriodKind.Yesterday => (start.AddDays(-1), "The day before"),
             PortalPeriodKind.ThisWeek => (start.AddDays(-7), "Last week"),
             PortalPeriodKind.ThisMonth => (start.AddMonths(-1), "Last month"),
+            PortalPeriodKind.LastMonth => (start.AddMonths(-1), "The month before"),
             _ => (start.AddDays(-1), "Yesterday"),
         };
         return new PortalPeriod(Kind, ToUtc(from, zone), ToUtc(start, zone), ByHour, label);
@@ -182,11 +191,20 @@ public sealed class PortalDashboardHandler(IPortalQueries queries, IPortalReport
             Compare(earlierTimes, earlier, period, zone, now));
     }
 
+    /// <summary>Until when the earlier period counts, so that both have run equally long.</summary>
+    public static DateTimeOffset SameTime(PortalPeriod earlier, PortalPeriod current, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(earlier);
+        ArgumentNullException.ThrowIfNull(current);
+        var same = earlier.From + (nowUtc - current.From);
+        return nowUtc >= current.To || same > earlier.To ? earlier.To : same;
+    }
+
     public static PortalComparison Compare(IReadOnlyList<(DateTimeOffset OccurredAt, decimal Total)> earlierSales, PortalPeriod earlier,
         PortalPeriod current, TimeZoneInfo zone, DateTimeOffset nowUtc)
     {
-        var until = nowUtc >= current.To ? earlier.To : earlier.From + (nowUtc - current.From);
-        var same = earlierSales.Where(s => s.OccurredAt < until && s.OccurredAt < earlier.To).ToList();
+        var until = SameTime(earlier, current, nowUtc);
+        var same = earlierSales.Where(s => s.OccurredAt < until).ToList();
         return new PortalComparison(earlier.Label, same.Sum(s => s.Total), same.Count, Buckets(earlierSales, earlier, zone, nowUtc));
     }
 

@@ -1,0 +1,255 @@
+@page "/profit"
+@inject PortalProfitHandler Handler
+@inject UniversalPOS.Application.Abstractions.IClock Clock
+
+<PageTitle>Profit · TindahanMate</PageTitle>
+
+@if (View is { } v)
+{
+    var t = v.Total;
+    <div class="page-head" data-refresh="120">
+        <div>
+            <h1 class="page-title">Profit</h1>
+            <p class="muted small">@v.Period.Label, @(v.Store?.Name ?? "all branches"). From what the counters have uploaded.</p>
+        </div>
+        <PeriodStore Kind="v.Period.Kind" Stores="v.Stores" Store="v.Store" Periods="PortalProfitHandler.Periods" Link="Link" />
+    </div>
+
+    <section class="kpis" aria-label="Profit">
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="sell" /> Income</div>
+            <div class="kpi-value">@Fmt.Peso(t.Income)</div>
+            <div class="kpi-note">Sales less VAT and returns@(t.ServiceCommission > 0 ? $", plus {Fmt.Peso(t.ServiceCommission)} load and bills commission" : string.Empty)</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="products" /> Costs</div>
+            <div class="kpi-value">@Fmt.Peso(t.Costs)</div>
+            <div class="kpi-note">What the sold goods cost you@(t.ChannelCommission > 0 ? $", plus {Fmt.Peso(t.ChannelCommission)} delivery-app commission" : string.Empty)</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="reports" /> Gross profit</div>
+            <div class="kpi-value">@Fmt.Peso(t.Gross) <Delta Now="t.Gross" Before="v.GrossBefore" /></div>
+            <div class="kpi-note">Income less costs. @Fmt.Peso(v.GrossBefore) @BeforeText(v.Period.Kind)</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="expenses" /> Expenses</div>
+            <div class="kpi-value">@Fmt.Peso(v.Expenses)</div>
+            <div class="kpi-note">Recorded under Expenses, such as rent and wages</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="cash_drawer" /> Profit after expenses</div>
+            <div class="kpi-value">@Fmt.Peso(v.AfterExpenses)</div>
+            <div class="kpi-note">Gross profit less expenses</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="discount" /> Margin</div>
+            <div class="kpi-value">@(t.Margin is { } margin ? margin.ToString("0%", CultureInfo.InvariantCulture) : "—")</div>
+            <div class="kpi-note">Gross profit as a part of income</div>
+        </div>
+    </section>
+
+    @if (v.NoCost.Count > 0)
+    {
+        <p class="alert alert--warn"><Icon Name="warning" /> <span><strong>The real profit is lower than shown.</strong>
+            @Fmt.Peso(v.NoCost.Sum(i => i.Sales)) of the sales have no recorded cost, so they count as pure profit. <a href="@($"{Link(v.Period.Kind, v.Store?.Id)}#no-cost")">See which items</a></span></p>
+    }
+
+    <section class="card">
+        <h2 class="card-title">By business</h2>
+        <div class="table-wrap">
+            <table class="table table--profit">
+                <thead><tr><th scope="col">Business</th><ProfitHeads /><th scope="col" class="wide">Share of gross profit</th></tr></thead>
+                <tbody>
+                    @if (v.Businesses.Count == 0) { <tr><td colspan="6" class="empty">Nothing sold in this period.</td></tr> }
+                    @foreach (var b in v.Businesses)
+                    {
+                        <tr>
+                            <td class="strong"><span class="person"><Icon Name="@BusinessIcon(b.Business)" /> <span>@BusinessName(b.Business)
+                                @if (BusinessNote(b.Business) is { } note) { <span class="muted small"><br />@note</span> }</span></span></td>
+                            <ProfitCells Sum="b.Sum" />
+                            <td class="wide"><Part Of="t.Gross" Value="b.Sum.Gross" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    @if (v.Store is null && v.Stores.Count > 1)
+    {
+        <section class="card">
+            <h2 class="card-title">By branch</h2>
+            <div class="table-wrap">
+                <table class="table table--profit">
+                    <thead><tr><th scope="col">Branch</th><ProfitHeads /><th scope="col" class="num wide">Expenses</th><th scope="col" class="num">After expenses</th></tr></thead>
+                    <tbody>
+                        @foreach (var b in v.Branches)
+                        {
+                            <tr>
+                                <td class="strong"><a class="row-link" href="@Link(v.Period.Kind, b.Branch.Id)">@b.Branch.Name</a></td>
+                                <ProfitCells Sum="b.Sum" />
+                                <td class="num wide">@Fmt.Peso(b.Expenses)</td>
+                                <td class="num strong">@Fmt.Peso(b.AfterExpenses)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    <section class="card">
+        <h2 class="card-title">By counter</h2>
+        <div class="table-wrap">
+            <table class="table table--profit">
+                <thead><tr><th scope="col">Counter</th><ProfitHeads /><th scope="col" class="wide">Last sync</th></tr></thead>
+                <tbody>
+                    @if (v.Counters.Count == 0) { <tr><td colspan="6" class="empty">No counters yet. <a href="devices#add">Add the first one</a></td></tr> }
+                    @foreach (var c in v.Counters)
+                    {
+                        <tr>
+                            <td class="strong">@c.Name@if (v.Stores.Count > 1) { <div class="muted small">@c.BranchName</div> }</td>
+                            <ProfitCells Sum="c.Sum" />
+                            <td class="wide">
+                                @if (c.Device is { } d)
+                                {
+                                    <DeviceStatus Device="d" Now="Clock.UtcNow" />
+                                    @if (d.LastSyncAt is { } at) { <div class="muted small">@PortalDashboardHandler.Ago(Clock.UtcNow - at) ago</div> }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small">Sales of a counter that is offline are added after it syncs. A return counts at the counter that took the item back.</p>
+    </section>
+
+    @if (v.Days.Count > 0)
+    {
+        <section class="card">
+            <h2 class="card-title">Day by day</h2>
+            <div class="table-wrap">
+                <table class="table table--profit">
+                    <thead><tr><th scope="col">Day</th><th scope="col" class="num wide">Income</th><th scope="col" class="num wide">Costs</th><th scope="col" class="num">Gross profit</th><th scope="col" class="num wide">Expenses</th><th scope="col" class="num">After expenses</th></tr></thead>
+                    <tbody>
+                        @foreach (var d in v.Days)
+                        {
+                            <tr>
+                                <td class="when">@d.Day.ToString("ddd, MMM d", CultureInfo.InvariantCulture)</td>
+                                <td class="num wide">@Fmt.Peso(d.Sum.Income)</td>
+                                <td class="num wide">@Fmt.Peso(d.Sum.Costs)</td>
+                                <td class="num strong">@Fmt.Peso(d.Sum.Gross)</td>
+                                <td class="num wide">@Fmt.Peso(d.Expenses)</td>
+                                <td class="num strong">@Fmt.Peso(d.AfterExpenses)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    @if (v.NoCost.Count > 0)
+    {
+        <section class="card" id="no-cost">
+            <h2 class="card-title">Sold without a cost (@v.NoCost.Count)</h2>
+            <p class="muted small">These sales were recorded with a cost of zero and stay as they were recorded. "Cost, about" uses the branch's average cost of today and is not taken off the profit above.</p>
+            <div class="table-wrap">
+                <table class="table table--profit">
+                    <thead><tr><th scope="col">Item</th><th scope="col" class="wide">Why, and what to do</th><th scope="col" class="num wide">Quantity</th><th scope="col" class="num">Sales less VAT</th><th scope="col" class="num">Cost, about</th></tr></thead>
+                    <tbody>
+                        @foreach (var i in v.NoCost.Take(Top))
+                        {
+                            <tr>
+                                <td class="strong">@i.Name<div class="muted small">@i.Sku</div><div class="narrow muted small">@Why(i.Reason)</div></td>
+                                <td class="wide">@Why(i.Reason)</td>
+                                <td class="num wide">@i.Quantity.ToString("#,##0.###", CultureInfo.InvariantCulture)</td>
+                                <td class="num">@Fmt.Peso(i.Sales)</td>
+                                <td class="num">@(i.EstimatedCost is { } cost ? Fmt.Peso(cost) : "Not known")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (v.NoCost.Count > Top)
+            {
+                <p class="muted small">The @Top highest of @Fmt.Count(v.NoCost.Count) items. The amount at the top counts them all.</p>
+            }
+        </section>
+    }
+
+    <section class="card">
+        <h2 class="card-title">What is counted</h2>
+        <ul class="notes small">
+            <li><strong>Gross profit</strong> is sales less VAT, returns and what the sold goods cost you. The cost is the average cost at the moment of the sale.</li>
+            <li><strong>Profit after expenses</strong> also takes off the expenses you recorded. Expenses are recorded for a branch, not for a business or a counter, so those tables stop at gross profit.</li>
+            <li>Wages, rent and bills count only when they are recorded as an expense. Damaged, lost and used stock is not taken off.</li>
+            <li>Load and bills commission is on no receipt, so <a href="reports?tab=money">Profit &amp; payments</a> and the dashboard leave it out.</li>
+        </ul>
+    </section>
+}
+
+@code {
+    private const int Top = 50;
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "period")]
+    private string? Period { get; set; }
+
+    [SupplyParameterFromQuery(Name = "store")]
+    private string? StoreId { get; set; }
+
+    private PortalProfitView? View { get; set; }
+
+    protected override async Task OnParametersSetAsync() =>
+        View = await Handler.GetAsync((await Auth).User.Actor(), Address.Id(StoreId), PortalPeriod.Parse(Period));
+
+    private static string Link(PortalPeriodKind kind, Guid? store) =>
+        $"profit?period={PortalPeriod.Key(kind)}" + (store is { } s ? $"&store={s}" : string.Empty);
+
+    private static string BeforeText(PortalPeriodKind kind) => kind switch
+    {
+        PortalPeriodKind.Yesterday => "the day before",
+        PortalPeriodKind.ThisWeek => "last week by this time",
+        PortalPeriodKind.ThisMonth => "last month by this time",
+        PortalPeriodKind.LastMonth => "the month before",
+        _ => "yesterday by this time",
+    };
+
+    private static string BusinessName(PortalProfitBusiness b) => b switch
+    {
+        PortalProfitBusiness.Carinderia => "Carinderia",
+        PortalProfitBusiness.FastFood => "Fast food & café",
+        PortalProfitBusiness.Gadgets => "Computers & gadgets",
+        PortalProfitBusiness.EWallet => "E-wallet & bills",
+        PortalProfitBusiness.Unsorted => "Not sorted",
+        _ => "Store",
+    };
+
+    private static string? BusinessNote(PortalProfitBusiness b) => b switch
+    {
+        PortalProfitBusiness.EWallet => "Service fees and commission",
+        PortalProfitBusiness.Unsorted => "Sales without a list of items",
+        _ => null,
+    };
+
+    private static string BusinessIcon(PortalProfitBusiness b) => b switch
+    {
+        PortalProfitBusiness.Carinderia => "carinderia",
+        PortalProfitBusiness.FastFood => "drinks",
+        PortalProfitBusiness.Gadgets => "computer",
+        PortalProfitBusiness.EWallet => "ewallet",
+        PortalProfitBusiness.Unsorted => "receipt",
+        _ => "sell",
+    };
+
+    private static string Why(NoCostReason reason) => reason switch
+    {
+        NoCostReason.NoRecipe => "No recipe, or its ingredients have no cost. Add the recipe on the counter.",
+        NoCostReason.NotCounted => "Not counted in stock, so it has no cost.",
+        _ => "Sold before the counter knew a cost. Receive it with its cost, for the next sales.",
+    };
+}

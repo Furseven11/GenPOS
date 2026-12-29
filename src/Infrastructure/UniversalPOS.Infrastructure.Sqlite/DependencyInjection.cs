@@ -58,6 +58,7 @@ public static class DependencyInjection
         services.AddScoped<IPriceListRepository, PriceListRepository>();
         services.AddScoped<IPriceRepository, PriceRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IUnusedRecords, UnusedRecords>();
         services.AddScoped<IStockRepository, StockRepository>();
         services.AddScoped<IStockDocumentRepository, StockDocumentRepository>();
         services.AddScoped<IStockTransferRepository, StockTransferRepository>();
@@ -102,6 +103,7 @@ public static class DependencyInjection
         // Backup, restore and transfer (docs/SPRINT-09.md)
         services.AddSingleton<Application.Backup.IBackupArchive, Backup.BackupArchive>();
         services.AddSingleton<Application.Backup.IRestoreState, Backup.RestoreState>();
+        services.AddSingleton<Application.Devices.IFreshStart, Backup.FreshStart>();
         services.AddSingleton<Application.Backup.IBackupSecretStore, Backup.BackupSecretStore>();
         return services;
 

@@ -44,6 +44,7 @@
                                    SemanticProperties.Description="Find an item to order" />
                         </Grid>
                     </Border>
+                    <controls:CategoryBar BindingContext="{Binding Picker.Filter}" />
                     <Label Text="{Binding Picker.SuggestionNote}" Style="{StaticResource Caption}" IsVisible="{Binding Picker.HasSuggestionNote}" />
                     <Border Padding="4" StrokeShape="RoundRectangle 6" IsVisible="{Binding Picker.HasResults}">
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Picker.Results}" Spacing="0">
@@ -76,6 +77,8 @@
                             </BindableLayout.ItemTemplate>
                         </VerticalStackLayout>
                     </Border>
+                    <Button Text="Show more" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start"
+                            Command="{Binding Picker.MoreCommand}" IsVisible="{Binding Picker.HasMore}" />
                     <VerticalStackLayout Spacing="8" IsVisible="{Binding Picker.HasProduct}">
                         <Label Text="{Binding Picker.ProductTitle}" FontAttributes="Bold" />
                         <Picker Title="Unit" ItemsSource="{Binding Picker.Units}" SelectedItem="{Binding Picker.SelectedUnit, Mode=TwoWay}" />

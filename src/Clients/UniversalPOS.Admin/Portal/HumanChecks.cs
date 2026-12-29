@@ -93,7 +93,8 @@ internal static class PortalRateLimits
 
                 return path.StartsWithSegments("/signup", StringComparison.OrdinalIgnoreCase) ? Window("up|" + from, signUp, TimeSpan.FromHours(1))
                     : path.StartsWithSegments("/login", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/link", StringComparison.OrdinalIgnoreCase)
-                      || path.StartsWithSegments("/setup", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/welcome", StringComparison.OrdinalIgnoreCase) ? Window("in|" + from, signIn, TimeSpan.FromMinutes(5))
+                      || path.StartsWithSegments("/setup", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/welcome", StringComparison.OrdinalIgnoreCase)
+                      || path.StartsWithSegments("/forgot", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/reset", StringComparison.OrdinalIgnoreCase) ? Window("in|" + from, signIn, TimeSpan.FromMinutes(5))
                     : Window("form|" + from, reads, TimeSpan.FromMinutes(1));
             });
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests; // PageProblems shows the page

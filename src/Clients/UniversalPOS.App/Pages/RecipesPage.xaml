@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
              x:Class="UniversalPOS.App.Pages.RecipesPage"
@@ -33,6 +34,7 @@
                 <Entry Text="{Binding SearchText}" Placeholder="Menu item name" ReturnCommand="{Binding LoadCommand}" />
                 <Button Grid.Column="1" Text="Find" Style="{StaticResource Small}" Command="{Binding LoadCommand}" />
             </Grid>
+            <controls:CategoryBar BindingContext="{Binding Categories}" />
             <Label Text="No menu items found. Add products of the type Menu item in Products." Style="{StaticResource Caption}" IsVisible="{Binding IsEmpty}" />
         </VerticalStackLayout>
         <CollectionView Grid.Row="1" ItemsSource="{Binding Rows}">

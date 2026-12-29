@@ -38,7 +38,7 @@ public sealed class PortalModulesHandler(IPortalQueries queries, IAccountStore a
     {
         ArgumentNullException.ThrowIfNull(on);
         var view = await GetAsync(actor, cancellationToken);
-        var store = view.Stores.FirstOrDefault(s => s.StoreId == storeId) ?? throw new PortalNotFoundException("That store is not in your business.");
+        var store = view.Stores.FirstOrDefault(s => s.StoreId == storeId) ?? throw new PortalNotFoundException("That branch is not in your business.");
         var bought = view.Modules.Where(m => m.Bought && !m.Stopped).Select(m => m.Module).ToList();
         if (!PlanFeatures.SellingModules.Any(m => bought.Contains(m) && on.Contains(m)))
         {

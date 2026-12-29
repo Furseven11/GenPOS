@@ -119,6 +119,9 @@ public static class AppSettingKeys
     /// <summary>JSON of the store's last-piece check as the server last said (docs/SPRINT-21.md).</summary>
     public const string StockRules = "sync.stock_rules";
 
+    /// <summary>The server's version of the shared e-wallet setup this device last had (docs/SPRINT-31.md); absent while each counter has its own.</summary>
+    public const string ServiceSetupVersion = "sync.service_setup_version";
+
     /// <summary>JSON map: the cloud's id of a system role → this device's own role of the same code (Sprint 10 Step 3b).</summary>
     public const string SyncRoleAliases = "sync.role_aliases";
 
@@ -127,6 +130,9 @@ public static class AppSettingKeys
 
     /// <summary>The last terminal snapshot queued for upload (without its time), so an unchanged one isn't sent again.</summary>
     public const string SyncTerminalStateSent = "sync.terminal_state_sent";
+
+    /// <summary>How far the audit trail was sent to the owner's Logs page (docs/SPRINT-35.md).</summary>
+    public const string SyncDeviceLogSent = "sync.device_log_sent";
 
     /// <summary>The cloud id of the counter whose numbering this counter continues (restore from the cloud).</summary>
     public const string TerminalContinuedFrom = "terminal.continued_from";

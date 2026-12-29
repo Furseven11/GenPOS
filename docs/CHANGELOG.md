@@ -3,6 +3,134 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.40.0 and server: logs of each device on the owner portal (unreleased) — minor
+
+- New *Logs* page under Branches: what happened on every counter in plain words, newest first, by period or any one day, branch, counter, kind and person
+  (docs/SPRINT-35.md). *To check* shows only voids, refunds, failed sign-ins, short drawers, app errors and the like.
+- The app sends a cut-down copy of its audit trail after each complete sync, up to 90 days back the first time. Sales already show for every app version.
+- The device now also records *back online* and *app updated*. The audit trail itself, its hashes and what may be changed on a device stay as they were.
+- Migration `S35_DeviceLog` on the server only, and new database rights (`db-roles.sql`). No new package. No change to receipts, totals or tax. Install
+  the server first, then the app.
+
+## App 0.39.0: full screen on Sell (unreleased) — minor
+
+- Phones, the Z108 and narrow windows: the products fill the Sell screen (docs/SPRINT-34.md). Categories on top, then the scan box, then 2 × 2 or 2 × 3
+  product cards, and one green cart bar with the number of items and the running total. A tap on it opens the sale, with Pay.
+- The bar with Home, Sell, Manage and Whole business makes room on the tills; the arrow in the top bar goes back, and asks first about a sale not paid.
+  The Back key of Android now does the same instead of leaving at once.
+- *Sale complete* is a small message that closes by itself after 1.5 seconds, instead of a screen. The receipt still prints by itself; *Print receipt* on the
+  message prints a second copy, marked REPRINT.
+  The check mark on it moves (the owner's own animation).
+- Payment: one row of smaller, equal buttons, with bank transfer and installment inside *Other*. A *Wholesale* button in the open sale.
+- PC screens keep the products and the sale side by side. No migration, no server update, no new package. No change to the content of receipts, totals or tax.
+
+## Server: short edits in pop-up forms on the owner portal (unreleased) — minor
+
+- Category, brand, customer, supplier, branch, stock correction and low-stock warning open in a pop-up over the list, with a double click or double tap
+  (docs/SPRINT-33.md). The list stays in place and shows what was saved in green. Leaving with something typed asks first.
+- *Add category* takes its sub-categories and its products in the same form, saved with one button. Only products without a category are offered.
+- The list of categories shows sub-categories under their category, and how many products have none.
+- No migration, no new package, no app update. No change to receipts, totals or tax.
+
+## Server: receive many items fast on the owner portal (unreleased) — minor
+
+- *Receive delivery*: scan barcodes one after another, with a scanner or the camera; quantity and cost can wait (docs/SPRINT-32.md).
+- Unfinished deliveries are kept while typing and can be finished later on any device. Nothing is in the stock before *Receive into stock*.
+- A scanned barcode that is no product yet asks at once: *Add now* or *Skip*. The barcode icon in the scan box opens the camera, as on Sell.
+- *New product* in a pop-up, without leaving the delivery. An item can be taken off the list, and can have a remark.
+- Migration `S32_DeliveryDrafts` on the server only. Adds ZXing (free) as a script file for browsers without their own barcode reader. No app update. No
+  change to receipts, totals or tax.
+
+## App 0.38.0 and server: e-wallet setup on the owner portal (unreleased) — minor
+
+- New *Wallets & fees* page: wallets, services, billers, service fees and load commissions are set once and reach every counter (docs/SPRINT-31.md).
+  Cash-in, cash-out, load and bills payments are still recorded on the counter.
+- Nothing changes on any counter until the owner saves the page the first time. After that a change on a counter reaches the portal and the others too.
+- Device migration `S31_ServiceSetup` changes no table (it reads the shared records again once). No server migration, no new package. No change to
+  receipts, totals or tax. Install the server first, then the app.
+
+## App 0.37.0 and server: move a device to another branch (unreleased) — minor
+
+- The owner makes a code on the portal (Counters, the device, *Move to another branch*) and types it on the device (Settings, Cloud account). The device
+  uploads everything, leaves its branch and joins the other as a **new counter** with its own series, Z-counter and grand total (docs/SPRINT-30.md).
+- Old sales and stock stay with the old branch, and the old database is kept on the device. The old counter shows as *Moved* on the portal.
+- Product pictures stay on devices. They are never uploaded, stored on the server, or carried along in a move.
+- No migration, no new package. No change to receipts, totals or tax. Install the server first: an app 0.37.0 can't move against an older server.
+
+## Server: unpaid deliveries on the owner portal (unreleased) — minor
+
+- *Receive delivery* can be paid in full, not paid yet or partly paid, with a due date; what is owed is recorded at that branch (docs/SPRINT-29.md).
+- A supplier's page shows what each branch owes and its deliveries and payments, and records a payment or takes one back.
+- Migration `S29_PortalPayables` on the server only. No new package, no app update. No change to receipts, totals or tax.
+
+## Server and app: brands, categories and deleting on the owner portal (unreleased) — minor
+
+- New *Categories* and *Brands* pages, and a brand when adding or editing a product (docs/SPRINT-28.md).
+- Products, categories, brands, customers and suppliers can be deleted. Never used: deleted completely. With sales, stock or a balance: removed from
+  selling and from every list, old records stay. The portal says which before the owner confirms.
+- A sale made offline before the counter heard of the deletion is kept.
+- Migration `S28_DeletedRecords` on the server only. No new package. No change to receipts, totals or tax. Devices take erased records off with the next
+  app update; until then they hide them.
+
+## Server: no wasted space on the owner portal (unreleased) — minor
+
+- A slim top bar with the search, the date and time, and the owner's name, which opens Profile and Sign out. The name shows once. Pages are wider, and Home
+  has no empty box on a day without sales (docs/SPRINT-27.md).
+- New *Profile* page: change your name, and your password (needs the present one).
+- Lists and the side menu no longer show a scrollbar when everything fits.
+- Every counter shows *Online* (green dot) or *Offline* (grey dot, with its last sync) instead of "Uploading" next to "20 hours ago".
+- No migration, no new package, no app update. No change to receipts, totals or tax.
+
+## Server: new sign-in page and "Remember this device" on the owner portal (unreleased) — minor
+
+- The sign-in page has the same look as the app: a blue card with the owner's logo moving, the portal's own screens faded behind it (sample figures),
+  four strengths of the POS, and a link to the Fourseventechnology.com portfolio (docs/SPRINT-26.md).
+- The boxes have icons, and every password box on the portal can show what is typed.
+- *Remember this device for 15 days* at the authenticator code: after that, only the email and password in that browser. *Remembered devices* in the
+  account menu lists them, forgets one, or signs out everywhere else. A new password or a reset ends all of them.
+- Email addresses on the portal's pages no longer open Cloudflare's "Email Protection" page: every page now tells Cloudflare not to change it
+  (`Cache-Control: no-transform`). Cloudflare then sends the pages uncompressed; styles, scripts and pictures are still compressed.
+- No migration, no new package, no app update. No change to receipts, totals or tax. The provider portal still asks for its code every time.
+
+## Server: profit of all counters on the owner portal (unreleased) — minor
+
+- New *Profit* page (docs/SPRINT-24.md): income, costs, gross profit, expenses and profit after expenses for today, yesterday, this week, this month or last
+  month. Below it the same by business (Store, Carinderia, Fast food & café, Computers & gadgets, E-wallet & bills), by branch, by counter and day by day.
+- Sales that were recorded without a cost are pointed out, with the items, the reason and an estimate. Recorded sales are not changed.
+- No migration, no new package, no app update. No change to receipts, totals or tax.
+
+## 0.36.1: the new sign-in and lock screens on every device (unreleased) — minor
+
+- The PC, tablets and the Z108 get the sign-in and lock screens that phones have: curved light top, blue card, round logo, rounded boxes.
+  On a wide window the logo is beside the form, so the digits and the button fit a low screen. Low upright screens leave the logo out.
+- On a PC the PIN box is ready for typing after a name is picked and on the lock screen, and a keyboard can pick a name.
+- Same sign-in work and rules as before (names or username, PIN or password, lockout, auto sign-in, fingerprint). No migration, no server update.
+
+## 0.36.0: new menu (unreleased) — minor
+
+- The menu is *Home, Sell, Manage, Whole business*. Under Manage every service has the same tools in the same order: Products, Stock, Orders, Reports,
+  Settings (docs/SPRINT-25.md). A sidebar on a PC, a bar at the bottom on phones and the Z108.
+- The product page starts with *Change price* and *Add stock*. Stock shows out and low items first, with *Add* beside each.
+- Category buttons on every list of items, with only the categories that the service uses.
+- *Branch* is a place, *Counter* is one POS, *Store* is only the grocery service. Codes and records keep their names.
+- Phones that darken apps by themselves no longer do it to this one, so typed text stays readable.
+- No migration, no server update, no new package. No change to receipts, totals or tax.
+
+## Server: manage products and stock on the owner portal (unreleased) — minor
+
+- The portal adds products with packs, barcodes, prices per store and opening stock, and changes SKU, tax, packs and barcodes (docs/SPRINT-23.md).
+- New *Stock* and *Receive delivery* pages, by store: receive deliveries, correct or count stock, set low-stock levels, cancel a portal entry.
+  Each entry has a number (`WEB-000001`) and stays on record.
+- New *Customers* and *Suppliers* pages: add, edit, hide, credit limit and terms, with the balance at each store.
+- New *My branches* page with each branch's counters, *Add a branch* and renaming, and a page per counter with *Replace this device*.
+- *Products*, *Stock* and *Receive delivery* can be narrowed to a service and a category. The side menu has Home, *Manage* (Products, Stock and Reports under each
+  service), *Whole business* and *Branches*, as the app's new menu.
+- The bottom of the menu shows which version of the portal runs, with the same code as the "Version:" line of the install.
+- The portals say **Branch** for a place and **Counter** for a POS linked to it, everywhere. The monthly CSV's *Store* column is now *Branch*.
+- Online tills get a portal change within moments instead of on their next sync.
+- Items with serial numbers are still received on a device.
+- Migration `S23_PortalStock` on the server only. No new package, no app update. No change to receipts, totals or tax.
+
 ## 0.35.0 and server: last-piece check (unreleased) — minor
 
 - New setting for each store, **off until turned on**: *Settings › Last-piece check* (docs/SPRINT-21.md). When a sale would leave an item almost out,
@@ -13,6 +141,15 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - A till without internet warns and sells, or asks for a manager if the store chooses that. Normal items are sold without a check.
 - Needs the server update first, then app 0.35.0 on every till of the store. Older apps go on as before, without the check.
 - Migration `S21_LastPiece` on the server only. No new package. No change to receipts, totals or tax.
+
+## Server: "Forgot your password?" on the owner portal (unreleased) — minor
+
+- The sign-in page has *Forgot your password?* (docs/SPRINT-22.md). The owner types their email and gets a link to choose a new password. It works once,
+  for 60 minutes. The authenticator code is still asked, so a lost phone is still sorted out with `portal-user reset` or from the provider portal.
+- The page says the same for every address, so nobody can find out who has an account. 3 emails an hour and 6 a day per address.
+- After a change the owner gets an email about it, the lock after 5 wrong tries is lifted, and other open sessions end within 30 minutes.
+- The sign-in page no longer shows a server command. Without a mailbox on the server the page says to write to possupport@.
+- No migration, no new package, no app update.
 
 ## 0.34.0 and server: one stock for all tills of a store (unreleased) — minor
 

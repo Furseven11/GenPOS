@@ -59,12 +59,15 @@ Text blocks stay under 72 characters wide.
 
 4-px base scale: `--tm-space-1` 4, `-2` 8, `-3` 12, `-4` 16, `-5` 20, `-6` 24, `-8` 32, `-10` 40, `-12` 48.
 
-- **Shell**: navy sidebar 240 px, places grouped as Overview, Manage and Stores (one list: `Portal/PortalMenu.cs`), with a count on
-  Set-aside records. It narrows to 68 px icons (cookie `tm_menu`) and slides in under 960 px. White top bar 56 px: business and page name,
-  quick search (Ctrl K) and the owner's menu. Content max width 1440 px, padding 24 px (16 px on phones).
+- **Shell** (`css/owner-shell.css`): navy sidebar 256 px with the places grouped (one list: `Portal/PortalMenu.cs`) and a count on Set-aside records. It narrows
+  to 68 px icons (cookie `tm_menu`). A slim top bar holds the search (Ctrl K), the date and time of the business, and the owner's name with its menu (Profile, Plan
+  and counters, Remembered devices, Sign out); the business stands under the name only when it differs. At 960 px and less the menu slides in.
+  Content max width 1760 px, padding 24 px (16 px on phones). The provider portal keeps the bar, 240 px and 1440 px.
+- **Never the same word twice**: no breadcrumb that repeats the menu and the title.
 - **Page head**: title and one line on the left; period (segments) and store (menu) on the right: `PeriodStore.razor`.
-- **Dashboard**: one lead panel, the net sales figure (48 px) with its chart, next to "Needs attention" and the devices. Then one panel of
-  six totals split by hairlines, not six cards. Then payments and latest sales, then tables by store and by device.
+- **Dashboard**: one lead panel, the net sales figure (48 px) with its chart, and right under it one panel of six totals split by hairlines, not six cards.
+  Beside them "Needs attention", the counters and the latest five sales. Then payments and the tables by branch and by counter. No card is stretched to
+  match its neighbour.
 - **Reports**: a menu on the left by subject (Money, Stock, Accounts, By business); on narrow screens it is a row that scrolls.
   Every business page has the same order: totals, what sold, its own tables, low stock, on hand.
 - **Edit pages**: a way back, cards in two columns, and a save bar that stays in view.
@@ -93,10 +96,32 @@ is `--tm-shadow-pop` for menus, the quick search and chart tips.
 - **Quick search**: pages, reports and actions by English and Tagalog words, products by name, serial numbers. Arrow keys and Enter.
 - **Switch** for modules; ticks for lists of choices.
 - **Tables**: 14 px cells, 44 px rows, small grey header without fill, first column bold, numbers right-aligned, hover row soft, no zebra stripes.
-- **Status badge**: pill, soft background + text colour + dot: Synced (success), Waiting (warning), Parked or Blocked
-  (error), Never synced (grey).
+- **Status badge**: pill, soft background + text colour + dot. Counters (`DeviceState.cs`): Online (success, heard from in 5 minutes), Offline (grey, with the last
+  sync), Blocked (error), Never synced (grey). `DeviceMark.razor` is the device's picture with the same colour as a dot; the word always stands beside it.
 - **Empty state**: one line of text-2 and the next action; no illustrations.
-- **Sign-in**: navy half with the brand and the sales bars, white half with the form (380 px); on phones only the form.
+- **Sign-in** (`AuthLayout.razor`, its own `css/sign-in.css`; owner's pick, Dec 29): the same look as the app's sign-in. Light above and navy below a wide
+  curve, one blue card (at most 920 px, radius 28) with the logo in a white ring on a darker blue circle, and the form beside it: white pill boxes (48 px) with an icon
+  and a placeholder (the name is in `aria-label`), the eye on every password box (`ShowPassword.razor`), a navy button. Behind the card the portal's own
+  screens at half strength (`SignInBackdrop.razor`, sample figures only). Under it four strengths of the POS with icons for navy; words in
+  `Portal/SignInMessages.cs`. The portfolio is a plain link in the last line. Phones: the logo over the card, strengths without their text. Terms and
+  privacy read on white. The provider portal does not use this look.
+- **Motion** belongs to the sign-in page only. The logo opens like a shop (awnings, goods, receipt) once, then prints a new receipt every 10 seconds.
+  Only its own shapes move, and at rest it equals the file. Behind the card the bars grow a little and the latest sales roll by. The pause button and
+  the system's reduced-motion setting switch it all off.
+
+### Pop-up forms (Sprint 33)
+
+Short forms open over their list; long work (product, Receive delivery, a supplier's debts and payments) keeps its page. Every form still has its own
+page, and works there without script. To make a form a pop-up:
+
+- Rows have no *Edit* word: `data-row="{id}"` on the row opens its `.row-link` with a double click or double tap, also when that is a page. One click does
+  nothing; Enter and screen readers follow the link. `<RowHint />` above the list says so. `data-under` holds the parent's id.
+- Link: `data-popup-link` on the name and the *Add* button.
+- Page: `<PopupHead Title Size>` (none 480 px, `mid` 560, `wide` 760) and `data-popup-part` on what goes in; `data-tab` makes tabs.
+- Buttons in `.form-foot`: Cancel (`data-popup-cancel`), then Save; *Delete…* is `.popup-only .popup-delete`. The words after saving are `data-popup-done`.
+- `.popup-only` and `.page-only` show something in one of the two. On a phone the pop-up is a sheet from the bottom with 48 px buttons.
+
+`js/popup.js` does this. Its dialogs carry `data-page`; those standing in a page already (`data-popup="id"`, Sprint 32) belong to `portal.js`.
 
 ## Script and security
 
@@ -112,3 +137,9 @@ block) inside a `.tile`. Used exactly as drawn, never redrawn or recoloured. **M
 signs the set lacks: arrows, close, menu, download, clock, phone, computer, POS device, block.
 No photos, illustrations, gradients, glass effects or emoji. The only image is the TindahanMate mark: the owner's logo
 file `wwwroot/favicon.svg`, used as it is (never redrawn or recoloured), 36 px beside the product name.
+
+## Form tables (Sprint 23)
+
+`table table--form` for lines with input boxes. Give each cell a `data-label`: on phones the row becomes a stacked block and shows it. `<tbody data-grow="100">`
+adds an empty line when the last one is used (box names end in `.number`). `data-next` on a box: Enter, which a barcode scanner sends, goes to the next box.
+Numbers are read with `FormNumbers`. A form that adds something carries a hidden `id` made with the page, so sending it twice adds it once.

@@ -1,3 +1,4 @@
+using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Licensing;
@@ -39,6 +40,37 @@ public static class PortalBusinesses
         ArgumentNullException.ThrowIfNull(isOn);
         return (isOn(PlanFeatures.Store) ? BusinessArea.Store : 0) | (isOn(PlanFeatures.Food) ? BusinessArea.Carinderia : 0)
             | (isOn(PlanFeatures.FastFood) ? BusinessArea.FastFood : 0) | (isOn(PlanFeatures.Gadgets) ? BusinessArea.Gadgets : 0);
+    }
+
+    /// <summary>The businesses that are on, by store: what the plan includes less what the store switched off.</summary>
+    public static async Task<Dictionary<Guid, BusinessArea>> ActiveAsync(IAccountStore accounts, Guid tenantId, IReadOnlyList<PortalStore> stores,
+        DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(accounts);
+        var account = await accounts.ForTenantAsync(tenantId, cancellationToken);
+        var off = (await accounts.StoreModulesOffAsync(tenantId, cancellationToken)).ToLookup(x => x.BranchId, x => x.Module);
+        return stores.ToDictionary(s => s.Id,
+            s => Active(m => (account?.Includes(m, now) ?? true) && !off[s.Id].Contains(m, StringComparer.Ordinal)));
+    }
+
+    /// <summary>
+    /// The one business a line counts under, so that the businesses add up to the total. As <see cref="SoldBy"/>, except that a product
+    /// that belongs to both Store and Computers and gadgets counts only under Store here.
+    /// </summary>
+    public static BusinessArea One(PortalSaleKind kind, BusinessArea activeInStore, BusinessArea product)
+    {
+        const BusinessArea both = BusinessArea.Store | BusinessArea.Gadgets;
+        return kind switch
+        {
+            PortalSaleKind.FastFood => BusinessArea.FastFood,
+            PortalSaleKind.Carinderia => BusinessArea.Carinderia,
+            _ => (activeInStore & both) switch
+            {
+                BusinessArea.Gadgets => BusinessArea.Gadgets,
+                both => (product & both) == BusinessArea.Gadgets ? BusinessArea.Gadgets : BusinessArea.Store,
+                _ => BusinessArea.Store,
+            },
+        };
     }
 
     /// <param name="active">The businesses that are on, by store.</param>

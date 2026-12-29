@@ -4,15 +4,15 @@
 @inject NavigationManager Nav
 @inject AppDownloads Apps
 
-<PageTitle>Link your device · TindahanMate</PageTitle>
+<PageTitle>Link your counter · TindahanMate</PageTitle>
 
 @if (Account is not null)
 {
-    <h1 class="auth-title">Link your device</h1>
+    <h1 class="auth-title">Link your counter</h1>
     <p class="muted">Your @Account.Plan.Name account is ready. One step is left: join it with the business on your device.
         @if (Account.Plan.DurationDays is { } days)
         {
-            <text>Your @days days start when the device is linked.</text>
+            <text>Your @days days start when the counter is linked.</text>
         }
     </p>
     @if (Created is { } c)
@@ -53,7 +53,7 @@
         <li>Go to <strong>Settings › Cloud account</strong> and type the link code and that owner password.</li>
         <li>Come back here and press the button below.</li>
     </ol>
-    <a class="btn btn-secondary btn-block" href="link">I've linked my device</a>
+    <a class="btn btn-secondary btn-block" href="link">I've linked my counter</a>
     <form method="post" action="logout" class="form">
         <AntiforgeryToken />
         <button type="submit" class="btn btn-quiet btn-block">Sign out</button>

@@ -68,7 +68,7 @@
                     <VerticalStackLayout Spacing="8" IsVisible="{Binding HasFileInfo}">
                         <Label Text="{Binding FileInfo}" FontFamily="InterMedium" />
 
-                        <Label Text="1. Restore everything (same terminal)" FontAttributes="Bold" Margin="0,8,0,0" />
+                        <Label Text="1. Restore everything (same counter)" FontAttributes="Bold" Margin="0,8,0,0" />
                         <Label Text="{Binding EverythingNote}" Style="{StaticResource Caption}" />
                         <VerticalStackLayout Spacing="6" IsVisible="{Binding AsksForLastNumbers}">
                             <Label Text="This is not a move file, so the old device may have printed receipts after it was saved. Look at the last receipt and the last Z-reading the old device printed, and enter their numbers. This device continues after them so no number is used twice."
@@ -84,7 +84,7 @@
                         </VerticalStackLayout>
                         <Button Text="Restore everything" Command="{Binding RestoreEverythingCommand}" IsEnabled="{Binding CanRestoreEverything}" />
 
-                        <Label Text="2. Copy products, customers and users (new terminal)" FontAttributes="Bold" Margin="0,8,0,0" />
+                        <Label Text="2. Copy products, customers and users (new counter)" FontAttributes="Bold" Margin="0,8,0,0" />
                         <Label Text="{Binding CopyNote}" Style="{StaticResource Caption}" />
                         <Button Text="Copy to this device" Style="{StaticResource SecondaryButton}" Command="{Binding CopyMasterDataCommand}"
                                 IsEnabled="{Binding CanCopy}" />

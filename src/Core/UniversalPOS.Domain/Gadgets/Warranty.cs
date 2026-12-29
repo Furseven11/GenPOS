@@ -61,7 +61,7 @@ public sealed record WarrantyTerms
     {
         WarrantyBy.ServiceCenter => "Service center",
         WarrantyBy.Supplier => "Supplier",
-        _ => "This store",
+        _ => "This branch",
     };
 }
 

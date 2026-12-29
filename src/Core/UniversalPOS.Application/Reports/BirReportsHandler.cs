@@ -112,7 +112,7 @@ public sealed class BirReportsHandler(
                         M(rows.Sum(d => d.SpecialDiscounts)), M(rows.Sum(d => d.Gross - d.RegularDiscounts - d.SpecialDiscounts - d.Total)),
                         M(rows.Sum(d => d.VatableSales)), M(rows.Sum(d => d.Vat)), M(rows.Sum(d => d.VatExemptSales)), M(rows.Sum(d => d.ZeroRatedSales)),
                         M(rows.Sum(d => d.Total)), M(rows.Sum(d => Void(d.Day))), M(rows.Sum(d => Ret(d.Day))), M(rows.Sum(d => d.Total - Ret(d.Day)))),
-                    "Completed sales of this store by store-local day. Voided sales are not in the totals and are shown separately.");
+                    "Completed sales of this branch by store-local day. Voided sales are not in the totals and are shown separately.");
             }
 
             case BirReportKind.SpecialDiscountsByType:

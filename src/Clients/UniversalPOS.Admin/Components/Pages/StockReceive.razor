@@ -1,0 +1,456 @@
+@page "/stock/receive"
+@inject PortalStockHandler Handler
+@inject PortalNewProductHandler Products
+@inject PortalDraftHandler Drafts
+@inject NavigationManager Nav
+
+<PageTitle>Receive delivery · TindahanMate</PageTitle>
+
+<a class="back" href="stock"><Icon Name="arrow_back" /> Stock</a>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Receive delivery</h1>
+        <p class="muted">Adds the items to the branch's stock on every counter there. Receive each delivery once, here or on one counter.</p>
+    </div>
+</div>
+
+@if (Added is not null)
+{
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> @Added is added and on the delivery below. Type its quantity and cost.</p>
+}
+
+@if (Error is not null)
+{
+    <p class="alert alert--error" role="alert">@Error</p>
+}
+
+@if (LaterText == "1")
+{
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> Kept. Nothing is in the stock yet. Open it below to finish it, on this or another device.</p>
+}
+
+@if (Unfinished.Count > 0 && Form is { } shown)
+{
+    <section class="card after">
+        <h2 class="card-title">Unfinished deliveries</h2>
+        <ul class="drafts">
+            @foreach (var d in Unfinished)
+            {
+                var at = shown.Stores.FirstOrDefault(s => s.Id.ToString() == d.Content.Store);
+                <li>
+                    <div>
+                        <a class="row-link" href="@($"stock/receive?draft={d.Id}")">@(d.Content.Supplier is { Length: > 0 } from ? from : "Supplier not chosen yet"), @(d.Items == 1 ? "1 item" : $"{d.Items} items")</a>
+                        <p class="muted small">@(at is null ? "Branch not chosen yet" : at.Name), last changed @Fmt.When(d.KeptAt, PortalPeriod.Zone((at ?? shown.Stores.FirstOrDefault())?.TimeZone))</p>
+                    </div>
+                    <a class="btn btn-secondary btn-small" href="@($"stock/receive?draft={d.Id}")">Continue</a>
+                    <form method="post" @formname="@($"drop-{d.Id}")" @onsubmit="DropAsync" data-ask="Throw it away?">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="drop" value="@d.Id" />
+                        <button type="submit" class="btn btn-secondary btn-small btn-delete">Throw away</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@if (Form is { } f)
+{
+    @if (f.Stores.Count == 0 || (f.Choices.Count == 0 && New is null))
+    {
+        <section class="card"><p class="empty">@(f.Stores.Count == 0 ? "No branches yet. They appear here after your first counter is linked." : "No stock items yet. Add a product first.")</p></section>
+        return;
+    }
+
+    <form method="post" @formname="receive" @onsubmit="SaveAsync" class="form form--page" data-receive data-keep="@DeliveryKeep.Path">
+        <AntiforgeryToken />
+        @* Enter in a box presses the first button of a form: that has to be this one, not New product. *@
+        <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Receive into stock</button>
+        <input type="hidden" name="id" value="@FormId" />
+        <input type="hidden" name="page" value="@PageId" />
+        <input type="hidden" name="basis" value="@Basis" />
+        <section class="card">
+            <h2 class="card-title">Delivery</h2>
+            <div class="halves">
+                <label class="field">
+                    <span class="field-label">Branch that received it</span>
+                    <select name="store" class="input" required>
+                        @if (f.Stores.Count > 1) { <option value="">Choose a branch…</option> }
+                        @foreach (var s in f.Stores)
+                        {
+                            <option value="@s.Id" selected="@((Typed("store") ?? StoreText) == s.Id.ToString())">@s.Name (@s.Code)</option>
+                        }
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="field-label">Supplier (optional)</span>
+                    <input name="supplier" class="input" list="suppliers" maxlength="100" value="@Typed("supplier")" autocomplete="off" />
+                    <datalist id="suppliers">
+                        @foreach (var s in f.Suppliers) { <option value="@s"></option> }
+                    </datalist>
+                </label>
+                <label class="field">
+                    <span class="field-label">Delivery receipt or invoice number (optional)</span>
+                    <input name="reference" class="input" maxlength="50" value="@Typed("reference")" autocomplete="off" />
+                </label>
+                <label class="field">
+                    <span class="field-label">Note (optional)</span>
+                    <input name="notes" class="input" maxlength="300" value="@Typed("notes")" autocomplete="off" />
+                </label>
+            </div>
+        </section>
+        <section class="card">
+            <div class="card-head">
+                <h2 class="card-title">Items</h2>
+                @if (New is not null)
+                {
+                    <button type="submit" class="btn btn-secondary" name="newitem" value="open" formnovalidate data-popup="new-item"><Icon Name="add" /> New product</button>
+                }
+            </div>
+            @* Needs scripts, so it stays hidden without them; the boxes below take a barcode too. *@
+            <div class="scan" data-scan hidden>
+                <button type="button" class="scan-open" data-popup="scan-camera" data-scan-camera hidden aria-label="Scan with the camera" title="Scan with the camera"><Icon Name="scan" /></button>
+                <input class="input" data-scan-box autocomplete="off" maxlength="48" placeholder="Scan or type a barcode" enterkeyhint="done" aria-label="Scan or type a barcode" />
+                <p class="scan-said" data-scan-said role="status"></p>
+            </div>
+            <p class="muted small">Quantity and cost can wait: the list is kept as you go. Cost is for one of the unit shown, such as one sack.</p>
+            @if (f.Services.Count > 0 || f.Categories.Count > 0)
+            {
+                @* Only shortens the list of suggestions; needs scripts, so it stays hidden without them. *@
+                <div class="filters after" data-narrow="items" hidden>
+                    <span class="muted small wide">Show in the list:</span>
+                    @if (f.Services.Count > 0)
+                    {
+                        <select class="input" data-narrow-service aria-label="Service">
+                            <option value="">All services</option>
+                            @foreach (var s in f.Services) { <option value="@PortalServices.Key(s.Area)">@s.Name</option> }
+                        </select>
+                    }
+                    @if (f.Categories.Count > 0)
+                    {
+                        <select class="input" data-narrow-category aria-label="Category">
+                            <option value="">All categories</option>
+                            @foreach (var c in f.Categories) { <option value="@c.Id">@c.Name</option> }
+                            @if (f.Choices.Any(c => c.CategoryId is null)) { <option value="@PortalServices.NoCategory">No category</option> }
+                        </select>
+                    }
+                    <span class="muted small" data-narrow-count aria-live="polite"></span>
+                </div>
+            }
+            <div class="table-wrap">
+                <table class="table table--form receive-table">
+                    <thead><tr><th scope="col">Item and unit</th><th scope="col" class="num">Quantity</th><th scope="col" class="num">Cost of one (₱)</th><th scope="col">Remark (optional)</th></tr></thead>
+                    <tbody data-grow="@PortalStockHandler.MaxLines">
+                        @for (var i = 0; i < Rows; i++)
+                        {
+                            var n = i;
+                            <tr>
+                                <td class="line-item" data-label="Item and unit"><input name="@($"item.{n}")" class="input" list="items" value="@Typed($"item.{n}")" maxlength="250" autocomplete="off" data-next data-item aria-label="Item" />
+                                    <button type="button" class="line-remove" data-line-remove hidden aria-label="Remove this item from the list"><Icon Name="close" /></button></td>
+                                <td data-label="Quantity" class="num"><input name="@($"quantity.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"quantity.{n}")" autofocus="@(n == FocusLine)" autocomplete="off" data-next aria-label="Quantity" /></td>
+                                <td data-label="Cost of one (₱)" class="num"><input name="@($"cost.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"cost.{n}")" autocomplete="off" data-next aria-label="Cost of one" /></td>
+                                <td data-label="Remark"><input name="@($"remark.{n}")" class="input" value="@Typed($"remark.{n}")" maxlength="@PortalStockHandler.MaxRemark" autocomplete="off" data-next data-skip aria-label="Remark" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <datalist id="items">
+                @foreach (var c in f.Choices) { <option value="@c.Label" data-category="@(c.CategoryId?.ToString() ?? PortalServices.NoCategory)" data-services="@Keys(c.Services)" data-codes="@string.Join('\n', c.Codes)"></option> }
+            </datalist>
+            <datalist id="counter-items">
+                @foreach (var c in f.CounterOnly) { <option value="@c.Name" data-codes="@string.Join('\n', c.Codes)"></option> }
+            </datalist>
+        </section>
+        <section class="card pay-card">
+            <h2 class="card-title">Payment to the supplier</h2>
+            <div class="button-row" role="radiogroup" aria-label="Payment to the supplier">
+                @foreach (var (value, text) in PaidChoices)
+                {
+                    <label class="check"><input type="radio" name="paid" value="@value" checked="@((Typed("paid") ?? "full") == value)" /> <span>@text</span></label>
+                }
+            </div>
+            <div class="halves after pay-more">
+                <label class="field pay-part">
+                    <span class="field-label">Paid already (₱)</span>
+                    <input name="paidamount" class="input" inputmode="decimal" value="@Typed("paidamount")" placeholder="0.00" autocomplete="off" />
+                </label>
+                <label class="field">
+                    <span class="field-label">Pay the rest by (empty: the supplier's usual days)</span>
+                    <input name="due" class="input" type="date" value="@Typed("due")" />
+                </label>
+            </div>
+            <p class="muted small after pay-more">What you owe is recorded at this branch, under the supplier. Choose the supplier from the list above.</p>
+        </section>
+        <div class="button-row savebar">
+            <button type="submit" class="btn btn-primary">Receive into stock</button>
+            <button type="submit" class="btn btn-secondary" name="later" value="1" formnovalidate>Finish later</button>
+            <span class="muted small" data-kept role="status"></span>
+        </div>
+        @if (New is not null)
+        {
+            @* A scanned barcode that is no product yet. The heading has the focus, so a scanner's Enter presses no button. *@
+            <dialog id="ask-new" class="popup" aria-labelledby="ask-new-title">
+                <fieldset class="popup-frame">
+                    <div class="popup-head">
+                        <h2 id="ask-new-title" class="card-title" tabindex="-1" data-popup-first>Not in your products yet</h2>
+                        <button type="button" class="popup-close" data-popup-close aria-label="Skip"><Icon Name="close" /></button>
+                    </div>
+                    <div class="popup-body">
+                        <p class="ask-code" data-ask-code aria-live="assertive"></p>
+                        <p>Add this product now? What you scanned so far stays on the list.</p>
+                        <p class="muted small" data-ask-more></p>
+                    </div>
+                    <div class="popup-foot">
+                        <button type="button" class="btn btn-secondary" data-popup-close>Skip</button>
+                        <button type="button" class="btn btn-primary" data-popup="new-item" data-ask-add>Add now</button>
+                    </div>
+                </fieldset>
+            </dialog>
+        }
+        @* The camera (js/receive.js). A pop-up like the others; it holds no boxes. *@
+        <dialog id="scan-camera" class="popup" aria-labelledby="scan-camera-title">
+            <fieldset class="popup-frame">
+                <div class="popup-head">
+                    <h2 id="scan-camera-title" class="card-title">Scan barcodes</h2>
+                    <button type="button" class="popup-close" data-popup-close aria-label="Close"><Icon Name="close" /></button>
+                </div>
+                <div class="popup-body">
+                    <div class="scan-view"><video data-scan-video playsinline muted></video></div>
+                    <p class="scan-said" data-scan-said role="status">Hold a barcode in the frame.</p>
+                    <ul class="scan-last" data-scan-last></ul>
+                </div>
+                <div class="popup-foot">
+                    <button type="button" class="btn btn-secondary" data-scan-light aria-pressed="false" hidden>Light</button>
+                    <button type="button" class="btn btn-primary" data-popup-close data-popup-first>Done</button>
+                </div>
+            </fieldset>
+        </dialog>
+        @if (New is { } product) { <NewItemPopup Form="product" Open="PopupOpen" Error="@PopupError" /> }
+    </form>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "store")]
+    private string? StoreText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "draft")]
+    private string? DraftText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "later")]
+    private string? LaterText { get; set; }
+
+    private IReadOnlyList<PortalDeliveryDraft> Unfinished { get; set; } = [];
+
+    /// <summary>The boxes of the unfinished delivery that was opened.</summary>
+    private Dictionary<string, string>? Kept { get; set; }
+
+    /// <summary>This page, and the page that kept what it opened: together they say whether another device changed it since.</summary>
+    private Guid PageId { get; set; } = Guid.CreateVersion7();
+
+    private Guid? Basis { get; set; }
+
+    private PortalReceiveForm? Form { get; set; }
+
+    private static readonly (string Value, string Text)[] PaidChoices = [("full", "Paid in full"), ("none", "Not paid yet"), ("part", "Partly paid")];
+
+    private Guid FormId { get; set; } = Guid.CreateVersion7();
+
+    private int Rows { get; set; } = 5;
+
+    private string? Error { get; set; }
+
+    /// <summary>What the New product pop-up offers; null before the first counter has brought the units.</summary>
+    private PortalProductForm? New { get; set; }
+
+    private bool PopupOpen { get; set; }
+
+    private string? PopupError { get; set; }
+
+    private string? Added { get; set; }
+
+    /// <summary>The line that got the new product.</summary>
+    private int? FocusLine { get; set; }
+
+    private string? FocusItem { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        var actor = (await Auth).User.Actor();
+        if (HttpMethods.IsPost(Http.Request.Method))
+        {
+            // "Throw away" is one of the list's own forms, so the list has to be there to take it.
+            Unfinished = Http.Request.Form.ContainsKey("drop") ? await Drafts.ListAsync(actor) : [];
+            return;
+        }
+
+        if (!Guid.TryParse(DraftText, out var id))
+        {
+            Unfinished = await Drafts.ListAsync(actor);
+        }
+        else if (await Drafts.FindAsync(actor, id) is { } draft)
+        {
+            (FormId, Basis, Kept) = (draft.Id, draft.Page, DeliveryKeep.Boxes(draft.Content));
+            Rows = Math.Clamp(draft.Content.Lines.Count + 1, Rows, PortalStockHandler.MaxLines);
+        }
+        else
+        {
+            Error = "That delivery is no longer unfinished: it was received or thrown away.";
+            Unfinished = await Drafts.ListAsync(actor);
+        }
+    }
+
+    private async Task DropAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        if (DeliveryKeep.Id(Http.Request.Form, "drop") is { } id)
+        {
+            await Drafts.DropAsync(actor, id);
+        }
+
+        Nav.NavigateTo("stock/receive");
+    }
+
+    private async Task LoadAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        Form = await Handler.ReceiveFormAsync(actor);
+        New = await Products.FormAsync(actor) is { Units.Count: > 0 } form ? form : null;
+    }
+
+    private static string Keys(BusinessArea services) => string.Join(' ', BusinessAreas.Each(services).Select(PortalServices.Key));
+
+    private string? Typed(string key) => FocusLine is { } line && key == $"item.{line}" ? FocusItem : HttpMethods.IsPost(Http.Request.Method)
+        ? Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null
+        : Kept?.GetValueOrDefault(key) is { Length: > 0 } kept ? kept : null;
+
+    private async Task SaveAsync()
+    {
+        var form = Http.Request.Form;
+        FormId = Guid.TryParse(form["id"], out var id) ? id : FormId;
+        (PageId, Basis) = (DeliveryKeep.Id(form, "page") ?? PageId, DeliveryKeep.Id(form, "basis"));
+        for (var i = 0; i < PortalStockHandler.MaxLines; i++)
+        {
+            if ($"{form[$"item.{i}"]}{form[$"quantity.{i}"]}{form[$"cost.{i}"]}{form[$"remark.{i}"]}".Trim().Length > 0)
+            {
+                Rows = Math.Min(PortalStockHandler.MaxLines, Math.Max(Rows, i + 2));
+            }
+        }
+
+        if (form["newitem"] == "open" && New is not null)
+        {
+            PopupOpen = true; // only without scripts; with them the pop-up opens on the page itself
+            return;
+        }
+
+        if (form["newitem"] == "add")
+        {
+            await AddItemAsync(form);
+            return;
+        }
+
+        if (form["later"] == "1")
+        {
+            await LaterAsync(form);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(form["new.name"]))
+        {
+            (PopupOpen, PopupError) = (true, "This product is not added yet. Press Add, or Cancel to leave it out.");
+            return;
+        }
+
+        try
+        {
+            var lines = new List<PortalReceiveLine>();
+            for (var i = 0; i < PortalStockHandler.MaxLines; i++)
+            {
+                var (item, quantity, cost) = (form[$"item.{i}"].ToString().Trim(), form[$"quantity.{i}"].ToString(), form[$"cost.{i}"].ToString());
+                var remark = form[$"remark.{i}"].ToString().Trim();
+                if (item.Length + quantity.Trim().Length + cost.Trim().Length + remark.Length == 0)
+                {
+                    continue;
+                }
+
+                if (item.Length == 0)
+                {
+                    throw new PortalCatalogException($"Choose the item on line {i + 1}.");
+                }
+
+                lines.Add(new PortalReceiveLine(item, FormNumbers.Read(quantity, "the quantity") ?? throw new PortalCatalogException($"Type the quantity of {item}."),
+                    FormNumbers.Read(cost, "the cost") ?? throw new PortalCatalogException($"Type the cost of {item} (0 when it was free)."), remark));
+            }
+
+            if (!Guid.TryParse(form["store"], out var store))
+            {
+                throw new PortalCatalogException("Choose the branch that received it.");
+            }
+
+            var actor = (await Auth).User.Actor();
+            await Drafts.EnsureCurrentAsync(actor, FormId, PageId, Basis);
+            await Handler.ReceiveAsync(actor, new PortalDelivery(FormId, store, form["supplier"], form["reference"], form["notes"], lines,
+                form["paid"].ToString() switch { "none" => PortalDeliveryPaid.NotYet, "part" => PortalDeliveryPaid.Partly, _ => PortalDeliveryPaid.InFull },
+                FormNumbers.Money(form["paidamount"], "the amount paid"),
+                DateOnly.TryParseExact(form["due"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var due) ? due : null));
+            await Drafts.DropAsync(actor, FormId);
+        }
+        catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
+        {
+            Error = ex.Message;
+            return;
+        }
+
+        Nav.NavigateTo($"stock/changes/{FormId}?saved=1");
+    }
+
+    private async Task LaterAsync(IFormCollection form)
+    {
+        try
+        {
+            if (!await DeliveryKeep.KeepAsync(Drafts, (await Auth).User.Actor(), form))
+            {
+                Error = "There is nothing on the list to keep yet.";
+                return;
+            }
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+            return;
+        }
+
+        Nav.NavigateTo("stock/receive?later=1");
+    }
+
+    /// <summary>Adds the product and puts it on the line it was opened for, or on the first empty one. The delivery itself is not saved yet.</summary>
+    private async Task AddItemAsync(IFormCollection form)
+    {
+        try
+        {
+            string Item(int i) => form[$"item.{i}"].ToString().Trim();
+            var line = int.TryParse(form["new.line"], NumberStyles.None, CultureInfo.InvariantCulture, out var asked) && asked < PortalStockHandler.MaxLines ? asked
+                : Enumerable.Range(0, PortalStockHandler.MaxLines).Where(i => Item(i).Length == 0).Cast<int?>().FirstOrDefault()
+                  ?? throw new PortalCatalogException($"This delivery is full ({PortalStockHandler.MaxLines} lines). Receive it first, then add the product.");
+            var product = NewItemPopup.Read(form);
+            await Products.CreateAsync((await Auth).User.Actor(), product);
+            await LoadAsync();
+            var unit = product.Packs is [var pack, ..] ? pack.UnitId : product.BaseUnitId;
+            FocusItem = Form!.Choices.First(c => c.ProductId == product.Id && c.UnitId == unit).Label;
+            FocusLine = line;
+            Rows = Math.Min(PortalStockHandler.MaxLines, Math.Max(Rows, line + 2));
+            Added = product.Name.Trim();
+        }
+        catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
+        {
+            (PopupOpen, PopupError) = (true, ex.Message);
+        }
+    }
+}

@@ -1,0 +1,129 @@
+@page "/products/{Id:guid}/delete"
+@page "/categories/{Id:guid}/delete"
+@page "/brands/{Id:guid}/delete"
+@page "/customers/{Id:guid}/delete"
+@page "/suppliers/{Id:guid}/delete"
+@inject PortalDeletionHandler Handler
+@inject NavigationManager Nav
+
+<PageTitle>Delete @One · TindahanMate</PageTitle>
+
+@if (Preview is not { } p)
+{
+    <h1 class="page-title">@(char.ToUpperInvariant(One[0]) + One[1..]) not found</h1>
+    <p>It may be deleted already. <a href="@Base">Back to @Base</a></p>
+}
+else
+{
+    <a class="back" href="@Base/@p.Id"><Icon Name="arrow_back" /> @p.Name</a>
+    @if (Error is not null)
+    {
+        <p class="alert alert--error" role="alert" data-popup-part>@Error</p>
+    }
+
+    <PopupHead Title="@($"Delete {p.Name}?")" />
+    <section class="card card--narrow" data-popup-part>
+        <h1 class="page-title page-only">Delete @p.Name?</h1>
+        @if (p.Completely)
+        {
+            <p class="alert alert--warn"><Icon Name="delete" /> <span><strong>This @One will be deleted completely.</strong> @Unused</span></p>
+            <ul class="plain-list">
+                <li>@(Kind is PortalDeleteKind.Customer or PortalDeleteKind.Supplier ? "It leaves the database's lists" : "It is erased from the database"), and no counter shows it any more. You can't get it back.</li>
+                @if (Kind is PortalDeleteKind.Customer or PortalDeleteKind.Supplier) { <li>Phone, address and notes are erased. Only the name and number stay behind as a mark, so that the counters know it was deleted.</li> }
+                @if (p.Products > 0) { <li>@GroupWords.Products(p.Products) will have no @One. The @(p.Products == 1 ? "product stays" : "products stay").</li> }
+                @if (p.Children > 0) { <li>@(p.Children == 1 ? "Its sub-category moves" : $"Its {p.Children} sub-categories move") one step up.</li> }
+                @if (Kind == PortalDeleteKind.Product) { <li>Its prices go too. The SKU and barcodes can be used again.</li> }
+            </ul>
+        }
+        else
+        {
+            <p class="alert alert--warn"><Icon Name="warning" /> <span><strong>This @One will be removed from every list, but the old records stay.</strong> @Used</span></p>
+            <ul class="plain-list">
+                <li>@(Kind == PortalDeleteKind.Product ? "No counter can sell it any more." : $"No counter can choose this {One} any more.") You can't undo this.</li>
+                <li>Past sales, reports and profit stay as they are. BIR rules don't allow erasing them.</li>
+                @if (Kind == PortalDeleteKind.Product) { <li>Its barcodes can be used again on another product.</li> }
+                @if (p.OnHand != 0) { <li><strong>@p.OnHand.ToString("#,0.####", CultureInfo.InvariantCulture) still on hand.</strong> It leaves your stock list and reports. If it is really gone, correct the stock first.</li> }
+                @if (p.Balance > 0) { <li><strong>@(Kind == PortalDeleteKind.Customer ? $"Still owes you {Fmt.Peso(p.Balance)}." : $"You still owe {Fmt.Peso(p.Balance)}.")</strong> This stays in the @(Kind == PortalDeleteKind.Customer ? "Utang" : "Payables") report. Settle it on the counter first if you can.</li> }
+                @if (p.Balance < 0) { <li><strong>There is an advance of @Fmt.Peso(-p.Balance).</strong> This stays in the @(Kind == PortalDeleteKind.Customer ? "Utang" : "Payables") report.</li> }
+            </ul>
+        }
+        <p class="muted small">Online counters follow within moments. A counter that is offline follows on its next sync.@(Kind is PortalDeleteKind.Category or PortalDeleteKind.Brand ? "" : " What it records before that is kept.")</p>
+        <form method="post" @formname="delete" @onsubmit="DeleteAsync" class="form">
+            <AntiforgeryToken />
+            <input type="hidden" name="version" value="@p.RowVersion" />
+            <input type="hidden" name="completely" value="@(p.Completely ? "true" : "false")" />
+            <div class="button-row form-foot">
+                <a class="btn btn-secondary" href="@Base/@p.Id" data-popup-cancel>Cancel</a>
+                <button type="submit" class="btn btn-danger">@(p.Completely ? "Delete completely" : "Remove from every list")</button>
+            </div>
+        </form>
+    </section>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private PortalDeletePreview? Preview { get; set; }
+
+    private string? Error { get; set; }
+
+    private string Base => Nav.ToBaseRelativePath(Nav.Uri).Split('/')[0].ToLowerInvariant();
+
+    private PortalDeleteKind Kind => Base switch
+    {
+        "categories" => PortalDeleteKind.Category,
+        "brands" => PortalDeleteKind.Brand,
+        "customers" => PortalDeleteKind.Customer,
+        "suppliers" => PortalDeleteKind.Supplier,
+        _ => PortalDeleteKind.Product,
+    };
+
+    private string One => Kind.ToString().ToLowerInvariant();
+
+    private string Unused => Kind is PortalDeleteKind.Category or PortalDeleteKind.Brand ? $"Old sales don't need the {One}." : "Nothing was ever recorded with it.";
+
+    private string Used => Kind == PortalDeleteKind.Product ? "It already has sales or stock records." : "There are already sales or payments on record.";
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            Preview = await Handler.PreviewAsync((await Auth).User.Actor(), Kind, Id);
+        }
+        catch (PortalNotFoundException)
+        {
+            Preview = null;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (Preview is null)
+        {
+            return;
+        }
+
+        var form = Http.Request.Form;
+        try
+        {
+            await Handler.DeleteAsync((await Auth).User.Actor(), Kind, Id, long.TryParse(form["version"], out var version) ? version : 0, form["completely"] == "true");
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+            await LoadAsync();
+            return;
+        }
+
+        Nav.NavigateTo(Base + "?deleted=1");
+    }
+}

@@ -33,8 +33,12 @@ public sealed record PortalDevice(
     int Done,
     int Parked,
     bool IsBlocked,
-    DateTimeOffset? BlockedAt)
+    DateTimeOffset? BlockedAt,
+    string? BlockedReason = null)
 {
+    /// <summary>The device went to another branch and is a new counter there (docs/SPRINT-30.md).</summary>
+    public bool IsMoved => IsBlocked && BlockedReason?.StartsWith(UniversalPOS.Application.Devices.MoveDeviceHandler.MovedReason, StringComparison.Ordinal) == true;
+
     /// <summary>The last complete sync, also when there was nothing new to send. Null until the first upload.</summary>
     public DateTimeOffset? LastSyncAt => LastUploadAt is { } up && LastSeenAt is { } seen && seen > up ? seen : LastUploadAt;
 }

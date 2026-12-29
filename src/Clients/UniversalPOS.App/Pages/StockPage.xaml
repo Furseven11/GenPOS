@@ -6,13 +6,22 @@
              x:Class="UniversalPOS.App.Pages.StockPage"
              x:DataType="vm:StockViewModel"
              Title="Stock">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="700">
-        <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
-        <SearchBar Grid.Row="1" Text="{Binding SearchText}" Placeholder="Name or SKU" SearchCommand="{Binding SearchCommand}" />
-        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
-            <Picker Title="Category" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" />
-            <Picker Grid.Column="1" Title="Show" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter, Mode=TwoWay}" />
+    <ContentPage.Resources>
+        <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="MinimumHeightRequest" Value="46" />
+            <Setter Property="Padding" Value="14,4" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FlexLayout.Shrink" Value="0" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="{OnIdiom Phone='12,10', Default=24}" RowSpacing="8" MaximumWidthRequest="900">
+        <Label Text="{Binding Heading}" Style="{StaticResource Title}" IsVisible="{Binding ShowHeading}" />
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <SearchBar Text="{Binding SearchText}" Placeholder="Name or SKU" SearchCommand="{Binding SearchCommand}" />
+            <Picker Grid.Column="1" Title="Show" WidthRequest="{OnIdiom Phone=126, Default=220}" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter, Mode=TwoWay}" />
         </Grid>
+        <controls:CategoryBar Grid.Row="2" BindingContext="{Binding Categories}" />
         <VerticalStackLayout Grid.Row="3">
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding Summary}" Style="{StaticResource Caption}" />
@@ -20,24 +29,40 @@
         </VerticalStackLayout>
         <CollectionView Grid.Row="4" ItemsSource="{Binding Items}" SelectionMode="Single"
                         SelectedItem="{Binding SelectedItem, Mode=TwoWay}" SelectionChangedCommand="{Binding OpenSelectedCommand}">
+            <CollectionView.Header>
+                <!-- What can be done with stock; it slides away with the list, so a small screen keeps its rows. -->
+                <FlexLayout Wrap="Wrap" Margin="0,0,-8,0">
+                    <Button Text="Receive delivery" Style="{StaticResource Action}" BackgroundColor="{StaticResource Primary}" TextColor="White" Command="{Binding ReceiveCommand}" IsVisible="{Binding CanReceive}" />
+                    <Button Text="Correct stock" Style="{StaticResource Action}" Command="{Binding CorrectCommand}" IsVisible="{Binding CanAdjust}" />
+                    <Button Text="Count stock" Style="{StaticResource Action}" Command="{Binding CountCommand}" IsVisible="{Binding CanCount}" />
+                    <Button Text="Open sack" Style="{StaticResource Action}" Command="{Binding OpenSackCommand}" IsVisible="{Binding ShowOpenSack}" />
+                    <Button Text="Serial numbers" Style="{StaticResource Action}" Command="{Binding SerialsCommand}" IsVisible="{Binding ShowSerials}" />
+                    <Button Text="Move to another branch" Style="{StaticResource Action}" Command="{Binding TransfersCommand}" IsVisible="{Binding CanTransfer}" />
+                    <Button Text="Stock history" Style="{StaticResource Action}" Command="{Binding HistoryCommand}" />
+                </FlexLayout>
+            </CollectionView.Header>
             <CollectionView.EmptyView>
-                <Label Text="No stock items here. Stock items are products of type 'Stock item'." Style="{StaticResource Caption}" Padding="8" />
+                <Label Text="No counted items here. Counted items are products of the type 'Stock item'." Style="{StaticResource Caption}" Padding="8" />
             </CollectionView.EmptyView>
             <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="vm:ListRow">
-                    <VerticalStackLayout Padding="8,10">
-                        <Label Text="{Binding Title}" FontAttributes="Bold" />
-                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
-                    </VerticalStackLayout>
+                <DataTemplate x:DataType="vm:StockListRow">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Padding="8,8">
+                        <VerticalStackLayout VerticalOptions="Center">
+                            <Label Text="{Binding Title}" FontFamily="InterSemiBold" />
+                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                            <Label Text="{Binding OnHand}" FontFamily="InterBold" TextColor="{StaticResource Heading}" HorizontalTextAlignment="End" MaximumWidthRequest="150" />
+                            <Label Text="{Binding Flag}" FontFamily="InterBold" FontSize="13" TextColor="{StaticResource Danger}" HorizontalTextAlignment="End" IsVisible="{Binding IsFlagged}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="2" Text="Add" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="44" Padding="14,4" FontSize="15" VerticalOptions="Center"
+                                IsVisible="{Binding CanAdd}" CommandParameter="{Binding .}" SemanticProperties.Description="{Binding Title, StringFormat='Add stock of {0}'}"
+                                Command="{Binding AddCommand, Source={RelativeSource AncestorType={x:Type vm:StockViewModel}}, x:DataType=vm:StockViewModel}" />
+                    </Grid>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
         <controls:SkeletonList Grid.Row="4" BackgroundColor="{StaticResource PageBackground}" VerticalOptions="Start"
                                IsLoading="{Binding IsBusy}" ItemCount="{Binding Items.Count}" />
-        <Grid Grid.Row="5" ColumnDefinitions="*,*,*" ColumnSpacing="8">
-            <Button Text="Receive stock" Command="{Binding ReceiveCommand}" IsVisible="{Binding CanReceive}" />
-            <Button Grid.Column="1" Text="Open sack" Style="{StaticResource SecondaryButton}" Command="{Binding OpenSackCommand}" IsVisible="{Binding CanAdjust}" />
-            <Button Grid.Column="2" Text="Count and history" Style="{StaticResource SecondaryButton}" Command="{Binding DocumentsCommand}" IsVisible="{Binding CanUseDocuments}" />
-        </Grid>
     </Grid>
 </ContentPage>

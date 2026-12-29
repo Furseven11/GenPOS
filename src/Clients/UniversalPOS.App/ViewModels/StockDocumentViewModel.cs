@@ -47,7 +47,7 @@ public sealed partial class StockDocumentViewModel(
         new(new Guid("00000000-0000-0000-0000-000000000002"), "Add to stock"),
     ];
 
-    public StockProductPicker Picker { get; } = new();
+    public StockProductPicker Picker => field ??= new(this);
 
     public ObservableCollection<StockLineRow> Lines { get; } = [];
 
@@ -60,7 +60,7 @@ public sealed partial class StockDocumentViewModel(
     public ObservableCollection<Option> Directions { get; } = new(DirectionOptions);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Heading), nameof(IsDelivery), nameof(IsAdjustment), nameof(HasCost), nameof(ShowPayment))]
+    [NotifyPropertyChangedFor(nameof(ScreenTitle), nameof(Heading), nameof(IsDelivery), nameof(IsAdjustment), nameof(HasCost), nameof(ShowPayment))]
     public partial StockDocumentType Type { get; set; } = StockDocumentType.Delivery;
 
     [ObservableProperty]
@@ -144,9 +144,22 @@ public sealed partial class StockDocumentViewModel(
     [ObservableProperty]
     public partial bool CanSeeCosts { get; set; }
 
+    /// <summary>The words in the top bar.</summary>
+    public string ScreenTitle => Type switch
+    {
+        StockDocumentType.Delivery => "Receive delivery",
+        StockDocumentType.Adjustment => "Correct stock",
+        _ => InventoryQueries.TypeTitle(Type),
+    };
+
     public string Heading => Number is { } n
         ? $"{InventoryQueries.TypeTitle(Type)} {n}"
-        : AreaQuery.Heading(Area, $"New {InventoryQueries.TypeTitle(Type).ToLowerInvariant()}");
+        : AreaQuery.Heading(Area, Type switch
+        {
+            StockDocumentType.Delivery => "Receive delivery",
+            StockDocumentType.Adjustment => "Correct stock",
+            _ => $"New {InventoryQueries.TypeTitle(Type).ToLowerInvariant()}",
+        });
 
     public bool IsDraft => Status == StockDocumentStatus.Draft;
 
@@ -160,7 +173,7 @@ public sealed partial class StockDocumentViewModel(
 
     partial void OnNumberChanged(string? value) => OnPropertyChanged(nameof(Heading));
 
-    public async Task LoadAsync(Guid? documentId, StockDocumentType? type)
+    public async Task LoadAsync(Guid? documentId, StockDocumentType? type, Guid? productId = null)
     {
         CanSeeCosts = await RunAsync((sp, _) => sp.GetRequiredService<InventoryQueries>().CanSeeCostsAsync());
         var methods = await RunAsync((sp, _) => sp.GetRequiredService<TillService>().ListPaymentMethodsAsync());
@@ -176,6 +189,11 @@ public sealed partial class StockDocumentViewModel(
         if (documentId is not { } id)
         {
             Type = type ?? StockDocumentType.Delivery;
+            if (productId is { } start)
+            {
+                await ChooseAsync(Picker, new ListRow(start, string.Empty, string.Empty));
+            }
+
             return;
         }
 
@@ -250,12 +268,6 @@ public sealed partial class StockDocumentViewModel(
             ErrorMessage = await DocumentOutput.PrintAsync(printer, logger, slip, openDrawer: false);
         }
     }
-
-    [RelayCommand]
-    private Task FindProductAsync() => FindAsync(Picker);
-
-    [RelayCommand]
-    private Task ChooseResultAsync(ListRow row) => ChooseAsync(Picker, row);
 
     protected override void OnChosen(StockProductPicker picker)
     {

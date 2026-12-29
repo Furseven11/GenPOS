@@ -14,7 +14,7 @@
 
 <section class="card card--table">
     <div class="toolbar">
-        <div class="search"><Icon Name="search" /><input type="search" class="input" data-filter-rows="sales-table" placeholder="Number, device or voided" aria-label="Filter the sales on this page" /></div>
+        <div class="search"><Icon Name="search" /><input type="search" class="input" data-filter-rows="sales-table" placeholder="Number, counter or voided" aria-label="Filter the sales on this page" /></div>
         <p class="toolbar-note"><strong>@Fmt.Count(Rows.Count(r => r.VoidedAt is null))</strong> sales, <strong>@Fmt.Peso(Rows.Where(r => r.VoidedAt is null).Sum(r => r.Total))</strong>@(Rows.Any(r => r.VoidedAt is not null) ? $", {Rows.Count(r => r.VoidedAt is not null)} voided" : string.Empty)</p>
     </div>
     <div class="table-wrap">
@@ -25,9 +25,9 @@
                     <th scope="col">Number</th>
                     @if (Stores.Count > 1)
                     {
-                        <th scope="col" class="wide">Store</th>
+                        <th scope="col" class="wide">Branch</th>
                     }
-                    <th scope="col" class="wide">Device</th>
+                    <th scope="col" class="wide">Counter</th>
                     <th scope="col" class="num wide">Items</th>
                     <th scope="col" class="num wide">Discount</th>
                     <th scope="col" class="num">Total</th>

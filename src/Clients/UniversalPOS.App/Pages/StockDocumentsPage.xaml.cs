@@ -16,6 +16,7 @@ public partial class StockDocumentsPage : ContentPage, IQueryAttributable
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
         _viewModel.Area = query.AreaOf() ?? _viewModel.Area;
+        _viewModel.Counting |= query.TryGetValue(Routes.ModeParameter, out var mode) && mode is Routes.CountMode;
     }
 
     protected override async void OnAppearing()

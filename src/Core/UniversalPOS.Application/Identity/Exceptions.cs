@@ -64,7 +64,7 @@ public sealed class SignInFailedException : Exception
         SignInFailureReason.LockedOut =>
             "This user is locked after too many wrong attempts. Ask a manager to unlock it.",
         SignInFailureReason.Disabled => "This user is disabled.",
-        SignInFailureReason.NoAccessToStore => "This user has no access to this store.",
+        SignInFailureReason.NoAccessToStore => "This user has no access to this branch.",
         _ => "Wrong username or PIN.",
     };
 }

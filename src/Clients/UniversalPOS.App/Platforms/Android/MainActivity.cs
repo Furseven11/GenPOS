@@ -22,6 +22,13 @@ public class MainActivity : MauiAppCompatActivity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+
+        // The app has one, light look. Some phones darken apps by themselves in dark mode, which made typed text hard to read.
+        if (OperatingSystem.IsAndroidVersionAtLeast(29) && Window?.DecorView is { } screen)
+        {
+            screen.ForceDarkAllowed = false;
+        }
+
         StartupScreen.HoldSplash(this);
     }
 

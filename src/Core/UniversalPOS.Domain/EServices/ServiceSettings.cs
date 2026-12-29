@@ -165,11 +165,31 @@ public sealed record ServiceSettings(
             : 0m;
     }
 
+    /// <summary>A code for a new wallet or service, made from its name; <paramref name="taken"/> are the codes in use.</summary>
+    public static string NewCode(string name, IEnumerable<string> taken)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var used = taken.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var stem = new string(name.Trim().ToUpperInvariant().Where(char.IsAsciiLetterOrDigit).Take(16).ToArray());
+        if (stem.Length == 0)
+        {
+            stem = "SVC";
+        }
+
+        var code = stem;
+        for (var i = 2; used.Contains(code); i++)
+        {
+            code = stem + "-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        return code;
+    }
+
     public void Validate()
     {
         if (Wallets.Count == 0)
         {
-            throw new DomainException("Keep at least one store wallet.");
+            throw new DomainException("Keep at least one wallet.");
         }
 
         foreach (var w in Wallets)
@@ -198,7 +218,7 @@ public sealed record ServiceSettings(
 
             if (Wallet(p.WalletCode) is null)
             {
-                throw new DomainException($"{p.Name}: choose one of the store wallets.");
+                throw new DomainException($"{p.Name}: choose one of the wallets.");
             }
 
             if (p.CommissionPercent is < 0 or > 50)

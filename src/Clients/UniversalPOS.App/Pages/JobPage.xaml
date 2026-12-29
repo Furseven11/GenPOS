@@ -36,7 +36,7 @@
                         <Button Grid.Column="1" Text="Look up" Style="{StaticResource SecondaryButton}" Command="{Binding LookUpCommand}" />
                     </Grid>
                     <Label Text="{Binding FoundText}" Style="{StaticResource Caption}" IsVisible="{Binding HasFound}" />
-                    <Button Text="Ask the other stores (needs internet)" Style="{StaticResource SecondaryButton}" Command="{Binding AskOthersCommand}" IsVisible="{Binding CanAskOthers}" />
+                    <Button Text="Ask the other branches (needs internet)" Style="{StaticResource SecondaryButton}" Command="{Binding AskOthersCommand}" IsVisible="{Binding CanAskOthers}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <Entry Text="{Binding ItemName, Mode=TwoWay}" Placeholder="Item (e.g. 650W power supply)" MaxLength="120" />
                         <Button Grid.Column="1" Text="Choose" Style="{StaticResource SecondaryButton}" Command="{Binding ChooseItemCommand}" />

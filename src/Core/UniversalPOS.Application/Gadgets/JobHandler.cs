@@ -146,7 +146,7 @@ public sealed class JobHandler(
 
         if (c.Kind == JobKind.Claim && unit is { State: SerialState.InStock or SerialState.SetAside or SerialState.Defective or SerialState.AtSupplier })
         {
-            throw new ValidationException($"{unit.UnitSerial.Display} is {SerialLedger.Where(unit)} in this store, not with a customer.");
+            throw new ValidationException($"{unit.UnitSerial.Display} is {SerialLedger.Where(unit)} in this branch, not with a customer.");
         }
 
         var productId = unit?.ProductId ?? c.ProductId;

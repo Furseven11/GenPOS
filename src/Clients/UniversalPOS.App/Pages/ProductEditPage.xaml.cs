@@ -12,6 +12,7 @@ public partial class ProductEditPage : ContentPage, IQueryAttributable
     private string? _barcode;
     private BusinessArea? _area;
     private ProductType? _type;
+    private bool _addStock;
     private bool _loaded;
 
     public ProductEditPage(ProductEditViewModel viewModel)
@@ -27,6 +28,7 @@ public partial class ProductEditPage : ContentPage, IQueryAttributable
         _barcode = query.TryGetValue(Routes.BarcodeParameter, out var code) ? code as string : null;
         _area = query.AreaOf();
         _type = query.TryGetValue(Routes.TypeParameter, out var t) && t is ProductType type ? type : null;
+        _addStock = query.TryGetValue(Routes.ModeParameter, out var mode) && mode is Routes.AddStockMode;
     }
 
     protected override async void OnAppearing()
@@ -38,7 +40,7 @@ public partial class ProductEditPage : ContentPage, IQueryAttributable
         }
 
         _loaded = true;
-        await _viewModel.LoadAsync(_id, _barcode, _area, _type);
+        await _viewModel.LoadAsync(_id, _barcode, _area, _type, _addStock);
     }
 
     /// <summary>Captures the label exactly as shown and hands the picture to the view model to save (UI-only step).</summary>

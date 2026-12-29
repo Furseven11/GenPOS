@@ -8,7 +8,7 @@ using UniversalPOS.Application.Sync;
 
 namespace UniversalPOS.App.ViewModels;
 
-/// <summary>Settings › Sync with the cloud (Sprint 10): what is waiting, the last upload, the last problem, Sync now.</summary>
+/// <summary>App settings › Sync with the cloud (Sprint 10): what is waiting, the last upload, the last problem, Sync now.</summary>
 public sealed partial class SyncViewModel(CommandRunner runner, SyncCenter center, INavigator navigator) : PageViewModel(runner)
 {
     public SyncCenter Center { get; } = center;
@@ -48,8 +48,8 @@ public sealed partial class SyncViewModel(CommandRunner runner, SyncCenter cente
 
         IsLinked = s.IsLinked;
         LinkText = s.IsLinked
-            ? "This device uploads its records right after each save and downloads what the store's other tills did, while the app is open and online."
-            : "Not linked to a cloud account. Records are kept on this device and upload after linking (Settings › Cloud account).";
+            ? "This device uploads its records right after each save and downloads what the other counters of this branch did, while the app is open and online."
+            : "Not linked to a cloud account. Records are kept on this device and upload after linking (App settings › Cloud account).";
         WaitingText = s.Pending == 0
             ? "Nothing waiting to upload."
             : $"{s.Pending:N0} record(s) waiting" + (s.OldestPendingAt is { } o ? $", oldest from {o.ToLocalTime():g}." : ".");
@@ -114,7 +114,7 @@ public sealed partial class SyncViewModel(CommandRunner runner, SyncCenter cente
         if (ready.Count == 0)
         {
             Notify.Show(NoticeKind.Warning, all.Count == 0
-                ? "There is no other counter in this store."
+                ? "There is no other counter in this branch."
                 : "No counter can be continued: block the old counter on the portal first (Devices). It must have uploaded with app 0.22.0 or later.");
             return;
         }

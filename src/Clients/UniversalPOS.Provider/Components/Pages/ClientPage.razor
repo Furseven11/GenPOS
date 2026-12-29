@@ -42,8 +42,8 @@ else
                     <dt>Last sign-in</dt><dd>@Say.Ago(c.LastSignIn, Now)</dd>
                     <dt>Plan</dt><dd>@c.PlanName</dd>
                     <dt>Ends</dt><dd>@Say.Ends(c)@(c.EndsAt is not null ? $", then {c.GraceDays} grace days" : null)</dd>
-                    <dt>Stores</dt><dd>@Say.Of(c.Stores, c.StoreLimit)</dd>
-                    <dt>Devices</dt><dd>@Say.Of(c.Devices, c.DeviceLimit)</dd>
+                    <dt>Branches</dt><dd>@Say.Of(c.Stores, c.StoreLimit)</dd>
+                    <dt>Counters</dt><dd>@Say.Of(c.Devices, c.DeviceLimit)</dd>
                 </dl>
                 <div class="button-row">
                     @if (c.EndsAt is not null)

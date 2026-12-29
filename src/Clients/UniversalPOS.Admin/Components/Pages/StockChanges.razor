@@ -1,0 +1,54 @@
+@page "/stock/changes"
+@inject PortalStockHandler Handler
+@inject IPortalQueries Queries
+
+<PageTitle>Stock changes made here · TindahanMate</PageTitle>
+
+<a class="back" href="stock"><Icon Name="arrow_back" /> Stock</a>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Stock changes made here</h1>
+        <p class="muted">Deliveries, corrections and counts entered on the portal, newest first. Open one to see its items or to cancel it.</p>
+    </div>
+</div>
+<section class="card card--table">
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th scope="col">Number</th><th scope="col">What</th><th scope="col">Branch</th><th scope="col" class="wide">Supplier or reason</th><th scope="col">When</th><th scope="col" class="wide">Status</th></tr></thead>
+            <tbody>
+                @if (Rows.Count == 0)
+                {
+                    <tr><td colspan="6" class="empty">Nothing yet.</td></tr>
+                }
+                @foreach (var d in Rows)
+                {
+                    var store = Stores.FirstOrDefault(s => s.Id == d.StoreId);
+                    <tr>
+                        <td><a class="row-link" href="stock/changes/@d.Id">@d.Number</a></td>
+                        <td>@(d.ReversalOfId is null ? StockWords.Document(d.Type) : "Cancellation")</td>
+                        <td>@store?.Name</td>
+                        <td class="wide">@(d.Supplier ?? (d.Reason is null ? d.Notes : StockWords.Reason(d.Reason)))</td>
+                        <td>@Fmt.When(d.PostedAt, PortalPeriod.Zone(store?.TimeZone))</td>
+                        <td class="wide">@if (d.ReversedBy is not null) { <Badge Kind="neutral" Text="Cancelled" /> } else { <Badge Kind="success" Text="Saved" /> }</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    private IReadOnlyList<PortalStockDocument> Rows { get; set; } = [];
+
+    private IReadOnlyList<PortalStore> Stores { get; set; } = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        Stores = await Queries.StoresAsync(actor.TenantId);
+        Rows = await Handler.DocumentsAsync(actor, null);
+    }
+}

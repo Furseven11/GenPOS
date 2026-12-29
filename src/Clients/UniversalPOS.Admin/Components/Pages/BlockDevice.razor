@@ -2,20 +2,20 @@
 @inject PortalDevicesHandler Handler
 @inject NavigationManager Nav
 
-<PageTitle>Block device · TindahanMate</PageTitle>
+<PageTitle>Block counter · TindahanMate</PageTitle>
 
-<a class="back" href="devices"><Icon Name="arrow_back" /> Devices</a>
+<a class="back" href="devices"><Icon Name="arrow_back" /> Counters</a>
 @if (Device is null)
 {
-    <h1 class="page-title">Device not found</h1>
-    <p><a href="devices">Back to devices</a></p>
+    <h1 class="page-title">Counter not found</h1>
+    <p><a href="devices">Back to counters</a></p>
 }
 else if (Done)
 {
     <section class="card">
         <h1 class="page-title">@Device.Name is blocked</h1>
         <p>Its next contact with the cloud is refused. Sales already on the device stay there and are not deleted.</p>
-        <p><a class="btn btn-secondary" href="devices">Back to devices</a></p>
+        <p><a class="btn btn-secondary" href="devices">Back to counters</a></p>
     </section>
 }
 else
@@ -30,7 +30,7 @@ else
                 <InputText @bind-Value="Input.Reason" maxlength="200" class="input" placeholder="e.g. phone lost" />
             </label>
             <div class="button-row">
-                <button type="submit" class="btn btn-danger">Block this device</button>
+                <button type="submit" class="btn btn-danger">Block this counter</button>
                 <a class="btn btn-secondary" href="devices">Cancel</a>
             </div>
         </EditForm>

@@ -34,6 +34,7 @@ public sealed partial class PurchaseOrderViewModel : StockPickerViewModel
         _navigator = navigator;
         _files = files;
         _camera = camera;
+        Picker = new StockProductPicker(this);
         Picker.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(StockProductPicker.SearchText))
@@ -43,7 +44,7 @@ public sealed partial class PurchaseOrderViewModel : StockPickerViewModel
         };
     }
 
-    public StockProductPicker Picker { get; } = new();
+    public StockProductPicker Picker { get; }
 
     public ObservableCollection<PurchaseOrderLineRow> Lines { get; } = [];
 
@@ -83,6 +84,7 @@ public sealed partial class PurchaseOrderViewModel : StockPickerViewModel
     public async Task LoadAsync(Guid? orderId, Guid? supplierId)
     {
         _orderId = orderId;
+        await LoadCategoriesAsync(Picker);
         if (orderId is not { } id)
         {
             _supplierId = supplierId ?? Guid.Empty;

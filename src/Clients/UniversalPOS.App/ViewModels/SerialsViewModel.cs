@@ -98,7 +98,7 @@ public sealed partial class SerialsViewModel(CommandRunner runner, INavigator na
         ResultText = units.Count switch
         {
             0 when toCheck => "Nothing to check. Every unit sold was scanned in.",
-            0 when text.Length > 0 => "No unit in this store matches.",
+            0 when text.Length > 0 => "No unit in this branch matches.",
             0 => "No serial numbers yet. Turn them on in a product, then scan units when they arrive.",
             50 => "The newest 50 are shown. Type more to narrow it down.",
             1 => "1 unit",
@@ -159,7 +159,7 @@ public sealed partial class SerialsViewModel(CommandRunner runner, INavigator na
                     .Where(x => !string.IsNullOrEmpty(x))))), u.SaleNumber is not null, false, false, u.Serial));
         }
 
-        ResultText = units.Count == 0 ? "No store of this business knows this serial number." : "Found in your stores:";
+        ResultText = units.Count == 0 ? "No branch of this business knows this serial number." : "Found in your branches:";
     }
 
     [RelayCommand]

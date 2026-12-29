@@ -82,7 +82,7 @@ public sealed class StockFreshnessHandler(
 
             if (await stock.CountWaitingAsync(cancellationToken) is > 0 and var missing)
             {
-                problems.Add($"{missing:N0} stock change(s) from other tills wait for their product. Open Sync and tap Sync now.");
+                problems.Add($"{missing:N0} stock change(s) from other counters wait for their product. Open Sync and tap Sync now.");
             }
 
             if (tills.Tills.Count > 0 && ((await GetAsync(cancellationToken)).UpdatedAt is not { } updated || clock.UtcNow - updated > TillSilent))
@@ -96,7 +96,7 @@ public sealed class StockFreshnessHandler(
         }
         catch (CloudRequestException)
         {
-            problems.Add("This device is offline. If the store has another till, its latest sales may be missing here.");
+            problems.Add("This device is offline. If the branch has another counter, its latest sales may be missing here.");
         }
 
         return problems;

@@ -25,13 +25,11 @@ public sealed class CloudDeviceClient(HttpClient http) : ICloudDeviceApi
     public Task<SignedLicence> GetLicenceAsync(string accessToken, CancellationToken cancellationToken = default) =>
         GetAsync<SignedLicence>("api/devices/licence", accessToken, cancellationToken);
 
-    public async Task ReportProblemsAsync(string accessToken, ReportAppProblemsRequest request, CancellationToken cancellationToken = default)
-    {
-        EnsureConfigured();
-        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri("api/devices/problems", UriKind.Relative)) { Content = JsonContent.Create(request) };
-        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        await SendAsync<ReportAppProblemsRequest>(message, cancellationToken); // the server says back what it wrote down
-    }
+    public Task<MoveDeviceResponse> MoveAsync(string accessToken, MoveDeviceRequest request, CancellationToken cancellationToken = default) =>
+        PostAsync<MoveDeviceResponse>("api/devices/move", request, cancellationToken, accessToken);
+
+    public Task ReportProblemsAsync(string accessToken, ReportAppProblemsRequest request, CancellationToken cancellationToken = default) =>
+        PostAsync<ReportAppProblemsRequest>("api/devices/problems", request, cancellationToken, accessToken); // the server says back what it wrote down
 
     private async Task<T> GetAsync<T>(string path, string accessToken, CancellationToken ct)
     {
@@ -41,10 +39,15 @@ public sealed class CloudDeviceClient(HttpClient http) : ICloudDeviceApi
         return await SendAsync<T>(message, ct);
     }
 
-    private async Task<T> PostAsync<T>(string path, object body, CancellationToken ct)
+    private async Task<T> PostAsync<T>(string path, object body, CancellationToken ct, string? accessToken = null)
     {
         EnsureConfigured();
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(path, UriKind.Relative)) { Content = JsonContent.Create(body) };
+        if (accessToken is not null)
+        {
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
         return await SendAsync<T>(message, ct);
     }
 

@@ -5,10 +5,10 @@
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.StoreModulesPage"
              x:DataType="vm:StoreModulesViewModel"
-             Title="What does this store sell?">
+             Title="What does this branch sell?">
     <ScrollView>
         <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="760">
-            <Label Text="What does this store sell?" Style="{StaticResource Title}" />
+            <Label Text="What does this branch sell?" Style="{StaticResource Title}" />
             <Label Text="Turn on what you need. The rest stays out of the menu. Turning something off deletes nothing."
                    Style="{StaticResource Caption}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />

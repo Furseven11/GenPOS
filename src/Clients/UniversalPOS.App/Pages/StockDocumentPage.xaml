@@ -5,7 +5,7 @@
              xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              x:Class="UniversalPOS.App.Pages.StockDocumentPage"
              x:DataType="vm:StockDocumentViewModel"
-             Title="Stock document">
+             Title="{Binding ScreenTitle}">
     <ScrollView>
         <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
             <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
@@ -53,16 +53,7 @@
             <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsDraft}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Add an item" FontAttributes="Bold" />
-                    <SearchBar Text="{Binding Picker.SearchText}" Placeholder="Scan a barcode, or type a name or SKU"
-                               SearchCommand="{Binding FindProductCommand}" />
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Picker.Results}" Spacing="4">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ListRow">
-                                <Button Text="{Binding Title}" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
-                                        Command="{Binding ChooseResultCommand, Source={RelativeSource AncestorType={x:Type vm:StockDocumentViewModel}}, x:DataType=vm:StockDocumentViewModel}" />
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
+                    <controls:ItemPickerView BindingContext="{Binding Picker}" />
                     <VerticalStackLayout Spacing="8" IsVisible="{Binding Picker.HasProduct}">
                         <Label Text="{Binding Picker.ProductTitle}" FontAttributes="Bold" />
                         <Picker Title="Unit" ItemsSource="{Binding Picker.Units}" SelectedItem="{Binding Picker.SelectedUnit, Mode=TwoWay}" />

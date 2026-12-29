@@ -22,7 +22,7 @@
             </VerticalStackLayout>
 
             <VerticalStackLayout IsVisible="{Binding NeedsReconnect}" Spacing="10">
-                <Label Text="Make a device code for this store on the owner portal (Devices), then type it here. All records, receipt numbers and waiting uploads on this device are kept."
+                <Label Text="Make a device code for this branch on the owner portal (Devices), then type it here. All records, receipt numbers and waiting uploads on this device are kept."
                        Style="{StaticResource Caption}" />
                 <Label Text="Device code" />
                 <Entry Text="{Binding ActivationCode}" Placeholder="XXXX-XXXX-XXXX" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
@@ -33,6 +33,17 @@
 
             <Button Text="Check connection with the cloud" Style="{StaticResource SecondaryButton}"
                     Command="{Binding VerifyCommand}" IsVisible="{Binding CanCheck}" />
+
+            <VerticalStackLayout IsVisible="{Binding CanCheck}" Spacing="10" Margin="0,16,0,0">
+                <Label Text="Move this device to another branch" Style="{StaticResource SectionTitle}" />
+                <Label Text="On the owner portal open Counters, choose this device and make a code under Move to another branch. Close the shift and save a backup file first. Old sales stay with the present branch, and this device becomes a new counter in the other one. Product pictures are not moved: add them again afterwards."
+                       Style="{StaticResource Caption}" />
+                <Label Text="Device code" />
+                <Entry Text="{Binding ActivationCode}" Placeholder="XXXX-XXXX-XXXX" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                <Label Text="Owner password" />
+                <Entry Text="{Binding OwnerPassword}" IsPassword="True" />
+                <Button Text="Move this device" Command="{Binding MoveCommand}" IsEnabled="{Binding IsNotBusy}" />
+            </VerticalStackLayout>
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
             <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />

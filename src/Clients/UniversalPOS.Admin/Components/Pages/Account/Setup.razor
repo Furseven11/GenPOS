@@ -25,12 +25,12 @@
     <h2 class="step-title"><span class="step-no">1</span> New password</h2>
     <label class="field">
         <span class="field-label">New password (at least 12 characters)</span>
-        <InputText @bind-Value="Input.Password" type="password" autocomplete="new-password" class="input" />
+        <span class="input-wrap"><InputText @bind-Value="Input.Password" type="password" autocomplete="new-password" class="input" /><ShowPassword /></span>
         <ValidationMessage For="() => Input.Password" class="field-error" />
     </label>
     <label class="field">
         <span class="field-label">Type it again</span>
-        <InputText @bind-Value="Input.Confirm" type="password" autocomplete="new-password" class="input" />
+        <span class="input-wrap"><InputText @bind-Value="Input.Confirm" type="password" autocomplete="new-password" class="input" /><ShowPassword /></span>
         <ValidationMessage For="() => Input.Confirm" class="field-error" />
     </label>
     }

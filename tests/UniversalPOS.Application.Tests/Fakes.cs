@@ -179,6 +179,12 @@ internal sealed partial class FakeStore : IUnitOfWork, ITenantRepository, IBusin
                 a.BranchId, a.OldValues, a.NewValues))
             .Where(a => query.ActionPrefix is null || a.Action.StartsWith(query.ActionPrefix, StringComparison.Ordinal))
             .Reverse().Take(query.Take).ToList());
+
+    public Task<IReadOnlyList<AuditLogItem>> AfterAsync(long sequence, int max, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<AuditLogItem>>(Audit
+            .Select((a, i) => new AuditLogItem(i + 1, DateTimeOffset.UnixEpoch, a.Action, a.EntityType, a.EntityId, a.UserId,
+                a.BranchId, a.OldValues, a.NewValues, Guid.CreateVersion7(), a.DeviceId))
+            .Where(a => a.Sequence > sequence).Take(max).ToList());
 }
 
 internal sealed class FixedClock(DateTimeOffset now) : IClock
@@ -274,6 +280,13 @@ internal sealed class FakeBackup : UniversalPOS.Application.Backup.IBackupArchiv
     }
 }
 
+/// <summary>Taking deleted records off a device is tested on the real database (DeviceToCloudTests.Deleting).</summary>
+internal sealed class FakeUnusedRecords : UniversalPOS.Application.Abstractions.Persistence.IUnusedRecords
+{
+    public Task<UniversalPOS.Application.Abstractions.Persistence.UnusedRecordResult> RemoveAsync(string kind, Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(UniversalPOS.Application.Abstractions.Persistence.UnusedRecordResult.NotHere);
+}
+
 /// <summary>DI container wired like the app, with the fake store behind every repository.</summary>
 internal sealed class TestApp : IDisposable
 {
@@ -282,6 +295,7 @@ internal sealed class TestApp : IDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IClock>(Clock);
+        services.AddSingleton<UniversalPOS.Application.Devices.IFreshStart, NoFreshStart>();
         services.AddUniversalPosApplication();
         services.AddSingleton(Store);
         services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.IFingerprintVault>(Fingerprint);
@@ -301,6 +315,7 @@ internal sealed class TestApp : IDisposable
             services.AddSingleton(type, Backup);
         }
 
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Persistence.IUnusedRecords, FakeUnusedRecords>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.IOutboxSender, FakeSyncUpload>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudSyncApi, FakeSyncUpload>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ISharedStockStore, FakeSharedStock>();
@@ -351,6 +366,9 @@ internal sealed class FakeCloud : UniversalPOS.Application.Abstractions.Devices.
         FailWith is not null ? throw FailWith
         : Plan is not null ? Task.FromResult(Sign(Plan))
         : throw new UniversalPOS.Application.Devices.CloudRequestException(string.Empty, 404, "no plans");
+
+    public Task<UniversalPOS.Contracts.Devices.MoveDeviceResponse> MoveAsync(string accessToken, UniversalPOS.Contracts.Devices.MoveDeviceRequest request,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public List<UniversalPOS.Contracts.Devices.AppProblemDto> Reported { get; } = [];
 
@@ -462,4 +480,10 @@ internal sealed class FakeCounterApi : UniversalPOS.Application.Abstractions.Syn
 
     public Task<UniversalPOS.Contracts.Sync.TakeOverResponse> ContinueAsync(Guid fromDeviceId, CancellationToken cancellationToken = default) =>
         throw new UniversalPOS.Application.Devices.CloudRequestException(string.Empty, 409, "No counter to continue.");
+}
+
+/// <summary>Moving to another branch is tested on a real database (DeviceToCloudTests.Move).</summary>
+internal sealed class NoFreshStart : UniversalPOS.Application.Devices.IFreshStart
+{
+    public Task RequestAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 }

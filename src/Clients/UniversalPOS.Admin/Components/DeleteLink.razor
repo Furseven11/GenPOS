@@ -1,0 +1,16 @@
+@* The way to the delete page, at the bottom of an edit page. Nothing is deleted before that page says what will happen. *@
+<section class="card card--narrow delete-card">
+    <div>
+        <h2 class="card-title">Delete this @What</h2>
+        <p class="muted small">The next page tells you what will happen, before anything is deleted.</p>
+    </div>
+    <a class="btn btn-secondary btn-delete" href="@Href">Delete…</a>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public string What { get; set; } = null!;
+}

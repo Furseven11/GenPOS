@@ -4,10 +4,10 @@
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.BusinessPage"
              x:DataType="vm:BusinessViewModel"
-             Title="Business and stores">
+             Title="Business and branches">
     <ScrollView>
         <VerticalStackLayout Spacing="10" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
-            <Label Text="Business and stores" Style="{StaticResource Title}" />
+            <Label Text="Business and branches" Style="{StaticResource Title}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
 
@@ -20,8 +20,8 @@
             <Entry Text="{Binding BusinessType}" Placeholder="e.g. Retail, Food service" />
             <Button Text="Save business details" Command="{Binding SaveProfileCommand}" IsEnabled="{Binding IsNotBusy}" />
 
-            <Label Text="Stores" FontAttributes="Bold" Margin="0,12,0,0" />
-            <Label Text="Tap a store to edit it." Style="{StaticResource Caption}" />
+            <Label Text="Branches" FontAttributes="Bold" Margin="0,12,0,0" />
+            <Label Text="Tap a branch to edit it." Style="{StaticResource Caption}" />
             <CollectionView ItemsSource="{Binding Branches}" SelectionMode="Single"
                             SelectedItem="{Binding SelectedBranch, Mode=TwoWay}" HeightRequest="220">
                 <CollectionView.ItemTemplate>
@@ -35,16 +35,16 @@
             </CollectionView>
 
             <Label Text="{Binding BranchHeading}" FontAttributes="Bold" Margin="0,8,0,0" />
-            <Label Text="Store code" />
+            <Label Text="Branch code" />
             <Entry Text="{Binding BranchCode}" IsEnabled="{Binding IsNewBranch}" MaxLength="20" />
-            <Label Text="Store name" />
+            <Label Text="Branch name" />
             <Entry Text="{Binding BranchName}" />
             <Label Text="Address (optional)" />
             <Entry Text="{Binding BranchAddress}" />
-            <Button Text="Save store" Command="{Binding SaveBranchCommand}" IsEnabled="{Binding IsNotBusy}" />
-            <Button Text="Close this store" Style="{StaticResource SecondaryButton}" Command="{Binding CloseBranchCommand}"
+            <Button Text="Save branch" Command="{Binding SaveBranchCommand}" IsEnabled="{Binding IsNotBusy}" />
+            <Button Text="Close this branch" Style="{StaticResource SecondaryButton}" Command="{Binding CloseBranchCommand}"
                     IsVisible="{Binding IsExistingBranch}" />
-            <Button Text="Add a new store instead" Style="{StaticResource SecondaryButton}" Command="{Binding NewBranchCommand}"
+            <Button Text="Add a new branch instead" Style="{StaticResource SecondaryButton}" Command="{Binding NewBranchCommand}"
                     IsVisible="{Binding IsExistingBranch}" />
         </VerticalStackLayout>
     </ScrollView>

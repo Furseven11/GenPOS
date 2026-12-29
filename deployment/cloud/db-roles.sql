@@ -67,7 +67,9 @@ BEGIN
        OR to_regclass('platform.store_modules') IS NULL
        OR to_regprocedure('platform.visit_open()') IS NULL OR to_regclass('portal.owner_invites') IS NULL OR to_regclass('provider.clients') IS NULL
        OR to_regclass('platform.server_errors') IS NULL OR to_regclass('reporting.stock_balances') IS NULL
-       OR to_regclass('sync.stock_holds') IS NULL THEN
+       OR to_regclass('sync.stock_holds') IS NULL OR to_regclass('reporting.portal_stock_documents') IS NULL
+       OR to_regclass('reporting.delivery_drafts') IS NULL OR to_regclass('reporting.device_log') IS NULL
+       OR NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('reporting.products') AND attname = 'deleted_at' AND NOT attisdropped) THEN
         RETURN;
     END IF;
 
@@ -106,10 +108,26 @@ BEGIN
 
     GRANT USAGE ON SEQUENCE sync.master_seq TO tm_api, tm_portal;
     -- Shared stock (docs/SPRINT-20.md): numbered and added up by the filing functions, which run with the caller's own rights.
-    GRANT USAGE ON SEQUENCE sync.stock_seq TO tm_api;
+    GRANT USAGE ON SEQUENCE sync.stock_seq TO tm_api, tm_portal;
     GRANT EXECUTE ON FUNCTION reporting.apply_stock_balance(uuid, uuid, uuid, text, numeric, numeric, boolean),
         reporting.file_stock_movement(uuid, uuid, uuid, uuid, text, numeric, numeric, timestamptz, uuid, uuid, uuid, numeric, uuid, text, uuid),
-        reporting.file_stock_level(uuid, uuid, uuid, numeric, bigint, timestamptz) TO tm_api;
+        reporting.file_stock_level(uuid, uuid, uuid, numeric, bigint, timestamptz) TO tm_api, tm_portal;
+    -- The owner's own stock changes and new products (docs/SPRINT-23.md). Movements and documents are only ever added.
+    GRANT INSERT ON reporting.stock_movements, reporting.portal_stock_documents, reporting.products, reporting.categories TO tm_portal;
+    -- What a branch owes a supplier (docs/SPRINT-29.md): lines are only ever added.
+    GRANT INSERT ON reporting.supplier_ledger TO tm_portal;
+    GRANT UPDATE ON reporting.categories TO tm_portal;
+    GRANT INSERT, UPDATE ON reporting.stock_balances, reporting.stock_levels TO tm_portal;
+    GRANT INSERT, UPDATE ON reporting.customers, reporting.suppliers, organization.branches TO tm_portal;
+    -- What the owner deletes and no record ever used (docs/SPRINT-28.md). Sales, stock movements and ledgers can't be deleted by anybody.
+    GRANT DELETE ON reporting.products, reporting.categories, reporting.customers, reporting.suppliers, reporting.stock_levels, sync.master_records,
+        sync.master_conflicts TO tm_portal;
+    REVOKE INSERT, UPDATE ON reporting.portal_stock_documents FROM tm_api;
+    -- Unfinished deliveries (docs/SPRINT-32.md): the portal's notes, not records. Nobody else writes them.
+    GRANT INSERT, UPDATE, DELETE ON reporting.delivery_drafts TO tm_portal;
+    REVOKE INSERT, UPDATE ON reporting.delivery_drafts FROM tm_api;
+    -- The counters' logs (docs/SPRINT-35.md): the API adds lines, the owner reads them, nobody changes one.
+    REVOKE UPDATE ON reporting.device_log FROM tm_api, tm_support;
     -- Last-piece check (docs/SPRINT-21.md): holds are short notes of a till's cart, not records, and are cleared by the API.
     GRANT DELETE ON sync.stock_holds TO tm_api;
     GRANT EXECUTE ON FUNCTION platform.current_tenant() TO tm_api, tm_portal;
@@ -158,7 +176,7 @@ BEGIN
     GRANT SELECT ON reporting.sale_payments, reporting.sale_returns, reporting.stock_movements, reporting.stock_levels, reporting.z_readings,
         reporting.units TO tm_visit;
     GRANT SELECT (id, tenant_id, branch_id, spent_on, amount, voided_at) ON reporting.expenses TO tm_visit;
-    GRANT SELECT (id, tenant_id, sku, name, type, base_unit_id, is_active) ON reporting.products TO tm_visit;
+    GRANT SELECT (id, tenant_id, sku, name, type, base_unit_id, is_active, deleted_at) ON reporting.products TO tm_visit;
     -- On top of "own business only": nothing at all without an allowed, running visit. Every table of this login gets it.
     FOR s IN SELECT format('%I.%I', n.nspname, c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
              WHERE c.relkind = 'r' AND n.nspname <> 'pg_catalog' AND n.nspname <> 'information_schema'

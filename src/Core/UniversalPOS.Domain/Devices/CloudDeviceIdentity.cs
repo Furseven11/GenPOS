@@ -21,7 +21,7 @@ public sealed class ActivationCode : Entity
         Kind = Enum.IsDefined(kind) ? kind : throw new DomainException("Unknown activation code kind.");
         if (kind == ActivationCodeKind.JoinBranch && (tenantId is null || branchId is null))
         {
-            throw new DomainException("A join-branch code needs a business and a store.");
+            throw new DomainException("A join-branch code needs a business and a branch.");
         }
 
         if (kind == ActivationCodeKind.LinkBusiness && (tenantId is not null || branchId is not null))

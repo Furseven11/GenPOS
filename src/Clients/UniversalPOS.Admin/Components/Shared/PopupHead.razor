@@ -1,0 +1,14 @@
+@* What the pop-up shows above this page's form (js/popup.js). A <template>: the page itself does not show it. *@
+<template data-popup-head data-title="@Title" data-size="@Size">@ChildContent</template>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = null!;
+
+    /// <summary>Nothing for one column, "mid" a little wider, "wide" for two columns.</summary>
+    [Parameter]
+    public string? Size { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

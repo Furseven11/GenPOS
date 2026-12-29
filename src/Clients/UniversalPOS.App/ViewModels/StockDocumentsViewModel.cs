@@ -25,7 +25,19 @@ public sealed partial class StockDocumentsViewModel(CommandRunner runner, INavig
     [NotifyPropertyChangedFor(nameof(Heading))]
     public partial BusinessArea? Area { get; set; }
 
-    public string Heading => AreaQuery.Heading(Area, "Receive, count and history");
+    /// <summary>"Count stock": only the count sheets, and the button that starts one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Heading), nameof(ShowOpening), nameof(ShowStart))]
+    public partial bool Counting { get; set; }
+
+    public string Heading => AreaQuery.Heading(Area, Counting ? "Count stock" : "Stock history");
+
+    public bool ShowOpening => CanReceive && !Counting;
+
+    public bool ShowStart => CanCount && Counting;
+
+    /// <summary>Counts one category instead of everything.</summary>
+    public CategoryFilter Categories => field ??= new(() => Task.CompletedTask);
 
     [ObservableProperty]
     public partial ListRow? SelectedDocument { get; set; }
@@ -34,27 +46,26 @@ public sealed partial class StockDocumentsViewModel(CommandRunner runner, INavig
     public partial bool ShowPosted { get; set; } = true;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowOpening))]
     public partial bool CanReceive { get; set; }
 
     [ObservableProperty]
-    public partial bool CanAdjust { get; set; }
-
-    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStart))]
     public partial bool CanCount { get; set; }
 
     [ObservableProperty]
     public partial bool CountBlind { get; set; }
 
-    [ObservableProperty]
-    public partial bool CanTransfer { get; set; }
-
     public async Task LoadAsync()
     {
         var current = session.Current;
         CanReceive = current?.Has(Permissions.InventoryReceive) == true;
-        CanAdjust = current?.Has(Permissions.InventoryAdjust) == true;
         CanCount = current?.Has(Permissions.InventoryCount) == true;
-        CanTransfer = await RunAsync(async (sp, _) => (await sp.GetRequiredService<StockTransferQueries>().OtherStoresAsync()).Count > 0);
+        if (Counting)
+        {
+            await Categories.LoadAsync(Runner, Area, stockOnly: true);
+        }
+
         await RefreshAsync();
     }
 
@@ -72,7 +83,7 @@ public sealed partial class StockDocumentsViewModel(CommandRunner runner, INavig
 
         Documents.Clear();
         _types.Clear();
-        foreach (var d in list)
+        foreach (var d in list.Where(d => !Counting || d.Type == StockDocumentType.Count))
         {
             _types[d.Id] = d.Type;
             Documents.Add(new ListRow(d.Id, d.Title, $"{d.Date.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)} · {d.Detail}"));
@@ -97,37 +108,31 @@ public sealed partial class StockDocumentsViewModel(CommandRunner runner, INavig
         AreaQuery.With(Area, (Routes.TypeParameter, Enum.Parse<StockDocumentType>(type))));
 
     [RelayCommand]
-    private Task OpenSackAsync() => navigator.GoToAsync(Routes.OpenSack);
-
-    [RelayCommand]
-    private Task TransfersAsync() => navigator.GoToAsync(Routes.Transfers);
-
-    [RelayCommand]
     private async Task StartCountAsync()
     {
         // Goods that arrived but were not received yet would be counted now and added again later.
         var incoming = await RunAsync((sp, _) => sp.GetRequiredService<StockTransferQueries>().ToReceiveAsync());
         if (incoming > 0 && !await navigator.ConfirmAsync("Transfers not received yet",
-                $"{incoming} transfer(s) from other stores are not received yet. If the goods are already here, receive them first, or they will be counted twice. Start the count anyway?",
+                $"{incoming} transfer(s) from other branches are not received yet. If the goods are already here, receive them first, or they will be counted twice. Start the count anyway?",
                 "Start count", "Not yet"))
         {
             return;
         }
 
-        // A count records the difference with the stock shown here, so the other tills' sales must be in it.
+        // A count records the difference with the stock shown here, so the other counters' sales must be in it.
         var problems = await RunAsync((sp, _) => sp.GetRequiredService<StockFreshnessHandler>().BeforeCountAsync());
         if (problems is { Count: > 0 } && !await navigator.ConfirmAsync("Not a good moment to count",
-                string.Join("\n", problems) + "\n\nA count now can make the stock of all tills wrong. Start anyway?", "Start count", "Not yet"))
+                string.Join("\n", problems) + "\n\nA count now can make the stock of all counters wrong. Start anyway?", "Start count", "Not yet"))
         {
             return;
         }
 
-        var (blind, area) = (CountBlind, Area);
+        var (blind, area, category) = (CountBlind, Area, Categories.SelectedId);
         var id = await RunAsync((sp, approvalId) =>
-            sp.GetRequiredService<InventoryHandler>().StartCountAsync(new StartCountCommand(null, blind, approvalId, area)));
+            sp.GetRequiredService<InventoryHandler>().StartCountAsync(new StartCountCommand(category, blind, approvalId, area)));
         if (id != Guid.Empty)
         {
-            await navigator.GoToAsync(Routes.StockCount, new Dictionary<string, object> { [Routes.IdParameter] = id });
+            await navigator.GoToAsync(Routes.StockCount, AreaQuery.With(Area, (Routes.IdParameter, id)));
         }
     }
 }

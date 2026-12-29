@@ -1,8 +1,9 @@
+using UniversalPOS.App.Services.Ui;
 using UniversalPOS.App.ViewModels;
 
 namespace UniversalPOS.App.Pages;
 
-public partial class TransfersPage : ContentPage
+public partial class TransfersPage : ContentPage, IQueryAttributable
 {
     private readonly TransfersViewModel _viewModel;
 
@@ -11,6 +12,8 @@ public partial class TransfersPage : ContentPage
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
     }
+
+    public void ApplyQueryAttributes(IDictionary<string, object> query) => _viewModel.Area = query.AreaOf() ?? _viewModel.Area;
 
     protected override async void OnAppearing()
     {

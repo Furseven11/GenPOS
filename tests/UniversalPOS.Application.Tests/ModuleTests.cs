@@ -87,7 +87,7 @@ public sealed class ModuleTests : IDisposable
         await BusinessAsync();
         await Modules.SaveAsync(new SaveStoreModulesCommand(new StoreModuleChoice(false, false, true, false)));
         (await Modules.ActiveAsync()).ShouldBe(new ActiveModules(false, false, true, false, true));
-        (await Should.ThrowAsync<ValidationException>(() => SellAsync())).Message.ShouldContain("off for this store");
+        (await Should.ThrowAsync<ValidationException>(() => SellAsync())).Message.ShouldContain("off for this branch");
         (await Should.ThrowAsync<ValidationException>(() => SellAsync(OrderType.DineIn))).Message.ShouldContain("Carinderia is off");
     }
 
@@ -113,7 +113,7 @@ public sealed class ModuleTests : IDisposable
         (await Modules.ActiveAsync()).ShouldBe(new ActiveModules(true, true, false, true, true));
         (await Should.ThrowAsync<ValidationException>(() => _app.Get<LicenceGate>().EnsureFeatureAsync(PlanFeatures.FastFood)))
             .Message.ShouldContain("Stores and modules");
-        (await _app.Get<LicenceStatusHandler>().GetAsync())!.Summary.ShouldContain("Switched off for this store: Fast food and café.");
+        (await _app.Get<LicenceStatusHandler>().GetAsync())!.Summary.ShouldContain("Switched off for this branch: Fast food and café.");
     }
 
     [Fact]

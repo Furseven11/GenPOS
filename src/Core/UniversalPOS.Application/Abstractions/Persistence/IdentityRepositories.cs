@@ -52,9 +52,14 @@ public sealed record AuditLogItem(
     Guid? UserId,
     Guid? BranchId,
     string? OldValues,
-    string? NewValues);
+    string? NewValues,
+    Guid Id = default,
+    Guid? DeviceId = null);
 
 public interface IAuditLogQueries
 {
     Task<IReadOnlyList<AuditLogItem>> ListAsync(AuditLogQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>The entries after a place in the trail, oldest first (sent to the owner's portal, docs/SPRINT-35.md).</summary>
+    Task<IReadOnlyList<AuditLogItem>> AfterAsync(long sequence, int max, CancellationToken cancellationToken = default);
 }

@@ -97,6 +97,45 @@ public sealed class CloudStockBalanceRecord
 }
 
 /// <summary>
+/// Stock received, corrected or counted by the owner on the portal (docs/SPRINT-23.md). Its lines are the stock movements that carry
+/// its id; those have no device. Never changed: a mistake is taken back by a second document that points at it.
+/// </summary>
+public sealed class CloudPortalStockDocumentRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+
+    /// <summary>WEB-000001, without gaps per store.</summary>
+    public string Number { get; set; } = null!;
+    public string Type { get; set; } = null!;
+    public string? Supplier { get; set; }
+    public string? Reference { get; set; }
+    public string? Reason { get; set; }
+    public string? Notes { get; set; }
+    public DateTimeOffset PostedAt { get; set; }
+
+    /// <summary>The portal user.</summary>
+    public Guid PostedBy { get; set; }
+    public Guid? ReversalOfId { get; set; }
+
+    /// <summary>Remarks on a delivery's lines: movement id to text (docs/SPRINT-32.md).</summary>
+    public string? LineRemarks { get; set; }
+}
+
+/// <summary>A delivery the owner has not finished (docs/SPRINT-32.md): what was typed, nothing more. Gone once received or thrown away.</summary>
+public sealed class CloudDeliveryDraftRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid PageId { get; set; }
+    public int Items { get; set; }
+    public string Content { get; set; } = null!;
+    public DateTimeOffset KeptAt { get; set; }
+    public Guid KeptBy { get; set; }
+}
+
+/// <summary>
 /// An almost-out item a till has in its cart, or sold and not filed yet (docs/SPRINT-21.md). Short-lived: replaced with every question
 /// of the till, and it ends by itself.
 /// </summary>
@@ -151,6 +190,9 @@ public sealed class CloudProductRecord
     public Guid? CategoryId { get; set; }
     public bool IsActive { get; set; }
     public long RowVersion { get; set; }
+
+    /// <summary>Deleted by the owner on the portal (docs/SPRINT-28.md): out of every list, kept for its old records.</summary>
+    public DateTimeOffset? DeletedAt { get; set; }
 }
 
 public sealed class CloudUnitRecord
@@ -168,6 +210,9 @@ public sealed class CloudCategoryRecord
     public Guid TenantId { get; set; }
     public string Name { get; set; } = null!;
     public long RowVersion { get; set; }
+
+    /// <summary>Deleted by the owner on the portal (docs/SPRINT-28.md): out of every list, kept for its old records.</summary>
+    public DateTimeOffset? DeletedAt { get; set; }
 }
 
 /// <summary>A customer (utang account). Only what the portal shows; no notes or address.</summary>
@@ -182,6 +227,9 @@ public sealed class CloudCustomerRecord
     public int TermsDays { get; set; }
     public string Status { get; set; } = null!;
     public long RowVersion { get; set; }
+
+    /// <summary>Deleted by the owner on the portal (docs/SPRINT-28.md): out of every list, kept for its old records.</summary>
+    public DateTimeOffset? DeletedAt { get; set; }
 }
 
 /// <summary>One customer ledger line: signed amount (charges positive, payments negative).</summary>
@@ -207,6 +255,9 @@ public sealed class CloudSupplierRecord
     public int TermsDays { get; set; }
     public string Status { get; set; } = null!;
     public long RowVersion { get; set; }
+
+    /// <summary>Deleted by the owner on the portal (docs/SPRINT-28.md): out of every list, kept for its old records.</summary>
+    public DateTimeOffset? DeletedAt { get; set; }
 }
 
 /// <summary>One supplier ledger line: signed amount (deliveries positive, payments negative).</summary>
@@ -221,6 +272,12 @@ public sealed class CloudSupplierLedgerRecord
     public DateOnly? DueDate { get; set; }
     public string? ReferenceNumber { get; set; }
     public DateTimeOffset OccurredAt { get; set; }
+
+    /// <summary>Only on lines written on the portal (docs/SPRINT-29.md): the delivery, the line it takes back, a note and the portal user.</summary>
+    public Guid? DocumentId { get; set; }
+    public Guid? ReversalOfId { get; set; }
+    public string? Note { get; set; }
+    public Guid? PostedBy { get; set; }
 }
 
 /// <summary>An e-wallet, load or bills service. Account numbers are never filed (only the provider and amounts).</summary>
@@ -254,6 +311,30 @@ public sealed class CloudExpenseRecord
     public string PaidFrom { get; set; } = null!;
     public DateTimeOffset OccurredAt { get; set; }
     public DateTimeOffset? VoidedAt { get; set; }
+}
+
+/// <summary>One line of a device's audit trail, for the owner's Logs page (docs/SPRINT-35.md). Only ever added.</summary>
+public sealed class CloudDeviceLogRecord
+{
+    public Guid TenantId { get; set; }
+
+    /// <summary>The audit entry's own id on the device.</summary>
+    public Guid Id { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid DeviceId { get; set; }
+    public long Sequence { get; set; }
+    public DateTimeOffset OccurredAt { get; set; }
+    public DateTimeOffset ReceivedAt { get; set; }
+    public Guid? UserId { get; set; }
+    public string Action { get; set; } = null!;
+    public string Kind { get; set; } = null!;
+    public bool NeedsLook { get; set; }
+    public string EntityType { get; set; } = null!;
+    public Guid EntityId { get; set; }
+
+    /// <summary>JSON object of text values, only the names in <see cref="UniversalPOS.Contracts.Sync.DeviceLogFacts.Known"/>.</summary>
+    public string Facts { get; set; } = null!;
+    public string? Before { get; set; }
 }
 
 /// <summary>A Z-reading of a terminal (end of day), with its grand totals.</summary>

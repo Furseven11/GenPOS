@@ -1,0 +1,10 @@
+<span class="device-status"><Badge Kind="@DeviceState.Kind(Device, Now)" Text="@DeviceState.Text(Device, Now)" />
+    @if (Device is { Parked: > 0, IsBlocked: false }) { <Badge Kind="error" Text="Records set aside" /> }</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public PortalDevice Device { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public DateTimeOffset Now { get; set; }
+}

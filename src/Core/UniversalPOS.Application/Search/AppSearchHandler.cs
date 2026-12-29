@@ -2,6 +2,7 @@ using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Customers;
 using UniversalPOS.Application.EServices;
 using UniversalPOS.Application.Identity;
+using UniversalPOS.Application.Navigation;
 using UniversalPOS.Application.Purchasing;
 using UniversalPOS.Domain.EServices;
 using UniversalPOS.Domain.Identity;
@@ -51,13 +52,14 @@ public sealed class AppSearchHandler(
         // Screens of what this store doesn't sell stay out of the results (docs/SPRINT-12.md §1).
         var modules = await storeModules.ActiveAsync(cancellationToken);
         var otherStores = (await transfers.OtherStoresAsync(cancellationToken)).Count > 0;
-        bool Shown(string screen) => screen switch
+        bool Shown(string screen) => (ServiceMenu.Find(screen)?.Service.Key ?? screen) switch
         {
             "till" => modules.Sell,
             "store" => modules.Store,
             "carinderia" => modules.Food,
             "fastfood" => modules.FastFood,
             "gadgets" => modules.Gadgets,
+            "ewallet" => modules.EServices,
             "serials" or "jobs" or "quotations" or "reservations" or "installments" or "gadgetsettings" => modules.Gadgets,
             "services" or "servicewallets" => modules.EServices,
             "fastorder" or "readylist" or "fastsetup" or "menuboard" or "meals" => modules.FastFood,

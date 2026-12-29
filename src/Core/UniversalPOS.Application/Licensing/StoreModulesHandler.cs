@@ -47,7 +47,7 @@ public sealed class StoreModulesHandler(
         var active = await licences.ModulesAsync(foodSettings, actor.TenantId, cancellationToken);
         var licence = await licences.GetAsync(cancellationToken);
         StoreModuleRow Row(string module, bool on) => new(module, on, licence is null || licence.Includes(module) ? null
-            : licence.Bought(module) ? "Switched off for this store on the portal." : "Not in your plan. Contact us to add it.");
+            : licence.Bought(module) ? "Switched off for this branch on the portal." : "Not in your plan. Contact us to add it.");
         return new StoreModulesView(
         [
             Row(PlanFeatures.Store, active.Store), Row(PlanFeatures.Gadgets, active.Gadgets), Row(PlanFeatures.Food, active.Food), Row(PlanFeatures.FastFood, active.FastFood),

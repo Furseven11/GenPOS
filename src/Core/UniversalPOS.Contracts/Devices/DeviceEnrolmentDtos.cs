@@ -82,6 +82,13 @@ public sealed record TokenNonceResponse(string Nonce, DateTimeOffset ExpiresAt);
 /// <param name="Signature">Base64 DER ECDSA-SHA256 over <see cref="DeviceSigning.RefreshPayload"/>.</param>
 public sealed record RefreshTokenRequest(Guid DeviceId, string RefreshToken, string Nonce, string Signature);
 
+/// <summary>A device that is going to another branch of its business (docs/SPRINT-30.md).</summary>
+/// <param name="ActivationCode">The device code of the branch it goes to. It is only looked at here; joining uses it up.</param>
+/// <param name="Leave">False only asks which branch the code is for. True ends this device's place in its present branch.</param>
+public sealed record MoveDeviceRequest(string ActivationCode, bool Leave);
+
+public sealed record MoveDeviceResponse(string BranchCode, string BranchName);
+
 public sealed record DeviceStatusResponse(Guid DeviceId, Guid TenantId, Guid BranchId, string Status, DateTimeOffset ServerTime);
 
 /// <summary>

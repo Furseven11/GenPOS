@@ -62,9 +62,10 @@ public interface IPriceRepository
 /// <param name="Type">Only products of this type (e.g. menu items, Sprint 08e); null = all.</param>
 /// <summary>Product search. <paramref name="ExceptType"/> leaves one type out (the Sell till leaves menu items to the Carinderia till).</summary>
 /// <param name="Area">Only the products one business lists; null = all.</param>
+/// <param name="CategoryIds">Only products of these categories; <see cref="Guid.Empty"/> in it stands for products without a category.</param>
 /// <param name="ExceptArea">Leaves out products that already belong to this business.</param>
 public sealed record ProductSearch(Guid TenantId, string? Text, Guid? CategoryId, bool IncludeInactive, int Take = 50, ProductType? Type = null,
-    ProductType? ExceptType = null, AreaFilter? Area = null, BusinessArea ExceptArea = BusinessArea.None);
+    ProductType? ExceptType = null, AreaFilter? Area = null, BusinessArea ExceptArea = BusinessArea.None, IReadOnlyCollection<Guid>? CategoryIds = null);
 
 public interface IProductRepository
 {
@@ -72,7 +73,8 @@ public interface IProductRepository
 
     Task<Product?> GetBySkuAsync(Guid tenantId, string sku, CancellationToken cancellationToken = default);
 
-    /// <summary>Categories that hold at least one active product of <paramref name="type"/> (any type when null), leaving out <paramref name="exceptType"/>, listed by <paramref name="area"/>.</summary>
+    /// <summary>Categories that hold at least one active product of <paramref name="type"/> (any type when null), leaving out <paramref name="exceptType"/>, listed by <paramref name="area"/>.
+    /// <see cref="Guid.Empty"/> is in the list when such a product has no category.</summary>
     Task<IReadOnlyList<Guid>> ListCategoryIdsAsync(Guid tenantId, ProductType? type, ProductType? exceptType, AreaFilter? area = null,
         CancellationToken cancellationToken = default);
 

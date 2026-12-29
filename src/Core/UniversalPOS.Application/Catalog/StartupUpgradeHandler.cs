@@ -41,6 +41,8 @@ public sealed class StartupUpgradeHandler(
             if (!string.IsNullOrWhiteSpace(appVersion) && await devices.GetAsync(context.DeviceId, ct) is { } device
                 && device.AppVersion != appVersion)
             {
+                await auditLog.AppendAsync(new AuditEntry("app.updated", "device", context.DeviceId, context.TenantId, context.BranchId, context.DeviceId,
+                    NewValues: AuditJson.Of(new { from = device.AppVersion, to = appVersion })), ct);
                 device.RecordSeen(appVersion, now); // was stuck at the version the business was created with
             }
 

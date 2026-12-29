@@ -39,6 +39,9 @@ public interface ICloudDeviceApi
 
     Task<DeviceStatusResponse> GetStatusAsync(string accessToken, CancellationToken cancellationToken = default);
 
+    /// <summary>Which branch a device code is for and, with <c>Leave</c>, gives up this device's place in its present branch.</summary>
+    Task<MoveDeviceResponse> MoveAsync(string accessToken, MoveDeviceRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>The plan of this device's business, signed (Sprint 11).</summary>
     Task<SignedLicence> GetLicenceAsync(string accessToken, CancellationToken cancellationToken = default);
 

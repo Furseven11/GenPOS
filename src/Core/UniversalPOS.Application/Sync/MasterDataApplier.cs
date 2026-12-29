@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.EServices;
 using UniversalPOS.Contracts.Sync;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
@@ -34,6 +35,8 @@ public sealed class MasterDataApplier(
     IUserRepository users,
     IAppSettingsRepository settings,
     IPriceBreakRepository priceBreaks,
+    IUnusedRecords unused,
+    IServiceSettingsRepository serviceSettings,
     Inventory.StockTransferApplier transfers,
     Gadgets.GadgetApplier gadgets)
 {
@@ -55,6 +58,13 @@ public sealed class MasterDataApplier(
             return null;
         }
 
+        // Deleted completely by the owner, because nothing in the cloud used it (docs/SPRINT-28.md). It goes here too, unless this device used it
+        // meanwhile: then it is only switched off, and what this device uploads about it brings it back for its old records.
+        if (IsDeleted(p) && Bool(p, "erased") == true && await unused.RemoveAsync(change.Kind, change.Id, ct) == UnusedRecordResult.NotHere)
+        {
+            return null;
+        }
+
         var at = Time(p, "updatedAt") ?? Time(p, "createdAt") ?? DateTimeOffset.UtcNow;
         return change.Kind switch
         {
@@ -70,9 +80,33 @@ public sealed class MasterDataApplier(
             "branch" => await BranchAsync(tenantId, change, p, at, ct),
             "role" => await RoleAsync(tenantId, change, p, at, ct),
             "user" => await UserAsync(tenantId, change, p, at, ct),
+            ServiceSetupSync.Kind => await ServiceSetupAsync(tenantId, change, p, ct),
             Inventory.StockTransferApplier.SentKind or Inventory.StockTransferApplier.EntryKind => await transfers.ApplyAsync(change, ct),
             _ => null, // a kind this app version doesn't know yet: skip it
         };
+    }
+
+    /// <summary>The e-wallet setup of the whole business (docs/SPRINT-31.md): a new version of this device's setting, never over the old one.</summary>
+    private async Task<string?> ServiceSetupAsync(Guid tenantId, SyncChangeDto c, JsonElement p, CancellationToken ct)
+    {
+        if (await ServiceSetupSync.VersionAsync(settings, ct) >= c.RowVersion)
+        {
+            return null;
+        }
+
+        if (ServiceSetupSync.Read(p) is not { } setup)
+        {
+            return "The e-wallet setup can't be read by this version of the app. Update the app.";
+        }
+
+        setup.Validate();
+        if (!ServiceSetupSync.Same(setup, await serviceSettings.GetAsync(tenantId, ct)))
+        {
+            await serviceSettings.SaveAsync(tenantId, setup, null, ct);
+        }
+
+        await ServiceSetupSync.SetVersionAsync(settings, c.RowVersion, ct);
+        return null;
     }
 
     private async Task<string?> CustomerAsync(Guid tenantId, SyncChangeDto c, JsonElement p, DateTimeOffset at, CancellationToken ct)
@@ -80,6 +114,13 @@ public sealed class MasterDataApplier(
         var local = await customers.GetAsync(c.Id, ct);
         if (local is not null && local.RowVersion >= c.RowVersion)
         {
+            return null;
+        }
+
+        if (local is not null && IsDeleted(p))
+        {
+            // The note may come without phone and address; whoever still has to pay here keeps them.
+            local.ApplyRemote(local.Name, local.Phone, local.Address, local.Notes, local.CreditLimit, local.TermsDays, CustomerStatus.Inactive, c.RowVersion, at);
             return null;
         }
 
@@ -108,6 +149,12 @@ public sealed class MasterDataApplier(
         var local = await suppliers.GetAsync(c.Id, ct);
         if (local is not null && local.RowVersion >= c.RowVersion)
         {
+            return null;
+        }
+
+        if (local is not null && IsDeleted(p))
+        {
+            local.ApplyRemote(local.Name, local.ContactPerson, local.Phone, local.Address, local.TermsDays, local.Notes, SupplierStatus.Inactive, c.RowVersion, at);
             return null;
         }
 
@@ -147,7 +194,7 @@ public sealed class MasterDataApplier(
             var code = Text(p, "code") ?? string.Empty;
             if ((await branches.ListAsync(tenantId, ct)).FirstOrDefault(b => string.Equals(b.Code, code, StringComparison.OrdinalIgnoreCase)) is { } other)
             {
-                return $"Store code {code} is already used here by {other.Name}.";
+                return $"Branch code {code} is already used here by {other.Name}.";
             }
 
             local = new Branch(c.Id, tenantId, code, name, Text(p, "address"), at, Text(p, "timeZone") ?? BusinessProfile.DefaultTimeZone);
@@ -225,7 +272,7 @@ public sealed class MasterDataApplier(
             .Where(g => g != Guid.Empty).ToList();
         if (branchIds.FirstOrDefault(b => !localBranches.Contains(b)) is var missingBranch && missingBranch != Guid.Empty)
         {
-            return "Waiting for one of the user's stores.";
+            return "Waiting for one of the user's branches.";
         }
 
         var assignments = new List<(Guid RoleId, Guid? BranchId)>();
@@ -470,25 +517,16 @@ public sealed class MasterDataApplier(
             return null;
         }
 
-        if (!Enum.TryParse<ProductType>(Text(p, "type"), out var type) || Id(p, "baseUnitId") is not { } baseUnit
-            || Id(p, "taxCategoryId") is not { } taxCategory)
+        if (Catalog.ProductPayload.Read(p) is not { } remote)
         {
             return "The product record is incomplete.";
         }
 
-        var packs = Items(p, "units").Where(u => Id(u, "unitId") is not null)
-            .Select(u => (Id(u, "unitId")!.Value, new Quantity(Decimal(u, "quantityInBase")))).ToList();
-        var codes = Items(p, "barcodes").Where(b => Text(b, "code") is not null && Id(b, "unitId") is not null)
-            .Select(b => (Text(b, "code")!, Id(b, "unitId")!.Value)).ToList();
-        var remote = new RemoteProduct(Text(p, "sku") ?? string.Empty, Text(p, "name") ?? "?", Text(p, "receiptName"), type, baseUnit, taxCategory,
-            Id(p, "categoryId"), Id(p, "brandId"), Bool(p, "allowPriceOverride") ?? false, Bool(p, "scPwdQualified") ?? false, Bool(p, "bnpc") ?? false,
-            Bool(p, "returnable") ?? true, Bool(p, "isActive") ?? true, packs, codes,
-            Enum.TryParse<SerialTracking>(Text(p, "serialTracking"), out var serials) ? new RemoteGadget(serials, Text(p, "specs"), Warranty(p)) : null,
-            Enum.TryParse<BusinessArea>(Text(p, "areas"), out var areas) ? areas : null);
+        var (type, baseUnit, taxCategory, packs, codes) = (remote.Type, remote.BaseUnitId, remote.TaxCategoryId, remote.Units, remote.Barcodes);
 
         // Everything it points to must be here first (it usually is: those records come earlier in the download).
         var unitIds = (await units.ListAsync(tenantId, ct)).Select(u => u.Id).ToHashSet();
-        if (!unitIds.Contains(baseUnit) || packs.Any(u => !unitIds.Contains(u.Item1)))
+        if (!unitIds.Contains(baseUnit) || packs.Any(u => !unitIds.Contains(u.UnitId)))
         {
             return "Waiting for one of its units.";
         }
@@ -537,6 +575,9 @@ public sealed class MasterDataApplier(
 
         return null;
     }
+
+    /// <summary>The owner deleted it on the portal; what comes is the note that stays in its place.</summary>
+    internal static bool IsDeleted(JsonElement p) => p.ValueKind == JsonValueKind.Object && Text(p, "deletedAt") is not null;
 
     private static IEnumerable<JsonElement> Items(JsonElement root, string name) =>
         root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : [];

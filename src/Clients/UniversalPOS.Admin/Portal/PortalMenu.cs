@@ -1,3 +1,7 @@
+using Microsoft.AspNetCore.WebUtilities;
+using UniversalPOS.Application.Catalog;
+using UniversalPOS.Domain.Catalog;
+
 namespace UniversalPOS.Admin.Portal;
 
 /// <param name="Central">Only on plans with central management (products and staff on the portal).</param>
@@ -9,18 +13,52 @@ public sealed record PortalMenuItem(string Group, string Name, string Href, stri
 /// </summary>
 public static class PortalMenu
 {
+    /// <summary>Under this heading the side menu shows each service with its own products, stock and reports, as the app does.</summary>
+    public const string Manage = "Manage";
+
+    public const string EWalletSetup = "ewallet";
+
+    /// <summary>E-wallet and bills has no products or stock of its own: its wallets and fees (docs/SPRINT-31.md), and its report.</summary>
+    public static readonly IReadOnlyList<PortalMenuItem> EWallet =
+    [
+        new("E-wallet & bills", "Wallets & fees", EWalletSetup, "ewallet", true),
+        new("E-wallet & bills", "Reports", "reports?tab=ewallet", "reports"),
+    ];
+
+    /// <summary>Whether an address is about E-wallet and bills.</summary>
+    public static bool IsEWallet(string relativePath)
+    {
+        var parts = relativePath.Split('#')[0].Split('?', 2);
+        return parts[0].Trim('/').ToLowerInvariant() switch
+        {
+            EWalletSetup => true,
+            "reports" => QueryHelpers.ParseQuery(parts.ElementAtOrDefault(1)).GetValueOrDefault("tab") == "ewallet",
+            _ => false,
+        };
+    }
+
     public static readonly IReadOnlyList<PortalMenuItem> Pages =
     [
-        new("Overview", "Dashboard", "", "home", Words: "home totals today"),
-        new("Overview", "Sales", "sales", "receipt", Words: "receipts voids benta"),
-        new("Overview", "Reports", "reports", "reports", Words: "profit"),
-        new("Manage", "Products", "products", "products", true, "prices items presyo"),
-        new("Manage", "Staff", "staff", "staff", true, "cashiers users roles pin password"),
-        new("Stores", "Stores and modules", "modules", "home", Words: "carinderia fast food computers gadgets switch on off"),
-        new("Stores", "Devices", "devices", "point_of_sale", Words: "tills phones plan code block"),
-        new("Stores", "Install the app", "install", "download", Words: "installer download setup apk android windows exe phone pc update"),
-        new("Stores", "Support access", "support-access", "approve", Words: "provider help allow privacy records"),
-        new("Stores", "Set-aside records", "devices/parked", "warning", Words: "problems errors"),
+        new("Overview", "Home", "", "home", Words: "dashboard totals today"),
+        new("Overview", "Profit", "profit", "cash_drawer", Words: "tubo kita earnings income cost margin branch counter business"),
+        new(Manage, "Products", "products", "products", true, "prices items presyo"),
+        new(Manage, "Stock", "stock", "stock", true, "inventory on hand low count correct"),
+        new(Manage, "Wallets & fees", EWalletSetup, "ewallet", true, "e-wallet gcash maya load bills biller commission cash-in cash-out setup"),
+        new("Whole business", "Categories", "categories", "discount", true, "groups kinds of products delete"),
+        new("Whole business", "Brands", "brands", "discount", true, "makers tatak delete"),
+        new("Whole business", "Sales", "sales", "receipt", Words: "receipts voids benta"),
+        new("Whole business", "Customers & utang", "customers", "customers", true, "credit limit terms suki phone"),
+        new("Whole business", "Suppliers", "suppliers", "bills", true, "vendors contact terms"),
+        new("Whole business", "Receive delivery", "stock/receive", "suppliers", true, "supplier purchase incoming stock in"),
+        new("Whole business", "Staff", "staff", "staff", true, "cashiers users roles pin password"),
+        new("Whole business", "All reports", "reports", "reports", Words: "profit"),
+        new("Branches", "My branches", "stores", "home", Words: "stores overview devices tills counters"),
+        new("Branches", "Branches and modules", "modules", "settings", Words: "carinderia fast food computers gadgets switch on off"),
+        new("Branches", "Counters", "devices", "point_of_sale", Words: "devices tills phones plan code block"),
+        new("Branches", "Logs", "logs", "search", Words: "activity history audit trail who did what sign-in void sync error counter device"),
+        new("Branches", "Install the app", "install", "download", Words: "installer download setup apk android windows exe phone pc update"),
+        new("Branches", "Support access", "support-access", "approve", Words: "provider help allow privacy records"),
+        new("Branches", "Set-aside records", "devices/parked", "warning", Words: "problems errors"),
     ];
 
     /// <summary>Report pages by subject, for the report menu and the quick search.</summary>
@@ -30,7 +68,7 @@ public static class PortalMenu
         new("Money", "Expenses", "reports?tab=expenses", "expenses", Words: "gastos"),
         new("Money", "Z-readings", "reports?tab=readings", "readings", Words: "end of day grand total"),
         new("Stock", "Stock", "reports?tab=stock", "stock", Words: "low reorder on hand"),
-        new("Stock", "Transfers", "reports?tab=transfers", "suppliers", Words: "between stores"),
+        new("Stock", "Transfers", "reports?tab=transfers", "suppliers", Words: "between branches stores"),
         new("Accounts", "Utang", "reports?tab=utang", "utang", Words: "customers credit balance"),
         new("Accounts", "Payables", "reports?tab=payables", "bills", Words: "suppliers owe"),
         new("By business", "Store", "reports?tab=store", "sell", Words: "sari-sari grocery goods sold products best sellers"),
@@ -43,10 +81,44 @@ public static class PortalMenu
     /// <summary>Things to do, for the quick search only.</summary>
     public static readonly IReadOnlyList<PortalMenuItem> Actions =
     [
+        new("Do", "Add a product", "products/new", "add", true, "item new"),
+        new("Do", "Add a category", "categories/new", "add", true, "group new"),
+        new("Do", "Add a brand", "brands/new", "add", true, "maker new"),
+        new("Do", "Stock changes made here", "stock/changes", "readings", true, "deliveries corrections cancel"),
+        new("Do", "Add a customer", "customers/new", "add", true, "utang credit new"),
+        new("Do", "Add a supplier", "suppliers/new", "add", true, "vendor new"),
         new("Do", "Add a person", "staff/new", "add", true, "cashier staff new"),
-        new("Do", "Add a device", "devices#add", "add", Words: "code link new till"),
+        new("Do", "Add a branch", "stores/new", "add", Words: "store new place"),
+        new("Do", "Add a counter", "devices#add", "add", Words: "device code link new till"),
+        new("Do", "Your profile", "profile", "staff", Words: "name email change password account"),
+        new("Do", "Remembered devices", "remembered-devices", "lock", Words: "authenticator code sign in out everywhere browser trust security"),
         new("Do", "See lost edits", "changes", "readings", true, "conflicts"),
     ];
+
+    /// <summary>The same tools in the same order under every service (docs/SPRINT-23.md).</summary>
+    public static IReadOnlyList<PortalMenuItem> Tools(BusinessArea service)
+    {
+        var (name, key) = (BusinessAreas.Title(service), PortalServices.Key(service));
+        return
+        [
+            new(name, "Products", "products?service=" + key, "products", true, "prices items"),
+            new(name, "Stock", "stock?service=" + key, "stock", true, "on hand low"),
+            new(name, "Reports", "reports?tab=" + key, "reports", Words: "sold profit"),
+        ];
+    }
+
+    /// <summary>The service an address is about, or null.</summary>
+    public static BusinessArea? ServiceOf(string relativePath)
+    {
+        var parts = relativePath.Split('#')[0].Split('?', 2);
+        var query = QueryHelpers.ParseQuery(parts.ElementAtOrDefault(1));
+        return parts[0].Split('/')[0].ToLowerInvariant() switch
+        {
+            "products" or "stock" => PortalServices.Read(query.GetValueOrDefault("service")),
+            "reports" => PortalServices.Read(query.GetValueOrDefault("tab")),
+            _ => null,
+        };
+    }
 
     /// <summary>The menu entry a page belongs to: the longest address that the path starts with.</summary>
     public static PortalMenuItem? For(string relativePath)

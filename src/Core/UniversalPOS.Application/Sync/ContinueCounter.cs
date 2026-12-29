@@ -46,7 +46,7 @@ public sealed class ContinueCounterHandler(ICloudTerminalStore store, IClock clo
     {
         var counters = await store.CountersAsync(tenantId, branchId, cancellationToken);
         var from = counters.FirstOrDefault(c => c.DeviceId == fromDeviceId && c.DeviceId != deviceId)
-                   ?? throw new ContinueCounterException("That counter is not another counter of this store.");
+                   ?? throw new ContinueCounterException("That counter is not another counter of this branch.");
         if (from.ContinuedBy == deviceId && State(from.StateJson) is { } again)
         {
             return new TakeOverResponse(from.DeviceId, from.DeviceName, again); // asked again after a failure on the device

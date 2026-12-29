@@ -1,0 +1,221 @@
+@page "/stock/{Store:guid}/{Id:guid}"
+@using UniversalPOS.Domain.Inventory
+@inject PortalStockHandler Handler
+
+<PageTitle>Stock of an item · TindahanMate</PageTitle>
+
+<a class="back" href="@($"stock?store={Store}")"><Icon Name="arrow_back" /> Stock</a>
+@if (NotFound)
+{
+    <h1 class="page-title">Item not found</h1>
+    <p><a href="stock">Back to stock</a></p>
+}
+else if (View is { } v)
+{
+    var unit = v.Item.Unit ?? "units";
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">@v.Item.Name</h1>
+            <p class="muted">SKU @v.Item.Sku, at @v.Store.Name</p>
+        </div>
+        <a class="btn btn-secondary" href="products/@v.Item.ProductId">Prices and details</a>
+    </div>
+
+    <PopupHead Title="@v.Item.Name">At @v.Store.Name. <a href="@($"stock/{Store}/{Id}")">See all its changes</a></PopupHead>
+    @if (Saved is not null)
+    {
+        <p class="alert alert--ok" role="status"><Icon Name="success" /> <span data-popup-done>@Saved</span></p>
+    }
+
+    @if (Error is not null)
+    {
+        <p class="alert alert--error" role="alert" data-popup-part>@Error</p>
+    }
+
+    <div class="board board--even">
+        <div class="board-main">
+            <section class="card card--table">
+                <h2 class="card-title">Latest changes</h2>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col" class="num">Change</th><th scope="col" class="wide">Where</th></tr></thead>
+                        <tbody>
+                            @if (v.History.Count == 0)
+                            {
+                                <tr><td colspan="4" class="empty">No changes yet at this branch.</td></tr>
+                            }
+                            @foreach (var h in v.History)
+                            {
+                                <tr>
+                                    <td>@Fmt.When(h.At, Zone)</td>
+                                    <td>@StockWords.Movement(h.Type)@(h.Reason is null ? string.Empty : ", " + StockWords.Reason(h.Reason).ToLowerInvariant())</td>
+                                    <td class="num"><strong>@StockWords.Change(h.Delta)</strong></td>
+                                    <td class="wide">@if (h.Number is not null) { <a href="stock/changes/@h.DocumentId">Portal, @h.Number</a> } else { @h.Device }</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+        <div class="board-side">
+            <section class="card stock-card" data-popup-part>
+                <h2 class="card-title">On hand now</h2>
+                <p class="stock-now">@FormNumbers.Text(v.Item.OnHand) @unit</p>
+                <p class="muted small page-only">Average cost @Fmt.Peso(v.Item.AverageCost) per @unit. Sales a counter has not uploaded yet are not in this number.</p>
+            </section>
+            <section class="card" id="correct" data-popup-part data-tab="Correct stock">
+                <h2 class="card-title page-only">Correct stock</h2>
+                @if (v.HasSerials)
+                {
+                    <p class="small">This item has serial numbers. Correct its stock on a counter, where they are scanned.</p>
+                }
+                else
+                {
+                    @if (v.CountWarnings.Count > 0)
+                    {
+                        <p class="alert alert--info small before">@string.Join(", ", v.CountWarnings) @(v.CountWarnings.Count == 1 ? "has" : "have") not synced in the last minutes. Before using a count, sync @(v.CountWarnings.Count == 1 ? "it" : "them") first and open this again.</p>
+                    }
+                    <form method="post" @formname="correct" @onsubmit="CorrectAsync" class="form">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="id" value="@FormId" />
+                        <input type="hidden" name="shown" value="@v.Item.OnHand.ToString(CultureInfo.InvariantCulture)" />
+                        <label class="field">
+                            <span class="field-label">What to do</span>
+                            <select name="kind" class="input">
+                                <option value="Counted" selected="@Chosen("kind", "Counted")">I counted it: set to</option>
+                                <option value="Add" selected="@Chosen("kind", "Add")">Add</option>
+                                <option value="TakeOut" selected="@Chosen("kind", "TakeOut")">Take out</option>
+                            </select>
+                        </label>
+                        <div class="pair">
+                        <label class="field">
+                            <span class="field-label">Quantity</span>
+                            <input name="quantity" class="input" inputmode="decimal" value="@Typed("quantity")" required autocomplete="off" />
+                        </label>
+                        <label class="field">
+                            <span class="field-label">Unit</span>
+                            <select name="unit" class="input">
+                                @foreach (var u in v.Units)
+                                {
+                                    <option value="@u.UnitId" selected="@Chosen("unit", u.UnitId.ToString())">@u.Code@(u.Factor == 1 ? string.Empty : $" of {FormNumbers.Text(u.Factor)} {unit}")</option>
+                                }
+                            </select>
+                        </label>
+                        </div>
+                        <label class="field field--reason">
+                            <span class="field-label">Reason</span>
+                            <select name="reason" class="input">
+                                @foreach (var r in Enum.GetValues<AdjustmentReason>().OrderBy(r => r == AdjustmentReason.Other ? 0 : 1))
+                                {
+                                    <option value="@r" selected="@Chosen("reason", r.ToString())">@StockWords.Reason(r.ToString())</option>
+                                }
+                            </select>
+                        </label>
+                        <label class="field">
+                            <span class="field-label">Note (optional)</span>
+                            <input name="notes" class="input" maxlength="300" value="@Typed("notes")" autocomplete="off" />
+                        </label>
+                        <div class="button-row form-foot">
+                            <a class="btn btn-secondary popup-only" href="@($"stock?store={Store}")" data-popup-cancel>Cancel</a>
+                            <button type="submit" class="btn btn-primary">Save correction</button>
+                        </div>
+                    </form>
+                }
+            </section>
+            <section class="card" data-popup-part data-tab="Low-stock warning">
+                <h2 class="card-title page-only">Low-stock warning</h2>
+                <form method="post" @formname="level" @onsubmit="LevelAsync" class="form">
+                    <AntiforgeryToken />
+                    <label class="field">
+                        <span class="field-label">Warn at this many @unit or fewer (0 = never)</span>
+                        <input name="level" class="input" inputmode="decimal" value="@FormNumbers.Text(v.Item.ReorderLevel)" autocomplete="off" />
+                    </label>
+                    <div class="button-row form-foot">
+                        <a class="btn btn-secondary popup-only" href="@($"stock?store={Store}")" data-popup-cancel>Cancel</a>
+                        <button type="submit" class="btn btn-primary">Save</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public Guid Store { get; set; }
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private PortalStockItemView? View { get; set; }
+
+    private TimeZoneInfo Zone => PortalPeriod.Zone(View?.Store.TimeZone);
+
+    private Guid FormId { get; set; } = Guid.CreateVersion7();
+
+    private bool NotFound { get; set; }
+
+    private string? Saved { get; set; }
+
+    private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            View = await Handler.ItemAsync((await Auth).User.Actor(), Store, Id);
+        }
+        catch (PortalNotFoundException)
+        {
+            NotFound = true;
+        }
+    }
+
+    /// <summary>What was typed, only while it still has to be corrected.</summary>
+    private string? Typed(string key) => Error is not null && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
+
+    private bool Chosen(string key, string value) => Typed(key) == value;
+
+    private async Task CorrectAsync()
+    {
+        var form = Http.Request.Form;
+        try
+        {
+            var number = await Handler.CorrectAsync((await Auth).User.Actor(), new PortalCorrection(Guid.TryParse(form["id"], out var id) ? id : Guid.Empty, Store, Id,
+                Enum.TryParse<PortalCorrectionKind>(form["kind"], out var kind) ? kind : 0, Guid.TryParse(form["unit"], out var unit) ? unit : Guid.Empty,
+                FormNumbers.Read(form["quantity"], "the quantity") ?? throw new PortalCatalogException("Type the quantity."),
+                FormNumbers.Read(form["shown"], "the stock") ?? 0, Enum.TryParse<AdjustmentReason>(form["reason"], out var reason) ? reason : null, form["notes"]));
+            Saved = $"Saved as {number}. The counters of this branch get it within moments while online.";
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LevelAsync()
+    {
+        try
+        {
+            await Handler.SetLevelAsync((await Auth).User.Actor(), Store, Id, FormNumbers.Read(Http.Request.Form["level"], "the level") ?? 0);
+            Saved = "Low-stock warning saved.";
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+        }
+
+        await LoadAsync();
+    }
+}

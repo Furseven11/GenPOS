@@ -7,13 +7,13 @@
     <div class="page-head">
     <div>
         <h1 class="page-title">Add a person</h1>
-        <p class="muted">A cashier or staff member for your tills. They appear on every device of their stores after the next sync, without a PIN: a manager sets it on each device they use (Settings › Users). This does not give them a portal sign-in.</p>
+        <p class="muted">A cashier or staff member for your counters. They appear on every counter of their branches after the next sync, without a PIN: a manager sets it on each counter they use (Settings › Users). This does not give them a portal sign-in.</p>
     </div>
 </div>
 
 @if (AddedId is { } added)
 {
-    <p class="alert alert--ok" role="status"><Icon Name="success" /> Added. Devices get them on their next sync. <a href="@($"staff/{added}")">Open</a> · <a href="staff">Back to the list</a></p>
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> Added. Counters get them on their next sync. <a href="@($"staff/{added}")">Open</a> · <a href="staff">Back to the list</a></p>
 }
 
 @if (Error is not null)
@@ -36,9 +36,9 @@
                 <input name="name" class="input" value="@Typed("name")" maxlength="100" required autocomplete="off" />
             </label>
             <label class="field">
-                <span class="field-label">Role in all their stores</span>
+                <span class="field-label">Role in all their branches</span>
                 <select name="allRole" class="input">
-                    <option value="">None (choose per store below)</option>
+                    <option value="">None (choose per branch below)</option>
                     @foreach (var r in f.Roles.Where(r => !r.IsOwner))
                     {
                         <option value="@r.Id" selected="@(r.Code == "CASHIER" && Typed("allRole") is null || Typed("allRole") == r.Id.ToString())">@r.Name</option>
@@ -48,14 +48,14 @@
         </section>
 
         <section class="card">
-            <h2 class="card-title">Stores</h2>
+            <h2 class="card-title">Branches</h2>
             <div class="table-wrap">
                 <table class="table">
                     <thead>
                         <tr>
-                            <th scope="col">Store</th>
+                            <th scope="col">Branch</th>
                             <th scope="col">Can work here</th>
-                            <th scope="col">Extra role at this store</th>
+                            <th scope="col">Extra role at this branch</th>
                         </tr>
                     </thead>
                     <tbody>

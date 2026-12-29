@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Primitives;
 using Serilog;
 using UniversalPOS.Admin.Components;
 using UniversalPOS.Admin;
@@ -55,6 +56,7 @@ try
         .AddClaimsPrincipalFactory<PortalClaimsFactory>()
         .AddDefaultTokenProviders();
 
+    builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = PasswordResetService.LinkLife);
     builder.Services.Configure<SecurityStampValidatorOptions>(o => o.OnRefreshingPrincipal = PortalClaims.KeepSignInMethodAsync);
 
     var requireHttps = builder.Configuration.GetValue("Portal:RequireHttps", true);
@@ -107,6 +109,11 @@ try
     builder.Services.AddScoped<LinkCodeService>();
     builder.Services.AddScoped<OwnerInviteService>();
     builder.Services.AddHostedService<OwnerInviteMailer>();
+    builder.Services.AddScoped<PasswordResetService>();
+    builder.Services.AddScoped<RememberedDeviceService>();
+    builder.Services.AddScoped<OwnerProfileService>();
+    builder.Services.AddSingleton<PasswordResetQueue>();
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<PasswordResetQueue>());
     builder.Services.AddSingleton<AppDownloads>();
     builder.Services.AddPortalRateLimits(builder.Configuration);
 
@@ -173,7 +180,20 @@ try
         h.XContentTypeOptions = "nosniff";
         h.XFrameOptions = "DENY";
         h["Referrer-Policy"] = "no-referrer";
-        h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+        // The camera reads barcodes on Receive delivery; the browser still asks first. For every page, because moving between pages keeps the first one's rule.
+        h["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()";
+
+        // Cloudflare otherwise turns every email address on a page into a link to its own "Email Protection" page. Added last, because
+        // the pages set their own Cache-Control.
+        context.Response.OnStarting(() =>
+        {
+            if (context.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                h.CacheControl = StringValues.IsNullOrEmpty(h.CacheControl) ? "no-transform" : h.CacheControl + ", no-transform";
+            }
+
+            return Task.CompletedTask;
+        });
         await next();
     });
 
@@ -222,6 +242,7 @@ try
         return Results.File(UniversalPOS.Application.Portal.PortalMonthlyExportHandler.ToCsv(rows), "text/csv; charset=utf-8", $"tindahanmate-sales-{month}.csv");
     });
     app.MapGet("/updates/{file}", (string file, AppDownloads apps, CancellationToken stop) => apps.SendAsync(file, stop)).AllowAnonymous();
+    app.MapDeliveryKeep();
     app.MapRazorComponents<App>();
 
     await app.RunAsync();

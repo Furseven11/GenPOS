@@ -1,0 +1,82 @@
+@page "/stores"
+@inject PortalDevicesHandler Handler
+@inject IPortalQueries Queries
+@inject UniversalPOS.Application.Abstractions.IClock Clock
+
+<PageTitle>My branches · TindahanMate</PageTitle>
+
+<div class="page-head" data-refresh="60">
+    <div>
+        <h1 class="page-title">My branches</h1>
+        <p class="muted">Each branch with its counters. Stock and prices belong to a branch, so a change there reaches all its counters.</p>
+    </div>
+    <div class="button-row">
+        <a class="btn btn-primary" href="stores/new" data-popup-link><Icon Name="add" /> Add a branch</a>
+        <a class="btn btn-secondary" href="devices#add"><Icon Name="add" /> Add a counter</a>
+    </div>
+</div>
+
+@if (All.FirstOrDefault(s => s.Id == Added) is { } fresh)
+{
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> <span>@fresh.Name is added. Next: <a href="@($"devices?store={fresh.Id}#add")">make a code for its first counter</a>, and tick the branch for your people under <a href="staff">Staff</a>.</span></p>
+}
+
+@if (All.Count == 0)
+{
+    <section class="card"><p class="empty">No branches yet. They appear here after your first counter is linked.</p></section>
+}
+
+@if (All.Count > 0)
+{
+    <RowHint What="a branch's name" Do="change it" />
+}
+@foreach (var s in All)
+{
+    var own = Devices.Where(d => d.StoreId == s.Id).OrderBy(d => d.IsBlocked).ThenBy(d => d.Name).ToList();
+    <section class="card">
+        <div class="page-head" data-row="@s.Id">
+            <h2 class="card-title"><a class="row-link" href="stores/@s.Id" data-popup-link>@s.Name</a> <span class="small muted">@s.Code</span></h2>
+            <div class="button-row">
+                <a class="btn btn-secondary btn-small" href="stock?store=@s.Id">Stock</a>
+                <a class="btn btn-secondary btn-small" href="stock/receive?store=@s.Id">Receive delivery</a>
+                <a class="btn btn-secondary btn-small" href="@($"?store={s.Id}")">Sales</a>
+                <a class="btn btn-secondary btn-small" href="modules">Modules</a>
+            </div>
+        </div>
+        @if (own.Count == 0)
+        {
+            <p class="muted small">No counter yet. <a href="@($"devices?store={s.Id}#add")">Make a code</a> to add one.</p>
+        }
+        <ul class="devices">
+            @foreach (var d in own)
+            {
+                <li class="@(d.IsBlocked ? "device device--blocked" : "device")">
+                    <DeviceMark Device="d" Now="Clock.UtcNow" />
+                    <div class="device-name"><strong><a class="row-link" href="devices/@d.Id">@d.Name</a></strong><span class="muted small">Last sync @Fmt.When(d.LastSyncAt, PortalPeriod.Zone(s.TimeZone))</span></div>
+                    <DeviceStatus Device="d" Now="Clock.UtcNow" />
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "added")]
+    private string? AddedText { get; set; }
+
+    private Guid? Added => Guid.TryParse(AddedText, out var id) ? id : null;
+
+    private IReadOnlyList<PortalStore> All { get; set; } = [];
+
+    private IReadOnlyList<PortalDevice> Devices { get; set; } = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        All = await Queries.StoresAsync(actor.TenantId);
+        Devices = await Handler.ListAsync(actor);
+    }
+}

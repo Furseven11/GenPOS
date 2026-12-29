@@ -14,13 +14,13 @@ else if (User is { } u)
     <div class="page-head">
         <div>
             <h1 class="page-title">@u.DisplayName</h1>
-            <p class="muted">Username @u.Username. Devices take your changes on their next sync.</p>
+            <p class="muted">Username @u.Username. Counters take your changes on their next sync.</p>
         </div>
     </div>
 
     @if (Saved)
     {
-        <p class="alert alert--ok" role="status"><Icon Name="success" /> Saved. Devices update on their next sync.</p>
+        <p class="alert alert--ok" role="status"><Icon Name="success" /> Saved. Counters update on their next sync.</p>
     }
 
     @if (Error is not null)
@@ -39,12 +39,12 @@ else if (User is { } u)
             </label>
             <label class="check">
                 <input type="checkbox" name="active" value="true" checked="@u.IsActive" />
-                <span>Can sign in (untick to disable on every device)</span>
+                <span>Can sign in (untick to disable on every counter)</span>
             </label>
             <label class="field">
-                <span class="field-label">Role in all their stores</span>
+                <span class="field-label">Role in all their branches</span>
                 <select name="allRole" class="input">
-                    <option value="">None (choose per store below)</option>
+                    <option value="">None (choose per branch below)</option>
                     @foreach (var r in u.Roles)
                     {
                         <option value="@r.Id" selected="@(r.Id == u.AllStoresRoleId)">@r.Name</option>
@@ -54,14 +54,14 @@ else if (User is { } u)
         </section>
 
         <section class="card">
-            <h2 class="card-title">Stores</h2>
+            <h2 class="card-title">Branches</h2>
             <div class="table-wrap">
                 <table class="table">
                     <thead>
                         <tr>
-                            <th scope="col">Store</th>
+                            <th scope="col">Branch</th>
                             <th scope="col">Can work here</th>
-                            <th scope="col">Extra role at this store</th>
+                            <th scope="col">Extra role at this branch</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -90,11 +90,11 @@ else if (User is { } u)
             <h2 class="card-title">PIN and password</h2>
             <label class="check">
                 <input type="checkbox" name="resetPin" value="true" />
-                <span>Reset the PIN: it stops working on every device, and a manager sets a new one on each device (Settings › Users). Use it when a PIN is forgotten or known by someone else.</span>
+                <span>Reset the PIN: it stops working on every counter, and a manager sets a new one on each counter (Settings › Users). Use it when a PIN is forgotten or known by someone else.</span>
             </label>
             <label class="check">
                 <input type="checkbox" name="resetPassword" value="true" />
-                <span>Reset the password: it stops working on every device, and a manager sets a new one there. An owner's password can be reset here only when another owner still has one.</span>
+                <span>Reset the password: it stops working on every counter, and a manager sets a new one there. An owner's password can be reset here only when another owner still has one.</span>
             </label>
         </section>
         <div class="button-row savebar">

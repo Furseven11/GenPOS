@@ -33,8 +33,8 @@
                 <label class="field"><span class="field-label">Ends (empty = no end date)</span><input type="date" name="ends" value="@Say.DateField(c.EndsAt)" class="input" /></label>
             </div>
             <div class="pair">
-                <label class="field"><span class="field-label">Stores (empty = as the plan)</span><input type="number" name="stores" value="@c.MaxStores" min="1" max="10000" class="input" /></label>
-                <label class="field"><span class="field-label">Devices (empty = as the plan)</span><input type="number" name="devices" value="@c.MaxDevices" min="1" max="10000" class="input" /></label>
+                <label class="field"><span class="field-label">Branches (empty = as the plan)</span><input type="number" name="stores" value="@c.MaxStores" min="1" max="10000" class="input" /></label>
+                <label class="field"><span class="field-label">Counters (empty = as the plan)</span><input type="number" name="devices" value="@c.MaxDevices" min="1" max="10000" class="input" /></label>
             </div>
             <div class="button-row"><button type="submit" class="btn btn-primary">Save</button><a class="btn btn-secondary" href="@($"clients/{Id}")">Cancel</a></div>
         </form>

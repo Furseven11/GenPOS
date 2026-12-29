@@ -1,0 +1,117 @@
+@page "/categories"
+@page "/brands"
+@inject PortalGroupsHandler Handler
+@inject NavigationManager Nav
+
+<PageTitle>@GroupWords.Title(Kind) · TindahanMate</PageTitle>
+
+<a class="back" href="products"><Icon Name="arrow_back" /> Products</a>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">@GroupWords.Title(Kind)</h1>
+        <p class="muted">@(IsBrand ? "Who makes the product." : "Groups of products, such as Drinks or Feeds.") Shared by all your branches.</p>
+    </div>
+    <a class="btn btn-primary" href="@Base/new" data-popup-link><Icon Name="add" /> Add @One</a>
+</div>
+
+@if (Deleted is not null)
+{
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> Deleted. Online counters follow within moments, the others on their next sync.</p>
+}
+
+@if (View is { } v)
+{
+    @if (v.WithoutCategory > 0)
+    {
+        <p class="alert alert--info alert--line"><Icon Name="products" /> <span><a href="products?category=@PortalServices.NoCategory">@GroupWords.Products(v.WithoutCategory)</a> @(v.WithoutCategory == 1 ? "has" : "have") no category yet. Open a category to put @(v.WithoutCategory == 1 ? "it" : "them") in.</span></p>
+    }
+    <section class="card card--table">
+        <div class="toolbar">
+            <form method="get" action="@Base" class="filters" role="search">
+                <label for="show" class="sr-only">Which @Base to show</label>
+                <select id="show" name="show" class="input">
+                    <option value="">All @Base</option>
+                    <option value="used" selected="@v.UsedOnly">Only with products</option>
+                </select>
+                <label for="q" class="sr-only">Search @Base</label>
+                <input id="q" name="q" type="search" class="input" value="@v.Search" placeholder="Name" maxlength="60" />
+                <button type="submit" class="btn btn-secondary">Show</button>
+            </form>
+            <p class="toolbar-note"><strong>@Fmt.Count(v.Total)</strong> @(v.Total == 1 ? One : Base) @if (v.Search is not null || v.UsedOnly) { <a href="@Base">Show all</a> }</p>
+        </div>
+        <div class="table-wrap">
+            @if (v.Rows.Count > 0) { <RowHint /> }
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col" class="num">Products</th>
+                        <th scope="col" class="wide">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (v.Rows.Count == 0)
+                    {
+                        <tr><td colspan="3" class="empty">@(v.Search is null && !v.UsedOnly ? $"No {Base} yet. Add one here or on a counter." : "Nothing matches.")</td></tr>
+                    }
+                    @foreach (var g in v.Rows)
+                    {
+                        // Under its category when that stands above it on this page; otherwise its path says where it belongs.
+                        var under = g.Path.Count > 0 && v.Rows.Any(r => r.Id == g.ParentId);
+                        <tr data-row="@g.Id" data-under="@g.ParentId">
+                            <td class="@(under ? g.Path.Count == 1 ? "step-1" : "step-2" : null)">
+                                @if (g.Path.Count > 0 && !under) { <span class="muted">@(string.Join(" › ", g.Path)) › </span> }
+                                <a class="row-link" href="@Base/@g.Id" data-popup-link>@g.Name</a>
+                                @if (!g.IsActive) { <div class="narrow muted small">Hidden</div> }
+                            </td>
+                            <td class="num">@if (g.Products > 0 && !IsBrand) { <a href="products?category=@g.Id">@Fmt.Count(g.Products)</a> } else { @(g.Products == 0 ? "—" : Fmt.Count(g.Products)) }</td>
+                            <td class="wide"><Badge Kind="@(g.IsActive ? "success" : "neutral")" Text="@(g.IsActive ? "Active" : "Hidden")" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (v.Total > v.PageSize)
+        {
+            var pages = (v.Total + v.PageSize - 1) / v.PageSize;
+            <nav class="pager" aria-label="Pages">
+                <span class="muted small">Page @v.Page of @pages</span>
+                @if (v.Page > 1) { <a class="btn btn-secondary" href="@PageLink(v.Page - 1)">Previous</a> }
+                @if (v.Page < pages) { <a class="btn btn-secondary" href="@PageLink(v.Page + 1)">Next</a> }
+            </nav>
+        }
+    </section>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "q")]
+    private string? Search { get; set; }
+
+    [SupplyParameterFromQuery(Name = "show")]
+    private string? Show { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    private string? PageNo { get; set; }
+
+    [SupplyParameterFromQuery(Name = "deleted")]
+    private string? Deleted { get; set; }
+
+    private PortalGroupsView? View { get; set; }
+
+    private PortalGroupKind Kind => GroupWords.Kind(Nav);
+
+    private bool IsBrand => Kind == PortalGroupKind.Brand;
+
+    private string Base => GroupWords.Base(Kind);
+
+    private string One => GroupWords.One(Kind);
+
+    protected override async Task OnParametersSetAsync() =>
+        View = await Handler.ListAsync((await Auth).User.Actor(), Kind, Address.Text(Search), Show == "used", Address.Page(PageNo));
+
+    private string PageLink(int page) => $"{Base}?page={page}" + (View!.UsedOnly ? "&show=used" : string.Empty)
+        + (View.Search is { } q ? "&q=" + Uri.EscapeDataString(q) : string.Empty);
+}

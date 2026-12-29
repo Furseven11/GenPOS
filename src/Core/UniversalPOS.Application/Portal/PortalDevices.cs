@@ -25,7 +25,7 @@ public sealed class PortalDevicesHandler(
     public async Task<PortalDevice> BlockAsync(PortalActor actor, Guid deviceId, string? reason, CancellationToken cancellationToken = default)
     {
         var device = (await queries.DevicesAsync(actor.TenantId, cancellationToken)).FirstOrDefault(d => d.Id == deviceId)
-                     ?? throw new PortalNotFoundException("That device is not in your business.");
+                     ?? throw new PortalNotFoundException("That counter is not in your business.");
         if (device.IsBlocked)
         {
             return device;
@@ -42,11 +42,41 @@ public sealed class PortalDevicesHandler(
         CancellationToken cancellationToken = default)
     {
         var store = (await queries.StoresAsync(actor.TenantId, cancellationToken)).FirstOrDefault(s => s.Id == storeId)
-                    ?? throw new PortalNotFoundException("That store is not in your business.");
+                    ?? throw new PortalNotFoundException("That branch is not in your business.");
         var tenantCode = await queries.TenantCodeAsync(actor.TenantId, cancellationToken)
                          ?? throw new PortalNotFoundException("Business not found.");
         var created = await codes.HandleAsync(ActivationCodeKind.JoinBranch, tenantCode, store.Code, hours, note, cancellationToken);
         await audit.WriteAsync(actor.TenantId, actor.UserId, "activation_code.created", $"store {store.Code}, {hours} h", cancellationToken);
+        return created;
+    }
+
+    /// <summary>
+    /// One-time code with which a counter moves to another branch (docs/SPRINT-30.md). Nothing changes until it is typed on the device,
+    /// because only the device knows whether everything on it was uploaded.
+    /// </summary>
+    public async Task<CreatedActivationCode> CreateMoveCodeAsync(PortalActor actor, Guid deviceId, Guid storeId, CancellationToken cancellationToken = default)
+    {
+        var device = (await queries.DevicesAsync(actor.TenantId, cancellationToken)).FirstOrDefault(d => d.Id == deviceId)
+                     ?? throw new PortalNotFoundException("That counter is not in your business.");
+        var store = (await queries.StoresAsync(actor.TenantId, cancellationToken)).FirstOrDefault(s => s.Id == storeId)
+                    ?? throw new PortalNotFoundException("That branch is not in your business.");
+        if (device.IsBlocked)
+        {
+            throw new PortalNotFoundException("That counter is blocked, so it can't move. Add it to the other branch as a new counter.");
+        }
+
+        if (device.StoreId == store.Id)
+        {
+            throw new PortalNotFoundException($"{device.Name} is already in {store.Name}.");
+        }
+
+        var tenantCode = await queries.TenantCodeAsync(actor.TenantId, cancellationToken)
+                         ?? throw new PortalNotFoundException("Business not found.");
+        var note = $"Moves {device.Name}";
+        var created = await codes.HandleAsync(ActivationCodeKind.JoinBranch, tenantCode, store.Code, 24, note[..Math.Min(100, note.Length)],
+            cancellationToken, forMove: true);
+        await audit.WriteAsync(actor.TenantId, actor.UserId, "device.move_code_created", $"{device.Name} ({deviceId}): {device.StoreName} to {store.Name}",
+            cancellationToken);
         return created;
     }
 

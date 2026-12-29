@@ -13,7 +13,13 @@ using Permissions = UniversalPOS.Domain.Identity.Permissions;
 
 namespace UniversalPOS.App.ViewModels;
 
-/// <summary>Stock on hand at this store: search, category, low/out filter, totals.</summary>
+/// <summary>One item of the stock list.</summary>
+public sealed record StockListRow(Guid Id, string Title, string Detail, string OnHand, string Flag, bool CanAdd)
+{
+    public bool IsFlagged => Flag.Length > 0;
+}
+
+/// <summary>Stock on hand at this branch: search, category, low/out filter, totals.</summary>
 public sealed partial class StockViewModel(CommandRunner runner, INavigator navigator, ICurrentSession session) : PageViewModel(runner)
 {
     private static readonly Option[] FilterOptions =
@@ -26,16 +32,24 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
 
     private bool _ready;
 
-    public ObservableCollection<ListRow> Items { get; } = [];
+    public ObservableCollection<StockListRow> Items { get; } = [];
 
-    public ObservableCollection<Option> Categories { get; } = [];
+    /// <summary>The categories this service uses.</summary>
+    public CategoryFilter Categories => field ??= new(SearchAsync);
 
     public ObservableCollection<Option> Filters { get; } = new(FilterOptions);
 
-    /// <summary>The business this screen was opened for; null lists the whole store.</summary>
+    /// <summary>The business this screen was opened for; null lists the whole branch.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Heading))]
+    [NotifyPropertyChangedFor(nameof(Heading), nameof(ShowHeading), nameof(ShowOpenSack), nameof(ShowSerials))]
     public partial BusinessArea? Area { get; set; }
+
+    /// <summary>Inside a service the top bar and the tabs already say where this is.</summary>
+    public bool ShowHeading => Area is null;
+
+    public bool ShowOpenSack => CanAdjust && Area is (null or BusinessArea.Store);
+
+    public bool ShowSerials => Area == BusinessArea.Gadgets;
 
     public string Heading => AreaQuery.Heading(Area, "Stock on hand");
 
@@ -43,13 +57,10 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
     public partial string SearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial Option? SelectedCategory { get; set; }
-
-    [ObservableProperty]
     public partial Option? SelectedFilter { get; set; } = FilterOptions[0];
 
     [ObservableProperty]
-    public partial ListRow? SelectedItem { get; set; }
+    public partial StockListRow? SelectedItem { get; set; }
 
     [ObservableProperty]
     public partial string Summary { get; set; } = string.Empty;
@@ -65,40 +76,30 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
     public partial bool CanReceive { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowOpenSack))]
     public partial bool CanAdjust { get; set; }
 
     [ObservableProperty]
-    public partial bool CanUseDocuments { get; set; }
+    public partial bool CanCount { get; set; }
+
+    /// <summary>The business has another branch to send stock to.</summary>
+    [ObservableProperty]
+    public partial bool CanTransfer { get; set; }
 
     public async Task LoadAsync()
     {
         var current = session.Current;
         CanReceive = current?.Has(Permissions.InventoryReceive) == true;
         CanAdjust = current?.Has(Permissions.InventoryAdjust) == true;
-        CanUseDocuments = CanReceive || CanAdjust || current?.Has(Permissions.InventoryCount) == true;
+        CanCount = current?.Has(Permissions.InventoryCount) == true;
         if (!_ready)
         {
-            var categories = await RunAsync((sp, _) => sp.GetRequiredService<CatalogSetupHandler>().ListCategoriesAsync());
-            Categories.Clear();
-            Categories.Add(Option.None("All categories"));
-            foreach (var c in categories?.Where(c => c.IsActive) ?? [])
-            {
-                Categories.Add(new Option(c.Id, c.Path));
-            }
-
-            SelectedCategory = Categories[0];
+            CanTransfer = await RunAsync(async (sp, _) => (await sp.GetRequiredService<StockTransferQueries>().OtherStoresAsync()).Count > 0);
             _ready = true;
         }
 
+        await Categories.LoadAsync(Runner, Area, stockOnly: true);
         await SearchAsync();
-    }
-
-    partial void OnSelectedCategoryChanged(Option? value)
-    {
-        if (_ready)
-        {
-            _ = SearchAsync();
-        }
     }
 
     partial void OnSelectedFilterChanged(Option? value)
@@ -114,30 +115,29 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
     {
         SelectedItem = null;
         var text = SearchText.Trim();
-        var category = SelectedCategory?.IdOrNull;
+        var category = Categories.SelectedId;
         var area = Area;
         var filter = (StockFilter)Math.Max(0, Array.IndexOf(FilterOptions, SelectedFilter ?? FilterOptions[0]));
-        var result = await RunAsync((sp, _) => sp.GetRequiredService<InventoryQueries>().ListStockAsync(text, category, filter, area: area));
+        var result = await RunAsync((sp, _) => sp.GetRequiredService<InventoryQueries>().ListStockAsync(text, category, filter, area: area, lowFirst: true));
         if (result is null)
         {
             return;
         }
 
-        var rows = new List<ListRow>();
+        var rows = new List<StockListRow>();
         foreach (var r in result.Rows)
         {
-            var status = r.Status switch
+            var flag = r.Status switch
             {
-                StockStatus.Out => " · OUT",
-                StockStatus.Low => " · LOW",
+                StockStatus.Out => "OUT",
+                StockStatus.Low => "LOW",
                 _ => string.Empty,
             };
-            var value = r.Value is { } v ? $" · {Numbers.Money(v)}" : string.Empty;
-            rows.Add(new ListRow(r.ProductId, r.Name, $"{r.Sku} · {r.OnHandText}{status}{value}"));
+            rows.Add(new StockListRow(r.ProductId, r.Name, r.Sku + (r.Value is { } v ? $" · {Numbers.Money(v)}" : string.Empty), r.OnHandText, flag, CanReceive));
         }
 
         Show(rows);
-        var parts = new List<string> { $"{result.Rows.Count}{(result.Truncated ? "+" : string.Empty)} item(s)" };
+        var parts = new List<string> { $"{result.Rows.Count}{(result.Truncated ? "+" : string.Empty)} {(result.Rows.Count == 1 ? "item" : "items")}" };
         if (result.LowCount > 0)
         {
             parts.Add($"{result.LowCount} low");
@@ -161,14 +161,14 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
     }
 
     public static string Fresh(StockFreshness fresh) => !fresh.IsLinked ? string.Empty
-        : fresh.UpdatedAt is not { } at ? "Stock of the store's other tills has not been downloaded yet."
+        : fresh.UpdatedAt is not { } at ? "Stock of this branch's other counters has not been downloaded yet."
         : at.ToLocalTime() is var local && local.Date == DateTime.Today ? $"Stock updated {local:t}" : $"Stock updated {local:g}";
 
-    /// <summary>Another till sold or received something while this list is open.</summary>
+    /// <summary>Another counter sold or received something while this list is open.</summary>
     public Task RefreshAsync() => _ready && IsNotBusy ? SearchAsync() : Task.CompletedTask;
 
     /// <summary>The same items in the same order only get their new numbers, so the list stays where it was scrolled to.</summary>
-    private void Show(List<ListRow> rows)
+    private void Show(List<StockListRow> rows)
     {
         if (!Items.Select(i => i.Id).SequenceEqual(rows.Select(r => r.Id)))
         {
@@ -192,17 +192,35 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
         if (SelectedItem is { } row)
         {
             SelectedItem = null;
-            await navigator.GoToAsync(Routes.StockItem, new Dictionary<string, object> { [Routes.IdParameter] = row.Id });
+            await navigator.GoToAsync(Routes.ProductEdit, AreaQuery.With(Area, (Routes.IdParameter, row.Id)));
         }
     }
 
+    /// <summary>"Add" beside an item: its page with the Add stock box open.</summary>
     [RelayCommand]
-    private Task DocumentsAsync() => navigator.GoToAsync(Routes.StockDocuments, AreaQuery.With(Area));
+    private Task AddAsync(StockListRow row) => navigator.GoToAsync(Routes.ProductEdit,
+        AreaQuery.With(Area, (Routes.IdParameter, row.Id), (Routes.ModeParameter, Routes.AddStockMode)));
+
+    [RelayCommand]
+    private Task HistoryAsync() => navigator.GoToAsync(Routes.StockDocuments, AreaQuery.With(Area));
+
+    [RelayCommand]
+    private Task CountAsync() => navigator.GoToAsync(Routes.StockDocuments, AreaQuery.With(Area, (Routes.ModeParameter, Routes.CountMode)));
 
     [RelayCommand]
     private Task ReceiveAsync() => navigator.GoToAsync(Routes.StockDocument,
         AreaQuery.With(Area, (Routes.TypeParameter, StockDocumentType.Delivery)));
 
     [RelayCommand]
-    private Task OpenSackAsync() => navigator.GoToAsync(Routes.OpenSack);
+    private Task CorrectAsync() => navigator.GoToAsync(Routes.StockDocument,
+        AreaQuery.With(Area, (Routes.TypeParameter, StockDocumentType.Adjustment)));
+
+    [RelayCommand]
+    private Task OpenSackAsync() => navigator.GoToAsync(Routes.OpenSack, AreaQuery.With(Area));
+
+    [RelayCommand]
+    private Task SerialsAsync() => navigator.GoToAsync(Routes.Serials);
+
+    [RelayCommand]
+    private Task TransfersAsync() => navigator.GoToAsync(Routes.Transfers, AreaQuery.With(Area));
 }

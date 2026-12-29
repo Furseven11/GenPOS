@@ -20,7 +20,7 @@
             </HorizontalStackLayout>
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding ResultText}" Style="{StaticResource Caption}" />
-            <Button Text="Ask the other stores (needs internet)" Style="{StaticResource SecondaryButton}" Command="{Binding AskOthersCommand}" IsVisible="{Binding CanAskOthers}" />
+            <Button Text="Ask the other branches (needs internet)" Style="{StaticResource SecondaryButton}" Command="{Binding AskOthersCommand}" IsVisible="{Binding CanAskOthers}" />
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="12">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="vm:SerialUnitRow">

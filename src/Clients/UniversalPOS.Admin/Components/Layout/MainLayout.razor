@@ -4,9 +4,10 @@
 @inject IPortalVisits Visits
 @inject UniversalPOS.Application.Abstractions.IClock Clock
 @inject NavigationManager Nav
+@inject IConfiguration Settings
 
 <a class="skip-link" href="@(Nav.ToBaseRelativePath(Nav.Uri).Split('#')[0])#content">Skip to the page</a>
-<div class="shell @(Slim ? "shell--slim" : null)" data-shell>
+<div class="shell shell--owner @(Slim ? "shell--slim" : null)" data-shell>
     <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Open menu" />
     <aside class="sidebar">
         <div class="brand-row brand-row--nav">
@@ -22,9 +23,43 @@
             {
                 <div class="nav-group">
                     <div class="nav-heading nav-text">@group.Key</div>
-                    @foreach (var item in group)
+                    @if (group.Key == PortalMenu.Manage)
                     {
-                        <a class="nav-item @(item == Here ? "active" : null)" href="@item.Href" title="@(Slim ? item.Name : null)" aria-current="@(item == Here ? "page" : null)">
+                        @foreach (var service in Services)
+                        {
+                            <details class="nav-service" name="@(Services.Count > 1 ? "service" : null)" open="@(Services.Count == 1 || service == Service)">
+                                <summary class="nav-item" title="@(Slim ? BusinessAreas.Title(service) : null)">
+                                    <Icon Name="@PortalServices.Icon(service)" Look="dark" /><span class="nav-text">@BusinessAreas.Title(service)</span><Icon Name="expand_more" />
+                                </summary>
+                                @foreach (var tool in PortalMenu.Tools(service).Where(Shown))
+                                {
+                                    var here = service == Service && tool.Href.Split('?')[0] == Path.Split('/', '?', '#')[0];
+                                    <a class="nav-item nav-item--sub @(here ? "active" : null)" href="@tool.Href" title="@(Slim ? $"{tool.Group}: {tool.Name}" : null)" aria-current="@(here ? "page" : null)">
+                                        <Icon Name="@tool.Icon" Look="dark" /><span class="nav-text">@tool.Name</span>
+                                    </a>
+                                }
+                            </details>
+                        }
+                        @if (EWallet)
+                        {
+                            <details class="nav-service" name="service" open="@(InEWallet || Services.Count == 0)">
+                                <summary class="nav-item" title="@(Slim ? "E-wallet & bills" : null)">
+                                    <Icon Name="ewallet" Look="dark" /><span class="nav-text">E-wallet &amp; bills</span><Icon Name="expand_more" />
+                                </summary>
+                                @foreach (var tool in PortalMenu.EWallet.Where(Shown))
+                                {
+                                    var here = InEWallet && tool.Href.Split('?')[0] == Path.Split('/', '?', '#')[0];
+                                    <a class="nav-item nav-item--sub @(here ? "active" : null)" href="@tool.Href" title="@(Slim ? $"{tool.Group}: {tool.Name}" : null)" aria-current="@(here ? "page" : null)">
+                                        <Icon Name="@tool.Icon" Look="dark" /><span class="nav-text">@tool.Name</span>
+                                    </a>
+                                }
+                            </details>
+                        }
+                    }
+                    @foreach (var item in group.Where(_ => group.Key != PortalMenu.Manage))
+                    {
+                        var here = item == Here && Service is null && !(EWallet && InEWallet);
+                        <a class="nav-item @(here ? "active" : null)" href="@item.Href" title="@(Slim ? item.Name : null)" aria-current="@(here ? "page" : null)">
                             <Icon Name="@item.Icon" Look="dark" /><span class="nav-text">@item.Name</span>
                             @if (item.Href == "devices/parked" && Parked > 0)
                             {
@@ -36,40 +71,40 @@
             }
         </nav>
         <div class="nav-foot">
-            <p class="nav-note nav-text">@(Central ? "Changes made here reach every device on its next sync." : "Products, prices and staff are changed on your device.")</p>
-            <button type="button" class="nav-item nav-slim" data-slim aria-pressed="@(Slim ? "true" : "false")" title="@(Slim ? "Widen the menu" : null)">
-                <Icon Name="@(Slim ? "left_panel_open" : "left_panel_close")" /><span class="nav-text">Narrow the menu</span>
-            </button>
+            <div class="nav-end">
+                <span class="nav-note nav-text">Version @PortalVersion.Text(Settings[PortalVersion.Setting])</span>
+                <button type="button" class="nav-item nav-slim" data-slim aria-label="Narrow menu" aria-pressed="@(Slim ? "true" : "false")" title="Narrow or widen the menu">
+                    <Icon Name="@(Slim ? "left_panel_open" : "left_panel_close")" />
+                </button>
+            </div>
         </div>
     </aside>
     <label for="nav-toggle" class="nav-shade" aria-hidden="true"></label>
     <div class="main">
         <header class="topbar">
             <label for="nav-toggle" class="icon-button nav-open" aria-label="Menu"><Icon Name="menu" /></label>
-            <div class="crumbs">
-                <span class="crumb-business">@Business</span>
-                @if (Here is not null)
-                {
-                    <Icon Name="chevron_right" />
-                    <span class="crumb-page">@Here.Name</span>
-                }
-            </div>
-            <button type="button" class="quick-open" data-quick-open aria-haspopup="dialog">
+            <button type="button" class="quick-open" data-quick-open aria-haspopup="dialog" aria-label="Search or go to">
                 <Icon Name="search" /><span>Search or go to</span><kbd>Ctrl K</kbd>
             </button>
+            @* The time of the business, not of this computer. js/portal.js keeps it going; without scripts it is the time the page was made. *@
+            <time class="clock" data-clock="@Now.ToUnixTimeMilliseconds()" data-zone="@ZoneName"><span data-clock-date>@LocalNow.ToString("ddd, MMM d, yyyy", CultureInfo.InvariantCulture)</span> <strong data-clock-time>@LocalNow.ToString("h:mm tt", CultureInfo.InvariantCulture)</strong></time>
             <details class="menu menu--right" data-menu>
-                <summary class="user-button" aria-label="Your account">
+                <summary class="user-button account" aria-label="Your account, @UserName">
                     <span class="avatar" aria-hidden="true">@PortalMenu.Initials(UserName)</span>
-                    <span class="topbar-name">@UserName</span>
+                    <span class="account-names">
+                        <strong>@UserName</strong>
+                        @if (!SameName) { <span>@Business</span> }
+                    </span>
                     <Icon Name="expand_more" />
                 </summary>
                 <div class="menu-pop">
                     <div class="menu-head">
-                        <strong>@UserName</strong>
-                        @if (Email.Length > 0 && Email != UserName) { <span class="muted small">@Email</span> }
+                        @if (Email.Length > 0 && Email != UserName) { <span class="account-email">@Email</span> }
                         @if (PlanName is not null) { <span class="muted small">Plan: @PlanName</span> }
                     </div>
-                    <a class="menu-item" href="devices">Plan and devices</a>
+                    <a class="menu-item" href="profile"><Icon Name="staff" /> Profile</a>
+                    <a class="menu-item" href="devices"><Icon Name="point_of_sale" /> Plan and counters</a>
+                    <a class="menu-item" href="remembered-devices"><Icon Name="lock" /> Remembered devices</a>
                     <form method="post" action="logout">
                         <AntiforgeryToken />
                         <button type="submit" class="menu-item"><Icon Name="logout" /> Sign out</button>
@@ -95,13 +130,13 @@
             {
                 <PageTitle>Paused · TindahanMate</PageTitle>
                 <h1 class="page-title">Paused by your provider</h1>
-                <p class="muted">Changing products, prices and staff on the portal is off for everyone for now. You can still change them on your device.</p>
+                <p class="muted">Changing products, prices, stock and staff on the portal is off for everyone for now. You can still change them on your counter.</p>
             }
             else
             {
                 <PageTitle>Not in your plan · TindahanMate</PageTitle>
                 <h1 class="page-title">Not in your plan</h1>
-                <p class="muted">Changing products, prices and staff on the portal is part of the paid plan. On the @PlanName plan you change them on your device.</p>
+                <p class="muted">Changing products, prices, stock and staff on the portal is part of the paid plan. On the @PlanName plan you change them on your counter.</p>
                 <p><a class="btn btn-secondary" href="devices">See your plan</a></p>
             }
         </main>
@@ -114,7 +149,7 @@
         <kbd>Esc</kbd>
     </div>
     <div class="quick-list" data-quick-list>
-        @foreach (var group in PortalMenu.Pages.Concat(PortalMenu.Actions).Concat(PortalMenu.Reports.Select(r => r with { Group = "Reports" })).Where(Shown).GroupBy(p => p.Group))
+        @foreach (var group in PortalMenu.Pages.Concat(PortalMenu.Actions).Concat(Services.Count > 1 ? Services.SelectMany(PortalMenu.Tools) : []).Concat(PortalMenu.Reports.Select(r => r with { Group = "Reports" })).Where(Shown).GroupBy(p => p.Group))
         {
             <div class="quick-group" data-quick-group>
                 <div class="quick-heading">@group.Key</div>
@@ -148,6 +183,18 @@
 
     private string Business { get; set; } = "Your business";
 
+    /// <summary>Many owners give their own name as the business name: it is then shown once.</summary>
+    private bool SameName => string.Equals(Business.Trim(), UserName.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private DateTimeOffset Now { get; set; }
+
+    private TimeZoneInfo Zone { get; set; } = PortalPeriod.Zone(null);
+
+    private DateTimeOffset LocalNow => TimeZoneInfo.ConvertTime(Now, Zone);
+
+    /// <summary>The name browsers know, also where Windows has its own.</summary>
+    private string ZoneName => Zone.HasIanaId ? Zone.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(Zone.Id, out var iana) ? iana : "Asia/Manila";
+
     private bool Central { get; set; } = true;
 
     private string? PlanName { get; set; }
@@ -169,12 +216,25 @@
 
     private PortalMenuItem? Here => PortalMenu.For(Path);
 
-    private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "staff" or "changes";
+    /// <summary>What the business sells, in the app's order.</summary>
+    private IReadOnlyList<BusinessArea> Services { get; set; } = [];
 
-    private bool Shown(PortalMenuItem item) => Central || !item.Central;
+    /// <summary>The service this page is about: a business with one service is always in it.</summary>
+    private BusinessArea? Service => PortalMenu.ServiceOf(Path) is { } s && Services.Contains(s) ? s
+        : Services.Count == 1 && Path.Split('?', '#')[0].Split('/')[0] is "products" or "stock" && Here?.Href != "stock/receive" ? Services[0] : null;
+
+    private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "stock" or "customers" or "suppliers" or "staff" or "changes" or PortalMenu.EWalletSetup;
+
+    /// <summary>E-wallet and bills is in the plan.</summary>
+    private bool EWallet { get; set; } = true;
+
+    private bool InEWallet => PortalMenu.IsEWallet(Path);
+
+    private bool Shown(PortalMenuItem item) => (Central || !item.Central) && (EWallet || item.Href != PortalMenu.EWalletSetup);
 
     protected override async Task OnParametersSetAsync()
     {
+        Now = Clock.UtcNow;
         if (Auth is not null)
         {
             var user = (await Auth).User;
@@ -186,7 +246,10 @@
                 Central = PortalPlan.HasCentral(account);
                 Paused = account?.IsStopped(UniversalPOS.Domain.Licensing.PlanFeatures.Central) == true;
                 PlanName = account?.Plan.Name;
+                Services = BusinessAreas.Each(PortalBusinesses.Active(f => account?.Bought(f, Clock.UtcNow) ?? true)).ToList();
+                EWallet = account?.Bought(UniversalPOS.Domain.Licensing.PlanFeatures.EServices, Clock.UtcNow) ?? true;
                 Business = await Queries.BusinessNameAsync(tenant) ?? Business;
+                Zone = PortalPeriod.Zone((await Queries.StoresAsync(tenant)).FirstOrDefault()?.TimeZone);
                 Parked = (await Queries.ParkedAsync(tenant, 100)).Count;
                 Visit = (await Visits.ListAsync(tenant, 1)).FirstOrDefault(v => v.IsWaiting(Clock.UtcNow) || v.IsOpen(Clock.UtcNow));
             }

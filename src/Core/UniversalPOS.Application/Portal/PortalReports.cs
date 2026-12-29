@@ -141,10 +141,7 @@ public sealed class PortalReportsHandler(IPortalQueries queries, IPortalReportQu
     private async Task<PortalBusinessView> BusinessAsync(Guid tenantId, IReadOnlyList<PortalStore> stores, Guid? scope, PortalPeriod period,
         BusinessArea area, decimal commission, DateTimeOffset now, CancellationToken ct)
     {
-        var account = await accounts.ForTenantAsync(tenantId, ct);
-        var off = (await accounts.StoreModulesOffAsync(tenantId, ct)).ToLookup(x => x.BranchId, x => x.Module);
-        var active = stores.ToDictionary(s => s.Id,
-            s => PortalBusinesses.Active(m => (account?.Includes(m, now) ?? true) && !off[s.Id].Contains(m, StringComparer.Ordinal)));
+        var active = await PortalBusinesses.ActiveAsync(accounts, tenantId, stores, now, ct);
         var products = (await reports.ProductAreasAsync(tenantId, ct)).ToDictionary(p => p.Id, PortalBusinesses.AreasOf);
         var (sales, sold) = await reports.SoldAsync(tenantId, scope, period.From, period.To, PortalBusinesses.SoldBy(area, active, products), ct);
         var stock = (await reports.StockAsync(tenantId, scope, ct))
@@ -231,7 +228,7 @@ public sealed class PortalMonthlyExportHandler(IPortalQueries queries, IPortalRe
 {
     public static readonly string[] Columns =
     [
-        "Day", "Store", "Sales", "Gross", "Regular discounts", "Special discounts", "VAT exemptions", "Vatable sales", "VAT", "VAT-exempt sales",
+        "Day", "Branch", "Sales", "Gross", "Regular discounts", "Special discounts", "VAT exemptions", "Vatable sales", "VAT", "VAT-exempt sales",
         "Zero-rated sales", "Total", "Voids", "Void amount", "Returns", "Net",
     ];
 

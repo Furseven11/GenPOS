@@ -77,7 +77,7 @@ public sealed class PortalCatalogTests(PortalFactory factory)
         var handler = scope.ServiceProvider.GetRequiredService<PortalCatalogHandler>();
         var actor = new PortalActor(Guid.NewGuid(), shop.TenantId);
 
-        var list = await handler.ListAsync(actor, "coke", 1);
+        var list = await handler.ListAsync(actor, new PortalItemFilter("coke"), 1);
         list.Rows.Single().Price.ShouldBe(65m);
         var edit = await handler.GetAsync(actor, shop.ProductId);
         edit.Prices.Count.ShouldBe(2); // all stores + Main store, for the one unit
@@ -147,7 +147,7 @@ public sealed class PortalCatalogTests(PortalFactory factory)
         var product = await SeedProductForAsync(factory, tenantId);
         var page = await client.GetStringAsync($"/products/{product}");
         page.ShouldContain("Coke 1L");
-        page.ShouldContain("All stores");
+        page.ShouldContain("All branches");
         var list = await client.GetStringAsync("/products");
         list.ShouldContain("65.00 / PC"); // Blazor encodes the peso sign
         (await client.GetStringAsync($"/products/{Guid.NewGuid()}")).ShouldContain("Product not found");

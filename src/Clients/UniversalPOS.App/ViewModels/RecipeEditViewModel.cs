@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
+using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Food;
 
 namespace UniversalPOS.App.ViewModels;
@@ -54,6 +55,9 @@ public sealed partial class RecipeEditViewModel(CommandRunner runner, INavigator
 
     public ObservableCollection<IngredientEditor> Ingredients { get; } = [];
 
+    /// <summary>Tapping a category lists its ingredients, so nothing has to be typed.</summary>
+    public CategoryFilter Filter => field ??= new(FindAsync);
+
     public ObservableCollection<IngredientView> Found { get; } = [];
 
     [ObservableProperty]
@@ -94,6 +98,7 @@ public sealed partial class RecipeEditViewModel(CommandRunner runner, INavigator
             return;
         }
 
+        await Filter.LoadAsync(Runner, null, stockOnly: true);
         Heading = view.Title;
         NoteText = view.FallbackNote;
         foreach (var i in view.Ingredients)
@@ -126,8 +131,10 @@ public sealed partial class RecipeEditViewModel(CommandRunner runner, INavigator
     [RelayCommand]
     private async Task FindAsync()
     {
-        var text = SearchText;
-        var found = await RunAsync((sp, _) => sp.GetRequiredService<RecipeHandler>().FindIngredientsAsync(text));
+        var (text, category) = (SearchText, Filter.SelectedId);
+        var found = await RunAsync(async (sp, _) =>
+            await sp.GetRequiredService<RecipeHandler>().FindIngredientsAsync(text,
+                categoryIds: category is { } id ? await sp.GetRequiredService<ItemCategories>().WithSubcategoriesAsync(id) : null));
         Found.Clear();
         foreach (var f in found ?? [])
         {

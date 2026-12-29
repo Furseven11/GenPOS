@@ -84,7 +84,7 @@ public sealed partial class StockItemViewModel(CommandRunner runner, INavigator 
                     $"{sign}{Numbers.Quantity(m.QuantityDelta)} {d.BaseUnitCode} (entered {m.Entered})",
                     m.DocumentNumber,
                     m.UserName,
-                    m.OtherTill ? "other till" : null,
+                    m.OtherTill ? "other counter" : null,
                 }.Where(x => !string.IsNullOrEmpty(x))) + cost;
             if (m.DocumentId is { } transferId
                 && m.Type is StockMovementType.TransferOut or StockMovementType.TransferIn or StockMovementType.TransferBack)
@@ -147,8 +147,8 @@ public static class InventoryText
         StockMovementType.Sale => "Sale",
         StockMovementType.Return => "Return",
         StockMovementType.Ingredient => "Used in a recipe",
-        StockMovementType.TransferOut => "Sent to another store",
-        StockMovementType.TransferIn => "Received from another store",
+        StockMovementType.TransferOut => "Sent to another branch",
+        StockMovementType.TransferIn => "Received from another branch",
         StockMovementType.TransferBack => "Transfer put back",
         StockMovementType.WarrantyOut => "Given under warranty or used in a repair",
         StockMovementType.WarrantyIn => "Back from a warranty claim",

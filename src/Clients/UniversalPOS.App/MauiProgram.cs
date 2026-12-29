@@ -157,9 +157,7 @@ public static class MauiProgram
         AddScreen<KioskSetupPage, KioskSetupViewModel>(services);
         AddScreen<SelfOrderSetupPage, SelfOrderSetupViewModel>(services);
         AddScreen<SignInPage, SignInViewModel>(services);
-        services.AddTransient<SignInPhonePage>();
         AddScreen<LockPage, LockViewModel>(services);
-        services.AddTransient<LockPhonePage>();
         AddScreen<ApprovalPage, ApprovalViewModel>(services);
         AddScreen<HomePage, HomeViewModel>(services);
         services.AddTransient<SettingsPage>();
@@ -229,10 +227,9 @@ public static class MauiProgram
         AddScreen<ServiceWalletsPage, ServiceWalletsViewModel>(services);
         AddScreen<TodaysMenuPage, TodaysMenuViewModel>(services);
         AddScreen<FoodSettingsPage, FoodSettingsViewModel>(services);
-        AddScreen<StoreHubPage, BusinessHubViewModel>(services);
-        AddScreen<CarinderiaHubPage, BusinessHubViewModel>(services);
-        AddScreen<FastFoodHubPage, BusinessHubViewModel>(services);
-        AddScreen<GadgetsHubPage, BusinessHubViewModel>(services);
+        AddScreen<ManagePage, ManageViewModel>(services);
+        AddScreen<WholeBusinessPage, WholeBusinessViewModel>(services);
+        AddScreen<ServiceToolPage, ServiceToolViewModel>(services);
         AddScreen<StoreModulesPage, StoreModulesViewModel>(services);
         AddScreen<BackupPage, BackupViewModel>(services);
 

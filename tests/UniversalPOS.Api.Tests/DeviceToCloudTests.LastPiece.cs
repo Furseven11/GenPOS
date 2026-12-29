@@ -137,12 +137,12 @@ public sealed partial class DeviceToCloudTests
         await SyncAllAsync(a, b);
         await PayAsync(a, item, unit, 1m); // not uploaded yet
         (await CountAsync("SELECT COUNT(*) FROM sync.stock_holds WHERE branch_id = @id", branch)).ShouldBe(1);
-        (await CartAsync(b, item, unit, 3m)).Notes.Single().Text.ShouldBe("Only 2 left in the store's stock.");
+        (await CartAsync(b, item, unit, 3m)).Notes.Single().Text.ShouldBe("Only 2 left in the branch's stock.");
 
         // Filed now, and the first till says nothing more: 3 - 1, never 3 - 1 - 1.
         (await SyncOf(a).SyncNowAsync()).Error.ShouldBeNull();
         await ProcessInboxAsync();
-        (await CartAsync(b, item, unit, 3m)).Notes.Single().Text.ShouldBe("Only 2 left in the store's stock.");
+        (await CartAsync(b, item, unit, 3m)).Notes.Single().Text.ShouldBe("Only 2 left in the branch's stock.");
         (await CartAsync(a, item, unit, 1m)).Notes.Single().Text.ShouldStartWith("The last piece is being sold on Till ben"); // both are in its cart
 
         // A forgotten cart ends by itself.

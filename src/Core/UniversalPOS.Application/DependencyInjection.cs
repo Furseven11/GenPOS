@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<StartupUpgradeHandler>();
         services.AddScoped<CatalogSetupHandler>();
         services.AddScoped<BusinessAreas>();
+        services.AddScoped<ItemCategories>();
         services.AddScoped<ProductLookup>();
         services.AddScoped<ProductManagementHandler>();
         services.AddScoped<PriceManagementHandler>();
@@ -134,6 +135,7 @@ public static class DependencyInjection
         services.TryAddSingleton<IHardwareIdentity, NoHardwareIdentity>();
         services.TryAddSingleton<DeviceTokenProvider>();
         services.AddScoped<DeviceCloudLinkHandler>();
+        services.AddScoped<MoveToBranchHandler>();
 
         // Upload to the cloud (Sprint 10). The host registers ICloudSyncApi; the outbox side is in the SQLite layer.
         services.AddScoped<StockTransferApplier>();
@@ -160,6 +162,7 @@ public static class DependencyInjection
         services.TryAddSingleton<IClock, SystemClock>();
         services.TryAddSingleton<IIdGenerator, GuidV7Generator>();
         services.AddScoped<ReceivePushBatchHandler>();
+        services.AddScoped<ReceiveDeviceLogHandler>();
         services.TryAddSingleton<StoreChangeSignal>();
         services.AddScoped<SyncInboxProcessor>();
         services.AddScoped<PullMasterHandler>();
@@ -171,6 +174,7 @@ public static class DependencyInjection
         services.AddScoped<Licensing.DeviceLicenceIssuer>();
         services.AddScoped<DeviceTokenIssuer>();
         services.AddScoped<RefreshDeviceTokenHandler>();
+        services.AddScoped<MoveDeviceHandler>();
         services.AddScoped<RevokeDeviceHandler>();
         services.AddScoped<RecordDeviceVersionHandler>();
         return services;
@@ -185,10 +189,22 @@ public static class DependencyInjection
         services.AddScoped<RevokeDeviceHandler>();
         services.AddScoped<Portal.PortalDashboardHandler>();
         services.AddScoped<Portal.PortalDevicesHandler>();
+        services.AddScoped<Portal.PortalDeviceLogHandler>();
         services.AddScoped<Portal.PortalModulesHandler>();
         services.AddScoped<Portal.PortalReportsHandler>();
+        services.AddScoped<Portal.PortalProfitHandler>();
         services.AddScoped<Portal.PortalMonthlyExportHandler>();
+        services.AddScoped<Portal.PortalItemFilters>();
         services.AddScoped<Portal.PortalCatalogHandler>();
+        services.AddScoped<Portal.PortalNewProductHandler>();
+        services.AddScoped<Portal.PortalContactsHandler>();
+        services.AddScoped<Portal.PortalGroupsHandler>();
+        services.AddScoped<Portal.PortalDeletionHandler>();
+        services.AddScoped<Portal.PortalBranchHandler>();
+        services.AddScoped<Portal.PortalPayablesHandler>();
+        services.AddScoped<Portal.PortalStockHandler>();
+        services.AddScoped<Portal.PortalDraftHandler>();
+        services.AddScoped<Portal.PortalServiceSetupHandler>();
         services.AddScoped<Portal.PortalPeopleHandler>();
         return services;
     }

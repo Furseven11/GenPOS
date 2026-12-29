@@ -8,9 +8,9 @@
     <ScrollView>
         <VerticalStackLayout Spacing="10" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="600">
             <Label Text="Last-piece check" Style="{StaticResource Title}" />
-            <Label Text="For a store with two or more tills. When an item is almost out, the till that punches it first gets it, and the other till sees that it is being sold."
+            <Label Text="For a branch with two or more counters. When an item is almost out, the counter that punches it first gets it, and the other counter sees that it is being sold."
                    Style="{StaticResource Caption}" />
-            <Label Text="This device is not linked to a cloud account, so it can't check with other tills." TextColor="{StaticResource Danger}"
+            <Label Text="This device is not linked to a cloud account, so it can't check with other counters." TextColor="{StaticResource Danger}"
                    IsVisible="{Binding IsNotLinked}" />
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                 <Switch IsToggled="{Binding IsOn}" />
@@ -20,9 +20,9 @@
             <Entry Text="{Binding AlmostOutText}" Keyboard="Numeric" />
             <Label Text="Counted in the item's smallest unit, such as pieces or kilos. Items with more stock are sold without a check."
                    Style="{StaticResource Caption}" />
-            <Label Text="When a till has no internet" />
+            <Label Text="When a counter has no internet" />
             <Picker ItemsSource="{Binding OfflineChoices}" SelectedIndex="{Binding OfflineIndex, Mode=TwoWay}" />
-            <Label Text="Turn this on only when the stock numbers are right. An item that shows none left needs a manager's yes before it can be sold. The setting is for all tills of this store and needs internet to change."
+            <Label Text="Turn this on only when the stock numbers are right. An item that shows none left needs a manager's yes before it can be sold. The setting is for all counters of this branch and needs internet to change."
                    Style="{StaticResource Caption}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />

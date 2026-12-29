@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,6 +7,7 @@ using UniversalPOS.App.Hardware;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.EServices;
+using UniversalPOS.Application.Navigation;
 using UniversalPOS.Domain.EServices;
 
 namespace UniversalPOS.App.ViewModels;
@@ -53,6 +53,19 @@ public sealed partial class ServiceWalletsViewModel(
     public ObservableCollection<string> FeeLines { get; } = [];
 
     public ObservableCollection<string> ServiceLines { get; } = [];
+
+    /// <summary>The part the menu opened; null shows everything.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowHeading), nameof(ShowServices), nameof(ShowWallets), nameof(ShowSettings))]
+    public partial ServiceTool? Tool { get; set; }
+
+    public bool ShowHeading => Tool is null;
+
+    public bool ShowServices => Tool is null or ServiceTool.Products;
+
+    public bool ShowWallets => Tool is null or ServiceTool.Stock;
+
+    public bool ShowSettings => Tool is null or ServiceTool.Settings;
 
     [ObservableProperty]
     public partial string EntriesTitle { get; set; } = string.Empty;
@@ -283,13 +296,13 @@ public sealed partial class ServiceWalletsViewModel(
 
         var kinds = Enum.GetValues<ServiceKind>().ToDictionary(ServiceSettings.KindName);
         var kind = await navigator.ChooseAsync("Kind of service", kinds.Keys.ToList());
-        var walletName = await navigator.ChooseAsync("Paid from / into which store wallet?", _settings.Wallets.Where(w => w.Active).Select(w => w.Name).ToList());
+        var walletName = await navigator.ChooseAsync("Paid from / into which wallet?", _settings.Wallets.Where(w => w.Active).Select(w => w.Name).ToList());
         if (kind is null || _settings.Wallets.FirstOrDefault(w => w.Name == walletName) is not { } wallet)
         {
             return;
         }
 
-        var code = Code(name, _settings.Providers.Select(p => p.Code));
+        var code = ServiceSettings.NewCode(name, _settings.Providers.Select(p => p.Code));
         await SaveAsync(s => s with { Providers = [.. s.Providers, new EServiceProvider(code, name.Trim(), kinds[kind], wallet.Code)] }, $"{name.Trim()} added.");
     }
 
@@ -310,13 +323,13 @@ public sealed partial class ServiceWalletsViewModel(
     [RelayCommand]
     private async Task AddWalletAsync()
     {
-        var name = await navigator.PromptAsync("New store wallet", "Name (e.g. Store GoTyme, Load wallet 2):", "Next", 50);
+        var name = await navigator.PromptAsync("New wallet", "Name (e.g. Store GoTyme, Load wallet 2):", "Next", 50);
         if (string.IsNullOrWhiteSpace(name) || await AskAsync("Warn when the balance is below ₱ (0 = never)") is not { } low)
         {
             return;
         }
 
-        var code = Code(name, _settings.Wallets.Select(w => w.Code));
+        var code = ServiceSettings.NewCode(name, _settings.Wallets.Select(w => w.Code));
         await SaveAsync(s => s with { Wallets = [.. s.Wallets, new ServiceWalletSetting(code, name.Trim(), low)] }, $"{name.Trim()} added.");
     }
 
@@ -341,24 +354,6 @@ public sealed partial class ServiceWalletsViewModel(
     {
         var text = await navigator.PromptAsync("Services", message, "OK", 15);
         return Numbers.TryParse(text, out var value) && value >= 0 ? value : null;
-    }
-
-    private static string Code(string name, IEnumerable<string> taken)
-    {
-        var used = taken.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var stem = new string(name.Trim().ToUpperInvariant().Where(char.IsAsciiLetterOrDigit).Take(16).ToArray());
-        if (stem.Length == 0)
-        {
-            stem = "SVC";
-        }
-
-        var code = stem;
-        for (var i = 2; used.Contains(code); i++)
-        {
-            code = stem + "-" + i.ToString(CultureInfo.InvariantCulture);
-        }
-
-        return code;
     }
 
     private async Task SaveAsync(Func<ServiceSettings, ServiceSettings> change, string done)

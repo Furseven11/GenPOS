@@ -134,7 +134,7 @@ internal static class SyncPullRunner
         IReadOnlyList<SyncChangeDto> changes, CancellationToken ct)
     {
         // In small steps that let sales go first (docs/SPRINT-20.md). The cursor is saved after the whole page; applying again changes nothing.
-        var ordered = changes.OrderBy(x => Rank(x.Kind)).ThenBy(x => x.Sequence).ToList();
+        var ordered = changes.OrderBy(x => Rank(x)).ThenBy(x => x.Sequence).ToList();
         var result = new List<(SyncChangeDto, string)>();
         foreach (var step in ordered.Chunk(SharedStockRunner.StepSize))
         {
@@ -210,8 +210,10 @@ internal static class SyncPullRunner
         }
     }
 
-    private static int Rank(string kind) => kind switch
+    private static int Rank(SyncChangeDto change) => change.Kind switch
     {
+        // Deleted by the owner: after the products that no longer have it.
+        "category" or "brand" when MasterDataApplier.IsDeleted(change.Payload) => 7,
         "unit" => 0,
         "category" => 1,
         "brand" => 2,

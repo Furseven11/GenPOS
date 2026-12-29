@@ -19,7 +19,7 @@
 else
 {
     <h1 class="auth-title">Try TindahanMate free</h1>
-    <p class="muted">For store owners. One store and one device. The trial days start when you link your device, and there is nothing to pay.</p>
+    <p class="muted">For store owners. One branch and one counter. The trial days start when you link your counter, and there is nothing to pay.</p>
 
     @if (Message is not null)
     {
@@ -44,7 +44,7 @@ else
         </label>
         <label class="field">
             <span class="field-label">Password (at least 12 characters)</span>
-            <InputText @bind-Value="Input.Password" type="password" autocomplete="new-password" maxlength="128" class="input" />
+            <span class="input-wrap"><InputText @bind-Value="Input.Password" type="password" autocomplete="new-password" maxlength="128" class="input" /><ShowPassword /></span>
             <ValidationMessage For="() => Input.Password" class="field-error" />
         </label>
         <TermsBox />

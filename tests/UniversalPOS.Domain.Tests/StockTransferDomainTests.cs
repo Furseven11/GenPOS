@@ -85,7 +85,7 @@ public sealed class StockTransferDomainTests
         var t = Sent();
         Should.Throw<DomainException>(() => t.SetDraft(To, "Main", "Branch 2", null, [], Now));
         var draft = new StockTransfer(Guid.CreateVersion7(), Guid.CreateVersion7(), From, Device, Now, User);
-        Should.Throw<DomainException>(() => draft.SetDraft(From, "Main", "Main", null, [], Now)).Message.ShouldBe("Choose another store to send to.");
+        Should.Throw<DomainException>(() => draft.SetDraft(From, "Main", "Main", null, [], Now)).Message.ShouldBe("Choose another branch to send to.");
         Should.Throw<DomainException>(() => t.CheckReceipt([new StockTransferEntryLine(1, new Quantity(51))], false)).Message.ShouldContain("still expected");
     }
 }

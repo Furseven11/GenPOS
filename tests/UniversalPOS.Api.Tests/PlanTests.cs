@@ -68,7 +68,7 @@ public sealed class PlanTests(ApiFactory factory)
         var refused = await Should.ThrowAsync<CloudRequestException>(() =>
             TestDevice.CreateCodeAsync(factory, ActivationCodeKind.JoinBranch, business.TenantCode, "MAIN"));
         refused.ProblemType.ShouldBe(DeviceProblemTypes.PlanLimit);
-        refused.Message.ShouldContain("1 device.");
+        refused.Message.ShouldContain("1 counter.");
     }
 
     [Fact]

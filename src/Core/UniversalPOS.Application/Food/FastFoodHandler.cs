@@ -127,12 +127,13 @@ public sealed class FastFoodHandler(
     }
 
     /// <summary>Active products to put on the board or in a meal: menu items first.</summary>
-    public async Task<IReadOnlyList<FoodProductRef>> FindItemsAsync(string? text, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<FoodProductRef>> FindItemsAsync(string? text, CancellationToken cancellationToken = default,
+        IReadOnlyCollection<Guid>? categoryIds = null)
     {
         var actor = authorization.RequireSignedIn();
         var clean = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-        var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, 100, ProductType.Menu), cancellationToken);
-        var other = clean is null ? [] : await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, 30, null, ProductType.Menu), cancellationToken);
+        var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, 100, ProductType.Menu, CategoryIds: categoryIds), cancellationToken);
+        var other = clean is null && categoryIds is null ? [] : await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, 30, null, ProductType.Menu, CategoryIds: categoryIds), cancellationToken);
         return menu.Concat(other).Select(p => new FoodProductRef(p.Id, p.Sku, p.Name)).ToList();
     }
 

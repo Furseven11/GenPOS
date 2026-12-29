@@ -1,0 +1,236 @@
+@page "/customers/new"
+@page "/suppliers/new"
+@page "/customers/{Id:guid}"
+@page "/suppliers/{Id:guid}"
+@inject PortalContactsHandler Handler
+@inject NavigationManager Nav
+
+<PageTitle>@Heading · TindahanMate</PageTitle>
+
+@if (NotFound)
+{
+    <h1 class="page-title">@(IsCustomer ? "Customer" : "Supplier") not found</h1>
+    <p><a href="@Base">Back to @Base</a></p>
+}
+else
+{
+    <a class="back" href="@Base"><Icon Name="arrow_back" /> @(IsCustomer ? "Customers" : "Suppliers")</a>
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">@Heading</h1>
+            <p class="muted">@(Contact is { } known ? $"Code {known.Code}." : string.Empty) @(IsCustomer ? "Used by all your branches." : "Used by all your branches. The TIN is typed on a counter, where it is kept encrypted.")</p>
+        </div>
+    </div>
+
+    <PopupHead Title="@(Contact is null ? Heading : IsCustomer ? "Edit customer" : "Edit supplier")" Size="wide">
+        @HeadNote
+        @if (Contact is { } mine && !IsCustomer) { @(" ") <a href="suppliers/@mine.Id#owed">What you owe and your payments</a> }
+    </PopupHead>
+    @if (Saved || Added)
+    {
+        <p class="alert alert--ok" role="status"><Icon Name="success" /> <span data-popup-done>@Heading is @(Added ? "added" : "saved"). Online counters have it within moments.</span></p>
+    }
+
+    @if (Error is not null)
+    {
+        <p class="alert alert--error" role="alert" data-popup-part>@Error</p>
+    }
+
+    <form method="post" @formname="contact" @onsubmit="SaveAsync" class="form form--page form--split" data-popup-part>
+        <AntiforgeryToken />
+        <input type="hidden" name="id" value="@FormId" />
+        <input type="hidden" name="version" value="@Version" />
+        <section class="card">
+            <h2 class="card-title page-only">Details</h2>
+            <label class="field">
+                <span class="field-label">Name</span>
+                <input name="name" class="input" value="@Value("name", D?.Name)" maxlength="100" required autocomplete="off" autofocus />
+            </label>
+            @if (Contact is null)
+            {
+                <label class="field">
+                    <span class="field-label">Code (empty: the next one is given)</span>
+                    <input name="code" class="input" value="@Value("code", null)" maxlength="20" autocomplete="off" />
+                </label>
+            }
+            @if (!IsCustomer)
+            {
+                <label class="field">
+                    <span class="field-label">Contact person (optional)</span>
+                    <input name="person" class="input" value="@Value("person", D?.ContactPerson)" maxlength="100" autocomplete="off" />
+                </label>
+            }
+            <label class="field">
+                <span class="field-label">Phone (optional)</span>
+                <input name="phone" class="input" type="tel" value="@Value("phone", D?.Phone)" maxlength="30" autocomplete="off" />
+            </label>
+            <label class="field">
+                <span class="field-label">Address (optional)</span>
+                <input name="address" class="input" value="@Value("address", D?.Address)" maxlength="200" autocomplete="off" />
+            </label>
+            <label class="field">
+                <span class="field-label">Notes (optional)</span>
+                <input name="notes" class="input" value="@Value("notes", D?.Notes)" maxlength="300" autocomplete="off" />
+            </label>
+        </section>
+        <section class="card">
+            <h2 class="card-title page-only">@(IsCustomer ? "Credit (utang)" : "Terms")</h2>
+            @if (IsCustomer)
+            {
+                <label class="field">
+                    <span class="field-label">Credit limit at each branch (₱)</span>
+                    <input name="limit" class="input" inputmode="decimal" value="@Value("limit", D is { CreditLimit: > 0 } d ? FormNumbers.Text(d.CreditLimit) : null)" placeholder="0.00" autocomplete="off" aria-describedby="limit-hint" />
+                    <span class="field-hint" id="limit-hint">Empty or 0: cash only</span>
+                </label>
+            }
+            <label class="field">
+                <span class="field-label">@(IsCustomer ? "Days to pay" : "Days you have to pay")</span>
+                <input name="terms" class="input" inputmode="numeric" value="@Value("terms", D?.TermsDays?.ToString(System.Globalization.CultureInfo.InvariantCulture))" autocomplete="off" aria-describedby="terms-hint" />
+                <span class="field-hint" id="terms-hint">@(IsCustomer ? "Empty: no due date" : "Empty: pay on delivery")</span>
+            </label>
+            @if (Contact is { } c)
+            {
+                <label class="field">
+                    <span class="field-label">Status</span>
+                    <select name="status" class="input">
+                        <option value="Active" selected="@(Value("status", D?.Status) == "Active")">Active</option>
+                        @if (IsCustomer) { <option value="Blocked" selected="@(Value("status", D?.Status) == "Blocked")">Blocked: a new charge needs a manager</option> }
+                        <option value="Inactive" selected="@(Value("status", D?.Status) == "Inactive")">Hidden from the counter</option>
+                    </select>
+                </label>
+                @if (IsCustomer) { <h3 class="@("field-label" + (c.Balances.Count > 1 ? " span" : " page-only"))">Owes you</h3> }
+                @if (!IsCustomer) { }
+                else if (c.Balances.Count == 0)
+                {
+                    <p class="muted page-only">Nothing.</p>
+                }
+                else
+                {
+                    <div class="@("table-wrap" + (c.Balances.Count > 1 ? " span" : " page-only"))">
+                        <table class="table">
+                            <thead><tr><th scope="col">Branch</th><th scope="col" class="num">Balance</th></tr></thead>
+                            <tbody>
+                                @foreach (var b in c.Balances) { <tr><td>@b.Store</td><td class="num">@ContactWords.Balance(b.Balance)</td></tr> }
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="muted small after page-only">As uploaded by your counters. <a href="reports?tab=utang">See the report</a></p>
+                }
+            }
+        </section>
+        <div class="button-row savebar form-foot">
+            @if (Contact is { } gone) { <a class="popup-only popup-delete" href="@Base/@gone.Id/delete" data-popup-link>Delete…</a> }
+            <a class="btn btn-secondary" href="@Base" data-popup-cancel>Cancel</a>
+            <button type="submit" class="btn btn-primary">@(Contact is null ? Heading : "Save")</button>
+        </div>
+    </form>
+    @if (!IsCustomer && Contact is { } paid) { <SupplierAccount SupplierId="@paid.Id" /> }
+    @if (Contact is { } old) { <DeleteLink Href="@($"{Base}/{old.Id}/delete")" What="@(IsCustomer ? "customer" : "supplier")" /> }
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [Parameter]
+    public Guid? Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "added")]
+    private string? AddedMark { get; set; }
+
+    [SupplyParameterFromQuery(Name = "saved")]
+    private string? SavedMark { get; set; }
+
+    private PortalContactEdit? Contact { get; set; }
+
+    private PortalContactDetails? D => Contact?.Details;
+
+    private Guid FormId { get; set; } = Guid.CreateVersion7();
+
+    private long Version { get; set; }
+
+    private string? Error { get; set; }
+
+    private bool NotFound { get; set; }
+
+    /// <summary>The page also holds a supplier's payments, with their own forms.</summary>
+    private bool Again => HttpMethods.IsPost(Http.Request.Method) && Http.Request.Form["_handler"] == "contact";
+
+    private bool Added => AddedMark is not null && !Again;
+
+    private bool Saved => SavedMark is not null && !Again;
+
+    private bool IsCustomer => ContactWords.Kind(Nav) == PortalContactKind.Customer;
+
+    private string Base => IsCustomer ? "customers" : "suppliers";
+
+    /// <summary>Under the title of the pop-up, which leaves out the table of balances when there is only one.</summary>
+    private string HeadNote => Contact is not { } c ? "Used by all your branches."
+        : !IsCustomer || c.Balances is not [var one] ? $"Code {c.Code}."
+        : $"Code {c.Code}. {(one.Balance < 0 ? "Paid ahead" : "Owes you")} {Fmt.Peso(Math.Abs(one.Balance))} at {one.Store}.";
+
+    private string Heading => Contact is { } c ? c.Details.Name : IsCustomer ? "Add customer" : "Add supplier";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id is not { } id)
+        {
+            return;
+        }
+
+        try
+        {
+            Contact = await Handler.GetAsync((await Auth).User.Actor(), ContactWords.Kind(Nav), id);
+            Version = Contact.RowVersion;
+        }
+        catch (PortalNotFoundException)
+        {
+            NotFound = true;
+        }
+    }
+
+    /// <summary>What was typed when the form comes back with a message, else what is saved.</summary>
+    private string? Value(string key, string? saved) => Again ? Http.Request.Form[key].ToString() : saved;
+
+    private async Task SaveAsync()
+    {
+        if (NotFound)
+        {
+            return;
+        }
+
+        var form = Http.Request.Form;
+        FormId = Guid.TryParse(form["id"], out var formId) ? formId : FormId;
+        var (actor, kind) = ((await Auth).User.Actor(), ContactWords.Kind(Nav));
+        try
+        {
+            var days = FormNumbers.Read(form["terms"], "the days");
+            if (days is { } typed && (typed != Math.Truncate(typed) || typed is < 0 or > 365))
+            {
+                throw new PortalCatalogException("The days to pay are a whole number from 1 to 365, or empty.");
+            }
+
+            var details = new PortalContactDetails(form["name"].ToString(), form["person"], form["phone"], form["address"], form["notes"],
+                FormNumbers.Money(form["limit"], "the credit limit") ?? 0, days is null or 0 ? null : (int)days, Contact is null ? "Active" : form["status"].ToString());
+            if (Contact is { } c)
+            {
+                Version = long.TryParse(form["version"], out var version) ? version : 0; // the one the page was opened with
+                await Handler.SaveAsync(actor, kind, c.Id, Version, details);
+            }
+            else
+            {
+                await Handler.AddAsync(actor, kind, FormId, form["code"], details);
+            }
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+            return;
+        }
+
+        Nav.NavigateTo(Contact is { } done ? $"{Base}/{done.Id}?saved=1" : $"{Base}/{FormId}?added=1");
+    }
+}

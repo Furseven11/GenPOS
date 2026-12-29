@@ -79,7 +79,7 @@ public sealed class StockTransferHandler(
         var stores = await branches.ListAsync(actor.TenantId, cancellationToken);
         var from = stores.First(b => b.Id == actor.BranchId);
         var to = stores.FirstOrDefault(b => b.Id == command.ToBranchId && b.Id != actor.BranchId && b.Status == Domain.Organization.BranchStatus.Active)
-            ?? throw new ValidationException("Choose the store to send to.");
+            ?? throw new ValidationException("Choose the branch to send to.");
         var transfer = existing ?? new StockTransfer(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, now, actor.UserId);
         var lines = await LinesAsync(actor, command.Lines, cancellationToken);
         Rule(() => transfer.SetDraft(to.Id, from.Name, to.Name, command.Notes, lines, now));
@@ -99,7 +99,7 @@ public sealed class StockTransferHandler(
 
         if (await vault.GetAsync(cancellationToken) is null)
         {
-            throw new ValidationException("Link this device to the cloud account first: the other store receives the transfer through it.");
+            throw new ValidationException("Link this device to the cloud account first: the other branch receives the transfer through it.");
         }
 
         Rule(transfer.Validate);
@@ -198,7 +198,7 @@ public sealed class StockTransferHandler(
             {
                 throw new ValidationException(ex.StatusCode is >= 400 and < 500
                     ? ex.Message
-                    : "Cancelling needs internet, because the other store may already have received the goods. " + ex.Message, ex);
+                    : "Cancelling needs internet, because the other branch may already have received the goods. " + ex.Message, ex);
             }
         }
 
@@ -230,7 +230,7 @@ public sealed class StockTransferHandler(
         var transfer = await LoadAsync(actor, command.TransferId, cancellationToken);
         if (transfer.ToBranchId != actor.BranchId)
         {
-            throw new ValidationException($"This transfer is for {transfer.ToStoreName}. Only that store can receive it.");
+            throw new ValidationException($"This transfer is for {transfer.ToStoreName}. Only that branch can receive it.");
         }
 
         var counted = WithSerials(transfer, command.Lines);
@@ -484,7 +484,7 @@ public sealed class StockTransferHandler(
         var transfer = await LoadAsync(actor, id, ct);
         return transfer.FromBranchId == actor.BranchId
             ? transfer
-            : throw new ValidationException(string.Create(CultureInfo.InvariantCulture, $"Only {transfer.FromStoreName}, the sending store, can do this."));
+            : throw new ValidationException(string.Create(CultureInfo.InvariantCulture, $"Only {transfer.FromStoreName}, the sending branch, can do this."));
     }
 
     private static T Rule<T>(Func<T> change)

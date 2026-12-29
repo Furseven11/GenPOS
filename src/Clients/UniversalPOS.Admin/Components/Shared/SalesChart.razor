@@ -31,11 +31,11 @@
                     <rect x="@N(Left + Slot * i)" y="@Top" width="@N(Slot)" height="@PlotH" class="chart-hit" />
                     @if (before is { NetSales: > 0 })
                     {
-                        <path d="@Bar(middle, Math.Min(Slot * 0.78, 40), before.NetSales)" class="chart-before" />
+                        <path d="@Bar(middle, Math.Min(Slot * 0.78, 52), before.NetSales)" class="chart-before" />
                     }
                     @if (now is { NetSales: > 0 })
                     {
-                        <path d="@Bar(middle, Math.Min(Slot * 0.46, 24), now.NetSales)" class="chart-now" />
+                        <path d="@Bar(middle, Math.Min(Slot * 0.46, 31), now.NetSales)" class="chart-now" />
                     }
                 </g>
                 @if (i % Every == 0)
@@ -86,7 +86,7 @@
     [Parameter]
     public string Caption { get; set; } = "Net sales";
 
-    private const int W = 760, H = 250, Left = 48, Top = 8, PlotH = 210;
+    private const int W = 1000, H = 260, Left = 64, Top = 8, PlotH = 210;
 
     private int Slots => Math.Max(Buckets.Count, Before.Count);
 

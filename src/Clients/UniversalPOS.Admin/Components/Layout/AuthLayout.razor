@@ -1,37 +1,40 @@
 @inherits LayoutComponentBase
+@inject NavigationManager Nav
+@inject IConfiguration Configuration
 
-<div class="auth">
-    <aside class="auth-side">
-        <div class="brand-row brand-row--nav">
-            <img class="brand-mark" src="@Assets["favicon.svg"]" width="36" height="36" alt="" />
-            <div>
-                <div class="brand-name">TindahanMate POS</div>
-                <div class="brand-sub">Owner portal</div>
-            </div>
+@* The same look as the POS app's sign-in: light over navy, one blue card with the logo in a ring. The logo puts itself together once, when the
+   sign-in page opens. The pages after it, and a wrong password, start with the logo complete. *@
+<div class="gate @(Opening ? "gate--opening" : null)">
+    <SignInBackdrop />
+    <div class="gate-card">
+        <div class="gate-brand">
+            <div class="gate-badge"><LiveLogo /></div>
+            <div class="gate-name">TindahanMate POS</div>
+            <div class="gate-tag">Your trusted partner in every sale.</div>
         </div>
-        <div class="auth-pitch">
-            <p class="auth-line">See every store from one place.</p>
-            <p>Sales, stock, staff and devices, as your tills upload them.</p>
-        </div>
-        <svg class="auth-bars" viewBox="0 0 480 160" preserveAspectRatio="none" aria-hidden="true">
-            @foreach (var (h, i) in new[] { 34, 52, 46, 78, 66, 104, 92, 132 }.Select((h, i) => (h, i)))
-            {
-                <rect class="auth-bar-before" x="@(i * 60 + 4)" y="@(160 - h * 3 / 4 - 14)" width="52" height="@(h * 3 / 4 + 14)" />
-                <rect class="auth-bar-now" x="@(i * 60 + 16)" y="@(160 - h)" width="28" height="@h" />
-            }
-        </svg>
-        <p class="auth-foot">Fourseventechnology.com. Your trusted partner in every sale.</p>
-    </aside>
-    <main class="auth-main">
-        <div class="auth-card">
-            <div class="brand-row auth-brand">
-                <img class="brand-mark" src="@Assets["favicon.svg"]" width="36" height="36" alt="" />
-                <div>
-                    <div class="brand-name">TindahanMate POS</div>
-                    <div class="brand-sub">Owner portal</div>
-                </div>
-            </div>
-            @Body
-        </div>
-    </main>
+        <main class="gate-main">
+            <div class="gate-form">@Body</div>
+        </main>
+    </div>
+    <ul class="gate-plus">
+        @foreach (var (icon, title, text) in SignInMessages.Strengths)
+        {
+            <li><Icon Name="@icon" Look="@IconSet.Dark" /><div><strong>@title</strong><span>@text</span></div></li>
+        }
+    </ul>
+    <footer class="gate-foot">
+        <span>Fourseventechnology.com</span>
+        <a href="@SignInMessages.PortfolioUrl(Configuration)" target="_blank" rel="noopener">See our portfolio</a>
+        <label class="gate-pause" title="Pause the animation">
+            <input type="checkbox" aria-label="Pause the animation" />
+            <span class="icon gate-pausing" aria-hidden="true">pause</span><span class="icon gate-paused" aria-hidden="true">play_arrow</span>
+        </label>
+    </footer>
 </div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? Http { get; set; }
+
+    private bool Opening => Http?.Request.Method == HttpMethods.Get && Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0] == "login";
+}

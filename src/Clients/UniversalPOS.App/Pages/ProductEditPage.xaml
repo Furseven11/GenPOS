@@ -9,42 +9,133 @@
              Title="Product">
     <ScrollView>
         <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
-            <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <VerticalStackLayout Spacing="2">
+                <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+                <Label Text="{Binding SubHeading}" Style="{StaticResource Caption}" IsVisible="{Binding IsExisting}" />
+            </VerticalStackLayout>
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
 
-            <!-- Stock on hand at this store -->
-            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasStock}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <VerticalStackLayout Spacing="2">
-                        <Label Text="Stock on hand (this store)" Style="{StaticResource Caption}" />
-                        <Label Text="{Binding StockText}" FontSize="24" FontAttributes="Bold" />
-                        <Label Text="{Binding StockStatusText}" TextColor="{StaticResource Success}">
+            <!-- Price: what people open this page for most, so it comes first. -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding IsExisting}">
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Price" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding PriceText}" FontFamily="InterBold" FontSize="24" TextColor="{StaticResource Heading}" />
+                            <Label Text="{Binding OtherPrices}" IsVisible="{Binding HasOtherPrices}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="Change price" VerticalOptions="Center" Command="{Binding ChangePriceCommand}" IsVisible="{Binding CanSetPrices}" />
+                    </Grid>
+                    <VerticalStackLayout Spacing="10" IsVisible="{Binding IsPricing}">
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <VerticalStackLayout>
+                                <Label Text="Unit" Style="{StaticResource Caption}" />
+                                <Picker Title="Unit" ItemsSource="{Binding ProductUnits}" SelectedItem="{Binding PriceUnit, Mode=TwoWay}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1">
+                                <Label Text="New price, VAT included" Style="{StaticResource Caption}" />
+                                <Entry Text="{Binding NewPrice}" Placeholder="0.00" Keyboard="Numeric" ReturnCommand="{Binding SetPriceCommand}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <Switch IsToggled="{Binding PriceForThisStore}" VerticalOptions="Center" SemanticProperties.Description="Only for this branch" />
+                            <Label Grid.Column="1" Text="Only for this branch" VerticalOptions="Center" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <Switch IsToggled="{Binding PriceLater}" VerticalOptions="Center" SemanticProperties.Description="Start on a later date" />
+                            <Label Grid.Column="1" Text="Start on a later date" VerticalOptions="Center" />
+                            <DatePicker Grid.Column="2" Date="{Binding PriceDate, Mode=TwoWay}" IsVisible="{Binding PriceLater}" />
+                        </Grid>
+                        <Button Text="Save price" Command="{Binding SetPriceCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        <Button Text="Use the all-branches price again here" Style="{StaticResource SecondaryButton}"
+                                Command="{Binding UseAllStoresPriceCommand}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Stock on hand at this branch -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasStock}">
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Stock at this branch" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding StockText}" FontFamily="InterBold" FontSize="24" TextColor="{StaticResource Heading}" />
+                            <Label Text="{Binding StockStatusText}" TextColor="{StaticResource Success}">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding StockIsLow}" Value="True">
+                                        <Setter Property="TextColor" Value="{StaticResource Danger}" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="Add stock" VerticalOptions="Center" Command="{Binding OpenAddStockCommand}" IsVisible="{Binding CanReceive}" />
+                    </Grid>
+                    <VerticalStackLayout Spacing="10" IsVisible="{Binding IsAdding}">
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <VerticalStackLayout>
+                                <Label Text="How many" Style="{StaticResource Caption}" />
+                                <Entry Text="{Binding AddQuantity}" Placeholder="0" Keyboard="Numeric" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1">
+                                <Label Text="Unit" Style="{StaticResource Caption}" />
+                                <Picker Title="Unit" ItemsSource="{Binding ProductUnits}" SelectedItem="{Binding AddUnit, Mode=TwoWay}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <VerticalStackLayout>
+                            <Label Text="What one costs you (blank = same as now)" Style="{StaticResource Caption}" />
+                            <Entry Text="{Binding AddCost}" Placeholder="0.00" Keyboard="Numeric" />
+                        </VerticalStackLayout>
+                        <controls:SerialBoxView BindingContext="{Binding AddSerials}" />
+                        <Button Text="Save stock" Command="{Binding AddStockCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        <Label Text="From a supplier, or several items at once? Use Stock, Receive delivery." Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Correct stock" Style="{StaticResource SecondaryButton}" Command="{Binding CorrectStockCommand}" IsVisible="{Binding CanAdjust}" />
+                        <Button Grid.Column="1" Text="Stock history" Style="{StaticResource SecondaryButton}" Command="{Binding OpenStockCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- A menu item: sold out today, its sizes and its recipe -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding IsMenuItem}">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <Label Text="Available today" FontFamily="InterSemiBold" FontSize="18" TextColor="{StaticResource Success}" VerticalOptions="Center">
                             <Label.Triggers>
-                                <DataTrigger TargetType="Label" Binding="{Binding StockIsLow}" Value="True">
+                                <DataTrigger TargetType="Label" Binding="{Binding IsAvailable}" Value="False">
+                                    <Setter Property="Text" Value="SOLD OUT" />
                                     <Setter Property="TextColor" Value="{StaticResource Danger}" />
                                 </DataTrigger>
                             </Label.Triggers>
                         </Label>
-                    </VerticalStackLayout>
-                    <Button Grid.Column="1" Text="Stock history" Style="{StaticResource SecondaryButton}" VerticalOptions="Center"
-                            Command="{Binding OpenStockCommand}" />
-                </Grid>
+                        <Button Grid.Column="1" Text="Mark sold out" Command="{Binding ToggleAvailableCommand}">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsAvailable}" Value="False">
+                                    <Setter Property="Text" Value="Available again" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                    </Grid>
+                    <HorizontalStackLayout Spacing="8">
+                        <Button Text="Recipe" Style="{StaticResource SecondaryButton}" Command="{Binding RecipeCommand}" IsVisible="{Binding HasRecipes}" />
+                        <Button Text="Sizes" Style="{StaticResource SecondaryButton}" Command="{Binding SizesCommand}" IsVisible="{Binding HasSizes}" />
+                    </HorizontalStackLayout>
+                </VerticalStackLayout>
             </Border>
 
             <!-- Details -->
-            <Border Padding="16" StrokeShape="RoundRectangle 8">
+            <controls:FoldSection Title="Details" Detail="Name, category, tax and services" IsOpen="{Binding IsNew, Mode=OneWay}">
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Details" FontAttributes="Bold" />
                     <Label Text="SKU (your item code; the next number is filled in, you can change it)" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding Sku}" Placeholder="e.g. 000124" IsEnabled="{Binding IsNew}" />
                     <Label Text="Name" Style="{StaticResource Caption}" />
-                    <Entry Text="{Binding Name}" Placeholder="e.g. Cola 330ml can" />
+                    <Entry Text="{Binding Name}" Placeholder="{Binding NameExample}" />
                     <Label Text="Name on receipt (copied from the name; max 32 letters, you can change it)" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding ReceiptName}" MaxLength="32" />
                     <Picker Title="Type" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType, Mode=TwoWay}" />
                     <VerticalStackLayout Spacing="4" IsVisible="{Binding AsksAreas}">
-                        <Label Text="Used in (turn on every business that sells or uses it)" Style="{StaticResource Caption}" />
+                        <Label Text="Used in (turn on every service that sells or uses it)" Style="{StaticResource Caption}" />
                         <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Areas}">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:AreaChoice">
@@ -68,7 +159,7 @@
                     </HorizontalStackLayout>
 
                     <VerticalStackLayout Spacing="8" IsVisible="{Binding IsNew}">
-                        <Label Text="Barcode (a store barcode is filled in; scan the maker's barcode to replace it, or clear it for none)" Style="{StaticResource Caption}" />
+                        <Label Text="Barcode (a barcode of your own is filled in; scan the maker's barcode to replace it, or clear it for none)" Style="{StaticResource Caption}" />
                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                             <Entry Text="{Binding FirstBarcode}" Placeholder="Scan or type" />
                             <Grid Grid.Column="2">
@@ -78,7 +169,7 @@
                             </Grid>
                             <Button Grid.Column="1" Text="Make one" Style="{StaticResource SecondaryButton}" Command="{Binding GenerateBarcodeCommand}" />
                         </Grid>
-                        <Label Text="Price for all stores (optional)" Style="{StaticResource Caption}" />
+                        <Label Text="Price for all branches (optional)" Style="{StaticResource Caption}" />
                         <Entry Text="{Binding FirstPrice}" Placeholder="e.g. 25.00" Keyboard="Numeric" />
                     </VerticalStackLayout>
 
@@ -86,42 +177,11 @@
                     <Button Text="Deactivate / reactivate" Style="{StaticResource SecondaryButton}" Command="{Binding ToggleActiveCommand}"
                             IsVisible="{Binding IsExisting}" />
                 </VerticalStackLayout>
-            </Border>
-
-            <!-- Label: barcode, QR code and details, to print or save as a picture -->
-            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasLabel}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Barcode label" FontAttributes="Bold" />
-                    <Picker Title="Label shows" ItemsSource="{Binding LabelStyles}" SelectedItem="{Binding SelectedLabelStyle, Mode=TwoWay}" />
-                    <Border x:Name="LabelCard" Padding="16" BackgroundColor="White" Stroke="#DDDDDD" StrokeShape="RoundRectangle 4"
-                            HorizontalOptions="Center" WidthRequest="320">
-                        <VerticalStackLayout Spacing="6">
-                            <Label Text="{Binding Label.Name, x:DataType=vm:ProductEditViewModel}" TextColor="Black" FontAttributes="Bold"
-                                   HorizontalTextAlignment="Center" LineBreakMode="WordWrap" />
-                            <Label Text="{Binding Label.PriceText, x:DataType=vm:ProductEditViewModel}" TextColor="Black" FontSize="22"
-                                   FontAttributes="Bold" HorizontalTextAlignment="Center" />
-                            <Image Source="{Binding LabelBarcodeImage}" HeightRequest="80" Aspect="Fill" IsVisible="{Binding ShowLabelBars}" />
-                            <Label Text="{Binding Label.Code, x:DataType=vm:ProductEditViewModel}" TextColor="Black" HorizontalTextAlignment="Center"
-                                   IsVisible="{Binding LabelHasCode}" />
-                            <Image Source="{Binding LabelQrImage}" HeightRequest="120" WidthRequest="120" HorizontalOptions="Center"
-                                   IsVisible="{Binding ShowLabelQr}" />
-                            <Label Text="{Binding Label.Sku, StringFormat='SKU {0}', x:DataType=vm:ProductEditViewModel}" TextColor="Black"
-                                   HorizontalTextAlignment="Center" />
-                        </VerticalStackLayout>
-                    </Border>
-                    <Label Text="This product has no barcode yet. Add one below (or tap Make one) to get a barcode or QR code."
-                           Style="{StaticResource Caption}" IsVisible="{Binding LabelHasNoCode}" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                        <Button Text="Print label" Command="{Binding PrintLabelCommand}" />
-                        <Button Grid.Column="1" Text="Save as image" Style="{StaticResource SecondaryButton}" Clicked="OnSaveLabelClicked" />
-                    </Grid>
-                </VerticalStackLayout>
-            </Border>
+            </controls:FoldSection>
 
             <!-- Units and prices -->
-            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsExisting}">
+            <controls:FoldSection Title="Units and pack sizes" Detail="Piece, pack, box or sack" IsVisible="{Binding IsExisting}">
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Units and prices" FontAttributes="Bold" />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding UnitRows}" Spacing="8">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:ProductUnitRow">
@@ -146,66 +206,12 @@
                         <Entry Grid.Column="1" Text="{Binding PackQuantity}" Placeholder="holds how many base units" Keyboard="Numeric" />
                         <Button Grid.Column="2" Text="Add" Command="{Binding AddPackSizeCommand}" />
                     </Grid>
-
-                    <Label Text="Set a price" FontAttributes="Bold" Margin="0,8,0,0" IsVisible="{Binding CanSetPrices}" />
-                    <VerticalStackLayout Spacing="8" IsVisible="{Binding CanSetPrices}">
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                            <Picker Title="Unit" ItemsSource="{Binding ProductUnits}" SelectedItem="{Binding PriceUnit, Mode=TwoWay}" />
-                            <Entry Grid.Column="1" Text="{Binding NewPrice}" Placeholder="Price incl. VAT" Keyboard="Numeric" />
-                        </Grid>
-                        <HorizontalStackLayout Spacing="8">
-                            <Switch IsToggled="{Binding PriceForThisStore}" VerticalOptions="Center" />
-                            <Label Text="Only for this store" VerticalOptions="Center" />
-                        </HorizontalStackLayout>
-                        <HorizontalStackLayout Spacing="8">
-                            <Switch IsToggled="{Binding PriceLater}" VerticalOptions="Center" />
-                            <Label Text="Start on a later date" VerticalOptions="Center" />
-                            <DatePicker Date="{Binding PriceDate, Mode=TwoWay}" IsVisible="{Binding PriceLater}" />
-                        </HorizontalStackLayout>
-                        <Button Text="Save price" Command="{Binding SetPriceCommand}" IsEnabled="{Binding IsNotBusy}" />
-                        <Button Text="This store: use the all-stores price again" Style="{StaticResource SecondaryButton}"
-                                Command="{Binding UseAllStoresPriceCommand}" />
-                    </VerticalStackLayout>
                 </VerticalStackLayout>
-            </Border>
-
-            <!-- SC/PWD and returns -->
-            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsExisting}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="SC/PWD discount and returns" FontAttributes="Bold" />
-                    <HorizontalStackLayout Spacing="8">
-                        <Switch IsToggled="{Binding ScPwdQualified}" VerticalOptions="Center" />
-                        <Label Text="SC/PWD 20% item (medicine, meals): 20% off and no VAT" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <HorizontalStackLayout Spacing="8">
-                        <Switch IsToggled="{Binding Bnpc}" VerticalOptions="Center" />
-                        <Label Text="Basic necessity (rice, oil, etc.): SC/PWD 5% up to the weekly cap" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <HorizontalStackLayout Spacing="8">
-                        <Switch IsToggled="{Binding Returnable}" VerticalOptions="Center" />
-                        <Label Text="Can be returned" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <Button Text="Save these settings" Command="{Binding SaveComplianceFlagsCommand}" IsVisible="{Binding CanManage}" />
-                </VerticalStackLayout>
-            </Border>
-
-            <!-- Computers and gadgets: serial numbers, specs, warranty -->
-            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding ShowGadget}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Serial numbers, specs and warranty" FontAttributes="Bold" />
-                    <Picker Title="Serial numbers" ItemsSource="{Binding SerialKinds}" SelectedIndex="{Binding SerialKindIndex, Mode=TwoWay}" />
-                    <Label Text="Specs" Style="{StaticResource Caption}" />
-                    <Editor Text="{Binding Specs, Mode=TwoWay}" Placeholder="e.g. 16GB DDR5 6000, CL36" AutoSize="TextChanges" MaxLength="1000" />
-                    <controls:WarrantyEntryView BindingContext="{Binding Warranty}" />
-                    <Label Text="Leave both boxes blank to use the warranty of the category. Type 0 for no warranty." Style="{StaticResource Caption}" />
-                    <Button Text="Save these details" Command="{Binding SaveGadgetCommand}" IsVisible="{Binding CanManage}" />
-                </VerticalStackLayout>
-            </Border>
+            </controls:FoldSection>
 
             <!-- Wholesale price breaks -->
-            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsExisting}">
+            <controls:FoldSection Title="Wholesale prices" Detail="A lower price from a number of units" IsVisible="{Binding IsExisting}">
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Wholesale prices (quantity breaks)" FontAttributes="Bold" />
                     <Label Text="From this quantity of the unit, the till uses this price (e.g. 10 SACK and up at 1,150). Leave rows empty to remove."
                            Style="{StaticResource Caption}" />
                     <Picker Title="Unit" ItemsSource="{Binding ProductUnits}" SelectedItem="{Binding BreakUnit, Mode=TwoWay}" />
@@ -221,26 +227,11 @@
                     </VerticalStackLayout>
                     <Button Text="Save wholesale prices" Command="{Binding SaveBreaksCommand}" IsVisible="{Binding CanSetPrices}" />
                 </VerticalStackLayout>
-            </Border>
-
-            <!-- Photo -->
-            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsExisting}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Photo (shown on the till tile)" FontAttributes="Bold" />
-                    <Image Source="{Binding PhotoPath}" HeightRequest="128" WidthRequest="128" HorizontalOptions="Start" Aspect="AspectFit"
-                           IsVisible="{Binding HasPhoto}" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding CanManage}">
-                        <Button Text="Add photo (camera or file)" Command="{Binding ChoosePhotoCommand}" />
-                        <Button Grid.Column="1" Text="Remove photo" Style="{StaticResource SecondaryButton}" Command="{Binding RemovePhotoCommand}"
-                                IsVisible="{Binding HasPhoto}" />
-                    </Grid>
-                </VerticalStackLayout>
-            </Border>
+            </controls:FoldSection>
 
             <!-- Barcodes -->
-            <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsExisting}">
+            <controls:FoldSection Title="Barcodes" Detail="Add, make or remove a barcode" IsVisible="{Binding IsExisting}">
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Barcodes" FontAttributes="Bold" />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding BarcodeRows}" Spacing="4">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:ProductBarcodeRow">
@@ -273,7 +264,80 @@
                     </Grid>
                     <Button Text="Add barcode" Command="{Binding AddBarcodeCommand}" />
                 </VerticalStackLayout>
-            </Border>
+            </controls:FoldSection>
+
+            <!-- Label: barcode, QR code and details, to print or save as a picture -->
+            <controls:FoldSection Title="Barcode label" Detail="Print it, or save it as a picture" IsVisible="{Binding HasLabel}">
+                <VerticalStackLayout Spacing="8">
+                    <Picker Title="Label shows" ItemsSource="{Binding LabelStyles}" SelectedItem="{Binding SelectedLabelStyle, Mode=TwoWay}" />
+                    <Border x:Name="LabelCard" Padding="16" BackgroundColor="White" Stroke="#DDDDDD" StrokeShape="RoundRectangle 4"
+                            HorizontalOptions="Center" WidthRequest="320">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{Binding Label.Name, x:DataType=vm:ProductEditViewModel}" TextColor="Black" FontAttributes="Bold"
+                                   HorizontalTextAlignment="Center" LineBreakMode="WordWrap" />
+                            <Label Text="{Binding Label.PriceText, x:DataType=vm:ProductEditViewModel}" TextColor="Black" FontSize="22"
+                                   FontAttributes="Bold" HorizontalTextAlignment="Center" />
+                            <Image Source="{Binding LabelBarcodeImage}" HeightRequest="80" Aspect="Fill" IsVisible="{Binding ShowLabelBars}" />
+                            <Label Text="{Binding Label.Code, x:DataType=vm:ProductEditViewModel}" TextColor="Black" HorizontalTextAlignment="Center"
+                                   IsVisible="{Binding LabelHasCode}" />
+                            <Image Source="{Binding LabelQrImage}" HeightRequest="120" WidthRequest="120" HorizontalOptions="Center"
+                                   IsVisible="{Binding ShowLabelQr}" />
+                            <Label Text="{Binding Label.Sku, StringFormat='SKU {0}', x:DataType=vm:ProductEditViewModel}" TextColor="Black"
+                                   HorizontalTextAlignment="Center" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label Text="This product has no barcode yet. Add one below (or tap Make one) to get a barcode or QR code."
+                           Style="{StaticResource Caption}" IsVisible="{Binding LabelHasNoCode}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Print label" Command="{Binding PrintLabelCommand}" />
+                        <Button Grid.Column="1" Text="Save as image" Style="{StaticResource SecondaryButton}" Clicked="OnSaveLabelClicked" />
+                    </Grid>
+                </VerticalStackLayout>
+            </controls:FoldSection>
+
+            <!-- Photo -->
+            <controls:FoldSection Title="Photo" Detail="Shown on the Sell screen" IsVisible="{Binding IsExisting}">
+                <VerticalStackLayout Spacing="8">
+                    <Image Source="{Binding PhotoPath}" HeightRequest="128" WidthRequest="128" HorizontalOptions="Start" Aspect="AspectFit"
+                           IsVisible="{Binding HasPhoto}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding CanManage}">
+                        <Button Text="Add photo (camera or file)" Command="{Binding ChoosePhotoCommand}" />
+                        <Button Grid.Column="1" Text="Remove photo" Style="{StaticResource SecondaryButton}" Command="{Binding RemovePhotoCommand}"
+                                IsVisible="{Binding HasPhoto}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </controls:FoldSection>
+
+            <!-- Computers and gadgets: serial numbers, specs, warranty -->
+            <controls:FoldSection Title="Serial numbers, specs and warranty" Detail="For computers, phones and gadgets" IsVisible="{Binding ShowGadget}">
+                <VerticalStackLayout Spacing="8">
+                    <Picker Title="Serial numbers" ItemsSource="{Binding SerialKinds}" SelectedIndex="{Binding SerialKindIndex, Mode=TwoWay}" />
+                    <Label Text="Specs" Style="{StaticResource Caption}" />
+                    <Editor Text="{Binding Specs, Mode=TwoWay}" Placeholder="e.g. 16GB DDR5 6000, CL36" AutoSize="TextChanges" MaxLength="1000" />
+                    <controls:WarrantyEntryView BindingContext="{Binding Warranty}" />
+                    <Label Text="Leave both boxes blank to use the warranty of the category. Type 0 for no warranty." Style="{StaticResource Caption}" />
+                    <Button Text="Save these details" Command="{Binding SaveGadgetCommand}" IsVisible="{Binding CanManage}" />
+                </VerticalStackLayout>
+            </controls:FoldSection>
+
+            <!-- SC/PWD and returns -->
+            <controls:FoldSection Title="SC/PWD discount and returns" Detail="Which discount it gets, and if it can come back" IsVisible="{Binding IsExisting}">
+                <VerticalStackLayout Spacing="8">
+                    <HorizontalStackLayout Spacing="8">
+                        <Switch IsToggled="{Binding ScPwdQualified}" VerticalOptions="Center" />
+                        <Label Text="SC/PWD 20% item (medicine, meals): 20% off and no VAT" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="8">
+                        <Switch IsToggled="{Binding Bnpc}" VerticalOptions="Center" />
+                        <Label Text="Basic necessity (rice, oil, etc.): SC/PWD 5% up to the weekly cap" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="8">
+                        <Switch IsToggled="{Binding Returnable}" VerticalOptions="Center" />
+                        <Label Text="Can be returned" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Button Text="Save these settings" Command="{Binding SaveComplianceFlagsCommand}" IsVisible="{Binding CanManage}" />
+                </VerticalStackLayout>
+            </controls:FoldSection>
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

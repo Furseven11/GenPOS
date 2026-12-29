@@ -36,7 +36,7 @@ echo "Version: $(git -C "$APP" log -1 --format='%h %s')"
 
 echo "== Image"
 docker build -q -t tindahanmate/api:local -f "$APP/deployment/cloud/api.Dockerfile" "$APP" >/dev/null
-docker build -q -t tindahanmate/portal:local -f "$APP/deployment/cloud/portal.Dockerfile" "$APP" >/dev/null
+docker build -q -t tindahanmate/portal:local --build-arg "TM_VERSION=$(git -C "$APP" log -1 --format='%cs %h')" -f "$APP/deployment/cloud/portal.Dockerfile" "$APP" >/dev/null
 docker build -q -t tindahanmate/provider:local -f "$APP/deployment/cloud/provider.Dockerfile" "$APP" >/dev/null
 
 if [[ ! -f $ENV_FILE ]]; then

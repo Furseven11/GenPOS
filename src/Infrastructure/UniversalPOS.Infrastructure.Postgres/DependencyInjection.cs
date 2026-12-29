@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<UniversalPOS.Application.Sync.ICloudTransferStore, CloudTransferStore>();
         services.AddScoped<UniversalPOS.Application.Sync.ICloudGadgetStore, CloudGadgetStore>();
         services.AddScoped<UniversalPOS.Application.Sync.ICloudStockLog, CloudStockLog>();
+        services.AddScoped<ICloudDeviceLogStore, CloudDeviceLogStore>();
         services.AddScoped<UniversalPOS.Application.Sync.ICloudStockHolds, CloudStockHolds>();
         services.AddScoped<ICloudDeviceStore, CloudDeviceStore>();
         services.AddScoped<IAccountStore, AccountStore>();
@@ -46,6 +47,10 @@ public static class DependencyInjection
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalReportQueries, Portal.PortalReportQueries>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalVisits, Portal.PortalVisits>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalCatalogStore, Portal.PortalCatalogStore>();
+        services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalSupplierStore, Portal.PortalSupplierStore>();
+        services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalStockStore, Portal.PortalStockStore>();
+        services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalDraftStore, Portal.PortalDraftStore>();
+        services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalDeviceLogs, Portal.PortalDeviceLogs>();
         return services;
     }
 

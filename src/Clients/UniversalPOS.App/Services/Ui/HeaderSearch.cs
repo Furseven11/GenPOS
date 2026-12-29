@@ -157,7 +157,7 @@ public sealed partial class HeaderSearch(CommandRunner runner, Func<string, IDic
         }
         else if (hit.Mode is { } mode)
         {
-            parameters = new Dictionary<string, object> { [Routes.TypeParameter] = mode };
+            parameters = new Dictionary<string, object> { [mode == Routes.CountMode ? Routes.ModeParameter : Routes.TypeParameter] = mode };
         }
 
         await open(hit.Destination, parameters);

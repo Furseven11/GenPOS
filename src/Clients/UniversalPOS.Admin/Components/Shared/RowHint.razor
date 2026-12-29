@@ -1,0 +1,10 @@
+@* Above a list whose rows open with a double click (js/popup.js). Without script the name is a plain link. *@
+<p class="row-hint needs-script"><span class="by-mouse">Double-click</span><span class="by-touch">Double-tap</span> @What to @Do.</p>
+
+@code {
+    [Parameter]
+    public string What { get; set; } = "a line";
+
+    [Parameter]
+    public string Do { get; set; } = "open it";
+}

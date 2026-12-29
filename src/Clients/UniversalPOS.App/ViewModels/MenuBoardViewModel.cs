@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
+using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Food;
 using UniversalPOS.Domain.Food;
 
@@ -37,6 +38,9 @@ public sealed partial class MenuBoardViewModel(CommandRunner runner, INavigator 
     private bool _loaded;
 
     public ObservableCollection<BoardCategoryEditor> Categories { get; } = [];
+
+    /// <summary>The product categories above "Tap an item to add it"; <see cref="Categories"/> are the board's own.</summary>
+    public CategoryFilter Filter => field ??= new(FindAsync);
 
     /// <summary>Products found for "Add items": not in the chosen category yet.</summary>
     public ObservableCollection<FoodProductRef> Found { get; } = [];
@@ -101,6 +105,7 @@ public sealed partial class MenuBoardViewModel(CommandRunner runner, INavigator 
 
         IsChanged = !_settings.IsArranged && Categories.Count > 0;
         Select(Categories.FirstOrDefault());
+        await Filter.LoadAsync(Runner, null);
         await FindAsync();
     }
 
@@ -200,8 +205,10 @@ public sealed partial class MenuBoardViewModel(CommandRunner runner, INavigator 
     [RelayCommand]
     private async Task FindAsync()
     {
-        var text = SearchText;
-        var (rows, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<FastFoodHandler>().FindItemsAsync(text));
+        var (text, category) = (SearchText, Filter.SelectedId);
+        var (rows, error) = await Runner.RunAsync(async (sp, _) =>
+            await sp.GetRequiredService<FastFoodHandler>().FindItemsAsync(text,
+                categoryIds: category is { } id ? await sp.GetRequiredService<ItemCategories>().WithSubcategoriesAsync(id) : null));
         if (rows is null)
         {
             ErrorMessage = error;

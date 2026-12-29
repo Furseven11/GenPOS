@@ -59,6 +59,6 @@ Wrap these like the other admin commands (`sudo machinectl shell fursevenpos@ ..
 | What each plan includes | `plan list` |
 | Change the trial | `plan set TRIAL --days 45 --devices 2 --features credit` |
 | Make another plan | `plan set TWOSTORES --new --name "Two stores" --stores 2 --devices 4 --features all --grace 7` |
-| Forgotten password or lost phone | `portal-user reset --email owner@example.com`, only after you are sure it is the owner |
+| Lost phone (a forgotten password is reset on the sign-in page) | `portal-user reset --email owner@example.com`, only after you are sure it is the owner |
 
 Devices take a change with their next upload (about 2 minutes while online). No command deletes records.

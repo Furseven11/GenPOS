@@ -86,7 +86,7 @@ public sealed class ShiftHandler(
         var actor = await authorization.EnsureAsync(Permissions.CashShift, command.ApprovalId, cancellationToken);
         if (await cash.GetOpenAsync(actor.DeviceId, cancellationToken) is not null)
         {
-            throw new ValidationException("A shift is already open on this terminal.");
+            throw new ValidationException("A shift is already open on this counter.");
         }
 
         var now = clock.UtcNow;
@@ -316,7 +316,7 @@ public sealed class ShiftHandler(
     }
 
     private async Task<CashSession> RequireOpenAsync(Actor actor, CancellationToken ct) =>
-        await cash.GetOpenAsync(actor.DeviceId, ct) ?? throw new ValidationException("No shift is open on this terminal.");
+        await cash.GetOpenAsync(actor.DeviceId, ct) ?? throw new ValidationException("No shift is open on this counter.");
 
     /// <summary>One approval for the strongest missing right; the approving manager must also hold the others.</summary>
     private async Task<Actor> EnsureAllAsync(Actor actor, IReadOnlyList<string> needed, Guid? approvalId, CancellationToken ct)

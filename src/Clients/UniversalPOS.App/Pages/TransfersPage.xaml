@@ -7,12 +7,12 @@
              Title="Transfers">
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="700">
         <VerticalStackLayout Spacing="4">
-            <Label Text="Transfers between stores" Style="{StaticResource Title}" />
+            <Label Text="Transfers between branches" Style="{StaticResource Title}" />
             <Label Text="{Binding Summary}" Style="{StaticResource Caption}" IsVisible="{Binding HasSummary}" />
         </VerticalStackLayout>
         <VerticalStackLayout Grid.Row="1">
             <Button Text="New transfer" Command="{Binding NewCommand}" IsVisible="{Binding HasOtherStores}" />
-            <Label Text="Transfers need a second store. When another store of this business is added, it shows here after a sync."
+            <Label Text="Transfers need a second branch. When another branch of this business is added, it shows here after a sync."
                    Style="{StaticResource Caption}" IsVisible="{Binding OnlyOneStore}" />
         </VerticalStackLayout>
         <HorizontalStackLayout Grid.Row="2" Spacing="8">
