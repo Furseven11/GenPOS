@@ -688,6 +688,8 @@ form[data-picking] > :not([data-picker]), .popup:has(form[data-picking]) .popup-
   .toast { left: 16px; right: 16px; width: auto; transform: none; }
   tr[data-row] td { padding-top: 13px; padding-bottom: 13px; }
   .row-end { width: 28px; }
+}
+
 /* Wallets and fees (docs/SPRINT-31.md): one line per kind of service; only the boxes of the chosen way show, all of them without :has() */
 .fee { display: grid; grid-template-columns: 110px 130px minmax(0, 1fr); gap: var(--tm-space-2) var(--tm-space-3); align-items: center; padding: var(--tm-space-3) 0; border-bottom: 1px solid var(--tm-border); font-size: var(--tm-text-sm); }
 .fee-kind { font-weight: 600; }
