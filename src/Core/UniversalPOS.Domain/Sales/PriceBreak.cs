@@ -90,6 +90,48 @@ public sealed record ActiveBreak(Quantity MinQuantity, Money Price);
 
 public static class PriceBreaks
 {
+    public const int MaxPerUnit = 5;
+
+    /// <summary>The breaks typed for one unit, checked and by minimum quantity. A larger quantity always has a lower price.</summary>
+    public static IReadOnlyList<ActiveBreak> Checked(IEnumerable<(decimal MinQuantity, decimal Price)> typed, string unitCode, int decimalPlaces)
+    {
+        ArgumentNullException.ThrowIfNull(typed);
+        var wanted = typed.OrderBy(b => b.MinQuantity).ToList();
+        if (wanted.Count > MaxPerUnit)
+        {
+            throw new DomainException($"At most {MaxPerUnit} price breaks per unit.");
+        }
+
+        if (wanted.Any(b => b.MinQuantity <= 0 || b.Price <= 0))
+        {
+            throw new DomainException("Each price break needs a quantity and a price more than zero.");
+        }
+
+        if (wanted.Select(b => b.MinQuantity).Distinct().Count() != wanted.Count)
+        {
+            throw new DomainException("Two price breaks have the same quantity.");
+        }
+
+        if (wanted.Zip(wanted.Skip(1)).Any(x => x.Second.Price >= x.First.Price))
+        {
+            throw new DomainException("A larger quantity should have a lower price.");
+        }
+
+        if (wanted.Any(b => decimal.Round(b.MinQuantity, decimalPlaces) != b.MinQuantity))
+        {
+            throw new DomainException($"{unitCode} takes at most {decimalPlaces} decimals.");
+        }
+
+        return wanted.Select(b => new ActiveBreak(new Quantity(b.MinQuantity), new Money(b.Price))).ToList();
+    }
+
+    /// <summary>The rows to add so that <paramref name="wanted"/> replaces <paramref name="current"/>; a null price removes that break.</summary>
+    public static IReadOnlyList<(Quantity MinQuantity, Money? Price)> Changes(IReadOnlyList<ActiveBreak> current, IReadOnlyList<ActiveBreak> wanted) =>
+        [
+            .. wanted.Where(w => !current.Contains(w)).Select(w => (w.MinQuantity, (Money?)w.Price)),
+            .. current.Where(c => wanted.All(w => w.MinQuantity != c.MinQuantity)).Select(c => (c.MinQuantity, (Money?)null)),
+        ];
+
     /// <summary>Breaks of one product unit in force at <paramref name="at"/>, by minimum quantity.</summary>
     public static IReadOnlyList<ActiveBreak> InForce(IEnumerable<PriceBreak> rows, DateTimeOffset at)
     {

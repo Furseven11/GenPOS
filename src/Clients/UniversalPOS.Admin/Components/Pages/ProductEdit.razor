@@ -103,6 +103,7 @@ else if (Product is { } p)
             }
         </section>
 
+        <div class="form-column">
         <section class="card">
             <h2 class="card-title">Prices</h2>
             <p class="muted small">A new price applies from now on; earlier sales keep the price they were sold at. Leave a branch's price empty to use the all-branches price.</p>
@@ -123,7 +124,7 @@ else if (Product is { } p)
                                 <td>@cell.Unit</td>
                                 <td class="num">
                                     <input name="@($"price.{cell.PriceListId}:{cell.UnitId}")" class="input input--num" inputmode="decimal"
-                                           value="@cell.Amount?.ToString("0.00", CultureInfo.InvariantCulture)" aria-label="@($"{cell.ListName} price per {cell.Unit}")"
+                                           value="@cell.Amount?.ToString("#,0.00", CultureInfo.InvariantCulture)" aria-label="@($"{cell.ListName} price per {cell.Unit}")"
                                            placeholder="@(cell.StoreId is null ? "0.00" : "all-branches price")" />
                                 </td>
                             </tr>
@@ -132,6 +133,17 @@ else if (Product is { } p)
                 </table>
             </div>
         </section>
+        <section class="card">
+            <h2 class="card-title">Quantity prices</h2>
+            <p class="muted small">Cheaper when a customer buys more, in all branches. The counters use the price by themselves. Empty a line to remove it.</p>
+            <input type="hidden" name="@BreakLines.ShownName" value="@BreakLines.Shown(p.QuantityPrices)" />
+            <QuantityPriceLines Units="BreakUnits(p)" Lines="Lines ?? BreakLines.Of(p.QuantityPrices)" />
+            @foreach (var note in p.QuantityNotes)
+            {
+                <p class="muted small card-note">@note</p>
+            }
+        </section>
+        </div>
         @if (p.Details is { } packs)
         {
             <section class="card span-all">
@@ -225,6 +237,9 @@ else if (Product is { } p)
 
     private string? Error { get; set; }
 
+    /// <summary>The quantity prices as typed, after an error.</summary>
+    private IReadOnlyList<BreakLine>? Lines { get; set; }
+
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
     private async Task LoadAsync()
@@ -240,6 +255,10 @@ else if (Product is { } p)
     }
 
     private static string Code(PortalProductEdit p, Guid? unit) => p.Units.FirstOrDefault(u => u.Id == unit)?.Code ?? "unit";
+
+    /// <summary>The units it is sold by, the one it is counted in first.</summary>
+    private static List<(string, string)> BreakUnits(PortalProductEdit p) =>
+        p.Prices.Select(c => (c.UnitId.ToString(), c.Unit)).Distinct().ToList();
 
     private static string Codes(PortalProductDetails d, Guid? unit) => string.Join(", ", d.Barcodes.Where(b => b.UnitId == unit).Select(b => b.Code));
 
@@ -266,12 +285,14 @@ else if (Product is { } p)
                 long.TryParse(form["version"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : -1,
                 form["name"].ToString(), form["receiptName"].ToString(), Guid.TryParse(form["category"], out var cat) ? cat : null,
                 form["active"].ToString() == "true", prices, Details(p, form, prices),
-                Typed(form["newCategory"]), Typed(form["newBrand"])));
+                Typed(form["newCategory"]), Typed(form["newBrand"]),
+                form.ContainsKey(BreakLines.ShownName) && p.BaseUnitId is { } unit ? new PortalBreaksSave(BreakLines.Read(form, unit), BreakLines.ReadShown(form)) : null));
             Saved = true;
         }
         catch (PortalCatalogException ex)
         {
             Error = ex.Message;
+            Lines = BreakLines.Typed(form);
         }
 
         await LoadAsync();

@@ -108,6 +108,7 @@
             </label>
         </section>
 
+        <div class="form-column">
         <section class="card">
             <h2 class="card-title">Unit and price</h2>
             <label class="field">
@@ -146,6 +147,13 @@
                 </table>
             </div>
         </section>
+
+        <section class="card">
+            <h2 class="card-title">Quantity prices (optional)</h2>
+            <p class="muted small">Cheaper when a customer buys more, in all branches. For a pack, add the pack below too.</p>
+            <QuantityPriceLines Units="BreakUnits(f)" Lines="Again ? BreakLines.Typed(Http.Request.Form) : []" />
+        </section>
+        </div>
 
         <section class="card span-all">
             <h2 class="card-title">Packs (optional)</h2>
@@ -200,6 +208,9 @@
 
     protected override async Task OnInitializedAsync() => Form = await Handler.FormAsync((await Auth).User.Actor());
 
+    private static List<(string, string)> BreakUnits(PortalProductForm f) =>
+        [(string.Empty, "The unit above"), .. f.Units.Select(u => (u.Id.ToString(), $"{u.Name} ({u.Code})"))];
+
     private bool Again => HttpMethods.IsPost(Http.Request.Method);
 
     private string? Typed(string key) => Again && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
@@ -249,7 +260,8 @@
                 Enum.TryParse<ProductType>(form["type"], out var type) && Enum.IsDefined(type) ? type : ProductType.Stock, Read("unit"), Read("tax"),
                 Guid.TryParse(form["category"], out var category) ? category : null, Typed("newCategory"), areas == BusinessArea.None ? null : areas,
                 form["override"].ToString() == "true", Typed("barcode"), FormNumbers.Money(form["price"], "the price"), prices, packs, openings,
-                Guid.TryParse(form["brand"], out var brand) ? brand : null, Typed("newBrand")));
+                Guid.TryParse(form["brand"], out var brand) ? brand : null, Typed("newBrand"),
+                BreakLines.Read(form, Read("unit"))));
         }
         catch (PortalCatalogException ex)
         {

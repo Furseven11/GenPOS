@@ -3,6 +3,12 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server: quantity prices on the owner portal (unreleased) — minor
+
+- *Products* and *Add product* on the owner portal have a table of quantity prices per unit, for all branches (docs/SPRINT-36.md). The counters charge them by
+  themselves; a change made on a counter shows on the portal. The product list shows them under the normal price.
+- No migration, no app update, no new package. No change to how a sale is priced, or to receipts and tax.
+
 ## App 0.40.0 and server: logs of each device on the owner portal (unreleased) — minor
 
 - New *Logs* page under Branches: what happened on every counter in plain words, newest first, by period or any one day, branch, counter, kind and person

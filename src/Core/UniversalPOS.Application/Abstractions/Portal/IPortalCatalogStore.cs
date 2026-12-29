@@ -1,9 +1,15 @@
+using UniversalPOS.Domain.Sales;
+
 namespace UniversalPOS.Application.Abstractions.Portal;
 
 // Sprint 10 Step 3: products and prices edited on the portal. The portal writes the server's master store
 // (sync.master_records), which every device of the business downloads. Always scoped to one business.
 
-public sealed record PortalProductRow(Guid Id, string Sku, string Name, string? CategoryName, string? Unit, bool IsActive, decimal? Price);
+public sealed record PortalProductRow(Guid Id, string Sku, string Name, string? CategoryName, string? Unit, bool IsActive, decimal? Price,
+    IReadOnlyList<PortalQuantityPrice> QuantityPrices);
+
+/// <summary>From this quantity of the unit up, each costs this much.</summary>
+public sealed record PortalQuantityPrice(string Unit, decimal From, decimal Price);
 
 public sealed record PortalNamed(Guid Id, string Name);
 
@@ -79,6 +85,9 @@ public interface IPortalCatalogStore
     Task<(string PayloadJson, long RowVersion)?> ProductAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PortalPrice>> PricesAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default);
+
+    /// <summary>All quantity price rows ever set for the product, also the ones that no longer count (see <see cref="PriceBreaks.InForce"/>).</summary>
+    Task<IReadOnlyList<PriceBreak>> PriceBreaksAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default);
 
     /// <summary>The categories that products use, with null when some have none.</summary>
     /// <param name="only">Look at these products alone; null = all.</param>
