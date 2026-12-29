@@ -226,10 +226,17 @@ public sealed class CompliancePersistenceTests : IAsyncLifetime
         var (med, pc) = await MedicineAsync();
         await SellAsync(med, pc, 1, 80, new SpecialDiscountInput("SC", "Warm Up", "WARM-0001"));
 
-        var watch = Stopwatch.StartNew();
-        await SellAsync(med, pc, 1, 80, new SpecialDiscountInput("SC", "Lola Remedios", "OSCA-12345"));
-        watch.Stop();
-        watch.ElapsedMilliseconds.ShouldBeLessThan(300);
+        // Median of three whole sales, for the same reason as the appends below: one slow tick on a shared runner must not decide.
+        var saleTimes = new List<long>();
+        for (var n = 0; n < 3; n++)
+        {
+            var watch = Stopwatch.StartNew();
+            await SellAsync(med, pc, 1, 80, new SpecialDiscountInput("SC", "Lola Remedios", "OSCA-12345"));
+            watch.Stop();
+            saleTimes.Add(watch.ElapsedMilliseconds);
+        }
+
+        saleTimes.Order().ElementAt(1).ShouldBeLessThan(300);
 
         // About a busy month: 3,000 documents of ~40 lines each.
         var tenant = await _db.WithDbAsync(db => db.Tenants.Select(t => t.Id).SingleAsync());
