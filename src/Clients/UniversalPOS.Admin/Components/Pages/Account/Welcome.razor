@@ -28,12 +28,12 @@ else
         <input type="hidden" name="username" autocomplete="username" value="@Invite.Email" />
         <label class="field">
             <span class="field-label">Password (at least 12 characters)</span>
-            <InputText @bind-Value="Input.Password" type="password" autocomplete="new-password" maxlength="128" class="input" />
+            <span class="input-wrap"><InputText @bind-Value="Input.Password" type="password" autocomplete="new-password" maxlength="128" class="input" /><ShowPassword /></span>
             <ValidationMessage For="() => Input.Password" class="field-error" />
         </label>
         <label class="field">
             <span class="field-label">Type it again</span>
-            <InputText @bind-Value="Input.Confirm" type="password" autocomplete="new-password" maxlength="128" class="input" />
+            <span class="input-wrap"><InputText @bind-Value="Input.Confirm" type="password" autocomplete="new-password" maxlength="128" class="input" /><ShowPassword /></span>
             <ValidationMessage For="() => Input.Confirm" class="field-error" />
         </label>
         @if (Invite.UserId is null)

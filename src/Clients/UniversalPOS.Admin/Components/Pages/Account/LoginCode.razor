@@ -31,7 +31,7 @@
                 <span class="muted">Next time, only your email and password. Don't tick this on a shared computer.</span></span>
         </label>
     }
-    <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+    <button type="submit" class="btn btn-primary btn-block"><Icon Name="login" /> Sign in</button>
 </EditForm>
 <p class="muted small"><a href="login">Back to email and password</a></p>
 
@@ -45,11 +45,15 @@
     [SupplyParameterFromQuery]
     private string? ReturnUrl { get; set; }
 
+    /// <summary>The owner ticked the box on the sign-in page.</summary>
+    [SupplyParameterFromQuery]
+    private bool Remember { get; set; }
+
     private string? Message { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
-        Input ??= new();
+        Input ??= new() { Remember = Remember };
         var user = await SignIn.GetTwoFactorAuthenticationUserAsync();
         if (user is null)
         {

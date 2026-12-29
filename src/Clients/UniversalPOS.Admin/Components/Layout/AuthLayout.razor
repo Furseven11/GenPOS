@@ -4,6 +4,19 @@
 
 @* The logo puts itself together once, when the sign-in page opens. The pages after it, and a wrong password, start with the logo complete. *@
 <div class="auth auth--owner @(Opening ? "auth--opening" : null)">
+    <main class="auth-main">
+        <div class="auth-card">
+            <div class="brand-row auth-brand">
+                <LiveLogo />
+                <div>
+                    <div class="brand-name">TindahanMate POS</div>
+                    <div class="brand-sub">Owner portal</div>
+                </div>
+            </div>
+            @Body
+            <p class="auth-maker muted small">Made by Fourseventechnology.com. <a href="@SignInMessages.PortfolioUrl(Configuration)" target="_blank" rel="noopener">See our portfolio</a></p>
+        </div>
+    </main>
     <aside class="auth-side">
         <div class="auth-hero">
             <LiveLogo />
@@ -33,19 +46,6 @@
             <label class="auth-still"><input type="checkbox" class="auth-still-box" /> <span>Stop animation</span></label>
         </div>
     </aside>
-    <main class="auth-main">
-        <div class="auth-card">
-            <div class="brand-row auth-brand">
-                <LiveLogo />
-                <div>
-                    <div class="brand-name">TindahanMate POS</div>
-                    <div class="brand-sub">Owner portal</div>
-                </div>
-            </div>
-            @Body
-            <p class="auth-maker muted small">Made by Fourseventechnology.com. <a href="@SignInMessages.PortfolioUrl(Configuration)" target="_blank" rel="noopener">See our portfolio</a></p>
-        </div>
-    </main>
 </div>
 
 @code {

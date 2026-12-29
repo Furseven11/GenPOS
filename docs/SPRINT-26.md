@@ -7,12 +7,15 @@ code at every sign-in. Portal only: no migration, no new package, no app update.
 
 - The logo is the owner's file, shape for shape (`LiveLogo.razor`; a test compares it with `favicon.svg`). The awnings come down, the goods appear,
   a receipt is printed. Then a new receipt every 10 seconds. *Stop animation* switches it off, and so does the reduced-motion setting of the device.
-- The sign-in panel is a third of the page. Three messages take turns in the rest, and the footer links to the portfolio. The words are in
+- The form is on a wide white card that lies over the edge of the navy panel, with a mail and a key icon in the boxes. The eye shows the password; it is
+  hidden again when the form is sent. All password boxes of the owner portal have it.
+- In the panel three messages take turns, and the footer links to the portfolio. The words are in
   `Portal/SignInMessages.cs`. The link is <https://fourseventechnology.com/portfolio/>; `PORTAL_PORTFOLIO_URL` in the server's `.env` changes it.
 
 ## 2. Remember this device
 
-1. At the code, the owner can tick *Remember this device for 30 days*. It is never ticked beforehand.
+1. At the code, the owner can tick *Remember this device for 30 days*. It is only ticked beforehand if the owner
+   ticked *Remember this device* on the sign-in page. Nothing is remembered before the code is accepted.
 2. In that browser the next sign-ins ask only for the email and password, or Google. After 30 days the code is asked once more.
 3. *Remembered devices* (account menu, top right) lists them with the last sign-in. *Forget* one, or *Sign out everywhere else* after a loss.
 

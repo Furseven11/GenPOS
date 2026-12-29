@@ -44,7 +44,7 @@ else
         </label>
         <label class="field">
             <span class="field-label">Password (at least 12 characters)</span>
-            <InputText @bind-Value="Input.Password" type="password" autocomplete="new-password" maxlength="128" class="input" />
+            <span class="input-wrap"><InputText @bind-Value="Input.Password" type="password" autocomplete="new-password" maxlength="128" class="input" /><ShowPassword /></span>
             <ValidationMessage For="() => Input.Password" class="field-error" />
         </label>
         <TermsBox />

@@ -33,6 +33,19 @@ public sealed partial class PortalRememberedDeviceTests(PortalFactory factory)
     }
 
     [Fact]
+    public async Task Box_on_the_sign_in_page_only_ticks_the_one_at_the_code()
+    {
+        await using var portal = OpenPortal();
+        var email = await OwnerAsync(portal);
+        var client = Client(portal);
+        var response = await PostAsync(client, "/login", new() { ["Input.Email"] = email, ["Input.Password"] = Password, ["Input.Remember"] = "true" });
+        var next = new Uri(new Uri("http://localhost"), response.Headers.Location!).PathAndQuery;
+        Regex.Match(await client.GetStringAsync(next), "<input[^>]*Input.Remember[^>]*>").Value.ShouldContain("checked");
+        Regex.Match(await client.GetStringAsync("/login/code"), "<input[^>]*Input.Remember[^>]*>").Value.ShouldNotContain("checked");
+        (await RowsAsync(portal, email)).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Remembered_device_needs_the_password_only_and_other_devices_still_need_the_code()
     {
         await using var portal = OpenPortal();

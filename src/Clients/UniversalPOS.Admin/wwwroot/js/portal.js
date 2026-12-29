@@ -252,6 +252,22 @@
         });
     }, true);
 
+    // The eye in a password box. What was shown is hidden again when the form is sent, so the browser saves it as a password.
+    function showPassword(eye, show) {
+        const word = show ? 'Hide password' : 'Show password';
+        eye.parentElement.querySelector('input').type = show ? 'text' : 'password';
+        eye.querySelector('.icon').textContent = show ? 'visibility_off' : 'visibility';
+        eye.setAttribute('aria-pressed', String(show));
+        eye.title = word;
+    }
+    document.addEventListener('click', function (e) {
+        const eye = e.target.closest && e.target.closest('[data-show-password]');
+        if (eye) { showPassword(eye, eye.getAttribute('aria-pressed') !== 'true'); }
+    });
+    document.addEventListener('submit', function (e) {
+        e.target.querySelectorAll('[data-show-password][aria-pressed="true"]').forEach(function (eye) { showPassword(eye, false); });
+    }, true);
+
     // The thin bar on top while the next page is on its way (it shows after a moment, so quick pages don't blink).
     document.addEventListener('click', function (e) {
         const a = e.target.closest && e.target.closest('a[href]');
