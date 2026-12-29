@@ -40,10 +40,25 @@
                                 }
                             </details>
                         }
+                        @if (EWallet)
+                        {
+                            <details class="nav-service" name="service" open="@(InEWallet || Services.Count == 0)">
+                                <summary class="nav-item" title="@(Slim ? "E-wallet & bills" : null)">
+                                    <Icon Name="ewallet" Look="dark" /><span class="nav-text">E-wallet &amp; bills</span><Icon Name="expand_more" />
+                                </summary>
+                                @foreach (var tool in PortalMenu.EWallet.Where(Shown))
+                                {
+                                    var here = InEWallet && tool.Href.Split('?')[0] == Path.Split('/', '?', '#')[0];
+                                    <a class="nav-item nav-item--sub @(here ? "active" : null)" href="@tool.Href" title="@(Slim ? $"{tool.Group}: {tool.Name}" : null)" aria-current="@(here ? "page" : null)">
+                                        <Icon Name="@tool.Icon" Look="dark" /><span class="nav-text">@tool.Name</span>
+                                    </a>
+                                }
+                            </details>
+                        }
                     }
                     @foreach (var item in group.Where(_ => group.Key != PortalMenu.Manage))
                     {
-                        var here = item == Here && Service is null;
+                        var here = item == Here && Service is null && !(EWallet && InEWallet);
                         <a class="nav-item @(here ? "active" : null)" href="@item.Href" title="@(Slim ? item.Name : null)" aria-current="@(here ? "page" : null)">
                             <Icon Name="@item.Icon" Look="dark" /><span class="nav-text">@item.Name</span>
                             @if (item.Href == "devices/parked" && Parked > 0)
@@ -208,9 +223,14 @@
     private BusinessArea? Service => PortalMenu.ServiceOf(Path) is { } s && Services.Contains(s) ? s
         : Services.Count == 1 && Path.Split('?', '#')[0].Split('/')[0] is "products" or "stock" && Here?.Href != "stock/receive" ? Services[0] : null;
 
-    private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "stock" or "customers" or "suppliers" or "staff" or "changes";
+    private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "stock" or "customers" or "suppliers" or "staff" or "changes" or PortalMenu.EWalletSetup;
 
-    private bool Shown(PortalMenuItem item) => Central || !item.Central;
+    /// <summary>E-wallet and bills is in the plan.</summary>
+    private bool EWallet { get; set; } = true;
+
+    private bool InEWallet => PortalMenu.IsEWallet(Path);
+
+    private bool Shown(PortalMenuItem item) => (Central || !item.Central) && (EWallet || item.Href != PortalMenu.EWalletSetup);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -227,6 +247,7 @@
                 Paused = account?.IsStopped(UniversalPOS.Domain.Licensing.PlanFeatures.Central) == true;
                 PlanName = account?.Plan.Name;
                 Services = BusinessAreas.Each(PortalBusinesses.Active(f => account?.Bought(f, Clock.UtcNow) ?? true)).ToList();
+                EWallet = account?.Bought(UniversalPOS.Domain.Licensing.PlanFeatures.EServices, Clock.UtcNow) ?? true;
                 Business = await Queries.BusinessNameAsync(tenant) ?? Business;
                 Zone = PortalPeriod.Zone((await Queries.StoresAsync(tenant)).FirstOrDefault()?.TimeZone);
                 Parked = (await Queries.ParkedAsync(tenant, 100)).Count;

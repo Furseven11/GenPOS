@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
@@ -303,7 +302,7 @@ public sealed partial class ServiceWalletsViewModel(
             return;
         }
 
-        var code = Code(name, _settings.Providers.Select(p => p.Code));
+        var code = ServiceSettings.NewCode(name, _settings.Providers.Select(p => p.Code));
         await SaveAsync(s => s with { Providers = [.. s.Providers, new EServiceProvider(code, name.Trim(), kinds[kind], wallet.Code)] }, $"{name.Trim()} added.");
     }
 
@@ -330,7 +329,7 @@ public sealed partial class ServiceWalletsViewModel(
             return;
         }
 
-        var code = Code(name, _settings.Wallets.Select(w => w.Code));
+        var code = ServiceSettings.NewCode(name, _settings.Wallets.Select(w => w.Code));
         await SaveAsync(s => s with { Wallets = [.. s.Wallets, new ServiceWalletSetting(code, name.Trim(), low)] }, $"{name.Trim()} added.");
     }
 
@@ -355,24 +354,6 @@ public sealed partial class ServiceWalletsViewModel(
     {
         var text = await navigator.PromptAsync("Services", message, "OK", 15);
         return Numbers.TryParse(text, out var value) && value >= 0 ? value : null;
-    }
-
-    private static string Code(string name, IEnumerable<string> taken)
-    {
-        var used = taken.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var stem = new string(name.Trim().ToUpperInvariant().Where(char.IsAsciiLetterOrDigit).Take(16).ToArray());
-        if (stem.Length == 0)
-        {
-            stem = "SVC";
-        }
-
-        var code = stem;
-        for (var i = 2; used.Contains(code); i++)
-        {
-            code = stem + "-" + i.ToString(CultureInfo.InvariantCulture);
-        }
-
-        return code;
     }
 
     private async Task SaveAsync(Func<ServiceSettings, ServiceSettings> change, string done)

@@ -11,6 +11,14 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Migration `S32_DeliveryDrafts` on the server only. Adds ZXing (free) as a script file for browsers without their own barcode reader. No app update. No
   change to receipts, totals or tax.
 
+## App 0.38.0 and server: e-wallet setup on the owner portal (unreleased) — minor
+
+- New *Wallets & fees* page: wallets, services, billers, service fees and load commissions are set once and reach every counter (docs/SPRINT-31.md).
+  Cash-in, cash-out, load and bills payments are still recorded on the counter.
+- Nothing changes on any counter until the owner saves the page the first time. After that a change on a counter reaches the portal and the others too.
+- Device migration `S31_ServiceSetup` changes no table (it reads the shared records again once). No server migration, no new package. No change to
+  receipts, totals or tax. Install the server first, then the app.
+
 ## App 0.37.0 and server: move a device to another branch (unreleased) — minor
 
 - The owner makes a code on the portal (Counters, the device, *Move to another branch*) and types it on the device (Settings, Cloud account). The device

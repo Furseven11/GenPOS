@@ -335,6 +335,9 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
             """, cancellationToken);
     }
 
+    public Task<bool> HasMasterAsync(Guid tenantId, string kind, Guid id, CancellationToken cancellationToken = default) =>
+        db.MasterRecords.AnyAsync(m => m.TenantId == tenantId && m.Kind == kind && m.Id == id, cancellationToken);
+
     public Task<MasterFileResult> FileMasterAsync(CloudMasterIn r, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(r);
