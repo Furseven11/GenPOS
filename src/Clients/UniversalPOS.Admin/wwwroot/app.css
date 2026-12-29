@@ -536,3 +536,30 @@ html[data-busy]::before {
 .span-top + .card { margin-top: var(--tm-space-5); }
 .take-back > summary { cursor: pointer; color: var(--tm-text-2); font-size: var(--tm-text-sm); }
 .take-back form { margin-top: var(--tm-space-2); }
+
+/* Pop-ups with a form (docs/SPRINT-31.md): head and buttons stay, the boxes scroll. A sheet from the bottom on phones. */
+.popup { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); margin: auto; padding: 0; border: 1px solid var(--tm-border); border-radius: var(--tm-radius-md); box-shadow: var(--tm-shadow-pop); background: var(--tm-surface); color: var(--tm-text); overflow: hidden; }
+.popup--wide { width: min(760px, calc(100vw - 32px)); }
+.popup::backdrop { background: var(--tm-shade); }
+.popup-frame { display: flex; flex-direction: column; max-height: calc(100dvh - 50px); margin: 0; padding: 0; border: 0; min-width: 0; }
+.popup-head { display: flex; align-items: center; justify-content: space-between; gap: var(--tm-space-3); padding: var(--tm-space-4) var(--tm-space-5); }
+.popup-head .card-title { margin: 0; font-size: var(--tm-text-lg); line-height: var(--tm-leading-lg); }
+.popup-close { display: grid; place-items: center; width: 40px; height: 40px; margin-right: -8px; border: 0; background: none; border-radius: var(--tm-radius-sm); color: var(--tm-text-soft); cursor: pointer; }
+.popup-close:hover { background: var(--tm-surface-soft); }
+.popup-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--tm-space-1) var(--tm-space-5) var(--tm-space-5); display: grid; gap: var(--tm-space-4); align-content: start; }
+.popup-body .halves { gap: var(--tm-space-4) var(--tm-space-5); align-items: end; }
+.popup-body .field { margin: 0; }
+.popup-body h3 { margin: var(--tm-space-2) 0 0; }
+.popup-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--tm-space-3); padding: var(--tm-space-4) var(--tm-space-5); border-top: 1px solid var(--tm-border); }
+.popup-ask { flex: 1; font-weight: 600; }
+.popup-foot [hidden] { display: none; }
+@media (max-width: 720px) {
+  .popup, .popup--wide { width: 100vw; max-width: none; max-height: 92dvh; margin: auto 0 0; border: 0; border-radius: 12px 12px 0 0; }
+  .popup-frame { max-height: 92dvh; }
+  .popup-head { position: relative; padding-top: var(--tm-space-5); }
+  .popup-head::before { content: ""; position: absolute; top: 8px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--tm-border); }
+  .popup .input, .popup-foot .btn { height: 48px; }
+  .popup-foot { display: grid; grid-template-columns: 1fr 1fr; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .popup-foot .btn { padding-left: var(--tm-space-2); padding-right: var(--tm-space-2); }
+  .popup-ask { grid-column: 1 / -1; }
+}

@@ -373,7 +373,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
                                        || string.Equals(p.Product.Name, text, StringComparison.OrdinalIgnoreCase)).ToList();
         if (hits.Count != 1)
         {
-            throw new PortalCatalogException(hits.Count == 0 ? $"\"{text}\" is not one of your stock items. Pick it from the list." : $"More than one item is called \"{text}\". Pick it from the list.");
+            throw new PortalCatalogException(hits.Count == 0 ? $"\"{text}\" is not one of your stock items. Pick it from the list, or add it with New product." : $"More than one item is called \"{text}\". Pick it from the list.");
         }
 
         // A name alone doesn't say sack or kilo, and a wrong guess would be fifty times off.

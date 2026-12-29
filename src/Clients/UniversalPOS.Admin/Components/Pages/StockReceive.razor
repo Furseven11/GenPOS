@@ -1,5 +1,6 @@
 @page "/stock/receive"
 @inject PortalStockHandler Handler
+@inject PortalNewProductHandler Products
 @inject NavigationManager Nav
 
 <PageTitle>Receive delivery · TindahanMate</PageTitle>
@@ -12,6 +13,11 @@
     </div>
 </div>
 
+@if (Added is not null)
+{
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> @Added is added and on the delivery below. Type its quantity and cost.</p>
+}
+
 @if (Error is not null)
 {
     <p class="alert alert--error" role="alert">@Error</p>
@@ -19,7 +25,7 @@
 
 @if (Form is { } f)
 {
-    @if (f.Stores.Count == 0 || f.Choices.Count == 0)
+    @if (f.Stores.Count == 0 || (f.Choices.Count == 0 && New is null))
     {
         <section class="card"><p class="empty">@(f.Stores.Count == 0 ? "No branches yet. They appear here after your first counter is linked." : "No stock items yet. Add a product first.")</p></section>
         return;
@@ -27,6 +33,8 @@
 
     <form method="post" @formname="receive" @onsubmit="SaveAsync" class="form form--page">
         <AntiforgeryToken />
+        @* Enter in a box presses the first button of a form: that has to be this one, not New product. *@
+        <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Receive into stock</button>
         <input type="hidden" name="id" value="@FormId" />
         <section class="card">
             <h2 class="card-title">Delivery</h2>
@@ -59,8 +67,14 @@
             </div>
         </section>
         <section class="card">
-            <h2 class="card-title">Items</h2>
-            <p class="muted small">Pick from the list, or scan or type a barcode or SKU. The cost is for one of the unit you picked, such as one sack.</p>
+            <div class="card-head">
+                <h2 class="card-title">Items</h2>
+                @if (New is not null)
+                {
+                    <button type="submit" class="btn btn-secondary" name="newitem" value="open" formnovalidate data-popup="new-item"><Icon Name="add" /> New product</button>
+                }
+            </div>
+            <p class="muted small">Pick from the list, or scan or type a barcode or SKU. The cost is for one of the unit you picked, such as one sack. Not in your products yet? Press <strong>New product</strong>; what you typed here stays.</p>
             @if (f.Services.Count > 0 || f.Categories.Count > 0)
             {
                 @* Only shortens the list of suggestions; needs scripts, so it stays hidden without them. *@
@@ -93,7 +107,7 @@
                             var n = i;
                             <tr>
                                 <td class="line-item" data-label="Item and unit"><input name="@($"item.{n}")" class="input" list="items" value="@Typed($"item.{n}")" maxlength="250" autocomplete="off" data-next aria-label="Item" /></td>
-                                <td data-label="Quantity" class="num"><input name="@($"quantity.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"quantity.{n}")" autocomplete="off" data-next aria-label="Quantity" /></td>
+                                <td data-label="Quantity" class="num"><input name="@($"quantity.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"quantity.{n}")" autofocus="@(n == FocusLine)" autocomplete="off" data-next aria-label="Quantity" /></td>
                                 <td data-label="Cost of one (₱)" class="num"><input name="@($"cost.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"cost.{n}")" autocomplete="off" data-next aria-label="Cost of one" /></td>
                             </tr>
                         }
@@ -128,6 +142,7 @@
             <button type="submit" class="btn btn-primary">Receive into stock</button>
             <a class="btn btn-secondary" href="stock">Cancel</a>
         </div>
+        @if (New is { } product) { <NewItemPopup Form="product" Open="PopupOpen" Error="@PopupError" /> }
     </form>
 }
 
@@ -151,16 +166,63 @@
 
     private string? Error { get; set; }
 
-    protected override async Task OnInitializedAsync() => Form = await Handler.ReceiveFormAsync((await Auth).User.Actor());
+    /// <summary>What the New product pop-up offers; null before the first counter has brought the units.</summary>
+    private PortalProductForm? New { get; set; }
+
+    private bool PopupOpen { get; set; }
+
+    private string? PopupError { get; set; }
+
+    private string? Added { get; set; }
+
+    /// <summary>The line that got the new product.</summary>
+    private int? FocusLine { get; set; }
+
+    private string? FocusItem { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        Form = await Handler.ReceiveFormAsync(actor);
+        New = await Products.FormAsync(actor) is { Units.Count: > 0 } form ? form : null;
+    }
 
     private static string Keys(BusinessArea services) => string.Join(' ', BusinessAreas.Each(services).Select(PortalServices.Key));
 
-    private string? Typed(string key) => HttpMethods.IsPost(Http.Request.Method) && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
+    private string? Typed(string key) => FocusLine is { } line && key == $"item.{line}" ? FocusItem : HttpMethods.IsPost(Http.Request.Method) && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
 
     private async Task SaveAsync()
     {
         var form = Http.Request.Form;
         FormId = Guid.TryParse(form["id"], out var id) ? id : FormId;
+        for (var i = 0; i < PortalStockHandler.MaxLines; i++)
+        {
+            if ($"{form[$"item.{i}"]}{form[$"quantity.{i}"]}{form[$"cost.{i}"]}".Trim().Length > 0)
+            {
+                Rows = Math.Min(PortalStockHandler.MaxLines, Math.Max(Rows, i + 2));
+            }
+        }
+
+        if (form["newitem"] == "open" && New is not null)
+        {
+            PopupOpen = true; // only without scripts; with them the pop-up opens on the page itself
+            return;
+        }
+
+        if (form["newitem"] == "add")
+        {
+            await AddItemAsync(form);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(form["new.name"]))
+        {
+            (PopupOpen, PopupError) = (true, "This product is not added yet. Press Add, or Cancel to leave it out.");
+            return;
+        }
+
         try
         {
             var lines = new List<PortalReceiveLine>();
@@ -172,7 +234,6 @@
                     continue;
                 }
 
-                Rows = Math.Max(Rows, i + 2);
                 if (item.Length == 0)
                 {
                     throw new PortalCatalogException($"Choose the item on line {i + 1}.");
@@ -199,5 +260,29 @@
         }
 
         Nav.NavigateTo($"stock/changes/{FormId}?saved=1");
+    }
+
+    /// <summary>Adds the product and puts it on the line it was opened for, or on the first empty one. The delivery itself is not saved yet.</summary>
+    private async Task AddItemAsync(IFormCollection form)
+    {
+        try
+        {
+            string Item(int i) => form[$"item.{i}"].ToString().Trim();
+            var line = int.TryParse(form["new.line"], NumberStyles.None, CultureInfo.InvariantCulture, out var asked) && asked < PortalStockHandler.MaxLines ? asked
+                : Enumerable.Range(0, PortalStockHandler.MaxLines).Where(i => Item(i).Length == 0).Cast<int?>().FirstOrDefault()
+                  ?? throw new PortalCatalogException($"This delivery is full ({PortalStockHandler.MaxLines} lines). Receive it first, then add the product.");
+            var product = NewItemPopup.Read(form);
+            await Products.CreateAsync((await Auth).User.Actor(), product);
+            await LoadAsync();
+            var unit = product.Packs is [var pack, ..] ? pack.UnitId : product.BaseUnitId;
+            FocusItem = Form!.Choices.First(c => c.ProductId == product.Id && c.UnitId == unit).Label;
+            FocusLine = line;
+            Rows = Math.Min(PortalStockHandler.MaxLines, Math.Max(Rows, line + 2));
+            Added = product.Name.Trim();
+        }
+        catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
+        {
+            (PopupOpen, PopupError) = (true, ex.Message);
+        }
     }
 }

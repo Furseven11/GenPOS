@@ -1,0 +1,148 @@
+@* A new product, added from the middle of a delivery (docs/SPRINT-31.md). It stands inside the delivery's own form, so the delivery comes along with
+   it and nothing typed there is lost. Its boxes are switched off while it is closed, so a delivery never sends them by accident. *@
+@using UniversalPOS.Domain.Catalog
+
+<dialog id="new-item" class="popup popup--wide" aria-labelledby="new-item-title" open="@Open">
+    <fieldset class="popup-frame" disabled="@(!Open)">
+        <div class="popup-head">
+            <h2 id="new-item-title" class="card-title">New product</h2>
+            <button type="button" class="popup-close" data-popup-close aria-label="Close"><Icon Name="close" /></button>
+        </div>
+        <div class="popup-body">
+            <input type="hidden" name="new.id" value="@Id" />
+            <input type="hidden" name="new.line" value="@Typed("new.line")" />
+            @if (Error is not null) { <p class="alert alert--error" role="alert">@Error</p> }
+            <label class="field">
+                <span class="field-label">Name</span>
+                <input name="new.name" class="input" value="@Typed("new.name")" maxlength="120" autocomplete="off" data-popup-first />
+            </label>
+            <div class="halves">
+                <label class="field">
+                    <span class="field-label">Barcode (optional)</span>
+                    <input name="new.barcode" class="input" value="@Typed("new.barcode")" maxlength="48" autocomplete="off" data-next />
+                </label>
+                <label class="field">
+                    <span class="field-label">SKU</span>
+                    <input name="new.sku" class="input" value="@(Typed("new.sku") ?? Form.Sku)" maxlength="40" autocomplete="off" data-popup-keep />
+                </label>
+                <label class="field">
+                    <span class="field-label">Counted and sold by</span>
+                    <select name="new.unit" class="input">
+                        @foreach (var u in Form.Units) { <option value="@u.Id" selected="@Chosen("new.unit", u.Id, u.Code == "PC")">@u.Name (@u.Code)</option> }
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="field-label">Selling price, all branches (₱, VAT included)</span>
+                    <input name="new.price" class="input" inputmode="decimal" value="@Typed("new.price")" placeholder="0.00" autocomplete="off" />
+                </label>
+                <label class="field">
+                    <span class="field-label">Category</span>
+                    <select name="new.category" class="input">
+                        <option value="">No category</option>
+                        @foreach (var c in Form.Categories) { <option value="@c.Id" selected="@Chosen("new.category", c.Id)">@c.Name</option> }
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="field-label">Or a new category</span>
+                    <input name="new.newcategory" class="input" value="@Typed("new.newcategory")" maxlength="100" autocomplete="off" />
+                </label>
+                <label class="field">
+                    <span class="field-label">Brand</span>
+                    <select name="new.brand" class="input">
+                        <option value="">No brand</option>
+                        @foreach (var b in Form.Brands) { <option value="@b.Id" selected="@Chosen("new.brand", b.Id)">@b.Name</option> }
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="field-label">Or a new brand</span>
+                    <input name="new.newbrand" class="input" value="@Typed("new.newbrand")" maxlength="100" autocomplete="off" />
+                </label>
+                <label class="field">
+                    <span class="field-label">Tax</span>
+                    <select name="new.tax" class="input">
+                        @foreach (var t in Form.Taxes) { <option value="@t.Id" selected="@Chosen("new.tax", t.Id, t.Code == DefaultTaxCategories.Vat)">@t.Name</option> }
+                    </select>
+                </label>
+            </div>
+            @if (Form.Areas.Count > 1)
+            {
+                <fieldset class="field field--set">
+                    <legend class="field-label">Show it under (none ticked: the usual place)</legend>
+                    @foreach (var a in Form.Areas)
+                    {
+                        <label class="check"><input type="checkbox" name="new.area" value="@a.Area" checked="@(Values("new.area").Contains(a.Area.ToString()))" /> <span>@a.Name</span></label>
+                    }
+                </fieldset>
+            }
+            <h3 class="field-label">Delivered in a bigger pack, such as a box or sack? (optional)</h3>
+            <div class="halves">
+                <label class="field">
+                    <span class="field-label">Pack</span>
+                    <select name="new.packunit" class="input">
+                        <option value="">None</option>
+                        @foreach (var u in Form.Units) { <option value="@u.Id" selected="@Chosen("new.packunit", u.Id)">@u.Name (@u.Code)</option> }
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="field-label">How many it holds</span>
+                    <input name="new.packholds" class="input" inputmode="decimal" value="@Typed("new.packholds")" placeholder="e.g. 24" autocomplete="off" />
+                </label>
+                <label class="field">
+                    <span class="field-label">Selling price of the pack (₱)</span>
+                    <input name="new.packprice" class="input" inputmode="decimal" value="@Typed("new.packprice")" placeholder="0.00" autocomplete="off" />
+                </label>
+                <label class="field">
+                    <span class="field-label">Barcode of the pack (optional)</span>
+                    <input name="new.packcode" class="input" value="@Typed("new.packcode")" maxlength="48" autocomplete="off" data-next />
+                </label>
+            </div>
+            <p class="muted small">Quantity and cost are typed on the delivery. Items with serial numbers are added on a counter.</p>
+        </div>
+        <div class="popup-foot">
+            <button type="button" class="btn btn-secondary" data-popup-close>Cancel</button>
+            <button type="submit" class="btn btn-primary" name="newitem" value="add" formnovalidate data-popup-enter>Add to the delivery</button>
+        </div>
+    </fieldset>
+</dialog>
+
+@code {
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public PortalProductForm Form { get; set; } = null!;
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>Kept when the pop-up comes back with a message, so sending it again adds one product.</summary>
+    private Guid Id => Guid.TryParse(Typed("new.id"), out var id) ? id : Guid.CreateVersion7();
+
+    /// <summary>What was typed, only while the pop-up comes back; after adding, the next one starts empty.</summary>
+    private string? Typed(string key) => Values(key) is [{ Length: > 0 } v, ..] ? v : null;
+
+    private string?[] Values(string key) => Open && HttpMethods.IsPost(Http.Request.Method) ? Http.Request.Form[key].ToArray() : [];
+
+    private bool Chosen(string key, Guid value, bool usual = false) => Typed(key) is { } typed ? typed == value.ToString() : usual;
+
+    /// <summary>Reads the boxes of a sent pop-up.</summary>
+    /// <exception cref="PortalCatalogException">A number is not a number.</exception>
+    internal static PortalProductNew Read(IFormCollection form)
+    {
+        string? Text(string key) => form[key].ToString() is { Length: > 0 } v ? v : null;
+        Guid? One(string key) => Guid.TryParse(form[key], out var v) ? v : null;
+        List<PortalNewPack> packs = One("new.packunit") is { } unit
+            ? [new PortalNewPack(unit, FormNumbers.Read(Text("new.packholds"), "how many the pack holds") ?? throw new PortalCatalogException("Type how many the pack holds."),
+                FormNumbers.Money(Text("new.packprice"), "a price"), Text("new.packcode"))]
+            : Text("new.packholds") is null && Text("new.packprice") is null && Text("new.packcode") is null ? []
+            : throw new PortalCatalogException("Choose a unit for the pack.");
+        var areas = form["new.area"].Aggregate(BusinessArea.None, (all, a) => Enum.TryParse<BusinessArea>(a, out var area) ? all | area : all);
+        return new PortalProductNew(One("new.id") ?? Guid.Empty, form["new.sku"].ToString(), Text("new.name") ?? throw new PortalCatalogException("Type the name."), null,
+            ProductType.Stock, One("new.unit") ?? Guid.Empty, One("new.tax") ?? Guid.Empty, One("new.category"), Text("new.newcategory"),
+            areas == BusinessArea.None ? null : areas, false, Text("new.barcode"), FormNumbers.Money(Text("new.price"), "the price"), new Dictionary<Guid, decimal>(),
+            packs, [], One("new.brand"), Text("new.newbrand"));
+    }
+}
