@@ -18,7 +18,7 @@
 
 @if (All.FirstOrDefault(s => s.Id == Added) is { } fresh)
 {
-    <p class="alert alert--ok" role="status"><Icon Name="success" /> @fresh.Name is added. Next: <a href="@($"devices?store={fresh.Id}#add")">make a code for its first counter</a>, and tick the branch for your people under <a href="staff">Staff</a>.</p>
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> <span>@fresh.Name is added. Next: <a href="@($"devices?store={fresh.Id}#add")">make a code for its first counter</a>, and tick the branch for your people under <a href="staff">Staff</a>.</span></p>
 }
 
 @if (All.Count == 0)

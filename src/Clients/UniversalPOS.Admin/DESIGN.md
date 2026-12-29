@@ -109,6 +109,18 @@ is `--tm-shadow-pop` for menus, the quick search and chart tips.
   Only its own shapes move, and at rest it equals the file. Behind the card the bars grow a little and the latest sales roll by. The pause button and
   the system's reduced-motion setting switch it all off.
 
+### Pop-up forms (Sprint 33)
+
+Short forms open over their list; long work (product, Receive delivery, a supplier's debts and payments) keeps its page. Every form still has its own
+page, and works there without script. To make a form a pop-up:
+
+- Link: `data-popup-link` on the *Edit* link (`RowEnd`), the name and the *Add* button; `data-row="{id}"` on the row, `data-under` with the parent's id.
+- Page: `<PopupHead Title Size>` (none 480 px, `mid` 560, `wide` 760) and `data-popup-part` on what goes in; `data-tab` makes tabs.
+- Buttons in `.form-foot`: Cancel (`data-popup-cancel`), then Save; *Delete…* is `.popup-only .popup-delete`. The words after saving are `data-popup-done`.
+- `.popup-only` and `.page-only` show something in one of the two. On a phone the pop-up is a sheet from the bottom with 48 px buttons.
+
+`js/popup.js` does this. Its dialogs carry `data-page`; those standing in a page already (`data-popup="id"`, Sprint 32) belong to `portal.js`.
+
 ## Script and security
 
 The Content-Security-Policy allows no inline styles or scripts: widths in bars are SVG attributes, helpers live in `wwwroot/js/portal.js`.

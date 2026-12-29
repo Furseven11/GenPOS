@@ -3,6 +3,14 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server: short edits in pop-up forms on the owner portal (unreleased) — minor
+
+- Category, brand, customer, supplier, branch, stock correction and low-stock warning open in a pop-up over the list, and the whole row opens it
+  (docs/SPRINT-33.md). The list stays in place and shows what was saved in green. Leaving with something typed asks first.
+- *Add category* takes its sub-categories and its products in the same form, saved with one button. Only products without a category are offered.
+- The list of categories shows sub-categories under their category, and how many products have none.
+- No migration, no new package, no app update. No change to receipts, totals or tax.
+
 ## Server: receive many items fast on the owner portal (unreleased) — minor
 
 - *Receive delivery*: scan barcodes one after another, with a scanner or the camera; quantity and cost can wait (docs/SPRINT-32.md).

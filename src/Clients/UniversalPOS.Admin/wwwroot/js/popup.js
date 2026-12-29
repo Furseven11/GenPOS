@@ -8,7 +8,7 @@
 (function () {
     'use strict';
     let open = null; // { box, url, before: Map(form, what it held), typed }
-    let after = null; // what to show once the list is fresh: { id, y }
+    let after = null; // what to show once the list is fresh: { y, and after a save: id, words }
 
     const guid = /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi;
     const text = function (form) { return new URLSearchParams(new FormData(form)).toString(); };
@@ -168,13 +168,11 @@
             box.dataset.page = '';
             box.setAttribute('aria-labelledby', 'popup-title');
             box.addEventListener('cancel', function (e) { e.preventDefault(); back(); }); // Esc, and Back on Android
+            document.body.append(box); // shut until it is filled
             open = { box: box, from: link, before: new Map(), typed: false };
         }
-        if (!fill(got.url, got.page)) { open = fresh ? null : open; location.assign(link.href); return; }
-        if (fresh) {
-            document.body.append(open.box);
-            open.box.showModal();
-        }
+        if (!fill(got.url, got.page)) { location.assign(link.href); return; }
+        if (fresh) { open.box.showModal(); }
         const first = open.box.querySelector('[autofocus]');
         if (first) { first.focus(); } else { open.box.querySelector('.popup-close').focus(); }
         // On a phone the keyboard would cover half of the form before it was read.
@@ -188,12 +186,12 @@
         const done = got.page.querySelector('[data-popup-done]'), to = new URL(got.url);
         if (to.pathname === location.pathname && to.href !== from.url) { // the list itself says what happened
             close();
+            after = { y: 0 };
             go(got.url);
         } else if (done) {
             const id = (to.pathname.match(guid) || []).pop();
             close();
-            say(done.textContent.trim().replace(/\s+/g, ' '));
-            after = { id: id, y: window.scrollY };
+            after = { id: id, y: window.scrollY, words: done.textContent.trim().replace(/\s+/g, ' ') };
             go(location.href);
         } else {
             const at = open.box.querySelector('[data-tab]:not([hidden])');
@@ -214,6 +212,7 @@
             const was = after;
             after = null;
             window.scrollTo(0, was.y);
+            if (was.words) { say(was.words); } // only now: a fresh page takes away what the server did not send
             document.querySelectorAll('tr[data-row]').forEach(function (row) {
                 row.classList.toggle('row--fresh', !!was.id && (row.dataset.row === was.id || row.dataset.under === was.id));
             });

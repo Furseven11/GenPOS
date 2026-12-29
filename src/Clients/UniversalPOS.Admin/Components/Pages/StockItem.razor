@@ -74,7 +74,7 @@ else if (View is { } v)
                 {
                     @if (v.CountWarnings.Count > 0)
                     {
-                        <p class="alert alert--info small before">@string.Join(", ", v.CountWarnings) @(v.CountWarnings.Count == 1 ? "has" : "have") not synced in the last minutes. Before using a count, sync @(v.CountWarnings.Count == 1 ? "it" : "them") first and open this page again.</p>
+                        <p class="alert alert--info small before">@string.Join(", ", v.CountWarnings) @(v.CountWarnings.Count == 1 ? "has" : "have") not synced in the last minutes. Before using a count, sync @(v.CountWarnings.Count == 1 ? "it" : "them") first and open this again.</p>
                     }
                     <form method="post" @formname="correct" @onsubmit="CorrectAsync" class="form">
                         <AntiforgeryToken />

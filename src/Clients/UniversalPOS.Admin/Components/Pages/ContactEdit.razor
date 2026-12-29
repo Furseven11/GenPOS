@@ -24,7 +24,7 @@ else
 
     <PopupHead Title="@(Contact is null ? Heading : IsCustomer ? "Edit customer" : "Edit supplier")" Size="wide">
         @HeadNote
-        @if (Contact is { } mine && !IsCustomer) { <a href="suppliers/@mine.Id#owed">What you owe and your payments</a> }
+        @if (Contact is { } mine && !IsCustomer) { @(" ") <a href="suppliers/@mine.Id#owed">What you owe and your payments</a> }
     </PopupHead>
     @if (Saved || Added)
     {

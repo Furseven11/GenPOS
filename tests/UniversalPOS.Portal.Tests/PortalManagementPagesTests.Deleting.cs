@@ -70,7 +70,7 @@ public sealed partial class PortalManagementPagesTests
         await SaveAsync("product-new-brand", await b.Client.GetStringAsync("/products/new"));
 
         var list = Text(await b.Client.GetStringAsync("/categories"));
-        list.ShouldMatch("Drinks › </span>\\s*<a class=\"row-link\"[^>]*>Cola");
+        list.ShouldMatch($"data-under=\"{drinks}\">\\s*<td class=\"step-1\">\\s*<a class=\"row-link\"[^>]*>Cola");
         await SaveAsync("categories", list);
         await SaveAsync("category", await b.Client.GetStringAsync($"/categories/{cola}"));
         var used = Text(await b.Client.GetStringAsync("/categories?show=used"));
