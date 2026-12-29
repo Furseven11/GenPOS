@@ -18,13 +18,13 @@ public partial class SignInPage : ContentPage
         viewModel.PropertyChanged += OnViewModelChanged;
 
         // Layout only: fade the screen out once sign-in has succeeded and Home is ready.
-        viewModel.LeaveAnimation = () => Motion.LeaveAsync(Frame);
+        viewModel.LeaveAnimation = () => Motion.LeaveAsync(SignInLayout);
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        await Motion.EnterAsync(Frame.Body);
+        await Motion.EnterAsync(SignInLayout.Body);
         await _viewModel.LoadAsync();
     }
 

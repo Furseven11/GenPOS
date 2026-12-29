@@ -10,7 +10,7 @@
              x:DataType="vm:SignInViewModel"
              BackgroundColor="{StaticResource PrimaryHover}"
              Title="Sign in">
-    <controls:SignInFrame x:Name="Frame">
+    <controls:SignInFrame x:Name="SignInLayout">
         <VerticalStackLayout Spacing="12">
             <Label Text="{Binding StoreName, StringFormat='Signing in to {0}'}" Style="{StaticResource SignInOnCard}" FontFamily="InterMedium"
                    IsVisible="{Binding StoreName, Converter={StaticResource IsStringNotNullOrEmptyConverter}}" />
