@@ -3,6 +3,13 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## 0.36.1: the new sign-in and lock screens on every device (unreleased) — minor
+
+- The PC, tablets and the Z108 get the sign-in and lock screens that phones have: curved light top, blue card, round logo, rounded boxes.
+  On a wide window the logo is beside the form, so the digits and the button fit a low screen. Low upright screens leave the logo out.
+- On a PC the PIN box is ready for typing after a name is picked and on the lock screen, and a keyboard can pick a name.
+- Same sign-in work and rules as before (names or username, PIN or password, lockout, auto sign-in, fingerprint). No migration, no server update.
+
 ## 0.36.0: new menu (unreleased) — minor
 
 - The menu is *Home, Sell, Manage, Whole business*. Under Manage every service has the same tools in the same order: Products, Stock, Orders, Reports,
