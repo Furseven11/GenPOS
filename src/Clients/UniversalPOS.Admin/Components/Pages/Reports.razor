@@ -378,10 +378,10 @@
                             {
                                 <tr>
                                     <td class="when">@Fmt.When(t.SentAt, v.Zone)</td>
-                                    <td>@t.Number</td>
+                                    <td><a href="transfers/@t.Id">@t.Number</a></td>
                                     <td>@t.FromStore</td>
                                     <td>@t.ToStore</td>
-                                    <td><Badge Kind="@TransferKind(t)" Text="@TransferStatus(t)" /></td>
+                                    <td><Badge Kind="@TransferWords.Kind(t)" Text="@TransferWords.Status(t)" /></td>
                                     <td>
                                         @t.Items
                                         @if (t.Missing.Length > 0) { <div class="muted small">Missing: @t.Missing</div> }
@@ -394,7 +394,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="muted small">Goods on the way are in neither branch's stock. Transfers are made, received and settled on the counters.</p>
+                <p class="muted small">Goods on the way are in neither branch's stock. Open a transfer to receive or settle it here; the counters can do it too. <a href="transfers">See all transfers</a></p>
             </section>
             break;
 
@@ -576,19 +576,6 @@
 
     private static string TabName(PortalReportTab tab) =>
         PortalMenu.Reports.First(r => PortalReportsView.Parse(r.Href.Split('=')[1]) == tab).Name;
-
-    private static string TransferStatus(PortalTransferRow t) => t.Problem switch
-    {
-        UniversalPOS.Domain.Inventory.StockTransferProblem.ReceivedTwice => "Received twice",
-        UniversalPOS.Domain.Inventory.StockTransferProblem.ReceivedAfterCancel => "Received after cancel",
-        _ => t.Late ? "Late" : UniversalPOS.Application.Inventory.StockTransferQueries.StatusText(t.Status),
-    };
-
-    private static string TransferKind(PortalTransferRow t) =>
-        t.Problem != UniversalPOS.Domain.Inventory.StockTransferProblem.None ? "error"
-        : t.Late || t.Status == UniversalPOS.Domain.Inventory.StockTransferStatus.Difference ? "warning"
-        : t.Status == UniversalPOS.Domain.Inventory.StockTransferStatus.Completed ? "success"
-        : "neutral";
 
     private static string ServiceKind(string kind) => kind switch
     {

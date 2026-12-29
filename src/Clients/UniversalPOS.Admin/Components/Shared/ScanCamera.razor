@@ -1,0 +1,18 @@
+@* The camera (js/receive.js). A pop-up like the others; it holds no boxes. *@
+<dialog id="scan-camera" class="popup" aria-labelledby="scan-camera-title">
+    <fieldset class="popup-frame">
+        <div class="popup-head">
+            <h2 id="scan-camera-title" class="card-title">Scan barcodes</h2>
+            <button type="button" class="popup-close" data-popup-close aria-label="Close"><Icon Name="close" /></button>
+        </div>
+        <div class="popup-body">
+            <div class="scan-view"><video data-scan-video playsinline muted></video></div>
+            <p class="scan-said" data-scan-said role="status">Hold a barcode in the frame.</p>
+            <ul class="scan-last" data-scan-last></ul>
+        </div>
+        <div class="popup-foot">
+            <button type="button" class="btn btn-secondary" data-scan-light aria-pressed="false" hidden>Light</button>
+            <button type="button" class="btn btn-primary" data-popup-close data-popup-first>Done</button>
+        </div>
+    </fieldset>
+</dialog>

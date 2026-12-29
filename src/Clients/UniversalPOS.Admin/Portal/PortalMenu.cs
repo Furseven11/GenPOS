@@ -18,6 +18,9 @@ public static class PortalMenu
 
     public const string EWalletSetup = "ewallet";
 
+    /// <summary>Only in the menu of a business with two or more branches.</summary>
+    public const string Transfers = "transfers";
+
     /// <summary>E-wallet and bills has no products or stock of its own: its wallets and fees (docs/SPRINT-31.md), and its report.</summary>
     public static readonly IReadOnlyList<PortalMenuItem> EWallet =
     [
@@ -50,6 +53,7 @@ public static class PortalMenu
         new("Whole business", "Customers & utang", "customers", "customers", true, "credit limit terms suki phone"),
         new("Whole business", "Suppliers", "suppliers", "bills", true, "vendors contact terms"),
         new("Whole business", "Receive delivery", "stock/receive", "suppliers", true, "supplier purchase incoming stock in"),
+        new("Whole business", "Transfers", Transfers, "sync", true, "send stock between branches move goods receive missing padala"),
         new("Whole business", "Staff", "staff", "staff", true, "cashiers users roles pin password"),
         new("Whole business", "All reports", "reports", "reports", Words: "profit"),
         new("Branches", "My branches", "stores", "home", Words: "stores overview devices tills counters"),
@@ -85,6 +89,7 @@ public static class PortalMenu
         new("Do", "Add a category", "categories/new", "add", true, "group new"),
         new("Do", "Add a brand", "brands/new", "add", true, "maker new"),
         new("Do", "Stock changes made here", "stock/changes", "readings", true, "deliveries corrections cancel"),
+        new("Do", "Send stock to another branch", "transfers/new", "add", true, "transfer new move goods"),
         new("Do", "Add a customer", "customers/new", "add", true, "utang credit new"),
         new("Do", "Add a supplier", "suppliers/new", "add", true, "vendor new"),
         new("Do", "Add a person", "staff/new", "add", true, "cashier staff new"),

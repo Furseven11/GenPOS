@@ -1,4 +1,4 @@
-// Receive delivery (docs/SPRINT-32.md): scan one barcode after another, with a scanner or the camera; the list is kept on the server while typing.
+// Receive delivery (docs/SPRINT-32.md) and New transfer (docs/SPRINT-37.md): scan one barcode after another, with a scanner or the camera; the list is kept on the server while typing.
 // The form works without this file: a barcode can be typed in every item box, and "Finish later" keeps the list.
 (function () {
     'use strict';
@@ -57,7 +57,7 @@
         if (!code) { return 'no'; }
         const known = lookUp(), label = known.codes.get(plain(code)) || (known.labels.has(code.toLowerCase()) ? code : null);
         if (!label && known.counter.has(plain(code))) {
-            say(known.counter.get(plain(code)) + ' has serial numbers. Receive it on a counter, where they are scanned.', 'warn');
+            say(known.counter.get(plain(code)) + ' has serial numbers. ' + (form().dataset.serials || 'Receive it on a counter, where they are scanned.'), 'warn');
             return 'no';
         }
 
@@ -69,6 +69,11 @@
             return 'there';
         }
 
+        if (!label && form().dataset.unknown) { // a transfer: only what the branch has
+            say(code + ' ' + form().dataset.unknown, 'warn');
+            return 'no';
+        }
+
         if (!label && document.getElementById('ask-new')) {
             ask(code);
             return 'ask';
@@ -76,7 +81,7 @@
 
         const row = rows().find(function (r) { return Array.from(r.querySelectorAll('input')).every(function (b) { return !b.value.trim(); }); });
         if (!row) {
-            say('The list is full (' + rows().length + ' lines). Receive this delivery, then start another.', 'warn');
+            say('The list is full (' + rows().length + ' lines). Save this one, then start another.', 'warn');
             return 'no';
         }
 
@@ -142,8 +147,18 @@
         if (more.length) { asking = more; showAsk(); }
     }
 
+    // How much of the item the sending branch has.
+    function showStock(row) {
+        const place = row.querySelector('[data-stock-here]');
+        if (!place) { return; }
+        const known = lookUp(), typed = itemBox(row).value.trim(), label = known.codes.get(plain(typed)) || typed;
+        const item = Array.from(document.getElementById('items').options).find(function (o) { return o.value.toLowerCase() === label.toLowerCase(); });
+        place.textContent = item ? item.dataset.stock : typed ? 'Not on the list' : '';
+    }
+
     // A line that is none of the products gets a button to add it.
     function check(row) {
+        showStock(row);
         const known = lookUp(), typed = itemBox(row).value.trim().toLowerCase();
         const missing = typed !== '' && !known.labels.has(typed) && !known.names.has(typed) && !known.codes.has(plain(typed)) && !known.counter.has(plain(typed));
         const note = row.querySelector('[data-line-new]');
@@ -279,7 +294,7 @@
 
     async function keep() {
         const f = form();
-        if (!f || stopped || f.dataset.sent) { return; }
+        if (!f || !f.dataset.keep || stopped || f.dataset.sent) { return; }
         if (sending) { again = true; return; }
         sending = true;
         const data = new FormData(f);

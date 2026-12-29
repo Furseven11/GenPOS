@@ -472,7 +472,7 @@ input[type="checkbox"]:not(.switch, .nav-toggle) { width: 18px; height: 18px; ma
   .search { flex: 1 1 100%; }
   .toolbar-note { margin: 0; }
   .table--form thead { display: none; }
-  .table--form, .table--form tbody, .table--form tr { display: block; }
+  .table--form, .table--form tbody, .table--form tfoot, .table--form tr { display: block; }
   .table--form tr { padding: var(--tm-space-3) 0; border-bottom: 1px solid var(--tm-border); }
   .table--form td { display: flex; align-items: center; justify-content: space-between; gap: var(--tm-space-3); padding: 4px 0; border: 0; text-align: left; }
   .table--form td:empty { display: none; }
@@ -593,6 +593,7 @@ html[data-busy]::before {
   .receive-table td:last-child .input { min-width: 150px; }
 }
 .savebar { align-items: center; }
+.stock-here { display: inline-block; padding-top: 10px; }
 .line-remove { position: absolute; top: 0; right: var(--tm-space-3); display: grid; place-items: center; width: 40px; height: 40px; margin-top: var(--tm-space-2); border: 0; background: none; border-radius: var(--tm-radius-sm); color: var(--tm-text-2); cursor: pointer; }
 .line-remove[hidden] { display: none; }
 .line-remove:hover { color: var(--tm-error-text); }

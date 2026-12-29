@@ -68,7 +68,7 @@ The owner decided on Dec 28, 2026 that portal work skips Beta while only testers
 
 ## 5. Later
 
-Quantity prices: done, docs/SPRINT-36.md. Still open: stock transfers, and settings per device (printer, scanner), which need an app update.
+Quantity prices: done, docs/SPRINT-36.md. Stock transfers: done, docs/SPRINT-37.md. Still open: items with serial numbers, and settings per device (printer, scanner), which need an app update.
 
 ## 6. Tests in the repository
 

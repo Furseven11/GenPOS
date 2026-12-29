@@ -30,7 +30,7 @@ top of 0.24.0. The owner's test is §4. The approved plan is the Claude Doc link
 
 ## 3. Limits in this version
 
-- No stock requests from a store, no transfers made on the portal, no QR on the slip, no expiry or lot numbers.
+- No stock requests from a store, no transfers made on the portal (added in docs/SPRINT-37.md), no QR on the slip, no expiry or lot numbers.
 - Transfers don't make supplier cost lots; the average cost is kept.
 - An item must be on the receiving device before it is received (it arrives with a normal sync).
 - The screens compile for the app but have not been run on Windows or the Z108 yet: that is what §4 is for.

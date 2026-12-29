@@ -117,6 +117,8 @@ BEGIN
     -- What a branch owes a supplier (docs/SPRINT-29.md): lines are only ever added.
     GRANT INSERT ON reporting.supplier_ledger TO tm_portal;
     GRANT UPDATE ON reporting.categories TO tm_portal;
+    -- Transfers made, received or settled on the portal (docs/SPRINT-37.md): steps are only ever added.
+    GRANT INSERT ON sync.transfer_events TO tm_portal;
     GRANT INSERT, UPDATE ON reporting.stock_balances, reporting.stock_levels TO tm_portal;
     GRANT INSERT, UPDATE ON reporting.customers, reporting.suppliers, organization.branches TO tm_portal;
     -- What the owner deletes and no record ever used (docs/SPRINT-28.md). Sales, stock movements and ledgers can't be deleted by anybody.

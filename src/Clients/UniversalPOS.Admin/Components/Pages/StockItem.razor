@@ -50,7 +50,7 @@ else if (View is { } v)
                                     <td>@Fmt.When(h.At, Zone)</td>
                                     <td>@StockWords.Movement(h.Type)@(h.Reason is null ? string.Empty : ", " + StockWords.Reason(h.Reason).ToLowerInvariant())</td>
                                     <td class="num"><strong>@StockWords.Change(h.Delta)</strong></td>
-                                    <td class="wide">@if (h.Number is not null) { <a href="stock/changes/@h.DocumentId">Portal, @h.Number</a> } else { @h.Device }</td>
+                                    <td class="wide">@if (h.Number is not null) { <a href="stock/changes/@h.DocumentId">Portal, @h.Number</a> } else if (h.TransferId is { } transfer) { <a href="transfers/@transfer">@(h.Device ?? "Portal"), transfer</a> } else { @(h.Device ?? "Portal") }</td>
                                 </tr>
                             }
                         </tbody>
