@@ -11,7 +11,7 @@
         <h1 class="page-title">@GroupWords.Title(Kind)</h1>
         <p class="muted">@(IsBrand ? "Who makes the product." : "Groups of products, such as Drinks or Feeds.") Shared by all your branches.</p>
     </div>
-    <a class="btn btn-primary" href="@Base/new"><Icon Name="add" /> Add @One</a>
+    <a class="btn btn-primary" href="@Base/new" data-popup-link><Icon Name="add" /> Add @One</a>
 </div>
 
 @if (Deleted is not null)
@@ -21,6 +21,10 @@
 
 @if (View is { } v)
 {
+    @if (v.WithoutCategory > 0)
+    {
+        <p class="alert alert--info alert--line"><Icon Name="products" /> <span><a href="products?category=@PortalServices.NoCategory">@GroupWords.Products(v.WithoutCategory)</a> @(v.WithoutCategory == 1 ? "has" : "have") no category yet. Open a category to put @(v.WithoutCategory == 1 ? "it" : "them") in.</span></p>
+    }
     <section class="card card--table">
         <div class="toolbar">
             <form method="get" action="@Base" class="filters" role="search">
@@ -42,23 +46,27 @@
                         <th scope="col">Name</th>
                         <th scope="col" class="num">Products</th>
                         <th scope="col" class="wide">Status</th>
+                        <th scope="col" class="actions"><span class="sr-only">Edit</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (v.Rows.Count == 0)
                     {
-                        <tr><td colspan="3" class="empty">@(v.Search is null && !v.UsedOnly ? $"No {Base} yet. Add one here or on a counter." : "Nothing matches.")</td></tr>
+                        <tr><td colspan="4" class="empty">@(v.Search is null && !v.UsedOnly ? $"No {Base} yet. Add one here or on a counter." : "Nothing matches.")</td></tr>
                     }
                     @foreach (var g in v.Rows)
                     {
-                        <tr>
-                            <td>
-                                @if (g.Path.Count > 0) { <span class="muted">@(string.Join(" › ", g.Path)) › </span> }
-                                <a class="row-link" href="@Base/@g.Id">@g.Name</a>
+                        // Under its category when that stands above it on this page; otherwise its path says where it belongs.
+                        var under = g.Path.Count > 0 && v.Rows.Any(r => r.Id == g.ParentId);
+                        <tr data-row="@g.Id" data-under="@g.ParentId">
+                            <td class="@(under ? g.Path.Count == 1 ? "step-1" : "step-2" : null)">
+                                @if (g.Path.Count > 0 && !under) { <span class="muted">@(string.Join(" › ", g.Path)) › </span> }
+                                <a class="row-link" href="@Base/@g.Id" data-popup-link>@g.Name</a>
                                 @if (!g.IsActive) { <div class="narrow muted small">Hidden</div> }
                             </td>
                             <td class="num">@if (g.Products > 0 && !IsBrand) { <a href="products?category=@g.Id">@Fmt.Count(g.Products)</a> } else { @(g.Products == 0 ? "—" : Fmt.Count(g.Products)) }</td>
                             <td class="wide"><Badge Kind="@(g.IsActive ? "success" : "neutral")" Text="@(g.IsActive ? "Active" : "Hidden")" /></td>
+                            <RowEnd Href="@($"{Base}/{g.Id}")" Name="@g.Name" />
                         </tr>
                     }
                 </tbody>

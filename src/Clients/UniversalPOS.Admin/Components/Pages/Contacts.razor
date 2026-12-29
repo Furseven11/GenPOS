@@ -10,7 +10,7 @@
         <h1 class="page-title">@Title</h1>
         <p class="muted">@(IsCustomers ? "Shared by all your branches. Charges and payments are made on the counter." : "Shared by all your branches. Open one to see what you owe and to record a payment.")</p>
     </div>
-    <a class="btn btn-primary" href="@Base/new"><Icon Name="add" /> Add @One</a>
+    <a class="btn btn-primary" href="@Base/new" data-popup-link><Icon Name="add" /> Add @One</a>
 </div>
 
 @if (Deleted is not null)
@@ -41,23 +41,25 @@
                         @if (IsCustomers) { <th scope="col" class="num wide">Credit limit</th> }
                         <th scope="col" class="wide">Terms</th>
                         <th scope="col" class="wide">Status</th>
+                        <th scope="col" class="actions"><span class="sr-only">Edit</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (v.Rows.Count == 0)
                     {
-                        <tr><td colspan="7" class="empty">@(v.Search is null ? $"No {Base} yet. Add one here or on a counter." : "Nothing matches.")</td></tr>
+                        <tr><td colspan="8" class="empty">@(v.Search is null ? $"No {Base} yet. Add one here or on a counter." : "Nothing matches.")</td></tr>
                     }
                     @foreach (var c in v.Rows)
                     {
-                        <tr>
-                            <td><a class="row-link" href="@Base/@c.Id">@c.Name</a><div class="narrow muted small">@c.Code@(c.Status == "Active" ? string.Empty : ", " + ContactWords.Status(c.Status).ToLowerInvariant())</div></td>
+                        <tr data-row="@c.Id">
+                            <td><a class="row-link" href="@Base/@c.Id" data-popup-link>@c.Name</a><div class="narrow muted small">@c.Code@(c.Status == "Active" ? string.Empty : ", " + ContactWords.Status(c.Status).ToLowerInvariant())</div></td>
                             <td class="muted wide">@c.Code</td>
                             <td class="wide">@(c.Phone ?? "—")</td>
-                            <td class="num">@ContactWords.Balance(c.Balance)</td>
+                            <td class="num">@if (IsCustomers || c.Balance == 0) { @ContactWords.Balance(c.Balance) } else { <a href="suppliers/@c.Id#owed">@ContactWords.Balance(c.Balance)</a> }</td>
                             @if (IsCustomers) { <td class="num wide">@(c.CreditLimit == 0 ? "Cash only" : Fmt.Peso(c.CreditLimit))</td> }
                             <td class="wide">@(c.TermsDays is { } days ? Fmt.Count(days) + (days == 1 ? " day" : " days") : "—")</td>
                             <td class="wide"><Badge Kind="@ContactWords.Badge(c.Status)" Text="@ContactWords.Status(c.Status)" /></td>
+                            <RowEnd Href="@($"{Base}/{c.Id}")" Name="@c.Name" />
                         </tr>
                     }
                 </tbody>

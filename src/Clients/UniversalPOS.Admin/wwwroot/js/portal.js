@@ -292,10 +292,11 @@
     // The thin bar on top while the next page is on its way (it shows after a moment, so quick pages don't blink).
     document.addEventListener('click', function (e) {
         const a = e.target.closest && e.target.closest('a[href]');
-        if (!a || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.target || a.hasAttribute('download')) { return; }
+        if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.target || a.hasAttribute('download')) { return; }
         if (a.origin !== location.origin || /\.(csv|apk|exe)$/.test(a.pathname) || (a.hash && a.pathname === location.pathname)) { return; }
         if (a.href !== location.href) { busy(); }
     });
+    window.addEventListener('tm:ready', ready); // js/popup.js has its answer
     window.addEventListener('pageshow', ready); // also when the Back button brings the old page back
 
     if (window.Blazor && window.Blazor.addEventListener) {

@@ -51,13 +51,13 @@
                     }
                     @foreach (var p in v.Rows)
                     {
-                        <tr>
+                        <tr data-row="@p.Id">
                             <td><a class="row-link" href="@EditLink(p.Id)">@p.Name</a><div class="narrow muted small">@p.Sku@(p.IsActive ? string.Empty : ", hidden")</div></td>
                             <td class="muted wide">@p.Sku</td>
                             <td class="wide">@(p.CategoryName ?? "—")</td>
                             <td class="num">@(p.Price is { } price ? Fmt.Peso(price) + (p.Unit is null ? string.Empty : " / " + p.Unit) : "—")</td>
                             <td class="wide">@if (p.IsActive) { <Badge Kind="success" Text="On sale" /> } else { <Badge Kind="neutral" Text="Hidden" /> }</td>
-                            <td class="actions"><a class="btn btn-quiet" href="@EditLink(p.Id)">Edit</a></td>
+                            <td class="actions row-end"><a class="btn btn-quiet wide" href="@EditLink(p.Id)">Edit</a><span class="narrow"><Icon Name="chevron_right" /></span></td>
                         </tr>
                     }
                 </tbody>

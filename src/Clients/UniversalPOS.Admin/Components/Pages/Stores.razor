@@ -11,7 +11,7 @@
         <p class="muted">Each branch with its counters. Stock and prices belong to a branch, so a change there reaches all its counters.</p>
     </div>
     <div class="button-row">
-        <a class="btn btn-primary" href="stores/new"><Icon Name="add" /> Add a branch</a>
+        <a class="btn btn-primary" href="stores/new" data-popup-link><Icon Name="add" /> Add a branch</a>
         <a class="btn btn-secondary" href="devices#add"><Icon Name="add" /> Add a counter</a>
     </div>
 </div>
@@ -37,7 +37,7 @@
                 <a class="btn btn-secondary btn-small" href="stock/receive?store=@s.Id">Receive delivery</a>
                 <a class="btn btn-secondary btn-small" href="@($"?store={s.Id}")">Sales</a>
                 <a class="btn btn-secondary btn-small" href="modules">Modules</a>
-                <a class="btn btn-secondary btn-small" href="stores/@s.Id">Edit</a>
+                <a class="btn btn-secondary btn-small" href="stores/@s.Id" data-popup-link>Edit</a>
             </div>
         </div>
         @if (own.Count == 0)

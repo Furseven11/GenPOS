@@ -22,23 +22,24 @@
     </div>
 </div>
 
+<PopupHead Title="@(Branch is null ? Heading : "Edit branch")">@(Branch is null ? "It has its own stock, sales and counters." : $"Code {Branch.Code}. The code stays, because records carry it.")</PopupHead>
 @if (Saved is not null && !Again)
 {
-    <p class="alert alert--ok" role="status"><Icon Name="success" /> Saved. Online counters have it within moments.</p>
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> <span data-popup-done>@Heading is saved. Online counters have it within moments.</span></p>
 }
 @if (Error is not null)
 {
-    <p class="alert alert--error" role="alert">@Error</p>
+    <p class="alert alert--error" role="alert" data-popup-part>@Error</p>
 }
 
-<form method="post" @formname="branch" @onsubmit="SaveAsync" class="form form--page">
+<form method="post" @formname="branch" @onsubmit="SaveAsync" class="form form--page" data-popup-part>
     <AntiforgeryToken />
     <input type="hidden" name="id" value="@FormId" />
     <input type="hidden" name="version" value="@Version" />
     <section class="card card--narrow">
         <label class="field">
             <span class="field-label">Branch name</span>
-            <input name="name" class="input" value="@Value("name", Branch?.Name)" maxlength="200" required autocomplete="off" />
+            <input name="name" class="input" value="@Value("name", Branch?.Name)" maxlength="200" required autocomplete="off" autofocus />
         </label>
         @if (Branch is null)
         {
@@ -52,9 +53,9 @@
             <input name="address" class="input" value="@Value("address", Branch?.Address)" maxlength="500" autocomplete="off" />
         </label>
     </section>
-    <div class="button-row savebar">
+    <div class="button-row savebar popup-foot">
+        <a class="btn btn-secondary" href="stores" data-popup-cancel>Cancel</a>
         <button type="submit" class="btn btn-primary">@(Branch is null ? "Add branch" : "Save")</button>
-        <a class="btn btn-secondary" href="stores">Cancel</a>
     </div>
 </form>
 

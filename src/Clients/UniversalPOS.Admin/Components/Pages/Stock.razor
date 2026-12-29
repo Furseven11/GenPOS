@@ -58,14 +58,14 @@
                     @foreach (var i in v.Rows)
                     {
                         var link = $"stock/{store.Id}/{i.ProductId}" + (v.Filter.Chosen.Service is { } sv ? "?service=" + PortalServices.Key(sv) : string.Empty);
-                        <tr>
-                            <td><a class="row-link" href="@link">@i.Name</a><div class="narrow muted small">@i.Sku</div></td>
+                        <tr data-row="@i.ProductId">
+                            <td><a class="row-link" href="@link" data-popup-link>@i.Name</a><div class="narrow muted small">@i.Sku</div></td>
                             <td class="muted wide">@i.Sku</td>
                             <td class="num"><strong>@FormNumbers.Text(i.OnHand)</strong> @i.Unit</td>
                             <td class="num wide">@Fmt.Peso(i.AverageCost)</td>
                             <td class="num wide">@(i.ReorderLevel > 0 ? FormNumbers.Text(i.ReorderLevel) : "—")</td>
                             <td class="wide">@if (i.OnHand <= 0) { <Badge Kind="error" Text="@(i.OnHand < 0 ? "Below zero" : "Out")" /> } else if (i.ReorderLevel > 0 && i.OnHand <= i.ReorderLevel) { <Badge Kind="warning" Text="Low" /> } else { <Badge Kind="success" Text="In stock" /> }</td>
-                            <td class="actions"><a class="btn btn-quiet" href="@link">Open</a></td>
+                            <RowEnd Href="@link" Name="@i.Name" Text="Correct" />
                         </tr>
                     }
                 </tbody>

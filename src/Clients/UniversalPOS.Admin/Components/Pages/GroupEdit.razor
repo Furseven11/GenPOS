@@ -18,60 +18,114 @@ else
     <div class="page-head">
         <div>
             <h1 class="page-title">@Heading</h1>
-            <p class="muted">@(Edit is { } known ? GroupWords.Products(known.Group.Products) + ". " : string.Empty)Used by all your branches.</p>
+            <p class="muted">@Note</p>
         </div>
         @if (Edit is { Group.Products: > 0 } && !IsBrand) { <a class="btn btn-secondary" href="products?category=@Id"><Icon Name="products" /> See its products</a> }
     </div>
 
+    <PopupHead Title="@(Edit is null ? Heading : "Edit " + GroupWords.One(Kind))" Size="@(IsBrand ? null : "mid")">@Note</PopupHead>
     @if (Saved || Added)
     {
-        <p class="alert alert--ok" role="status"><Icon Name="success" /> <span>@(Added ? "Added." : "Saved.") Online counters have it within moments. <a href="@Base/new">Add another @GroupWords.One(Kind)</a></span></p>
+        <p class="alert alert--ok" role="status"><Icon Name="success" /> <span><span data-popup-done>@DoneText</span> <a href="@Base/new">Add another @GroupWords.One(Kind)</a></span></p>
     }
 
     @if (Error is not null)
     {
-        <p class="alert alert--error" role="alert">@Error</p>
+        <p class="alert alert--error" role="alert" data-popup-part>@Error</p>
     }
 
-    <form method="post" @formname="group" @onsubmit="SaveAsync" class="form">
+    <form method="post" @formname="group" @onsubmit="SaveAsync" class="form card card--narrow" data-popup-part data-group-form="@Self" data-new-ids="@(HasMore ? string.Join(' ', NewIds.Skip(1)) : null)"
+          data-without="@Without.Total" data-more="@(Without.Total > Without.Rows.Count ? "1" : null)">
         <AntiforgeryToken />
         <input type="hidden" name="id" value="@FormId" />
         <input type="hidden" name="version" value="@Version" />
-        <section class="card card--narrow">
+        <label class="field">
+            <span class="field-label">Name</span>
+            <input name="name" class="input" value="@Value("name", Edit?.Group.Name)" maxlength="100" required autocomplete="off" autofocus />
+        </label>
+        @if (Edit is not null && Parents.Count > 0)
+        {
             <label class="field">
-                <span class="field-label">Name</span>
-                <input name="name" class="input" value="@Value("name", Edit?.Group.Name)" maxlength="100" required autocomplete="off" />
+                <span class="field-label">Inside another category (optional)</span>
+                <select name="parent" class="input">
+                    <option value="">No, it stands by itself</option>
+                    @foreach (var p in Parents)
+                    {
+                        <option value="@p.Id" selected="@(Value("parent", Edit.Group.ParentId?.ToString()) == p.Id.ToString())">@p.Name</option>
+                    }
+                </select>
             </label>
-            @if (Parents.Count > 0)
-            {
-                <label class="field">
-                    <span class="field-label">Under another category (optional)</span>
-                    <select name="parent" class="input">
-                        <option value="">None, it stands by itself</option>
-                        @foreach (var p in Parents)
-                        {
-                            <option value="@p.Id" selected="@(Value("parent", Edit?.Group.ParentId?.ToString()) == p.Id.ToString())">@p.Name</option>
-                        }
-                    </select>
-                </label>
-            }
-            else if (Edit is { HasChildren: true } parent)
-            {
-                <input type="hidden" name="parent" value="@parent.Group.ParentId" />
-                <p class="muted small">It has sub-categories, so it stays where it is.</p>
-            }
-            @if (Edit is { } e)
-            {
-                <label class="check">
-                    <input type="checkbox" name="active" value="true" checked="@(Again ? Http.Request.Form["active"] == "true" : e.Group.IsActive)" />
-                    <span>Active (untick to hide it on the counters)</span>
-                </label>
-            }
-            <div class="button-row">
-                <button type="submit" class="btn btn-primary">@(Edit is null ? Heading : "Save")</button>
-                <a class="btn btn-secondary" href="@Base">Cancel</a>
+        }
+        else if (Edit is { } parent)
+        {
+            <input type="hidden" name="parent" value="@parent.Group.ParentId" />
+        }
+        @if (HasMore)
+        {
+            <div class="field">
+                <span class="field-label">Sub-categories (optional)</span>
+                <div class="lines">
+                    @foreach (var c in Edit?.Children ?? [])
+                    {
+                        <div class="line" data-sub="@c.Id" data-had="@c.Products">
+                            <div><strong>@c.Name</strong><span class="muted" data-sub-count>@GroupWords.Products(c.Products)</span></div>
+                            <button type="button" class="btn btn-quiet needs-script" data-pick>Add products</button>
+                            <a class="line-end" href="@Base/@c.Id" data-popup-link aria-label="@($"Open {c.Name}")"><Icon Name="chevron_right" /></a>
+                        </div>
+                    }
+                    @foreach (var c in TypedSubs)
+                    {
+                        <div class="line" data-sub="@c.Id">
+                            <div><strong>@c.Name</strong><span class="muted" data-sub-count></span></div>
+                            <button type="button" class="btn btn-quiet needs-script" data-pick>Choose products</button>
+                            <button type="button" class="line-end needs-script" data-sub-remove aria-label="@($"Take {c.Name} off")"><Icon Name="close" /></button>
+                            <input type="hidden" name="@($"sub.{c.Id}")" value="@c.Name" />
+                        </div>
+                    }
+                    <div class="line line--add">
+                        <input name="@($"sub.{NewIds[0]}")" class="input" maxlength="100" placeholder="New sub-category" aria-label="New sub-category" autocomplete="off" data-sub-new />
+                        <button type="button" class="btn btn-secondary needs-script" data-sub-add>Add</button>
+                    </div>
+                </div>
+                <template data-sub-line>
+                    <div class="line">
+                        <div><strong></strong><span class="muted" data-sub-count></span></div>
+                        <button type="button" class="btn btn-quiet" data-pick>Choose products</button>
+                        <button type="button" class="line-end" data-sub-remove><Icon Name="close" /></button>
+                        <input type="hidden" />
+                    </div>
+                </template>
             </div>
-        </section>
+        }
+        @if (!IsBrand)
+        {
+            <div class="field needs-script">
+                <span class="field-label" data-own-name>Products in it</span>
+                <div class="lines">
+                    <div class="line" data-sub="@Self" data-had="@(Edit?.Group.Products ?? 0)">
+                        <div class="muted" data-sub-count></div>
+                        <button type="button" class="btn btn-quiet" data-pick>Choose products</button>
+                    </div>
+                </div>
+            </div>
+            <PickProducts Pick="Without" />
+            @foreach (var (target, product) in TypedPuts)
+            {
+                <input type="hidden" name="@($"put.{target}")" value="@product" data-put />
+            }
+        }
+        @if (Edit is { } e)
+        {
+            <label class="check">
+                <input type="checkbox" name="active" value="true" checked="@(Again ? Http.Request.Form["active"] == "true" : e.Group.IsActive)" />
+                <span>Active (untick to hide it on the counters)</span>
+            </label>
+        }
+        <div class="button-row popup-foot">
+            @if (Edit is not null) { <a class="popup-only popup-delete" href="@Base/@Id/delete" data-popup-link>Delete…</a> }
+            <a class="btn btn-secondary" href="@Base" data-popup-cancel>Cancel</a>
+            <button type="submit" class="btn btn-primary">@(Edit is null ? Heading : "Save")</button>
+        </div>
     </form>
     @if (Edit is not null) { <DeleteLink Href="@($"{Base}/{Id}/delete")" What="@GroupWords.One(Kind)" /> }
 }
@@ -92,9 +146,52 @@ else
     [SupplyParameterFromQuery(Name = "saved")]
     private string? SavedMark { get; set; }
 
+    /// <summary>How many sub-categories and products were saved with it, for the message.</summary>
+    [SupplyParameterFromQuery(Name = "subs")]
+    private string? SubsMark { get; set; }
+
+    [SupplyParameterFromQuery(Name = "products")]
+    private string? ProductsMark { get; set; }
+
+    /// <summary>Typed in the search of the product list, when there are more products than the page holds (js/category.js).</summary>
+    [SupplyParameterFromQuery(Name = "find")]
+    private string? Find { get; set; }
+
     private PortalGroupEdit? Edit { get; set; }
 
     private IReadOnlyList<PortalNamed> Parents { get; set; } = [];
+
+    private PortalGroupPick Without { get; set; } = new([], 0);
+
+    /// <summary>Ids for sub-categories typed in this form. They come with the page, so a form sent twice adds them once.</summary>
+    private List<Guid> NewIds { get; } = Enumerable.Range(0, PortalGroupsHandler.MostChildren).Select(_ => Guid.CreateVersion7()).ToList();
+
+    /// <summary>What was typed and chosen, when the form comes back with a message.</summary>
+    private List<PortalNamed> TypedSubs { get; } = [];
+
+    private List<(Guid Target, Guid Product)> TypedPuts { get; } = [];
+
+    /// <summary>The id of the category itself, also while it is new.</summary>
+    private Guid Self => Edit?.Group.Id ?? FormId;
+
+    private bool HasMore => !IsBrand && Edit?.CanHaveChildren != false;
+
+    private string Note => Edit is not { } known ? "Used by all your branches."
+        : known.Children.Sum(c => c.Products) is > 0 and var below
+            ? $"{(known.Group.Products > 0 ? GroupWords.Products(known.Group.Products) + ", and " : string.Empty)}{GroupWords.Products(below)} in its sub-categories. Used by all your branches."
+            : $"{GroupWords.Products(known.Group.Products)}. Used by all your branches.";
+
+    private string DoneText
+    {
+        get
+        {
+            _ = int.TryParse(SubsMark, out var subs);
+            _ = int.TryParse(ProductsMark, out var products);
+            var with = new[] { subs == 1 ? "1 sub-category" : subs > 1 ? $"{subs} sub-categories" : null, products > 0 ? GroupWords.Products(products) : null }.Where(w => w is not null);
+            var text = string.Join(" and ", with);
+            return $"{Heading} is {(Added ? "added" : "saved")}{(text.Length > 0 ? ", with " + text : string.Empty)}. Online counters have it within moments.";
+        }
+    }
 
     private Guid FormId { get; set; } = Guid.CreateVersion7();
 
@@ -121,9 +218,13 @@ else
     protected override async Task OnInitializedAsync()
     {
         var actor = (await Auth).User.Actor();
+        if (!IsBrand)
+        {
+            Without = await Handler.PickAsync(actor, Address.Text(Find));
+        }
+
         if (Id is not { } id)
         {
-            Parents = await Handler.ParentsAsync(actor, Kind);
             return;
         }
 
@@ -152,16 +253,29 @@ else
         FormId = Guid.TryParse(form["id"], out var formId) ? formId : FormId;
         var actor = (await Auth).User.Actor();
         Guid? parent = Guid.TryParse(form["parent"], out var chosen) ? chosen : null;
+        foreach (var (key, values) in form)
+        {
+            if (key.StartsWith("sub.", StringComparison.Ordinal) && Guid.TryParse(key[4..], out var sub) && !string.IsNullOrWhiteSpace(values.ToString()))
+            {
+                TypedSubs.Add(new PortalNamed(sub, values.ToString().Trim()));
+            }
+            else if (key.StartsWith("put.", StringComparison.Ordinal) && Guid.TryParse(key[4..], out var target))
+            {
+                TypedPuts.AddRange(values.Select(v => Guid.TryParse(v, out var product) ? product : Guid.Empty).Where(p => p != Guid.Empty).Select(p => (target, p)));
+            }
+        }
+
+        var more = new PortalGroupMore(TypedSubs, TypedPuts.GroupBy(p => p.Target).ToDictionary(g => g.Key, g => (IReadOnlyCollection<Guid>)g.Select(p => p.Product).ToList()));
         try
         {
             if (Edit is { } e)
             {
                 Version = long.TryParse(form["version"], out var version) ? version : 0; // the one the page was opened with
-                await Handler.SaveAsync(actor, Kind, e.Group.Id, Version, form["name"], parent, form["active"] == "true");
+                await Handler.SaveAsync(actor, Kind, e.Group.Id, Version, form["name"], parent, form["active"] == "true", more);
             }
             else
             {
-                await Handler.AddAsync(actor, Kind, FormId, form["name"], parent);
+                await Handler.AddAsync(actor, Kind, FormId, form["name"], parent, more);
             }
         }
         catch (PortalCatalogException ex)
@@ -170,6 +284,7 @@ else
             return;
         }
 
-        Nav.NavigateTo(Edit is { } done ? $"{Base}/{done.Group.Id}?saved=1" : $"{Base}/{FormId}?added=1");
+        Nav.NavigateTo($"{Base}/{Self}?{(Edit is null ? "added" : "saved")}=1" + (TypedSubs.Count > 0 ? $"&subs={TypedSubs.Count}" : string.Empty)
+            + (TypedPuts.Count > 0 ? $"&products={TypedPuts.Count}" : string.Empty));
     }
 }

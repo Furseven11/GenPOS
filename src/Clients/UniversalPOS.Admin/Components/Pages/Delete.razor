@@ -18,11 +18,12 @@ else
     <a class="back" href="@Base/@p.Id"><Icon Name="arrow_back" /> @p.Name</a>
     @if (Error is not null)
     {
-        <p class="alert alert--error" role="alert">@Error</p>
+        <p class="alert alert--error" role="alert" data-popup-part>@Error</p>
     }
 
-    <section class="card card--narrow">
-        <h1 class="page-title">Delete @p.Name?</h1>
+    <PopupHead Title="@($"Delete {p.Name}?")" />
+    <section class="card card--narrow" data-popup-part>
+        <h1 class="page-title page-only">Delete @p.Name?</h1>
         @if (p.Completely)
         {
             <p class="alert alert--warn"><Icon Name="delete" /> <span><strong>This @One will be deleted completely.</strong> @Unused</span></p>
@@ -51,9 +52,9 @@ else
             <AntiforgeryToken />
             <input type="hidden" name="version" value="@p.RowVersion" />
             <input type="hidden" name="completely" value="@(p.Completely ? "true" : "false")" />
-            <div class="button-row">
+            <div class="button-row popup-foot">
+                <a class="btn btn-secondary" href="@Base/@p.Id" data-popup-cancel>Cancel</a>
                 <button type="submit" class="btn btn-danger">@(p.Completely ? "Delete completely" : "Remove from every list")</button>
-                <a class="btn btn-secondary" href="@Base/@p.Id">Cancel</a>
             </div>
         </form>
     </section>

@@ -22,25 +22,29 @@ else
         </div>
     </div>
 
+    <PopupHead Title="@(Contact is null ? Heading : IsCustomer ? "Edit customer" : "Edit supplier")" Size="wide">
+        @HeadNote
+        @if (Contact is { } mine && !IsCustomer) { <a href="suppliers/@mine.Id#owed">What you owe and your payments</a> }
+    </PopupHead>
     @if (Saved || Added)
     {
-        <p class="alert alert--ok" role="status"><Icon Name="success" /> @(Added ? "Added." : "Saved.") Online counters have it within moments.</p>
+        <p class="alert alert--ok" role="status"><Icon Name="success" /> <span data-popup-done>@Heading is @(Added ? "added" : "saved"). Online counters have it within moments.</span></p>
     }
 
     @if (Error is not null)
     {
-        <p class="alert alert--error" role="alert">@Error</p>
+        <p class="alert alert--error" role="alert" data-popup-part>@Error</p>
     }
 
-    <form method="post" @formname="contact" @onsubmit="SaveAsync" class="form form--page form--split">
+    <form method="post" @formname="contact" @onsubmit="SaveAsync" class="form form--page form--split" data-popup-part>
         <AntiforgeryToken />
         <input type="hidden" name="id" value="@FormId" />
         <input type="hidden" name="version" value="@Version" />
         <section class="card">
-            <h2 class="card-title">Details</h2>
+            <h2 class="card-title page-only">Details</h2>
             <label class="field">
                 <span class="field-label">Name</span>
-                <input name="name" class="input" value="@Value("name", D?.Name)" maxlength="100" required autocomplete="off" />
+                <input name="name" class="input" value="@Value("name", D?.Name)" maxlength="100" required autocomplete="off" autofocus />
             </label>
             @if (Contact is null)
             {
@@ -70,17 +74,19 @@ else
             </label>
         </section>
         <section class="card">
-            <h2 class="card-title">@(IsCustomer ? "Credit (utang)" : "Terms")</h2>
+            <h2 class="card-title page-only">@(IsCustomer ? "Credit (utang)" : "Terms")</h2>
             @if (IsCustomer)
             {
                 <label class="field">
-                    <span class="field-label">Credit limit at each branch (₱, empty or 0: cash only)</span>
-                    <input name="limit" class="input" inputmode="decimal" value="@Value("limit", D is { CreditLimit: > 0 } d ? FormNumbers.Text(d.CreditLimit) : null)" placeholder="0.00" autocomplete="off" />
+                    <span class="field-label">Credit limit at each branch (₱)</span>
+                    <input name="limit" class="input" inputmode="decimal" value="@Value("limit", D is { CreditLimit: > 0 } d ? FormNumbers.Text(d.CreditLimit) : null)" placeholder="0.00" autocomplete="off" aria-describedby="limit-hint" />
+                    <span class="field-hint" id="limit-hint">Empty or 0: cash only</span>
                 </label>
             }
             <label class="field">
-                <span class="field-label">@(IsCustomer ? "Days to pay (empty: no due date)" : "Days you have to pay (empty: pay on delivery)")</span>
-                <input name="terms" class="input" inputmode="numeric" value="@Value("terms", D?.TermsDays?.ToString(System.Globalization.CultureInfo.InvariantCulture))" autocomplete="off" />
+                <span class="field-label">@(IsCustomer ? "Days to pay" : "Days you have to pay")</span>
+                <input name="terms" class="input" inputmode="numeric" value="@Value("terms", D?.TermsDays?.ToString(System.Globalization.CultureInfo.InvariantCulture))" autocomplete="off" aria-describedby="terms-hint" />
+                <span class="field-hint" id="terms-hint">@(IsCustomer ? "Empty: no due date" : "Empty: pay on delivery")</span>
             </label>
             @if (Contact is { } c)
             {
@@ -92,15 +98,15 @@ else
                         <option value="Inactive" selected="@(Value("status", D?.Status) == "Inactive")">Hidden from the counter</option>
                     </select>
                 </label>
-                @if (IsCustomer) { <h3 class="field-label">Owes you</h3> }
+                @if (IsCustomer) { <h3 class="@("field-label" + (c.Balances.Count > 1 ? " span" : " page-only"))">Owes you</h3> }
                 @if (!IsCustomer) { }
                 else if (c.Balances.Count == 0)
                 {
-                    <p class="muted">Nothing.</p>
+                    <p class="muted page-only">Nothing.</p>
                 }
                 else
                 {
-                    <div class="table-wrap">
+                    <div class="@("table-wrap" + (c.Balances.Count > 1 ? " span" : " page-only"))">
                         <table class="table">
                             <thead><tr><th scope="col">Branch</th><th scope="col" class="num">Balance</th></tr></thead>
                             <tbody>
@@ -108,13 +114,14 @@ else
                             </tbody>
                         </table>
                     </div>
-                    <p class="muted small after">As uploaded by your counters. <a href="reports?tab=utang">See the report</a></p>
+                    <p class="muted small after page-only">As uploaded by your counters. <a href="reports?tab=utang">See the report</a></p>
                 }
             }
         </section>
-        <div class="button-row savebar">
+        <div class="button-row savebar popup-foot">
+            @if (Contact is { } gone) { <a class="popup-only popup-delete" href="@Base/@gone.Id/delete" data-popup-link>Delete…</a> }
+            <a class="btn btn-secondary" href="@Base" data-popup-cancel>Cancel</a>
             <button type="submit" class="btn btn-primary">@(Contact is null ? Heading : "Save")</button>
-            <a class="btn btn-secondary" href="@Base">Cancel</a>
         </div>
     </form>
     @if (!IsCustomer && Contact is { } paid) { <SupplierAccount SupplierId="@paid.Id" /> }
@@ -159,6 +166,11 @@ else
     private bool IsCustomer => ContactWords.Kind(Nav) == PortalContactKind.Customer;
 
     private string Base => IsCustomer ? "customers" : "suppliers";
+
+    /// <summary>Under the title of the pop-up, which leaves out the table of balances when there is only one.</summary>
+    private string HeadNote => Contact is not { } c ? "Used by all your branches."
+        : !IsCustomer || c.Balances is not [var one] ? $"Code {c.Code}."
+        : $"Code {c.Code}. {(one.Balance < 0 ? "Paid ahead" : "Owes you")} {Fmt.Peso(Math.Abs(one.Balance))} at {one.Store}.";
 
     private string Heading => Contact is { } c ? c.Details.Name : IsCustomer ? "Add customer" : "Add supplier";
 

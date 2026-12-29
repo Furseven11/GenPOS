@@ -1,0 +1,36 @@
+@* Second step of the category form: tick products without a category (js/category.js). Its boxes have no names, so only what is used is sent. *@
+<div class="picker-step" data-picker hidden>
+    <div class="picker-head">
+        <button type="button" class="popup-close" data-pick-back aria-label="Back"><Icon Name="arrow_back" /></button>
+        <div><h2 class="popup-title" data-pick-title>Choose products</h2><p class="muted small">Only products without a category are listed.</p></div>
+    </div>
+    <div class="search">
+        <Icon Name="search" />
+        <input type="search" class="input" placeholder="Name or SKU" aria-label="Search products" autocomplete="off" data-pick-search />
+    </div>
+    <p class="picker-count"><span role="status"><strong data-pick-count>0</strong> chosen</span> <button type="button" class="link-button" data-pick-all>Tick all shown</button></p>
+    <div class="lines" data-pick-rows>
+        @foreach (var p in Pick.Rows)
+        {
+            <label class="line" data-product>
+                <input type="checkbox" value="@p.Id" />
+                <span class="line-main"><strong>@p.Name</strong><span class="muted">@p.Sku</span></span>
+                <span class="num">@(p.Price is { } price ? Fmt.Peso(price) : null)</span>
+            </label>
+        }
+    </div>
+    <p class="empty" data-pick-none hidden>No product matches.</p>
+    @if (Pick.Total > Pick.Rows.Count)
+    {
+        <p class="muted small">These are the first @Pick.Rows.Count of @Fmt.Count(Pick.Total). Search to find the others.</p>
+    }
+    <div class="button-row popup-foot">
+        <button type="button" class="btn btn-secondary" data-pick-back>Back</button>
+        <button type="button" class="btn btn-primary" data-pick-use>Use none</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public PortalGroupPick Pick { get; set; } = null!;
+}
