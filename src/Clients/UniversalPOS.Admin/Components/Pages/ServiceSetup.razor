@@ -11,6 +11,7 @@
         <h1 class="page-title">Wallets and fees</h1>
         <p class="muted">For e-wallet, load and bills payments in all your branches. Cash-in, cash-out, load and bills are still recorded on the counter.</p>
     </div>
+    @if (Setup is { Bought: true, IsShared: false }) { <a class="btn btn-primary" href="ewallet?edit=all" data-keep-place>Use on all counters</a> }
 </div>
 
 @if (Setup is not { } s)
@@ -22,16 +23,6 @@
 {
     <section class="card"><p class="empty">E-wallet and bills is not in your plan. To add it, contact us.</p></section>
     return;
-}
-
-@if (Saved)
-{
-    <p class="alert alert--ok" role="status"><Icon Name="success" /> Saved. Online counters have it within moments.</p>
-}
-
-@if (Error is not null)
-{
-    <p class="alert alert--error" role="alert">@Error</p>
 }
 
 @if (!s.IsShared)
@@ -46,7 +37,7 @@
         {
             <text>Until now each counter has its own setup. This one is from @s.StartFrom, changed @Fmt.When(s.StartAt!.Value, Zone)@(s.OwnSetups > 1 ? ", with the wallets and services that only your other counters have" : null).</text>
         }
-        <text> Check it first: after you save, every counter uses it.</text>
+        <text> Check it, then press Use on all counters.</text>
     </p>
 }
 
@@ -55,147 +46,195 @@
     <p class="alert alert--info">@string.Join(", ", s.OldCounters) @(s.OldCounters.Count == 1 ? "needs" : "need") app version @PortalServiceSetupHandler.FirstSharing or later to take this setup, and @(s.OldCounters.Count == 1 ? "keeps its" : "keep their") own until then.</p>
 }
 
-<form method="post" @formname="setup" @onsubmit="SaveAsync" class="form form--page form--split form--fees">
-    <AntiforgeryToken />
-    <input type="hidden" name="version" value="@(Typed("version") ?? s.Version.ToString(CultureInfo.InvariantCulture))" />
+<div class="setup-top">
     <section class="card">
-        <h2 class="card-title">Your wallets</h2>
-        <div class="table-wrap">
-            <table class="table table--form">
-                <thead><tr><th scope="col">Wallet</th><th scope="col" class="num">Warn me below (₱)</th><th scope="col">In use</th></tr></thead>
-                <tbody>
-                    @foreach (var w in s.Settings.Wallets)
-                    {
-                        <tr>
-                            <td data-label="Wallet"><input name="@($"wallet.name.{w.Code}")" class="input" maxlength="50" value="@Value($"wallet.name.{w.Code}", w.Name)" autocomplete="off" aria-label="Name of the wallet" /></td>
-                            <td data-label="Warn me below" class="num"><input name="@($"wallet.low.{w.Code}")" class="input input--num" inputmode="decimal" value="@Value($"wallet.low.{w.Code}", Amount(w.LowBalance))" placeholder="never" autocomplete="off" aria-label="@($"Warn when {w.Name} is below")" /></td>
-                            <td data-label="In use"><input type="checkbox" class="switch" name="@($"wallet.on.{w.Code}")" value="true" checked="@Ticked($"wallet.on.{w.Code}", w.Active)" aria-label="@($"{w.Name} in use")" /></td>
-                        </tr>
-                    }
-                </tbody>
-                <tbody data-grow="@NewWallets">
-                    @for (var i = 0; i < NewWalletRows; i++)
-                    {
-                        var n = i;
-                        <tr>
-                            <td data-label="New wallet"><input name="@($"newwallet.name.{n}")" class="input" maxlength="50" value="@Typed($"newwallet.name.{n}")" placeholder="Add a wallet" autocomplete="off" aria-label="Name of a new wallet" /></td>
-                            <td data-label="Warn me below" class="num"><input name="@($"newwallet.low.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"newwallet.low.{n}")" placeholder="never" autocomplete="off" aria-label="Warn when the new wallet is below" /></td>
-                            <td></td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+        <div class="card-head"><h2 class="card-title">Your fees</h2></div>
+        <table class="table setup">
+            <thead><tr><th scope="col">Service</th><th scope="col" class="wide">Fee</th>@foreach (var a in Examples) { <th scope="col" class="@Example(a)">On ₱@($"{a:#,0}")</th> }<th scope="col"><span class="sr-only">Change</span></th></tr></thead>
+            <tbody>
+                @foreach (var kind in Kinds)
+                {
+                    var f = FeeOf(kind);
+                    <tr class="@Fresh($"fee.{kind}")">
+                        <td><span class="strong-text">@ServiceSettings.KindName(kind)</span><div class="narrow muted small">@FeeText(f)</div></td>
+                        <td class="wide">@FeeText(f)</td>
+                        @foreach (var a in Examples) { <td class="@Example(a)">@(HasFee(f) ? $"₱{FormNumbers.Text(f.FeeFor(a))}" : "—")</td> }
+                        <td class="actions">@EditLink($"fee.{kind}", $"the {ServiceSettings.KindName(kind)} fee")</td>
+                    </tr>
+                }
+                <tr class="@Fresh("cashout")">
+                    <td><span class="strong-text">Cash-out fee</span><div class="narrow muted small">@CashOutText</div></td>
+                    <td class="wide" colspan="4">@CashOutText</td>
+                    <td class="narrow-cell"></td>
+                    <td class="actions">@EditLink("cashout", "how the cash-out fee is paid")</td>
+                </tr>
+                <tr class="@Fresh("name")">
+                    <td><span class="strong-text">Customer's name</span><div class="narrow muted small">@NameText</div></td>
+                    <td class="wide" colspan="4">@NameText</td>
+                    <td class="narrow-cell"></td>
+                    <td class="actions">@EditLink("name", "when the customer's name is asked")</td>
+                </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="card">
+        <div class="card-head"><h2 class="card-title">Your wallets</h2><a class="btn btn-secondary btn-small" href="ewallet?edit=wallet" data-keep-place>Add a wallet</a></div>
+        <table class="table setup">
+            <thead><tr><th scope="col">Wallet</th><th scope="col" class="num">Warn below</th><th scope="col"><span class="sr-only">Change</span></th></tr></thead>
+            <tbody>
+                @foreach (var w in s.Settings.Wallets)
+                {
+                    <tr class="@Fresh($"wallet.{w.Code}") @(w.Active ? null : "is-off")">
+                        <td><span class="strong-text">@w.Name</span>@if (!w.Active) { @Off }</td>
+                        <td class="num">@(w.LowBalance > 0 ? $"₱{FormNumbers.Text(w.LowBalance)}" : "—")</td>
+                        <td class="actions">@EditLink($"wallet.{w.Code}", w.Name)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
         <p class="muted small card-note">Balances and top-ups are on the counter.</p>
     </section>
+</div>
 
-    <section class="card">
-        <h2 class="card-title">Your fees</h2>
-        @foreach (var kind in Kinds)
+<section class="card setup-services">
+    <div class="card-head"><h2 class="card-title">Services and billers</h2><a class="btn btn-secondary btn-small" href="ewallet?edit=service" data-keep-place>Add a service</a></div>
+    <table class="table setup">
+        <thead><tr><th scope="col">Service</th><th scope="col" class="wide">Wallet it uses</th><th scope="col" class="num">Commission</th><th scope="col"><span class="sr-only">Change</span></th></tr></thead>
+        @foreach (var group in s.Settings.Providers.GroupBy(p => p.Kind).OrderBy(g => g.Key))
         {
-            var f = s.Settings.Fees.FirstOrDefault(x => x.Kind == kind && x.ProviderCode is null) ?? new ServiceFeeRule(kind, null, 0, 0, 0, 0);
-            var how = Typed($"fee.how.{kind}") ?? (f.Percent > 0 ? "percent" : f.BaseFee == 0 && f.StepFee == 0 ? "none" : "amount");
-            <div class="fee" data-fee role="group" aria-label="@ServiceSettings.KindName(kind)">
-                <span class="fee-kind">@ServiceSettings.KindName(kind)</span>
-                <select name="@($"fee.how.{kind}")" class="input" data-fee-how aria-label="@($"How the {ServiceSettings.KindName(kind)} fee is counted")">
-                    <option value="none" selected="@(how == "none")">No fee</option>
-                    <option value="amount" selected="@(how == "amount")">By amount</option>
-                    <option value="percent" selected="@(how == "percent")">Percent</option>
-                </select>
-                <span class="fee-line fee-line--amount">
-                    <span class="fee-part"><span>₱</span><input name="@($"fee.base.{kind}")" data-fee-part="base" class="input" inputmode="decimal" value="@Value($"fee.base.{kind}", Amount(f.BaseFee))" autocomplete="off" aria-label="Fee" />
-                    <span>up to ₱</span><input name="@($"fee.upto.{kind}")" data-fee-part="upto" class="input" inputmode="decimal" value="@Value($"fee.upto.{kind}", Amount(f.BaseUpTo))" autocomplete="off" aria-label="Up to this amount" /></span>
-                    <span class="fee-part"><span>then ₱</span><input name="@($"fee.step.{kind}")" data-fee-part="step" class="input" inputmode="decimal" value="@Value($"fee.step.{kind}", Amount(f.StepFee))" autocomplete="off" aria-label="Added fee" />
-                    <span>per ₱</span><input name="@($"fee.per.{kind}")" data-fee-part="per" class="input" inputmode="decimal" value="@Value($"fee.per.{kind}", Amount(f.Step))" autocomplete="off" aria-label="For every this much more" />
-                    <span>more</span></span>
-                </span>
-                <span class="fee-line fee-line--percent">
-                    <input name="@($"fee.percent.{kind}")" data-fee-part="percent" class="input" inputmode="decimal" value="@Value($"fee.percent.{kind}", Amount(f.Percent))" autocomplete="off" aria-label="Percent of the amount" />
-                    <span>%, at least ₱</span><input name="@($"fee.min.{kind}")" data-fee-part="min" class="input" inputmode="decimal" value="@Value($"fee.min.{kind}", Amount(f.Minimum))" autocomplete="off" aria-label="Smallest fee" />
-                </span>
-                <span class="fee-example muted small" data-fee-example>@Example(kind, f)</span>
-            </div>
-        }
-        <fieldset class="field field--set after">
-            <legend class="field-label">Cash-out: how the customer pays the fee</legend>
-            <label class="check"><input type="radio" name="cashout" value="deducted" checked="@(Value("cashout", s.Settings.CashOutFeeDeducted ? "deducted" : "ontop") == "deducted")" />
-                <span>From the cash you give. They send ₱1,000 with a ₱20 fee and get ₱980.</span></label>
-            <label class="check"><input type="radio" name="cashout" value="ontop" checked="@(Value("cashout", s.Settings.CashOutFeeDeducted ? "deducted" : "ontop") == "ontop")" />
-                <span>Paid apart. They send ₱1,000, get ₱1,000 and pay you ₱20.</span></label>
-        </fieldset>
-        <label class="field after">
-            <span class="field-label">Ask for the customer's name from this amount (₱)</span>
-            <input name="namefrom" class="input fee-name" inputmode="decimal" value="@Value("namefrom", Amount(s.Settings.NameRequiredFrom))" placeholder="never" autocomplete="off" />
-        </label>
-    </section>
-
-    <section class="card span-all">
-        <h2 class="card-title">Services and billers</h2>
-        <p class="muted small">Switch off what you don't offer. Commission is what your load wallet gives back on each load.</p>
-        <div class="table-wrap">
-            <table class="table table--form">
-                <thead><tr><th scope="col">Service</th><th scope="col">Wallet it uses</th><th scope="col" class="num">Commission (%)</th><th scope="col">In use</th></tr></thead>
-                @foreach (var group in s.Settings.Providers.GroupBy(p => p.Kind).OrderBy(g => g.Key))
+            <tbody>
+                <tr class="group-row"><th scope="rowgroup" colspan="4">@ServiceSettings.KindName(group.Key)</th></tr>
+                @foreach (var p in group)
                 {
-                    <tbody>
-                        <tr class="group-row"><th scope="rowgroup" colspan="4">@ServiceSettings.KindName(group.Key)</th></tr>
-                        @foreach (var p in group)
-                        {
-                            <tr>
-                                <td data-label="Service"><input name="@($"service.name.{p.Code}")" class="input" maxlength="50" value="@Value($"service.name.{p.Code}", p.Name)" autocomplete="off" aria-label="Name of the service" /></td>
-                                <td data-label="Wallet">@WalletSelect($"service.wallet.{p.Code}", p.WalletCode, $"Wallet of {p.Name}")</td>
-                                @if (p.Kind == ServiceKind.Load)
-                                {
-                                    <td data-label="Commission (%)" class="num"><input name="@($"service.rate.{p.Code}")" class="input input--num" inputmode="decimal" value="@Value($"service.rate.{p.Code}", Amount(p.CommissionPercent))" placeholder="0" autocomplete="off" aria-label="@($"Commission of {p.Name}")" /></td>
-                                }
-                                else
-                                {
-                                    <td></td>
-                                }
-                                <td data-label="In use"><input type="checkbox" class="switch" name="@($"service.on.{p.Code}")" value="true" checked="@Ticked($"service.on.{p.Code}", p.Active)" aria-label="@($"{p.Name} in use")" /></td>
-                            </tr>
-                        }
-                    </tbody>
+                    <tr class="@Fresh($"service.{p.Code}") @(p.Active ? null : "is-off")">
+                        <td><span class="strong-text">@p.Name</span>@if (!p.Active) { @Off }<div class="narrow muted small">@s.Settings.Wallet(p.WalletCode)?.Name</div></td>
+                        <td class="wide">@s.Settings.Wallet(p.WalletCode)?.Name</td>
+                        <td class="num">@(p.CommissionPercent > 0 ? $"{FormNumbers.Text(p.CommissionPercent)}%" : p.Kind == ServiceKind.Load ? "0%" : null)</td>
+                        <td class="actions">@EditLink($"service.{p.Code}", $"{ServiceSettings.KindName(p.Kind)}, {p.Name}")</td>
+                    </tr>
                 }
-            </table>
-        </div>
-        <h3 class="card-title after">Add a service or biller</h3>
-        <div class="table-wrap">
-            <table class="table table--form">
-                <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Wallet it uses</th><th scope="col" class="num">Commission (%, load only)</th></tr></thead>
-                <tbody data-grow="@NewServices">
-                    @for (var i = 0; i < NewServiceRows; i++)
-                    {
-                        var n = i;
-                        <tr>
-                            <td data-label="Name"><input name="@($"newservice.name.{n}")" class="input" maxlength="50" value="@Typed($"newservice.name.{n}")" placeholder="Such as BATELEC II or Converge" autocomplete="off" aria-label="Name of a new service" /></td>
-                            <td data-label="Kind">
-                                <select name="@($"newservice.kind.{n}")" class="input" aria-label="Kind of the new service">
-                                    @foreach (var kind in Kinds.Reverse()) { <option value="@kind" selected="@(Typed($"newservice.kind.{n}") == kind.ToString())">@ServiceSettings.KindName(kind)</option> }
-                                </select>
-                            </td>
-                            <td data-label="Wallet">@WalletSelect($"newservice.wallet.{n}", string.Empty, "Wallet of the new service")</td>
-                            <td data-label="Commission (%)" class="num"><input name="@($"newservice.rate.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"newservice.rate.{n}")" placeholder="0" autocomplete="off" aria-label="Commission of the new service" /></td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </section>
+            </tbody>
+        }
+    </table>
+</section>
 
-    <div class="button-row savebar">
-        <button type="submit" class="btn btn-primary">Save for all counters</button>
-    </div>
-</form>
+@if (SavedItem is not null && Error is null && Item is null)
+{
+    <p class="toast" role="status"><Icon Name="success" /> Saved. Online counters have it within moments.</p>
+}
+
+@if (Item is { } item)
+{
+    <a class="popup-shade" href="ewallet" data-keep-place data-popup-shade tabindex="-1" aria-hidden="true"></a>
+    <form method="post" @formname="setup" @onsubmit="SaveAsync" class="popup" role="dialog" aria-modal="true" aria-labelledby="popup-title" data-popup>
+        <AntiforgeryToken />
+        <input type="hidden" name="version" value="@(Typed("version") ?? s.Version.ToString(CultureInfo.InvariantCulture))" />
+        <div class="popup-head">
+            <div>
+                <h2 class="popup-title" id="popup-title">@Title(item)</h2>
+                <p>For all your counters</p>
+            </div>
+            <a class="popup-close" href="ewallet" data-keep-place data-popup-close aria-label="Close"><Icon Name="close" /></a>
+        </div>
+        <div class="popup-body">
+            @if (Error is not null) { <p class="alert alert--error" role="alert">@Error</p> }
+            @switch (item.What)
+            {
+                case "fee":
+                    var f = FeeOf(item.Kind);
+                    var how = Typed("how") ?? (f.Percent > 0 ? "percent" : HasFee(f) ? "amount" : "none");
+                    <div class="fee" data-fee>
+                        <label class="field"><span class="field-label">How the fee is counted</span>
+                            <select name="how" class="input" data-fee-how>
+                                <option value="none" selected="@(how == "none")">No fee</option>
+                                <option value="amount" selected="@(how == "amount")">By amount</option>
+                                <option value="percent" selected="@(how == "percent")">Percent</option>
+                            </select></label>
+                        <div class="popup-cols fee-line--amount">
+                            @FeeBox("base", "First fee (₱)", f.BaseFee)
+                            @FeeBox("upto", "For amounts up to (₱)", f.BaseUpTo)
+                            @FeeBox("step", "Then add (₱)", f.StepFee)
+                            @FeeBox("per", "For every (₱) more", f.Step)
+                        </div>
+                        <div class="popup-cols fee-line--percent">
+                            @FeeBox("percent", "Percent of the amount (%)", f.Percent)
+                            @FeeBox("min", "Smallest fee (₱)", f.Minimum)
+                        </div>
+                        <dl class="fee-example">
+                            @foreach (var a in Examples)
+                            {
+                                <div><dt>On ₱@($"{a:#,0}")</dt><dd data-fee-on="@a.ToString(CultureInfo.InvariantCulture)">@FeeNow(item.Kind, f, a)</dd></div>
+                            }
+                        </dl>
+                    </div>
+                    break;
+                case "wallet":
+                    var w = item.Code is null ? null : s.Settings.Wallet(item.Code);
+                    @NameBox("Name", w?.Name, "Such as Store GoTyme")
+                    <label class="field"><span class="field-label">Warn me when the balance is below (₱)</span>
+                        <input name="low" class="input" inputmode="decimal" value="@Value("low", Amount(w?.LowBalance ?? 0))" placeholder="Never" autocomplete="off" /></label>
+                    @if (w is not null) { @InUse(w.Active) }
+                    break;
+                case "service":
+                    var p = item.Code is null ? null : s.Settings.Provider(item.Code);
+                    @NameBox("Name", p?.Name, "Such as BATELEC II or Converge")
+                    @if (p is null)
+                    {
+                        <label class="field"><span class="field-label">Kind</span>
+                            <select name="kind" class="input">
+                                @foreach (var kind in Kinds.Reverse()) { <option value="@kind" selected="@(Typed("kind") == kind.ToString())">@ServiceSettings.KindName(kind)</option> }
+                            </select></label>
+                    }
+                    <label class="field"><span class="field-label">Wallet it uses</span>
+                        <select name="wallet" class="input">
+                            @if (p is null) { <option value="">Choose a wallet…</option> }
+                            @foreach (var choice in s.Settings.Wallets.Where(x => x.Active || x.Code == p?.WalletCode))
+                            {
+                                <option value="@choice.Code" selected="@(Value("wallet", p?.WalletCode) == choice.Code)">@choice.Name</option>
+                            }
+                        </select></label>
+                    @if (p is null || p.Kind == ServiceKind.Load)
+                    {
+                        <label class="field rate"><span class="field-label">Commission your wallet gives back (%)</span>
+                            <input name="rate" class="input" inputmode="decimal" value="@Value("rate", Amount(p?.CommissionPercent ?? 0))" placeholder="0" autocomplete="off" /></label>
+                    }
+                    @if (p is not null) { @InUse(p.Active) }
+                    break;
+                case "cashout":
+                    var way = Value("cashout", s.Settings.CashOutFeeDeducted ? "deducted" : "ontop");
+                    <fieldset class="field field--set">
+                        <legend class="sr-only">How the customer pays the fee</legend>
+                        <label class="check"><input type="radio" name="cashout" value="deducted" checked="@(way == "deducted")" />
+                            <span><strong>From the cash you give.</strong> They send ₱1,000 with a ₱20 fee and get ₱980.</span></label>
+                        <label class="check"><input type="radio" name="cashout" value="ontop" checked="@(way == "ontop")" />
+                            <span><strong>Paid apart.</strong> They send ₱1,000, get ₱1,000 and pay you ₱20.</span></label>
+                    </fieldset>
+                    break;
+                case "name":
+                    <label class="field"><span class="field-label">Ask for it from this amount (₱)</span>
+                        <input name="namefrom" class="input" inputmode="decimal" value="@Value("namefrom", Amount(s.Settings.NameRequiredFrom))" placeholder="Never" autocomplete="off" /></label>
+                    break;
+                case "all":
+                    <p class="hint">Every counter will use the wallets, services and fees on this page. Counters stop using their own setup.</p>
+                    break;
+            }
+        </div>
+        <div class="popup-foot">
+            <a class="btn btn-secondary" href="ewallet" data-keep-place data-popup-close>Cancel</a>
+            <button type="submit" class="btn btn-primary">@(s.IsShared ? "Save" : "Save for all counters")</button>
+        </div>
+    </form>
+}
 
 @code {
-    private const int NewWallets = 10;
-    private const int NewServices = 30;
-
     private static readonly ServiceKind[] Kinds = Enum.GetValues<ServiceKind>();
 
-    /// <summary>Amounts the examples are shown for; the same in js/portal.js.</summary>
+    /// <summary>Amounts the fee is shown for.</summary>
     private static readonly decimal[] Examples = [500m, 1000m, 5000m];
+
+    /// <summary>What the pop-up changes, from the address: fee.CashIn, wallet.GCASH, wallet (a new one), service.GLOBE, service, cashout, name, all.</summary>
+    private sealed record Edited(string What, string? Code, ServiceKind Kind);
 
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
@@ -204,11 +243,14 @@
     private HttpContext Http { get; set; } = null!;
 
     [SupplyParameterFromQuery(Name = "saved")]
-    private string? SavedText { get; set; }
+    private string? SavedItem { get; set; }
 
-    private bool Saved => SavedText == "1" && Error is null;
+    [SupplyParameterFromQuery(Name = "edit")]
+    private string? Edit { get; set; }
 
     private PortalServiceSetup? Setup { get; set; }
+
+    private Edited? Item { get; set; }
 
     private TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
 
@@ -216,88 +258,114 @@
 
     private bool Posted => HttpMethods.IsPost(Http.Request.Method);
 
-    private int NewWalletRows => Rows("newwallet.name", NewWallets);
-
-    private int NewServiceRows => Rows("newservice.name", NewServices);
-
     protected override async Task OnInitializedAsync()
     {
         var actor = (await Auth).User.Actor();
         Setup = await Handler.GetAsync(actor);
+        Item = Setup.Bought ? Find(Edit, Setup) : null;
         Zone = PortalPeriod.Zone((await Queries.StoresAsync(actor.TenantId)).FirstOrDefault()?.TimeZone);
     }
 
-    /// <summary>One empty line after the last one that was typed.</summary>
-    private int Rows(string name, int max) => Math.Min(max, Enumerable.Range(0, max).Where(i => Typed($"{name}.{i}") is not null).Select(i => i + 2).DefaultIfEmpty(1).Max());
+    /// <summary>Null for an address that names nothing on this page: then only the page shows.</summary>
+    private static Edited? Find(string? edit, PortalServiceSetup setup)
+    {
+        var (what, code) = edit?.Split('.', 2) is { } parts ? (parts[0], parts.Length > 1 ? parts[1] : null) : (null, null);
+        return what switch
+        {
+            "fee" when Enum.TryParse<ServiceKind>(code, out var kind) && Kinds.Contains(kind) => new Edited(what, null, kind),
+            "wallet" when code is null || setup.Settings.Wallet(code) is not null => new Edited(what, code, default),
+            "service" when code is null => new Edited(what, null, default),
+            "service" when setup.Settings.Provider(code) is { } p => new Edited(what, code, p.Kind),
+            "cashout" or "name" when code is null => new Edited(what, null, default),
+            "all" when code is null && !setup.IsShared => new Edited(what, null, default),
+            _ => null,
+        };
+    }
+
+    private string Title(Edited item) => item.What switch
+    {
+        "fee" => $"{ServiceSettings.KindName(item.Kind)} fee",
+        "wallet" => item.Code is null ? "Add a wallet" : Setup!.Settings.Wallet(item.Code)!.Name,
+        "service" => item.Code is null ? "Add a service or biller" : $"{ServiceSettings.KindName(item.Kind)}: {Setup!.Settings.Provider(item.Code)!.Name}",
+        "cashout" => "How the cash-out fee is paid",
+        "name" => "Customer's name",
+        _ => "Use this setup on all counters",
+    };
+
+    private string CashOutText => Setup!.Settings.CashOutFeeDeducted ? "Taken from the cash you give" : "Paid apart by the customer";
+
+    private string NameText => Setup!.Settings.NameRequiredFrom > 0 ? $"Asked from ₱{FormNumbers.Text(Setup.Settings.NameRequiredFrom)}" : "Never asked";
+
+    private ServiceFeeRule FeeOf(ServiceKind kind) =>
+        Setup!.Settings.Fees.FirstOrDefault(f => f.Kind == kind && f.ProviderCode is null) ?? new ServiceFeeRule(kind, null, 0, 0, 0, 0);
+
+    private static bool HasFee(ServiceFeeRule f) => f.Percent > 0 || f.BaseFee > 0 || f.StepFee > 0;
+
+    private static string FeeText(ServiceFeeRule f) => !HasFee(f) ? "No fee"
+        : f.Percent > 0 ? $"{FormNumbers.Text(f.Percent)}%{(f.Minimum > 0 ? $", at least ₱{FormNumbers.Text(f.Minimum)}" : null)}"
+        : f.StepFee > 0 ? $"₱{FormNumbers.Text(f.BaseFee)} up to ₱{FormNumbers.Text(f.BaseUpTo)}, then ₱{FormNumbers.Text(f.StepFee)} per ₱{FormNumbers.Text(f.Step)}"
+        : $"₱{FormNumbers.Text(f.BaseFee)}";
+
+    /// <summary>A phone shows only the middle amount.</summary>
+    private static string Example(decimal amount) => amount == 1000m ? "num" : "num wide";
+
+    private string? Fresh(string item) => SavedItem == item && Item is null ? "fresh" : null;
 
     private string? Typed(string key) => Posted && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
 
     /// <summary>What was typed, also when it was emptied; before that, what is saved.</summary>
     private string? Value(string key, string? saved) => Posted && Http.Request.Form.ContainsKey(key) ? Http.Request.Form[key].ToString() : saved;
 
-    private bool Ticked(string key, bool saved) => Posted ? Http.Request.Form.ContainsKey(key) : saved;
-
     private static string? Amount(decimal value) => value == 0 ? null : FormNumbers.Text(value);
 
     /// <summary>What the fee comes to; after a refused save, as typed.</summary>
-    private string Example(ServiceKind kind, ServiceFeeRule saved)
+    private string FeeNow(ServiceKind kind, ServiceFeeRule saved, decimal amount)
     {
-        var f = saved;
-        if (Posted)
+        try
         {
-            try
-            {
-                f = Fee(kind);
-            }
-            catch (PortalCatalogException)
-            {
-                return string.Empty; // the message above says what is wrong
-            }
+            return $"₱{FormNumbers.Text((Posted ? Fee(kind) : saved).FeeFor(amount))}";
         }
-
-        return string.Join(" · ", Examples.Select(a => $"₱{a:#,0} pays ₱{FormNumbers.Text(f.FeeFor(a))}"));
+        catch (PortalCatalogException)
+        {
+            return "—"; // the message above says what is wrong
+        }
     }
 
-    private RenderFragment WalletSelect(string name, string chosen, string label) => @<select name="@name" class="input" aria-label="@label">
-        @if (chosen.Length == 0) { <option value="">Choose a wallet…</option> }
-        @foreach (var w in Setup!.Settings.Wallets)
-        {
-            <option value="@w.Code" selected="@(Value(name, chosen) == w.Code)">@w.Name</option>
-        }
-    </select>;
+    private RenderFragment Off => @<text> <Badge Kind="neutral" Text="Off" /></text>;
+
+    private RenderFragment EditLink(string item, string what) => @<a href="ewallet?edit=@Uri.EscapeDataString(item)" class="edit-link" data-keep-place aria-label="@($"Edit {what}")">Edit</a>;
+
+    private RenderFragment FeeBox(string part, string label, decimal saved) => @<label class="field"><span class="field-label">@label</span>
+        <input name="@part" data-fee-part="@part" class="input" inputmode="decimal" value="@Value(part, Amount(saved))" autocomplete="off" /></label>;
+
+    private RenderFragment NameBox(string label, string? saved, string example) => @<label class="field"><span class="field-label">@label</span>
+        <input name="name" class="input" maxlength="50" value="@Value("name", saved)" placeholder="@example" autocomplete="off" /></label>;
+
+    private RenderFragment InUse(bool saved) => @<label class="switch-row"><input type="checkbox" class="switch" name="on" value="true" checked="@(Posted ? Http.Request.Form.ContainsKey("on") : saved)" />
+        <span>In use</span></label>;
 
     private async Task SaveAsync()
     {
+        if (Item is not { } item)
+        {
+            return;
+        }
+
         var form = Http.Request.Form;
+        var now = Setup!.Settings;
         try
         {
-            var now = Setup!.Settings;
-            var wallets = now.Wallets.Where(w => form.ContainsKey($"wallet.name.{w.Code}"))
-                .Select(w => new PortalWalletInput(w.Code, form[$"wallet.name.{w.Code}"], Money($"wallet.low.{w.Code}", "the amount of the warning"), form.ContainsKey($"wallet.on.{w.Code}")))
-                .ToList();
-            for (var i = 0; i < NewWallets; i++)
-            {
-                if (Typed($"newwallet.name.{i}") is { } name)
-                {
-                    wallets.Add(new PortalWalletInput(null, name, Money($"newwallet.low.{i}", "the amount of the warning"), true));
-                }
-            }
-
-            var services = now.Providers.Where(p => form.ContainsKey($"service.name.{p.Code}"))
-                .Select(p => new PortalServiceInput(p.Code, form[$"service.name.{p.Code}"], p.Kind, Typed($"service.wallet.{p.Code}"), Money($"service.rate.{p.Code}", "the commission"),
-                    form.ContainsKey($"service.on.{p.Code}"))).ToList();
-            for (var i = 0; i < NewServices; i++)
-            {
-                if (Typed($"newservice.name.{i}") is { } name)
-                {
-                    services.Add(new PortalServiceInput(null, name, Enum.TryParse<ServiceKind>(form[$"newservice.kind.{i}"], out var kind) ? kind : ServiceKind.Bills,
-                        Typed($"newservice.wallet.{i}"), Money($"newservice.rate.{i}", "the commission"), true));
-                }
-            }
-
+            var on = item.Code is null || form.ContainsKey("on");
             await Handler.SaveAsync((await Auth).User.Actor(), new PortalServiceSetupInput(
                 long.TryParse(form["version"], NumberStyles.None, CultureInfo.InvariantCulture, out var version) ? version : -1,
-                wallets, services, Kinds.Where(k => form.ContainsKey($"fee.how.{k}")).Select(Fee).ToList(), form["cashout"] != "ontop", Money("namefrom", "the amount")));
+                item.What == "wallet" ? [new PortalWalletInput(item.Code, form["name"], Money("low", "the amount of the warning"), on)] : [],
+                item.What == "service"
+                    ? [new PortalServiceInput(item.Code, form["name"], item.Code is not null ? item.Kind : Enum.TryParse<ServiceKind>(form["kind"], out var kind) && Kinds.Contains(kind) ? kind : ServiceKind.Bills,
+                        Typed("wallet"), Money("rate", "the commission"), on)]
+                    : [],
+                item.What == "fee" ? [Fee(item.Kind)] : [],
+                item.What == "cashout" ? form["cashout"] != "ontop" : now.CashOutFeeDeducted,
+                item.What == "name" ? Money("namefrom", "the amount") : now.NameRequiredFrom));
         }
         catch (PortalCatalogException ex)
         {
@@ -305,24 +373,23 @@
             return;
         }
 
-        Nav.NavigateTo("ewallet?saved=1");
+        Nav.NavigateTo($"ewallet?saved={Uri.EscapeDataString(Edit!)}");
     }
 
     private decimal Money(string key, string what) => FormNumbers.Money(Http.Request.Form[key], what) ?? 0;
 
     private ServiceFeeRule Fee(ServiceKind kind)
     {
-        var name = ServiceSettings.KindName(kind);
-        decimal Part(string part) => Money($"fee.{part}.{kind}", "the fee");
-        switch (Http.Request.Form[$"fee.how.{kind}"].ToString())
+        decimal Part(string part) => Money(part, "the fee");
+        switch (Http.Request.Form["how"].ToString())
         {
             case "percent":
                 return Part("percent") is var percent && percent > 0 ? new ServiceFeeRule(kind, null, 0, 0, 0, 0, percent, Part("min"))
-                    : throw new PortalCatalogException($"{name}: type the percent of the fee, or choose No fee.");
+                    : throw new PortalCatalogException("Type the percent of the fee, or choose No fee.");
             case "amount":
                 var fee = new ServiceFeeRule(kind, null, Part("base"), Part("upto"), Part("step"), Part("per"));
-                return fee.BaseFee == 0 && fee.StepFee == 0 ? throw new PortalCatalogException($"{name}: type the fee, or choose No fee.")
-                    : fee.StepFee > 0 && (fee.Step == 0 || fee.BaseUpTo == 0) ? throw new PortalCatalogException($"{name}: type up to which amount the first fee is, and for every how much more the next one is added.")
+                return !HasFee(fee) ? throw new PortalCatalogException("Type the fee, or choose No fee.")
+                    : fee.StepFee > 0 && (fee.Step == 0 || fee.BaseUpTo == 0) ? throw new PortalCatalogException("Type up to which amount the first fee is, and for every how much more the next one is added.")
                     : fee;
             default:
                 return new ServiceFeeRule(kind, null, 0, 0, 0, 0);

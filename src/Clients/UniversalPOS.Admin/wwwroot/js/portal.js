@@ -112,8 +112,8 @@
         const body = e.target.closest && e.target.closest('tbody[data-grow]');
         if (!body || !body.lastElementChild.contains(e.target) || body.children.length >= Number(body.dataset.grow)) { return; }
         const row = body.lastElementChild.cloneNode(true);
-        row.querySelectorAll('input, select').forEach(function (box) {
-            if (box.matches('select')) { box.selectedIndex = 0; } else { box.value = ''; }
+        row.querySelectorAll('input').forEach(function (box) {
+            box.value = '';
             box.name = box.name.replace(/\d+$/, String(body.children.length));
         });
         body.append(row);
@@ -132,12 +132,52 @@
             return part('base') + Math.ceil((amount - part('upto')) / part('per')) * part('step');
         };
         const show = function (n) { return '₱' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
-        const all = [500, 1000, 5000].map(function (a) { return [a, feeFor(a)]; });
-        fee.querySelector('[data-fee-example]').textContent = all.some(function (x) { return Number.isNaN(x[1]); }) ? ''
-            : all.map(function (x) { return show(x[0]) + ' pays ' + show(x[1]); }).join(' · ');
+        fee.querySelectorAll('[data-fee-on]').forEach(function (box) {
+            const n = feeFor(Number(box.dataset.feeOn));
+            box.textContent = Number.isNaN(n) ? '—' : show(n);
+        });
     }
     document.addEventListener('input', feeExample);
     document.addEventListener('change', feeExample);
+
+    // Pop-up form: it is part of the address (?edit=…), so it also works without this. Here: the list behind stays where it was, the first box is
+    // ready to type in, Esc closes, and a tap outside closes only when nothing was changed.
+    const pop = function () { return document.querySelector('[data-popup]'); };
+    const popState = function (form) { return new URLSearchParams(new FormData(form)).toString(); };
+    const keepPlace = function () { sessionStorage.setItem('tm_place', location.pathname + ' ' + window.scrollY); };
+    function popReady() {
+        const place = sessionStorage.getItem('tm_place');
+        sessionStorage.removeItem('tm_place');
+        if (place !== null && place.startsWith(location.pathname + ' ')) { window.scrollTo(0, Number(place.split(' ')[1])); }
+        const form = pop();
+        if (!form || form.dataset.was !== undefined) { return; }
+        form.dataset.was = form.querySelector('[role="alert"]') ? 'refused' : popState(form);
+        const first = form.querySelector('.popup-body :is(input, select):not([type="hidden"])') || form.querySelector('[type="submit"]');
+        if (first) { first.focus({ preventScroll: true }); }
+    }
+    document.addEventListener('click', function (e) {
+        const link = e.target.closest && e.target.closest('[data-keep-place]');
+        if (!link) { return; }
+        if (link.matches('[data-popup-shade]') && pop() && pop().dataset.was !== popState(pop())) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
+        keepPlace();
+    }, true);
+    document.addEventListener('submit', function (e) { if (e.target === pop()) { keepPlace(); } });
+    document.addEventListener('keydown', function (e) {
+        const form = pop();
+        if (!form) { return; }
+        if (e.key === 'Escape') { form.querySelector('[data-popup-close]').click(); }
+        if (e.key === 'Tab') {
+            const all = Array.from(form.querySelectorAll('a[href], button, input:not([type="hidden"]), select')).filter(function (x) { return x.offsetParent !== null; });
+            const at = all.indexOf(document.activeElement);
+            if (at < 0 || (e.shiftKey ? at === 0 : at === all.length - 1)) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
+        }
+    });
+
+    popReady();
 
     // A filter box that goes to its choice at once.
     document.addEventListener('change', function (e) {
@@ -323,6 +363,7 @@
             ready();
             showNarrow();
             readClock();
+            popReady();
             lastLoad = Date.now();
             const first = document.querySelector('main [autofocus]'); // the browser only does this on a full load
             if (first) { first.focus(); }
