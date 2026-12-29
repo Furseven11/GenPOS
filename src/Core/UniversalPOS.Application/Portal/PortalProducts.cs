@@ -6,6 +6,7 @@ using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Sales;
 
 namespace UniversalPOS.Application.Portal;
 
@@ -50,7 +51,8 @@ public sealed record PortalNewPack(Guid UnitId, decimal Quantity, decimal? Price
 /// <param name="StorePrices">Base-unit price of a store that differs from the all-stores price.</param>
 public sealed record PortalProductNew(Guid Id, string Sku, string Name, string? ReceiptName, ProductType Type, Guid BaseUnitId, Guid TaxCategoryId, Guid? CategoryId,
     string? NewCategory, BusinessArea? Areas, bool AllowPriceOverride, string? Barcode, decimal? Price, IReadOnlyDictionary<Guid, decimal> StorePrices,
-    IReadOnlyList<PortalNewPack> Packs, IReadOnlyList<PortalOpening> Openings, Guid? BrandId = null, string? NewBrand = null);
+    IReadOnlyList<PortalNewPack> Packs, IReadOnlyList<PortalOpening> Openings, Guid? BrandId = null, string? NewBrand = null,
+    IReadOnlyList<PortalBreak>? QuantityPrices = null);
 
 /// <summary>What only the full edit page sends; null on <see cref="PortalProductSave"/> leaves all of it as it is.</summary>
 /// <param name="Packs">All packs besides the base unit.</param>
@@ -174,6 +176,14 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
             prices.Add(writes, PortalPriceLists.Of(actor.TenantId, at), baseUnit.Id, Price(amount, "a price for " + at.Name));
         }
 
+        foreach (var lines in (input.QuantityPrices ?? []).GroupBy(l => l.UnitId))
+        {
+            var unit = product.HasUnit(lines.Key) ? form.Units.First(u => u.Id == lines.Key)
+                : throw new PortalCatalogException("A quantity price is for a unit this product is not sold by. Add that pack too, or choose another unit.");
+            prices.AddBreaks(writes, unit.Id, PriceBreaks.Changes([], PortalQuantityPrices.Check(lines, unit,
+                unit.Id == baseUnit.Id ? price : input.Packs.First(p => p.UnitId == unit.Id).Price)));
+        }
+
         if (!await store.SaveAsync(actor.TenantId, actor.UserId, writes, now, ct))
         {
             throw new PortalCatalogException("This was changed at the same moment somewhere else. Try again.");
@@ -271,6 +281,36 @@ internal sealed class PortalPriceWrites(Guid tenantId, Guid productId, IEnumerab
     /// <param name="amount">null: the store goes back to the all-stores price.</param>
     public void Add(List<PortalMasterWrite> writes, PortalPriceListInfo list, Guid unitId, decimal? amount)
     {
+        EnsureList(writes, list);
+        var id = Guid.CreateVersion7();
+        writes.Add(new PortalMasterWrite("price", id, productId, 0, 1, JsonSerializer.Serialize(new
+        {
+            id, tenantId, priceListId = list.Id, productId, unitId, amount, usesDefault = amount is null, effectiveFrom = now, createdAt = now, createdBy = (Guid?)null,
+        })));
+    }
+
+    /// <summary>One change of a unit's quantity prices, as a device sends it (catalog.price_breaks.set).</summary>
+    public void AddBreaks(List<PortalMasterWrite> writes, Guid unitId, IReadOnlyList<(Quantity MinQuantity, Money? Price)> rows)
+    {
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        var list = PortalPriceLists.AllStores(tenantId);
+        EnsureList(writes, list);
+        writes.Add(new PortalMasterWrite("price_breaks", Guid.CreateVersion7(), productId, 0, 1, JsonSerializer.Serialize(new
+        {
+            productId, tenantId, priceListId = list.Id, unitId,
+            rows = rows.Select(r => new
+            {
+                id = Guid.CreateVersion7(), minQuantity = r.MinQuantity.Value, price = r.Price?.Amount, effectiveFrom = now, createdAt = now, createdBy = (Guid?)null,
+            }),
+        })));
+    }
+
+    private void EnsureList(List<PortalMasterWrite> writes, PortalPriceListInfo list)
+    {
         if (_lists.Add(list.Id))
         {
             writes.Add(new PortalMasterWrite("price_list", list.Id, null, 0, 1, JsonSerializer.Serialize(new
@@ -278,11 +318,5 @@ internal sealed class PortalPriceWrites(Guid tenantId, Guid productId, IEnumerab
                 id = list.Id, tenantId, code = list.Code, name = list.Name, branchId = list.StoreId,
             })));
         }
-
-        var id = Guid.CreateVersion7();
-        writes.Add(new PortalMasterWrite("price", id, productId, 0, 1, JsonSerializer.Serialize(new
-        {
-            id, tenantId, priceListId = list.Id, productId, unitId, amount, usesDefault = amount is null, effectiveFrom = now, createdAt = now, createdBy = (Guid?)null,
-        })));
     }
 }

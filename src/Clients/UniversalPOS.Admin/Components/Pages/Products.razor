@@ -55,7 +55,9 @@
                             <td><a class="row-link" href="@EditLink(p.Id)">@p.Name</a><div class="narrow muted small">@p.Sku@(p.IsActive ? string.Empty : ", hidden")</div></td>
                             <td class="muted wide">@p.Sku</td>
                             <td class="wide">@(p.CategoryName ?? "—")</td>
-                            <td class="num">@(p.Price is { } price ? Fmt.Peso(price) + (p.Unit is null ? string.Empty : " / " + p.Unit) : "—")</td>
+                            <td class="num">@(p.Price is { } price ? Fmt.Peso(price) + (p.Unit is null ? string.Empty : " / " + p.Unit) : "—")
+                                @if (p.QuantityPrices.Count > 0) { <div class="muted small parts">@foreach (var part in Parts(p.QuantityPrices)) { <span>@part</span> }</div> }
+                            </td>
                             <td class="wide">@if (p.IsActive) { <Badge Kind="success" Text="On sale" /> } else { <Badge Kind="neutral" Text="Hidden" /> }</td>
                         </tr>
                     }
@@ -97,6 +99,10 @@
 
     protected override async Task OnParametersSetAsync() =>
         View = await Handler.ListAsync((await Auth).User.Actor(), PortalServices.Filter(Search, Category, Service), Address.Page(PageNo));
+
+    /// <summary>"10+ KG ₱44.00": the first two and how many more there are.</summary>
+    private static IEnumerable<string> Parts(IReadOnlyList<PortalQuantityPrice> prices) =>
+        [.. prices.Take(2).Select(x => $"{FormNumbers.Text(x.From)}+ {x.Unit} {Fmt.Peso(x.Price)}"), .. prices.Count > 2 ? [$"{prices.Count - 2} more"] : Array.Empty<string>()];
 
     /// <summary>Keeps the service, so the menu stays where it was.</summary>
     private string EditLink(Guid id) => $"products/{id}" + (View!.Filter.Chosen.Service is { } s ? "?service=" + PortalServices.Key(s) : string.Empty);

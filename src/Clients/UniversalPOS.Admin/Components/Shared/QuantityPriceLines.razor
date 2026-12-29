@@ -1,0 +1,47 @@
+@* The quantity prices of a product form: one line per price, always with an empty line at the end (js/portal.js). Read with BreakLines. *@
+<div class="table-wrap">
+    <table class="table table--form table--breaks">
+        <thead>
+            <tr>
+                <th scope="col">Unit</th>
+                <th scope="col" class="num">From quantity</th>
+                <th scope="col" class="num">Price each (₱)</th>
+            </tr>
+        </thead>
+        <tbody data-grow="@BreakLines.Most(Units.Count)">
+            @for (var i = 0; i <= Math.Min(Lines.Count, BreakLines.Most(Units.Count) - 1); i++)
+            {
+                var n = i;
+                var line = n < Lines.Count ? Lines[n] : null;
+                <tr>
+                    <td data-label="Unit">
+                        @if (Units.Count == 1)
+                        {
+                            <span>@Units[0].Name</span>
+                        }
+                        else
+                        {
+                            <select name="@($"break.unit.{n}")" class="input" aria-label="Unit of the quantity price">
+                                @foreach (var u in Units)
+                                {
+                                    <option value="@u.Value" selected="@(line is not null && line.Unit == u.Value)">@u.Name</option>
+                                }
+                            </select>
+                        }
+                    </td>
+                    <td data-label="From quantity" class="num"><input name="@($"break.from.{n}")" class="input input--num" inputmode="decimal" value="@line?.From" placeholder="e.g. 10" autocomplete="off" aria-label="From this quantity" /></td>
+                    <td data-label="Price each (₱)" class="num"><input name="@($"break.price.{n}")" class="input input--num" inputmode="decimal" value="@line?.Price" placeholder="0.00" autocomplete="off" aria-label="Price of each from that quantity" /></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    /// <summary>The units to choose from; the first is the usual one. With only one there is nothing to choose.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<(string Value, string Name)> Units { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<BreakLine> Lines { get; set; } = [];
+}

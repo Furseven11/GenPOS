@@ -9,6 +9,8 @@ using UniversalPOS.Application.EServices;
 using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Purchasing;
 using UniversalPOS.Application.Sales;
+using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Sales;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 using UniversalPOS.Infrastructure.Postgres.Sync;
 
@@ -40,9 +42,14 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
         var prices = await PricesForAsync(tenantId, ids, cancellationToken);
         var defaultList = UniversalPOS.Application.Catalog.SeedIds.For(tenantId, "price-list:default");
         var now = DateTimeOffset.UtcNow;
+        var breaks = (await PriceBreaksForAsync(tenantId, ids, cancellationToken)).Where(b => b.PriceListId == defaultList).ToLookup(b => b.ProductId);
+        var units = breaks.Count == 0 ? new Dictionary<Guid, string>() : await UnitsAsync(tenantId, cancellationToken);
         return (rows.Select(r => new PortalProductRow(r.Id, r.Sku, r.Name, r.Category, r.Unit, r.IsActive,
             prices.Where(x => x.ProductId == r.Id && x.Price.PriceListId == defaultList && x.Price.UnitId == r.BaseUnitId && x.Price.EffectiveFrom <= now)
-                .OrderByDescending(x => x.Price.EffectiveFrom).ThenByDescending(x => x.Price.CreatedAt).Select(x => x.Price.Amount).FirstOrDefault()))
+                .OrderByDescending(x => x.Price.EffectiveFrom).ThenByDescending(x => x.Price.CreatedAt).Select(x => x.Price.Amount).FirstOrDefault(),
+            breaks[r.Id].GroupBy(b => b.UnitId).OrderBy(g => g.Key == r.BaseUnitId ? 0 : 1).ThenBy(g => units.GetValueOrDefault(g.Key), StringComparer.Ordinal)
+                .SelectMany(g => PriceBreaks.InForce(g, now).Select(b => new PortalQuantityPrice(units.GetValueOrDefault(g.Key, "?"), b.MinQuantity.Value, b.Price.Amount)))
+                .ToList()))
             .ToList(), total);
     }
 
@@ -106,6 +113,42 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
             var created = p.TryGetProperty("createdAt", out var c) && c.TryGetDateTimeOffset(out var cd) ? cd : DateTimeOffset.MinValue;
             var from = p.TryGetProperty("effectiveFrom", out var e) && e.TryGetDateTimeOffset(out var ed) ? ed : created;
             result.Add((r.ProductId, new PortalPrice(r.Id, list, unit, amount, from, created)));
+        }
+
+        return result;
+    }
+
+    public async Task<IReadOnlyList<PriceBreak>> PriceBreaksAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default) =>
+        await PriceBreaksForAsync(tenantId, [productId], cancellationToken);
+
+    private async Task<List<PriceBreak>> PriceBreaksForAsync(Guid tenantId, List<Guid> productIds, CancellationToken ct)
+    {
+        var rows = await db.MasterRecords.AsNoTracking()
+            .Where(m => m.TenantId == tenantId && m.Kind == "price_breaks" && m.ParentId != null && productIds.Contains(m.ParentId.Value))
+            .Select(m => new { ProductId = m.ParentId!.Value, m.Payload, m.UpdatedAt }).ToListAsync(ct);
+        var result = new List<PriceBreak>();
+        foreach (var r in rows)
+        {
+            using var doc = JsonDocument.Parse(r.Payload);
+            var p = doc.RootElement;
+            if (Id(p, "priceListId") is not { } list || Id(p, "unitId") is not { } unit || !p.TryGetProperty("rows", out var items) || items.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            foreach (var item in items.EnumerateArray())
+            {
+                if (Id(item, "id") is not { } id || !item.TryGetProperty("minQuantity", out var q) || q.ValueKind != JsonValueKind.Number || q.GetDecimal() <= 0)
+                {
+                    continue;
+                }
+
+                // The same reading as on the devices (MasterDataApplier): no price means the break ends.
+                var price = item.TryGetProperty("price", out var a) && a.ValueKind == JsonValueKind.Number && a.GetDecimal() > 0 ? new Money(a.GetDecimal()) : (Money?)null;
+                var created = item.TryGetProperty("createdAt", out var c) && c.TryGetDateTimeOffset(out var made) ? made.ToUniversalTime() : r.UpdatedAt.ToUniversalTime();
+                var from = item.TryGetProperty("effectiveFrom", out var e) && e.TryGetDateTimeOffset(out var start) ? start.ToUniversalTime() : created;
+                result.Add(new PriceBreak(id, tenantId, list, r.ProductId, unit, new Quantity(q.GetDecimal()), price, from, created, null));
+            }
         }
 
         return result;

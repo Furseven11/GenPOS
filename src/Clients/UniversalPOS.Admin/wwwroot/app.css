@@ -339,6 +339,8 @@ kbd { font: inherit; font-size: var(--tm-text-xs); line-height: 18px; color: var
 /* Forms */
 .form { display: flex; flex-direction: column; gap: var(--tm-space-4); }
 .form--page { gap: var(--tm-space-5); }
+.parts > span + span::before { content: " · "; }
+.form-column { display: grid; gap: var(--tm-space-5); min-width: 0; }
 .savebar { position: sticky; bottom: 0; z-index: 5; padding: var(--tm-space-4) 0; background: var(--tm-bg); border-top: 1px solid var(--tm-border); }
 input[type="checkbox"]:not(.switch, .nav-toggle) { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--tm-primary); }
 .switch-row { display: flex; align-items: center; gap: var(--tm-space-3); font-size: var(--tm-text-sm); cursor: pointer; }
@@ -415,7 +417,7 @@ input[type="checkbox"]:not(.switch, .nav-toggle) { width: 18px; height: 18px; ma
 /* Edit pages use the width for two columns */
 @media (min-width: 1201px) {
   .form--split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .form--split > .card { max-width: none; }
+  .form--split > .card, .form-column > .card { max-width: none; }
   .form--split > .savebar, .form--split > .span-all { grid-column: 1 / -1; }
 }
 
@@ -476,6 +478,12 @@ input[type="checkbox"]:not(.switch, .nav-toggle) { width: 18px; height: 18px; ma
   .table--form td:empty { display: none; }
   .table--form td[data-label]::before { content: attr(data-label); text-align: left; flex: 0 0 112px; font-size: var(--tm-text-sm); color: var(--tm-text-2); }
   .table--form td .input, .table--form td:first-child .input, .line-item .input { flex: 1; min-width: 0; max-width: none; margin: 0; }
+  .parts > span { display: block; }
+  .parts > span + span::before { content: none; }
+  .table--breaks thead { display: block; }
+  .table--breaks tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--tm-space-2); align-items: center; padding: var(--tm-space-2) 0; }
+  .table--breaks th { padding: 0; border: 0; }
+  .table--breaks tr td[data-label]::before { content: none; }
   .filters .input { flex: 1 1 140px; max-width: none; }
   .facts { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
   .device-action { grid-column: 1 / -1; justify-self: start; }

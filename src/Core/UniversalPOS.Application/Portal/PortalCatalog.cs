@@ -8,6 +8,7 @@ using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Sales;
 
 namespace UniversalPOS.Application.Portal;
 
@@ -31,11 +32,14 @@ public sealed record PortalProductEdit(
     PortalProductDetails? Details,
     IReadOnlyList<PortalTaxChoice> Taxes,
     IReadOnlyList<PortalUnit> Units,
-    IReadOnlyList<PortalNamed> Brands);
+    IReadOnlyList<PortalNamed> Brands,
+    IReadOnlyList<PortalBreak> QuantityPrices,
+    IReadOnlyList<string> QuantityNotes);
 
 /// <summary>What the owner typed. Price keys are "listId:unitId"; an empty price for a store means "use the all-stores price".</summary>
 public sealed record PortalProductSave(Guid Id, long RowVersion, string Name, string? ReceiptName, Guid? CategoryId, bool IsActive,
-    IReadOnlyDictionary<string, decimal?> Prices, PortalProductDetails? Details = null, string? NewCategory = null, string? NewBrand = null);
+    IReadOnlyDictionary<string, decimal?> Prices, PortalProductDetails? Details = null, string? NewCategory = null, string? NewBrand = null,
+    PortalBreaksSave? QuantityPrices = null);
 
 public class PortalCatalogException(string message) : Exception(message);
 
@@ -95,11 +99,16 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
             }
         }
 
+        var breakRows = await store.PriceBreaksAsync(actor.TenantId, productId, cancellationToken);
+        var allStores = PortalPriceLists.AllStores(actor.TenantId).Id;
+        var breaks = UnitIds(p).SelectMany(u => PortalQuantityPrices.InForce(breakRows, allStores, u, now).Select(b => new PortalBreak(u, b.MinQuantity.Value, b.Price.Amount)))
+            .ToList();
+
         return new PortalProductEdit(productId, found.RowVersion, Str(p, "sku") ?? string.Empty, Str(p, "name") ?? string.Empty, Str(p, "receiptName"),
             Id(p, "categoryId"), p["isActive"]?.GetValue<bool>() ?? true, Str(p, "type") ?? string.Empty, Id(p, "baseUnitId"),
             await store.CategoriesAsync(actor.TenantId, cancellationToken), cells, Details(found.PayloadJson), PortalNewProductHandler.Taxes(actor.TenantId),
             (await PortalUnit.ListAsync(store, actor.TenantId, cancellationToken)).Where(u => u.IsActive || UnitIds(p).Contains(u.Id)).ToList(),
-            await PortalGroupsHandler.BrandsAsync(store, actor.TenantId, cancellationToken));
+            await PortalGroupsHandler.BrandsAsync(store, actor.TenantId, cancellationToken), breaks, PortalQuantityPrices.Notes(cells, breaks));
     }
 
     public async Task SaveAsync(PortalActor actor, PortalProductSave input, CancellationToken cancellationToken = default)
@@ -211,6 +220,11 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
             changes.Add(string.Create(CultureInfo.InvariantCulture, $"{list.Name} price {(amount is null ? "uses all-stores" : amount.Value.ToString("0.00", CultureInfo.InvariantCulture))}"));
         }
 
+        if (input.QuantityPrices is { } typedBreaks)
+        {
+            await SetQuantityPricesAsync(actor.TenantId, input, typedBreaks, UnitIds(p).ToList(), prices, newPrices, writes, changes, now, cancellationToken);
+        }
+
         if (writes.Count == 0)
         {
             return;
@@ -227,6 +241,61 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
 
     private async Task<IReadOnlyList<PortalPriceListInfo>> ListsAsync(Guid tenantId, CancellationToken ct) =>
         [PortalPriceLists.AllStores(tenantId), .. (await queries.StoresAsync(tenantId, ct)).Select(s => PortalPriceLists.Of(tenantId, s))];
+
+    /// <summary>
+    /// Adds what differs, unit by unit. A unit the owner left alone stays as it is now, also when a counter changed it meanwhile; one that both changed
+    /// is refused, so nobody's price is lost unseen.
+    /// </summary>
+    private async Task SetQuantityPricesAsync(Guid tenantId, PortalProductSave input, PortalBreaksSave typed, List<Guid> unitIds, IReadOnlyList<PortalPrice> prices,
+        PortalPriceWrites newPrices, List<PortalMasterWrite> writes, List<string> changes, DateTimeOffset now, CancellationToken ct)
+    {
+        // Lines of a pack that is removed in the same form go with it; any other unit must be one of the product's.
+        if (typed.Lines.Any(l => !unitIds.Contains(l.UnitId) && !typed.Shown.Contains(l)))
+        {
+            throw new PortalCatalogException("A quantity price is for a unit this product is not sold by.");
+        }
+
+        var units = (await PortalUnit.ListAsync(store, tenantId, ct)).ToDictionary(u => u.Id);
+        var rows = await store.PriceBreaksAsync(tenantId, input.Id, ct);
+        var list = PortalPriceLists.AllStores(tenantId).Id;
+        foreach (var unitId in unitIds)
+        {
+            if (!units.TryGetValue(unitId, out var unit))
+            {
+                continue;
+            }
+
+            var lines = typed.Lines.Where(l => l.UnitId == unitId).ToList();
+            var shown = typed.Shown.Where(l => l.UnitId == unitId).ToHashSet();
+            var current = PortalQuantityPrices.InForce(rows, list, unitId, now);
+            var before = InForce(prices, list, unitId, now)?.Amount;
+            var price = input.Prices.TryGetValue($"{list}:{unitId}", out var typedPrice) && typedPrice is not null ? typedPrice : before;
+            if (lines.Count == shown.Count && shown.SetEquals(lines))
+            {
+                if (price != before)
+                {
+                    PortalQuantityPrices.Check(current.Select(b => new PortalBreak(unitId, b.MinQuantity.Value, b.Price.Amount)), unit, price);
+                }
+
+                continue;
+            }
+
+            var wanted = PortalQuantityPrices.Check(lines, unit, price);
+            var added = PriceBreaks.Changes(current, wanted);
+            if (added.Count == 0)
+            {
+                continue;
+            }
+
+            if (!shown.SetEquals(current.Select(b => new PortalBreak(unitId, b.MinQuantity.Value, b.Price.Amount))))
+            {
+                throw new PortalCatalogException($"The quantity prices for {unit.Code} were changed on a counter while you were editing. Open the product again and redo your change.");
+            }
+
+            newPrices.AddBreaks(writes, unitId, added);
+            changes.Add(PortalQuantityPrices.Words(unit.Code, wanted));
+        }
+    }
 
     private static PortalProductDetails? Details(string payload)
     {
