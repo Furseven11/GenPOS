@@ -4,10 +4,12 @@
 //   data-popup-part     what of the page goes in the pop-up; with data-tab="Name" the parts become tabs
 //   data-popup-cancel   closes it
 //   data-popup-done     the words of "Saved": they show at the bottom of the list
-//   <tr data-row="id">  a click anywhere on the row is a click on its .row-link; the row is green after it was saved
+//   data-row="id"      on a row: a double click or double tap anywhere on it opens its .row-link; the row is green after it was saved
 (function () {
     'use strict';
     let open = null; // { box, url, before: Map(form, what it held), typed }
+    let shown = 0; // when it opened
+    let starting = false;
     let after = null; // what to show once the list is fresh: { y, and after a save: id, words }
 
     const guid = /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi;
@@ -160,7 +162,10 @@
     }
 
     async function start(link) {
+        if (starting) { return; }
+        starting = true;
         const got = await load(link.href);
+        starting = false;
         if (!got) { return; }
         const fresh = !open;
         if (fresh) {
@@ -172,7 +177,7 @@
             open = { box: box, from: link, before: new Map(), typed: false };
         }
         if (!fill(got.url, got.page)) { location.assign(link.href); return; }
-        if (fresh) { open.box.showModal(); }
+        if (fresh) { open.box.showModal(); shown = Date.now(); }
         const first = open.box.querySelector('[autofocus]');
         if (first) { first.focus(); } else { open.box.querySelector('.popup-close').focus(); }
         // On a phone the keyboard would cover half of the form before it was read.
@@ -213,15 +218,33 @@
             after = null;
             window.scrollTo(0, was.y);
             if (was.words) { say(was.words); } // only now: a fresh page takes away what the server did not send
-            document.querySelectorAll('tr[data-row]').forEach(function (row) {
+            document.querySelectorAll('[data-row]').forEach(function (row) {
                 row.classList.toggle('row--fresh', !!was.id && (row.dataset.row === was.id || row.dataset.under === was.id));
             });
         });
     }
 
+    // Rows open with a double click or double tap. One click on the name does nothing, but Enter, a screen reader and Ctrl+click still follow it.
+    let last = { row: null, at: 0 }, virtual = false;
+    window.addEventListener('pointerdown', function (e) { virtual = e.width === 0 && e.height === 0; }, true);
+    window.addEventListener('keydown', function () { virtual = false; }, true);
+    window.addEventListener('mousedown', function (e) { // no word marked blue by the second click
+        if (e.detail > 1 && e.target.closest && e.target.closest('[data-row]')) { e.preventDefault(); }
+    }, true);
+    window.addEventListener('click', function (e) {
+        const row = e.target.closest && e.target.closest('[data-row]');
+        if (!row || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) { return; }
+        const name = row.querySelector('.row-link'), other = e.target.closest('a, button, input, select, label');
+        if (!name || e.detail === 0 || virtual || (other && other !== name)) { return; }
+        e.preventDefault();
+        const twice = last.row === row && (e.detail > 1 || Date.now() - last.at < 500);
+        last = twice ? { row: null, at: 0 } : { row: row, at: Date.now() };
+        if (twice) { name.click(); }
+    }, true);
+
     // Before Blazor's own listener, which follows links.
     document.addEventListener('click', function (e) {
-        if (!e.target.closest || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) { return; }
+        if (e.defaultPrevented || !e.target.closest || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) { return; }
         if (e.target.closest('[data-popup-cancel]') && open) { e.preventDefault(); leave(close); return; }
         const tab = e.target.closest('[data-popup-tab]');
         if (tab && open) {
@@ -246,15 +269,11 @@
             leave(function () { close(); go(href); });
             return;
         }
-        if (open && e.target === open.box) { // beside it
+        if (open && e.target === open.box) { // beside it; not the last click of a double click
+            if (e.detail > 1 || Date.now() - shown < 300) { return; }
             const r = open.box.getBoundingClientRect();
             if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { back(); }
             return;
-        }
-        const row = e.target.closest('tr[data-row]');
-        if (row && !e.target.closest('a, button, input, select, label') && String(window.getSelection()) === '') {
-            const name = row.querySelector('.row-link');
-            if (name) { name.click(); }
         }
     }, true);
 

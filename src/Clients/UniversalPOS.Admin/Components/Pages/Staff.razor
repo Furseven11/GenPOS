@@ -16,6 +16,7 @@
 
 <section class="card card--table">
     <h2 class="card-title">People</h2>
+    @if (Users.Count > 0) { <RowHint /> }
     <div class="table-wrap">
         <table class="table">
             <thead>
@@ -25,23 +26,21 @@
                     <th scope="col" class="wide">Branches</th>
                     <th scope="col">Roles</th>
                     <th scope="col">Status</th>
-                    <th scope="col" class="actions"><span class="sr-only">Edit</span></th>
                 </tr>
             </thead>
             <tbody>
                 @if (Users.Count == 0)
                 {
-                    <tr><td colspan="6" class="empty">No users uploaded yet. Sync a counter first.</td></tr>
+                    <tr><td colspan="5" class="empty">No users uploaded yet. Sync a counter first.</td></tr>
                 }
                 @foreach (var u in Users)
                 {
-                    <tr>
+                    <tr data-row="@u.Id">
                         <td><a class="person row-link" href="staff/@u.Id"><span class="avatar" aria-hidden="true">@PortalMenu.Initials(u.DisplayName)</span> @u.DisplayName</a></td>
                         <td class="muted wide">@u.Username</td>
                         <td class="wide">@u.Stores</td>
                         <td>@u.Roles</td>
                         <td>@if (u.IsActive) { <Badge Kind="success" Text="Active" /> } else { <Badge Kind="neutral" Text="Disabled" /> }</td>
-                        <td class="actions"><a class="btn btn-quiet" href="staff/@u.Id">Edit</a></td>
                     </tr>
                 }
             </tbody>
@@ -52,6 +51,7 @@
 
 <section class="card card--table">
     <h2 class="card-title">Roles</h2>
+    @if (Roles.Any(r => !r.IsOwner)) { <RowHint /> }
     <div class="table-wrap">
         <table class="table">
             <thead>
@@ -59,17 +59,15 @@
                     <th scope="col">Role</th>
                     <th scope="col">Kind</th>
                     <th scope="col" class="num">Permissions</th>
-                    <th scope="col" class="actions"><span class="sr-only">Edit</span></th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var r in Roles)
                 {
-                    <tr>
-                        <td class="strong">@r.Name</td>
+                    <tr data-row="@(r.IsOwner ? null : r.Id)">
+                        <td class="strong">@if (r.IsOwner) { @r.Name } else { <a class="row-link" href="staff/roles/@r.Id">@r.Name</a> }</td>
                         <td>@(r.IsSystem ? "Built-in" : "Your own")</td>
                         <td class="num">@(r.IsOwner ? "All" : Fmt.Count(r.Permissions))</td>
-                        <td class="actions">@if (!r.IsOwner) { <a class="btn btn-quiet" href="staff/roles/@r.Id">Edit</a> }</td>
                     </tr>
                 }
             </tbody>

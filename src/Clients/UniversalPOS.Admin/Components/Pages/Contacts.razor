@@ -31,6 +31,7 @@
             <p class="toolbar-note"><strong>@Fmt.Count(v.Total)</strong> @(v.Search is null ? (v.Total == 1 ? One : Base) : $"found for “{v.Search}”") @if (v.Search is not null) { <a href="@Base">Show all</a> }</p>
         </div>
         <div class="table-wrap">
+            @if (v.Rows.Count > 0) { <RowHint /> }
             <table class="table">
                 <thead>
                     <tr>
@@ -41,13 +42,12 @@
                         @if (IsCustomers) { <th scope="col" class="num wide">Credit limit</th> }
                         <th scope="col" class="wide">Terms</th>
                         <th scope="col" class="wide">Status</th>
-                        <th scope="col" class="actions"><span class="sr-only">Edit</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (v.Rows.Count == 0)
                     {
-                        <tr><td colspan="8" class="empty">@(v.Search is null ? $"No {Base} yet. Add one here or on a counter." : "Nothing matches.")</td></tr>
+                        <tr><td colspan="7" class="empty">@(v.Search is null ? $"No {Base} yet. Add one here or on a counter." : "Nothing matches.")</td></tr>
                     }
                     @foreach (var c in v.Rows)
                     {
@@ -59,7 +59,6 @@
                             @if (IsCustomers) { <td class="num wide">@(c.CreditLimit == 0 ? "Cash only" : Fmt.Peso(c.CreditLimit))</td> }
                             <td class="wide">@(c.TermsDays is { } days ? Fmt.Count(days) + (days == 1 ? " day" : " days") : "—")</td>
                             <td class="wide"><Badge Kind="@ContactWords.Badge(c.Status)" Text="@ContactWords.Status(c.Status)" /></td>
-                            <RowEnd Href="@($"{Base}/{c.Id}")" Name="@c.Name" />
                         </tr>
                     }
                 </tbody>

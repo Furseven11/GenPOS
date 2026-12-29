@@ -26,18 +26,21 @@
     <section class="card"><p class="empty">No branches yet. They appear here after your first counter is linked.</p></section>
 }
 
+@if (All.Count > 0)
+{
+    <RowHint What="a branch's name" Do="change it" />
+}
 @foreach (var s in All)
 {
     var own = Devices.Where(d => d.StoreId == s.Id).OrderBy(d => d.IsBlocked).ThenBy(d => d.Name).ToList();
     <section class="card">
-        <div class="page-head">
-            <h2 class="card-title">@s.Name <span class="small muted">@s.Code</span></h2>
+        <div class="page-head" data-row="@s.Id">
+            <h2 class="card-title"><a class="row-link" href="stores/@s.Id" data-popup-link>@s.Name</a> <span class="small muted">@s.Code</span></h2>
             <div class="button-row">
                 <a class="btn btn-secondary btn-small" href="stock?store=@s.Id">Stock</a>
                 <a class="btn btn-secondary btn-small" href="stock/receive?store=@s.Id">Receive delivery</a>
                 <a class="btn btn-secondary btn-small" href="@($"?store={s.Id}")">Sales</a>
                 <a class="btn btn-secondary btn-small" href="modules">Modules</a>
-                <a class="btn btn-secondary btn-small" href="stores/@s.Id" data-popup-link>Edit</a>
             </div>
         </div>
         @if (own.Count == 0)

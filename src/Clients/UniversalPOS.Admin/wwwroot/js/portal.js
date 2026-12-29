@@ -249,7 +249,7 @@
         keepPlace();
         window.Blazor.navigateTo(new URL(page, document.baseURI).href, { replaceHistoryEntry: true });
     }, true);
-    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-keep-place]')) { keepPlace(); } }, true);
+    document.addEventListener('click', function (e) { if (!e.defaultPrevented && e.target.closest && e.target.closest('[data-keep-place]')) { keepPlace(); } }, true);
     document.addEventListener('submit', function (e) { if (e.target.closest('[data-popup-page]')) { keepPlace(); } });
     backToPlace();
 

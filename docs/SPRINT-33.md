@@ -8,7 +8,8 @@ migration, no package, no app update.
 
 - **Pop-up**: category, brand, customer, supplier details, branch, stock correction and low-stock warning. **Own page as before**: product, Receive
   delivery, a supplier's debts and payments.
-- The whole row opens it; a computer shows *Edit* (*Correct* on stock) and a phone an arrow. On a phone the form comes up from the bottom.
+- **A double click or double tap on a row opens it** (the owner, Dec 29, 2:54 PM: "no edit word"). There is no *Edit* or arrow; a line above each list says
+  how. Products and Staff do the same with their pages. On a phone the form comes up from the bottom.
 - Saving closes it, the list stays where it was, the saved row is green and a message says what was saved. An error keeps the pop-up open with everything
   typed. Leaving with something typed asks *Leave without saving?*. *Delete…* is in the same pop-up.
 - **Category**: the name, its sub-categories (type and *Add*), and *Choose products* for each of them. Only products without a category are listed, with a

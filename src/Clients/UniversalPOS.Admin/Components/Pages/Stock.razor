@@ -6,7 +6,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">Stock</h1>
-        <p class="muted">What each branch has on hand, from all its counters together. Open an item to correct its stock.</p>
+        <p class="muted">What each branch has on hand, from all its counters together. Correct it here.</p>
     </div>
     <div class="button-row">
         <a class="btn btn-secondary" href="stock/changes">Changes made here</a>
@@ -38,6 +38,7 @@
             <p class="toolbar-note"><strong>@Fmt.Count(v.Total)</strong> @(v.Total == 1 ? "item" : "items") at @store.Name @if (!v.Filter.Chosen.IsEmpty || v.LowOnly) { <a href="stock?store=@store.Id">Show all</a> }</p>
         </div>
         <div class="table-wrap">
+            @if (v.Rows.Count > 0) { <RowHint /> }
             <table class="table">
                 <thead>
                     <tr>
@@ -47,13 +48,12 @@
                         <th scope="col" class="num wide">Average cost</th>
                         <th scope="col" class="num wide">Low at</th>
                         <th scope="col" class="wide">Status</th>
-                        <th scope="col" class="actions"><span class="sr-only">Correct</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (v.Rows.Count == 0)
                     {
-                        <tr><td colspan="7" class="empty">@(v.LowOnly ? "Nothing is low." : v.Filter.Chosen.IsEmpty ? "No stock items yet." : "No item matches.")</td></tr>
+                        <tr><td colspan="6" class="empty">@(v.LowOnly ? "Nothing is low." : v.Filter.Chosen.IsEmpty ? "No stock items yet." : "No item matches.")</td></tr>
                     }
                     @foreach (var i in v.Rows)
                     {
@@ -65,7 +65,6 @@
                             <td class="num wide">@Fmt.Peso(i.AverageCost)</td>
                             <td class="num wide">@(i.ReorderLevel > 0 ? FormNumbers.Text(i.ReorderLevel) : "—")</td>
                             <td class="wide">@if (i.OnHand <= 0) { <Badge Kind="error" Text="@(i.OnHand < 0 ? "Below zero" : "Out")" /> } else if (i.ReorderLevel > 0 && i.OnHand <= i.ReorderLevel) { <Badge Kind="warning" Text="Low" /> } else { <Badge Kind="success" Text="In stock" /> }</td>
-                            <RowEnd Href="@link" Name="@i.Name" Text="Correct" />
                         </tr>
                     }
                 </tbody>

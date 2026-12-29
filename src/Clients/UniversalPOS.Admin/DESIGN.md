@@ -114,7 +114,9 @@ is `--tm-shadow-pop` for menus, the quick search and chart tips.
 Short forms open over their list; long work (product, Receive delivery, a supplier's debts and payments) keeps its page. Every form still has its own
 page, and works there without script. To make a form a pop-up:
 
-- Link: `data-popup-link` on the *Edit* link (`RowEnd`), the name and the *Add* button; `data-row="{id}"` on the row, `data-under` with the parent's id.
+- Rows have no *Edit* word: `data-row="{id}"` on the row opens its `.row-link` with a double click or double tap, also when that is a page. One click does
+  nothing; Enter and screen readers follow the link. `<RowHint />` above the list says so. `data-under` holds the parent's id.
+- Link: `data-popup-link` on the name and the *Add* button.
 - Page: `<PopupHead Title Size>` (none 480 px, `mid` 560, `wide` 760) and `data-popup-part` on what goes in; `data-tab` makes tabs.
 - Buttons in `.form-foot`: Cancel (`data-popup-cancel`), then Save; *Delete…* is `.popup-only .popup-delete`. The words after saving are `data-popup-done`.
 - `.popup-only` and `.page-only` show something in one of the two. On a phone the pop-up is a sheet from the bottom with 48 px buttons.

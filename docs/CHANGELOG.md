@@ -5,7 +5,7 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
 ## Server: short edits in pop-up forms on the owner portal (unreleased) — minor
 
-- Category, brand, customer, supplier, branch, stock correction and low-stock warning open in a pop-up over the list, and the whole row opens it
+- Category, brand, customer, supplier, branch, stock correction and low-stock warning open in a pop-up over the list, with a double click or double tap
   (docs/SPRINT-33.md). The list stays in place and shows what was saved in green. Leaving with something typed asks first.
 - *Add category* takes its sub-categories and its products in the same form, saved with one button. Only products without a category are offered.
 - The list of categories shows sub-categories under their category, and how many products have none.

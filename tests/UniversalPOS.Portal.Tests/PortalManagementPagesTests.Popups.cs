@@ -134,6 +134,14 @@ public sealed partial class PortalManagementPagesTests
             (await b.Client.GetStringAsync(path)).ShouldMatch("<tr data-row=\"[0-9a-f-]{36}\"[\\s\\S]*?class=\"row-link\"[^>]*data-popup-link", customMessage: path);
         }
 
+        // The owner's rule: no "Edit" word, a double click on the row opens it, and the page says so.
+        foreach (var path in new[] { "/categories", "/products", "/stores", "/stock?store=" + b.Main })
+        {
+            var html = await b.Client.GetStringAsync(path);
+            html.ShouldNotContain(">Edit<", customMessage: path);
+            html.ShouldContain("Double-click</span>", customMessage: path);
+        }
+
         (await b.Client.GetStringAsync($"/categories/{category}?saved=1")).ShouldContain("data-popup-done>Drinks is saved.");
     }
 }

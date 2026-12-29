@@ -643,9 +643,12 @@ html[data-busy]::before {
 .popup-body .stock-card .stock-now { font-size: var(--tm-text-lg); line-height: var(--tm-leading-lg); }
 
 /* List rows that open as a whole */
-tr[data-row] { cursor: pointer; }
+[data-row] { cursor: pointer; touch-action: manipulation; }
+[data-row] .row-link { -webkit-touch-callout: none; }
+.row-hint { margin: 0 0 var(--tm-space-2); font-size: var(--tm-text-sm); line-height: var(--tm-leading-sm); color: var(--tm-text-2); }
+.by-touch { display: none; }
+@media (pointer: coarse) { .by-touch { display: inline; } .by-mouse { display: none; } }
 .table tbody tr.row--fresh td { background: var(--tm-success-soft); }
-.row-end .icon { color: var(--tm-text-2); }
 .table td.step-1 { padding-left: 24px; }
 .table td.step-2 { padding-left: 48px; }
 .alert--line { display: flex; gap: var(--tm-space-2); }
@@ -685,7 +688,6 @@ form[data-picking] > :not([data-picker]), .popup:has(form[data-picking]) .popup-
   .line .btn-quiet { height: 44px; }
   .popup .line--add .input, .line--add .btn { height: 44px; }
   tr[data-row] td { padding-top: 13px; padding-bottom: 13px; }
-  .row-end { width: 28px; }
 }
 
 /* After a save: a short message, and the line that changed is green */
