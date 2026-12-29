@@ -43,6 +43,7 @@ public sealed class CatalogCsvHandler(
     ITaxRepository taxes,
     IPriceListRepository priceLists,
     IPriceRepository prices,
+    IStockRepository stock,
     Licensing.LicenceGate licences,
     IUnitOfWork unitOfWork,
     IOutboxWriter outbox,
@@ -167,7 +168,7 @@ public sealed class CatalogCsvHandler(
             {
                 priceLists.Add(list);
                 await outbox.EnqueueAsync(CatalogEvents.PriceListCreated, "price_list", list.Id,
-                    new { list.Id, list.TenantId, list.Code, list.Name, list.BranchId }, ct);
+                    CatalogPayloads.PriceList(list), ct);
             }
 
             foreach (var change in plan.Products)
@@ -369,6 +370,9 @@ public sealed class CatalogCsvHandler(
             ? []
             : await prices.ListForPriceListAsync(defaultList.Id, ct);
         var pricesBy = currentPrices.ToLookup(p => (p.ProductId, p.UnitId));
+
+        // A service that still has stock of a product keeps it, whatever used_in says (docs/SPRINT-39.md).
+        var stocked = (await stock.ListBalancesAsync(actor.BranchId, null, ct)).Where(b => b.OnHand != Quantity.Zero).ToLookup(b => b.ProductId, b => b.Area);
 
         var newCategories = new List<Category>();
         var newBrands = new List<Brand>();
@@ -577,7 +581,7 @@ public sealed class CatalogCsvHandler(
                 var keep = existing is null || existing.Areas == Product.DefaultAreas(existing.Type, existing.SerialTracking)
                     ? Product.DefaultAreas(type, type == ProductType.Stock ? existing?.SerialTracking ?? default : default)
                     : existing.Areas;
-                target.SetAreas(areas ?? keep, now);
+                target.SetAreas(stocked[target.Id].Aggregate(areas ?? keep, (all, service) => all | service), now);
 
                 foreach (var u in existing?.Units.Where(u => u.UnitId != existing.BaseUnitId) ?? [])
                 {

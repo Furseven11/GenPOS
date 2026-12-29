@@ -35,6 +35,23 @@ public static class CategoryTree
         return [.. all.Where(c => c.IsActive && c.ParentId is null && keep.Contains(c.Id)).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)];
     }
 
+    /// <summary>Those of <paramref name="service"/> by their products or by where they were made, with their parents, so the tree stays whole.</summary>
+    public static HashSet<Guid> OfService(IReadOnlyList<Category> all, IEnumerable<Guid> used, BusinessArea service)
+    {
+        ArgumentNullException.ThrowIfNull(all);
+        ArgumentNullException.ThrowIfNull(used);
+        var parents = all.ToDictionary(c => c.Id, c => c.ParentId);
+        var keep = new HashSet<Guid>();
+        foreach (var id in used.Where(parents.ContainsKey).Concat(all.Where(c => (c.Areas & service) != 0).Select(c => c.Id)))
+        {
+            for (Guid? at = id; at is { } one && keep.Add(one); at = parents.GetValueOrDefault(one))
+            {
+            }
+        }
+
+        return keep;
+    }
+
     /// <summary>The category with everything below it.</summary>
     public static HashSet<Guid> WithDescendants(IReadOnlyList<Category> all, Guid categoryId)
     {
@@ -80,6 +97,14 @@ public sealed class ItemCategories(IAuthorizationService authorization, ICategor
         }
 
         return list;
+    }
+
+    /// <summary>The categories a service manages (docs/SPRINT-39.md): those made in it, those its products use, and everything above them.</summary>
+    public async Task<IReadOnlySet<Guid>> OfServiceAsync(BusinessArea area, CancellationToken cancellationToken = default)
+    {
+        var actor = authorization.RequireSignedIn();
+        var used = await products.ListCategoryIdsAsync(actor.TenantId, null, null, await areas.FilterAsync(actor.TenantId, area, cancellationToken), cancellationToken);
+        return CategoryTree.OfService(await categories.ListAsync(actor.TenantId, cancellationToken), used, area);
     }
 
     /// <summary>Every item of a category with its subcategories, for lists that are already on screen (a count sheet, today's menu).</summary>

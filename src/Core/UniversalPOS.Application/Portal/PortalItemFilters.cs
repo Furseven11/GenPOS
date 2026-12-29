@@ -31,26 +31,58 @@ public sealed class PortalItemFilters(IPortalCatalogStore store, IPortalReportQu
         return PortalBusinesses.Active(f => account?.Bought(f, clock.UtcNow) ?? true);
     }
 
+    /// <summary>Which service keeps the stock and the price of each product (docs/SPRINT-39.md).</summary>
+    internal async Task<PortalPlaces> PlacesAsync(PortalActor actor, CancellationToken ct) =>
+        new(await ActiveAsync(actor, ct), (await reports.ProductAreasAsync(actor.TenantId, ct)).ToDictionary(p => p.Id, PortalBusinesses.AreasOf));
+
     public static IReadOnlyList<PortalAreaChoice> Services(BusinessArea active) =>
         BusinessAreas.Each(active).ToList() is { Count: > 1 } each ? each.ConvertAll(a => new PortalAreaChoice(a, BusinessAreas.Title(a))) : [];
 
     internal async Task<(PortalFilterChoices Choices, PortalItemQuery Query)> ResolveAsync(PortalActor actor, PortalItemFilter filter, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        var active = await ActiveAsync(actor, ct);
+        var places = await PlacesAsync(actor, ct);
+        var active = places.Active;
         var services = Services(active);
         var service = services.Any(s => s.Area == filter.Service) ? filter.Service : null;
         List<Guid>? only = null;
         if (service is { } show)
         {
             var lists = new AreaFilter(show, active);
-            only = (await reports.ProductAreasAsync(actor.TenantId, ct)).Where(p => lists.Includes(PortalBusinesses.AreasOf(p))).Select(p => p.Id).ToList();
+            only = places.Products.Where(p => lists.Includes(p.Value)).Select(p => p.Key).ToList();
         }
 
         var used = await store.UsedCategoriesAsync(actor.TenantId, only, ct);
         var categories = (await store.CategoriesAsync(actor.TenantId, ct)).Where(c => used.Contains(c.Id)).ToList();
         var chosen = new PortalItemFilter(string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim(),
             !filter.NoCategory && categories.Any(c => c.Id == filter.CategoryId) ? filter.CategoryId : null, filter.NoCategory, service);
-        return (new PortalFilterChoices(categories, used.Contains(null), services, chosen), new PortalItemQuery(chosen.Search, chosen.CategoryId, chosen.NoCategory, only));
+        return (new PortalFilterChoices(categories, used.Contains(null), services, chosen), new PortalItemQuery(chosen.Search, chosen.CategoryId, chosen.NoCategory, only)
+        {
+            Service = places.Checked(service), Elsewhere = places.Elsewhere(places.Checked(service)),
+        });
     }
+}
+
+/// <summary>The services of the business and what each product belongs to, to find whose stock and price count.</summary>
+internal sealed class PortalPlaces(BusinessArea active, IReadOnlyDictionary<Guid, BusinessArea> products)
+{
+    public BusinessArea Active { get; } = active;
+
+    public IReadOnlyDictionary<Guid, BusinessArea> Products { get; } = products;
+
+    /// <summary>The service a page was opened in; the only one when the business has one; null = no service chosen.</summary>
+    public BusinessArea? Checked(BusinessArea? service) =>
+        ServiceRules.IsOne(Active) ? Active : service is { } s && ServiceRules.IsOne(s) && (Active & s) != 0 ? s : null;
+
+    public BusinessArea Of(Guid product, BusinessArea? service) => ServiceRules.Place(Checked(service), AreasOf(product), Active);
+
+    /// <summary>Where goods that arrive go; the product may not be used there yet (<see cref="ServiceRules.Receives"/>).</summary>
+    public BusinessArea Receives(Guid product, BusinessArea? service) => ServiceRules.Receives(Checked(service), AreasOf(product), Active);
+
+    public BusinessArea AreasOf(Guid product) => Products.GetValueOrDefault(product, BusinessArea.Store);
+
+    /// <summary>Products of no active service are listed in every one, but their stock is in their own.</summary>
+    public IReadOnlyDictionary<BusinessArea, Guid[]>? Elsewhere(BusinessArea? service) => service is null ? null
+        : Products.Where(p => (p.Value & Active) == 0).GroupBy(p => ServiceRules.Home(p.Value, Active), p => p.Key).Where(g => g.Key != service)
+            .ToDictionary(g => g.Key, g => g.ToArray());
 }

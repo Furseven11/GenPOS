@@ -86,7 +86,7 @@ public sealed class UpgradeTests(PostgresFixture fixture)
         // What comes next gets a higher number, once.
         for (var i = 0; i < 2; i++)
         {
-            await RunAsync(superuser, $"SELECT reporting.file_stock_movement('{Id(25)}', '{tenant}', '{store}', '{item}', 'Sale', -1, 35.5, now(), '{till1}', '{user}', NULL, NULL, NULL, NULL, NULL)");
+            await RunAsync(superuser, $"SELECT reporting.file_stock_movement('{Id(25)}', '{tenant}', '{store}', '{item}', 'Sale', -1, 35.5, now(), '{till1}', '{user}', NULL, NULL, NULL, NULL, NULL, NULL)");
         }
 
         (await all.StockMovements.MaxAsync(m => m.Seq)).ShouldBeGreaterThan(5);
@@ -102,7 +102,7 @@ public sealed class UpgradeTests(PostgresFixture fixture)
     {
         var random = new Random(seed);
         Guid tenant = Guid.CreateVersion7(), store = Guid.CreateVersion7(), item = Guid.CreateVersion7(), other = Guid.CreateVersion7();
-        var balance = new Domain.Inventory.StockBalance(Guid.CreateVersion7(), tenant, store, item, DateTimeOffset.UtcNow);
+        var balance = new Domain.Inventory.StockBalance(Guid.CreateVersion7(), tenant, store, item, Domain.Catalog.BusinessArea.Store, DateTimeOffset.UtcNow);
         var types = Enum.GetValues<Domain.Inventory.StockMovementType>();
         await using var db = fixture.CreateContext();
         for (var i = 0; i < 300; i++)
@@ -117,10 +117,10 @@ public sealed class UpgradeTests(PostgresFixture fixture)
                 continue;
             }
 
-            balance.ApplyRemote(new Domain.Inventory.StockMovement(id, tenant, store, other, other, item, type, new(delta), other, new(1m), new(cost), null, null, reverses,
+            balance.ApplyRemote(new Domain.Inventory.StockMovement(id, tenant, store, other, other, item, Domain.Catalog.BusinessArea.Store, type, new(delta), other, new(1m), new(cost), null, null, reverses,
                 DateTimeOffset.UtcNow), DateTimeOffset.UtcNow);
             await db.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT reporting.file_stock_movement({id}, {tenant}, {store}, {item}, {type.ToString()}, {delta}, {cost}, now(), {other}, {other}, {other}, 1, NULL, NULL, {reverses})");
+                $"SELECT reporting.file_stock_movement({id}, {tenant}, {store}, {item}, {type.ToString()}, {delta}, {cost}, now(), {other}, {other}, {other}, 1, NULL, NULL, {reverses}, 1)");
             var server = await db.StockBalances.AsNoTracking().SingleAsync(b => b.BranchId == store);
             (server.OnHand, server.AverageCost, server.MovementCount).ShouldBe((balance.OnHand.Value, balance.AverageCost.Amount, balance.MovementCount), $"after step {i}");
         }

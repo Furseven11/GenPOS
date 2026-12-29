@@ -25,11 +25,12 @@ public sealed record PriceCheckResult(
 public sealed record ProductListItem(Guid Id, string Sku, string Name, string UnitCode, decimal? Price, bool IsActive,
     BusinessArea Areas = BusinessArea.Store);
 
+/// <param name="StoreList">Only this branch.</param>
 public sealed record ScheduledPrice(decimal? Amount, DateTimeOffset EffectiveFrom, bool StoreList);
 
 /// <param name="Price">Price in force at this store now.</param>
-/// <param name="DefaultPrice">Price in force in the default list now.</param>
-/// <param name="StorePrice">This store's own price in force now, if any.</param>
+/// <param name="DefaultPrice">Price in force in all branches now: the service's own, else the first price.</param>
+/// <param name="StorePrice">This store's own price in force now, if any (the service's own, else the branch's).</param>
 public sealed record ProductUnitDetails(
     Guid UnitId,
     string UnitCode,
@@ -43,6 +44,8 @@ public sealed record ProductUnitDetails(
 
 public sealed record ProductBarcodeDetails(string Code, Guid UnitId, string UnitCode);
 
+/// <param name="Service">The service these prices are of (docs/SPRINT-39.md).</param>
+/// <param name="OwnPrice">A price typed for this service counts for this service only.</param>
 public sealed record ProductDetails(
     Guid Id,
     string Sku,
@@ -64,7 +67,9 @@ public sealed record ProductDetails(
     Domain.Gadgets.SerialTracking SerialTracking = Domain.Gadgets.SerialTracking.None,
     string? Specs = null,
     Domain.Gadgets.WarrantyTerms? Warranty = null,
-    BusinessArea Areas = BusinessArea.Store);
+    BusinessArea Areas = BusinessArea.Store,
+    BusinessArea Service = BusinessArea.Store,
+    bool OwnPrice = false);
 
 /// <summary>Menu items apart from the goods and supplies a store counts.</summary>
 public enum ProductKind
@@ -86,7 +91,8 @@ public sealed class ProductLookup(
     ICategoryRepository categories,
     IClock clock)
 {
-    public async Task<PriceCheckResult?> FindByBarcodeAsync(string barcode, CancellationToken cancellationToken = default)
+    public async Task<PriceCheckResult?> FindByBarcodeAsync(string barcode, CancellationToken cancellationToken = default,
+        BusinessArea? service = null)
     {
         var actor = authorization.RequireSignedIn();
         if (string.IsNullOrWhiteSpace(barcode))
@@ -103,12 +109,10 @@ public sealed class ProductLookup(
 
         var unitId = product.Barcodes.First(b => b.Code == code).UnitId;
         var unitList = await units.ListAsync(actor.TenantId, cancellationToken);
-        var (defaultList, storeList) = await ListsAsync(actor, cancellationToken);
+        var (book, active) = await BookAsync(actor, cancellationToken);
         var productPrices = await prices.ListForProductsAsync([product.Id], cancellationToken);
         var now = clock.UtcNow;
-        var resolved = defaultList is null
-            ? null
-            : PriceResolver.Resolve(productPrices.Where(p => p.UnitId == unitId), defaultList.Id, storeList?.Id, now);
+        var resolved = book.Resolve(productPrices.Where(p => p.UnitId == unitId), ServiceRules.Place(service, product.Areas, active), now);
         var (kind, rate) = await TaxOfAsync(actor.TenantId, product.TaxCategoryId, now, cancellationToken);
         return new PriceCheckResult(product.Id, product.Sku, product.Name, product.ReceiptName, unitId,
             unitList.FirstOrDefault(u => u.Id == unitId)?.Code ?? "?", product.QuantityInBase(unitId).Value,
@@ -137,19 +141,20 @@ public sealed class ProductLookup(
         }
 
         var unitList = await units.ListAsync(actor.TenantId, cancellationToken);
-        var (defaultList, storeList) = await ListsAsync(actor, cancellationToken);
+        var (book, active) = await BookAsync(actor, cancellationToken);
         var productPrices = (await prices.ListForProductsAsync(found.Select(p => p.Id).ToList(), cancellationToken))
             .ToLookup(p => (p.ProductId, p.UnitId));
         var now = clock.UtcNow;
         return found.Select(p => new ProductListItem(p.Id, p.Sku, p.Name,
                 unitList.FirstOrDefault(u => u.Id == p.BaseUnitId)?.Code ?? "?",
-                defaultList is null ? null : PriceResolver.Resolve(productPrices[(p.Id, p.BaseUnitId)], defaultList.Id, storeList?.Id, now)?.Amount.Amount,
+                book.Resolve(productPrices[(p.Id, p.BaseUnitId)], ServiceRules.Place(area, p.Areas, active), now)?.Amount.Amount,
                 p.IsActive, p.Areas))
             .ToList();
     }
 
     /// <summary>Labels for several products (product list "Print labels"); unknown ids are skipped.</summary>
-    public async Task<IReadOnlyList<ProductLabel>> LabelsAsync(IReadOnlyList<Guid> productIds, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ProductLabel>> LabelsAsync(IReadOnlyList<Guid> productIds, CancellationToken cancellationToken = default,
+        BusinessArea? service = null)
     {
         ArgumentNullException.ThrowIfNull(productIds);
         var result = new List<ProductLabel>();
@@ -157,7 +162,7 @@ public sealed class ProductLookup(
         {
             try
             {
-                result.Add(ProductLabels.From(await GetDetailsAsync(id, cancellationToken)));
+                result.Add(ProductLabels.From(await GetDetailsAsync(id, cancellationToken, service)));
             }
             catch (ValidationException)
             {
@@ -168,7 +173,8 @@ public sealed class ProductLookup(
         return result;
     }
 
-    public async Task<ProductDetails> GetDetailsAsync(Guid productId, CancellationToken cancellationToken = default)
+    /// <param name="service">The service the product is open in; null = its first service.</param>
+    public async Task<ProductDetails> GetDetailsAsync(Guid productId, CancellationToken cancellationToken = default, BusinessArea? service = null)
     {
         var actor = authorization.RequireSignedIn();
         var product = await products.GetAsync(productId, cancellationToken);
@@ -178,7 +184,10 @@ public sealed class ProductLookup(
         }
 
         var unitList = await units.ListAsync(actor.TenantId, cancellationToken);
-        var (defaultList, storeList) = await ListsAsync(actor, cancellationToken);
+        var (book, active) = await BookAsync(actor, cancellationToken);
+        var place = ServiceRules.Place(service, product.Areas, active);
+        PriceList?[] everywhere = [book.Of(place, false), book.Default];
+        PriceList?[] here = [book.Of(place, true), book.Store];
         var productPrices = await prices.ListForProductsAsync([product.Id], cancellationToken);
         var now = clock.UtcNow;
 
@@ -188,21 +197,18 @@ public sealed class ProductLookup(
             {
                 var unit = unitList.FirstOrDefault(x => x.Id == u.UnitId);
                 var forUnit = productPrices.Where(p => p.UnitId == u.UnitId).ToList();
-                var resolved = defaultList is null ? null : PriceResolver.Resolve(forUnit, defaultList.Id, storeList?.Id, now);
-                var defaultNow = defaultList is null ? null : PriceResolver.InForce(forUnit, defaultList.Id, now)?.Amount?.Amount;
-                var storeNow = storeList is null ? null : PriceResolver.InForce(forUnit, storeList.Id, now)?.Amount?.Amount;
-                var scheduled = new List<ScheduledPrice>();
-                if (defaultList is not null)
+                var resolved = book.Resolve(forUnit, place, now);
+                decimal? Now(PriceList?[] lists) => lists.Select(l => l is null ? null : PriceResolver.InForce(forUnit, l.Id, now)?.Amount?.Amount)
+                    .FirstOrDefault(a => a is not null);
+                IEnumerable<ScheduledPrice> Later(PriceList?[] lists, bool store) => lists.Where(l => l is not null)
+                    .SelectMany(l => PriceResolver.Scheduled(forUnit, l!.Id, now)).Select(p => new ScheduledPrice(p.Amount?.Amount, p.EffectiveFrom, store));
+                var (defaultNow, storeNow) = (Now(everywhere), Now(here));
+                if (storeNow is not null && resolved?.Source == PriceSource.ServiceList)
                 {
-                    scheduled.AddRange(PriceResolver.Scheduled(forUnit, defaultList.Id, now)
-                        .Select(p => new ScheduledPrice(p.Amount?.Amount, p.EffectiveFrom, StoreList: false)));
+                    storeNow = null; // the service's own price goes before the branch's plain one
                 }
 
-                if (storeList is not null)
-                {
-                    scheduled.AddRange(PriceResolver.Scheduled(forUnit, storeList.Id, now)
-                        .Select(p => new ScheduledPrice(p.Amount?.Amount, p.EffectiveFrom, StoreList: true)));
-                }
+                List<ScheduledPrice> scheduled = [.. Later(everywhere, false), .. Later(here, true)];
 
                 return new ProductUnitDetails(u.UnitId, unit?.Code ?? "?", unit?.Name ?? "?", u.QuantityInBase.Value,
                     u.UnitId == product.BaseUnitId, resolved?.Amount.Amount, defaultNow, storeNow,
@@ -218,14 +224,11 @@ public sealed class ProductLookup(
         return new ProductDetails(product.Id, product.Sku, product.Name, product.ReceiptName, product.Type, product.BaseUnitId,
             product.TaxCategoryId, product.CategoryId, product.BrandId, product.AllowPriceOverride, product.IsActive, unitDetails, barcodes,
             product.ImageFile, product.ScPwdQualified, product.Bnpc, product.Returnable, product.SerialTracking, product.Specs, product.Warranty,
-            product.Areas);
+            product.Areas, place, productPrices.GroupBy(p => p.UnitId).Any(g => book.KeepsServicePrices(g, product.Areas, active)));
     }
 
-    internal async Task<(PriceList? Default, PriceList? Store)> ListsAsync(Actor actor, CancellationToken ct)
-    {
-        var lists = await priceLists.ListAsync(actor.TenantId, ct);
-        return (lists.FirstOrDefault(l => l.IsDefault), lists.FirstOrDefault(l => l.BranchId == actor.BranchId));
-    }
+    private async Task<(PriceBook Book, BusinessArea Active)> BookAsync(Actor actor, CancellationToken ct) =>
+        (new PriceBook(await priceLists.ListAsync(actor.TenantId, ct), actor.BranchId), await areas.ActiveAsync(actor.TenantId, ct));
 
     private async Task<(TaxKind Kind, decimal Rate)> TaxOfAsync(Guid tenantId, Guid taxCategoryId, DateTimeOffset now, CancellationToken ct)
     {

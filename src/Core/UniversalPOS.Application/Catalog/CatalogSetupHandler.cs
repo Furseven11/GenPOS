@@ -13,7 +13,7 @@ public sealed record UnitItem(Guid Id, string Code, string Name, int DecimalPlac
 
 /// <param name="Path">"Beverages › Soft drinks › Cola".</param>
 public sealed record CategoryItem(Guid Id, string Name, Guid? ParentId, int Depth, string Path, bool IsActive,
-    Domain.Gadgets.WarrantyTerms? Warranty = null);
+    Domain.Gadgets.WarrantyTerms? Warranty = null, BusinessArea Areas = BusinessArea.None);
 
 public sealed record BrandItem(Guid Id, string Name, bool IsActive);
 
@@ -22,7 +22,8 @@ public sealed record TaxCategoryItem(Guid Id, string Code, string Name, TaxKind 
 
 public sealed record SaveUnitCommand(Guid? UnitId, string Code, string Name, int DecimalPlaces, Guid? ApprovalId = null);
 
-public sealed record SaveCategoryCommand(Guid? CategoryId, string Name, Guid? ParentId, Guid? ApprovalId = null);
+/// <param name="Area">The service it is made in: it shows there before it has products (docs/SPRINT-39.md).</param>
+public sealed record SaveCategoryCommand(Guid? CategoryId, string Name, Guid? ParentId, Guid? ApprovalId = null, BusinessArea? Area = null);
 
 /// <summary>Warranty of the category's products (Sprint 14); nothing filled in = the parent category's.</summary>
 public sealed record SetCategoryWarrantyCommand(Guid CategoryId, int? ReplaceDays, int? Months, Domain.Gadgets.WarrantyBy? By, Guid? ApprovalId = null);
@@ -150,6 +151,10 @@ public sealed class CatalogSetupHandler(
         else
         {
             category = Rule(() => new Category(ids.NewId(), actor.TenantId, command.Name, parent, now, actor.UserId));
+            if (command.Area is { } area)
+            {
+                category.SetAreas(area, now);
+            }
         }
 
         if (all.Any(c => c.Id != category.Id && c.ParentId == category.ParentId
@@ -289,7 +294,7 @@ public sealed class CatalogSetupHandler(
             return string.Join(" › ", names);
         }
 
-        return all.Select(c => new CategoryItem(c.Id, c.Name, c.ParentId, c.Depth, PathOf(c), c.IsActive, c.Warranty))
+        return all.Select(c => new CategoryItem(c.Id, c.Name, c.ParentId, c.Depth, PathOf(c), c.IsActive, c.Warranty, c.Areas))
             .OrderBy(c => c.Path, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }

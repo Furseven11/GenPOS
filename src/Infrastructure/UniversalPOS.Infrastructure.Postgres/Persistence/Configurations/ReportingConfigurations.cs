@@ -72,7 +72,16 @@ internal sealed class CloudStockBalanceConfiguration : IEntityTypeConfiguration<
     public void Configure(EntityTypeBuilder<CloudStockBalanceRecord> b)
     {
         b.ToTable("stock_balances", CloudDbContext.ReportingSchema);
-        b.HasKey(x => new { x.TenantId, x.BranchId, x.ProductId });
+        b.HasKey(x => new { x.TenantId, x.BranchId, x.ProductId, x.Area });
+    }
+}
+
+internal sealed class CloudStoreServicesConfiguration : IEntityTypeConfiguration<CloudStoreServicesRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudStoreServicesRecord> b)
+    {
+        b.ToTable("store_services", CloudDbContext.ReportingSchema);
+        b.HasKey(x => new { x.TenantId, x.BranchId });
     }
 }
 
@@ -110,7 +119,7 @@ internal sealed class CloudStockHoldConfiguration : IEntityTypeConfiguration<Clo
     public void Configure(EntityTypeBuilder<CloudStockHoldRecord> b)
     {
         b.ToTable("stock_holds", CloudDbContext.SyncSchema);
-        b.HasKey(x => new { x.TenantId, x.BranchId, x.DeviceId, x.ProductId, x.MovementId });
+        b.HasKey(x => new { x.TenantId, x.BranchId, x.DeviceId, x.ProductId, x.Area, x.MovementId });
     }
 }
 
@@ -128,7 +137,7 @@ internal sealed class CloudStockLevelConfiguration : IEntityTypeConfiguration<Cl
     public void Configure(EntityTypeBuilder<CloudStockLevelRecord> b)
     {
         b.ToTable("stock_levels", CloudDbContext.ReportingSchema);
-        b.HasKey(x => new { x.TenantId, x.BranchId, x.ProductId });
+        b.HasKey(x => new { x.TenantId, x.BranchId, x.ProductId, x.Area });
     }
 }
 

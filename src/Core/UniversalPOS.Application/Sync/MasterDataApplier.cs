@@ -40,6 +40,12 @@ public sealed class MasterDataApplier(
     Inventory.StockTransferApplier transfers,
     Gadgets.GadgetApplier gadgets)
 {
+    /// <summary>
+    /// Prices of one service (docs/SPRINT-39.md). Their own kinds: an app from before would take the list for the first prices, and it skips what it doesn't know.
+    /// </summary>
+    public const string ServicePriceList = "service_price_list";
+    public const string ServicePrice = "service_price";
+
     private const int MaxPinResets = 500;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -71,8 +77,8 @@ public sealed class MasterDataApplier(
             "unit" => await UnitAsync(tenantId, change, p, at, ct),
             "category" => await CategoryAsync(tenantId, change, p, at, ct),
             "brand" => await BrandAsync(tenantId, change, p, at, ct),
-            "price_list" => await PriceListAsync(tenantId, change, p, at, ct),
-            "price" => await PriceAsync(tenantId, change, p, ct),
+            "price_list" or ServicePriceList => await PriceListAsync(tenantId, change, p, at, ct),
+            "price" or ServicePrice => await PriceAsync(tenantId, change, p, ct),
             "price_breaks" => await PriceBreaksAsync(tenantId, p, ct),
             "product" => await ProductAsync(tenantId, change, p, at, ct),
             "customer" => await CustomerAsync(tenantId, change, p, at, ct),
@@ -407,7 +413,8 @@ public sealed class MasterDataApplier(
             categories.Add(local);
         }
 
-        local.ApplyRemote(name, parent, Bool(p, "isActive") ?? true, c.RowVersion, at, p.TryGetProperty("warrantyMonths", out _), Warranty(p));
+        local.ApplyRemote(name, parent, Bool(p, "isActive") ?? true, c.RowVersion, at, p.TryGetProperty("warrantyMonths", out _), Warranty(p),
+            Enum.TryParse<BusinessArea>(Text(p, "areas"), out var areas) ? areas : null);
         return null;
     }
 
@@ -440,7 +447,8 @@ public sealed class MasterDataApplier(
             return null;
         }
 
-        priceLists.Add(new PriceList(c.Id, tenantId, Text(p, "code") ?? PriceList.DefaultCode, Text(p, "name") ?? "Prices", Id(p, "branchId"), at));
+        priceLists.Add(new PriceList(c.Id, tenantId, Text(p, "code") ?? PriceList.DefaultCode, Text(p, "name") ?? "Prices", Id(p, "branchId"), at,
+            area: Enum.TryParse<BusinessArea>(Text(p, "area"), out var area) ? area : BusinessArea.None));
         return null;
     }
 

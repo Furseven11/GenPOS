@@ -14,6 +14,10 @@ public sealed class BusinessAreas(LicenceGate licences, IFoodSettingsRepository 
             ? null
             : new AreaFilter(area.Value, Active(await licences.ModulesAsync(foodSettings, tenantId, cancellationToken)));
 
+    /// <summary>The services that are on for this branch, on this device.</summary>
+    public async Task<BusinessArea> ActiveAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        Active(await licences.ModulesAsync(foodSettings, tenantId, cancellationToken));
+
     /// <summary>The businesses that are on for this store.</summary>
     public static BusinessArea Active(ActiveModules modules)
     {

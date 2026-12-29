@@ -1,3 +1,4 @@
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Sales;
 
 namespace UniversalPOS.Application.Sales;
@@ -73,6 +74,9 @@ public sealed record CartInput(
     Guid? JobOrderId = null,
     Guid? SelfOrderId = null)
 {
+    /// <summary>Only for a price question without an order: the food service that asks.</summary>
+    internal Domain.Catalog.BusinessArea? Service { get; init; }
+
     public static CartInput Empty { get; } = new(PriceMode.Auto, []);
 }
 
@@ -148,7 +152,11 @@ public sealed record PricedCart(
     string? ServiceChargeLabel = null,
     string? ChannelName = null,
     decimal DepositHeld = 0,
-    string? AgreedNote = null);
+    string? AgreedNote = null)
+{
+    /// <summary>Per product the service whose stock it leaves (docs/SPRINT-39.md).</summary>
+    internal IReadOnlyDictionary<Guid, BusinessArea> Places { get; init; } = new Dictionary<Guid, BusinessArea>();
+}
 
 /// <summary>The part a bank or lender pays the store later (Sprint 14).</summary>
 public sealed record InstallmentInput(string Lender, int Months, string ApprovalCode);

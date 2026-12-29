@@ -20,6 +20,7 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.Area).HasConversion<int>();
         b.HasIndex(x => new { x.BranchId, x.ProductId, x.OccurredAt });
         b.HasIndex(x => x.DocumentId);
     }
@@ -38,7 +39,8 @@ internal sealed class StockBalanceConfiguration : IEntityTypeConfiguration<Stock
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
-        b.HasIndex(x => new { x.BranchId, x.ProductId }).IsUnique();
+        b.Property(x => x.Area).HasConversion<int>();
+        b.HasIndex(x => new { x.BranchId, x.ProductId, x.Area }).IsUnique();
     }
 }
 
@@ -52,6 +54,8 @@ internal sealed class StockDocumentConfiguration : IEntityTypeConfiguration<Stoc
         b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.Reason).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Area).HasConversion<int>();
+        b.Property(x => x.ToArea).HasConversion<int>();
         b.Property(x => x.Number).HasMaxLength(40);
         b.Property(x => x.Supplier).HasMaxLength(100);
         b.Property(x => x.Reference).HasMaxLength(50);

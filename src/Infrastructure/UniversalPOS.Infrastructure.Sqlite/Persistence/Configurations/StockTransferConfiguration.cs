@@ -17,6 +17,7 @@ internal sealed class StockTransferConfiguration : IEntityTypeConfiguration<Stoc
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.Problem).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Area).HasConversion<int>();
         b.Property(x => x.Number).HasMaxLength(40);
         b.Property(x => x.FromStoreName).HasMaxLength(200);
         b.Property(x => x.ToStoreName).HasMaxLength(200);

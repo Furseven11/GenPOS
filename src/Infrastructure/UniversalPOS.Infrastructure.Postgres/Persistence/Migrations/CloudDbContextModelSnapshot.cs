@@ -1188,6 +1188,10 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int?>("Area")
+                        .HasColumnType("integer")
+                        .HasColumnName("area");
+
                     b.Property<Guid>("BranchId")
                         .HasColumnType("uuid")
                         .HasColumnName("branch_id");
@@ -1237,6 +1241,10 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<int?>("ToArea")
+                        .HasColumnType("integer")
+                        .HasColumnName("to_area");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -1921,6 +1929,10 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("product_id");
 
+                    b.Property<int>("Area")
+                        .HasColumnType("integer")
+                        .HasColumnName("area");
+
                     b.Property<decimal>("AverageCost")
                         .HasPrecision(19, 4)
                         .HasColumnType("numeric(19,4)")
@@ -1935,7 +1947,7 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasColumnType("numeric(19,4)")
                         .HasColumnName("on_hand");
 
-                    b.HasKey("TenantId", "BranchId", "ProductId")
+                    b.HasKey("TenantId", "BranchId", "ProductId", "Area")
                         .HasName("pk_stock_balances");
 
                     b.ToTable("stock_balances", "reporting");
@@ -1959,6 +1971,10 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("product_id");
 
+                    b.Property<int>("Area")
+                        .HasColumnType("integer")
+                        .HasColumnName("area");
+
                     b.Property<Guid>("MovementId")
                         .HasColumnType("uuid")
                         .HasColumnName("movement_id");
@@ -1972,7 +1988,7 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasColumnType("numeric(19,4)")
                         .HasColumnName("quantity");
 
-                    b.HasKey("TenantId", "BranchId", "DeviceId", "ProductId", "MovementId")
+                    b.HasKey("TenantId", "BranchId", "DeviceId", "ProductId", "Area", "MovementId")
                         .HasName("pk_stock_holds");
 
                     b.ToTable("stock_holds", "sync");
@@ -1992,6 +2008,10 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("product_id");
 
+                    b.Property<int>("Area")
+                        .HasColumnType("integer")
+                        .HasColumnName("area");
+
                     b.Property<decimal>("ReorderLevel")
                         .HasPrecision(19, 4)
                         .HasColumnType("numeric(19,4)")
@@ -2009,7 +2029,7 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("set_at");
 
-                    b.HasKey("TenantId", "BranchId", "ProductId")
+                    b.HasKey("TenantId", "BranchId", "ProductId", "Area")
                         .HasName("pk_stock_levels");
 
                     b.ToTable("stock_levels", "reporting");
@@ -2020,6 +2040,10 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<int>("Area")
+                        .HasColumnType("integer")
+                        .HasColumnName("area");
 
                     b.Property<Guid>("BranchId")
                         .HasColumnType("uuid")
@@ -2253,6 +2277,30 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasDatabaseName("ix_store_modules_branch_id");
 
                     b.ToTable("store_modules", "platform");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudStoreServicesRecord", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<int>("Areas")
+                        .HasColumnType("integer")
+                        .HasColumnName("areas");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("TenantId", "BranchId")
+                        .HasName("pk_store_services");
+
+                    b.ToTable("store_services", "reporting");
                 });
 
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudSupplierLedgerRecord", b =>

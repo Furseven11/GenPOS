@@ -22,6 +22,9 @@ public sealed record PortalGroupRow(Guid Id, long RowVersion, string Name, Guid?
     public int Depth => Path.Count + 1;
 
     public string FullName => string.Join(" › ", [.. Path, Name]);
+
+    /// <summary>The services a category was made in (docs/SPRINT-39.md), so that it shows there before it has products.</summary>
+    public BusinessArea Areas { get; init; }
 }
 
 /// <param name="WithoutCategory">How many products have no category yet; 0 on the list of brands.</param>
@@ -52,7 +55,7 @@ public sealed record PortalGroupPick(IReadOnlyList<PortalProductRow> Rows, int T
 /// Categories and brands on the portal (docs/SPRINT-28.md), with the devices' own rules by the same domain classes. Every device downloads the change.
 /// A category's warranty is set on a device and stays as it is.
 /// </summary>
-public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditLog audit, IClock clock, IAccountStore accounts)
+public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditLog audit, IClock clock, IAccountStore accounts, PortalItemFilters filters)
 {
     public const int PageSize = 50;
 
@@ -64,25 +67,45 @@ public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditL
     public const int MostProducts = 1000;
 
     /// <param name="usedOnly">Leaves out the ones without products; every business starts with a long list of usual names.</param>
-    public async Task<PortalGroupsView> ListAsync(PortalActor actor, PortalGroupKind kind, string? search, bool usedOnly, int page, CancellationToken ct = default)
+    /// <param name="service">Only those of one service: made there, or with products it uses. Null = all.</param>
+    public async Task<PortalGroupsView> ListAsync(PortalActor actor, PortalGroupKind kind, string? search, bool usedOnly, int page, BusinessArea? service = null,
+        CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
         var text = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
         var all = await RowsAsync(store, actor.TenantId, kind, ct);
+        if ((await filters.PlacesAsync(actor, ct)).Checked(service) is { } show)
+        {
+            // Names nobody uses yet belong to no service; they show with "all" ticked, so they can be used here.
+            var unused = all.Where(g => g.Products == 0 && g.Areas == BusinessArea.None).Select(g => g.Id).ToHashSet();
+            var here = (await RowsAsync(store, actor.TenantId, kind, ct, (await ListedAsync(actor, show, ct)).Contains)).ToList();
+            bool Mine(PortalGroupRow g) => g.Products > 0 || (g.Areas & show) != 0;
+            all = here.Where(g => Mine(g) || here.Any(c => Mine(c) && IsUnder(here, c, g.Id)) || (!usedOnly && unused.Contains(g.Id))).ToList();
+            usedOnly = false;
+        }
+
         var rows = all.Where(g => (!usedOnly || g.Products > 0 || all.Any(c => c.Products > 0 && IsUnder(all, c, g.Id)))
             && (text is null || g.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase))).ToList();
         page = Math.Clamp(page, 1, Math.Max(1, (rows.Count + PageSize - 1) / PageSize));
-        var without = kind == PortalGroupKind.Category ? (await PickAsync(actor, null, 1, ct)).Total : 0;
+        var without = kind == PortalGroupKind.Category ? (await PickAsync(actor, null, 1, service, ct)).Total : 0;
         return new PortalGroupsView(rows.Skip((page - 1) * PageSize).Take(PageSize).ToList(), rows.Count, page, PageSize, text, usedOnly, without);
     }
 
     /// <summary>The products that have no category yet.</summary>
-    public async Task<PortalGroupPick> PickAsync(PortalActor actor, string? search, int take = PickSize, CancellationToken ct = default)
+    public async Task<PortalGroupPick> PickAsync(PortalActor actor, string? search, int take = PickSize, BusinessArea? service = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
         var text = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
-        var (rows, total) = await store.ProductsAsync(actor.TenantId, new PortalItemQuery(text, null, true, null), 0, take, ct);
+        var only = (await filters.PlacesAsync(actor, ct)).Checked(service) is { } show ? await ListedAsync(actor, show, ct) : null;
+        var (rows, total) = await store.ProductsAsync(actor.TenantId, new PortalItemQuery(text, null, true, only), 0, take, ct);
         return new PortalGroupPick(rows, total);
+    }
+
+    private async Task<HashSet<Guid>> ListedAsync(PortalActor actor, BusinessArea service, CancellationToken ct)
+    {
+        var places = await filters.PlacesAsync(actor, ct);
+        var lists = new AreaFilter(service, places.Active);
+        return places.Products.Where(p => lists.Includes(p.Value)).Select(p => p.Key).ToHashSet();
     }
 
     public async Task<PortalGroupEdit> GetAsync(PortalActor actor, PortalGroupKind kind, Guid id, CancellationToken ct = default)
@@ -107,7 +130,7 @@ public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditL
 
     /// <param name="id">Made with the page, so a form sent twice adds one record.</param>
     public async Task AddAsync(PortalActor actor, PortalGroupKind kind, Guid id, string? name, Guid? parentId, PortalGroupMore? more = null,
-        CancellationToken ct = default)
+        BusinessArea? service = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
         await PortalPlan.EnsureCentralAsync(accounts, actor, ct);
@@ -122,12 +145,13 @@ public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditL
             return;
         }
 
-        var (made, payload) = Make(actor.TenantId, kind, id, name, Parent(actor.TenantId, all, kind, parentId));
+        service = (await filters.PlacesAsync(actor, ct)).Checked(service);
+        var (made, payload) = Make(actor.TenantId, kind, id, name, Parent(actor.TenantId, all, kind, parentId), service);
         EnsureNameFree(all, kind, id, made, parentId);
         var writes = new List<PortalMasterWrite> { new(Word(kind), id, null, 0, 1, payload.ToJsonString()) };
         var notes = new List<(string Action, string Text)> { (Word(kind) + ".added", made) };
         var above = all.FirstOrDefault(g => g.Id == parentId);
-        await AddMoreAsync(actor, kind, new PortalGroupRow(id, 1, made, parentId, above is null ? [] : [.. above.Path, above.Name], 0, true), all, more, writes, notes, ct);
+        await AddMoreAsync(actor, kind, new PortalGroupRow(id, 1, made, parentId, above is null ? [] : [.. above.Path, above.Name], 0, true) { Areas = service ?? BusinessArea.None }, all, more, writes, notes, ct);
         await SaveAsync(actor, writes, notes, "It could not be saved, because something changed meanwhile. Open it again and redo it.", ct);
     }
 
@@ -221,7 +245,7 @@ public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditL
                 throw new PortalCatalogException("Open the page again and redo it.");
             }
 
-            var (made, payload) = Make(actor.TenantId, kind, child.Id, child.Name, Parent(actor.TenantId, known, kind, group.Id));
+            var (made, payload) = Make(actor.TenantId, kind, child.Id, child.Name, Parent(actor.TenantId, known, kind, group.Id), group.Areas);
             EnsureNameFree(known, kind, child.Id, made, group.Id);
             known.Add(new PortalGroupRow(child.Id, 1, made, group.Id, [.. group.Path, group.Name], 0, true));
             writes.Add(new PortalMasterWrite(Word(kind), child.Id, null, 0, 1, payload.ToJsonString()));
@@ -286,16 +310,18 @@ public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditL
     }
 
     /// <summary>All of them, each category followed by what is under it.</summary>
-    internal static async Task<IReadOnlyList<PortalGroupRow>> RowsAsync(IPortalCatalogStore store, Guid tenantId, PortalGroupKind kind, CancellationToken ct)
+    internal static async Task<IReadOnlyList<PortalGroupRow>> RowsAsync(IPortalCatalogStore store, Guid tenantId, PortalGroupKind kind, CancellationToken ct,
+        Func<Guid, bool>? counted = null)
     {
-        var counts = (await store.MasterAsync(tenantId, "product", ct)).Select(p => Id(p.PayloadJson, Field(kind))).Where(id => id is not null)
+        var counts = (await store.MasterAsync(tenantId, "product", ct)).Where(p => counted is null || counted(p.Id)).Select(p => Id(p.PayloadJson, Field(kind))).Where(id => id is not null)
             .GroupBy(id => id!.Value).ToDictionary(g => g.Key, g => g.Count());
         var records = (await store.MasterAsync(tenantId, Word(kind), ct)).Select(r =>
         {
             using var doc = JsonDocument.Parse(r.PayloadJson);
             var p = doc.RootElement;
             return (r.Id, r.RowVersion, Name: p.TryGetProperty("name", out var n) ? n.GetString() ?? "?" : "?",
-                Parent: kind == PortalGroupKind.Category ? Id(p, "parentId") : null, Active: !p.TryGetProperty("isActive", out var a) || a.ValueKind != JsonValueKind.False);
+                Parent: kind == PortalGroupKind.Category ? Id(p, "parentId") : null, Active: !p.TryGetProperty("isActive", out var a) || a.ValueKind != JsonValueKind.False,
+                Areas: p.TryGetProperty("areas", out var s) && Enum.TryParse<BusinessArea>(s.GetString(), out var areas) ? areas & BusinessArea.All : BusinessArea.None);
         }).OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         var known = records.Select(r => r.Id).ToHashSet();
         var under = records.ToLookup(r => r.Parent is { } parent && known.Contains(parent) && parent != r.Id ? parent : Guid.Empty);
@@ -312,7 +338,7 @@ public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditL
 
             foreach (var r in under[parent])
             {
-                rows.Add(new PortalGroupRow(r.Id, r.RowVersion, r.Name, r.Parent, path, counts.GetValueOrDefault(r.Id), r.Active));
+                rows.Add(new PortalGroupRow(r.Id, r.RowVersion, r.Name, r.Parent, path, counts.GetValueOrDefault(r.Id), r.Active) { Areas = r.Areas });
                 Add(r.Id, [.. path, r.Name]);
             }
         }
@@ -328,7 +354,7 @@ public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditL
 
     /// <summary>A chosen group, or a typed name: the one that has it already, else a new one that is written with the product.</summary>
     internal static Guid? ChosenOrNew(Guid tenantId, PortalGroupKind kind, Guid? chosen, string? typed, IReadOnlyList<PortalNamed> known, DateTimeOffset now,
-        List<PortalMasterWrite> writes)
+        List<PortalMasterWrite> writes, BusinessArea? service = null)
     {
         if (typed?.Trim() is not { Length: > 0 } name)
         {
@@ -341,11 +367,12 @@ public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditL
         }
 
         var made = Guid.CreateVersion7(now);
-        writes.Add(new PortalMasterWrite(Word(kind), made, null, 0, 1, Make(tenantId, kind, made, name, null).Payload.ToJsonString()));
+        writes.Add(new PortalMasterWrite(Word(kind), made, null, 0, 1, Make(tenantId, kind, made, name, null, service).Payload.ToJsonString()));
         return made;
     }
 
-    private static (string Name, JsonObject Payload) Make(Guid tenantId, PortalGroupKind kind, Guid id, string? name, Category? parent) => PortalNewProductHandler.Rule(() =>
+    private static (string Name, JsonObject Payload) Make(Guid tenantId, PortalGroupKind kind, Guid id, string? name, Category? parent,
+        BusinessArea? service = null) => PortalNewProductHandler.Rule(() =>
     {
         var now = DateTimeOffset.UtcNow;
         if (kind == PortalGroupKind.Brand)
@@ -355,6 +382,11 @@ public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditL
         }
 
         var category = new Category(id, tenantId, name!, parent, now);
+        if (service is { } made)
+        {
+            category.SetAreas(made, now);
+        }
+
         return (category.Name, Node(CatalogPayloads.Category(category)));
     });
 

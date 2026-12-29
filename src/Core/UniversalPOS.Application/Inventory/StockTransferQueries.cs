@@ -34,7 +34,7 @@ public sealed record StockTransferEntryView(Guid Id, StockTransferEntryType Type
 public sealed record StockTransferView(Guid Id, string? Number, bool Incoming, Guid ToBranchId, string FromStore, string ToStore,
     StockTransferStatus Status, StockTransferProblem Problem, string? Notes, DateTimeOffset CreatedAt, DateTimeOffset? SentAt, string? SentByName,
     decimal? Value, bool CanReceive, bool CanCancel, bool CanSettle, bool CanPutBack, IReadOnlyList<StockTransferLineView> Lines,
-    IReadOnlyList<StockTransferEntryView> Entries);
+    IReadOnlyList<StockTransferEntryView> Entries, Domain.Catalog.BusinessArea? Area = null);
 
 /// <summary>Transfers for the screens, the Home notice and the printed slip. Costs only for inventory.costs.view.</summary>
 public sealed class StockTransferQueries(
@@ -110,7 +110,7 @@ public sealed class StockTransferQueries(
             CanCancel: mine && t.Status == StockTransferStatus.OnTheWay && t.Entries.Count == 0 && t.FromDeviceId == actor.DeviceId,
             CanSettle: mine && t.Status == StockTransferStatus.Difference,
             CanPutBack: mine && t.Status == StockTransferStatus.Difference && t.FromDeviceId == actor.DeviceId,
-            lines, entries);
+            lines, entries, t.Area);
     }
 
     /// <summary>The paper that goes with the goods: quantities only, no costs, with room for two signatures.</summary>

@@ -263,11 +263,11 @@ public sealed class InventoryPersistenceTests : IAsyncLifetime
                     var p = new Product(Guid.CreateVersion7(), tenant, $"SKU-{i:00000}", $"Test product number {i}", null, ProductType.Stock,
                         pc, vat, null, null, false, now);
                     db.Products.Add(p);
-                    var balance = new StockBalance(Guid.CreateVersion7(), tenant, branch, p.Id, now);
+                    var balance = new StockBalance(Guid.CreateVersion7(), tenant, branch, p.Id, BusinessArea.Store, now);
                     for (var m = 0; m < movementsEach; m++)
                     {
                         balance.ReceiveIn(new Quantity(1m + m), new Money(10m), now);
-                        db.StockMovements.Add(new StockMovement(Guid.CreateVersion7(), tenant, branch, device, user, p.Id,
+                        db.StockMovements.Add(new StockMovement(Guid.CreateVersion7(), tenant, branch, device, user, p.Id, BusinessArea.Store,
                             StockMovementType.Receipt, new Quantity(1m + m), pc, new Quantity(1m + m), new Money(10m), null, null, null,
                             now.AddMinutes(m), null));
                     }

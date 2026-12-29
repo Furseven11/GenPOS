@@ -1,3 +1,4 @@
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 
 namespace UniversalPOS.Domain.Inventory;
@@ -9,6 +10,9 @@ public enum StockDocumentType
     Adjustment = 3,
     Conversion = 4,
     Count = 5,
+
+    /// <summary>From one service of the branch to another, e.g. soft drinks from the store to the carinderia (docs/SPRINT-39.md).</summary>
+    ServiceTransfer = 6,
 }
 
 public enum StockDocumentStatus
@@ -68,6 +72,12 @@ public sealed class StockDocument : Entity, ITenantOwned
 
     public StockDocumentStatus Status { get; private set; }
 
+    /// <summary>The service whose stock it changes (docs/SPRINT-39.md); null = each item's own service.</summary>
+    public BusinessArea? Area { get; private set; }
+
+    /// <summary>Transfer to another service: where the goods go.</summary>
+    public BusinessArea? ToArea { get; private set; }
+
     /// <summary>Per-device number given when posted (e.g. DLV-1A2B3C4D-000012).</summary>
     public string? Number { get; private set; }
 
@@ -125,6 +135,24 @@ public sealed class StockDocument : Entity, ITenantOwned
         Reference = Guard.Optional(reference, "Reference", 50);
         Reason = reason;
         Notes = Guard.Optional(notes, "Notes", 300);
+        Touch(now);
+    }
+
+    /// <summary>The service this document is for.</summary>
+    public void SetService(BusinessArea? area, BusinessArea? to, DateTimeOffset now)
+    {
+        RequireDraft();
+        if ((area is { } a && !ServiceRules.IsOne(a)) || (to is { } t && !ServiceRules.IsOne(t)))
+        {
+            throw new DomainException("Choose one service.");
+        }
+
+        if (to is not null != (Type == StockDocumentType.ServiceTransfer) || (to is not null && (area is null || area == to)))
+        {
+            throw new DomainException("Choose which service the goods go to.");
+        }
+
+        (Area, ToArea) = (area, to);
         Touch(now);
     }
 
@@ -245,6 +273,13 @@ public sealed class StockDocument : Entity, ITenantOwned
                 }
 
                 break;
+            case StockDocumentType.ServiceTransfer:
+                if (Area is null || ToArea is null)
+                {
+                    throw new DomainException("Choose which service the goods go to.");
+                }
+
+                break;
             case StockDocumentType.Opening or StockDocumentType.Delivery:
                 if (_lines.Any(l => l.Direction != StockLineDirection.In))
                 {
@@ -277,6 +312,7 @@ public sealed class StockDocument : Entity, ITenantOwned
         ArgumentNullException.ThrowIfNull(original);
         RequireDraft();
         ReversalOfId = original.Id;
+        (Area, ToArea) = (original.Area, original.ToArea);
         Supplier = original.Supplier;
         SupplierId = original.SupplierId;
         PurchaseOrderId = original.PurchaseOrderId;
@@ -295,6 +331,11 @@ public sealed class StockDocument : Entity, ITenantOwned
         if (Type == StockDocumentType.Count)
         {
             throw new DomainException("A count can't be reversed. Count again instead.");
+        }
+
+        if (Type == StockDocumentType.ServiceTransfer)
+        {
+            throw new DomainException("To undo it, transfer the goods back.");
         }
 
         if (ReversalOfId is not null)

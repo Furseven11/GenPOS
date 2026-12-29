@@ -303,7 +303,7 @@ public sealed class JobHandler(
         }
 
         var held = (await support.HeldAsync(actor.BranchId, null, cancellationToken)).GetValueOrDefault(product.Id);
-        var onHand = (await support.OnHandAsync(actor.BranchId, [product.Id], cancellationToken)).GetValueOrDefault(product.Id);
+        var onHand = (await support.OnHandAsync(actor, [product.Id], cancellationToken)).GetValueOrDefault(product.Id);
         if (onHand - held < 1)
         {
             throw new ValidationException($"No free {product.Name} in stock to give.");
@@ -403,15 +403,11 @@ public sealed class JobHandler(
         }
 
         var movements = new List<TransferMovementPayload>();
+        var places = await support.PlacesAsync(actor, lines.Select(l => l.ProductId).ToList(), ct);
         foreach (var line in lines)
         {
-            var balance = await stock.GetBalanceAsync(actor.BranchId, line.ProductId, ct);
-            if (balance is null)
-            {
-                balance = new StockBalance(ids.NewId(), actor.TenantId, actor.BranchId, line.ProductId, now);
-                stock.Add(balance);
-            }
-
+            var place = places.GetValueOrDefault(line.ProductId, Domain.Catalog.BusinessArea.Gadgets);
+            var balance = await stock.OpenAsync(ids, actor, line.ProductId, place, now, ct);
             var quantity = new Quantity(Math.Abs(line.Delta));
             Money cost;
             if (line.Delta < 0)
@@ -426,7 +422,7 @@ public sealed class JobHandler(
                 balance.ReceiveIn(quantity, cost, now);
             }
 
-            var movement = new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, line.ProductId,
+            var movement = new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, line.ProductId, place,
                 line.Delta < 0 ? StockMovementType.WarrantyOut : StockMovementType.WarrantyIn, new Quantity(line.Delta), line.UnitId, new Quantity(line.Entered),
                 cost, job.Id, null, null, now, actor.ApprovedBy);
             stock.Add(movement);

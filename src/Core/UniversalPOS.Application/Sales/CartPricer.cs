@@ -3,6 +3,7 @@ using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Identity;
+using UniversalPOS.Application.Inventory;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Inventory;
@@ -11,12 +12,13 @@ using UniversalPOS.Domain.Sales;
 namespace UniversalPOS.Application.Sales;
 
 /// <summary>A priced cart with the domain drafts the checkout turns into a sale.</summary>
+/// <param name="Places">Per product the service whose stock and price count (docs/SPRINT-39.md).</param>
 internal sealed record PricingResult(PricedCart Cart, IReadOnlyList<SaleLineDraft> Drafts, Money SaleDiscount, SalesSettings Settings,
     Compliance.SpecialResolution? Special = null, Domain.Food.DeliveryChannel? Channel = null,
-    IReadOnlyList<IngredientUse>? Ingredients = null, GadgetCart? Gadgets = null);
+    IReadOnlyList<IngredientUse>? Ingredients = null, GadgetCart? Gadgets = null, IReadOnlyDictionary<Guid, BusinessArea>? Places = null);
 
 /// <summary>What the cart's recipes take out of the stock, per ingredient in its base unit (docs/SPRINT-12.md §5).</summary>
-internal sealed record IngredientUse(Guid ProductId, Guid BaseUnitId, Quantity Quantity);
+internal sealed record IngredientUse(Guid ProductId, Guid BaseUnitId, Quantity Quantity, BusinessArea Place);
 
 /// <summary>
 /// Prices a cart from the database every time: store price in force, quantity breaks and the price mode, overrides,
@@ -66,13 +68,15 @@ public sealed partial class CartPricer(
         var productMap = (await products.ListByIdsAsync(ids, ct)).Where(p => p.TenantId == actor.TenantId).ToDictionary(p => p.Id);
         var unitMap = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id);
         var lists = await priceLists.ListAsync(actor.TenantId, ct);
-        var defaultList = lists.FirstOrDefault(l => l.IsDefault);
-        var storeList = lists.FirstOrDefault(l => l.BranchId == actor.BranchId);
+        var book = new PriceBook(lists, actor.BranchId);
+        var defaultList = book.Default;
+        var servicesOn = Catalog.BusinessAreas.Active(await ModulesAsync(actor.TenantId, ct));
+        var places = productMap.ToDictionary(p => p.Key, p => ServiceRules.Place(ServiceOf(cart, p.Value.Areas, servicesOn), p.Value.Areas, servicesOn));
         var priceRows = (await prices.ListForProductsAsync(ids, ct)).ToLookup(p => (p.ProductId, p.UnitId));
         var breakRows = (await priceBreaks.ListForProductsAsync(ids, ct)).ToLookup(b => (b.ProductId, b.UnitId));
         var taxCategories = (await taxes.ListCategoriesAsync(actor.TenantId, ct)).ToDictionary(t => t.Id);
         var taxRates = await taxes.ListRatesAsync(actor.TenantId, ct);
-        var balances = (await stock.ListBalancesAsync(actor.BranchId, ids, ct)).ToDictionary(b => b.ProductId);
+        var balances = await stock.ListAtAsync(actor.BranchId, places, ct);
         var soldOut = productMap.Values.Any(p => p.Type == ProductType.Menu)
             ? await menuAvailability.ListSoldOutAsync(actor.BranchId, ct)
             : new HashSet<Guid>();
@@ -149,7 +153,7 @@ public sealed partial class CartPricer(
             var mealName = MealName(cart, i, product, addOns);
             var retail = defaultList is null
                 ? null
-                : PriceResolver.Resolve(priceRows[(product.Id, unit.Id)], defaultList.Id, storeList?.Id, now);
+                : book.Resolve(priceRows[(product.Id, unit.Id)], places[product.Id], now);
             var agreed = AgreedPrice(extras, cart, i, product, qty);
             if (retail is null && addOnPrice is null && agreed is null)
             {
@@ -158,6 +162,7 @@ public sealed partial class CartPricer(
 
             var fixedAmount = addOnPrice ?? agreed;
             var active = defaultList is null || fixedAmount is not null
+                || !PriceBook.HasQuantityPrices(retail, places[product.Id], ServiceRules.Home(product.Areas, servicesOn))
                 ? []
                 : PriceBreaks.InForce(breakRows[(product.Id, unit.Id)].Where(b => b.PriceListId == defaultList.Id), now);
             var listPrice = retail?.Amount ?? new Money(SaleMath.Centavos(fixedAmount!.Value));
@@ -239,7 +244,7 @@ public sealed partial class CartPricer(
             meta.Add((input, product, unit, BreakHint(active.Count == 0 ? active : PriceBreaks.Cheaper(active, retail!.Amount)), choices));
         }
 
-        var ingredients = await IngredientsAsync(actor, drafts, productMap, ct);
+        var ingredients = await IngredientsAsync(actor, cart, drafts, productMap, servicesOn, ct);
 
         var lineBase = drafts.Where((_, i) => sharable[i]).Sum(d => SaleMath.Gross(d.UnitPrice, d.Quantity).Amount - d.LineDiscount.Amount);
         var saleDiscount = Rule(() => SaleMath.Discount(new Money(lineBase), cart.SaleDiscount, cart.SaleDiscountPercent));
@@ -321,9 +326,13 @@ public sealed partial class CartPricer(
             drafts.Sum(d => d.Quantity.Value), decimal.Round(maxPercent, 2), settings.DiscountLimitPercent, hasOverride,
             totals.SpecialDiscounts.Amount, totals.VatExemptions.Amount, special?.Rule.Code, note,
             totals.Total.Amount >= complianceSettings.BuyerDetailsThreshold, serviceCharge, serviceLabel, channel?.Name,
-            extras.Reservation?.Balance.Amount ?? 0m, extras.Note);
-        return new PricingResult(priced, drafts, saleDiscount, settings, special, channel, ingredients, extras);
+            extras.Reservation?.Balance.Amount ?? 0m, extras.Note) { Places = places };
+        return new PricingResult(priced, drafts, saleDiscount, settings, special, channel, ingredients, extras, places);
     }
+
+    /// <summary>The service that sells the cart: told by the kind of till, and on the Sell till by the product.</summary>
+    internal static BusinessArea ServiceOf(CartInput cart, BusinessArea product, BusinessArea active) =>
+        cart.Service is { } service ? service : cart.FastFood ? BusinessArea.FastFood : cart.OrderType != OrderType.None ? BusinessArea.Carinderia : ServiceRules.OnSellTill(active, product);
 
     /// <summary>
     /// Take-out and delivery SC/PWD (single-meal rule, configurable): the beneficiaries' items are ticked, at most the set
@@ -450,14 +459,14 @@ public sealed partial class CartPricer(
     internal Task<Domain.Food.FoodSettings> FoodSettingsAsync(Guid tenantId, CancellationToken ct) => licences.FoodAsync(foodSettings, tenantId, ct);
 
     /// <summary>"₱100 worth": the quantity of the unit at its current price, rounded to the unit's decimals.</summary>
-    internal async Task<decimal> QuantityForAmountAsync(Actor actor, Guid productId, Guid unitId, decimal amount, CancellationToken ct)
+    internal async Task<decimal> QuantityForAmountAsync(Actor actor, Guid productId, Guid unitId, decimal amount, BusinessArea? service, CancellationToken ct)
     {
         if (amount <= 0)
         {
             throw new ValidationException("Enter an amount more than zero.");
         }
 
-        var priced = await PriceAsync(actor, new CartInput(PriceMode.Auto, [new CartLineInput(productId, unitId, 1)]), ct);
+        var priced = await PriceAsync(actor, new CartInput(PriceMode.Auto, [new CartLineInput(productId, unitId, 1)]) { Service = service }, ct);
         var line = priced.Cart.Lines[0];
         if (line.DecimalPlaces == 0)
         {

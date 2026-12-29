@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Contracts.Sync;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Infrastructure.Sqlite.Persistence;
 using UniversalPOS.Infrastructure.Sqlite.Persistence.Records;
@@ -33,30 +34,35 @@ internal sealed class SharedStockStore(LocalDbContext db, IIdGenerator ids) : IS
     public async Task<StockOnDevice> LoadAsync(Guid branchId, IReadOnlyCollection<Guid> movementIds, IReadOnlyCollection<Guid> productIds,
         IReadOnlyCollection<Guid> unitIds, CancellationToken cancellationToken = default)
     {
-        var movements = new HashSet<Guid>();
+        var movements = new Dictionary<Guid, BusinessArea>();
         foreach (var chunk in movementIds.Chunk(500))
         {
-            movements.UnionWith(await db.StockMovements.AsNoTracking().Where(m => chunk.Contains(m.Id)).Select(m => m.Id).ToListAsync(cancellationToken));
+            foreach (var m in await db.StockMovements.AsNoTracking().Where(m => chunk.Contains(m.Id)).Select(m => new { m.Id, m.Area }).ToListAsync(cancellationToken))
+            {
+                movements[m.Id] = m.Area;
+            }
         }
 
         var products = new Dictionary<Guid, Guid>();
-        var balances = new Dictionary<Guid, Domain.Inventory.StockBalance>();
+        var balances = new Dictionary<(Guid, BusinessArea), Domain.Inventory.StockBalance>();
+        var areas = new Dictionary<Guid, BusinessArea>();
         foreach (var chunk in productIds.Chunk(500))
         {
-            foreach (var p in await db.Products.AsNoTracking().IgnoreAutoIncludes().Where(p => chunk.Contains(p.Id)).Select(p => new { p.Id, p.BaseUnitId })
+            foreach (var p in await db.Products.AsNoTracking().IgnoreAutoIncludes().Where(p => chunk.Contains(p.Id)).Select(p => new { p.Id, p.BaseUnitId, p.Areas })
                          .ToListAsync(cancellationToken))
             {
                 products[p.Id] = p.BaseUnitId;
+                areas[p.Id] = p.Areas;
             }
 
             foreach (var b in await db.StockBalances.Where(b => b.BranchId == branchId && chunk.Contains(b.ProductId)).ToListAsync(cancellationToken))
             {
-                balances[b.ProductId] = b;
+                balances[(b.ProductId, b.Area)] = b;
             }
         }
 
         var units = await db.Units.AsNoTracking().Where(u => unitIds.Contains(u.Id)).Select(u => u.Id).ToListAsync(cancellationToken);
-        return new StockOnDevice(movements, products, units.ToHashSet(), balances);
+        return new StockOnDevice(movements, products, units.ToHashSet(), balances, areas);
     }
 
     public async Task<IReadOnlyList<WaitingStock>> WaitingAsync(int max, CancellationToken cancellationToken = default)
@@ -90,7 +96,7 @@ internal sealed class SharedStockStore(LocalDbContext db, IIdGenerator ids) : IS
     public async Task WaitAsync(WaitingStock item, string reason, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var id = item.Movement?.Id ?? item.Level!.ProductId;
+        var id = item.Key;
         var row = db.SyncInbox.Local.FirstOrDefault(x => x.EventId == id) ?? await db.SyncInbox.FirstOrDefaultAsync(x => x.EventId == id, cancellationToken);
         if (row is null)
         {
@@ -115,15 +121,20 @@ internal sealed class SharedStockStore(LocalDbContext db, IIdGenerator ids) : IS
         }
     }
 
-    public async Task<IReadOnlyDictionary<Guid, StockTotalDto>> LedgerTotalsAsync(Guid branchId, CancellationToken cancellationToken = default) =>
-        (await db.Database.SqlQuery<TotalRow>($"""
-            SELECT product_id AS product_id, SUM(quantity_delta) AS on_hand, COUNT(*) AS movement_count FROM stock_movements WHERE branch_id = {branchId} GROUP BY product_id
-            """).ToListAsync(cancellationToken)).ToDictionary(r => r.ProductId, r => new StockTotalDto(r.ProductId, r.OnHand / 10_000m, r.MovementCount));
+    public Task MoveAsync(Guid movementId, BusinessArea area, CancellationToken cancellationToken = default) =>
+        db.StockMovements.Where(m => m.Id == movementId).ExecuteUpdateAsync(s => s.SetProperty(m => m.Area, area), cancellationToken);
 
-    public async Task<IReadOnlyDictionary<Guid, StockTotalDto>> BalanceTotalsAsync(Guid branchId, CancellationToken cancellationToken = default) =>
-        (await db.StockBalances.AsNoTracking().Where(b => b.BranchId == branchId).Select(b => new { b.ProductId, b.OnHand, b.MovementCount })
-            .ToListAsync(cancellationToken)).ToDictionary(b => b.ProductId, b => new StockTotalDto(b.ProductId, b.OnHand.Value, b.MovementCount));
+    public async Task<IReadOnlyDictionary<(Guid ProductId, BusinessArea Area), StockTotalDto>> LedgerTotalsAsync(Guid branchId, CancellationToken cancellationToken = default) =>
+        (await db.Database.SqlQuery<TotalRow>($"""
+            SELECT product_id AS product_id, area AS area, SUM(quantity_delta) AS on_hand, COUNT(*) AS movement_count FROM stock_movements WHERE branch_id = {branchId}
+            GROUP BY product_id, area
+            """).ToListAsync(cancellationToken)).ToDictionary(r => (r.ProductId, (BusinessArea)r.Area),
+            r => new StockTotalDto(r.ProductId, r.OnHand / 10_000m, r.MovementCount, Area: ((BusinessArea)r.Area).ToString()));
+
+    public async Task<IReadOnlyDictionary<(Guid ProductId, BusinessArea Area), StockTotalDto>> BalanceTotalsAsync(Guid branchId, CancellationToken cancellationToken = default) =>
+        (await db.StockBalances.AsNoTracking().Where(b => b.BranchId == branchId).Select(b => new { b.ProductId, b.Area, b.OnHand, b.MovementCount })
+            .ToListAsync(cancellationToken)).ToDictionary(b => (b.ProductId, b.Area), b => new StockTotalDto(b.ProductId, b.OnHand.Value, b.MovementCount, Area: b.Area.ToString()));
 
     /// <summary>Quantities are stored ×10,000.</summary>
-    private sealed record TotalRow(Guid ProductId, long OnHand, long MovementCount);
+    private sealed record TotalRow(Guid ProductId, int Area, long OnHand, long MovementCount);
 }

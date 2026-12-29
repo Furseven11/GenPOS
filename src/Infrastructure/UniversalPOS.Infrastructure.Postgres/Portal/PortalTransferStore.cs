@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Inventory;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 using UniversalPOS.Infrastructure.Postgres.Sync;
 
@@ -13,9 +14,9 @@ internal sealed class PortalTransferStore(CloudDbContext db) : IPortalTransferSt
         await db.TransferEvents.AsNoTracking().Where(x => x.TenantId == tenantId && x.TransferId == transferId).OrderBy(x => x.Seq)
             .Select(x => new PortalTransferEvent(x.Seq, x.TransferId, x.Kind, x.Payload)).ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyDictionary<Guid, PortalOnHand>> OnHandAsync(Guid tenantId, Guid storeId, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyDictionary<(Guid ProductId, BusinessArea Service), PortalOnHand>> OnHandAsync(Guid tenantId, Guid storeId, CancellationToken cancellationToken = default) =>
         await db.StockBalances.AsNoTracking().Where(b => b.TenantId == tenantId && b.BranchId == storeId)
-            .ToDictionaryAsync(b => b.ProductId, b => new PortalOnHand(b.OnHand, b.AverageCost), cancellationToken);
+            .ToDictionaryAsync(b => (b.ProductId, b.Area), b => new PortalOnHand(b.OnHand, b.AverageCost), cancellationToken);
 
     public async Task<bool> SaveAsync(Guid tenantId, Guid transferId, Guid eventId, Guid stockStoreId, Func<PortalTransferState, PortalTransferStep> decide,
         CancellationToken cancellationToken = default)
@@ -43,7 +44,7 @@ internal sealed class PortalTransferStore(CloudDbContext db) : IPortalTransferSt
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 SELECT reporting.file_stock_movement({m.Id}, {tenantId}, {stockStoreId}, {m.ProductId}, {m.Type.ToString()}, {m.QuantityDelta.Value},
                     {m.UnitCost.Amount}, {m.OccurredAt}, {(Guid?)null}::uuid, {(Guid?)null}::uuid, {m.UnitId}, {m.QuantityEntered.Value}, {transferId},
-                    {(string?)null}::text, {(Guid?)null}::uuid)
+                    {(string?)null}::text, {(Guid?)null}::uuid, {(int)m.Area})
                 """, cancellationToken);
         }
 

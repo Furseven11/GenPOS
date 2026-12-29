@@ -115,12 +115,12 @@ internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQuer
     {
         var onHand = await db.StockMovements.AsNoTracking()
             .Where(m => m.TenantId == tenantId && (storeId == null || m.BranchId == storeId))
-            .GroupBy(m => new { m.BranchId, m.ProductId })
-            .Select(g => new { g.Key.BranchId, g.Key.ProductId, OnHand = g.Sum(m => m.QuantityDelta), Last = g.Max(m => (DateTimeOffset?)m.OccurredAt) })
+            .GroupBy(m => new { m.BranchId, m.ProductId, m.Area })
+            .Select(g => new { g.Key.BranchId, g.Key.ProductId, g.Key.Area, OnHand = g.Sum(m => m.QuantityDelta), Last = g.Max(m => (DateTimeOffset?)m.OccurredAt) })
             .ToListAsync(cancellationToken);
         var levels = await db.StockLevels.AsNoTracking()
             .Where(l => l.TenantId == tenantId && (storeId == null || l.BranchId == storeId) && l.ReorderLevel > 0)
-            .Select(l => new { l.BranchId, l.ProductId, l.ReorderLevel })
+            .Select(l => new { l.BranchId, l.ProductId, l.Area, l.ReorderLevel })
             .ToListAsync(cancellationToken);
         var products = await (from p in db.Products.AsNoTracking()
                               join u in db.Units.AsNoTracking() on p.BaseUnitId equals u.Id into us
@@ -132,21 +132,21 @@ internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQuer
             .Select(b => new { b.Id, b.Name }) // no other column: a support visit may not read them
             .ToDictionaryAsync(b => b.Id, b => b.Name, cancellationToken);
 
-        var keys = onHand.Select(o => (o.BranchId, o.ProductId)).Union(levels.Select(l => (l.BranchId, l.ProductId))).Distinct();
+        var keys = onHand.Select(o => (o.BranchId, o.ProductId, o.Area)).Union(levels.Select(l => (l.BranchId, l.ProductId, l.Area))).Distinct();
         var rows = new List<PortalStockRow>();
-        foreach (var (branch, product) in keys)
+        foreach (var (branch, product, area) in keys)
         {
             if (!stores.TryGetValue(branch, out var storeName) || !products.TryGetValue(product, out var p) || !p.IsActive)
             {
                 continue;
             }
 
-            var o = onHand.FirstOrDefault(x => x.BranchId == branch && x.ProductId == product);
-            var l = levels.FirstOrDefault(x => x.BranchId == branch && x.ProductId == product);
-            rows.Add(new PortalStockRow(branch, storeName, product, p.Sku, p.Name, p.Unit, o?.OnHand ?? 0, l?.ReorderLevel ?? 0, o?.Last));
+            var o = onHand.FirstOrDefault(x => x.BranchId == branch && x.ProductId == product && x.Area == area);
+            var l = levels.FirstOrDefault(x => x.BranchId == branch && x.ProductId == product && x.Area == area);
+            rows.Add(new PortalStockRow(branch, storeName, product, p.Sku, p.Name, p.Unit, o?.OnHand ?? 0, l?.ReorderLevel ?? 0, o?.Last) { Service = area });
         }
 
-        return rows.OrderBy(r => r.StoreName).ThenBy(r => r.Name).ToList();
+        return rows.OrderBy(r => r.StoreName).ThenBy(r => r.Name).ThenBy(r => r.Service).ToList();
     }
 
     public async Task<(IReadOnlyList<PortalParty> Parties, IReadOnlyList<PortalLedgerLine> Lines)> LedgerAsync(Guid tenantId, string kind,
@@ -316,7 +316,10 @@ internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQuer
                    x.bare_quantity, x.bare_net, CASE WHEN b.average_cost > 0 THEN b.average_cost END AS average_cost
             FROM sums x
             LEFT JOIN reporting.products p ON p.tenant_id = {tenantId} AND p.id = x.product_id
-            LEFT JOIN reporting.stock_balances b ON b.tenant_id = {tenantId} AND b.branch_id = x.branch_id AND b.product_id = x.product_id
+            LEFT JOIN LATERAL (
+                SELECT s.average_cost FROM reporting.stock_balances s
+                WHERE s.tenant_id = {tenantId} AND s.branch_id = x.branch_id AND s.product_id = x.product_id AND s.average_cost > 0
+                ORDER BY s.area = CASE x.kind WHEN 2 THEN 4 WHEN 1 THEN 2 ELSE 1 END DESC, s.area LIMIT 1) b ON true
             """).ToListAsync(cancellationToken);
     }
 

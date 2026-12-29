@@ -3,6 +3,7 @@ using UniversalPOS.Application.Sync;
 using UniversalPOS.Contracts.Sync;
 using UniversalPOS.Domain.Devices;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
+using UniversalPOS.Infrastructure.Postgres.Persistence.Records;
 
 namespace UniversalPOS.Infrastructure.Postgres.Sync;
 
@@ -29,18 +30,30 @@ internal sealed class CloudStockLog(CloudDbContext db) : ICloudStockLog
         var more = rows.Count > max;
         var cursor = more ? page[^1].Seq : top;
         var products = page.Select(m => m.ProductId).Distinct().ToList();
-        var costs = products.Count == 0 ? [] : await db.StockBalances.AsNoTracking()
-            .Where(b => b.TenantId == tenantId && b.BranchId == branchId && products.Contains(b.ProductId))
-            .Select(b => new StockCostDto(b.ProductId, b.AverageCost)).ToListAsync(cancellationToken);
+        var balances = products.Count == 0 ? [] : await db.StockBalances.AsNoTracking()
+            .Where(b => b.TenantId == tenantId && b.BranchId == branchId && products.Contains(b.ProductId)).ToListAsync(cancellationToken);
         var levels = await db.StockLevels.AsNoTracking()
             .Where(l => l.TenantId == tenantId && l.BranchId == branchId && l.Seq > after && l.Seq <= cursor)
             .OrderBy(l => l.Seq)
-            .Select(l => new StockLevelDto(l.ProductId, l.ReorderLevel)).ToListAsync(cancellationToken);
+            .Select(l => new { l.ProductId, l.ReorderLevel, l.Area }).ToListAsync(cancellationToken);
 
         // Every movement comes from an upload that names its device and user; the store stands in should one ever be missing.
         return new StockPullResponse(cursor, more, page.Select(m => new StockMovementDto(m.Seq, m.Id, m.ProductId, m.DeviceId ?? branchId, m.UserId ?? branchId,
-            m.Type, m.QuantityDelta, m.UnitId, m.QuantityEntered, m.UnitCost, m.DocumentId, m.Reason, m.ReversalOfId, m.OccurredAt)).ToList(), costs, levels,
-            await CloudStockHolds.RulesAsync(db, tenantId, branchId, cancellationToken));
+            m.Type, m.QuantityDelta, m.UnitId, m.QuantityEntered, m.UnitCost, m.DocumentId, m.Reason, m.ReversalOfId, m.OccurredAt, m.Area.ToString())).ToList(),
+            balances.GroupBy(b => b.ProductId).Select(g => new StockCostDto(g.Key, CostOf(g.ToList()))).ToList(),
+            levels.GroupBy(l => l.ProductId).Select(g => new StockLevelDto(g.Key, g.MinBy(l => l.Area)!.ReorderLevel)).ToList(),
+            await CloudStockHolds.RulesAsync(db, tenantId, branchId, cancellationToken),
+            balances.ConvertAll(b => new StockCostDto(b.ProductId, b.AverageCost, b.Area.ToString())),
+            levels.ConvertAll(l => new StockLevelDto(l.ProductId, l.ReorderLevel, l.Area.ToString())));
+    }
+
+    /// <summary>One cost of a product for an app that knows one stock per branch: the average over what its services hold.</summary>
+    private static decimal CostOf(IReadOnlyCollection<CloudStockBalanceRecord> services)
+    {
+        var held = services.Where(b => b.OnHand > 0).ToList();
+        return services.Count == 1 || held.Count == 0
+            ? services.OrderByDescending(b => b.AverageCost).First().AverageCost
+            : Math.Round(held.Sum(b => b.OnHand * b.AverageCost) / held.Sum(b => b.OnHand), 4, MidpointRounding.AwayFromZero);
     }
 
     public async Task<StockTotalsResponse> TotalsAsync(Guid tenantId, Guid branchId, CancellationToken cancellationToken = default)
@@ -48,9 +61,10 @@ internal sealed class CloudStockLog(CloudDbContext db) : ICloudStockLog
         // One snapshot, so the totals belong to the number.
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken);
         var top = await TopAsync(tenantId, branchId, cancellationToken);
-        var totals = await db.StockBalances.AsNoTracking().Where(b => b.TenantId == tenantId && b.BranchId == branchId)
-            .Select(b => new StockTotalDto(b.ProductId, b.OnHand, b.MovementCount, b.AverageCost)).ToListAsync(cancellationToken);
-        return new StockTotalsResponse(top, totals);
+        var balances = await db.StockBalances.AsNoTracking().Where(b => b.TenantId == tenantId && b.BranchId == branchId).ToListAsync(cancellationToken);
+        return new StockTotalsResponse(top,
+            balances.GroupBy(b => b.ProductId).Select(g => new StockTotalDto(g.Key, g.Sum(b => b.OnHand), g.Sum(b => b.MovementCount), CostOf(g.ToList()))).ToList(),
+            balances.ConvertAll(b => new StockTotalDto(b.ProductId, b.OnHand, b.MovementCount, b.AverageCost, b.Area.ToString())));
     }
 
     public async Task<IReadOnlyList<StoreTillDto>> OtherTillsAsync(Guid tenantId, Guid branchId, Guid deviceId, CancellationToken cancellationToken = default) =>

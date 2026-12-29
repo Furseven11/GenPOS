@@ -55,7 +55,7 @@ public sealed class FastFoodPersistenceTests : IAsyncLifetime
         var coffee = await ProductAsync("COFFEE", "Iced coffee", ProductType.Menu, order, 80);
         var beans = await ProductAsync("BEANS", "Coffee beans", ProductType.Stock, kg, 900);
         await DoAsync(sp => sp.GetRequiredService<InventoryHandler>().SaveAsync(new EditStockDocumentCommand(null, StockDocumentType.Delivery, "Supplier", null, null,
-            null, [new StockLineInput(beans, kg, 1, 800m)], Post: true)));
+            null, [new StockLineInput(beans, kg, 1, 800m)], Post: true, Area: BusinessArea.FastFood)));
 
         await DoAsync(sp => sp.GetRequiredService<StoreModulesHandler>().SaveAsync(new SaveStoreModulesCommand(new StoreModuleChoice(true, false, true, false))));
         await DoAsync(sp => sp.GetRequiredService<FastFoodHandler>().SaveSizesAsync(new SaveSizesCommand(coffee, [new("Medium", 80), new("Large", 95)])));

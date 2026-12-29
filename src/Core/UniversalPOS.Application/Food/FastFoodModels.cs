@@ -34,7 +34,8 @@ public sealed record SaveFastFoodCommand(FastFoodSettings Settings, Guid? Approv
 public sealed record SizeInput(string Name, decimal Price);
 
 /// <summary>Sets the sizes of a menu item. Sizes that are left out stop being sold; no sizes = one price again.</summary>
-public sealed record SaveSizesCommand(Guid ProductId, IReadOnlyList<SizeInput> Sizes, Guid? ApprovalId = null);
+public sealed record SaveSizesCommand(Guid ProductId, IReadOnlyList<SizeInput> Sizes, Guid? ApprovalId = null,
+    Domain.Catalog.BusinessArea Service = Domain.Catalog.BusinessArea.FastFood);
 
 /// <summary>A product with the units a meal part can sell it in, for the meals screen.</summary>
 public sealed record MealItemView(Guid ProductId, string Name, IReadOnlyList<SizeChoiceView> Units);

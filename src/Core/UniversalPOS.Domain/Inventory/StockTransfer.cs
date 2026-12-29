@@ -1,3 +1,4 @@
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 
 namespace UniversalPOS.Domain.Inventory;
@@ -86,6 +87,9 @@ public sealed class StockTransfer : Entity, ITenantOwned
 
     public Guid ToBranchId { get; private set; }
 
+    /// <summary>The service it leaves, and the one it goes into at the other branch (docs/SPRINT-39.md); null = each item's own service.</summary>
+    public BusinessArea? Area { get; private set; }
+
     public string FromStoreName { get; private set; } = string.Empty;
 
     public string ToStoreName { get; private set; } = string.Empty;
@@ -134,10 +138,11 @@ public sealed class StockTransfer : Entity, ITenantOwned
     public Money ValueLost => new(_lines.Sum(l => l.Lost.Value * l.UnitCost.Amount));
 
     public void SetDraft(Guid toBranchId, string fromStoreName, string toStoreName, string? notes, IEnumerable<StockTransferLine> lines,
-        DateTimeOffset now)
+        DateTimeOffset now, BusinessArea? area = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
         RequireDraft();
+        Area = area is null || ServiceRules.IsOne(area.Value) ? area : throw new DomainException("Choose one service.");
         if (Guard.NotEmpty(toBranchId, "The receiving branch") == FromBranchId)
         {
             throw new DomainException("Choose another branch to send to.");

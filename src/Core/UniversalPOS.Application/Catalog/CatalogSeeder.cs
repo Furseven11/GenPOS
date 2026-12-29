@@ -70,7 +70,7 @@ public sealed class CatalogSeeder(
                 null, now);
             priceLists.Add(list);
             await outbox.EnqueueAsync(CatalogEvents.PriceListCreated, "price_list", list.Id,
-                new { list.Id, list.TenantId, list.Code, list.Name, list.BranchId }, ct);
+                CatalogPayloads.PriceList(list), ct);
             await taxSettings.SaveAsync(tenantId, TaxSettings.Default, null, ct);
             created = true;
         }

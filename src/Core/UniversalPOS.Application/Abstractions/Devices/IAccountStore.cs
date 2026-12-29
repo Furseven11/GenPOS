@@ -1,4 +1,5 @@
 using UniversalPOS.Domain.Licensing;
+using UniversalPOS.Domain.Catalog;
 
 namespace UniversalPOS.Application.Abstractions.Devices;
 
@@ -75,6 +76,9 @@ public interface IAccountStore
 
     /// <summary>Modules switched off per store (<c>platform.store_modules</c>, Sprint 12). A module without a row is on.</summary>
     Task<IReadOnlyList<StoreModuleOff>> StoreModulesOffAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>The services each branch chose on its counters (docs/SPRINT-39.md); a branch that is not listed was never asked and has all.</summary>
+    Task<IReadOnlyDictionary<Guid, BusinessArea>> StoreServicesAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
     /// <summary>Portal: switches modules on or off for one store of the business.</summary>
     Task SetStoreModulesAsync(Guid tenantId, Guid branchId, IReadOnlyDictionary<string, bool> modules, DateTimeOffset now,

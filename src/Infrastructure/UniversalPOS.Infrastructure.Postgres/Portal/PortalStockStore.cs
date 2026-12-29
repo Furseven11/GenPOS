@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Portal;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Inventory;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 using UniversalPOS.Infrastructure.Postgres.Persistence.Records;
@@ -22,11 +23,30 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
 
         var total = await q.CountAsync(cancellationToken);
         var rows = await q.OrderBy(x => x.Name).ThenBy(x => x.Sku).Skip(skip).Take(take).ToListAsync(cancellationToken);
-        return (rows.Select(Item).ToList(), total);
+        return ((await WithOthersAsync(tenantId, storeId, rows.Select(Item).ToList(), id => query.Service is null ? null
+            : query.Elsewhere?.Where(e => e.Value.Contains(id)).Select(e => (BusinessArea?)e.Key).FirstOrDefault() ?? query.Service, cancellationToken)), total);
     }
 
-    public async Task<PortalStockItem?> ItemAsync(Guid tenantId, Guid storeId, Guid productId, CancellationToken cancellationToken = default) =>
-        await Items(tenantId, storeId).FirstOrDefaultAsync(x => x.Id == productId, cancellationToken) is { } row ? Item(row) : null;
+    public async Task<PortalStockItem?> ItemAsync(Guid tenantId, Guid storeId, Guid productId, BusinessArea? service, CancellationToken cancellationToken = default) =>
+        await Items(tenantId, storeId, Everything with { Service = service }).FirstOrDefaultAsync(x => x.Id == productId, cancellationToken) is { } row
+            ? (await WithOthersAsync(tenantId, storeId, [Item(row)], _ => service, cancellationToken))[0]
+            : null;
+
+    /// <summary>Adds what the other services have, so nobody looks for goods that are only in another place.</summary>
+    private async Task<IReadOnlyList<PortalStockItem>> WithOthersAsync(Guid tenantId, Guid storeId, List<PortalStockItem> items, Func<Guid, BusinessArea?> place, CancellationToken ct)
+    {
+        var ids = items.ConvertAll(i => i.ProductId);
+        var all = (await db.StockBalances.AsNoTracking().Where(b => b.TenantId == tenantId && b.BranchId == storeId && b.OnHand != 0 && ids.Contains(b.ProductId))
+            .OrderBy(b => b.Area).ToListAsync(ct)).ToLookup(b => b.ProductId);
+        return items.ConvertAll(i => place(i.ProductId) is { } here
+            ? i with { Others = all[i.ProductId].Where(b => b.Area != here).Select(b => new PortalServiceStock(b.Area, b.OnHand)).ToList() }
+            : i);
+    }
+
+    public async Task<IReadOnlyList<PortalServiceStock>> ServicesAsync(Guid tenantId, Guid? storeId, Guid productId, CancellationToken cancellationToken = default) =>
+        (await db.StockBalances.AsNoTracking().Where(b => b.TenantId == tenantId && (storeId == null || b.BranchId == storeId) && b.ProductId == productId)
+            .ToListAsync(cancellationToken)).GroupBy(b => b.Area).OrderBy(g => g.Key)
+            .Select(g => new PortalServiceStock(g.Key, g.Any(b => b.OnHand < 0) ? g.Min(b => b.OnHand) : g.Sum(b => b.OnHand))).ToList();
 
     private sealed class Row
     {
@@ -45,11 +65,35 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
     private static readonly PortalItemQuery Everything = new(null, null, false, null);
 
     /// <summary>Stock items of the business with their stock in one store. Hidden ones only while something is left.</summary>
-    private IQueryable<Row> Items(Guid tenantId, Guid storeId, PortalItemQuery? query = null) =>
-        from p in PortalCatalogStore.Matching(db.Products.AsNoTracking().Where(p => p.TenantId == tenantId && p.Type == "Stock"), query ?? Everything)
-        join b in db.StockBalances.AsNoTracking().Where(b => b.TenantId == tenantId && b.BranchId == storeId) on p.Id equals b.ProductId into bs
+    private IQueryable<Row> Items(Guid tenantId, Guid storeId, PortalItemQuery query)
+    {
+        var balances = db.StockBalances.AsNoTracking().Where(b => b.TenantId == tenantId && b.BranchId == storeId);
+        var set = db.StockLevels.AsNoTracking().Where(l => l.TenantId == tenantId && l.BranchId == storeId);
+        if (query.Service is { } service)
+        {
+            Guid[] At(BusinessArea a) => query.Elsewhere?.GetValueOrDefault(a) ?? [];
+            var (store, food, fast, gadgets) = (At(BusinessArea.Store), At(BusinessArea.Carinderia), At(BusinessArea.FastFood), At(BusinessArea.Gadgets));
+            Guid[] moved = [.. store, .. food, .. fast, .. gadgets];
+            balances = balances.Where(b => (b.Area == service && !moved.Contains(b.ProductId)) || (b.Area == BusinessArea.Store && store.Contains(b.ProductId))
+                || (b.Area == BusinessArea.Carinderia && food.Contains(b.ProductId)) || (b.Area == BusinessArea.FastFood && fast.Contains(b.ProductId))
+                || (b.Area == BusinessArea.Gadgets && gadgets.Contains(b.ProductId)));
+            set = set.Where(l => (l.Area == service && !moved.Contains(l.ProductId)) || (l.Area == BusinessArea.Store && store.Contains(l.ProductId))
+                || (l.Area == BusinessArea.Carinderia && food.Contains(l.ProductId)) || (l.Area == BusinessArea.FastFood && fast.Contains(l.ProductId))
+                || (l.Area == BusinessArea.Gadgets && gadgets.Contains(l.ProductId)));
+        }
+
+        // One row per product: with one service it is that service's own, otherwise all services added up.
+        var stock = balances.GroupBy(b => b.ProductId).Select(g => new
+        {
+            ProductId = g.Key, OnHand = g.Sum(b => b.OnHand),
+            AverageCost = g.Count() == 1 || g.Sum(b => b.OnHand) <= 0 ? g.Max(b => b.AverageCost) : Math.Round(g.Sum(b => b.OnHand * b.AverageCost) / g.Sum(b => b.OnHand), 4),
+        });
+        var levels = set.GroupBy(l => l.ProductId).Select(g => new { ProductId = g.Key, ReorderLevel = g.Sum(l => l.ReorderLevel) });
+        return
+        from p in PortalCatalogStore.Matching(db.Products.AsNoTracking().Where(p => p.TenantId == tenantId && p.Type == "Stock"), query)
+        join b in stock on p.Id equals b.ProductId into bs
         from b in bs.DefaultIfEmpty()
-        join l in db.StockLevels.AsNoTracking().Where(l => l.TenantId == tenantId && l.BranchId == storeId) on p.Id equals l.ProductId into ls
+        join l in levels on p.Id equals l.ProductId into ls
         from l in ls.DefaultIfEmpty()
         join u in db.Units.AsNoTracking() on p.BaseUnitId equals u.Id into us
         from u in us.DefaultIfEmpty()
@@ -59,28 +103,33 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
             Id = p.Id, Sku = p.Sku, Name = p.Name, Unit = u == null ? null : u.Code, IsActive = p.IsActive, OnHand = b == null ? 0 : b.OnHand,
             Cost = b == null ? 0 : b.AverageCost, Level = l == null ? 0 : l.ReorderLevel,
         };
+    }
 
-    public async Task<IReadOnlyList<PortalStockEntry>> HistoryAsync(Guid tenantId, Guid storeId, Guid productId, int max, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<PortalStockEntry>> HistoryAsync(Guid tenantId, Guid storeId, Guid productId, BusinessArea? service, int max, CancellationToken cancellationToken = default)
     {
         var rows = await (from m in db.StockMovements.AsNoTracking()
-                              .Where(m => m.TenantId == tenantId && m.BranchId == storeId && m.ProductId == productId).OrderByDescending(m => m.Seq).Take(max)
+                              .Where(m => m.TenantId == tenantId && m.BranchId == storeId && m.ProductId == productId && (service == null || m.Area == service))
+                              .OrderByDescending(m => m.Seq).Take(max)
                           join d in db.Devices.AsNoTracking() on m.DeviceId equals d.Id into ds
                           from d in ds.DefaultIfEmpty()
                           join w in db.PortalStockDocuments.AsNoTracking() on m.DocumentId equals w.Id into ws
                           from w in ws.DefaultIfEmpty()
                           orderby m.Seq descending
                           select new { m.Id, m.OccurredAt, m.Type, m.QuantityDelta, m.UnitCost, m.Reason, m.DeviceId, Device = d == null ? null : d.DeviceName,
-                              Number = w == null ? null : w.Number, Document = w == null ? (Guid?)null : w.Id, m.DocumentId })
+                              Number = w == null ? null : w.Number, Document = w == null ? (Guid?)null : w.Id, m.DocumentId, m.Area,
+                              IsTransfer = db.TransferEvents.Any(t => t.TenantId == tenantId && t.TransferId == m.DocumentId) })
             .ToListAsync(cancellationToken);
         return rows.Select(r => new PortalStockEntry(r.Id, r.OccurredAt, r.Type, r.QuantityDelta, r.UnitCost, r.Reason,
             r.Device ?? (r.Number is null && r.DeviceId is not null ? "A counter" : null), r.Number, r.Document)
         {
-            TransferId = r.Type is nameof(StockMovementType.TransferOut) or nameof(StockMovementType.TransferIn) or nameof(StockMovementType.TransferBack) ? r.DocumentId : null,
+            // The same kinds of change also move goods between two services of the branch; only those between branches have a page.
+            TransferId = r.IsTransfer ? r.DocumentId : null, Service = r.Area,
         }).ToList();
     }
 
-    public async Task<IReadOnlyList<PortalStockDocument>> DocumentsAsync(Guid tenantId, Guid? storeId, int max, CancellationToken cancellationToken = default) =>
-        (await Documents(tenantId).Where(x => storeId == null || x.Doc.BranchId == storeId).OrderByDescending(x => x.Doc.PostedAt).ThenByDescending(x => x.Doc.Id)
+    public async Task<IReadOnlyList<PortalStockDocument>> DocumentsAsync(Guid tenantId, Guid? storeId, BusinessArea? service, int max, CancellationToken cancellationToken = default) =>
+        (await Documents(tenantId).Where(x => storeId == null || x.Doc.BranchId == storeId)
+            .Where(x => service == null || x.Doc.Area == null || x.Doc.Area == service || x.Doc.ToArea == service).OrderByDescending(x => x.Doc.PostedAt).ThenByDescending(x => x.Doc.Id)
             .Take(max).ToListAsync(cancellationToken)).Select(x => Map(x.Doc, x.ReversedBy)).ToList();
 
     private sealed class DocumentRow
@@ -96,7 +145,7 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
         select new DocumentRow { Doc = d, ReversedBy = r == null ? null : r.Number };
 
     private static PortalStockDocument Map(CloudPortalStockDocumentRecord d, string? reversedBy) =>
-        new(d.Id, d.BranchId, d.Number, d.Type, d.Supplier, d.Reference, d.Reason, d.Notes, d.PostedAt, d.ReversalOfId, reversedBy);
+        new(d.Id, d.BranchId, d.Number, d.Type, d.Supplier, d.Reference, d.Reason, d.Notes, d.PostedAt, d.ReversalOfId, reversedBy) { Service = d.Area, ToService = d.ToArea };
 
     public async Task<(PortalStockDocument Document, IReadOnlyList<PortalStockDocumentLine> Lines)?> DocumentAsync(Guid tenantId, Guid id,
         CancellationToken cancellationToken = default)
@@ -114,7 +163,7 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
                            from u in us.DefaultIfEmpty()
                            orderby m.Seq
                            select new PortalStockDocumentLine(m.Id, m.ProductId, p == null ? "" : p.Sku, p == null ? "?" : p.Name, u == null ? null : u.Code,
-                               m.QuantityEntered, m.QuantityDelta, m.UnitCost, m.UnitId, m.Type))
+                               m.QuantityEntered, m.QuantityDelta, m.UnitCost, m.UnitId, m.Type) { Service = m.Area })
             .ToListAsync(cancellationToken);
         if (found.Doc.LineRemarks is { } json && JsonSerializer.Deserialize<Dictionary<Guid, string>>(json) is { } remarks)
         {
@@ -142,14 +191,15 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
         }
 
         var ids = post.Lines.Select(l => l.ProductId).Distinct().ToList();
-        if (post.OnlyWithoutHistory && await db.StockMovements.AnyAsync(m => m.TenantId == tenant && m.BranchId == store && ids.Contains(m.ProductId), cancellationToken))
+        if (post.OnlyWithoutHistory && await db.StockMovements.AnyAsync(m => m.TenantId == tenant && m.BranchId == store && ids.Contains(m.ProductId)
+                && m.Area == post.Service, cancellationToken))
         {
             return new PortalStockPosted(null, "This item already has stock changes in that branch. Use \"Correct stock\" instead.");
         }
 
         var balances = await db.StockBalances.AsNoTracking().Where(b => b.TenantId == tenant && b.BranchId == store && ids.Contains(b.ProductId))
-            .ToDictionaryAsync(b => b.ProductId, cancellationToken);
-        foreach (var item in post.Lines.GroupBy(l => l.ProductId))
+            .ToDictionaryAsync(b => (b.ProductId, b.Area), cancellationToken);
+        foreach (var item in post.Lines.GroupBy(l => (l.ProductId, l.Service)))
         {
             var change = item.Sum(l => l.Delta);
             var onHand = balances.GetValueOrDefault(item.Key)?.OnHand ?? 0;
@@ -172,18 +222,21 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
         {
             Id = post.Id, TenantId = tenant, BranchId = store, Number = number, Type = post.Type, Supplier = post.Supplier, Reference = post.Reference,
             Reason = post.Reason, Notes = post.Notes, PostedAt = at, PostedBy = post.UserId, ReversalOfId = post.ReversalOfId,
-            LineRemarks = remarks.Count == 0 ? null : JsonSerializer.Serialize(remarks),
+            LineRemarks = remarks.Count == 0 ? null : JsonSerializer.Serialize(remarks), Area = post.Service, ToArea = post.ToService,
         });
         PortalSupplierStore.Add(db, tenant, store, post.UserId, post.Id, number, post.Owed ?? [], at);
         await db.SaveChangesAsync(cancellationToken);
         foreach (var l in post.Lines)
         {
             // No device and no till user: the portal's sign-in is not one of the store's users. The document says who it was.
-            var cost = l.UnitCost ?? balances.GetValueOrDefault(l.ProductId)?.AverageCost ?? 0;
+            // Goods that go to another service take the cost of the one they leave.
+            var from = post.ToService is null ? l.Service : post.Service ?? l.Service;
+            var cost = l.UnitCost ?? (balances.GetValueOrDefault((l.ProductId, from)) is { AverageCost: > 0 } own ? own.AverageCost
+                : balances.Values.Where(b => b.ProductId == l.ProductId).OrderBy(b => b.Area).Select(b => b.AverageCost).FirstOrDefault(c => c > 0));
             var unit = l.UnitId == Guid.Empty ? (Guid?)null : l.UnitId;
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 SELECT reporting.file_stock_movement({l.MovementId}, {tenant}, {store}, {l.ProductId}, {l.Type}, {l.Delta}, {cost}, {at}, {(Guid?)null}::uuid,
-                    {(Guid?)null}::uuid, {unit}::uuid, {l.QuantityEntered}, {post.Id}, {l.Reason}, {l.ReversalOfId}::uuid)
+                    {(Guid?)null}::uuid, {unit}::uuid, {l.QuantityEntered}, {post.Id}, {l.Reason}, {l.ReversalOfId}::uuid, {(int)l.Service})
                 """, cancellationToken);
         }
 
@@ -198,14 +251,14 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
         return new PortalStockPosted(number, null);
     }
 
-    public async Task SetLevelAsync(Guid tenantId, Guid storeId, Guid productId, decimal level, DateTimeOffset at, CancellationToken cancellationToken = default)
+    public async Task SetLevelAsync(Guid tenantId, Guid storeId, Guid productId, BusinessArea service, decimal level, DateTimeOffset at, CancellationToken cancellationToken = default)
     {
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         await LockAsync(tenantId, cancellationToken);
-        var version = await db.StockLevels.AsNoTracking().Where(l => l.TenantId == tenantId && l.BranchId == storeId && l.ProductId == productId)
+        var version = await db.StockLevels.AsNoTracking().Where(l => l.TenantId == tenantId && l.BranchId == storeId && l.ProductId == productId && l.Area == service)
             .Select(l => (long?)l.RowVersion).FirstOrDefaultAsync(cancellationToken) ?? 0;
         await db.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT reporting.file_stock_level({tenantId}, {storeId}, {productId}, {level}, {version + 1}, {at})", cancellationToken);
+            $"SELECT reporting.file_stock_level({tenantId}, {storeId}, {productId}, {level}, {version + 1}, {at}, {(int)service})", cancellationToken);
         await PortalChanges.NotifyAsync(db, tenantId, storeId, cancellationToken);
         await tx.CommitAsync(cancellationToken);
     }

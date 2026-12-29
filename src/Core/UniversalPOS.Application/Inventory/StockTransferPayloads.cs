@@ -14,12 +14,12 @@ public static class StockTransferEvents
 }
 
 public sealed record TransferMovementPayload(Guid Id, Guid ProductId, string Type, decimal QuantityDelta, Guid UnitId, decimal QuantityEntered,
-    decimal UnitCost, DateTimeOffset OccurredAt)
+    decimal UnitCost, DateTimeOffset OccurredAt, string? Area = null)
 {
     public static TransferMovementPayload From(StockMovement m)
     {
         ArgumentNullException.ThrowIfNull(m);
-        return new(m.Id, m.ProductId, m.Type.ToString(), m.QuantityDelta.Value, m.UnitId, m.QuantityEntered.Value, m.UnitCost.Amount, m.OccurredAt);
+        return new(m.Id, m.ProductId, m.Type.ToString(), m.QuantityDelta.Value, m.UnitId, m.QuantityEntered.Value, m.UnitCost.Amount, m.OccurredAt, m.Area.ToString());
     }
 }
 
@@ -29,7 +29,8 @@ public sealed record TransferLinePayload(int LineNumber, Guid ProductId, string 
 /// <param name="BranchId">The sending store (every record carries the store of the device that sent it).</param>
 public sealed record TransferSentPayload(Guid Id, Guid TenantId, Guid BranchId, Guid DeviceId, Guid ToBranchId, string FromStoreName,
     string ToStoreName, string Number, string? Notes, DateTimeOffset SentAt, Guid SentBy, string? SentByName, Guid? ApprovedBy,
-    IReadOnlyList<TransferLinePayload> Lines, IReadOnlyList<TransferMovementPayload>? Movements = null)
+    IReadOnlyList<TransferLinePayload> Lines, IReadOnlyList<TransferMovementPayload>? Movements = null,
+    string? Area = null)
 {
     public static TransferSentPayload From(StockTransfer t, IEnumerable<StockMovement> movements)
     {
@@ -38,7 +39,7 @@ public sealed record TransferSentPayload(Guid Id, Guid TenantId, Guid BranchId, 
             t.SentAt!.Value, t.SentBy!.Value, t.SentByName, t.ApprovedBy,
             t.Lines.Select(l => new TransferLinePayload(l.LineNumber, l.ProductId, l.Sku, l.ProductName, l.UnitId, l.UnitCode, l.UnitSize.Value,
                 l.BaseUnitCode, l.QuantityInBase.Value, l.UnitCost.Amount, l.Serials.Count == 0 ? null : l.Serials)).ToList(),
-            movements.Select(TransferMovementPayload.From).ToList());
+            movements.Select(TransferMovementPayload.From).ToList(), t.Area?.ToString());
     }
 
     /// <summary>The same transfer on another device or on the server, without its entries.</summary>
@@ -48,7 +49,8 @@ public sealed record TransferSentPayload(Guid Id, Guid TenantId, Guid BranchId, 
         var transfer = new StockTransfer(Id, TenantId, BranchId, DeviceId, sentAt, SentBy);
         var ordered = Lines.OrderBy(l => l.LineNumber).ToList();
         transfer.SetDraft(ToBranchId, FromStoreName, ToStoreName, Notes, ordered.Select(l => new StockTransferLine(l.ProductId, l.Sku, l.ProductName,
-            l.UnitId, l.UnitCode, new Quantity(l.UnitSize), l.BaseUnitCode, new Quantity(l.QuantityInBase), Money.Zero, l.Serials)), now);
+            l.UnitId, l.UnitCode, new Quantity(l.UnitSize), l.BaseUnitCode, new Quantity(l.QuantityInBase), Money.Zero, l.Serials)), now,
+            Enum.TryParse<Domain.Catalog.BusinessArea>(Area, out var area) && Domain.Catalog.ServiceRules.IsOne(area) ? area : null);
         transfer.MarkSent(Number, transfer.Lines.ToDictionary(l => l.LineNumber, l => new Money(ordered[l.LineNumber - 1].UnitCost)), sentAt, SentBy,
             SentByName, ApprovedBy);
         return transfer;

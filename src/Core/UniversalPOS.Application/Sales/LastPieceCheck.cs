@@ -7,8 +7,10 @@ using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Application.Identity;
+using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Sync;
 using UniversalPOS.Contracts.Sync;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Identity;
 using UniversalPOS.Domain.Inventory;
 using UniversalPOS.Domain.Sales;
@@ -172,18 +174,19 @@ public sealed class LastPieceCheck(
     ILastPieceDecider? decider = null)
 {
     /// <summary>For the cart on the screen; call it after every change, also when the cart is empty.</summary>
-    public Task<LastPieceOutcome> WatchCartAsync(PricedCart? cart, CancellationToken cancellationToken = default)
+    public async Task<LastPieceOutcome> WatchCartAsync(PricedCart? cart, CancellationToken cancellationToken = default)
     {
         var actor = authorization.RequireSignedIn();
-        return CheckAsync(actor.BranchId, (cart?.Lines ?? []).GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.Sum(l => l.QuantityInBase)), Names(cart),
-            paying: false, cancellationToken);
+        return await CheckAsync(actor.BranchId, (cart?.Lines ?? []).GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.Sum(l => l.QuantityInBase)), Names(cart),
+            cart?.Places ?? new Dictionary<Guid, Domain.Catalog.BusinessArea>(), paying: false, cancellationToken);
     }
 
-    internal Task<LastPieceOutcome> BeforeSaleAsync(Actor actor, IReadOnlyList<SaleLineDraft> lines, CancellationToken ct)
+    internal Task<LastPieceOutcome> BeforeSaleAsync(Actor actor, IReadOnlyList<SaleLineDraft> lines, IReadOnlyDictionary<Guid, BusinessArea> places,
+        CancellationToken ct)
     {
         var goods = lines.Where(l => l.TracksStock).ToList();
         return CheckAsync(actor.BranchId, goods.GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.Sum(l => l.QuantityInBase.Value)),
-            goods.GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.First().Name), paying: true, ct);
+            goods.GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.First().Name), places, paying: true, ct);
     }
 
     /// <summary>After the sale is saved: the server counts its pieces as gone until the sale itself arrives there.</summary>
@@ -192,12 +195,12 @@ public sealed class LastPieceCheck(
         if (outcome.Asked.Count > 0)
         {
             desk.Sold(movements.Where(m => outcome.Asked.Contains(m.ProductId) && m.QuantityDelta.Value < 0)
-                .Select(m => new SoldPiece(m.Id, m.ProductId, -m.QuantityDelta.Value)));
+                .Select(m => new SoldPiece(m.Id, m.ProductId, -m.QuantityDelta.Value, m.Area.ToString())));
         }
     }
 
-    private async Task<LastPieceOutcome> CheckAsync(Guid branchId, Dictionary<Guid, decimal> wanted, IReadOnlyDictionary<Guid, string> names, bool paying,
-        CancellationToken ct)
+    private async Task<LastPieceOutcome> CheckAsync(Guid branchId, Dictionary<Guid, decimal> wanted, IReadOnlyDictionary<Guid, string> names,
+        IReadOnlyDictionary<Guid, BusinessArea> places, bool paying, CancellationToken ct)
     {
         var rules = decider is null ? LastPieceRules.Off : await LastPieceSettingsHandler.ReadAsync(settings, ct);
         if (!rules.Enabled || decider is null || vault is null || await vault.GetAsync(ct) is null)
@@ -206,9 +209,9 @@ public sealed class LastPieceCheck(
         }
 
         // An item without any stock record is not counted by this store, so it can't run out.
-        var onHand = wanted.Count == 0 ? [] : (await stock.ListBalancesAsync(branchId, wanted.Keys, ct)).ToDictionary(b => b.ProductId, b => b.OnHand.Value);
+        var onHand = wanted.Count == 0 ? [] : (await stock.ListAtAsync(branchId, places, ct)).ToDictionary(b => b.Key, b => b.Value.OnHand.Value);
         var almostOut = wanted.Where(w => w.Value > 0 && onHand.TryGetValue(w.Key, out var have) && have - w.Value < rules.AlmostOut)
-            .Take(StockHoldRequest.MaxItems).Select(w => new StockHoldItem(w.Key, w.Value)).ToList();
+            .Take(StockHoldRequest.MaxItems).Select(w => new StockHoldItem(w.Key, w.Value, places[w.Key].ToString())).ToList();
         if (almostOut.Count == 0)
         {
             desk.LetGo();

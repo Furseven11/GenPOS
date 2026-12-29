@@ -629,7 +629,7 @@ public sealed class ServiceHandler(
             {
                 priceLists.Add(newList);
                 await outbox.EnqueueAsync(Catalog.CatalogEvents.PriceListCreated, "price_list", newList.Id,
-                    new { newList.Id, newList.TenantId, newList.Code, newList.Name, newList.BranchId }, c);
+                    Catalog.CatalogPayloads.PriceList(newList), c);
             }
 
             prices.Add(price);

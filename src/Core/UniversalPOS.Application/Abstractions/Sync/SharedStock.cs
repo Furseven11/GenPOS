@@ -1,4 +1,5 @@
 using UniversalPOS.Contracts.Sync;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Inventory;
 
 namespace UniversalPOS.Application.Abstractions.Sync;
@@ -29,13 +30,27 @@ public interface ILastPieceDecider
 
 /// <summary>A downloaded stock change or low-stock level that waits for its product.</summary>
 /// <param name="Movement">Null when <paramref name="Level"/> is set.</param>
-public sealed record WaitingStock(StockMovementDto? Movement, StockLevelDto? Level);
+public sealed record WaitingStock(StockMovementDto? Movement, StockLevelDto? Level)
+{
+    /// <summary>One waiting place per change, and per level of a product in a service.</summary>
+    public Guid Key => Movement?.Id ?? LevelKey(Level!);
+
+    public static Guid LevelKey(StockLevelDto level)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        var bytes = level.ProductId.ToByteArray();
+        bytes[15] ^= Enum.TryParse<BusinessArea>(level.Area, out var area) ? (byte)((int)area << 4) : (byte)0;
+        return new Guid(bytes);
+    }
+}
 
 /// <summary>What is already on this device about some movements, read in one go.</summary>
+/// <param name="Movements">Known changes and the service they are filed under here.</param>
 /// <param name="BaseUnits">Known products and their base unit.</param>
+/// <param name="Areas">The services that use these products.</param>
 /// <param name="Balances">Tracked: changes to them are saved with the transaction.</param>
-public sealed record StockOnDevice(IReadOnlySet<Guid> Movements, IReadOnlyDictionary<Guid, Guid> BaseUnits, IReadOnlySet<Guid> Units,
-    Dictionary<Guid, StockBalance> Balances);
+public sealed record StockOnDevice(IReadOnlyDictionary<Guid, BusinessArea> Movements, IReadOnlyDictionary<Guid, Guid> BaseUnits, IReadOnlySet<Guid> Units,
+    Dictionary<(Guid ProductId, BusinessArea Area), StockBalance> Balances, IReadOnlyDictionary<Guid, BusinessArea> Areas);
 
 /// <summary>Local tables of the shared stock. Everything that writes runs inside the unit of work.</summary>
 public interface ISharedStockStore
@@ -56,8 +71,11 @@ public interface ISharedStockStore
 
     Task DoneAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
 
-    /// <summary>The ledger of this store added up per product, for the check against the server.</summary>
-    Task<IReadOnlyDictionary<Guid, StockTotalDto>> LedgerTotalsAsync(Guid branchId, CancellationToken cancellationToken = default);
+    /// <summary>Files a known change under the service the server has it in (docs/SPRINT-39.md). Quantity and cost never change.</summary>
+    Task MoveAsync(Guid movementId, BusinessArea area, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyDictionary<Guid, StockTotalDto>> BalanceTotalsAsync(Guid branchId, CancellationToken cancellationToken = default);
+    /// <summary>The ledger of this store added up per product and service, for the check against the server.</summary>
+    Task<IReadOnlyDictionary<(Guid ProductId, BusinessArea Area), StockTotalDto>> LedgerTotalsAsync(Guid branchId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<(Guid ProductId, BusinessArea Area), StockTotalDto>> BalanceTotalsAsync(Guid branchId, CancellationToken cancellationToken = default);
 }

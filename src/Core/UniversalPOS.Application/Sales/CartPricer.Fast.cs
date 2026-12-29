@@ -1,5 +1,6 @@
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Identity;
+using UniversalPOS.Application.Inventory;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Food;
@@ -112,8 +113,8 @@ public sealed partial class CartPricer
     /// What the recipes of the cart's menu items take out of the stock. It also puts the ingredients' average cost on each
     /// line, so profit reports are right. Nothing when the store doesn't use recipes.
     /// </summary>
-    private async Task<IReadOnlyList<IngredientUse>> IngredientsAsync(Actor actor, List<SaleLineDraft> drafts, IReadOnlyDictionary<Guid, Product> productMap,
-        CancellationToken ct)
+    private async Task<IReadOnlyList<IngredientUse>> IngredientsAsync(Actor actor, CartInput cart, List<SaleLineDraft> drafts,
+        IReadOnlyDictionary<Guid, Product> productMap, BusinessArea servicesOn, CancellationToken ct)
     {
         var menu = drafts.Select(d => d.ProductId).Distinct().Where(id => productMap[id].Type == ProductType.Menu).ToList();
         if (menu.Count == 0 || !(await ModulesAsync(actor.TenantId, ct)).Recipes)
@@ -130,7 +131,8 @@ public sealed partial class CartPricer
         var ingredientIds = byItem.Values.SelectMany(l => l).Select(l => l.ProductId).Distinct().ToList();
         var ingredients = (await products.ListByIdsAsync(ingredientIds, ct)).Where(p => p.TenantId == actor.TenantId && p.Type == ProductType.Stock)
             .ToDictionary(p => p.Id);
-        var costs = (await stock.ListBalancesAsync(actor.BranchId, ingredientIds, ct)).ToDictionary(b => b.ProductId, b => b.AverageCost.Amount);
+        var places = ingredients.ToDictionary(p => p.Key, p => ServiceRules.Place(ServiceOf(cart, p.Value.Areas, servicesOn), p.Value.Areas, servicesOn));
+        var costs = (await stock.ListAtAsync(actor.BranchId, places, ct)).ToDictionary(b => b.Key, b => b.Value.AverageCost.Amount);
         var used = new Dictionary<Guid, decimal>();
         for (var i = 0; i < drafts.Count; i++)
         {
@@ -157,6 +159,6 @@ public sealed partial class CartPricer
             drafts[i] = d with { RecipeCost = new Money(cost) };
         }
 
-        return used.Select(u => new IngredientUse(u.Key, ingredients[u.Key].BaseUnitId, new Quantity(u.Value))).Where(u => u.Quantity > Quantity.Zero).ToList();
+        return used.Select(u => new IngredientUse(u.Key, ingredients[u.Key].BaseUnitId, new Quantity(u.Value), places[u.Key])).Where(u => u.Quantity > Quantity.Zero).ToList();
     }
 }

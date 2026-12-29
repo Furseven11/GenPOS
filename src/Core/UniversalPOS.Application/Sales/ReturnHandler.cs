@@ -6,6 +6,8 @@ using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Compliance;
 using UniversalPOS.Application.Customers;
 using UniversalPOS.Application.Identity;
+using UniversalPOS.Application.Inventory;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Compliance;
 using UniversalPOS.Domain.Customers;
@@ -45,6 +47,7 @@ public sealed class ReturnHandler(
     IAuthorizationService authorization,
     ISaleRepository sales,
     IStockRepository stock,
+    IProductRepository products,
     IUnitRepository units,
     IUserRepository users,
     IBranchRepository branches,
@@ -168,17 +171,13 @@ public sealed class ReturnHandler(
             var back = new List<StockMovement>();
             foreach (var line in saleReturn.Lines.Where(l => l.Restock))
             {
-                var balance = await stock.GetBalanceAsync(actor.BranchId, line.ProductId, ct);
-                if (balance is null)
-                {
-                    balance = new StockBalance(ids.NewId(), actor.TenantId, actor.BranchId, line.ProductId, now);
-                    stock.Add(balance);
-                }
-
-                // Back at the cost it left with (the sale's movement), else the line's snapshot cost.
-                var cost = saleMovements.FirstOrDefault(m => m.ProductId == line.ProductId && m.ReversalOfId is null)?.UnitCost ?? line.UnitCost;
+                // Back into the service it was sold from, at the cost it left with (the sale's movement), else the line's snapshot cost.
+                var sold = saleMovements.FirstOrDefault(m => m.ProductId == line.ProductId && m.ReversalOfId is null);
+                var place = sold?.Area ?? ServiceRules.Home((await products.GetAsync(line.ProductId, ct))?.Areas ?? BusinessArea.Store);
+                var balance = await stock.OpenAsync(ids, actor, line.ProductId, place, now, ct);
+                var cost = sold?.UnitCost ?? line.UnitCost;
                 balance.ReceiveIn(line.QuantityInBase, cost, now);
-                var movement = new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, line.ProductId,
+                var movement = new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, line.ProductId, place,
                     StockMovementType.Return, line.QuantityInBase, line.UnitId, line.Quantity, cost, saleReturn.Id, null, null, now, actor.ApprovedBy);
                 stock.Add(movement);
                 back.Add(movement);

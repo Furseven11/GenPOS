@@ -5,6 +5,7 @@ using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Inventory;
 using UniversalPOS.Domain.Identity;
 
@@ -21,6 +22,7 @@ public enum StockFilter
 }
 
 /// <param name="AverageCost">Null unless the user may see costs.</param>
+/// <param name="OtherServices">"Store 36 PC": what the other services of the branch have (docs/SPRINT-39.md).</param>
 public sealed record StockRow(
     Guid ProductId,
     string Sku,
@@ -31,7 +33,8 @@ public sealed record StockRow(
     StockStatus Status,
     decimal ReorderLevel,
     decimal? AverageCost,
-    decimal? Value);
+    decimal? Value,
+    string? OtherServices = null);
 
 /// <summary>Stock on hand at this store for one product, for the product screens ("12 PC", "Low", "Out").</summary>
 public sealed record OnHandSummary(Guid ProductId, decimal OnHand, string OnHandText, StockStatus Status);
@@ -51,7 +54,8 @@ public sealed record StockMovementRow(
     Guid? DocumentId,
     string? UserName,
     bool IsReversal,
-    bool OtherTill = false);
+    bool OtherTill = false,
+    string? Service = null);
 
 public sealed record ProductStockDetails(
     Guid ProductId,
@@ -64,7 +68,9 @@ public sealed record ProductStockDetails(
     decimal ReorderLevel,
     decimal? AverageCost,
     decimal? Value,
-    IReadOnlyList<StockMovementRow> Movements);
+    IReadOnlyList<StockMovementRow> Movements,
+    string? OtherServices = null,
+    BusinessArea? Service = null);
 
 public sealed record StockDocumentRow(
     Guid Id,
@@ -107,7 +113,9 @@ public sealed record StockDocumentDetails(
     decimal? TotalCost,
     IReadOnlyList<StockDocumentLineDetails> Lines,
     Guid? SupplierId = null,
-    Guid? PurchaseOrderId = null);
+    Guid? PurchaseOrderId = null,
+    BusinessArea? Area = null,
+    BusinessArea? ToArea = null);
 
 public sealed record OpeningCandidate(Guid ProductId, string Sku, string Name, Guid BaseUnitId, string BaseUnitCode);
 
@@ -143,9 +151,11 @@ public sealed class InventoryQueries(
                 await areas.FilterAsync(actor.TenantId, area, cancellationToken), lowFirst),
             cancellationToken);
         var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
+        var others = await OthersAsync(actor, area, result.Rows.Select(r => r.Item).ToList(), unitCodes, cancellationToken);
         var rows = result.Rows.Select(r => new StockRow(r.Item.ProductId, r.Item.Sku, r.Item.Name,
                 unitCodes.GetValueOrDefault(r.Item.BaseUnitId, "?"), r.OnHand, OnHandText(r.Item, r.OnHand, unitCodes),
-                StockBalance.StatusOf(r.OnHand, r.ReorderLevel), r.ReorderLevel, showCost ? r.AverageCost : null, showCost ? r.Value : null))
+                StockBalance.StatusOf(r.OnHand, r.ReorderLevel), r.ReorderLevel, showCost ? r.AverageCost : null, showCost ? r.Value : null,
+                others.GetValueOrDefault(r.Item.ProductId)))
             .ToList();
         return new StockListResult(rows, result.LowCount, result.OutCount, showCost ? result.TotalValue : null, result.Matching > rows.Count);
     }
@@ -154,8 +164,9 @@ public sealed class InventoryQueries(
     /// On-hand at this store for the given products (stock items only; non-stock items and services are left out).
     /// Needs inventory.view; one read for the whole list.
     /// </summary>
+    /// <param name="area">The service looked at; null = all services of the branch together.</param>
     public async Task<IReadOnlyDictionary<Guid, OnHandSummary>> OnHandAsync(IReadOnlyCollection<Guid> productIds,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, BusinessArea? area = null)
     {
         ArgumentNullException.ThrowIfNull(productIds);
         var actor = await authorization.EnsureAsync(Permissions.InventoryView, null, cancellationToken);
@@ -165,17 +176,18 @@ public sealed class InventoryQueries(
         }
 
         var items = await stock.ListStockItemsAsync(actor.TenantId, productIds, cancellationToken);
-        var balances = (await stock.ListBalancesAsync(actor.BranchId, productIds, cancellationToken)).ToDictionary(b => b.ProductId);
+        var balances = (await stock.ListBalancesAsync(actor.BranchId, productIds, cancellationToken)).ToLookup(b => b.ProductId);
+        var active = await areas.ActiveAsync(actor.TenantId, cancellationToken);
         var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
         return items.ToDictionary(i => i.ProductId, i =>
         {
-            var b = balances.GetValueOrDefault(i.ProductId);
-            var onHand = b?.OnHand.Value ?? 0m;
-            return new OnHandSummary(i.ProductId, onHand, OnHandText(i, onHand, unitCodes), b?.Status ?? StockStatus.Out);
+            var b = Total(balances[i.ProductId].Where(x => area is null || x.Area == ServiceRules.Place(area, i.Areas, active)));
+            return new OnHandSummary(i.ProductId, b.OnHand, OnHandText(i, b.OnHand, unitCodes), StockBalance.StatusOf(b.OnHand, b.ReorderLevel));
         });
     }
 
-    public async Task<ProductStockDetails> GetProductStockAsync(Guid productId, int take = 100, CancellationToken cancellationToken = default)
+    public async Task<ProductStockDetails> GetProductStockAsync(Guid productId, int take = 100, CancellationToken cancellationToken = default,
+        BusinessArea? area = null)
     {
         var actor = await authorization.EnsureAsync(Permissions.InventoryView, null, cancellationToken);
         var showCost = await CanSeeCostsAsync(cancellationToken);
@@ -183,9 +195,10 @@ public sealed class InventoryQueries(
             ?? throw new ValidationException("This is not an active stock item.");
 
         var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
-        var balance = await stock.GetBalanceAsync(actor.BranchId, productId, cancellationToken);
-        var row = Row(product, balance, unitCodes, showCost);
-        var movements = await stock.ListMovementsAsync(actor.BranchId, productId, Math.Clamp(take, 1, 1000), cancellationToken);
+        BusinessArea? place = area is null ? null : ServiceRules.Place(area, product.Areas, await areas.ActiveAsync(actor.TenantId, cancellationToken));
+        var balances = await stock.ListBalancesAsync(actor.BranchId, [productId], cancellationToken);
+        var row = Row(product, Total(balances.Where(b => place is null || b.Area == place)), unitCodes, showCost);
+        var movements = await stock.ListMovementsAsync(actor.BranchId, productId, place, Math.Clamp(take, 1, 1000), cancellationToken);
         var userNames = (await users.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.DisplayName);
         var docNumbers = new Dictionary<Guid, string?>();
         foreach (var docId in movements.Where(m => m.DocumentId is not null).Select(m => m.DocumentId!.Value).Distinct())
@@ -209,10 +222,12 @@ public sealed class InventoryQueries(
                 m.DeviceId != actor.DeviceId && (m.DocumentId is not { } other || docNumbers.GetValueOrDefault(other) is null) ? null : m.DocumentId,
                 userNames.GetValueOrDefault(m.UserId),
                 m.ReversalOfId is not null,
-                m.DeviceId != actor.DeviceId))
+                m.DeviceId != actor.DeviceId,
+                BusinessAreas.Title(m.Area)))
             .ToList();
         return new ProductStockDetails(row.ProductId, row.Sku, row.Name, row.BaseUnitCode, row.OnHand, row.OnHandText, row.Status,
-            row.ReorderLevel, row.AverageCost, row.Value, history);
+            row.ReorderLevel, row.AverageCost, row.Value, history,
+            place is null ? null : Elsewhere(product, balances, place.Value, unitCodes), place);
     }
 
     /// <param name="area">Only documents with an item of this business (and drafts without items yet); null = all.</param>
@@ -222,6 +237,7 @@ public sealed class InventoryQueries(
         var actor = await authorization.EnsureAsync(Permissions.InventoryView, null, cancellationToken);
         var list = await documents.ListAsync(actor.BranchId, includePosted, Math.Clamp(take, 1, 500),
             await areas.FilterAsync(actor.TenantId, area, cancellationToken), cancellationToken);
+        var several = !ServiceRules.IsOne(await areas.ActiveAsync(actor.TenantId, cancellationToken));
         return list.Select(d =>
             {
                 var title = TypeTitle(d.Type) + (d.ReversalOfId is not null ? " reversal" : string.Empty);
@@ -234,7 +250,8 @@ public sealed class InventoryQueries(
                 var counted = d.Type == StockDocumentType.Count
                     ? $"{d.Lines.Count(l => l.Counted is not null)}/{d.Lines.Count} counted"
                     : $"{d.Lines.Count} line(s)";
-                var detail = string.Join(" · ", new[] { d.Number, state, d.Supplier, d.Reason?.ToString(), counted }.Where(x => !string.IsNullOrEmpty(x)));
+                var detail = string.Join(" · ", new[] { d.Number, state, d.ToArea is { } to ? $"{BusinessAreas.Title(d.Area!.Value)} to {BusinessAreas.Title(to)}"
+                    : several && d.Area is { } own ? BusinessAreas.Title(own) : null, d.Supplier, d.Reason?.ToString(), counted }.Where(x => !string.IsNullOrEmpty(x)));
                 return new StockDocumentRow(d.Id, d.Type, d.Status, d.Number, title, detail, d.PostedAt ?? d.UpdatedAt, d.ReversalOfId is not null);
             })
             .ToList();
@@ -279,17 +296,20 @@ public sealed class InventoryQueries(
             ? d.Lines.Sum(l => l.UnitCost.Amount * l.Quantity.Value)
             : null;
         return new StockDocumentDetails(d.Id, d.Type, d.Status, d.Number, d.Supplier, d.Reference, d.Reason, d.Notes, d.BlindCount,
-            d.ReversalOfId is not null, d.CreatedAt, d.PostedAt, total, lines, d.SupplierId, d.PurchaseOrderId);
+            d.ReversalOfId is not null, d.CreatedAt, d.PostedAt, total, lines, d.SupplierId, d.PurchaseOrderId, d.Area, d.ToArea);
     }
 
     /// <summary>Active stock items with no stock movements at this store yet (they can get opening stock).</summary>
-    public async Task<IReadOnlyList<OpeningCandidate>> ListOpeningCandidatesAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<OpeningCandidate>> ListOpeningCandidatesAsync(CancellationToken cancellationToken = default, BusinessArea? area = null)
     {
         var actor = await authorization.EnsureAsync(Permissions.InventoryReceive, null, cancellationToken);
-        var balances = (await stock.ListBalancesAsync(actor.BranchId, null, cancellationToken)).ToDictionary(b => b.ProductId);
+        var active = await areas.ActiveAsync(actor.TenantId, cancellationToken);
+        var lists = await areas.FilterAsync(actor.TenantId, area, cancellationToken);
+        var moved = (await stock.ListBalancesAsync(actor.BranchId, null, cancellationToken)).Where(b => b.MovementCount > 0).Select(b => (b.ProductId, b.Area)).ToHashSet();
         var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
         return (await stock.ListStockItemsAsync(actor.TenantId, null, cancellationToken))
-            .Where(p => !balances.TryGetValue(p.ProductId, out var b) || b.MovementCount == 0)
+            .Where(p => lists is null || lists.Includes(p.Areas))
+            .Where(p => !moved.Contains((p.ProductId, ServiceRules.Place(area, p.Areas, active))))
             .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(p => new OpeningCandidate(p.ProductId, p.Sku, p.Name, p.BaseUnitId, unitCodes.GetValueOrDefault(p.BaseUnitId, "?")))
             .ToList();
@@ -308,6 +328,7 @@ public sealed class InventoryQueries(
         StockDocumentType.Delivery => "Delivery",
         StockDocumentType.Adjustment => "Adjustment",
         StockDocumentType.Conversion => "Open sack / repack",
+        StockDocumentType.ServiceTransfer => "Transfer to another service",
         _ => "Stock count",
     };
 
@@ -329,13 +350,42 @@ public sealed class InventoryQueries(
         return rest == 0 ? $"{packText} ({Fmt(onHand)} {baseCode})" : $"{packText} + {Fmt(rest)} {baseCode}";
     }
 
-    private static StockRow Row(StockItem p, StockBalance? b, IReadOnlyDictionary<Guid, string> unitCodes, bool showCost)
+    private static StockRow Row(StockItem p, StockTotal b, IReadOnlyDictionary<Guid, string> unitCodes, bool showCost) =>
+        new(p.ProductId, p.Sku, p.Name, unitCodes.GetValueOrDefault(p.BaseUnitId, "?"), b.OnHand, OnHandText(p, b.OnHand, unitCodes),
+            StockBalance.StatusOf(b.OnHand, b.ReorderLevel), b.ReorderLevel, showCost ? b.AverageCost : null, showCost ? b.Value : null);
+
+    private readonly record struct StockTotal(decimal OnHand, decimal AverageCost, decimal Value, decimal ReorderLevel);
+
+    /// <summary>One service, or several together at their average cost.</summary>
+    private static StockTotal Total(IEnumerable<StockBalance> balances)
     {
-        var onHand = b?.OnHand.Value ?? 0m;
-        return new StockRow(p.ProductId, p.Sku, p.Name, unitCodes.GetValueOrDefault(p.BaseUnitId, "?"), onHand, OnHandText(p, onHand, unitCodes),
-            b?.Status ?? StockStatus.Out, b?.ReorderLevel.Value ?? 0m, showCost ? b?.AverageCost.Amount ?? 0m : null,
-            showCost ? b?.Value.Amount ?? 0m : null);
+        var rows = balances.ToList();
+        if (rows.Count <= 1)
+        {
+            return rows.Count == 0 ? default : new StockTotal(rows[0].OnHand.Value, rows[0].AverageCost.Amount, rows[0].Value.Amount, rows[0].ReorderLevel.Value);
+        }
+
+        var (onHand, value) = (rows.Sum(b => b.OnHand.Value), rows.Sum(b => b.Value.Amount));
+        return new StockTotal(onHand, onHand > 0 ? decimal.Round(value / onHand, 4) : rows.Max(b => b.AverageCost.Amount), value, rows.Sum(b => b.ReorderLevel.Value));
     }
+
+    /// <summary>What the other services have, so that nobody buys what can be transferred.</summary>
+    private async Task<Dictionary<Guid, string?>> OthersAsync(Actor actor, BusinessArea? area, IReadOnlyList<StockItem> items,
+        IReadOnlyDictionary<Guid, string> unitCodes, CancellationToken ct)
+    {
+        if (area is null || items.Count == 0)
+        {
+            return [];
+        }
+
+        var active = await areas.ActiveAsync(actor.TenantId, ct);
+        var balances = (await stock.ListBalancesAsync(actor.BranchId, items.Select(i => i.ProductId).ToList(), ct)).ToLookup(b => b.ProductId);
+        return items.ToDictionary(i => i.ProductId, i => Elsewhere(i, balances[i.ProductId], ServiceRules.Place(area, i.Areas, active), unitCodes));
+    }
+
+    private static string? Elsewhere(StockItem item, IEnumerable<StockBalance> balances, BusinessArea place, IReadOnlyDictionary<Guid, string> unitCodes) =>
+        string.Join(", ", balances.Where(b => b.Area != place && b.OnHand != Quantity.Zero).OrderBy(b => b.Area)
+            .Select(b => $"{BusinessAreas.Title(b.Area)} {OnHandText(item, b.OnHand.Value, unitCodes)}")) is { Length: > 0 } text ? text : null;
 
     private async Task<HashSet<Guid>> WithDescendantsAsync(Guid tenantId, Guid categoryId, CancellationToken ct) =>
         CategoryTree.WithDescendants(await categories.ListAsync(tenantId, ct), categoryId);

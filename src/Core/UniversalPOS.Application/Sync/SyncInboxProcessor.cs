@@ -11,8 +11,10 @@ using UniversalPOS.Application.EServices;
 using UniversalPOS.Application.Expenses;
 using UniversalPOS.Application.Gadgets;
 using UniversalPOS.Application.Inventory;
+using UniversalPOS.Application.Licensing;
 using UniversalPOS.Application.Purchasing;
 using UniversalPOS.Application.Sales;
+using UniversalPOS.Domain.Catalog;
 
 namespace UniversalPOS.Application.Sync;
 
@@ -222,7 +224,17 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                     return "The reorder level does not say which product it is for.";
                 }
 
-                await store.SetReorderLevelAsync(tenantId, branchId, productId, Amount(root, "reorderLevel"), Long(root, "rowVersion"), e.ReceivedAt, ct);
+                await store.SetReorderLevelAsync(tenantId, branchId, productId, Service(root), Amount(root, "reorderLevel"), Long(root, "rowVersion"), e.ReceivedAt, ct);
+                return null;
+
+            case StoreModulesHandler.ModulesUpdated:
+                if (root.TryGetProperty("choice", out var choice) && choice.ValueKind == JsonValueKind.Object)
+                {
+                    var services = (Bool(choice, "store") == true ? BusinessArea.Store : 0) | (Bool(choice, "food") == true ? BusinessArea.Carinderia : 0)
+                        | (Bool(choice, "fastFood") == true ? BusinessArea.FastFood : 0) | (Bool(choice, "gadgets") == true ? BusinessArea.Gadgets : 0);
+                    await store.SetServicesAsync(tenantId, branchId, services, e.OccurredAt, ct);
+                }
+
                 return null;
 
             case CatalogEvents.ProductCreated:
@@ -250,7 +262,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                 return null;
 
             case CatalogEvents.PriceListCreated:
-                await FileAsync(e, tenantId, "price_list", root, null);
+                await FileAsync(e, tenantId, Service(root) is null ? "price_list" : MasterDataApplier.ServicePriceList, root, null);
                 return null;
 
             case CatalogEvents.PriceSet:
@@ -259,7 +271,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                     return "The price does not say which product, unit and price list it is for.";
                 }
 
-                await FileAsync(e, tenantId, "price", root, pricedProduct);
+                await FileAsync(e, tenantId, Service(root) is null ? "price" : MasterDataApplier.ServicePrice, root, pricedProduct);
                 return null;
 
             case SalesEvents.PriceBreaksSet:
@@ -435,7 +447,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
 
     private Task<MasterFileResult> FileAsync(PendingInboxEvent e, Guid tenantId, string kind, JsonElement root, Guid? parentId) =>
         store.FileMasterAsync(new CloudMasterIn(e.Id, tenantId, kind, Guid(root, "id") ?? e.AggregateId, parentId,
-            kind is "price" or "price_list" ? 1 : Math.Max(1, Long(root, "rowVersion")), root.GetRawText(), e.SourceDeviceId, clock.UtcNow));
+            kind is "price" or "price_list" or MasterDataApplier.ServicePrice or MasterDataApplier.ServicePriceList ? 1 : Math.Max(1, Long(root, "rowVersion")), root.GetRawText(), e.SourceDeviceId, clock.UtcNow));
 
     /// <summary>Who sold what on the sale (Sprint 14); nothing when nobody was tagged.</summary>
     private Task SalespeopleAsync(Guid tenantId, Guid branchId, Guid saleId, DateTimeOffset at, JsonElement root, CancellationToken ct)
@@ -455,7 +467,8 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
             .Where(m => Guid(m, "id") is not null && Guid(m, "productId") is not null)
             .Select(m => new CloudMovementRow(Guid(m, "id")!.Value, Guid(m, "productId")!.Value, Text(m, "type") ?? string.Empty,
                 Amount(m, "quantityDelta"), Amount(m, "unitCost"), Time(m, "occurredAt") ?? e.OccurredAt, e.SourceDeviceId, user, Guid(m, "unitId"),
-                m.TryGetProperty("quantityEntered", out _) ? Amount(m, "quantityEntered") : null, document, Text(m, "reason"), Guid(m, "reversalOfId")))
+                m.TryGetProperty("quantityEntered", out _) ? Amount(m, "quantityEntered") : null, document, Text(m, "reason"), Guid(m, "reversalOfId"),
+                Service(m)))
             .ToList();
         return list.Count == 0 ? Task.CompletedTask : store.AddMovementsAsync(tenantId, branchId, list, ct);
     }
@@ -466,6 +479,10 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
         .Select(l => new CloudSaleLineRow(Int(l, "lineNumber")!.Value, Guid(l, "productId")!.Value, Text(l, "sku") ?? string.Empty,
             Text(l, "name") ?? string.Empty, Amount(l, "quantityInBase"), Amount(l, net), Amount(l, "vat"), Amount(l, "costAmount")))
         .ToList();
+
+    /// <summary>The service a record is about (docs/SPRINT-39.md); null from an app before it, and the database then takes the product's own service.</summary>
+    private static BusinessArea? Service(JsonElement root) =>
+        Enum.TryParse<BusinessArea>(Text(root, "area"), out var area) && ServiceRules.IsOne(area) ? area : null;
 
     private static IEnumerable<JsonElement> Items(JsonElement root, string name) =>
         root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : [];

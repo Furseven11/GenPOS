@@ -9,6 +9,8 @@ using UniversalPOS.Application.EServices;
 using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Purchasing;
 using UniversalPOS.Application.Sales;
+using UniversalPOS.Application.Sync;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Sales;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
@@ -44,13 +46,23 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
         var now = DateTimeOffset.UtcNow;
         var breaks = (await PriceBreaksForAsync(tenantId, ids, cancellationToken)).Where(b => b.PriceListId == defaultList).ToLookup(b => b.ProductId);
         var units = breaks.Count == 0 ? new Dictionary<Guid, string>() : await UnitsAsync(tenantId, cancellationToken);
-        return (rows.Select(r => new PortalProductRow(r.Id, r.Sku, r.Name, r.Category, r.Unit, r.IsActive,
-            prices.Where(x => x.ProductId == r.Id && x.Price.PriceListId == defaultList && x.Price.UnitId == r.BaseUnitId && x.Price.EffectiveFrom <= now)
-                .OrderByDescending(x => x.Price.EffectiveFrom).ThenByDescending(x => x.Price.CreatedAt).Select(x => x.Price.Amount).FirstOrDefault(),
-            breaks[r.Id].GroupBy(b => b.UnitId).OrderBy(g => g.Key == r.BaseUnitId ? 0 : 1).ThenBy(g => units.GetValueOrDefault(g.Key), StringComparer.Ordinal)
+        decimal? InForce(Guid product, Guid? unit, Guid list) => prices.Where(x => x.ProductId == product && x.Price.PriceListId == list && x.Price.UnitId == unit
+                && x.Price.EffectiveFrom <= now)
+            .OrderByDescending(x => x.Price.EffectiveFrom).ThenByDescending(x => x.Price.CreatedAt).Select(x => x.Price.Amount).FirstOrDefault();
+        decimal? OwnPrice(Guid product, Guid? unit) => query.Service is null ? null
+            : InForce(product, unit, ServicePriceLists.IdOf(tenantId, query.Elsewhere?.Where(e => e.Value.Contains(product)).Select(e => (BusinessArea?)e.Key).FirstOrDefault()
+                ?? query.Service.Value, null));
+        return (rows.ConvertAll(r =>
+        {
+            var own = OwnPrice(r.Id, r.BaseUnitId);
+            var quantityPrices = breaks[r.Id].GroupBy(b => b.UnitId).OrderBy(g => g.Key == r.BaseUnitId ? 0 : 1).ThenBy(g => units.GetValueOrDefault(g.Key), StringComparer.Ordinal)
                 .SelectMany(g => PriceBreaks.InForce(g, now).Select(b => new PortalQuantityPrice(units.GetValueOrDefault(g.Key, "?"), b.MinQuantity.Value, b.Price.Amount)))
-                .ToList()))
-            .ToList(), total);
+                .ToList();
+            return new PortalProductRow(r.Id, r.Sku, r.Name, r.Category, r.Unit, r.IsActive, own ?? InForce(r.Id, r.BaseUnitId, defaultList), quantityPrices)
+            {
+                OwnPrice = own is not null,
+            };
+        }), total);
     }
 
     /// <summary>The search, category and service filter, the same for products and stock.</summary>
@@ -94,7 +106,7 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
     private async Task<List<(Guid ProductId, PortalPrice Price)>> PricesForAsync(Guid tenantId, List<Guid> productIds, CancellationToken ct)
     {
         var rows = await db.MasterRecords.AsNoTracking()
-            .Where(m => m.TenantId == tenantId && m.Kind == "price" && m.ParentId != null && productIds.Contains(m.ParentId.Value))
+            .Where(m => m.TenantId == tenantId && (m.Kind == "price" || m.Kind == MasterDataApplier.ServicePrice) && m.ParentId != null && productIds.Contains(m.ParentId.Value))
             .Select(m => new { m.Id, ProductId = m.ParentId!.Value, m.Payload }).ToListAsync(ct);
         var result = new List<(Guid, PortalPrice)>();
         foreach (var r in rows)
@@ -163,7 +175,7 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
 
     public async Task<IReadOnlyList<PortalPriceList>> PriceListsAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
-        var rows = await db.MasterRecords.AsNoTracking().Where(m => m.TenantId == tenantId && m.Kind == "price_list")
+        var rows = await db.MasterRecords.AsNoTracking().Where(m => m.TenantId == tenantId && (m.Kind == "price_list" || m.Kind == MasterDataApplier.ServicePriceList))
             .Select(m => new { m.Id, m.Payload }).ToListAsync(cancellationToken);
         return rows.Select(r =>
         {
@@ -171,7 +183,7 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
             var p = doc.RootElement;
             var name = p.TryGetProperty("name", out var n) ? n.GetString() ?? "?" : "?";
             Guid? store = p.TryGetProperty("branchId", out var b) && b.ValueKind == JsonValueKind.String && Guid.TryParse(b.GetString(), out var g) ? g : null;
-            return new PortalPriceList(r.Id, name, store);
+            return new PortalPriceList(r.Id, name, store, Enum.TryParse<BusinessArea>(Text(p, "area"), out var area) && ServiceRules.IsOne(area) ? area : null);
         }).ToList();
     }
 
@@ -319,7 +331,7 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
             switch (kind)
             {
                 case "product":
-                    await db.MasterRecords.Where(m => m.TenantId == tenantId && (m.Kind == "price" || m.Kind == "price_breaks") && m.ParentId == id)
+                    await db.MasterRecords.Where(m => m.TenantId == tenantId && (m.Kind == "price" || m.Kind == "price_breaks" || m.Kind == MasterDataApplier.ServicePrice) && m.ParentId == id)
                         .ExecuteDeleteAsync(cancellationToken);
                     await db.StockLevels.Where(l => l.TenantId == tenantId && l.ProductId == id).ExecuteDeleteAsync(cancellationToken);
                     await db.Products.Where(x => x.TenantId == tenantId && x.Id == id).ExecuteDeleteAsync(cancellationToken);
@@ -369,7 +381,7 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
                     VALUES ({tenantId}, {w.Kind}, {w.Id}, {w.ParentId}, {w.NewVersion}, {w.PayloadJson}::jsonb, {at}, 'portal', {userId})
                     ON CONFLICT (tenant_id, kind, id) DO NOTHING
                     """, cancellationToken);
-                if (changed == 0 && w.Kind == "price_list")
+                if (changed == 0 && w.Kind is "price_list" or MasterDataApplier.ServicePriceList)
                 {
                     continue; // made meanwhile by a device: same id, same list
                 }

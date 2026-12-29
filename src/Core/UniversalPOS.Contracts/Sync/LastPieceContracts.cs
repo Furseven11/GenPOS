@@ -15,10 +15,11 @@ public sealed record LastPieceRules(bool Enabled, decimal AlmostOut, bool Offlin
 public sealed record SetLastPieceRulesRequest(bool Enabled, decimal AlmostOut, bool OfflineNeedsManager, Guid UserId);
 
 /// <param name="Quantity">In the product's base unit.</param>
-public sealed record StockHoldItem(Guid ProductId, decimal Quantity);
+/// <param name="Area">The service that sells it (docs/SPRINT-39.md); null from an app before 0.42.0.</param>
+public sealed record StockHoldItem(Guid ProductId, decimal Quantity, string? Area = null);
 
 /// <summary>Something sold on this till that the server may not have in its stock yet.</summary>
-public sealed record SoldPiece(Guid MovementId, Guid ProductId, decimal Quantity);
+public sealed record SoldPiece(Guid MovementId, Guid ProductId, decimal Quantity, string? Area = null);
 
 /// <summary>
 /// Body of <c>PUT /api/sync/holds</c>: everything that is almost out and in this till's cart now. It takes the place of what the till

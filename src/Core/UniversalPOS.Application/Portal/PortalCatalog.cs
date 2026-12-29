@@ -39,12 +39,32 @@ public sealed record PortalProductEdit(
 {
     /// <summary>The business has Computers and gadgets, or this product already has a serial, specs or a warranty.</summary>
     public bool ShowGadget { get; init; }
+
+    /// <summary>The service it is open in (docs/SPRINT-39.md): <see cref="Prices"/> are that service's. Null when none was chosen.</summary>
+    public BusinessArea? Service { get; init; }
+
+    /// <summary>What the business sells, to tick where it is used; empty with one service.</summary>
+    public IReadOnlyList<PortalAreaChoice> Services { get; init; } = [];
+
+    /// <summary>The services that use it.</summary>
+    public BusinessArea Areas { get; init; }
+
+    /// <summary>The prices shown are the service's own to set; other services keep theirs.</summary>
+    public bool OwnPrices { get; init; }
+
+    /// <summary>The service has no price of its own yet and uses the first one.</summary>
+    public bool UsesFirstPrice { get; init; }
+
+    /// <summary>The service that keeps the quantity prices, when it is another one than <see cref="Service"/>.</summary>
+    public BusinessArea? QuantityPricesIn { get; init; }
 }
 
 /// <summary>What the owner typed. Price keys are "listId:unitId"; an empty price for a store means "use the all-stores price".</summary>
+/// <param name="Service">The service the product was open in.</param>
+/// <param name="Areas">The ticked services; null leaves them as they are.</param>
 public sealed record PortalProductSave(Guid Id, long RowVersion, string Name, string? ReceiptName, Guid? CategoryId, bool IsActive,
     IReadOnlyDictionary<string, decimal?> Prices, PortalProductDetails? Details = null, string? NewCategory = null, string? NewBrand = null,
-    PortalBreaksSave? QuantityPrices = null);
+    PortalBreaksSave? QuantityPrices = null, BusinessArea? Service = null, BusinessArea? Areas = null);
 
 public class PortalCatalogException(string message) : Exception(message);
 
@@ -72,7 +92,7 @@ public static class PortalPlan
 /// (server wins). Prices are never overwritten: each change is a new price from now on, like on the device.
 /// </summary>
 public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueries queries, IPortalAuditLog audit, IClock clock, IAccountStore accounts,
-    PortalItemFilters filters)
+    PortalItemFilters filters, IPortalStockStore stock)
 {
     public const int PageSize = 50;
 
@@ -82,32 +102,34 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         page = Math.Max(1, page);
         var (choices, query) = await filters.ResolveAsync(actor, filter, cancellationToken);
         var (rows, total) = await store.ProductsAsync(actor.TenantId, query, (page - 1) * PageSize, PageSize, cancellationToken);
+        if (query.Service is { } service)
+        {
+            // Quantity prices belong to the product's first service; the others have them only while they use the first price.
+            var places = await filters.PlacesAsync(actor, cancellationToken);
+            rows = rows.Select(r => r.OwnPrice && places.Of(r.Id, null) != places.Of(r.Id, service) ? r with { QuantityPrices = [] } : r).ToList();
+        }
+
         return new PortalProductsView(rows, total, page, PageSize, choices);
     }
 
-    public async Task<PortalProductEdit> GetAsync(PortalActor actor, Guid productId, CancellationToken cancellationToken = default)
+    public async Task<PortalProductEdit> GetAsync(PortalActor actor, Guid productId, BusinessArea? service, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
         var found = await store.ProductAsync(actor.TenantId, productId, cancellationToken) ?? throw new PortalNotFoundException("This product is not in your business.");
         var p = JsonNode.Parse(found.PayloadJson)!.AsObject();
         var units = await store.UnitsAsync(actor.TenantId, cancellationToken);
-        var lists = await ListsAsync(actor.TenantId, cancellationToken);
         var prices = await store.PricesAsync(actor.TenantId, productId, cancellationToken);
         var now = clock.UtcNow;
-        var cells = new List<PortalPriceCell>();
-        foreach (var unit in UnitIds(p))
-        {
-            foreach (var list in lists)
-            {
-                var current = InForce(prices, list.Id, unit, now);
-                cells.Add(new PortalPriceCell(list.Id, list.Name, list.StoreId, unit, units.GetValueOrDefault(unit, "?"), current?.Amount));
-            }
-        }
+        var places = await filters.PlacesAsync(actor, cancellationToken);
+        var sheet = await SheetAsync(actor.TenantId, productId, service, places, prices, now, cancellationToken);
+        var cells = UnitIds(p).SelectMany(unit => sheet.Lists.Select(list =>
+            new PortalPriceCell(list.Id, list.Name, list.StoreId, unit, units.GetValueOrDefault(unit, "?"), sheet.Amount(list, unit)))).ToList();
 
         var breakRows = await store.PriceBreaksAsync(actor.TenantId, productId, cancellationToken);
         var allStores = PortalPriceLists.AllStores(actor.TenantId).Id;
         var breaks = UnitIds(p).SelectMany(u => PortalQuantityPrices.InForce(breakRows, allStores, u, now).Select(b => new PortalBreak(u, b.MinQuantity.Value, b.Price.Amount)))
             .ToList();
+        var first = places.Of(productId, null);
 
         var details = Details(found.PayloadJson);
         return new PortalProductEdit(productId, found.RowVersion, Str(p, "sku") ?? string.Empty, Str(p, "name") ?? string.Empty, Str(p, "receiptName"),
@@ -118,6 +140,10 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         {
             ShowGadget = details?.Gadget is { } g && (g != new PortalGadget(SerialTracking.None, null, null, null, null)
                 || ((await accounts.ForTenantAsync(actor.TenantId, cancellationToken))?.Bought(PlanFeatures.Gadgets, now) ?? true)),
+            Service = places.Checked(service) is null ? null : places.Of(productId, service),
+            Services = PortalItemFilters.Services(places.Active), Areas = places.AreasOf(productId), OwnPrices = sheet.Service is not null,
+            UsesFirstPrice = sheet.Service is not null && UnitIds(p).All(u => !sheet.HasOwn(u)),
+            QuantityPricesIn = sheet.Service is { } own && own != first ? first : null,
         };
     }
 
@@ -150,13 +176,14 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         }
 
         var now = clock.UtcNow;
+        var places = await filters.PlacesAsync(actor, cancellationToken);
         var writes = new List<PortalMasterWrite>();
         if (input.NewCategory is not null)
         {
             input = input with
             {
                 CategoryId = PortalGroupsHandler.ChosenOrNew(actor.TenantId, PortalGroupKind.Category, input.CategoryId, input.NewCategory,
-                    await store.CategoriesAsync(actor.TenantId, cancellationToken), now, writes),
+                    await store.CategoriesAsync(actor.TenantId, cancellationToken), now, writes, places.Checked(input.Service)),
             };
         }
 
@@ -179,11 +206,17 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
             await SetDetailsAsync(actor.TenantId, input.Id, p, details, name, receipt, input.CategoryId, input.IsActive, now, cancellationToken);
         }
 
+        var used = await SetAreasAsync(actor, input, p, places, name, cancellationToken);
         var units = UnitIds(p).ToHashSet();
-        var lists = await ListsAsync(actor.TenantId, cancellationToken);
         var prices = await store.PricesAsync(actor.TenantId, input.Id, cancellationToken);
         var newPrices = new PortalPriceWrites(actor.TenantId, input.Id, (await store.PriceListsAsync(actor.TenantId, cancellationToken)).Select(l => l.Id), now);
+        var sheet = await SheetAsync(actor.TenantId, input.Id, input.Service, places, prices, now, cancellationToken);
+        var lists = sheet.Lists;
         var changes = new List<string>();
+        if (used is not null)
+        {
+            changes.Add(used);
+        }
 
         var oldName = Str(p, "name");
         var detailsChanged = before != p.ToJsonString() || oldName != name || Str(p, "receiptName") != (receipt ?? Default(name)) || Id(p, "categoryId") != input.CategoryId
@@ -201,7 +234,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
             changes.Add(oldName == name ? "details" : $"name '{oldName}' to '{name}'");
         }
 
-        foreach (var (key, amount) in input.Prices)
+        foreach (var (key, amount) in Ordered(input.Prices, lists[0].Id))
         {
             var parts = key.Split(':');
             if (parts.Length != 2 || !Guid.TryParse(parts[0], out var listId) || !Guid.TryParse(parts[1], out var unitId)
@@ -220,19 +253,19 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
                 continue; // the all-stores price can't be removed, only changed
             }
 
-            var current = InForce(prices, listId, unitId, now);
-            if (current?.Amount == amount || (current is null && amount is null))
+            if (sheet.Amount(list, unitId) == amount)
             {
                 continue;
             }
 
-            newPrices.Add(writes, list, unitId, amount);
-            changes.Add(string.Create(CultureInfo.InvariantCulture, $"{list.Name} price {(amount is null ? "uses all-stores" : amount.Value.ToString("0.00", CultureInfo.InvariantCulture))}"));
+            var (target, value) = sheet.Set(list, unitId, amount);
+            newPrices.Add(writes, target, unitId, value);
+            changes.Add(string.Create(CultureInfo.InvariantCulture, $"{(target.Service is { } s ? BusinessAreas.Title(s) + ", " : string.Empty)}{list.Name} price {(amount is null ? "uses all-stores" : amount.Value.ToString("0.00", CultureInfo.InvariantCulture))}"));
         }
 
         if (input.QuantityPrices is { } typedBreaks)
         {
-            await SetQuantityPricesAsync(actor.TenantId, input, typedBreaks, UnitIds(p).ToList(), prices, newPrices, writes, changes, now, cancellationToken);
+            await SetQuantityPricesAsync(actor.TenantId, input, typedBreaks, UnitIds(p).ToList(), sheet, newPrices, writes, changes, now, cancellationToken);
         }
 
         if (writes.Count == 0)
@@ -249,14 +282,110 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
             $"{Str(p, "sku")} {name}: {string.Join("; ", changes)}", cancellationToken);
     }
 
-    private async Task<IReadOnlyList<PortalPriceListInfo>> ListsAsync(Guid tenantId, CancellationToken ct) =>
-        [PortalPriceLists.AllStores(tenantId), .. (await queries.StoresAsync(tenantId, ct)).Select(s => PortalPriceLists.Of(tenantId, s))];
+    /// <summary>A product used by one service has one set of prices, as before; used by several, each service has its own (docs/SPRINT-39.md).</summary>
+    private async Task<PriceSheet> SheetAsync(Guid tenantId, Guid productId, BusinessArea? service, PortalPlaces places, IReadOnlyList<PortalPrice> prices,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var stores = await queries.StoresAsync(tenantId, ct);
+        var ofServices = (await store.PriceListsAsync(tenantId, ct)).Where(l => l.Service is not null).Select(l => l.Id).ToHashSet();
+        var used = places.AreasOf(productId) & places.Active;
+        var several = (used != 0 && !ServiceRules.IsOne(used)) || prices.Any(x => ofServices.Contains(x.PriceListId));
+        return new PriceSheet(tenantId, stores, several && places.Checked(service) is not null ? places.Of(productId, service) : null, prices, now);
+    }
+
+    /// <summary>All branches first: what a branch then needs of its own depends on it.</summary>
+    private static IEnumerable<KeyValuePair<string, decimal?>> Ordered(IReadOnlyDictionary<string, decimal?> typed, Guid allBranches) =>
+        typed.OrderBy(x => x.Key.StartsWith(allBranches.ToString(), StringComparison.OrdinalIgnoreCase) ? 0 : 1);
+
+    /// <summary>The prices the edit page shows and what a change of one of them writes, with the counters' order: the service's price in the branch, the
+    /// service's price, the branch's price, the first price.</summary>
+    private sealed class PriceSheet(Guid tenantId, IReadOnlyList<PortalStore> stores, BusinessArea? service, IReadOnlyList<PortalPrice> prices, DateTimeOffset now)
+    {
+        private readonly Dictionary<(Guid List, Guid Unit), decimal?> _typed = [];
+
+        /// <summary>Null: the product has one set of prices.</summary>
+        public BusinessArea? Service { get; } = service;
+
+        public IReadOnlyList<PortalPriceListInfo> Lists { get; } = service is { } s
+            ? [PortalPriceLists.OfService(tenantId, s, null), .. stores.Select(b => PortalPriceLists.OfService(tenantId, s, b))]
+            : [PortalPriceLists.AllStores(tenantId), .. stores.Select(b => PortalPriceLists.Of(tenantId, b))];
+
+        public bool HasOwn(Guid unit) => Service is not null && Stored(Lists[0].Id, unit) is not null;
+
+        /// <summary>What counts in all branches.</summary>
+        public decimal? Shown(Guid unit) => Amount(Lists[0], unit);
+
+        public decimal? Amount(PortalPriceListInfo list, Guid unit) => Stored(list.Id, unit)
+            ?? (Service is null || (list.StoreId is not null && HasOwn(unit)) ? null : Stored(Plain(list).Id, unit));
+
+        /// <summary>The list a changed price goes to and what is written there.</summary>
+        public (PortalPriceListInfo List, decimal? Amount) Set(PortalPriceListInfo list, Guid unit, decimal? amount)
+        {
+            var target = Service is not null && Stored(Lists[0].Id, unit) is null && Stored(PortalPriceLists.AllStores(tenantId).Id, unit) is null
+                ? Plain(list) // the first price of a unit is for every service until one sets its own
+                : list;
+            if (amount is null && target.Service is not null && !HasOwn(unit) && Stored(Plain(list).Id, unit) is not null)
+            {
+                amount = Shown(unit); // the branch's old price would come back
+            }
+
+            _typed[(target.Id, unit)] = amount;
+            return (target, amount);
+        }
+
+        private PortalPriceListInfo Plain(PortalPriceListInfo list) =>
+            list.StoreId is { } id ? PortalPriceLists.Of(tenantId, stores.First(s => s.Id == id)) : PortalPriceLists.AllStores(tenantId);
+
+        private decimal? Stored(Guid list, Guid unit) => _typed.TryGetValue((list, unit), out var typed) ? typed : InForce(prices, list, unit, now)?.Amount;
+    }
+
+    /// <summary>The product's record with the services that use it.</summary>
+    internal static PortalMasterWrite WithAreas(Guid id, (string PayloadJson, long RowVersion) found, BusinessArea areas, DateTimeOffset now)
+    {
+        var p = JsonNode.Parse(found.PayloadJson)!.AsObject();
+        p["areas"] = areas.ToString();
+        p["rowVersion"] = found.RowVersion + 1;
+        p["updatedAt"] = now.ToString("O", CultureInfo.InvariantCulture);
+        return new PortalMasterWrite("product", id, null, found.RowVersion, found.RowVersion + 1, p.ToJsonString());
+    }
+
+    /// <summary>Puts the ticked services into the record. One with stock keeps it, or the stock would be on no page.</summary>
+    /// <returns>What changed, for the activity list.</returns>
+    private async Task<string?> SetAreasAsync(PortalActor actor, PortalProductSave input, JsonObject p, PortalPlaces places, string name, CancellationToken ct)
+    {
+        var old = places.AreasOf(input.Id);
+        if (input.Areas is not { } ticked || ServiceRules.IsOne(places.Active))
+        {
+            return null;
+        }
+
+        var kept = old & ~places.Active; // a service that is off is not on the page
+        if ((ticked & places.Active) == 0)
+        {
+            throw new PortalCatalogException("Tick at least one service that uses this product.");
+        }
+
+        var areas = kept | (ticked & places.Active);
+        if (areas == old)
+        {
+            return null;
+        }
+
+        if ((await stock.ServicesAsync(actor.TenantId, null, input.Id, ct)).FirstOrDefault(s => (s.Service & old & ~areas) != 0 && s.OnHand != 0) is { } left)
+        {
+            throw new PortalCatalogException(string.Create(CultureInfo.InvariantCulture,
+                $"{BusinessAreas.Title(left.Service)} still has {left.OnHand:#,0.####} of {name}. Transfer it to another service or correct it to zero first, then untick it."));
+        }
+
+        p["areas"] = areas.ToString();
+        return "used in " + string.Join(", ", BusinessAreas.Each(areas).Select(BusinessAreas.Title));
+    }
 
     /// <summary>
     /// Adds what differs, unit by unit. A unit the owner left alone stays as it is now, also when a counter changed it meanwhile; one that both changed
     /// is refused, so nobody's price is lost unseen.
     /// </summary>
-    private async Task SetQuantityPricesAsync(Guid tenantId, PortalProductSave input, PortalBreaksSave typed, List<Guid> unitIds, IReadOnlyList<PortalPrice> prices,
+    private async Task SetQuantityPricesAsync(Guid tenantId, PortalProductSave input, PortalBreaksSave typed, List<Guid> unitIds, PriceSheet sheet,
         PortalPriceWrites newPrices, List<PortalMasterWrite> writes, List<string> changes, DateTimeOffset now, CancellationToken ct)
     {
         // Lines of a pack that is removed in the same form go with it; any other unit must be one of the product's.
@@ -278,8 +407,8 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
             var lines = typed.Lines.Where(l => l.UnitId == unitId).ToList();
             var shown = typed.Shown.Where(l => l.UnitId == unitId).ToHashSet();
             var current = PortalQuantityPrices.InForce(rows, list, unitId, now);
-            var before = InForce(prices, list, unitId, now)?.Amount;
-            var price = input.Prices.TryGetValue($"{list}:{unitId}", out var typedPrice) && typedPrice is not null ? typedPrice : before;
+            var before = sheet.Shown(unitId);
+            var price = input.Prices.TryGetValue($"{sheet.Lists[0].Id}:{unitId}", out var typedPrice) && typedPrice is not null ? typedPrice : before;
             if (lines.Count == shown.Count && shown.SetEquals(lines))
             {
                 if (price != before)

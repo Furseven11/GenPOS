@@ -30,6 +30,17 @@ public sealed class Category : AuditableEntity, ITenantOwned
 
     public bool IsActive { get; private set; }
 
+    /// <summary>
+    /// The services it was made for (docs/SPRINT-39.md), so that a new one shows there before it has products. None = only where its products are.
+    /// </summary>
+    public BusinessArea Areas { get; private set; }
+
+    public void SetAreas(BusinessArea areas, DateTimeOffset now)
+    {
+        Areas = areas & BusinessArea.All;
+        Touch(now);
+    }
+
     /// <summary>Warranty of its products, unless a product or a sub-category has its own (Sprint 14).</summary>
     public int? WarrantyReplaceDays { get; private set; }
 
@@ -79,8 +90,9 @@ public sealed class Category : AuditableEntity, ITenantOwned
     /// <summary>Sync download: takes the server's copy of name, parent and active.</summary>
     /// <param name="hasWarranty">False when the copy comes from an app from before Sprint 14: the terms here stay.</param>
     public void ApplyRemote(string name, Category? parent, bool isActive, long rowVersion, DateTimeOffset updatedAt, bool hasWarranty = false,
-        WarrantyTerms? warranty = null)
+        WarrantyTerms? warranty = null, BusinessArea? areas = null)
     {
+        Areas = areas ?? Areas;
         if (hasWarranty)
         {
             TakeWarranty(warranty);

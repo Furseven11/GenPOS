@@ -42,7 +42,8 @@ public sealed class StockCsvImporter(
     IOutboxWriter outbox,
     IAuditLog auditLog,
     IIdGenerator ids,
-    IClock clock)
+    IClock clock,
+    BusinessAreas areas)
 {
     public static readonly IReadOnlyList<string> Columns = ["opening_qty", "opening_cost", "reorder_level"];
 
@@ -94,19 +95,12 @@ public sealed class StockCsvImporter(
                 await inventory.PostNewAsync(actor, opening, ct);
             }
 
-            foreach (var (productId, level) in plan.Reorder)
+            foreach (var (productId, place, level) in plan.Reorder)
             {
-                var balance = await stock.GetBalanceAsync(actor.BranchId, productId, ct);
-                if (balance is null)
-                {
-                    balance = new StockBalance(ids.NewId(), actor.TenantId, actor.BranchId, productId, now);
-                    stock.Add(balance);
-                }
-
+                var balance = await stock.OpenAsync(ids, actor, productId, place, now, ct);
                 Rule(() => balance.SetReorderLevel(new Quantity(level), now));
                 await outbox.EnqueueAsync(InventoryEvents.ReorderLevelSet, "stock_balance", balance.Id,
-                    new { balance.Id, balance.TenantId, balance.BranchId, balance.ProductId, ReorderLevel = balance.ReorderLevel.Value, balance.RowVersion },
-                    ct);
+                    InventoryHandler.ReorderPayload(balance), ct);
             }
 
             if (plan.Reorder.Count > 0)
@@ -119,14 +113,14 @@ public sealed class StockCsvImporter(
         return plan.Summary with { Number = opening?.Number };
     }
 
-    private sealed record Plan(StockCsvSummary Summary, List<StockDocumentLine> Opening, List<(Guid ProductId, decimal Level)> Reorder);
+    private sealed record Plan(StockCsvSummary Summary, List<StockDocumentLine> Opening, List<(Guid ProductId, BusinessArea Place, decimal Level)> Reorder);
 
     private async Task<Plan> PlanAsync(Actor actor, string csv, CancellationToken ct)
     {
         var errors = new List<CatalogImportIssue>();
         var skipped = new List<string>();
         var opening = new List<StockDocumentLine>();
-        var reorder = new List<(Guid, decimal)>();
+        var reorder = new List<(Guid, BusinessArea, decimal)>();
         var records = string.IsNullOrWhiteSpace(csv) ? [] : Csv.Parse(csv);
         if (records.Count < 2)
         {
@@ -140,6 +134,7 @@ public sealed class StockCsvImporter(
         }
 
         var unitByCode = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Code, StringComparer.OrdinalIgnoreCase);
+        var active = await areas.ActiveAsync(actor.TenantId, ct);
         var openingProducts = new HashSet<Guid>();
         var reorderProducts = new HashSet<Guid>();
         foreach (var (line, fields) in records.Skip(1))
@@ -198,7 +193,7 @@ public sealed class StockCsvImporter(
                 }
                 else if (reorderProducts.Add(product.Id))
                 {
-                    reorder.Add((product.Id, level));
+                    reorder.Add((product.Id, ServiceRules.Home(product.Areas, active), level));
                 }
             }
 
@@ -232,7 +227,7 @@ public sealed class StockCsvImporter(
                 continue;
             }
 
-            var balance = await stock.GetBalanceAsync(actor.BranchId, product.Id, ct);
+            var balance = await stock.GetBalanceAsync(actor.BranchId, product.Id, ServiceRules.Home(product.Areas, active), ct);
             if (balance is not null && balance.MovementCount > 0)
             {
                 skipped.Add(product.Sku);

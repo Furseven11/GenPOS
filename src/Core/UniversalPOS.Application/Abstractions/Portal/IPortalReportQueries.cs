@@ -24,7 +24,11 @@ public sealed record PortalZRow(string StoreName, string DeviceName, long Counte
     decimal PresentGrandTotal, DateTimeOffset OccurredAt);
 
 public sealed record PortalStockRow(Guid StoreId, string StoreName, Guid ProductId, string Sku, string Name, string? Unit, decimal OnHand,
-    decimal ReorderLevel, DateTimeOffset? LastMovementAt);
+    decimal ReorderLevel, DateTimeOffset? LastMovementAt)
+{
+    /// <summary>The service that has it (docs/SPRINT-39.md).</summary>
+    public BusinessArea Service { get; init; } = BusinessArea.Store;
+}
 
 public sealed record PortalParty(Guid Id, string Code, string Name, decimal CreditLimit, int TermsDays, string Status);
 

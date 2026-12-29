@@ -42,34 +42,29 @@ public static class PortalBusinesses
             | (isOn(PlanFeatures.FastFood) ? BusinessArea.FastFood : 0) | (isOn(PlanFeatures.Gadgets) ? BusinessArea.Gadgets : 0);
     }
 
-    /// <summary>The businesses that are on, by store: what the plan includes less what the store switched off.</summary>
+    /// <summary>The businesses that are on, by store: what the plan includes less what the portal or the store's own counters switched off.</summary>
     public static async Task<Dictionary<Guid, BusinessArea>> ActiveAsync(IAccountStore accounts, Guid tenantId, IReadOnlyList<PortalStore> stores,
         DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         var account = await accounts.ForTenantAsync(tenantId, cancellationToken);
         var off = (await accounts.StoreModulesOffAsync(tenantId, cancellationToken)).ToLookup(x => x.BranchId, x => x.Module);
+        var chosen = await accounts.StoreServicesAsync(tenantId, cancellationToken);
         return stores.ToDictionary(s => s.Id,
-            s => Active(m => (account?.Includes(m, now) ?? true) && !off[s.Id].Contains(m, StringComparer.Ordinal)));
+            s => Active(m => (account?.Includes(m, now) ?? true) && !off[s.Id].Contains(m, StringComparer.Ordinal)) & chosen.GetValueOrDefault(s.Id, BusinessArea.All));
     }
 
     /// <summary>
-    /// The one business a line counts under, so that the businesses add up to the total. As <see cref="SoldBy"/>, except that a product
-    /// that belongs to both Store and Computers and gadgets counts only under Store here.
+    /// The one business a line counts under, so that the businesses add up to the total. As <see cref="SoldBy"/>: a product
+    /// that belongs to both Store and Computers and gadgets is sold from the Store's stock and counts there.
     /// </summary>
     public static BusinessArea One(PortalSaleKind kind, BusinessArea activeInStore, BusinessArea product)
     {
-        const BusinessArea both = BusinessArea.Store | BusinessArea.Gadgets;
         return kind switch
         {
             PortalSaleKind.FastFood => BusinessArea.FastFood,
             PortalSaleKind.Carinderia => BusinessArea.Carinderia,
-            _ => (activeInStore & both) switch
-            {
-                BusinessArea.Gadgets => BusinessArea.Gadgets,
-                both => (product & both) == BusinessArea.Gadgets ? BusinessArea.Gadgets : BusinessArea.Store,
-                _ => BusinessArea.Store,
-            },
+            _ => ServiceRules.OnSellTill(activeInStore, product),
         };
     }
 
@@ -82,7 +77,7 @@ public static class PortalBusinesses
         return new PortalSoldBy(business,
             active.Where(a => (a.Value & both) == BusinessArea.Gadgets).Select(a => a.Key).ToArray(),
             active.Where(a => (a.Value & both) == both).Select(a => a.Key).ToArray(),
-            products.Where(p => business == BusinessArea.Gadgets ? (p.Value & BusinessArea.Gadgets) != 0 : (p.Value & both) == BusinessArea.Gadgets)
+            products.Where(p => (p.Value & both) == BusinessArea.Gadgets)
                 .Select(p => p.Key).ToArray());
     }
 }
