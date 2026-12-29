@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:skia="clr-namespace:SkiaSharp.Extended.UI.Controls;assembly=SkiaSharp.Extended.UI"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              xmlns:sales="clr-namespace:UniversalPOS.Application.Sales;assembly=UniversalPOS.Application"
              xmlns:cust="clr-namespace:UniversalPOS.Application.Customers;assembly=UniversalPOS.Application"
@@ -723,7 +724,12 @@
         <Border Style="{StaticResource Card}" Padding="20" Margin="16" MaximumWidthRequest="380" HorizontalOptions="Center" VerticalOptions="Center"
                 StrokeShape="RoundRectangle 14">
             <VerticalStackLayout Spacing="10" MinimumWidthRequest="280">
-                <controls:AppIcon Name="{x:Static icons:Icons.Approve}" Size="52" HorizontalOptions="Center" />
+                <!-- The owner's own animation: 1.2 s, played once each time the message opens. The still icon is only for when it cannot be read. -->
+                <Grid HeightRequest="88" HorizontalOptions="Center">
+                    <skia:SKLottieView x:Name="SaleDoneMark" Source="tm_success.json" RepeatCount="0" IsAnimationEnabled="False" WidthRequest="88" HeightRequest="88"
+                                       AnimationLoaded="OnSaleDoneMarkLoaded" AnimationFailed="OnSaleDoneMarkFailed" />
+                    <controls:AppIcon x:Name="SaleDoneIcon" Name="{x:Static icons:Icons.Approve}" Size="52" HorizontalOptions="Center" VerticalOptions="Center" IsVisible="False" />
+                </Grid>
                 <Label Text="Sale complete" FontFamily="InterExtraBold" FontSize="26" TextColor="{StaticResource Heading}" HorizontalTextAlignment="Center" />
                 <Label Text="{Binding ResultTitle}" Style="{StaticResource Caption}" FontSize="14" HorizontalTextAlignment="Center" />
                 <Border Style="{StaticResource SoftPanel}">

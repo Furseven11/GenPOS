@@ -21,6 +21,8 @@ closed when the sale opens, except for an item sold by weight that was added las
   owner added stay in front, and *Charge to account* shows when a customer is chosen. The fast order screen has the same buttons.
 - **Sale complete** is a small message over the next sale instead of a screen of its own. It closes after 1.5 seconds, by a tap, or by the first scan, and
   stays when the receipt could not be printed. *Last change* stays on the empty sale until the next item.
+  Its moving check mark is `tm_success.json` from the owner's icon pack, unchanged: 1.2 seconds, played once per sale. Nothing waits for it. With animations
+  turned off on the device it stands still, and if the file cannot be read the still shield icon shows.
 - The receipt still prints by itself after the payment. **Print receipt** tries again after a printer error; otherwise it prints a second copy, which is marked
   REPRINT, needs the right to reprint (or a manager) and is audited, as COMPLIANCE-PH.md asks.
 - The fast order screen keeps its own last screen, because the order number is called out from it.

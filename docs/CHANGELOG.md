@@ -11,6 +11,7 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
   The Back key of Android now does the same instead of leaving at once.
 - *Sale complete* is a small message that closes by itself after 1.5 seconds, instead of a screen. The receipt still prints by itself; *Print receipt* on the
   message prints a second copy, marked REPRINT.
+  The check mark on it moves (the owner's own animation).
 - Payment: one row of smaller, equal buttons, with bank transfer and installment inside *Other*. A *Wholesale* button in the open sale.
 - PC screens keep the products and the sale side by side. No migration, no server update, no new package. No change to the content of receipts, totals or tax.
 

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using SkiaSharp.Extended.UI.Controls;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.App.ViewModels;
 
@@ -387,6 +388,7 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
                 ShowPanes();
                 break;
             case nameof(TillViewModel.SaleDoneOpen):
+                PlaySaleDoneMark();
                 KeepScanning(); // the next sale is open already, and its first scan closes the message
                 break;
             case nameof(TillViewModel.Selected) when _viewModel.Selected is not null:
@@ -394,6 +396,27 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
                 Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(100), ShowSelectedLine);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Plays the check mark from its start each time "Sale complete" opens. Between sales it must be switched off, not only hidden:
+    /// a finished animation that is still enabled keeps redrawing about 60 times a second.
+    /// </summary>
+    private void PlaySaleDoneMark()
+    {
+        var play = _viewModel.SaleDoneOpen && Motion.Enabled;
+        SaleDoneMark.IsAnimationEnabled = false;
+        SaleDoneMark.Progress = _viewModel.SaleDoneOpen && !play ? SaleDoneMark.Duration : TimeSpan.Zero;
+        SaleDoneMark.IsAnimationEnabled = play;
+    }
+
+    // Read from the app's files after the page opens: a first sale can be done before that.
+    private void OnSaleDoneMarkLoaded(object? sender, SKLottieAnimationLoadedEventArgs e) => PlaySaleDoneMark();
+
+    private void OnSaleDoneMarkFailed(object? sender, SKLottieAnimationFailedEventArgs e)
+    {
+        SaleDoneMark.IsVisible = false;
+        SaleDoneIcon.IsVisible = true;
     }
 
     /// <summary>New items go to the end of the cart: bring the selected one into view. Does nothing when it is already visible.</summary>
