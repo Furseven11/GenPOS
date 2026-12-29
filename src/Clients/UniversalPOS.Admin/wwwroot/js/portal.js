@@ -176,16 +176,16 @@
     }
 
     // The first item typed on the delivery that is in no list: that is the one to add. A number is a barcode, anything else the name.
-    function startNewItem(dialog, row) {
+    function startNewItem(dialog, row, code) {
         const lines = Array.from(document.querySelectorAll('input[list=items]'));
         const known = new Set(Array.from(document.getElementById('items').options).map(function (o) { return o.value.toLowerCase(); }));
         const line = row ? row.querySelector('input[list=items]') : lines.find(function (b) { return b.value.trim() && !known.has(b.value.trim().toLowerCase()); });
-        const text = line ? line.value.trim() : '';
+        const text = code || (line ? line.value.trim() : '');
         const box = function (name) { return dialog.querySelector('[name="new.' + name + '"]'); };
-        box('line').value = line ? line.name.replace(/^\D+/, '') : '';
+        box('line').value = !code && line ? line.name.replace(/^\D+/, '') : '';
         if (text) {
-            const target = /^\d{6,}$/.test(text) ? box('barcode') : box('name');
-            if (!target.value || row) { target.value = text; }
+            const target = (code ? /^\S*\d\S*$/ : /^\d{6,}$/).test(text) ? box('barcode') : box('name');
+            if (!target.value || row || code) { target.value = text; }
         }
     }
 
@@ -195,7 +195,7 @@
             const dialog = document.getElementById(opener.dataset.popup);
             if (!dialog || !dialog.showModal) { return; }
             e.preventDefault();
-            if (dialog.id === 'new-item') { startNewItem(dialog, opener.closest('tr')); }
+            if (dialog.id === 'new-item') { startNewItem(dialog, opener.closest('tr'), opener.dataset.code); }
             openPopup(dialog, false);
             return;
         }

@@ -33,7 +33,8 @@ The owner asked on Dec 29, 2026: "Logs Module owner can see logs of each devices
 1. Open *Logs*: today's sales of all counters are there.
 2. On an updated counter: sign in with a wrong PIN once, then open a shift and change a price. After the next sync (about 2 minutes) all three are in the list.
 3. Tap *To check*: the wrong PIN is there, the price change is not.
-4. Turn the internet off for 20 minutes, then on: *Back online* shows with the time it was last connected.
+4. Pick an older date in the calendar next to *Last month*: that day opens, with its sales.
+5. Turn the internet off for 20 minutes, then on: *Back online* shows with the time it was last connected.
 
 Tests: `DeviceToCloudTests.Logs`, `PortalManagementPagesTests.Logs`. The page was looked at in Chromium at computer and phone size with made-up data. Not
 tried yet on a real device.

@@ -24,19 +24,23 @@
             <Border Style="{StaticResource SoftPanel}">
                 <Label Text="{Binding DueText, StringFormat='Amount due {0}'}" FontSize="30" FontFamily="InterExtraBold" TextColor="{StaticResource Heading}" />
             </Border>
-            <FlexLayout BindableLayout.ItemsSource="{Binding Methods}" Wrap="Wrap">
+            <!-- Five equal buttons in a row; a long name takes two lines. Seldom-used ways to pay are inside Other. -->
+            <FlexLayout BindableLayout.ItemsSource="{Binding MethodButtons}" Wrap="Wrap" Margin="0,0,-6,-6">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="vm:PaymentMethodRow">
-                        <Button Text="{Binding Title}" Style="{StaticResource Chip}" Margin="0,0,6,6" MinimumHeightRequest="52"
-                                Command="{Binding SelectMethodCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
-                                CommandParameter="{Binding .}">
-                            <Button.Triggers>
-                                <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
-                                    <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
-                                    <Setter Property="TextColor" Value="White" />
-                                </DataTrigger>
-                            </Button.Triggers>
-                        </Button>
+                        <!-- The gap is padding, because FlexLayout counts margins twice. -->
+                        <Grid FlexLayout.Basis="19.9%" FlexLayout.Grow="1" FlexLayout.Shrink="0" Padding="0,0,6,6">
+                            <Button Text="{Binding Title}" Style="{StaticResource Chip}" FontSize="13" Padding="3,2" MinimumHeightRequest="46" LineBreakMode="WordWrap"
+                                    Command="{Binding SelectMethodCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                    CommandParameter="{Binding .}">
+                                <Button.Triggers>
+                                    <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                        <Setter Property="TextColor" Value="White" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                        </Grid>
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </FlexLayout>

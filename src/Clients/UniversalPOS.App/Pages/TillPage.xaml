@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:skia="clr-namespace:SkiaSharp.Extended.UI.Controls;assembly=SkiaSharp.Extended.UI"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              xmlns:sales="clr-namespace:UniversalPOS.Application.Sales;assembly=UniversalPOS.Application"
              xmlns:cust="clr-namespace:UniversalPOS.Application.Customers;assembly=UniversalPOS.Application"
@@ -33,40 +34,45 @@
             <Setter Property="Padding" Value="0" />
         </Style>
 
-        <!-- Product on phones and the Z108: a low, wide card, so several rows fit above the sale. TillPage.xaml.cs uses it. -->
-        <DataTemplate x:Key="WideTile" x:DataType="vm:TileRow">
+        <!-- Product on phones, the Z108 and narrow windows: 2 × 2 or 2 × 3 cards fill the screen (docs/SPRINT-34.md). TillPage.xaml.cs sets the size. -->
+        <DataTemplate x:Key="GridTile" x:DataType="vm:TileRow">
             <!-- The gap is padding, because FlexLayout counts margins twice and then squeezes the card. -->
-            <Grid Padding="0,0,8,8" HeightRequest="96" FlexLayout.Shrink="0"
-                  WidthRequest="{Binding TileWidth, Source={RelativeSource AncestorType={x:Type pages:TillPage}}, x:DataType=pages:TillPage}">
+            <Grid Padding="0,0,8,8" FlexLayout.Shrink="0"
+                  WidthRequest="{Binding TileWidth, Source={RelativeSource AncestorType={x:Type pages:TillPage}}, x:DataType=pages:TillPage}"
+                  HeightRequest="{Binding TileHeight, Source={RelativeSource AncestorType={x:Type pages:TillPage}}, x:DataType=pages:TillPage}">
                 <Border Style="{StaticResource Card}" Padding="0" Opacity="{Binding TileOpacity}">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Command="{Binding AddTileCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
                                               CommandParameter="{Binding .}" />
                     </Border.GestureRecognizers>
-                    <Grid ColumnDefinitions="64,*" ColumnSpacing="10">
+                    <Grid RowDefinitions="*,Auto">
                         <Grid BackgroundColor="{StaticResource SoftBackground}">
                             <Image Source="{Binding ImagePath}" Aspect="AspectFill" IsVisible="{Binding HasImage}" />
-                            <Label Text="{Binding Initials}" TextColor="{StaticResource Primary}" FontSize="22" FontFamily="InterExtraBold"
+                            <Label Text="{Binding Initials}" TextColor="{StaticResource Primary}" FontSize="26" FontFamily="InterExtraBold"
                                    HorizontalOptions="Center" VerticalOptions="Center"
                                    IsVisible="{Binding HasImage, Converter={StaticResource InvertedBoolConverter}}" />
+                            <!-- Stock badge: colour always with words. -->
+                            <Border Style="{StaticResource Badge}" Margin="5" Padding="6,2" BackgroundColor="{StaticResource SuccessSoft}" IsVisible="{Binding IsOk}">
+                                <Label Text="{Binding Tile.OnHandText}" Style="{StaticResource BadgeText}" TextColor="{StaticResource SuccessText}"
+                                       MaxLines="1" LineBreakMode="TailTruncation" />
+                            </Border>
+                            <Border Style="{StaticResource Badge}" Margin="5" Padding="6,2" BackgroundColor="{StaticResource WarningSoft}" IsVisible="{Binding IsLow}">
+                                <Label Text="{Binding Tile.OnHandText, StringFormat='Low · {0}'}" Style="{StaticResource BadgeText}"
+                                       TextColor="{StaticResource WarningText}" MaxLines="1" LineBreakMode="TailTruncation" />
+                            </Border>
+                            <Border Style="{StaticResource Badge}" Margin="5" Padding="6,2" BackgroundColor="{StaticResource Danger}" IsVisible="{Binding SoldOut}">
+                                <Label Text="SOLD OUT" Style="{StaticResource BadgeText}" TextColor="White" />
+                            </Border>
+                            <!-- Add mark: the whole card adds to the sale. -->
+                            <controls:AppIcon Name="{x:Static icons:Icons.Add}" Size="26" Margin="0,0,5,5" HorizontalOptions="End" VerticalOptions="End" />
                         </Grid>
-                        <Grid Grid.Column="1" RowDefinitions="*,Auto" Padding="0,5,8,5">
-                            <Label Text="{Binding Tile.Name}" FontSize="15" FontFamily="InterSemiBold" MaxLines="2" LineBreakMode="TailTruncation" />
-                            <VerticalStackLayout Grid.Row="1">
-                                <Label Text="{Binding PriceText}" FontSize="16" FontFamily="InterBold" TextColor="{StaticResource Heading}" MaxLines="1"
-                                       LineBreakMode="TailTruncation" />
-                                <!-- Stock (colour always with words) and the wholesale price. -->
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                    <Label Text="{Binding Tile.OnHandText, StringFormat='Stock {0}'}" Style="{StaticResource BadgeText}"
-                                           TextColor="{StaticResource SuccessText}" MaxLines="1" LineBreakMode="NoWrap" IsVisible="{Binding IsOk}" />
-                                    <Label Text="{Binding Tile.OnHandText, StringFormat='Low · {0}'}" Style="{StaticResource BadgeText}"
-                                           TextColor="{StaticResource WarningText}" MaxLines="1" LineBreakMode="NoWrap" IsVisible="{Binding IsLow}" />
-                                    <Label Text="SOLD OUT" Style="{StaticResource BadgeText}" TextColor="{StaticResource Danger}" IsVisible="{Binding SoldOut}" />
-                                    <Label Grid.Column="1" Text="{Binding Tile.BreakHint}" FontSize="12" TextColor="{StaticResource Teal}"
-                                           MaxLines="1" LineBreakMode="TailTruncation" IsVisible="{Binding HasHint}" />
-                                </Grid>
-                            </VerticalStackLayout>
-                        </Grid>
+                        <VerticalStackLayout Grid.Row="1" Padding="8,5,8,6">
+                            <Label Text="{Binding Tile.Name}" FontSize="14" FontFamily="InterSemiBold" MaxLines="2" LineBreakMode="TailTruncation" />
+                            <Label Text="{Binding PriceText}" FontSize="15" FontFamily="InterBold" TextColor="{StaticResource Heading}" MaxLines="1"
+                                   LineBreakMode="TailTruncation" />
+                            <Label Text="{Binding Tile.BreakHint}" FontSize="12" TextColor="{StaticResource Teal}" MaxLines="1" LineBreakMode="TailTruncation"
+                                   IsVisible="{Binding HasHint}" />
+                        </VerticalStackLayout>
                     </Grid>
                 </Border>
             </Grid>
@@ -107,51 +113,20 @@
                 </Grid>
             </Border>
         </DataTemplate>
-
-        <!-- Product on phones: one per row, because two beside each other cut the names and prices. -->
-        <DataTemplate x:Key="PhoneTile" x:DataType="vm:TileRow">
-            <Grid Padding="0,0,8,6" HeightRequest="62" FlexLayout.Shrink="0"
-                  WidthRequest="{Binding TileWidth, Source={RelativeSource AncestorType={x:Type pages:TillPage}}, x:DataType=pages:TillPage}">
-                <Border Style="{StaticResource Card}" Padding="0" Opacity="{Binding TileOpacity}">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding AddTileCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
-                                              CommandParameter="{Binding .}" />
-                    </Border.GestureRecognizers>
-                    <Grid ColumnDefinitions="52,*,Auto" ColumnSpacing="10" Padding="0,0,10,0">
-                        <Grid BackgroundColor="{StaticResource SoftBackground}">
-                            <Image Source="{Binding ImagePath}" Aspect="AspectFill" IsVisible="{Binding HasImage}" />
-                            <Label Text="{Binding Initials}" TextColor="{StaticResource Primary}" FontSize="18" FontFamily="InterExtraBold"
-                                   HorizontalOptions="Center" VerticalOptions="Center"
-                                   IsVisible="{Binding HasImage, Converter={StaticResource InvertedBoolConverter}}" />
-                        </Grid>
-                        <Label Grid.Column="1" Text="{Binding Tile.Name}" FontSize="15" FontFamily="InterSemiBold" MaxLines="2" LineBreakMode="TailTruncation"
-                               VerticalOptions="Center" />
-                        <VerticalStackLayout Grid.Column="2" VerticalOptions="Center">
-                            <Label Text="{Binding PriceText}" FontSize="15" FontFamily="InterBold" TextColor="{StaticResource Heading}" LineBreakMode="NoWrap"
-                                   HorizontalTextAlignment="End" />
-                            <Label Text="{Binding Tile.OnHandText, StringFormat='Stock {0}'}" Style="{StaticResource BadgeText}" HorizontalTextAlignment="End"
-                                   TextColor="{StaticResource SuccessText}" LineBreakMode="NoWrap" IsVisible="{Binding IsOk}" />
-                            <Label Text="{Binding Tile.OnHandText, StringFormat='Low · {0}'}" Style="{StaticResource BadgeText}" HorizontalTextAlignment="End"
-                                   TextColor="{StaticResource WarningText}" LineBreakMode="NoWrap" IsVisible="{Binding IsLow}" />
-                            <Label Text="SOLD OUT" Style="{StaticResource BadgeText}" HorizontalTextAlignment="End" TextColor="{StaticResource Danger}"
-                                   IsVisible="{Binding SoldOut}" />
-                            <Label Text="{Binding Tile.BreakHint}" FontSize="11" TextColor="{StaticResource Teal}" HorizontalTextAlignment="End" MaximumWidthRequest="130"
-                                   MaxLines="1" LineBreakMode="TailTruncation" IsVisible="{Binding HasHint}" />
-                        </VerticalStackLayout>
-                    </Grid>
-                </Border>
-            </Grid>
-        </DataTemplate>
     </ContentPage.Resources>
 
+    <Grid>
     <Grid x:Name="Root" ColumnDefinitions="3*,2*" RowDefinitions="*" ColumnSpacing="16" RowSpacing="12" Padding="{OnIdiom Phone=10, Default=16}">
 
         <!-- ===== Cart (right-hand card on wide screens) ===== -->
         <Border x:Name="CartPane" Grid.Column="1" Style="{StaticResource Card}" Padding="{OnIdiom Phone=10, Default=14}">
         <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="{OnIdiom Phone=6, Default=10}">
-            <!-- Header: the options wrap below the title. Phones leave the title out (the top bar already says Sell). -->
+            <!-- Header: the options wrap below the title. -->
             <FlexLayout Wrap="Wrap" AlignItems="Center" JustifyContent="SpaceBetween">
-                <HorizontalStackLayout x:Name="CartTitle" Spacing="6" Margin="0,0,8,0" IsVisible="{OnIdiom Phone=False, Default=True}">
+                <!-- Phones, the Z108 and narrow windows only: the sale has the screen to itself, and this goes back to the products. -->
+                <Button x:Name="AddItemsButton" Text="‹ Items" Style="{StaticResource Small}" LineBreakMode="NoWrap" Margin="0,0,8,0"
+                        Clicked="OnAddItemsClicked" IsVisible="False" />
+                <HorizontalStackLayout x:Name="CartTitle" Spacing="6" Margin="0,0,8,0">
                     <controls:AppIcon Name="{x:Static icons:Icons.Sell}" Size="22" />
                     <Label Text="Current sale" FontFamily="InterBold" FontSize="20" TextColor="{StaticResource Heading}" VerticalOptions="Center"
                            LineBreakMode="NoWrap" />
@@ -194,11 +169,18 @@
                     <Switch IsToggled="{Binding WholesaleAll}" IsEnabled="{Binding CanEditCart}" VerticalOptions="Center" />
                     <Button x:Name="DrawerButton" Text="Drawer" Style="{StaticResource Small}" Command="{Binding OpenDrawerScreenCommand}" LineBreakMode="NoWrap" />
                 </HorizontalStackLayout>
-                <!-- Phones and the Z108 only: Hold and Clear move in here, and "Full list" gives the sale the whole screen. -->
-                <HorizontalStackLayout x:Name="SaleActions" Spacing="6" IsVisible="False">
-                    <HorizontalStackLayout x:Name="SaleButtons" Spacing="6" IsVisible="{Binding CanEditCart}" />
-                    <Button x:Name="FullListButton" Text="Full list" Style="{StaticResource Small}" LineBreakMode="NoWrap"
-                            Clicked="OnFullListClicked" IsVisible="{Binding HasLines}" />
+                <!-- Phones, the Z108 and narrow windows only: Hold and Clear move in here, and Wholesale takes the place of the switch. -->
+                <HorizontalStackLayout x:Name="SaleButtons" Spacing="6" IsVisible="False">
+                    <Button Text="Wholesale" Style="{StaticResource Small}" LineBreakMode="NoWrap" Command="{Binding ToggleWholesaleCommand}"
+                            SemanticProperties.Hint="Wholesale prices for every item of this sale">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding WholesaleAll}" Value="True">
+                                <Setter Property="Text" Value="✓ Wholesale" />
+                                <Setter Property="BackgroundColor" Value="{StaticResource Teal}" />
+                                <Setter Property="TextColor" Value="White" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
                 </HorizontalStackLayout>
             </FlexLayout>
 
@@ -337,7 +319,7 @@
                 </VerticalStackLayout>
             </ScrollView>
 
-            <!-- Totals. On phones the page moves OrderButtons and SaleOptions to the end of the scrolling list, so the items keep their room. -->
+            <!-- Totals. On narrow screens the page moves OrderButtons and SaleOptions to the end of the scrolling list, so the items keep their room. -->
             <VerticalStackLayout Grid.Row="3" Spacing="4">
                 <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
                 <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
@@ -433,7 +415,7 @@
 
             <!-- Tiles -->
             <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8" IsVisible="{Binding ShowTiles}">
-                <!-- On phones the scan box has this row to itself: the page moves the buttons into one row above the tiles (PhoneTools). -->
+                <!-- On narrow screens the page moves the buttons into one row above the tiles (PhoneTools), and the categories above this row. -->
                 <FlexLayout x:Name="ScanRow" Wrap="Wrap" AlignItems="Center" Margin="0,0,-8,-8">
                     <Border x:Name="ScanBox" FlexLayout.Grow="1" FlexLayout.Basis="300" Margin="0,0,8,8" Stroke="{StaticResource Primary}" StrokeThickness="2" StrokeShape="RoundRectangle 6" Padding="10,0" BackgroundColor="White">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
@@ -461,7 +443,10 @@
                             Command="{Binding OpenServicesCommand}" IsVisible="{Binding ShowServices}" />
                     <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Today's menu" Style="{StaticResource Small}" LineBreakMode="NoWrap"
                             Command="{Binding OpenTodaysMenuCommand}" IsVisible="{Binding FoodEnabled}" />
-                    <!-- Phones and the Z108 only: opens the row with Drawer, Held carts, Sales and the others. -->
+                    <!-- Phones, the Z108 and narrow windows only: More opens the row with the size of the cards, Drawer, Held carts, Sales and the others. -->
+                    <Button x:Name="TileSizeButton" Margin="0,0,8,8" Text="View 2 × 3" Style="{StaticResource Small}" LineBreakMode="NoWrap"
+                            Clicked="OnTileSizeClicked" IsVisible="False"
+                            SemanticProperties.Description="Size of the product cards" SemanticProperties.Hint="Switches between large and small cards" />
                     <Button x:Name="MoreButton" Margin="0,0,8,8" Text="More" Style="{StaticResource Small}" LineBreakMode="NoWrap"
                             Clicked="OnMoreClicked" IsVisible="False" />
                 </FlexLayout>
@@ -539,24 +524,6 @@
 
             <!-- Payment (shared with the fast order screen) -->
             <controls:PaymentPanel IsVisible="{Binding ShowPayment}" />
-
-            <!-- Done -->
-            <ScrollView IsVisible="{Binding ShowDone}">
-                <VerticalStackLayout Spacing="10">
-                    <Label Text="{Binding ResultTitle}" FontAttributes="Bold" />
-                    <Label Text="Change" Style="{StaticResource Caption}" />
-                    <Label Text="{Binding ChangeText}" FontSize="56" FontFamily="InterExtraBold" TextColor="{StaticResource SuccessText}" />
-                    <Label Text="{Binding PrintError}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasPrintError}" />
-                    <Grid ColumnDefinitions="2*,*" ColumnSpacing="8">
-                        <Button Text="{Binding NextBillText}" FontSize="24" Command="{Binding NewSaleCommand}" />
-                        <Button Grid.Column="1" Text="Print again" Style="{StaticResource SecondaryButton}" Command="{Binding PrintAgainCommand}"
-                                IsVisible="{Binding HasPrintError}" />
-                    </Grid>
-                    <Border Padding="12" StrokeShape="RoundRectangle 6" BackgroundColor="#FFFDF5" HorizontalOptions="Start">
-                        <Label Text="{Binding ReceiptText}" FontFamily="Courier New" FontSize="13" TextColor="Black" />
-                    </Border>
-                </VerticalStackLayout>
-            </ScrollView>
 
             <!-- Add-ons and set-meal choices of a tapped dish (Sprint 08e) -->
             <ScrollView IsVisible="{Binding ShowAddOns}">
@@ -713,5 +680,75 @@
                 </VerticalStackLayout>
             </ScrollView>
         </Grid>
+
+        <!-- ===== Phones, the Z108 and narrow windows: messages and the cart bar under the products ===== -->
+        <VerticalStackLayout x:Name="BottomBar" Spacing="6" IsVisible="False">
+            <Label Text="{Binding ShiftWarning}" TextColor="{StaticResource Danger}" FontAttributes="Bold" Padding="4,2" FontSize="15"
+                   IsVisible="{Binding HasShiftWarning}">
+                <Label.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenDrawerScreenCommand}" />
+                </Label.GestureRecognizers>
+            </Label>
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" Padding="4,2" IsVisible="{Binding HasError}" />
+            <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" Padding="4,2" IsVisible="{Binding HasInfo}" />
+            <!-- The items so far and the running total. A tap opens the sale, with Pay. -->
+            <Border x:Name="CartBar" BackgroundColor="{StaticResource Success}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="12,8"
+                    MinimumHeightRequest="60" SemanticProperties.Description="{Binding CartBarText}" SemanticProperties.Hint="Opens the sale to check and pay">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCartBarTapped" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                    <Border WidthRequest="44" HeightRequest="44" StrokeThickness="0" StrokeShape="RoundRectangle 22" BackgroundColor="White" VerticalOptions="Center">
+                        <controls:AppIcon Name="{x:Static icons:Icons.Sell}" Size="26" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Border>
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                        <Label Text="{Binding CartBarText}" FontFamily="InterBold" FontSize="17" TextColor="White" MaxLines="1" LineBreakMode="TailTruncation" />
+                        <Label Text="{Binding LastItemText}" FontSize="13" TextColor="White" MaxLines="1" LineBreakMode="TailTruncation" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Text="{Binding TotalText}" FontFamily="InterExtraBold" FontSize="24" TextColor="White" VerticalOptions="Center"
+                           LineBreakMode="NoWrap" />
+                    <Label Grid.Column="3" Text="{x:Static icons:Symbols.ChevronRight}" FontFamily="{x:Static icons:Symbols.FontFamily}" FontSize="26" TextColor="White"
+                           VerticalOptions="Center" />
+                </Grid>
+            </Border>
+        </VerticalStackLayout>
+    </Grid>
+
+    <!-- ===== A finished sale: closes by itself; the next sale is already open behind it (docs/SPRINT-34.md) ===== -->
+    <Grid IsVisible="{Binding SaleDoneOpen}">
+        <BoxView Color="#660B1F3A">
+            <BoxView.GestureRecognizers>
+                <TapGestureRecognizer Command="{Binding CloseSaleDoneCommand}" />
+            </BoxView.GestureRecognizers>
+        </BoxView>
+        <Border Style="{StaticResource Card}" Padding="20" Margin="16" MaximumWidthRequest="380" HorizontalOptions="Center" VerticalOptions="Center"
+                StrokeShape="RoundRectangle 14">
+            <VerticalStackLayout Spacing="10" MinimumWidthRequest="280">
+                <!-- The owner's own animation: 1.2 s, played once each time the message opens. The still icon is only for when it cannot be read. -->
+                <Grid HeightRequest="88" HorizontalOptions="Center">
+                    <skia:SKLottieView x:Name="SaleDoneMark" Source="tm_success.json" RepeatCount="0" IsAnimationEnabled="False" WidthRequest="88" HeightRequest="88"
+                                       AnimationLoaded="OnSaleDoneMarkLoaded" AnimationFailed="OnSaleDoneMarkFailed" />
+                    <controls:AppIcon x:Name="SaleDoneIcon" Name="{x:Static icons:Icons.Approve}" Size="52" HorizontalOptions="Center" VerticalOptions="Center" IsVisible="False" />
+                </Grid>
+                <Label Text="Sale complete" FontFamily="InterExtraBold" FontSize="26" TextColor="{StaticResource Heading}" HorizontalTextAlignment="Center" />
+                <Label Text="{Binding ResultTitle}" Style="{StaticResource Caption}" FontSize="14" HorizontalTextAlignment="Center" />
+                <Border Style="{StaticResource SoftPanel}">
+                    <VerticalStackLayout>
+                        <Label Text="Change" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" />
+                        <Label Text="{Binding ChangeText}" FontSize="42" FontFamily="InterExtraBold" TextColor="{StaticResource SuccessText}"
+                               HorizontalTextAlignment="Center" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label Text="{Binding PrintError}" TextColor="{StaticResource Danger}" HorizontalTextAlignment="Center" IsVisible="{Binding HasPrintError}" />
+                <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" HorizontalTextAlignment="Center" IsVisible="{Binding HasError}" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Text="Print receipt" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="56" Padding="6,4" LineBreakMode="NoWrap"
+                            Command="{Binding PrintDoneSaleCommand}" />
+                    <Button Grid.Column="1" Text="{Binding NextBillText}" MinimumHeightRequest="56" Padding="6,4" LineBreakMode="NoWrap"
+                            Command="{Binding CloseSaleDoneCommand}" />
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
     </Grid>
 </ContentPage>
