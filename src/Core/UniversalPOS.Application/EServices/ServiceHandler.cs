@@ -79,6 +79,7 @@ public sealed class ServiceHandler(
     IServiceTransactionRepository services,
     IServiceWalletRepository wallets,
     IServiceSettingsRepository settings,
+    IAppSettingsRepository appSettings,
     IProductRepository products,
     IUnitRepository units,
     ITaxRepository taxes,
@@ -120,7 +121,9 @@ public sealed class ServiceHandler(
         await unitOfWork.ExecuteAsync(async ct =>
         {
             await settings.SaveAsync(actor.TenantId, command.Settings, actor.UserId, ct);
-            await outbox.EnqueueAsync(ServiceEvents.SettingsUpdated, "service_settings", actor.TenantId, new { actor.TenantId, command.Settings }, ct);
+            var version = await ServiceSetupSync.NextVersionAsync(appSettings, ct);
+            await outbox.EnqueueAsync(ServiceEvents.SettingsUpdated, ServiceSetupSync.Kind, actor.TenantId,
+                new ServiceSetupPayload(actor.TenantId, command.Settings, version), ct);
             await auditLog.AppendAsync(new AuditEntry("settings.services_updated", "service_settings", actor.TenantId, actor.TenantId, actor.BranchId,
                 actor.DeviceId, actor.UserId, AuditJson.Of(before), AuditJson.Of(new { values = command.Settings, approvedBy = actor.ApprovedBy })), ct);
         }, cancellationToken);

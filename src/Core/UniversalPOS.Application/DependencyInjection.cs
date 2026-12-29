@@ -202,6 +202,7 @@ public static class DependencyInjection
         services.AddScoped<Portal.PortalPayablesHandler>();
         services.AddScoped<Portal.PortalStockHandler>();
         services.AddScoped<Portal.PortalDraftHandler>();
+        services.AddScoped<Portal.PortalServiceSetupHandler>();
         services.AddScoped<Portal.PortalPeopleHandler>();
         return services;
     }

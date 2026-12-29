@@ -242,12 +242,32 @@
         if (!body || !body.lastElementChild.contains(e.target) || body.children.length >= Number(body.dataset.grow)) { return; }
         const row = body.lastElementChild.cloneNode(true);
         row.querySelectorAll('[data-line-new]').forEach(function (x) { x.remove(); });
-        row.querySelectorAll('input').forEach(function (box) {
-            box.value = '';
+        row.querySelectorAll('input, select').forEach(function (box) {
+            if (box.matches('select')) { box.selectedIndex = 0; } else { box.value = ''; }
             box.name = box.name.replace(/\d+$/, String(body.children.length));
         });
         body.append(row);
     });
+
+    // What a fee comes to for a few amounts, while it is typed (the rule of ServiceFeeRule.FeeFor; shown only, the server counts again).
+    function feeExample(e) {
+        const fee = e.target.closest && e.target.closest('[data-fee]');
+        if (!fee) { return; }
+        const how = fee.querySelector('[data-fee-how]').value;
+        const part = function (name) { return Number(fee.querySelector('[data-fee-part="' + name + '"]').value.replace(/[,₱\s]/g, '')); };
+        const feeFor = function (amount) {
+            if (how === 'none') { return 0; }
+            if (how === 'percent') { return Math.max(part('min'), Math.round(amount * part('percent') + Number.EPSILON) / 100); }
+            if (amount <= part('upto') || part('step') <= 0 || part('per') <= 0) { return part('base'); }
+            return part('base') + Math.ceil((amount - part('upto')) / part('per')) * part('step');
+        };
+        const show = function (n) { return '₱' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+        const all = [500, 1000, 5000].map(function (a) { return [a, feeFor(a)]; });
+        fee.querySelector('[data-fee-example]').textContent = all.some(function (x) { return Number.isNaN(x[1]); }) ? ''
+            : all.map(function (x) { return show(x[0]) + ' pays ' + show(x[1]); }).join(' · ');
+    }
+    document.addEventListener('input', feeExample);
+    document.addEventListener('change', feeExample);
 
     // A filter box that goes to its choice at once.
     document.addEventListener('change', function (e) {

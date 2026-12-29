@@ -5,6 +5,7 @@ using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Customers;
+using UniversalPOS.Application.EServices;
 using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Purchasing;
 using UniversalPOS.Application.Sales;
@@ -137,6 +138,14 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
             .Select(m => new { m.Id, m.RowVersion, m.Payload }).ToListAsync(cancellationToken);
         return rows.Select(r => new PortalMasterRecord(r.Id, r.RowVersion, r.Payload)).ToList();
     }
+
+    public async Task<IReadOnlyList<PortalCounterSetup>> CounterSetupsAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        (await db.Database.SqlQuery<PortalCounterSetup>($"""
+            SELECT DISTINCT ON (i.source_device_id) coalesce(d.device_name, 'a counter') AS device_name, i.occurred_at AS at, i.payload::text AS payload_json
+            FROM sync.sync_inbox i LEFT JOIN identity.devices d ON d.id = i.source_device_id AND d.tenant_id = i.tenant_id
+            WHERE i.tenant_id = {tenantId} AND i.event_type = {ServiceEvents.SettingsUpdated}
+            ORDER BY i.source_device_id, i.occurred_at DESC, i.id DESC
+            """).ToListAsync(cancellationToken)).OrderByDescending(s => s.At).ToList();
 
     public async Task<IReadOnlyList<PortalMasterRecord>> DeletedAsync(Guid tenantId, string kind, CancellationToken cancellationToken = default)
     {

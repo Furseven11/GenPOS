@@ -85,4 +85,11 @@ public sealed class EServicesDomainTests
         new(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "SVC-1", Defaults.Provider(provider)!, Guid.CreateVersion7(),
             "protected", ServiceTransaction.Last4("0917-123-4567"), null, new Money(amount), new Money(fee), feeDeducted, new Money(commission),
             reference, fee > 0 ? Guid.CreateVersion7() : null, null, DateTimeOffset.UtcNow, null);
+
+    [Theory]
+    [InlineData("Store GoTyme", "STOREGOTYME")]
+    [InlineData("gcash", "GCASH-2")]
+    [InlineData("₱₱", "SVC")]
+    public void A_new_wallet_or_service_gets_a_free_code(string name, string code) =>
+        ServiceSettings.NewCode(name, ["GCASH", "MAYA"]).ShouldBe(code);
 }
