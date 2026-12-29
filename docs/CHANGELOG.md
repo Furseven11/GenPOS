@@ -45,6 +45,23 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Sales that were recorded without a cost are pointed out, with the items, the reason and an estimate. Recorded sales are not changed.
 - No migration, no new package, no app update. No change to receipts, totals or tax.
 
+## 0.36.1: the new sign-in and lock screens on every device (unreleased) — minor
+
+- The PC, tablets and the Z108 get the sign-in and lock screens that phones have: curved light top, blue card, round logo, rounded boxes.
+  On a wide window the logo is beside the form, so the digits and the button fit a low screen. Low upright screens leave the logo out.
+- On a PC the PIN box is ready for typing after a name is picked and on the lock screen, and a keyboard can pick a name.
+- Same sign-in work and rules as before (names or username, PIN or password, lockout, auto sign-in, fingerprint). No migration, no server update.
+
+## 0.36.0: new menu (unreleased) — minor
+
+- The menu is *Home, Sell, Manage, Whole business*. Under Manage every service has the same tools in the same order: Products, Stock, Orders, Reports,
+  Settings (docs/SPRINT-25.md). A sidebar on a PC, a bar at the bottom on phones and the Z108.
+- The product page starts with *Change price* and *Add stock*. Stock shows out and low items first, with *Add* beside each.
+- Category buttons on every list of items, with only the categories that the service uses.
+- *Branch* is a place, *Counter* is one POS, *Store* is only the grocery service. Codes and records keep their names.
+- Phones that darken apps by themselves no longer do it to this one, so typed text stays readable.
+- No migration, no server update, no new package. No change to receipts, totals or tax.
+
 ## Server: manage products and stock on the owner portal (unreleased) — minor
 
 - The portal adds products with packs, barcodes, prices per store and opening stock, and changes SKU, tax, packs and barcodes (docs/SPRINT-23.md).

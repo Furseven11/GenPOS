@@ -89,7 +89,7 @@ public sealed class SelfOrderHandler(
         await EnsureOpenAsync(SelfOrderSource.Kiosk, cancellationToken);
         if (pairing.Use(code) is not { } by)
         {
-            throw new ValidationException("The code is not right or is too old. Get a new code on the till.");
+            throw new ValidationException("The code is not right or is too old. Get a new code on the counter.");
         }
 
         var clean = string.IsNullOrWhiteSpace(name) ? "Kiosk" : name.Trim();
@@ -100,7 +100,7 @@ public sealed class SelfOrderHandler(
             var before = await ReadSettingsAsync(appSettings, ct);
             if (before.Kiosks.Count >= MaxKiosks)
             {
-                throw new ValidationException($"At most {MaxKiosks} kiosks. Remove one on the till first.");
+                throw new ValidationException($"At most {MaxKiosks} kiosks. Remove one on the counter first.");
             }
 
             // Two kiosks with one name can't be told apart on the list, and the limit per kiosk goes by the name.

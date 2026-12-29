@@ -134,7 +134,7 @@ public sealed class CreateLocalBusinessTests : IDisposable
     public async Task Current_business_summary_reads_back_names_and_pending_count()
     {
         await Handler().HandleAsync(ValidCommand());
-        var summary = await new GetCurrentBusinessHandler(_store, _store, _store, _store, _store).HandleAsync();
+        var summary = await new GetCurrentBusinessHandler(_store, _store, _store, _store, _store, _store).HandleAsync();
 
         summary.ShouldNotBeNull();
         summary.BusinessName.ShouldBe("Acme Mart");
@@ -145,7 +145,7 @@ public sealed class CreateLocalBusinessTests : IDisposable
     [Fact]
     public async Task Current_business_is_null_before_first_run()
     {
-        var summary = await new GetCurrentBusinessHandler(_store, _store, _store, _store, _store).HandleAsync();
+        var summary = await new GetCurrentBusinessHandler(_store, _store, _store, _store, _store, _store).HandleAsync();
         summary.ShouldBeNull();
     }
 }

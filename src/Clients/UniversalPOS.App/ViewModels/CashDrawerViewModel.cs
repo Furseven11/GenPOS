@@ -163,7 +163,7 @@ public sealed partial class CashDrawerViewModel(CommandRunner runner, INavigator
             ShiftTitle = "No shift open";
             ShiftDetail = _settings.ShiftRequired
                 ? "Count the starting cash in the drawer and open a shift before selling."
-                : "Shifts are optional on this terminal; open one to count the drawer at the end.";
+                : "Shifts are optional on this counter; open one to count the drawer at the end.";
             StartingFund = Numbers.Quantity(_settings.DefaultStartingFund);
         }
 

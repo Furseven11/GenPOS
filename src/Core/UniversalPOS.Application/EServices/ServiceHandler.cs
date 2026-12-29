@@ -202,7 +202,7 @@ public sealed class ServiceHandler(
         }
 
         var cashMethod = (await pricer.SettingsAsync(actor.TenantId, cancellationToken)).PaymentMethods.FirstOrDefault(m => m.IsCash && m.Active)
-                         ?? throw new ValidationException("Turn on a cash payment method first (Settings › Payment methods).");
+                         ?? throw new ValidationException("Turn on a cash payment method first (App settings › Payment methods).");
         Product? feeProduct = null;
         if (fee > 0)
         {
@@ -434,7 +434,7 @@ public sealed class ServiceHandler(
             : [Permissions.ServicesManage];
         var actor = await ApprovalRules.EnsureAllAsync(authorization, permissionResolver, needed, command.ApprovalId, cancellationToken);
         var s = await settings.GetAsync(actor.TenantId, cancellationToken);
-        var setting = s.Wallet(command.WalletCode) ?? throw new ValidationException("Choose a store wallet.");
+        var setting = s.Wallet(command.WalletCode) ?? throw new ValidationException("Choose a wallet.");
         if (command.Amount <= 0 || command.Amount != decimal.Round(command.Amount, 2))
         {
             throw new ValidationException("Enter the amount in pesos and centavos.");
@@ -488,7 +488,7 @@ public sealed class ServiceHandler(
         ArgumentNullException.ThrowIfNull(command);
         var actor = await authorization.EnsureAsync(Permissions.ServicesManage, command.ApprovalId, cancellationToken);
         var s = await settings.GetAsync(actor.TenantId, cancellationToken);
-        var setting = s.Wallet(command.WalletCode) ?? throw new ValidationException("Choose a store wallet.");
+        var setting = s.Wallet(command.WalletCode) ?? throw new ValidationException("Choose a wallet.");
         if (command.AppBalance != decimal.Round(command.AppBalance, 2))
         {
             throw new ValidationException("Enter the balance in pesos and centavos.");

@@ -98,7 +98,7 @@ public static class Permissions
     [
         new(UsersManage, "Add and edit users, reset PINs, disable users", Approvable: true),
         new(RolesManage, "Create roles and change their permissions", Approvable: true),
-        new(BranchesManage, "Add, edit and close stores", Approvable: true),
+        new(BranchesManage, "Add, edit and close branches", Approvable: true),
         new(BusinessEdit, "Edit the business profile", Approvable: true),
         // Allowed while read-only, or a removed device could never be reconnected.
         new(BusinessLink, "Link this business to a cloud account", Approvable: false, ReadOnly: true),
@@ -106,13 +106,13 @@ public static class Permissions
         new(SecurityUnlockUser, "Unlock users locked out after wrong PINs", Approvable: true),
         new(AuditView, "View the audit log", Approvable: true, ReadOnly: true),
         new(CatalogManage, "Add and edit products, categories, brands, units and barcodes", Approvable: true, Since: 2),
-        new(PricesManage, "Set and schedule prices, store prices", Approvable: true, Since: 2),
+        new(PricesManage, "Set and schedule prices, branch prices", Approvable: true, Since: 2),
         new(InventoryView, "View stock on hand and stock history", Approvable: false, ReadOnly: true, Since: 3),
         new(InventoryReceive, "Record deliveries and opening stock", Approvable: true, Since: 3),
         new(InventoryAdjust, "Adjust stock (damage, spoilage, found), open sacks, post counts, reverse documents", Approvable: true, Since: 3),
         new(InventoryCount, "Start stock counts and enter counted quantities", Approvable: true, Since: 3),
         new(InventoryCostsView, "See product costs and stock value", Approvable: false, ReadOnly: true, Since: 3),
-        new(InventoryTransfer, "Send stock to another store, cancel a transfer, settle missing goods", Approvable: true, Since: 13),
+        new(InventoryTransfer, "Send stock to another branch, cancel a transfer, settle missing goods", Approvable: true, Since: 13),
         new(SalesSell, "Sell at the till, hold and resume carts", Approvable: false, Since: 4),
         new(SalesDiscount, "Give line and sale discounts up to the cashier limit", Approvable: true, Since: 4),
         new(SalesDiscountOverLimit, "Give discounts above the cashier limit", Approvable: true, Since: 4),
@@ -169,7 +169,7 @@ public static class Permissions
         new(JobsManage, "Open and update warranty claims and repairs", Approvable: true, Since: 14),
         new(JobsReplace, "Give a replacement unit or free parts under warranty", Approvable: true, Since: 14),
         new(InstallmentsManage, "Record what banks and lenders paid the store", Approvable: true, Since: 14),
-        new(SalesLastPiece, "Sell an item that is out of stock or in another till's sale (last-piece check)", Approvable: true, Since: 15),
+        new(SalesLastPiece, "Sell an item that is out of stock or in another counter's sale (last-piece check)", Approvable: true, Since: 15),
     ];
 
     public static PermissionDefinition? Find(string key) => All.FirstOrDefault(p => p.Key == key);

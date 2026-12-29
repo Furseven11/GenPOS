@@ -22,7 +22,7 @@
             </VerticalStackLayout>
 
             <VerticalStackLayout IsVisible="{Binding NeedsReconnect}" Spacing="10">
-                <Label Text="Make a device code for this store on the owner portal (Devices), then type it here. All records, receipt numbers and waiting uploads on this device are kept."
+                <Label Text="Make a device code for this branch on the owner portal (Devices), then type it here. All records, receipt numbers and waiting uploads on this device are kept."
                        Style="{StaticResource Caption}" />
                 <Label Text="Device code" />
                 <Entry Text="{Binding ActivationCode}" Placeholder="XXXX-XXXX-XXXX" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />

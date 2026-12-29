@@ -1,0 +1,78 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.DependencyInjection;
+using UniversalPOS.App.Services.Ui;
+using UniversalPOS.Application.Catalog;
+using UniversalPOS.Domain.Catalog;
+
+namespace UniversalPOS.App.ViewModels;
+
+/// <summary>
+/// The category buttons above a list of items (docs/SPRINT-25.md): "All" and the categories that the service really uses.
+/// One on every screen where people look for an item; <c>Controls/CategoryBar</c> draws it.
+/// </summary>
+/// <param name="changed">Runs when another category is tapped.</param>
+public sealed partial class CategoryFilter(Func<Task> changed) : ObservableObject
+{
+    public ObservableCollection<ChipRow> Chips { get; } = [];
+
+    /// <summary>With one category there is nothing to choose.</summary>
+    public bool HasChips => Chips.Count > 2;
+
+    /// <summary>Null = all; <see cref="CategoryTree.NoCategory"/> = items without one.</summary>
+    public Guid? SelectedId => Chips.FirstOrDefault(c => c.IsSelected)?.Id;
+
+    /// <summary>Reads the categories again and keeps the one that was chosen while it still has items.</summary>
+    public async Task LoadAsync(CommandRunner runner, BusinessArea? area, ProductKind kind = ProductKind.Any, bool stockOnly = false)
+    {
+        ArgumentNullException.ThrowIfNull(runner);
+        var (list, _) = await runner.RunAsync((sp, _) => sp.GetRequiredService<ItemCategories>().ListAsync(area, kind, stockOnly));
+        if (list is not null)
+        {
+            Show(list);
+        }
+    }
+
+    /// <summary>The items of the chosen category, for a list that is already on screen; null = all of them.</summary>
+    public async Task<IReadOnlySet<Guid>?> ItemsAsync(CommandRunner runner)
+    {
+        ArgumentNullException.ThrowIfNull(runner);
+        return SelectedId is { } id ? (await runner.RunAsync((sp, _) => sp.GetRequiredService<ItemCategories>().ItemsOfAsync(id))).Item1 : null;
+    }
+
+    public void Show(IReadOnlyList<ItemCategory> categories)
+    {
+        ArgumentNullException.ThrowIfNull(categories);
+        if (Chips.Skip(1).Select(c => (c.Id, c.Title)).SequenceEqual(categories.Select(c => ((Guid?)c.Id, c.Name))))
+        {
+            return;
+        }
+
+        var chosen = SelectedId is { } id && categories.Any(c => c.Id == id) ? id : (Guid?)null;
+        Chips.Clear();
+        Chips.Add(new ChipRow(null, "All", chosen is null));
+        foreach (var category in categories)
+        {
+            Chips.Add(new ChipRow(category.Id, category.Name, category.Id == chosen));
+        }
+
+        OnPropertyChanged(nameof(HasChips));
+    }
+
+    [RelayCommand]
+    private async Task PickAsync(ChipRow? chip)
+    {
+        if (chip is null)
+        {
+            return;
+        }
+
+        foreach (var c in Chips)
+        {
+            c.IsSelected = c == chip;
+        }
+
+        await changed();
+    }
+}

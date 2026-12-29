@@ -5,13 +5,13 @@
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.SettingsPage"
              x:DataType="vm:HomeViewModel"
-             Title="Settings">
+             Title="App settings">
     <ScrollView>
         <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="900">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <VerticalStackLayout>
                     <Label Text="{Binding BusinessName}" Style="{StaticResource Title}" />
-                    <Label Text="{Binding BranchName, StringFormat='Store: {0}'}" Style="{StaticResource Caption}" />
+                    <Label Text="{Binding BranchName, StringFormat='Branch: {0}'}" Style="{StaticResource Caption}" />
                     <Label Text="{Binding UserName, StringFormat='Signed in: {0}'}" Style="{StaticResource Caption}" />
                     <Label Text="{Binding VersionText}" Style="{StaticResource Caption}" />
                 </VerticalStackLayout>

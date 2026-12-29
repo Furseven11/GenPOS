@@ -128,7 +128,7 @@ public sealed class PriceManagementHandler(
             return (existing, false);
         }
 
-        var branch = await branches.GetAsync(actor.BranchId, ct) ?? throw new ValidationException("Store not found.");
+        var branch = await branches.GetAsync(actor.BranchId, ct) ?? throw new ValidationException("Branch not found.");
         var code = "S-" + actor.BranchId.ToString("N")[..8].ToUpperInvariant();
         var name = $"{branch.Name} prices";
         return (new PriceList(SeedIds.For(actor.TenantId, "price-list:branch:" + actor.BranchId.ToString("N")), actor.TenantId, code,

@@ -7,6 +7,7 @@ using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Organization;
+using UniversalPOS.Domain.Inventory;
 using Permissions = UniversalPOS.Domain.Identity.Permissions;
 
 namespace UniversalPOS.App.ViewModels;
@@ -120,7 +121,7 @@ public sealed partial class HomeViewModel : PageViewModel
     public partial bool CanViewStock { get; set; }
 
     [ObservableProperty]
-    public partial bool CanUseStockDocuments { get; set; }
+    public partial bool CanReceive { get; set; }
 
     /// <summary>The business has another store to send stock to (docs/SPRINT-13.md).</summary>
     [ObservableProperty]
@@ -248,8 +249,7 @@ public sealed partial class HomeViewModel : PageViewModel
         ShowBusinesses();
         Settings = SettingSections();
         var showUtang = current?.Has(Permissions.CustomersManage) == true;
-        CanUseStockDocuments = current?.Has(Permissions.InventoryReceive) == true || current?.Has(Permissions.InventoryAdjust) == true
-                               || current?.Has(Permissions.InventoryCount) == true;
+        CanReceive = current?.Has(Permissions.InventoryReceive) == true;
 
         var loaded = await RunAsync(async (sp, _) =>
         {
@@ -400,7 +400,7 @@ public sealed partial class HomeViewModel : PageViewModel
         if (incoming > 0)
         {
             Attention.Add(HomeAttention.Info("On the way to you",
-                incoming == 1 ? "1 transfer from another store. Count it when it arrives." : $"{incoming} transfers from other stores. Count them when they arrive.",
+                incoming == 1 ? "1 transfer from another branch. Count it when it arrives." : $"{incoming} transfers from other branches. Count them when they arrive.",
                 Routes.Transfers));
         }
 
@@ -469,20 +469,16 @@ public sealed partial class HomeViewModel : PageViewModel
     public partial IReadOnlyList<TileSection> Settings { get; set; } = [];
 
     private IReadOnlyList<TileSection> SettingSections() => TileSection.From(
-        ("Your businesses",
-        [
-            .. Businesses.Select(b => new Tile(b.Icon, b.Title, "Its products, stock, reports and settings.", b.Route)),
-            CanChooseModules ? new Tile(Icons.Sell, "What does this store sell?", "Turn a kind of business on or off.", Routes.StoreModules) : null,
-        ]),
         ("Products for the whole business",
         [
+            CanChooseModules ? new Tile(Icons.Sell, "What does this branch sell?", "Turn a service on or off.", Routes.StoreModules) : null,
             CanManageCatalog ? new Tile(Icons.Products, "Categories, brands and units", "The lists used when adding a product.", Routes.CatalogSetup) : null,
             CanManageCatalog ? new Tile(Icons.Products, "Import or export products", "Add or change many products from a file (CSV).", Routes.CatalogCsv) : null,
             new Tile(Icons.Scan, "Price check", "Scan an item to see its price and stock.", Routes.PriceCheck),
         ]),
         ("People and security",
         [
-            CanManageUsers ? new Tile(Icons.Staff, "Users", "Add staff, set PINs and choose their stores.", Routes.Users) : null,
+            CanManageUsers ? new Tile(Icons.Staff, "Users", "Add staff, set PINs and choose their branches.", Routes.Users) : null,
             CanOnlyUnlockUsers ? new Tile(Icons.Lock, "Unlock users", "For someone who typed a wrong PIN too often.", Routes.LockedUsers) : null,
             CanManageRoles ? new Tile(Icons.Approve, "Roles and permissions", "What a cashier, manager or owner may do.", Routes.Roles) : null,
             CanEditSettings ? new Tile(Icons.Settings, "Security settings", "Auto-lock, wrong PIN limit and approvals.", Routes.SecuritySettings) : null,
@@ -497,18 +493,18 @@ public sealed partial class HomeViewModel : PageViewModel
             CanViewBirReports ? new Tile(Icons.Reports, "BIR reports and monthly sales export", "The reports the BIR asks for.", Routes.Reports,
                 new Dictionary<string, object> { [Routes.TypeParameter] = ReportsViewModel.BirMode }) : null,
         ]),
-        ("Store, backup and cloud",
+        ("Branch, backup and cloud",
         [
-            CanManageBusiness ? new Tile(Icons.Home, "Business and stores", "Names, addresses and branches.", Routes.Business) : null,
+            CanManageBusiness ? new Tile(Icons.Home, "Business and branches", "Names and addresses.", Routes.Business) : null,
             CanBackup ? new Tile(Icons.Backup, "Backup, restore and move", "Save a copy, or move to another device.", Routes.Backup) : null,
-            CanLinkAccount ? new Tile(Icons.Online, "Cloud account", "Link this store to your account.", Routes.CloudAccount) : null,
+            CanLinkAccount ? new Tile(Icons.Online, "Cloud account", "Link this branch to your account.", Routes.CloudAccount) : null,
             new Tile(Icons.Sync, "Sync with the cloud", "What is waiting to upload, and the last sync.", Routes.Sync),
-            CanEditSettings ? new Tile(Icons.Stock, "Last-piece check", "Stop two tills from selling the same last piece.", Routes.LastPiece) : null,
+            CanEditSettings ? new Tile(Icons.Stock, "Last-piece check", "Stop two counters from selling the same last piece.", Routes.LastPiece) : null,
         ]));
 
     [RelayCommand]
     private Task OpenAttentionAsync(HomeAttention item) =>
-        item.Route is { } route ? _navigator.GoToAsync(route) : Task.CompletedTask;
+        item.Route is { } route ? OpenAsync(route) : Task.CompletedTask;
 
     /// <summary>A new business is asked "What does this store sell?" once, on its first Home.</summary>
     public Task AskWhatIsSoldAsync()
@@ -523,13 +519,25 @@ public sealed partial class HomeViewModel : PageViewModel
     }
 
     [RelayCommand]
-    private Task StartSellingAsync() => _navigator.GoToAsync(AppChrome.Current?.SellLocation ?? Routes.Till);
+    private Task StartSellingAsync() => OpenAsync("sell");
 
     [RelayCommand]
-    private Task OpenTileAsync(Tile tile) => _navigator.GoToAsync(tile.Route, tile.Parameters);
+    private Task OpenTileAsync(Tile tile) => OpenAsync(tile.Route, tile.Parameters);
 
     [RelayCommand]
-    private Task GoAsync(string route) => _navigator.GoToAsync(route);
+    private Task GoAsync(string route) => OpenAsync(route);
+
+    /// <summary>Menu screens open the way the menu opens them, so the right service is lit and has its tools.</summary>
+    private Task OpenAsync(string route, IDictionary<string, object>? parameters = null) =>
+        AppChrome.Current is { } chrome ? chrome.OpenAsync(route, parameters) : _navigator.GoToAsync(route, parameters);
+
+    /// <summary>"Sell" on a service's card.</summary>
+    [RelayCommand]
+    private Task SellInAsync(BusinessHub hub) =>
+        AppChrome.Current is { } chrome ? chrome.OpenSellAsync(chrome.SellChoices.FirstOrDefault(c => c.Key == hub.Menu.Key)) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task ReceiveAsync() => OpenAsync(Routes.StockDocument, new Dictionary<string, object> { [Routes.TypeParameter] = StockDocumentType.Delivery });
 
     /// <summary>The session screens show the lock screen when the session locks.</summary>
     [RelayCommand]

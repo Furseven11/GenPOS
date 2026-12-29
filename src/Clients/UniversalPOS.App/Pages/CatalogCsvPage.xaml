@@ -14,7 +14,7 @@
             <Border Padding="16" StrokeShape="RoundRectangle 8">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Export" FontAttributes="Bold" />
-                    <Label Text="Saves every product, pack size, barcode and all-stores price to a CSV file you can open in a spreadsheet."
+                    <Label Text="Saves every product, pack size, barcode and all-branches price to a CSV file you can open in a spreadsheet."
                            Style="{StaticResource Caption}" />
                     <Button Text="Export to CSV" Command="{Binding ExportCommand}" IsEnabled="{Binding IsNotBusy}" />
                 </VerticalStackLayout>

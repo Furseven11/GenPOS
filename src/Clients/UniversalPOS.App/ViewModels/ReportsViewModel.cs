@@ -88,8 +88,14 @@ public sealed partial class ReportsViewModel(
 
     partial void OnSelectedReportChanged(string? value) => OnPropertyChanged(nameof(IsCustom));
 
-    public async Task LoadAsync(bool bir, BusinessArea? area = null)
+    /// <summary>The menu's top bar already names the service.</summary>
+    [ObservableProperty]
+    public partial bool ShowHeading { get; set; } = true;
+
+    /// <param name="ofService">Opened as the Reports tool of a service; without <paramref name="area"/> that is E-wallet &amp; bills.</param>
+    public async Task LoadAsync(bool bir, BusinessArea? area = null, bool ofService = false)
     {
+        ShowHeading = !ofService;
         IsBir = bir;
         Area = area;
         Heading = bir ? "BIR backend reports" : area is { } a ? $"{BusinessAreas.Title(a)} reports" : "Reports";
@@ -104,6 +110,10 @@ public sealed partial class ReportsViewModel(
             var profit = await RunAsync((sp, _) => sp.GetRequiredService<ReportsHandler>().CanSeeProfitAsync());
             _options.AddRange(ReportsHandler.OptionsFor(only).Where(o => profit || !o.NeedsProfit)
                 .Select(o => ($"{o.Group}: {o.Title}", (ReportKind?)o.Kind, (BirReportKind?)null, o.UsesPeriod)));
+        }
+        else if (ofService)
+        {
+            _options.AddRange(ReportsHandler.EServiceOptions.Select(o => (o.Title, (ReportKind?)o.Kind, (BirReportKind?)null, o.UsesPeriod)));
         }
         else
         {

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.StockCountPage"
              x:DataType="vm:StockCountViewModel"
@@ -9,6 +10,7 @@
         <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
         <SearchBar Grid.Row="1" Text="{Binding Filter}" Placeholder="Filter by name, or scan a barcode" SearchCommand="{Binding FindCommand}" />
         <VerticalStackLayout Grid.Row="2">
+            <controls:CategoryBar BindingContext="{Binding Categories}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
             <Label Text="{Binding Progress}" Style="{StaticResource Caption}" />

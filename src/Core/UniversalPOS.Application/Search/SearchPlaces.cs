@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using UniversalPOS.Application.Navigation;
 using UniversalPOS.Domain.Identity;
 
 namespace UniversalPOS.Application.Search;
@@ -44,35 +45,49 @@ public static class SearchPlaces
 
     private static readonly string[] Everyone = [];
 
+    /// <summary>The words people use for the tool of a service.</summary>
+    private static readonly Dictionary<ServiceTool, string> ToolWords = new()
+    {
+        [ServiceTool.Products] = "products items goods menu dishes supplies price change price add product sold out",
+        [ServiceTool.Stock] = "stock inventory imbentaryo add stock receive delivery count low",
+        [ServiceTool.Orders] = "orders open orders claims repairs quotations",
+        [ServiceTool.Reports] = "reports sales profit benta kita",
+        [ServiceTool.Settings] = "settings setup options recipes add-ons",
+    };
+
     public static IReadOnlyList<SearchPlace> All { get; } =
     [
         // Menu screens
         Screen("Home", "home dashboard start overview greeting", Home, Everyone),
         Screen("Sell", "till checkout cashier cart benta tinda pos register scan barcode order", "till", [Permissions.SalesSell]),
-        Screen("Store", "store grocery sari-sari tindahan business goods products stock reports setup", "store", Everyone),
-        Screen("Carinderia", "carinderia restaurant food ulam karinderya business menu supplies stock orders reports setup", "carinderia", Everyone),
-        Screen("Fast food & café", "fast food burger coffee cafe kape business menu supplies stock reports setup", "fastfood", Everyone),
-        Screen("Computers & gadgets", "computers gadgets laptop phone cellphone business serials claims quotations stock reports setup", "gadgets", Everyone),
+        Screen("Store", "store grocery sari-sari tindahan service", "store", Everyone),
+        Screen("Carinderia", "carinderia restaurant food ulam karinderya service", "carinderia", Everyone),
+        Screen("Fast food & café", "fast food burger coffee cafe kape service", "fastfood", Everyone),
+        Screen("Computers & gadgets", "computers gadgets laptop phone cellphone service", "gadgets", Everyone),
+
+        // The tools of each service, with the same names as in the menu
+        .. ServiceMenu.All.SelectMany(s => s.Tools.Select(t => Screen($"{s.Title} › {t.Title}", ToolWords[t.Tool], t.Route, [.. t.AnyOf]))),
         Screen("Fast food order", "fast food burger coffee cafe kape order counter pay first meal combo", "fastorder", [Permissions.SalesSell]),
         Screen("Ready list", "ready list preparing claimed pick up order number late orders", "readylist", [Permissions.SalesSell]),
         Screen("Sales", "sales history receipts transactions benta today's sales void return refund reprint", "sales", [Permissions.SalesSell]),
         Screen("E-wallet & bills", "e-wallet ewallet gcash maya paymaya cash in cash out load eload prepaid bills payment bayad meralco water internet bank transfer instapay pesonet services padala",
             "services", [Permissions.ServicesSell]),
-        Screen("Products", "products items catalog paninda price prices sku barcode list", "products", Everyone),
-        Screen("Stock", "stock inventory on hand imbentaryo low stock out of stock reorder", "stock", [Permissions.InventoryView]),
+        Screen("All products", "products items catalog paninda price prices sku barcode list", "products", Everyone),
+        Screen("All stock", "stock inventory on hand imbentaryo low stock out of stock reorder", "stock", [Permissions.InventoryView]),
         Screen("Customers & utang", "customers utang credit suki balance collect payment ledger statement of account", "customers", [Permissions.CustomersView]),
         Screen("Cash drawer", "cash drawer shift open shift close shift cash in cash out no sale pera kaha float count", "cashdrawer", [Permissions.SalesSell]),
         Screen("Suppliers", "suppliers supplier vendors payables owe pay supplier", "suppliers", [Permissions.SuppliersView]),
         Screen("Expenses", "expenses gastos spending bills rent electricity utilities", "expenses", [Permissions.ExpensesRecord]),
-        Screen("Reports", "reports dashboard kita income profit sales report analytics charts", "dashboard", [Permissions.ReportsView]),
-        Screen("Settings", "settings options setup configuration preferences", "settings", Everyone),
+        Screen("All reports", "reports dashboard kita income profit sales report analytics charts", "dashboard", [Permissions.ReportsView]),
+        Screen("App settings", "settings options setup configuration preferences", "settings", Everyone),
 
         // Actions and screens opened from other screens
         Screen("Price check", "price check presyo magkano scan barcode lookup", "pricecheck", Everyone),
         Screen("Add product", "add product new product new item create bagong paninda", "productedit", [Permissions.CatalogManage]),
-        Screen("Deliveries, adjustments and counts", "receive stock delivery deliveries adjustment adjust count stock take inventory count damage spoilage",
+        Screen("Stock history", "history receive stock delivery deliveries adjustment adjust count stock take inventory count damage spoilage",
             "stockdocuments", [Permissions.InventoryReceive, Permissions.InventoryAdjust, Permissions.InventoryCount]),
-        Screen("Transfers between stores", "transfer transfers stock transfer send to branch store padala receive from branch on the way lipat",
+        Screen("Count stock", "count stock take inventory count imbentaryo bilang", "stockdocuments", [Permissions.InventoryCount], "count"),
+        Screen("Transfers between branches", "move transfer transfers stock transfer send to branch store padala receive from branch on the way lipat",
             "transfers", [Permissions.InventoryView]),
         Screen("Serial numbers", "serial numbers serial sn imei unit lookup find warranty check who bought sold twice", "serials", [Permissions.SalesSell]),
         Screen("Claims and repairs", "claims claim warranty repair repairs job order rma defective sira ayos service unit replace swap", "jobs", [Permissions.SalesSell]),
@@ -87,7 +102,7 @@ public static class SearchPlaces
         Screen("Detailed reports", "reports detailed sales by product sales by cashier export", "reports", [Permissions.ReportsView]),
         Screen("BIR backend reports and monthly sales export", "bir reports backend monthly sales export tax vat summary", "reports",
             [Permissions.BirReports], ReportsBirMode),
-        Screen("Store wallets", "wallet wallets float balance top up gcash maya load wallet bills app", "servicewallets", [Permissions.ServicesSell, Permissions.ServicesManage]),
+        Screen("Wallets", "wallet wallets float balance top up gcash maya load wallet bills app", "servicewallets", [Permissions.ServicesSell, Permissions.ServicesManage]),
         Screen("Today's menu", "today's menu ulam available sold out carinderia restaurant food", "todaysmenu", [Permissions.FoodMenuAvailability]),
 
         // Settings
@@ -104,8 +119,8 @@ public static class SearchPlaces
         Setting("Users", "users cashiers staff employees accounts pin add user", "users", [Permissions.UsersManage]),
         Setting("Unlock users", "unlock locked users lockout pin", "lockedusers", [Permissions.SecurityUnlockUser, Permissions.UsersManage]),
         Setting("Roles and permissions", "roles permissions access rights manager cashier", "roles", [Permissions.RolesManage]),
-        Setting("Business and stores", "business stores store branch branches name address tin", "business", [Permissions.BusinessEdit, Permissions.BranchesManage]),
-        Setting("What does this store sell?", "modules module sell grocery sari-sari carinderia restaurant fast food cafe coffee e-wallet turn on off screens",
+        Setting("Business and branches", "business stores store branch branches name address tin", "business", [Permissions.BusinessEdit, Permissions.BranchesManage]),
+        Setting("What does this branch sell?", "modules module sell grocery sari-sari carinderia restaurant fast food cafe coffee e-wallet turn on off screens",
             "storemodules", [Permissions.BusinessEdit]),
         Setting("Security settings", "security auto lock lockout pin attempts discount limit approval", "securitysettings", [Permissions.SettingsEdit]),
         Setting("Receipt printer", "printer receipt printer print bluetooth usb network paper 58mm 80mm", "printersettings", [Permissions.SettingsEdit]),

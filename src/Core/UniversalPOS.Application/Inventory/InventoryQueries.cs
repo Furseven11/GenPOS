@@ -1,6 +1,7 @@
 using System.Globalization;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Domain.Catalog;
@@ -126,7 +127,7 @@ public sealed class InventoryQueries(
     public const int MaxRows = 500;
 
     public async Task<StockListResult> ListStockAsync(string? text, Guid? categoryId = null, StockFilter filter = StockFilter.All,
-        CancellationToken cancellationToken = default, BusinessArea? area = null)
+        CancellationToken cancellationToken = default, BusinessArea? area = null, bool lowFirst = false)
     {
         var actor = await authorization.EnsureAsync(Permissions.InventoryView, null, cancellationToken);
         var showCost = await CanSeeCostsAsync(cancellationToken);
@@ -139,7 +140,7 @@ public sealed class InventoryQueries(
             _ => StockStatusFilter.All,
         };
         var result = await stock.QueryStockAsync(new StockQuery(actor.TenantId, actor.BranchId, text, categoryIds, status, MaxRows,
-                await areas.FilterAsync(actor.TenantId, area, cancellationToken)),
+                await areas.FilterAsync(actor.TenantId, area, cancellationToken), lowFirst),
             cancellationToken);
         var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
         var rows = result.Rows.Select(r => new StockRow(r.Item.ProductId, r.Item.Sku, r.Item.Name,
@@ -336,22 +337,6 @@ public sealed class InventoryQueries(
             showCost ? b?.Value.Amount ?? 0m : null);
     }
 
-    private async Task<HashSet<Guid>> WithDescendantsAsync(Guid tenantId, Guid categoryId, CancellationToken ct)
-    {
-        var all = await categories.ListAsync(tenantId, ct);
-        var result = new HashSet<Guid> { categoryId };
-        bool added;
-        do
-        {
-            added = false;
-            foreach (var c in all.Where(c => c.ParentId is { } p && result.Contains(p) && !result.Contains(c.Id)))
-            {
-                result.Add(c.Id);
-                added = true;
-            }
-        }
-        while (added);
-
-        return result;
-    }
+    private async Task<HashSet<Guid>> WithDescendantsAsync(Guid tenantId, Guid categoryId, CancellationToken ct) =>
+        CategoryTree.WithDescendants(await categories.ListAsync(tenantId, ct), categoryId);
 }

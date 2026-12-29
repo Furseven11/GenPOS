@@ -28,7 +28,7 @@ public sealed class CashDrawer(ICashRepository cash, ICashSettingsRepository set
 
         if (!s.SharedDrawer && open.OpenedBy != actor.UserId)
         {
-            throw new ValidationException("Another cashier's shift is open on this terminal. Close it first, then open your own.");
+            throw new ValidationException("Another cashier's shift is open on this counter. Close it first, then open your own.");
         }
 
         return open;

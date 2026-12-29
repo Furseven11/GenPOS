@@ -100,7 +100,7 @@ public sealed class BusinessAdministrationHandler(
             profile?.TimeZone ?? BusinessProfile.DefaultTimeZone, actor.UserId));
         if (existing.Any(b => b.Code == branch.Code))
         {
-            throw new ValidationException($"A store with code '{branch.Code}' already exists.");
+            throw new ValidationException($"A branch with code '{branch.Code}' already exists.");
         }
 
         await unitOfWork.ExecuteAsync(async ct =>
@@ -134,7 +134,7 @@ public sealed class BusinessAdministrationHandler(
         var branch = await GetBranchAsync(actor, command.BranchId, cancellationToken);
         if (branch.Id == actor.BranchId || await devices.AnyInBranchAsync(branch.Id, cancellationToken))
         {
-            throw new ValidationException("A store that still has devices can't be closed. Move or retire its devices first.");
+            throw new ValidationException("A branch that still has devices can't be closed. Move or retire its devices first.");
         }
 
         await unitOfWork.ExecuteAsync(async ct =>
@@ -161,7 +161,7 @@ public sealed class BusinessAdministrationHandler(
     private async Task<Branch> GetBranchAsync(Actor actor, Guid branchId, CancellationToken ct)
     {
         var branch = await branches.GetAsync(branchId, ct);
-        return branch is null || branch.TenantId != actor.TenantId ? throw new ValidationException("Store not found.") : branch;
+        return branch is null || branch.TenantId != actor.TenantId ? throw new ValidationException("Branch not found.") : branch;
     }
 
     private static AuditEntry BranchAudit(Actor actor, string action, Branch branch, object newValues, object? oldValues = null) =>

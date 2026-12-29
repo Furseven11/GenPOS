@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Controls.ItemPickerView"
+             x:DataType="vm:StockProductPicker">
+    <VerticalStackLayout Spacing="8">
+        <SearchBar x:Name="Box" Text="{Binding SearchText}" Placeholder="Scan a barcode, or type a name or SKU" SearchCommand="{Binding FindCommand}" />
+        <controls:CategoryBar BindingContext="{Binding Filter}" />
+        <Label Text="{Binding SuggestionNote}" Style="{StaticResource Caption}" IsVisible="{Binding HasSuggestionNote}" />
+        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Results}" Spacing="0">
+            <BindableLayout.ItemTemplate>
+                <DataTemplate x:DataType="vm:ListRow">
+                    <VerticalStackLayout Padding="8,8" Spacing="1" MinimumHeightRequest="48" BackgroundColor="Transparent">
+                        <VerticalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer CommandParameter="{Binding .}"
+                                                  Command="{Binding ChooseRowCommand, Source={RelativeSource AncestorType={x:Type vm:StockProductPicker}}, x:DataType=vm:StockProductPicker}" />
+                        </VerticalStackLayout.GestureRecognizers>
+                        <Label Text="{Binding Title}" FontFamily="InterSemiBold" TextColor="{StaticResource Primary}" />
+                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </BindableLayout.ItemTemplate>
+        </VerticalStackLayout>
+        <Button Text="Show more" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Command="{Binding MoreCommand}" IsVisible="{Binding HasMore}" />
+    </VerticalStackLayout>
+</ContentView>

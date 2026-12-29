@@ -36,7 +36,7 @@ public sealed class KioskTillClient(SelfOrderServerOptions options) : IDisposabl
         if (parts.Length > 2 || parts[0].Count(c => c == '.') != 3 || !IPAddress.TryParse(parts[0], out var ip) || !SmallHttpServer.IsLocal(ip)
             || (parts.Length == 2 && (!int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out port) || port is < 1 or > 65535)))
         {
-            throw new ValidationException("Type the till's address as it shows on the till, for example 192.168.1.20.");
+            throw new ValidationException("Type the counter's address as it shows on the counter, for example 192.168.1.20.");
         }
 
         return new Uri($"http://{ip}:{port.ToString(CultureInfo.InvariantCulture)}/");
@@ -50,14 +50,14 @@ public sealed class KioskTillClient(SelfOrderServerOptions options) : IDisposabl
         var message = KioskSeal.Seal(key, SelfOrderServer.PairRequest, new SealedHead(), JsonSerializer.SerializeToUtf8Bytes(new PairBody(code, name), SelfOrderServer.Json));
         if (await SendAsync(target, message, cancellationToken) is not { } answer)
         {
-            throw new ValidationException("The till did not answer. Check that both devices are on the same Wi-Fi, that self-ordering is on, and the address.");
+            throw new ValidationException("The counter did not answer. Check that both devices are on the same Wi-Fi, that self-ordering is on, and the address.");
         }
 
         try
         {
             if (answer.Status != 200 || KioskSeal.Open(key, [.. SelfOrderServer.PairReply, .. message.AsSpan(0, KioskSeal.NonceLength)], answer.Body) is not { } opened)
             {
-                throw new ValidationException("The code is not right or is too old. Get a new code on the till.");
+                throw new ValidationException("The code is not right or is too old. Get a new code on the counter.");
             }
 
             if (opened.Head.Status == 200 && JsonSerializer.Deserialize<PairKioskResult>(opened.Body, SelfOrderServer.Json) is { Key.Length: > 0 } result)
@@ -66,7 +66,7 @@ public sealed class KioskTillClient(SelfOrderServerOptions options) : IDisposabl
             }
 
             throw new ValidationException(JsonSerializer.Deserialize<RefusalBody>(opened.Body, SelfOrderServer.Json) is { Code: "invalid" } refusal ? refusal.Message
-                : "Self-ordering is off or paused on that till. Turn it on there first.");
+                : "Self-ordering is off or paused on that counter. Turn it on there first.");
         }
         catch (JsonException ex)
         {

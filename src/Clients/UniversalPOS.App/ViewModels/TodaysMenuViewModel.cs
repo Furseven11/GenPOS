@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
+using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Food;
 using UniversalPOS.Domain.Catalog;
 
@@ -35,6 +36,8 @@ public sealed partial class TodaysMenuViewModel(CommandRunner runner, INavigator
 {
     public ObservableCollection<MenuItemToggle> Items { get; } = [];
 
+    public CategoryFilter Categories => field ??= new(LoadAsync);
+
     /// <summary>The business this screen was opened for; null lists the whole store.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Heading))]
@@ -61,13 +64,16 @@ public sealed partial class TodaysMenuViewModel(CommandRunner runner, INavigator
             return;
         }
 
+        await Categories.LoadAsync(Runner, area, ProductKind.MenuItems);
+        var inCategory = await Categories.ItemsAsync(Runner);
+
         foreach (var item in Items)
         {
             item.PropertyChanged -= OnItemChanged;
         }
 
         Items.Clear();
-        foreach (var r in rows)
+        foreach (var r in rows.Where(r => inCategory?.Contains(r.ProductId) != false))
         {
             var item = new MenuItemToggle(r);
             item.PropertyChanged += OnItemChanged;

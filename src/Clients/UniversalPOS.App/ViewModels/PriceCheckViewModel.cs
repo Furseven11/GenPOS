@@ -76,6 +76,27 @@ public sealed partial class PriceCheckViewModel : PageViewModel
     /// <summary>Products whose name or SKU matched typed text (when it was not a barcode).</summary>
     public System.Collections.ObjectModel.ObservableCollection<ProductListItem> Matches { get; } = [];
 
+    /// <summary>For an item without a barcode: tap its category and pick it from the list.</summary>
+    public CategoryFilter Categories => field ??= new(BrowseAsync);
+
+    private async Task BrowseAsync()
+    {
+        Matches.Clear();
+        HasMatches = false;
+        InfoMessage = null;
+        if (Categories.SelectedId is not { } category)
+        {
+            return;
+        }
+
+        foreach (var item in await RunAsync((sp, _) => sp.GetRequiredService<ProductLookup>().SearchAsync(null, category, take: 200)) ?? [])
+        {
+            Matches.Add(item);
+        }
+
+        HasMatches = Matches.Count > 0;
+    }
+
     [ObservableProperty]
     public partial bool HasMatches { get; set; }
 
@@ -85,6 +106,7 @@ public sealed partial class PriceCheckViewModel : PageViewModel
         CanManage = _session.Current?.Has(Permissions.CatalogManage) == true;
         _scanner.BarcodeScanned -= OnBarcodeScanned;
         _scanner.BarcodeScanned += OnBarcodeScanned;
+        _ = Categories.LoadAsync(Runner, null);
     }
 
     public void Unload() => _scanner.BarcodeScanned -= OnBarcodeScanned;
@@ -150,7 +172,7 @@ public sealed partial class PriceCheckViewModel : PageViewModel
             _ => "Zero-rated",
         };
         var pack = hit.QuantityInBase == 1 ? string.Empty : $" · {Numbers.Quantity(hit.QuantityInBase)} base units";
-        var source = hit.PriceSource == PriceSource.StoreList ? " · store price" : string.Empty;
+        var source = hit.PriceSource == PriceSource.StoreList ? " · branch price" : string.Empty;
         var inactive = hit.IsActive ? string.Empty : " · INACTIVE, not for sale";
         Detail = $"{hit.Sku} · {tax}{pack}{source}{inactive}";
     }

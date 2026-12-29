@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Catalog;
@@ -9,10 +10,44 @@ namespace UniversalPOS.App.ViewModels;
 
 /// <summary>
 /// Finds a stock item by name, SKU or scanned barcode and offers its units ("KG", "SACK (25 KG)").
-/// Used by the stock document, open sack and count screens. The owning screen runs the lookups.
+/// Tapping a category lists its items, so nothing has to be typed. The owning screen runs the lookups;
+/// <c>Controls/ItemPickerView</c> draws it.
 /// </summary>
 public sealed partial class StockProductPicker : ObservableObject
 {
+    /// <summary>Items listed at a time; "Show more" adds as many again.</summary>
+    public const int Page = 20;
+
+    private readonly StockPickerViewModel _owner;
+
+    public StockProductPicker(StockPickerViewModel owner)
+    {
+        _owner = owner;
+        Filter = new CategoryFilter(() => _owner.BrowseAsync(this, Page));
+    }
+
+    /// <summary>The categories of the service the screen was opened for.</summary>
+    public CategoryFilter Filter { get; }
+
+    /// <summary>How many items the list was asked to show.</summary>
+    public int Take { get; internal set; } = Page;
+
+    /// <summary>There are more items than shown.</summary>
+    [ObservableProperty]
+    public partial bool HasMore { get; set; }
+
+    [RelayCommand]
+    private Task LoadAsync() => _owner.LoadCategoriesAsync(this);
+
+    [RelayCommand]
+    private Task FindAsync() => _owner.FindAsync(this);
+
+    [RelayCommand]
+    private Task ChooseRowAsync(ListRow row) => _owner.ChooseAsync(this, row);
+
+    [RelayCommand]
+    private Task MoreAsync() => _owner.BrowseAsync(this, Take + Page);
+
     public ObservableCollection<ListRow> Results { get; } = [];
 
     public ObservableCollection<Option> Units { get; } = [];
@@ -46,6 +81,7 @@ public sealed partial class StockProductPicker : ObservableObject
     /// <param name="area">Items of other businesses are marked, because receiving one brings it into this business.</param>
     public void ShowResults(IReadOnlyList<ProductListItem> list, BusinessArea? area = null)
     {
+        HasMore = false;
         Results.Clear();
         foreach (var p in list.Where(p => p.IsActive))
         {
@@ -60,6 +96,7 @@ public sealed partial class StockProductPicker : ObservableObject
     public void Choose(ProductDetails product, Guid? unitId = null)
     {
         Product = product;
+        HasMore = false;
         Results.Clear();
         OnPropertyChanged(nameof(HasResults));
         SuggestionNote = string.Empty;
@@ -79,6 +116,7 @@ public sealed partial class StockProductPicker : ObservableObject
         Product = null;
         Units.Clear();
         SelectedUnit = null;
+        HasMore = false;
         Results.Clear();
         OnPropertyChanged(nameof(HasResults));
         SuggestionNote = string.Empty;
@@ -95,20 +133,45 @@ public abstract partial class StockPickerViewModel(CommandRunner runner) : PageV
     [ObservableProperty]
     public partial BusinessArea? Area { get; set; }
 
-    private static async Task<List<ProductListItem>> SearchAsync(ProductLookup lookup, string text, int take, BusinessArea? area)
+    /// <summary>Whose items and categories are offered first. Screens of one service answer with that service.</summary>
+    protected virtual BusinessArea? ItemsOf => Area;
+
+    private async Task<List<ProductListItem>> SearchAsync(ProductLookup lookup, string text, int take, Guid? category)
     {
-        var list = (await lookup.SearchAsync(text, null, false, take, area: area)).ToList();
-        if (area is { } a && list.Count < take)
+        var (area, stockOnly) = (ItemsOf, StockOnly);
+        var list = (await lookup.SearchAsync(text, category, false, take, area: area, stockOnly: stockOnly)).ToList();
+
+        // Typed text also finds items of the other services, after its own; a category holds only this service's items.
+        if (area is { } a && category is null && text.Length > 0 && list.Count < take)
         {
             var known = list.Select(p => p.Id).ToHashSet();
-            list.AddRange((await lookup.SearchAsync(text, null, false, take, exceptArea: a)).Where(p => !known.Contains(p.Id)).Take(take - list.Count));
+            list.AddRange((await lookup.SearchAsync(text, null, false, take, exceptArea: a, stockOnly: stockOnly))
+                .Where(p => !known.Contains(p.Id)).Take(take - list.Count));
         }
 
         return list;
     }
 
+    internal Task LoadCategoriesAsync(StockProductPicker picker) => picker.Filter.LoadAsync(Runner, ItemsOf, stockOnly: StockOnly);
+
+    /// <summary>The items of the chosen category (or all), with the typed text when there is any.</summary>
+    internal async Task BrowseAsync(StockProductPicker picker, int take)
+    {
+        var (text, category, area) = (picker.SearchText.Trim(), picker.Filter.SelectedId, ItemsOf);
+        picker.Take = take;
+        var list = await RunAsync((sp, _) => SearchAsync(sp.GetRequiredService<ProductLookup>(), text, take + 1, category));
+        if (list is null)
+        {
+            return;
+        }
+
+        picker.ShowResults([.. list.Take(take)], area);
+        picker.HasMore = list.Count > take;
+        picker.SuggestionNote = list.Count == 0 ? "No item here." : string.Empty;
+    }
+
     /// <summary>A scanned barcode chooses the item at once; other text lists matches.</summary>
-    protected async Task FindAsync(StockProductPicker picker)
+    protected internal async Task FindAsync(StockProductPicker picker)
     {
         ArgumentNullException.ThrowIfNull(picker);
         var text = picker.SearchText.Trim();
@@ -117,13 +180,13 @@ public abstract partial class StockPickerViewModel(CommandRunner runner) : PageV
             return;
         }
 
-        var area = Area;
+        var (area, category) = (ItemsOf, picker.Filter.SelectedId);
         var found = await RunAsync(async (sp, _) =>
         {
             var lookup = sp.GetRequiredService<ProductLookup>();
             var hit = text.Length >= 6 && !text.Contains(' ', StringComparison.Ordinal) ? await lookup.FindByBarcodeAsync(text) : null;
             return hit is null
-                ? new Found(null, null, await SearchAsync(lookup, text, 50, area))
+                ? new Found(null, null, await SearchAsync(lookup, text, 50, category))
                 : new Found(await lookup.GetDetailsAsync(hit.ProductId), hit.UnitId, []);
         });
         if (found is null)
@@ -163,12 +226,12 @@ public abstract partial class StockPickerViewModel(CommandRunner runner) : PageV
             return;
         }
 
-        var area = Area;
+        var (area, category) = (ItemsOf, picker.Filter.SelectedId);
         picker.SuggestionNote = "Searching…";
         var (list, error) = await Runner.RunAsync(async (sp, _) =>
         {
             var lookup = sp.GetRequiredService<ProductLookup>();
-            var results = await SearchAsync(lookup, text, 20, area);
+            var results = await SearchAsync(lookup, text, StockProductPicker.Page, category);
             if (text.Length >= 6 && !text.Contains(' ', StringComparison.Ordinal)
                 && await lookup.FindByBarcodeAsync(text) is { } hit && results.All(r => r.Id != hit.ProductId))
             {
@@ -193,7 +256,7 @@ public abstract partial class StockPickerViewModel(CommandRunner runner) : PageV
         picker.SuggestionNote = picker.HasResults ? string.Empty : "No item matches. Check the spelling, or press Enter to search again.";
     }
 
-    protected async Task ChooseAsync(StockProductPicker picker, ListRow row)
+    protected internal async Task ChooseAsync(StockProductPicker picker, ListRow row)
     {
         ArgumentNullException.ThrowIfNull(picker);
         ArgumentNullException.ThrowIfNull(row);

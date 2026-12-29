@@ -787,7 +787,7 @@ public sealed partial class OpenOrderHandler(
     private async Task<FoodSettings> RequireCarinderiaAsync(Actor actor, CancellationToken ct) =>
         (await licences.ModulesAsync(foodSettings, actor.TenantId, ct)).Food
             ? await SettingsForOrdersAsync(actor, ct)
-            : throw new ValidationException("Carinderia is off for this store. Turn it on in Settings › What does this store sell?");
+            : throw new ValidationException("Carinderia is off for this branch. Turn it on in App settings › What does this branch sell?");
 
     /// <summary>An order that is already open can always be finished, also after the module was switched off.</summary>
     private async Task<FoodSettings> SettingsForOrdersAsync(Actor actor, CancellationToken ct) =>

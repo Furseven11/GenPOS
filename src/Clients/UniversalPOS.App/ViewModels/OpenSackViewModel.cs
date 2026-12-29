@@ -12,9 +12,9 @@ namespace UniversalPOS.App.ViewModels;
 /// </summary>
 public sealed partial class OpenSackViewModel(CommandRunner runner, INavigator navigator) : StockPickerViewModel(runner)
 {
-    public StockProductPicker From { get; } = new();
+    public StockProductPicker From => field ??= new(this);
 
-    public StockProductPicker To { get; } = new();
+    public StockProductPicker To => field ??= new(this);
 
     [ObservableProperty]
     public partial string FromQuantity { get; set; } = "1";
@@ -24,18 +24,6 @@ public sealed partial class OpenSackViewModel(CommandRunner runner, INavigator n
 
     [ObservableProperty]
     public partial string Notes { get; set; } = string.Empty;
-
-    [RelayCommand]
-    private Task ChooseFromAsync(ListRow row) => ChooseAsync(From, row);
-
-    [RelayCommand]
-    private Task ChooseToAsync(ListRow row) => ChooseAsync(To, row);
-
-    [RelayCommand]
-    private Task FindFromAsync() => FindAsync(From);
-
-    [RelayCommand]
-    private Task FindToAsync() => FindAsync(To);
 
     protected override void OnChosen(StockProductPicker picker)
     {

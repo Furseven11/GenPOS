@@ -126,8 +126,8 @@ public class ValidationMessageTests
         Should.Throw<DomainException>(() => new Tenant(Guid.CreateVersion7(), "Azzy Store", "Azzy", Now))
             .Message.ShouldStartWith("Business code may contain only letters, digits and hyphens (no spaces)");
         Should.Throw<DomainException>(() => new Branch(Guid.CreateVersion7(), Guid.CreateVersion7(), "Main Store", "Main", null, Now))
-            .Message.ShouldStartWith("Store code");
+            .Message.ShouldStartWith("Branch code");
         Should.Throw<DomainException>(() => new Branch(Guid.CreateVersion7(), Guid.CreateVersion7(), "MAIN", " ", null, Now))
-            .Message.ShouldBe("Store name is required.");
+            .Message.ShouldBe("Branch name is required.");
     }
 }

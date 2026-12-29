@@ -1,10 +1,10 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Resources.Styles;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Identity;
+using UniversalPOS.Application.Navigation;
 using UniversalPOS.Application.Organization;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Licensing;
@@ -13,7 +13,7 @@ using Permissions = UniversalPOS.Domain.Identity.Permissions;
 namespace UniversalPOS.App.Services.Ui;
 
 /// <summary>
-/// State of the app frame shared by every signed-in screen: sidebar menu, store, user, clock and version.
+/// State of the app frame shared by every signed-in screen: the menu (docs/SPRINT-25.md), branch and counter, user, clock and version.
 /// One instance for the app (<see cref="Current"/>) so the ControlTemplate can reach it without a page view model.
 /// Menu visibility only; every command re-checks its permission in the Application layer.
 /// </summary>
@@ -27,8 +27,11 @@ public sealed partial class AppChrome : ObservableObject
     public const string Maker = "by Fourseventechnology.com";
     public const string Tagline = "Your trusted partner in every sale.";
 
-    private const string YourBusinesses = "Your businesses";
-    private const string WholeBusiness = "Whole business";
+    /// <summary>The service this counter sold last (a <see cref="SellChoice.Key"/>), so Sell opens where the cashier left it.</summary>
+    private const string LastSellKey = "menu.lastsell";
+
+    private const string ManageGroup = "Manage";
+    private const string WholeGroup = "Whole business";
 
     private readonly ICurrentSession _session;
     private readonly CommandRunner _runner;
@@ -48,40 +51,81 @@ public sealed partial class AppChrome : ObservableObject
     /// <summary>The menu row being opened, until its screen sits on Home: it stays lit while the old screens are dropped.</summary>
     private string? _opening;
 
+    /// <summary>The service whose tools the sidebar shows; one at a time.</summary>
+    private string? _openService;
+
     public AppChrome(ICurrentSession session, CommandRunner runner, IAppEnvironment environment, INavigator navigator)
     {
         _session = session;
         _runner = runner;
         _navigator = navigator;
         Version = $"v{environment.DisplayVersion}";
+
+        // The four places (docs/SPRINT-25.md): the bar at the bottom of phones and the Z108. The PC's sidebar starts with the first two.
+        var home = new NavItem(Icons.Home, "Home", Home, _ => true);
+        var sell = new NavItem(Icons.Sell, "Sell", SellPlace, _ => SellChoices.Count > 0);
+        Places =
+        [
+            home,
+            sell,
+            new NavItem(Icons.Products, ManageGroup, Routes.Manage, _ => true),
+            new NavItem(Icons.Reports, WholeGroup, Routes.Whole, _ => true),
+        ];
         Items =
         [
-            new NavItem(Icons.Home, "Home", "home", _ => true),
+            home,
+            sell,
+            .. ServiceMenu.All.SelectMany(ServiceRows),
 
-            // A store with one kind of business sells straight from the menu; with more, each business has its own Sell.
-            new NavItem(Icons.Sell, "Sell", Routes.Till, s => OnlyBusiness is BusinessArea.Store or BusinessArea.Gadgets && s.Has(Permissions.SalesSell)),
-            new NavItem(Icons.Sell, "Take orders", Routes.FoodTill, s => OnlyBusiness is BusinessArea.Carinderia && s.Has(Permissions.SalesSell),
-                location: BusinessHub.Carinderia.SellLocation),
-            new NavItem(Icons.Sell, "Take orders", Routes.FastOrder, s => OnlyBusiness is BusinessArea.FastFood && s.Has(Permissions.SalesSell)),
-
-            // One screen per business (docs/SPRINT-15.md): its products, supplies, stock, reports and settings.
-            .. BusinessHub.All.Select(h => new NavItem(h.Icon, h.Title, h.Route, _ => ShowsHub(h.Area), YourBusinesses)),
-            new NavItem(Icons.EWallet, "E-wallet & bills", Routes.Services, s => _modules.EServices && s.Has(Permissions.ServicesSell), YourBusinesses),
-
-            // Shared by every business: one set of sales, customers, cash and suppliers.
-            new NavItem(Icons.Receipt, "Sales", Routes.Sales, s => s.Has(Permissions.SalesSell), WholeBusiness),
-            new NavItem(Icons.Customers, "Customers & utang", Routes.Customers, s => s.Has(Permissions.CustomersView), WholeBusiness),
-            new NavItem(Icons.CashDrawer, "Cash drawer", Routes.CashDrawer, s => s.Has(Permissions.SalesSell), WholeBusiness),
-            new NavItem(Icons.Suppliers, "Suppliers", Routes.Suppliers, s => s.Has(Permissions.SuppliersView), WholeBusiness),
-            new NavItem(Icons.Expenses, "Expenses", Routes.Expenses, s => s.Has(Permissions.ExpensesRecord), WholeBusiness),
-            new NavItem(Icons.Products, "All products", Routes.Products, _ => OnlyBusiness is null, WholeBusiness),
-            new NavItem(Icons.Stock, "All stock", Routes.Stock, s => OnlyBusiness is null && s.Has(Permissions.InventoryView), WholeBusiness),
-            new NavItem(Icons.Reports, "Reports", Routes.Dashboard, s => s.Has(Permissions.ReportsView), WholeBusiness),
-            new NavItem(Icons.Settings, "Settings", Routes.Settings, _ => true, WholeBusiness),
+            // Shared by every service: one set of sales, customers, cash and suppliers.
+            Whole(Icons.Receipt, "Sales", "Every sale, reprint, void and return.", Routes.Sales, s => s.Has(Permissions.SalesSell)),
+            Whole(Icons.Customers, "Customers & utang", "Who owes, payments and statements.", Routes.Customers, s => s.Has(Permissions.CustomersView)),
+            Whole(Icons.CashDrawer, "Cash drawer", "Shift, cash in and out, X- and Z-readings.", Routes.CashDrawer, s => s.Has(Permissions.SalesSell)),
+            Whole(Icons.Suppliers, "Suppliers", "Orders, deliveries and what you owe them.", Routes.Suppliers, s => s.Has(Permissions.SuppliersView)),
+            Whole(Icons.Expenses, "Expenses", "Rent, power, wages and other costs.", Routes.Expenses, s => s.Has(Permissions.ExpensesRecord)),
+            Whole(Icons.Reports, "All reports", "The whole branch, every service together.", Routes.Dashboard, s => s.Has(Permissions.ReportsView)),
+            Whole(Icons.Settings, "App settings", "Users, printer, BIR, backup and cloud.", Routes.Settings, _ => true),
         ];
         Current = this;
         _session.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(() => _ = RefreshAsync());
         Tick();
+    }
+
+    private const string Home = "home";
+
+    /// <summary>The Sell place; it opens the till of the service sold last, so it is not a screen by itself.</summary>
+    private const string SellPlace = "sell";
+
+    private static readonly string[] SellRoutes = [Routes.Till, Routes.FoodTill, Routes.FastOrder, Routes.Services];
+
+    private static NavItem Whole(string icon, string title, string detail, string route, Func<SessionInfo, bool> visible) =>
+        new(icon, title, route, visible) { Group = WholeGroup, Detail = detail };
+
+    /// <summary>A service and, under it, its tools.</summary>
+    private IEnumerable<NavItem> ServiceRows(MenuService service)
+    {
+        yield return new NavItem(IconOf(service), service.Title, service.Key, s => ToolsOf(service, s).Count > 0) { Group = ManageGroup, Service = service };
+        foreach (var tool in service.Tools)
+        {
+            yield return new NavItem(string.Empty, tool.Title, tool.Route,
+                s => _openService == service.Key && ToolsOf(service, s).Contains(tool)) { Group = ManageGroup, Service = service, Tool = tool };
+        }
+    }
+
+    public static string IconOf(MenuService service)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        return service.Area is { } area ? BusinessHub.Of(area).Icon : Icons.EWallet;
+    }
+
+    /// <summary>The tools of a service this user may open. A service that was switched off keeps Orders while some are still open.</summary>
+    public IReadOnlyList<MenuTool> ToolsOf(MenuService service) => _session.Current is { } current ? ToolsOf(service, current) : [];
+
+    private IReadOnlyList<MenuTool> ToolsOf(MenuService service, SessionInfo user)
+    {
+        var isOn = service.Area is { } area ? (BusinessAreas.Active(_modules) & area) != 0 : _modules.EServices;
+        var left = (service.Area == BusinessArea.Carinderia && _openOrdersLeft) || (service.Area == BusinessArea.Gadgets && _gadgetsLeft);
+        return [.. service.Tools.Where(t => (isOn || (left && t.Tool == ServiceTool.Orders)) && t.VisibleTo(user.Has))];
     }
 
     /// <summary>The app's frame state; set when the DI container creates it at startup.</summary>
@@ -95,10 +139,29 @@ public sealed partial class AppChrome : ObservableObject
 
     public string Version { get; }
 
-    public ObservableCollection<NavItem> Items { get; }
+    /// <summary>The sidebar of the PC, top to bottom.</summary>
+    public IReadOnlyList<NavItem> Items { get; }
 
+    /// <summary>The bar at the bottom of phones and the Z108.</summary>
+    public IReadOnlyList<NavItem> Places { get; }
+
+    /// <summary>The rows of Whole business, for its own screen on phones and the Z108.</summary>
+    public IEnumerable<NavItem> WholeItems => Items.Where(i => i.Group == WholeGroup && i.IsVisible);
+
+    /// <summary>The services this user can open here, in menu order.</summary>
+    public IReadOnlyList<MenuService> Services => [.. ServiceMenu.All.Where(s => ToolsOf(s).Count > 0)];
+
+    /// <summary>The branch this counter belongs to.</summary>
     [ObservableProperty]
     public partial string StoreName { get; set; } = string.Empty;
+
+    /// <summary>"Main branch · Counter 1".</summary>
+    [ObservableProperty]
+    public partial string PlaceText { get; set; } = Maker;
+
+    /// <summary>The service on sale, on the switch in the top bar of Sell.</summary>
+    [ObservableProperty]
+    public partial string SellTitle { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string UserName { get; set; } = string.Empty;
@@ -179,14 +242,25 @@ public sealed partial class AppChrome : ObservableObject
     /// <summary>The businesses that are on, in menu order.</summary>
     public IReadOnlyList<BusinessHub> Businesses => [.. BusinessHub.All.Where(h => (BusinessAreas.Active(_modules) & h.Area) != 0)];
 
-    /// <summary>The business of a store that has exactly one; null with none or several.</summary>
-    public BusinessArea? OnlyBusiness => Businesses is [var only] ? only.Area : null;
+    /// <summary>What can be sold on this counter by this user, in menu order.</summary>
+    public IReadOnlyList<SellChoice> SellChoices
+    {
+        get
+        {
+            List<SellChoice> choices = [];
+            if (_session.Current?.Has(Permissions.SalesSell) == true)
+            {
+                choices.AddRange(Businesses.Select(h => new SellChoice(h.Menu.Key, h.Title, h.SellRoute, h.SellParameters)));
+            }
 
-    /// <summary>The screen "Start selling" opens: the first kind of selling that is on.</summary>
-    public string SellLocation => Businesses is [var first, ..] ? first.SellLocation : _modules.EServices ? Routes.Services : Routes.Till;
+            if (_modules.EServices && _session.Current?.Has(Permissions.ServicesSell) == true)
+            {
+                choices.Add(new SellChoice(ServiceMenu.EWallet.Key, ServiceMenu.EWallet.Title, Routes.Services, null));
+            }
 
-    private bool ShowsHub(BusinessArea area) => (BusinessAreas.Active(_modules) & area) != 0
-        || (area == BusinessArea.Carinderia && _openOrdersLeft) || (area == BusinessArea.Gadgets && _gadgetsLeft);
+            return choices;
+        }
+    }
 
     /// <summary>Shows the menu items of what this store sells (also called after the choice or the food settings are saved).</summary>
     public async Task RefreshModulesAsync()
@@ -222,9 +296,11 @@ public sealed partial class AppChrome : ObservableObject
     private void ShowItems(SessionInfo? current)
     {
         string? group = null;
-        foreach (var item in Items)
+        foreach (var item in Items.Union(Places))
         {
             item.IsVisible = current is not null && item.Visible(current);
+            item.IsAllowed = current is not null && (item is { Service: { } service, Tool: { } tool } ? ToolsOf(service, current).Contains(tool) : item.IsVisible);
+            item.IsOpen = item is { Service: { } own, Tool: null } && own.Key == _openService;
             if (item.IsVisible)
             {
                 item.Heading = item.Group != group ? item.Group : null;
@@ -255,6 +331,7 @@ public sealed partial class AppChrome : ObservableObject
         if (loaded.Item1 is { } summary)
         {
             StoreName = summary.BranchName;
+            PlaceText = string.IsNullOrWhiteSpace(summary.CounterName) ? summary.BranchName : $"{summary.BranchName} · {summary.CounterName}";
             UseTimeZone(summary.TimeZone);
         }
 
@@ -264,46 +341,78 @@ public sealed partial class AppChrome : ObservableObject
     }
 
     /// <summary>
-    /// Marks the menu item of the screen on show. <paramref name="location"/> is the whole path ("//home/carinderia/stock"):
-    /// a screen opened from a business keeps that business lit.
+    /// Marks the menu items of the screen on show. <paramref name="location"/> is the whole path
+    /// ("//home/manage/store-products/productedit"): a screen opened from a tool keeps that tool lit.
     /// </summary>
     public void SetActive(string? location)
     {
-        var route = _opening ?? RowFor(Segments(location));
-        foreach (var item in Items)
+        var (place, service, route) = Where(_opening is { } opening ? [opening] : Segments(location));
+        if (service is not null && _openService != service.Key)
         {
-            item.IsActive = route is not null && string.Equals(item.Route, route, StringComparison.OrdinalIgnoreCase);
+            _openService = service.Key;
+            ShowItems(_session.Current);
+        }
+
+        foreach (var item in Items.Union(Places))
+        {
+            item.IsActive = string.Equals(item.Route, route, StringComparison.OrdinalIgnoreCase) || item.Route == place;
         }
     }
 
     private static string[] Segments(string? location) =>
         (location ?? string.Empty).Split('?')[0].Split('/', StringSplitOptions.RemoveEmptyEntries);
 
-    private string? RowFor(string[] path)
+    /// <summary>The place, the service and the menu row a path belongs to.</summary>
+    private (string Place, MenuService? Service, string? Route) Where(string[] path)
     {
-        if (path.FirstOrDefault(s => BusinessHub.All.Any(h => string.Equals(h.Route, s, StringComparison.OrdinalIgnoreCase))) is { } hub)
+        var last = path.LastOrDefault();
+        if (last is null || string.Equals(last, Home, StringComparison.OrdinalIgnoreCase))
         {
-            return hub;
+            return (Home, null, Home);
         }
 
-        var route = path.LastOrDefault();
-        if (route is null || Shown(route))
+        if (last == SellPlace || SellRoutes.Contains(last, StringComparer.OrdinalIgnoreCase))
         {
-            return route;
+            return (SellPlace, null, SellPlace);
         }
 
-        route = ParentOf.GetValueOrDefault(route, route);
-
-        // Without its own row (Sell with several businesses, All products with one) the screen belongs to a business.
-        return Shown(route) ? route : route switch
+        // From the deepest screen up: the first one that is in the menu, or belongs to one that is.
+        foreach (var screen in path.Reverse())
         {
-            Routes.Till => _modules.Store ? Routes.Store : Routes.Gadgets,
-            Routes.Products or Routes.Stock when Businesses is [var first, ..] => first.Route,
-            _ => route,
-        };
+            var row = ParentOf.GetValueOrDefault(screen, screen);
+            if (row is Routes.Products or Routes.Stock && Services is [var only])
+            {
+                row = only.Tool(row == Routes.Stock ? ServiceTool.Stock : ServiceTool.Products)?.Route ?? row;
+            }
+
+            if (ServiceMenu.Find(row) is var (service, _))
+            {
+                return (Routes.Manage, service, row);
+            }
+
+            if (Items.FirstOrDefault(i => i.Group == WholeGroup && i.Route == row) is { } whole)
+            {
+                return (Routes.Whole, null, whole.Route);
+            }
+
+            if (row is Routes.Manage or Routes.Products or Routes.Stock)
+            {
+                return (Routes.Manage, null, null);
+            }
+        }
+
+        return (last == Routes.Whole ? Routes.Whole : Home, null, null);
     }
 
-    private bool Shown(string route) => Items.Any(i => i.IsVisible && string.Equals(i.Route, route, StringComparison.OrdinalIgnoreCase));
+    /// <summary>The words in the top bar for a tool: "Store › Products" beside the sidebar, "Store" above the tabs. Null for other screens.</summary>
+    public static string? TitleOf(string? route, bool wide) =>
+        ServiceMenu.Find(route) is var (service, tool) ? wide ? $"{service.Title} › {tool.Title}" : service.Title : null;
+
+    /// <summary>The tools of the service this screen belongs to, for the tabs above it; empty when it is not a tool.</summary>
+    public IReadOnlyList<NavItem> TabsOf(string? route) =>
+        ServiceMenu.Find(route) is var (service, _) ? [.. Items.Where(i => i.Tool is not null && i.Service == service)] : [];
+
+    public static bool IsSell(string? route) => SellRoutes.Contains(route, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Screens opened from a menu screen light up that menu item.</summary>
     private static readonly Dictionary<string, string> ParentOf = new(StringComparer.OrdinalIgnoreCase)
@@ -329,27 +438,35 @@ public sealed partial class AppChrome : ObservableObject
         [Routes.PurchaseOrders] = Routes.Suppliers,
         [Routes.PurchaseOrder] = Routes.Suppliers,
         [Routes.Reports] = Routes.Dashboard,
-        [Routes.TodaysMenu] = Routes.Carinderia,
-        [Routes.FoodTill] = Routes.Carinderia,
-        [Routes.FoodSettings] = Routes.Carinderia,
-        [Routes.Serials] = Routes.Gadgets,
-        [Routes.Jobs] = Routes.Gadgets,
-        [Routes.Job] = Routes.Gadgets,
-        [Routes.Quotations] = Routes.Gadgets,
-        [Routes.Quotation] = Routes.Gadgets,
-        [Routes.Reservations] = Routes.Gadgets,
-        [Routes.Reservation] = Routes.Gadgets,
-        [Routes.Installments] = Routes.Gadgets,
-        [Routes.GadgetSettings] = Routes.Gadgets,
+        [Routes.TodaysMenu] = "carinderia-products",
+        [Routes.FoodSettings] = "carinderia-settings",
+        [Routes.Serials] = "gadgets-stock",
+        [Routes.Jobs] = "gadgets-orders",
+        [Routes.Job] = "gadgets-orders",
+        [Routes.Quotations] = "gadgets-orders",
+        [Routes.Quotation] = "gadgets-orders",
+        [Routes.Reservations] = "gadgets-orders",
+        [Routes.Reservation] = "gadgets-orders",
+        [Routes.Installments] = "gadgets-orders",
+        [Routes.GadgetSettings] = "gadgets-settings",
+        [Routes.ServiceWallets] = "ewallet-stock",
         [Routes.StoreModules] = Routes.Settings,
-        [Routes.FastOrder] = Routes.FastFood,
-        [Routes.ReadyList] = Routes.FastFood,
-        [Routes.FastSetup] = Routes.FastFood,
-        [Routes.MenuBoard] = Routes.FastFood,
-        [Routes.Meals] = Routes.FastFood,
-        [Routes.ItemSizes] = Routes.FastFood,
-        [Routes.Recipes] = Routes.FastFood,
-        [Routes.RecipeEdit] = Routes.FastFood,
+        [Routes.Users] = Routes.Settings,
+        [Routes.Roles] = Routes.Settings,
+        [Routes.PrinterSettings] = Routes.Settings,
+        [Routes.BirRegistration] = Routes.Settings,
+        [Routes.Records] = Routes.Settings,
+        [Routes.Business] = Routes.Settings,
+        [Routes.Backup] = Routes.Settings,
+        [Routes.CloudAccount] = Routes.Settings,
+        [Routes.Sync] = Routes.Settings,
+        [Routes.ReadyList] = "fastfood-orders",
+        [Routes.FastSetup] = "fastfood-settings",
+        [Routes.MenuBoard] = "fastfood-settings",
+        [Routes.Meals] = "fastfood-settings",
+        [Routes.ItemSizes] = "fastfood-settings",
+        [Routes.Recipes] = "fastfood-settings",
+        [Routes.RecipeEdit] = "fastfood-settings",
     };
 
     [RelayCommand]
@@ -358,32 +475,47 @@ public sealed partial class AppChrome : ObservableObject
     /// <summary>A new header search box for one screen.</summary>
     public HeaderSearch CreateSearch() => new(_runner, OpenAsync);
 
+    /// <summary>Set by the till on show: asks about items not yet paid. False = stay on the sale.</summary>
+    public Func<Task<bool>>? BeforeLeavingSale { get; set; }
+
     /// <summary>
-    /// Opens a screen by route. Menu screens open the way the sidebar opens them (straight on Home); other screens and
-    /// record screens (with parameters) are pushed on top of the current one, so Back returns to it.
+    /// Opens a screen by route. Menu screens open the way the menu opens them (straight on Home, or on Manage or Whole business
+    /// when they were opened from there); other screens and record screens (with parameters) are pushed on top of the current
+    /// one, so Back returns to it.
     /// </summary>
     public async Task OpenAsync(string route, IDictionary<string, object>? parameters)
     {
-        var shell = Shell.Current;
-        if (shell is null)
+        if (Shell.Current is not { } shell)
         {
             return;
         }
 
-        var location = shell.CurrentState?.Location?.OriginalString ?? string.Empty;
-        var path = Segments(location);
-        var isLast = path.Length > 0 && string.Equals(path[^1], route, StringComparison.OrdinalIgnoreCase);
+        if (route == SellPlace || (parameters is null && IsSell(route)))
+        {
+            await OpenSellAsync(SellChoices.FirstOrDefault(c => c.Route == route)
+                                ?? SellChoices.FirstOrDefault(c => c.Key == Preferences.Default.Get(LastSellKey, string.Empty))
+                                ?? SellChoices.FirstOrDefault());
+            return;
+        }
+
+        // A service opens on its first tool; with one service on, Manage is that service.
+        var service = ServiceMenu.All.FirstOrDefault(s => s.Key == route) ?? (route == Routes.Manage && Services is [var only] ? only : null);
+        if (service is not null)
+        {
+            if (ToolsOf(service) is not [var first, ..])
+            {
+                return;
+            }
+
+            route = first.Route;
+        }
+
         var nav = shell.Navigation;
-        var row = Items.FirstOrDefault(i => string.Equals(i.Route, route, StringComparison.OrdinalIgnoreCase));
-        if (parameters is null && isLast && (row is null || nav.NavigationStack.Count <= 2))
+        var path = Segments(shell.CurrentState?.Location?.OriginalString);
+        var isLast = path.Length > 0 && string.Equals(path[^1], route, StringComparison.OrdinalIgnoreCase);
+        var row = Items.Union(Places).FirstOrDefault(i => string.Equals(i.Route, route, StringComparison.OrdinalIgnoreCase));
+        if (parameters is null && isLast)
         {
-            return;
-        }
-
-        if (route == "home")
-        {
-            SetActive(route);
-            await nav.PopToRootAsync(false);
             return;
         }
 
@@ -393,37 +525,103 @@ public sealed partial class AppChrome : ObservableObject
             return;
         }
 
+        if (!await MayLeaveAsync(nav))
+        {
+            return;
+        }
+
+        if (route == Home)
+        {
+            SetActive(route);
+            await nav.PopToRootAsync(false);
+            return;
+        }
+
+        await OpenRowAsync(shell, route, row is { Service: { } own, Tool: { } tool } ? ParametersOf(own, tool) : null, under: row switch
+        {
+            { Tool: not null } => Routes.Manage,
+            { Group: WholeGroup } => Routes.Whole,
+            _ => null,
+        });
+    }
+
+    private static Dictionary<string, object> ParametersOf(MenuService service, MenuTool tool) =>
+        AreaQuery.With(service.Area, (Routes.ToolParameter, tool.Tool));
+
+    /// <summary>The switch in the top bar of Sell.</summary>
+    [RelayCommand]
+    private async Task SwitchSellAsync()
+    {
+        var choices = SellChoices;
+        if (await _navigator.ChooseAsync("Sell in", [.. choices.Select(c => c.Title)]) is { } title)
+        {
+            await OpenSellAsync(choices.First(c => c.Title == title));
+        }
+    }
+
+    /// <summary>Opens the till of one service and remembers it for the next tap on Sell.</summary>
+    public async Task OpenSellAsync(SellChoice? choice)
+    {
+        if (Shell.Current is not { } shell || choice is null)
+        {
+            return;
+        }
+
+        var path = Segments(shell.CurrentState?.Location?.OriginalString);
+        if ((path.Length > 0 && path[^1] == choice.Route && SellTitle == choice.Title) || !await MayLeaveAsync(shell.Navigation))
+        {
+            return;
+        }
+
+        Preferences.Default.Set(LastSellKey, choice.Key);
+        SellTitle = choice.Title;
+        await OpenRowAsync(shell, choice.Route, choice.Parameters, under: null);
+    }
+
+    /// <summary>Back in the top bar: asks first when it would leave a sale with items.</summary>
+    public async Task BackAsync()
+    {
+        if (Shell.Current is { } shell && (!IsSell(Routing.GetRoute(shell.CurrentPage)) || await MayLeaveAsync(shell.Navigation)))
+        {
+            await shell.GoToAsync("..");
+        }
+    }
+
+    private async Task<bool> MayLeaveAsync(INavigation nav)
+    {
+        var selling = nav.NavigationStack.Any(p => p is not null && IsSell(Routing.GetRoute(p)));
+        if (selling && BeforeLeavingSale is { } ask && !await ask())
+        {
+            return false;
+        }
+
+        BeforeLeavingSale = null;
+        return true;
+    }
+
+    private async Task OpenRowAsync(Shell shell, string route, IDictionary<string, object>? parameters, string? under)
+    {
         // Light the menu row at once, before the screen changes.
         _opening = route;
         SetActive(route);
         try
         {
-            if (isLast)
+            // Push the new screen first and then drop the screens below it: going through Home first made Home flash between two screens.
+            var nav = shell.Navigation;
+            var keep = under is not null && nav.NavigationStack.Count > 1 && nav.NavigationStack[1] is { } first && Routing.GetRoute(first) == under ? 2 : 1;
+            await (parameters is null ? shell.GoToAsync(route, false) : shell.GoToAsync(route, false, parameters));
+            var stack = nav.NavigationStack;
+            for (var i = stack.Count - 2; i >= keep; i--)
             {
-                // The same screen, but opened for one business: start again from Home for the whole list.
-                await nav.PopToRootAsync(false);
+                if (stack[i] is { } page)
+                {
+                    nav.RemovePage(page);
+                }
             }
-
-            await OpenRowAsync(shell, nav, row);
         }
         finally
         {
             _opening = null;
-        }
-    }
-
-    private static async Task OpenRowAsync(Shell shell, INavigation nav, NavItem row)
-    {
-        // Every menu screen sits directly on Home, so Back always returns to Home. Push the new screen first and then
-        // drop the screens between Home and it: going through Home first made Home flash between two screens.
-        await shell.GoToAsync(row.Location, false);
-        var stack = nav.NavigationStack;
-        for (var i = stack.Count - 2; i >= 1; i--)
-        {
-            if (stack[i] is { } page)
-            {
-                nav.RemovePage(page);
-            }
         }
     }
 
@@ -457,14 +655,26 @@ public sealed partial class AppChrome : ObservableObject
     }
 }
 
-/// <summary>One row of the sidebar menu.</summary>
-public sealed partial class NavItem(string icon, string title, string route, Func<SessionInfo, bool> visible, string? group = null, string? location = null)
-    : ObservableObject
-{
-    public string? Group { get; } = group;
+/// <summary>One thing that can be sold on this counter: the till it opens and the words on the switch.</summary>
+public sealed record SellChoice(string Key, string Title, string Route, IDictionary<string, object>? Parameters);
 
-    /// <summary>What the shell opens: the route, with its query when the screen needs one.</summary>
-    public string Location { get; } = location ?? route;
+/// <summary>One row of the menu: a place, a service, a tool of a service, or a screen of the whole business.</summary>
+public sealed partial class NavItem(string icon, string title, string route, Func<SessionInfo, bool> visible) : ObservableObject
+{
+    public string? Group { get; init; }
+
+    /// <summary>What it is for, on the Whole business screen.</summary>
+    public string Detail { get; init; } = string.Empty;
+
+    /// <summary>The service this row opens, or whose tool it is.</summary>
+    public MenuService? Service { get; init; }
+
+    /// <summary>Set for a tool; it shows under its service.</summary>
+    public MenuTool? Tool { get; init; }
+
+    public bool IsTool => Tool is not null;
+
+    public bool IsService => Service is not null && Tool is null;
 
     /// <summary>The group's name, on the first row shown of the group.</summary>
     [ObservableProperty]
@@ -481,9 +691,18 @@ public sealed partial class NavItem(string icon, string title, string route, Fun
 
     public Func<SessionInfo, bool> Visible { get; } = visible;
 
+    /// <summary>Shown in the sidebar now (a tool only while its service is open).</summary>
     [ObservableProperty]
     public partial bool IsVisible { get; set; }
 
+    /// <summary>This user may open it; the tabs above a service's screens show it.</summary>
+    [ObservableProperty]
+    public partial bool IsAllowed { get; set; }
+
     [ObservableProperty]
     public partial bool IsActive { get; set; }
+
+    /// <summary>The service's tools are listed below it.</summary>
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
 }

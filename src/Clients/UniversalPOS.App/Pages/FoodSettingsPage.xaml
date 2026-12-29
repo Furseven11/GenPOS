@@ -14,9 +14,9 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <VerticalStackLayout>
                             <Label Text="Carinderia, fast food and café on or off" FontAttributes="Bold" />
-                            <Label Text="Choose what this store sells on its own screen. The settings below are shared by all food selling." Style="{StaticResource Caption}" />
+                            <Label Text="Choose what this branch sells on its own screen. The settings below are shared by all food selling." Style="{StaticResource Caption}" />
                         </VerticalStackLayout>
-                        <Button Grid.Column="1" Text="What does this store sell?" Style="{StaticResource SecondaryButton}" Command="{Binding OpenModulesCommand}" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="What does this branch sell?" Style="{StaticResource SecondaryButton}" Command="{Binding OpenModulesCommand}" VerticalOptions="Center" />
                     </Grid>
                     <Label Text="New sales start as" Style="{StaticResource Caption}" />
                     <Picker ItemsSource="{Binding OrderTypes}" SelectedItem="{Binding SelectedOrderType}" />
@@ -140,7 +140,7 @@
                 <VerticalStackLayout Spacing="10">
                     <Label Text="Delivery channels" Style="{StaticResource SectionTitle}" />
                     <Label Style="{StaticResource Caption}"
-                           Text="GrabFood, foodpanda, your own rider or Facebook orders. Orders are typed in by hand on Sell (Delivery button); the app is not connected to Grab or foodpanda. Each channel has its own prices: an item's own price when listed below, otherwise your store price plus the markup, rounded up. The commission is for the reports only; the customer pays the channel price." />
+                           Text="GrabFood, foodpanda, your own rider or Facebook orders. Orders are typed in by hand on Sell (Delivery button); the app is not connected to Grab or foodpanda. Each channel has its own prices: an item's own price when listed below, otherwise your branch price plus the markup, rounded up. The commission is for the reports only; the customer pays the channel price." />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Channels}" Spacing="12">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:ChannelEditor">
@@ -163,7 +163,7 @@
                                             </VerticalStackLayout>
                                             <VerticalStackLayout Grid.Column="1">
                                                 <Label Text="Price markup %" Style="{StaticResource Caption}" />
-                                                <Entry Text="{Binding MarkupText}" Keyboard="Numeric" Placeholder="0 = store prices" />
+                                                <Entry Text="{Binding MarkupText}" Keyboard="Numeric" Placeholder="0 = branch prices" />
                                             </VerticalStackLayout>
                                             <VerticalStackLayout Grid.Column="2">
                                                 <Label Text="Round up to ₱" Style="{StaticResource Caption}" />

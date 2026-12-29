@@ -17,7 +17,7 @@
                     <Entry x:Name="PinEntry" Text="{Binding Pin}" IsPassword="True" Keyboard="Numeric" MaxLength="12" />
                     <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
                     <Button Text="Stop being a kiosk" Command="{Binding LeaveCommand}" IsEnabled="{Binding IsNotBusy}" />
-                    <Label Text="The till's address, if it has changed" Margin="0,8,0,0" />
+                    <Label Text="The counter's address, if it has changed" Margin="0,8,0,0" />
                     <Entry Text="{Binding TillAddress}" Keyboard="Url" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" MaxLength="30" />
                     <Button Text="Save the address" Style="{StaticResource SecondaryButton}" Command="{Binding SaveAddressCommand}" IsEnabled="{Binding IsNotBusy}" />
                     <Button Text="Back to ordering" Style="{StaticResource SecondaryButton}" Command="{Binding CloseMenuCommand}" />

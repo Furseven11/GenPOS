@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
+using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Food;
 
 namespace UniversalPOS.App.ViewModels;
@@ -51,6 +52,8 @@ public sealed partial class RecipesViewModel(CommandRunner runner, INavigator na
 {
     public ObservableCollection<RecipeListRow> Rows { get; } = [];
 
+    public CategoryFilter Categories => field ??= new(LoadAsync);
+
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
 
@@ -67,8 +70,10 @@ public sealed partial class RecipesViewModel(CommandRunner runner, INavigator na
             return;
         }
 
+        await Categories.LoadAsync(Runner, null, ProductKind.MenuItems);
+        var inCategory = await Categories.ItemsAsync(Runner);
         Rows.Clear();
-        foreach (var r in rows)
+        foreach (var r in rows.Where(r => inCategory?.Contains(r.ProductId) != false))
         {
             Rows.Add(new RecipeListRow(r));
         }

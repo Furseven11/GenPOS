@@ -107,7 +107,7 @@ public sealed class SerialLedger(ISerialRepository serials, IUserRepository user
     internal static string Where(SerialUnit unit) => unit.State switch
     {
         SerialState.Sold => $"already sold ({unit.SaleNumber ?? "no sale number"})",
-        SerialState.Moved => "sent to another store",
+        SerialState.Moved => "sent to another branch",
         SerialState.Removed => "taken out of stock",
         SerialState.InService => "here for a claim or repair",
         SerialState.Defective => "a bad unit, not for sale",

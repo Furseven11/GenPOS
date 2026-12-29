@@ -369,7 +369,7 @@ public sealed class UserManagementHandler(
         var tenantBranches = await branches.ListAsync(actor.TenantId, ct);
         if (branchIds.Any(id => tenantBranches.All(b => b.Id != id)))
         {
-            throw new ValidationException("Unknown store.");
+            throw new ValidationException("Unknown branch.");
         }
 
         foreach (var a in assignments)
@@ -387,7 +387,7 @@ public sealed class UserManagementHandler(
 
             if (role.IsOwner && a.BranchId is not null)
             {
-                throw new ValidationException("The Owner role always applies to every store.");
+                throw new ValidationException("The Owner role always applies to every branch.");
             }
         }
 

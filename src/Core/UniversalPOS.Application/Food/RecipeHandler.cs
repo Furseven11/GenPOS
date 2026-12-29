@@ -101,15 +101,18 @@ public sealed class RecipeHandler(
     }
 
     /// <summary>Stock products to pick as an ingredient.</summary>
-    public async Task<IReadOnlyList<IngredientView>> FindIngredientsAsync(string text, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<IngredientView>> FindIngredientsAsync(string? text, CancellationToken cancellationToken = default,
+        IReadOnlyCollection<Guid>? categoryIds = null)
     {
         var actor = await authorization.EnsureAsync(Permissions.CatalogManage, null, cancellationToken);
-        if (string.IsNullOrWhiteSpace(text))
+        var clean = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        if (clean is null && categoryIds is null)
         {
             return [];
         }
 
-        var found = await products.SearchAsync(new ProductSearch(actor.TenantId, text.Trim(), null, false, 20, ProductType.Stock), cancellationToken);
+        var found = await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, categoryIds is null ? 20 : 100, ProductType.Stock,
+            CategoryIds: categoryIds), cancellationToken);
         var unitList = await units.ListAsync(actor.TenantId, cancellationToken);
         var costs = await CostsAsync(actor, found.Select(p => p.Id).ToList(), cancellationToken);
         return found.Select(p =>

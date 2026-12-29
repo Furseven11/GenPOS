@@ -2,6 +2,7 @@ using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Abstractions.Sync;
+using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Domain.Catalog;
@@ -62,6 +63,11 @@ public sealed record EditStockDocumentResult(Guid DocumentId, string? Number, Re
 /// <param name="Payment">Deliveries from a listed supplier: paid now (null = on the supplier's terms).</param>
 public sealed record PostStockDocumentCommand(Guid DocumentId, Guid? ApprovalId = null, Purchasing.SupplierPaymentInput? Payment = null,
     PaperWidth Width = PaperWidth.Mm80);
+
+/// <summary>"Add stock" on the product screen: one item that came in, posted as a delivery without a supplier (docs/SPRINT-25.md).</summary>
+/// <param name="UnitCost">Cost of one <paramref name="UnitId"/>; null keeps the item's present average cost.</param>
+public sealed record AddStockCommand(Guid ProductId, Guid UnitId, decimal Quantity, decimal? UnitCost = null, IReadOnlyList<string>? Serials = null,
+    Guid? ApprovalId = null);
 
 public sealed record DeleteStockDraftCommand(Guid DocumentId, Guid? ApprovalId = null);
 
@@ -210,6 +216,31 @@ public sealed class InventoryHandler(
         return new EditStockDocumentResult(doc.Id, null);
     }
 
+    /// <summary>
+    /// Adds stock of one item in one step. It is an ordinary posted delivery, so it has a number, moves the average cost, reaches the other
+    /// counters and can be reversed like any other. Needs inventory.receive (checked by <see cref="SaveAsync"/>).
+    /// </summary>
+    public async Task<EditStockDocumentResult> AddStockAsync(AddStockCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var cost = command.UnitCost;
+        if (cost is null)
+        {
+            var actor = authorization.RequireSignedIn();
+            var product = await StockProductAsync(actor, command.ProductId, cancellationToken);
+            var balance = (await stock.ListBalancesAsync(actor.BranchId, [product.Id], cancellationToken)).FirstOrDefault();
+            if (balance is null || balance.AverageCost.Amount <= 0)
+            {
+                throw new ValidationException($"Type what one costs you. {product.Name} has no cost yet.");
+            }
+
+            cost = Rule(() => decimal.Round(balance.AverageCost.Amount * product.QuantityInBase(command.UnitId).Value, 4));
+        }
+
+        return await SaveAsync(new EditStockDocumentCommand(null, StockDocumentType.Delivery, null, null, null, null,
+            [new StockLineInput(command.ProductId, command.UnitId, command.Quantity, cost, Serials: command.Serials)], Post: true, command.ApprovalId), cancellationToken);
+    }
+
     private async Task<List<StockDocumentLine>> BuildLinesAsync(Actor actor, StockDocumentType type, IReadOnlyList<StockLineInput>? inputs,
         CancellationToken ct)
     {
@@ -280,7 +311,7 @@ public sealed class InventoryHandler(
         var area = await areas.FilterAsync(actor.TenantId, command.Area, cancellationToken);
         var toCount = (await stock.ListStockItemsAsync(actor.TenantId, null, cancellationToken))
             .Where(p => area is null || area.Includes(p.Areas))
-            .Where(p => categoryIds is null || (p.CategoryId is { } pc && categoryIds.Contains(pc)))
+            .Where(p => categoryIds is null || categoryIds.Contains(p.CategoryId ?? CategoryTree.NoCategory))
             .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
         if (toCount.Count == 0)
@@ -732,24 +763,8 @@ public sealed class InventoryHandler(
         }
     }
 
-    private async Task<HashSet<Guid>> WithDescendantsAsync(Guid tenantId, Guid categoryId, CancellationToken ct)
-    {
-        var all = await categories.ListAsync(tenantId, ct);
-        var result = new HashSet<Guid> { categoryId };
-        bool added;
-        do
-        {
-            added = false;
-            foreach (var c in all.Where(c => c.ParentId is { } p && result.Contains(p) && !result.Contains(c.Id)))
-            {
-                result.Add(c.Id);
-                added = true;
-            }
-        }
-        while (added);
-
-        return result;
-    }
+    private async Task<HashSet<Guid>> WithDescendantsAsync(Guid tenantId, Guid categoryId, CancellationToken ct) =>
+        CategoryTree.WithDescendants(await categories.ListAsync(tenantId, ct), categoryId);
 
     private static string ReasonText(AdjustmentReason reason) => reason switch
     {

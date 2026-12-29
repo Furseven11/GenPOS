@@ -83,6 +83,7 @@ public sealed class ProductLookup(
     IPriceListRepository priceLists,
     IPriceRepository prices,
     BusinessAreas areas,
+    ICategoryRepository categories,
     IClock clock)
 {
     public async Task<PriceCheckResult?> FindByBarcodeAsync(string barcode, CancellationToken cancellationToken = default)
@@ -114,17 +115,21 @@ public sealed class ProductLookup(
             resolved?.Amount.Amount, resolved?.Source, kind, rate, product.IsActive);
     }
 
+    /// <param name="categoryId">The category with its subcategories; <see cref="CategoryTree.NoCategory"/> = products without one.</param>
     /// <param name="area">Only what this business lists; null = every product.</param>
     /// <param name="kind">Only menu items, or only everything else (supplies and goods).</param>
     /// <param name="exceptArea">Leaves out what already belongs to this business (to bring in existing products).</param>
+    /// <param name="stockOnly">Only counted items, for the stock screens.</param>
     public async Task<IReadOnlyList<ProductListItem>> SearchAsync(string? text, Guid? categoryId = null, bool includeInactive = false,
         int take = 50, CancellationToken cancellationToken = default, BusinessArea? area = null, ProductKind kind = ProductKind.Any,
-        BusinessArea exceptArea = BusinessArea.None)
+        BusinessArea exceptArea = BusinessArea.None, bool stockOnly = false)
     {
         var actor = authorization.RequireSignedIn();
-        var found = await products.SearchAsync(new ProductSearch(actor.TenantId, text, categoryId, includeInactive, Math.Clamp(take, 1, 500),
-                kind == ProductKind.MenuItems ? ProductType.Menu : null, kind == ProductKind.Goods ? ProductType.Menu : null,
-                await areas.FilterAsync(actor.TenantId, area, cancellationToken), exceptArea),
+        IReadOnlyCollection<Guid>? categoryIds = categoryId is { } category
+            ? CategoryTree.WithDescendants(await categories.ListAsync(actor.TenantId, cancellationToken), category) : null;
+        var found = await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, includeInactive, Math.Clamp(take, 1, 500),
+                stockOnly ? ProductType.Stock : kind == ProductKind.MenuItems ? ProductType.Menu : null, kind == ProductKind.Goods ? ProductType.Menu : null,
+                await areas.FilterAsync(actor.TenantId, area, cancellationToken), exceptArea, categoryIds),
             cancellationToken);
         if (found.Count == 0)
         {

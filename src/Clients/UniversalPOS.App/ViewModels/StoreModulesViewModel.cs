@@ -86,7 +86,7 @@ public sealed partial class StoreModulesViewModel(CommandRunner runner, INavigat
             await chrome.RefreshModulesAsync();
         }
 
-        Notify.Show(NoticeKind.Success, "The menu shows only what this store sells. You can change it any time in Settings.", "Saved");
+        Notify.Show(NoticeKind.Success, "The menu shows only what this branch sells. You can change it any time in App settings.", "Saved");
         await navigator.BackAsync();
     }
 }

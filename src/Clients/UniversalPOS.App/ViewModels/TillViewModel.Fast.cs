@@ -165,7 +165,11 @@ public sealed partial class TillViewModel
     public bool HasBoardNote => BoardNote is not null;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSetUp))]
     public partial bool CanArrange { get; set; }
+
+    /// <summary>A phone has no room for it beside the order types; there it is in Manage, under Settings of the service.</summary>
+    public bool ShowSetUp => CanArrange && DeviceInfo.Idiom != DeviceIdiom.Phone;
 
     /// <summary>Handheld: the order is open over the board.</summary>
     [ObservableProperty]
@@ -252,7 +256,7 @@ public sealed partial class TillViewModel
         ShowBoardCategory();
         await RefreshWaitingAsync();
         BoardNote = _board.Any(c => c.Tiles.Count > 0) ? null
-            : CanArrange ? "No menu items yet. Add products of the type Menu item in Products, then tap Set up to arrange this screen."
+            : CanArrange ? "No menu items yet. Add products of the type Menu item in Products, then arrange this screen in Fast food & café › Settings › Menu board."
             : "No menu items yet. The owner or a manager adds them in Products.";
     }
 

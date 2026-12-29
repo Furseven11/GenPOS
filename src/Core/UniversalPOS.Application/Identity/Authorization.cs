@@ -105,7 +105,7 @@ public sealed class AuthorizationService(
             await AuditDeniedAsync(actor, permission, "device_read_only", cancellationToken);
             throw new ForbiddenException(permission, await access.GetMovedAtAsync(cancellationToken) is not null
                 ? "This device's data was moved to another device, so it is now read-only. You can still view and export records."
-                : "The cloud no longer accepts this device, so it is now read-only. The owner can reconnect it in Settings › Cloud account.");
+                : "The cloud no longer accepts this device, so it is now read-only. The owner can reconnect it in App settings › Cloud account.");
         }
 
         // Before roles and approvals: no manager can approve what the plan leaves out.

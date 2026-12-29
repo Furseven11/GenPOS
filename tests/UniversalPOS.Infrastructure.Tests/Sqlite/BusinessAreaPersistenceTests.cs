@@ -85,6 +85,60 @@ public sealed class BusinessAreaPersistenceTests : IAsyncLifetime
         return table.Rows.Select(r => r[column]).Order().ToArray();
     }
 
+    private Task<Guid> CategoryAsync(string name, Guid? parent = null) => InScopeAsync(sp =>
+        sp.GetRequiredService<CatalogSetupHandler>().SaveCategoryAsync(new SaveCategoryCommand(null, name, parent)));
+
+    private Task<Guid> ItemAsync(string sku, Guid? category, BusinessArea area, ProductType type = ProductType.Stock) => InScopeAsync(sp =>
+        sp.GetRequiredService<ProductManagementHandler>().CreateAsync(new CreateProductCommand(sku, sku, null, type,
+            type == ProductType.Menu ? _order : _piece, _vat, category, null, false, null, 10, Areas: area)));
+
+    [Fact]
+    public async Task The_category_filter_offers_only_what_the_service_uses_and_finds_subcategories()
+    {
+        await SellsAsync(gadgets: true);
+        var noodles = await CategoryAsync("Test noodles");
+        var instant = await CategoryAsync("Test instant", noodles);
+        var phones = await CategoryAsync("Test phones");
+        await CategoryAsync("Test unused");
+        await ItemAsync("CANTON", instant, BusinessArea.Store);
+        await ItemAsync("LOOSE", null, BusinessArea.Store);
+        await ItemAsync("CHARGER", phones, BusinessArea.Gadgets);
+        await ItemAsync("ULAM", phones, BusinessArea.Carinderia, ProductType.Menu);
+
+        async Task<string[]> OfferedAsync(BusinessArea? area, bool stockOnly = false) =>
+            [.. (await InScopeAsync(sp => sp.GetRequiredService<ItemCategories>().ListAsync(area, stockOnly: stockOnly))).Select(c => c.Name)];
+        (await OfferedAsync(BusinessArea.Store)).ShouldBe(["Test noodles", "No category"]);
+        (await OfferedAsync(BusinessArea.Gadgets)).ShouldBe(["Test phones"]);
+        (await OfferedAsync(BusinessArea.Carinderia)).ShouldBe(["Test phones"]);
+        (await OfferedAsync(BusinessArea.Carinderia, stockOnly: true)).ShouldBeEmpty();
+
+        async Task<string[]> FoundAsync(Guid category) =>
+            [.. (await InScopeAsync(sp => sp.GetRequiredService<ProductLookup>().SearchAsync(null, category, area: BusinessArea.Store))).Select(p => p.Sku)];
+        (await FoundAsync(noodles)).ShouldBe(["CANTON"]);
+        (await FoundAsync(CategoryTree.NoCategory)).ShouldBe(["LOOSE"]);
+        (await InScopeAsync(sp => sp.GetRequiredService<ItemCategories>().ItemsOfAsync(noodles))).Count.ShouldBe(1);
+
+        var tiles = await InScopeAsync(sp => sp.GetRequiredService<TillService>().ListTilesAsync(null, null, only: BusinessArea.Gadgets));
+        tiles.Select(t => t.Name).ShouldBe(["CHARGER"]);
+        (await InScopeAsync(sp => sp.GetRequiredService<TillService>().ListCategoriesAsync(area: BusinessArea.Gadgets))).Select(c => c.Name).ShouldBe(["Test phones"]);
+    }
+
+    [Fact]
+    public async Task Stock_puts_out_and_low_items_first()
+    {
+        await SellsAsync();
+        var full = await ProductAsync("AFULL");
+        await ReceiveAsync(full, 50, 10);
+        var low = await ProductAsync("BLOW");
+        await ReceiveAsync(low, 2, 10);
+        await DoAsync(sp => sp.GetRequiredService<InventoryHandler>().SetReorderLevelAsync(new SetReorderLevelCommand(low, 5)));
+        await ProductAsync("COUT");
+
+        var rows = (await InScopeAsync(sp => sp.GetRequiredService<InventoryQueries>().ListStockAsync(null, lowFirst: true))).Rows;
+        rows.Last().Sku.ShouldBe("AFULL");
+        rows.Select(r => r.Sku).ShouldBe(["COUT", "BLOW", "AFULL"]);
+    }
+
     [Fact]
     public async Task Each_business_lists_receives_and_counts_its_own_items()
     {

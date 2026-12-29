@@ -235,7 +235,7 @@ public sealed class LastPieceCheck(
         if (answer is null)
         {
             return new LastPieceOutcome(almostOut.Select(i => new LastPieceNote(i.ProductId, names[i.ProductId],
-                $"This till is offline and shows {Number(onHand[i.ProductId])} left. Another till may be selling it too.",
+                $"This counter is offline and shows {Number(onHand[i.ProductId])} left. Another counter may be selling it too.",
                 rules.OfflineNeedsManager)).ToList(), asked);
         }
 
@@ -248,8 +248,8 @@ public sealed class LastPieceCheck(
     {
         ( <= 0, > 0) => $"The last piece is being sold on {a.HeldBy}.",
         (_, > 0) => $"Only {Number(a.Available)} left. {Number(a.HeldByOthers)} more being sold on {a.HeldBy}.",
-        ( <= 0, _) => "None left in the store's stock.",
-        _ => $"Only {Number(a.Available)} left in the store's stock.",
+        ( <= 0, _) => "None left in the branch's stock.",
+        _ => $"Only {Number(a.Available)} left in the branch's stock.",
     };
 
     private static Dictionary<Guid, string> Names(PricedCart? cart) => (cart?.Lines ?? []).GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.First().Name);

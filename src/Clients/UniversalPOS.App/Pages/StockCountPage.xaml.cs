@@ -18,6 +18,7 @@ public partial class StockCountPage : ContentPage, IQueryAttributable
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
         ArgumentNullException.ThrowIfNull(query);
+        _viewModel.Area = query.AreaOf();
         _id = query.TryGetValue(Routes.IdParameter, out var value) && value is Guid id ? id : Guid.Empty;
     }
 

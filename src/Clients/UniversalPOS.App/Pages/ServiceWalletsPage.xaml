@@ -7,12 +7,13 @@
              Title="Wallets &amp; fees">
     <ScrollView>
         <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="900">
-            <Label Text="Store wallets &amp; fees" Style="{StaticResource Title}" />
-            <Label Text="Each store wallet's float goes down with cash-ins, loads and bills, and up with cash-outs. Top up, withdraw, or match it to what the app shows."
-                   Style="{StaticResource Caption}" />
+            <Label Text="Wallets &amp; fees" Style="{StaticResource Title}" IsVisible="{Binding ShowHeading}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource SuccessText}" IsVisible="{Binding HasInfo}" />
 
+            <VerticalStackLayout Spacing="12" IsVisible="{Binding ShowWallets}">
+            <Label Text="A wallet goes down with cash-ins, loads and bills, and up with cash-outs. Top up, withdraw, or match it to what the wallet app shows."
+                   Style="{StaticResource Caption}" />
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Wallets}" Spacing="8">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="vm:WalletListRow">
@@ -45,7 +46,7 @@
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
-            <Button Text="Add a store wallet" Style="{StaticResource SecondaryButton}" Command="{Binding AddWalletCommand}" HorizontalOptions="Start" />
+            <Button Text="Add a wallet" Style="{StaticResource SecondaryButton}" Command="{Binding AddWalletCommand}" HorizontalOptions="Start" />
 
             <Label Text="{Binding EntriesTitle}" Style="{StaticResource SectionTitle}" />
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Entries}" Spacing="4">
@@ -58,30 +59,9 @@
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
+            </VerticalStackLayout>
 
-            <Border Style="{StaticResource Card}" Padding="16">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Fees" Style="{StaticResource SectionTitle}" />
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding FeeLines}" Spacing="4">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                                <Label Text="{Binding .}" />
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
-                    <HorizontalStackLayout Spacing="8">
-                        <CheckBox IsChecked="{Binding CashOutFeeDeducted}" IsEnabled="False" VerticalOptions="Center" />
-                        <Label Text="Cash-out fee is taken from the cash given" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <FlexLayout Wrap="Wrap">
-                        <Button Text="Change a fee" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding EditFeeCommand}" />
-                        <Button Text="Load commission" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding SetCommissionCommand}" />
-                        <Button Text="Switch cash-out fee" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding ToggleCashOutFeeCommand}" />
-                    </FlexLayout>
-                </VerticalStackLayout>
-            </Border>
-
-            <Border Style="{StaticResource Card}" Padding="16">
+            <Border Style="{StaticResource Card}" Padding="16" IsVisible="{Binding ShowServices}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Services offered" Style="{StaticResource SectionTitle}" />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding ServiceLines}" Spacing="4">
@@ -95,6 +75,37 @@
                         <Button Text="Add a service" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding AddServiceCommand}" />
                         <Button Text="Hide a service" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding HideServiceCommand}" />
                     </FlexLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Padding="16" IsVisible="{Binding ShowServices}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Fees" Style="{StaticResource SectionTitle}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding FeeLines}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Label Text="{Binding .}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <FlexLayout Wrap="Wrap">
+                        <Button Text="Change a fee" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding EditFeeCommand}" />
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Padding="16" IsVisible="{Binding ShowSettings}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Cash-out fee and load commission" Style="{StaticResource SectionTitle}" />
+                    <HorizontalStackLayout Spacing="8">
+                        <CheckBox IsChecked="{Binding CashOutFeeDeducted}" IsEnabled="False" VerticalOptions="Center" />
+                        <Label Text="Cash-out fee is taken from the cash given" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <FlexLayout Wrap="Wrap">
+                        <Button Text="Switch cash-out fee" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding ToggleCashOutFeeCommand}" />
+                        <Button Text="Load commission" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding SetCommissionCommand}" />
+                    </FlexLayout>
+                    <Label Text="The low-balance warning is set on each wallet, under Wallets." Style="{StaticResource Caption}" />
                 </VerticalStackLayout>
             </Border>
         </VerticalStackLayout>

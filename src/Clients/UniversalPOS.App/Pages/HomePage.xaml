@@ -86,9 +86,9 @@
                 </Grid>
             </Border>
 
-            <!-- One card per business when the store runs several (docs/SPRINT-15.md): open it, or sell in it straight away. -->
+            <!-- One card per service when the branch runs several (docs/SPRINT-15.md): open it, or sell in it straight away. -->
             <VerticalStackLayout Spacing="10" IsVisible="{Binding HasBusinesses}">
-                <Label Text="Your businesses" Style="{StaticResource SectionTitle}" />
+                <Label Text="Your services" Style="{StaticResource SectionTitle}" />
                 <FlexLayout Wrap="Wrap" Margin="0,0,-12,-12" BindableLayout.ItemsSource="{Binding Businesses}">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="ui:BusinessHub">
@@ -99,10 +99,10 @@
                                         <Label Grid.Column="1" Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="18" TextColor="{StaticResource Heading}" VerticalOptions="Center" />
                                     </Grid>
                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                        <Button Text="{Binding SellText}" Padding="8,4" CommandParameter="{Binding SellLocation}"
+                                        <Button Text="{Binding SellText}" Padding="8,4" CommandParameter="{Binding .}"
                                                 IsVisible="{Binding CanSell, Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, x:DataType=vm:HomeViewModel}"
-                                                Command="{Binding GoCommand, Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, x:DataType=vm:HomeViewModel}" />
-                                        <Button Grid.Column="1" Text="Open" Padding="8,4" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding Route}"
+                                                Command="{Binding SellInCommand, Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, x:DataType=vm:HomeViewModel}" />
+                                        <Button Grid.Column="1" Text="Open" Padding="8,4" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding Menu.Key}"
                                                 SemanticProperties.Description="{Binding Title, StringFormat='Open {0}'}"
                                                 Command="{Binding GoCommand, Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, x:DataType=vm:HomeViewModel}" />
                                     </Grid>
@@ -163,8 +163,8 @@
                     <Button Style="{StaticResource Quick}" BackgroundColor="{StaticResource Accent}" TextColor="White" BorderWidth="0"
                             Text="+ Add product" Command="{Binding GoCommand}" CommandParameter="productedit"
                             IsVisible="{Binding CanManageCatalog}" />
-                    <Button Style="{StaticResource Quick}" Text="Receive stock" Command="{Binding GoCommand}" CommandParameter="stockdocuments"
-                            IsVisible="{Binding CanUseStockDocuments}" />
+                    <Button Style="{StaticResource Quick}" Text="Receive delivery" Command="{Binding ReceiveCommand}"
+                            IsVisible="{Binding CanReceive}" />
                     <Button Style="{StaticResource Quick}" Text="Today's sales" Command="{Binding GoCommand}" CommandParameter="sales"
                             IsVisible="{Binding CanSell}" />
                     <Button Style="{StaticResource Quick}" Text="X- and Z-readings" Command="{Binding GoCommand}" CommandParameter="readings"

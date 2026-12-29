@@ -118,7 +118,7 @@ public static class BackupTexts
     {
         var m = outcome.Manifest;
         var text = outcome.Mode == RestoreMode.CopyMasterData
-            ? $"Products, customers, suppliers, users and settings of {m.BusinessName} were copied. This device is a new terminal with its own "
+            ? $"Products, customers, suppliers, users and settings of {m.BusinessName} were copied. This device is a new counter with its own "
               + "numbers; it has none of the other device's sales or stock. Sign in with the same username and PIN as on the other device."
             : $"Everything from {m.DeviceName} ({m.BusinessName}, saved {m.CreatedAt.ToLocalTime():MMM d, yyyy h:mm tt}) is on this device now, "
               + "and it continues the same numbers. Sign in with the same username and PIN as before.";
@@ -130,7 +130,7 @@ public static class BackupTexts
 
         if (outcome.Mode == RestoreMode.Everything)
         {
-            text += " If the business was linked to a cloud account, link this device again under Settings › Cloud account.";
+            text += " If the business was linked to a cloud account, link this device again under App settings › Cloud account.";
         }
 
         return text;

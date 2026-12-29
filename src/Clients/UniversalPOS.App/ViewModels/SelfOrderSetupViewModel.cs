@@ -198,7 +198,7 @@ public sealed partial class SelfOrderSetupViewModel(CommandRunner runner, INavig
 
         if (phones is not { Enabled: true } || addresses.Count == 0)
         {
-            ShowPoster(null, phones is { Enabled: true } ? "Connect this till to the store's Wi-Fi or network first." : string.Empty);
+            ShowPoster(null, phones is { Enabled: true } ? "Connect this counter to the store's Wi-Fi or network first." : string.Empty);
             return;
         }
 
@@ -206,7 +206,7 @@ public sealed partial class SelfOrderSetupViewModel(CommandRunner runner, INavig
         _posterAddress = phones.Address is { } printed && addresses.Contains(printed) ? printed : addresses[0];
         if (phones.Address is not null && phones.Address != _posterAddress)
         {
-            AddressWarning = $"This till's address changed from {phones.Address} to {_posterAddress}. The QR code you printed does not work now. Print it again, and ask whoever set up your router to keep the address the same.";
+            AddressWarning = $"This counter's address changed from {phones.Address} to {_posterAddress}. The QR code you printed does not work now. Print it again, and ask whoever set up your router to keep the address the same.";
         }
 
         var (store, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<SelfOrderDesk>().StoreNameAsync());

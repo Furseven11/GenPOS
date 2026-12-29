@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<StartupUpgradeHandler>();
         services.AddScoped<CatalogSetupHandler>();
         services.AddScoped<BusinessAreas>();
+        services.AddScoped<ItemCategories>();
         services.AddScoped<ProductLookup>();
         services.AddScoped<ProductManagementHandler>();
         services.AddScoped<PriceManagementHandler>();

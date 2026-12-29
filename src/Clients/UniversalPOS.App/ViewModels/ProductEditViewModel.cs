@@ -6,8 +6,11 @@ using Microsoft.Extensions.Logging;
 using UniversalPOS.App.Services;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Catalog;
-using UniversalPOS.Application.Sales;
+using UniversalPOS.Application.Food;
 using UniversalPOS.Application.Identity;
+using UniversalPOS.Application.Inventory;
+using UniversalPOS.Application.Navigation;
+using UniversalPOS.Application.Sales;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Gadgets;
 using Permissions = UniversalPOS.Domain.Identity.Permissions;
@@ -119,7 +122,189 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
     public bool IsExisting => ProductId is not null;
 
-    public string Heading => IsNew ? "Add product" : "Edit product";
+    public string Heading => IsNew ? "Add product" : Name;
+
+    public string SubHeading => $"SKU {Sku}" + (IsActive ? string.Empty : " · INACTIVE, not for sale");
+
+    /// <summary>The service the page was opened from; its example is in the empty name box.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NameExample))]
+    public partial BusinessArea? Area { get; set; }
+
+    public string NameExample => ServiceMenu.Example(Area, TypeOf(SelectedType) == ProductType.Menu);
+
+    // ---- Change price and Add stock, on top of the page (docs/SPRINT-25.md) -------------------------------------------
+
+    /// <summary>The price people look for: of the base unit, or of the first unit that has one.</summary>
+    [ObservableProperty]
+    public partial string PriceText { get; set; } = string.Empty;
+
+    /// <summary>The prices of the other units, one per line.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOtherPrices))]
+    public partial string OtherPrices { get; set; } = string.Empty;
+
+    public bool HasOtherPrices => OtherPrices.Length > 0;
+
+    [ObservableProperty]
+    public partial bool IsPricing { get; set; }
+
+    /// <summary>Only one of the two boxes is open, so the button to save is never far.</summary>
+    [RelayCommand]
+    private void ChangePrice()
+    {
+        IsPricing = !IsPricing;
+        IsAdding = false;
+    }
+
+    [ObservableProperty]
+    public partial bool IsAdding { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanReceive { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanAdjust { get; set; }
+
+    [ObservableProperty]
+    public partial Option? AddUnit { get; set; }
+
+    [ObservableProperty]
+    public partial string AddQuantity { get; set; } = string.Empty;
+
+    /// <summary>Blank keeps the cost it has now.</summary>
+    [ObservableProperty]
+    public partial string AddCost { get; set; } = string.Empty;
+
+    public SerialBox AddSerials { get; } = new();
+
+    [RelayCommand]
+    private void OpenAddStock()
+    {
+        IsAdding = !IsAdding;
+        IsPricing = false;
+        if (IsAdding && ShowGadget && SerialKindIndex > 0)
+        {
+            AddSerials.Changed -= OnAddSerialsChanged;
+            AddSerials.Changed += OnAddSerialsChanged;
+            AddSerials.Open((SerialTracking)SerialKindIndex);
+        }
+        else
+        {
+            AddSerials.Close();
+        }
+    }
+
+    /// <summary>One scan is one piece, so the quantity follows; it can still be typed higher when some are scanned later.</summary>
+    private void OnAddSerialsChanged(object? sender, EventArgs e)
+    {
+        var pieces = AddSerials.Items.Count;
+        if (!Numbers.TryParse(AddQuantity, out var now) || now < pieces || now == pieces + 1)
+        {
+            AddQuantity = pieces == 0 ? string.Empty : Numbers.Quantity(pieces);
+        }
+    }
+
+    [RelayCommand]
+    private async Task AddStockAsync()
+    {
+        if (ProductId is not { } id || AddUnit is not { } unit)
+        {
+            return;
+        }
+
+        if (!Numbers.TryParse(AddQuantity, out var quantity) || quantity <= 0)
+        {
+            ErrorMessage = "Type how many you are adding.";
+            return;
+        }
+
+        decimal? cost = null;
+        if (!string.IsNullOrWhiteSpace(AddCost))
+        {
+            if (!Numbers.TryParse(AddCost, out var typed) || typed < 0)
+            {
+                ErrorMessage = $"Type the cost of one {unit.Title} as a number, or leave it blank.";
+                return;
+            }
+
+            cost = typed;
+        }
+
+        var serials = AddSerials.IsOn ? AddSerials.Texts : null;
+        var saved = await RunAsync((sp, approvalId) => sp.GetRequiredService<InventoryHandler>()
+            .AddStockAsync(new AddStockCommand(id, unit.Id, quantity, cost, serials, approvalId)));
+        if (saved is null)
+        {
+            return;
+        }
+
+        AddQuantity = AddCost = string.Empty;
+        AddSerials.Close();
+        IsAdding = false;
+        await LoadStockAsync();
+        Notify.Show(NoticeKind.Success, $"Added {Numbers.Quantity(quantity)} {unit.Title}. Now {StockText}. Saved as {saved.Number}.", Name);
+    }
+
+    [RelayCommand]
+    private Task CorrectStockAsync() => ProductId is { } id
+        ? navigator.GoToAsync(Routes.StockDocument, AreaQuery.With(Area, (Routes.TypeParameter, UniversalPOS.Domain.Inventory.StockDocumentType.Adjustment),
+            (Routes.ProductParameter, id)))
+        : Task.CompletedTask;
+
+    // ---- Sold out, sizes and recipe of a menu item --------------------------------------------------------------------
+
+    [ObservableProperty]
+    public partial bool IsMenuItem { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsAvailable { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool HasRecipes { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasSizes { get; set; }
+
+    [RelayCommand]
+    private async Task ToggleAvailableAsync()
+    {
+        if (ProductId is not { } id)
+        {
+            return;
+        }
+
+        var available = !IsAvailable;
+        if (await RunAsync((sp, approvalId) => (Task)sp.GetRequiredService<FoodHandler>().SetAvailabilityAsync(new SetMenuAvailabilityCommand([id], available, approvalId))))
+        {
+            IsAvailable = available;
+            Notify.Show(NoticeKind.Success, available ? $"{Name} is available." : $"{Name} is sold out.");
+        }
+    }
+
+    [RelayCommand]
+    private Task RecipeAsync() => ProductId is { } id && SelectedBaseUnit is { } unit
+        ? navigator.GoToAsync(Routes.RecipeEdit, new Dictionary<string, object> { [Routes.IdParameter] = id, [Routes.UnitParameter] = unit.Id })
+        : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task SizesAsync() => navigator.GoToAsync(Routes.ItemSizes);
+
+    private async Task LoadMenuItemAsync()
+    {
+        IsMenuItem = ProductId is not null && TypeOf(SelectedType) == ProductType.Menu;
+        if (!IsMenuItem)
+        {
+            return;
+        }
+
+        var (id, sku) = (ProductId, Sku);
+        var (menu, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<FoodHandler>().ListMenuAsync(sku));
+        IsAvailable = menu?.FirstOrDefault(m => m.ProductId == id)?.Available != false;
+        var modules = AppChrome.Current?.Modules;
+        HasRecipes = CanManage && modules?.Recipes == true;
+        HasSizes = CanSetPrices && modules?.FastFood == true;
+    }
 
     [ObservableProperty]
     public partial bool CanManage { get; set; }
@@ -276,8 +461,9 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         return n.Length <= Product.ReceiptNameMaxLength ? n : n[..Product.ReceiptNameMaxLength].TrimEnd();
     }
 
-    public async Task LoadAsync(Guid? productId, string? barcode, BusinessArea? area = null, ProductType? type = null)
+    public async Task LoadAsync(Guid? productId, string? barcode, BusinessArea? area = null, ProductType? type = null, bool addStock = false)
     {
+        Area = area;
         foreach (var hub in Areas.Count == 0 ? AppChrome.Current?.Businesses ?? [] : [])
         {
             var choice = new AreaChoice(hub);
@@ -289,6 +475,8 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         ProductId = productId;
         CanManage = session.Current?.Has(Permissions.CatalogManage) == true;
         CanSetPrices = session.Current?.Has(Permissions.PricesManage) == true || CanManage;
+        CanReceive = session.Current?.Has(Permissions.InventoryReceive) == true;
+        CanAdjust = session.Current?.Has(Permissions.InventoryAdjust) == true;
         PriceDate = DateTime.Today.AddDays(1);
         var data = await RunAsync(async (sp, _) =>
         {
@@ -346,6 +534,11 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         Show(d);
         await LoadBreaksAsync();
         await LoadStockAsync();
+        await LoadMenuItemAsync();
+        if (addStock && HasStock && CanReceive)
+        {
+            OpenAddStock();
+        }
     }
 
     private void Show(ProductDetails d)
@@ -382,14 +575,20 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
             u.Scheduled.Count == 0
                 ? null
                 : string.Join("\n", u.Scheduled.Select(s =>
-                    $"From {s.EffectiveFrom.ToLocalTime():MMM d, yyyy h:mm tt}: {(s.Amount is null ? "back to the all-stores price" : Numbers.Money(s.Amount))}"
-                    + (s.StoreList ? " (this store)" : string.Empty))),
+                    $"From {s.EffectiveFrom.ToLocalTime():MMM d, yyyy h:mm tt}: {(s.Amount is null ? "back to the all-branches price" : Numbers.Money(s.Amount))}"
+                    + (s.StoreList ? " (this branch)" : string.Empty))),
             u.IsBase)));
         Replace(BarcodeRows, d.Barcodes.Select(b => new ProductBarcodeRow(b.Code, b.UnitCode)));
         Replace(ProductUnits, d.Units.Select(u => new Option(u.UnitId, u.UnitCode)));
         BarcodeUnit = ProductUnits.FirstOrDefault(u => u.Id == BarcodeUnit?.Id) ?? ProductUnits.FirstOrDefault();
         PriceUnit = ProductUnits.FirstOrDefault(u => u.Id == PriceUnit?.Id) ?? ProductUnits.FirstOrDefault();
         BreakUnit = ProductUnits.FirstOrDefault(u => u.Id == BreakUnit?.Id) ?? ProductUnits.LastOrDefault();
+        AddUnit = ProductUnits.FirstOrDefault(u => u.Id == AddUnit?.Id) ?? ProductUnits.FirstOrDefault(u => u.Id == d.BaseUnitId) ?? ProductUnits.FirstOrDefault();
+        var main = d.Units.FirstOrDefault(u => u.IsBase && u.Price is not null) ?? d.Units.FirstOrDefault(u => u.Price is not null);
+        PriceText = main is null ? "No price yet" : $"{Numbers.Money(main.Price)} / {main.UnitCode}";
+        OtherPrices = string.Join("\n", d.Units.Where(u => u != main && u.Price is not null).Select(u => $"{Numbers.Money(u.Price)} / {u.UnitCode}"));
+        OnPropertyChanged(nameof(Heading));
+        OnPropertyChanged(nameof(SubHeading));
         PackUnit = null;
         PackQuantity = NewBarcode = NewPrice = string.Empty;
     }
@@ -398,6 +597,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
     partial void OnSelectedTypeChanged(Option? value)
     {
+        OnPropertyChanged(nameof(NameExample));
         if (IsNew && _areasFollowType)
         {
             ShowAreas(Product.DefaultAreas(TypeOf(value), SerialTracking.None));
@@ -433,7 +633,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     {
         if (u.StorePrice is not null)
         {
-            return $"{Numbers.Money(u.StorePrice)} at this store (all stores: {Numbers.Money(u.DefaultPrice)})";
+            return $"{Numbers.Money(u.StorePrice)} at this branch (all branches: {Numbers.Money(u.DefaultPrice)})";
         }
 
         return Numbers.Money(u.DefaultPrice);
@@ -452,6 +652,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
             Show(d);
             await LoadBreaksAsync();
             await LoadStockAsync();
+            await LoadMenuItemAsync();
         }
     }
 
@@ -609,7 +810,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         var areas = ChosenAreas();
         if (areas == BusinessArea.None)
         {
-            ErrorMessage = "Choose at least one business that uses this product.";
+            ErrorMessage = "Choose at least one service that uses this product.";
             return;
         }
 
@@ -809,7 +1010,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         var settings = printerSettings.Get();
         if (!settings.CanPrint)
         {
-            ErrorMessage = "No printer is set up on this device. Set one up in Settings › Printer, or use Save as image.";
+            ErrorMessage = "No printer is set up on this device. Set one up in App settings › Receipt printer, or use Save as image.";
             return;
         }
 
@@ -979,6 +1180,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<PriceManagementHandler>().SetPriceAsync(
                 new SetPriceCommand(id, unit.Id, amount, from, forStore, approvalId))) != Guid.Empty)
         {
+            IsPricing = false;
             await ReloadAsync();
             Notify.Show(NoticeKind.Success, from is null ? "Price saved." : $"Price scheduled from {PriceDate:MMM d, yyyy}.");
         }

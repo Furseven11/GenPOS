@@ -64,7 +64,7 @@ public sealed class ReportsHandler(
         new(ReportKind.ExpenseList, "Expenses", "Expense list", false, true),
         new(ReportKind.ServicesIncome, "Services", "Services income (fees and commissions)", false, true),
         new(ReportKind.ServicesList, "Services", "Services list (e-wallet, load, bills)", false, true),
-        new(ReportKind.ServiceWallets, "Services", "Store wallet balances", false, false),
+        new(ReportKind.ServiceWallets, "Services", "Wallet balances", false, false),
         new(ReportKind.FoodByOrderType, FoodGroup, "Sales by order type (dine-in, take-out, delivery)", false, true),
         new(ReportKind.FoodByChannel, FoodGroup, "Delivery channels and commissions", false, true),
         new(ReportKind.FoodByServer, FoodGroup, "Sales by server", false, true),
@@ -153,6 +153,10 @@ public sealed class ReportsHandler(
             days,
             profit);
     }
+
+    /// <summary>The reports of E-wallet and bills, which has no products.</summary>
+    public static IReadOnlyList<ReportOption> EServiceOptions { get; } =
+        [.. Options.Where(o => o.Kind is ReportKind.ServicesIncome or ReportKind.ServicesList or ReportKind.ServiceWallets)];
 
     /// <summary>The reports of one business, in the order its screen shows them (docs/SPRINT-15.md).</summary>
     public static IReadOnlyList<ReportOption> OptionsFor(BusinessArea area)
@@ -362,7 +366,7 @@ public sealed class ReportsHandler(
                         "Over/short", "Reason"], rows,
                     Row("Total", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty,
                         M(shifts.Where(x => x.Status == CashSessionStatus.Closed).Sum(x => x.OverShort.Amount)), string.Empty),
-                    "Shifts of this terminal.");
+                    "Shifts of this counter.");
             }
 
             case ReportKind.CustomerBalances:

@@ -15,7 +15,7 @@
             <Label Text="Name" />
             <Entry Text="{Binding DisplayName}" />
 
-            <Label Text="Stores" FontAttributes="Bold" Margin="0,8,0,0" />
+            <Label Text="Branches" FontAttributes="Bold" Margin="0,8,0,0" />
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Branches}">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="vm:SelectableItem">

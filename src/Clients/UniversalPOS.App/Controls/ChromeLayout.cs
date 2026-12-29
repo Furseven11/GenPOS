@@ -5,18 +5,22 @@ using UniversalPOS.App.Services.Ui;
 namespace UniversalPOS.App.Controls;
 
 /// <summary>
-/// The app frame used as the ControlTemplate of every signed-in screen (resource "AppChrome"): a navy sidebar menu,
-/// a white top bar (back, title, store, date and time, user, Lock) and the page content. On narrow screens (the
-/// Z108 in portrait) the sidebar hides behind a menu button. The header search box sits in the top bar; on phones it
-/// opens as a row under the top bar from a search button. Layout only; the state lives in <see cref="AppChrome"/> and
+/// The app frame used as the ControlTemplate of every signed-in screen (resource "AppChrome"): the menu, a white top bar
+/// (back, title, branch, date and time, user, Lock) and the page content. A PC has the navy sidebar with every service
+/// and its tools; phones and the Z108 have a bar at the bottom with the four places, and the tools of a service as tabs
+/// under the top bar (docs/SPRINT-25.md). The header search box sits in the top bar; on phones it opens as a row under
+/// the top bar from a search button. Layout only; the state lives in <see cref="AppChrome"/> and
 /// <see cref="HeaderSearch"/>.
 /// </summary>
 public sealed class ChromeLayout : Grid
 {
-    /// <summary>Below this width the sidebar becomes a slide-over menu.</summary>
+    /// <summary>From this width the menu is the sidebar; below it, the bar at the bottom.</summary>
     public const double WideWidth = 1000;
 
-    private const double SidebarWidth = 228;
+    private const double SidebarWidth = 244;
+
+    /// <summary>Lower than this (the keyboard is open) the bottom bar and the tabs give their room to the screen.</summary>
+    private const double RoomForBars = 440;
 
     /// <summary>Below this width the search box moves out of the top bar into its own row (phones).</summary>
     private const double InlineSearchWidth = 600;
@@ -28,8 +32,9 @@ public sealed class ChromeLayout : Grid
 
     private readonly Grid _main;
     private readonly View _sidebar;
-    private readonly BoxView _shade;
-    private readonly Label _menuButton;
+    private readonly Grid _places;
+    private readonly ScrollView _tabs;
+    private readonly Border _sellSwitch;
     private readonly Label _backButton;
     private readonly Label _title;
     private readonly HorizontalStackLayout _chips;
@@ -57,7 +62,9 @@ public sealed class ChromeLayout : Grid
 
     /// <summary>Layout of the last screen, so a new screen opens already arranged instead of jumping into place.</summary>
     private static bool? s_lastWide;
-    private bool _menuOpen;
+
+    /// <summary>The route of the page this frame is around; known once it is loaded.</summary>
+    private string? _route;
 
     public ChromeLayout()
     {
@@ -66,11 +73,20 @@ public sealed class ChromeLayout : Grid
         BackgroundColor = Res("PageBackground");
 
         _sidebar = BuildSidebar(chrome);
-        _shade = new BoxView { Color = Microsoft.Maui.Graphics.Color.FromArgb("#730B1F3A"), IsVisible = false };
-        _shade.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => SetMenu(false)) });
+        _places = BuildPlaces(chrome);
+        _tabs = new ScrollView
+        {
+            Orientation = ScrollOrientation.Horizontal,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
+            BackgroundColor = Colors.White,
+            HeightRequest = 44,
+            IsVisible = false,
+        };
+        _sellSwitch = BuildSellSwitch(chrome);
 
-        _menuButton = IconButton(Symbols.Menu, () => SetMenu(!_menuOpen));
-        _backButton = IconButton(Symbols.ArrowBack, async () => await Shell.Current.GoToAsync(".."));
+        _backButton = IconButton(Symbols.ArrowBack, async () => await chrome.BackAsync());
+        SemanticProperties.SetDescription(_backButton, "Back");
+        _backButton.IsVisible = false;
         _title = new Label
         {
             FontFamily = "InterBold",
@@ -124,9 +140,9 @@ public sealed class ChromeLayout : Grid
                 new ColumnDefinition(GridLength.Auto),
             },
         };
-        _topBar.Add(_menuButton, 0);
-        _topBar.Add(_backButton, 1);
-        _topBar.Add(_title, 2);
+        _topBar.Add(_backButton, 0);
+        _topBar.Add(_title, 1);
+        _topBar.Add(_sellSwitch, 2);
         _topBar.Add(_chips, 4);
         _topBar.Add(_searchButton, 5);
         _topBar.Add(_profileButton, 6);
@@ -139,11 +155,12 @@ public sealed class ChromeLayout : Grid
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Star),
+                new RowDefinition(GridLength.Auto),
             },
         };
         _main.Add(_topBar, 0, 0);
         _main.Add(_searchRow, 0, 1);
-        var underBar = new VerticalStackLayout { Spacing = 0, Children = { new BoxView { HeightRequest = 1, Color = Res("CardBorder") }, _busy } };
+        var underBar = new VerticalStackLayout { Spacing = 0, Children = { _tabs, new BoxView { HeightRequest = 1, Color = Res("CardBorder") }, _busy } };
 #if BETA
         underBar.Insert(0, new UniversalPOS.App.Beta.BetaStrip());
 #endif
@@ -154,10 +171,10 @@ public sealed class ChromeLayout : Grid
         _main.Add(_profileShade, 0, 3);
         _main.Add(_profileMenu, 0, 3);
         _main.Add(new ToastHost(), 0, 3);
+        _main.Add(_places, 0, 4);
         _searchBox.SizeChanged += (_, _) => PlaceResults();
 
         Add(_main);
-        Add(_shade);
         Add(_sidebar);
 
         if (s_lastWide is { } lastWide)
@@ -183,7 +200,7 @@ public sealed class ChromeLayout : Grid
         var page = FindPage();
         if (page is not null)
         {
-            _title.SetBinding(Label.TextProperty, static (Page p) => p.Title, source: page);
+            ShowScreen(page);
         }
 
         if (page?.BindingContext is UniversalPOS.App.ViewModels.PageViewModel viewModel)
@@ -192,8 +209,6 @@ public sealed class ChromeLayout : Grid
             _busy.SetBinding(BusyStrip.IsSlowProperty, static (UniversalPOS.App.ViewModels.PageViewModel v) => v.IsSlow, source: viewModel);
         }
 
-        var stack = Shell.Current?.Navigation?.NavigationStack;
-        _backButton.IsVisible = stack is { Count: > 1 };
         var location = Shell.Current?.CurrentState?.Location?.OriginalString ?? string.Empty;
         AppChrome.Current?.SetActive(location);
         AppChrome.Current?.StartClock(Dispatcher);
@@ -208,6 +223,57 @@ public sealed class ChromeLayout : Grid
             }
 
             await chrome.RefreshAsync();
+        }
+    }
+
+    /// <summary>Title, Back, tabs and the Sell switch of the page on show.</summary>
+    private void ShowScreen(Page page)
+    {
+        _route = Routing.GetRoute(page);
+        var depth = Shell.Current?.Navigation?.NavigationStack?.Count ?? 0;
+
+        // Menu screens sit straight on Home and need no Back: the menu is always there.
+        _backButton.IsVisible = depth > 2;
+        var tabs = AppChrome.Current?.TabsOf(_route) ?? [];
+        if (tabs.Count > 0)
+        {
+            var row = new HorizontalStackLayout { Spacing = 0, Padding = new Thickness(4, 0) };
+            BindableLayout.SetItemTemplate(row, new DataTemplate(() => TabButton(AppChrome.Current!)));
+            BindableLayout.SetItemsSource(row, tabs);
+            row.SizeChanged += (_, _) => ShowActiveTab(row);
+            _tabs.Content = row;
+        }
+
+        var switches = AppChrome.IsSell(_route) && depth <= 2 && AppChrome.Current is { SellTitle.Length: > 0, SellChoices.Count: > 1 };
+        _sellSwitch.IsVisible = switches;
+        _title.IsVisible = !switches;
+        if (AppChrome.TitleOf(_route, true) is null)
+        {
+            _title.SetBinding(Label.TextProperty, static (Page p) => p.Title, source: page);
+        }
+
+        ShowBars();
+    }
+
+    /// <summary>Slides the tabs so that the tool on show is in view (narrow screens, long tool names).</summary>
+    private void ShowActiveTab(Layout row)
+    {
+        if (row.Children.OfType<View>().FirstOrDefault(v => v.BindingContext is NavItem { IsActive: true }) is { } tab
+            && _tabs.Width > 0 && tab.X + tab.Width > _tabs.Width)
+        {
+            _ = _tabs.ScrollToAsync(tab, ScrollToPosition.End, false);
+        }
+    }
+
+    private void ShowBars()
+    {
+        var wide = _wide == true;
+        var room = Height <= 0 || Height >= RoomForBars;
+        _places.IsVisible = !wide && room;
+        _tabs.IsVisible = !wide && room && _tabs.Content is not null;
+        if (AppChrome.TitleOf(_route, wide) is { } title)
+        {
+            _title.Text = title;
         }
     }
 
@@ -235,6 +301,7 @@ public sealed class ChromeLayout : Grid
             ApplyLayout(wide);
         }
 
+        ShowBars();
         ArrangeChips(Width);
         var inline = Width >= InlineSearchWidth;
         if (_inlineSearch != inline)
@@ -269,11 +336,13 @@ public sealed class ChromeLayout : Grid
 
         // On a phone the title gets all the space between the buttons (about 135 of 360) and may take two lines, so it is not
         // cut off; on wider screens the search box takes the spare space.
-        Grid.SetColumn(_title, inline ? 2 : 3);
+        Grid.SetColumn(_title, inline ? 1 : 3);
+        Grid.SetColumn(_sellSwitch, inline ? 2 : 3);
         _title.MaximumWidthRequest = inline ? 280 : double.PositiveInfinity;
         _title.FontSize = inline ? 20 : 16;
         _title.MaxLines = inline ? 1 : 2;
         _title.LineBreakMode = inline ? LineBreakMode.TailTruncation : LineBreakMode.WordWrap;
+        _topBar.HeightRequest = inline ? 64 : 54;
         _topBar.ColumnSpacing = inline ? 8 : 4;
         _topBar.Padding = inline ? new Thickness(12, 0, 16, 0) : new Thickness(8, 0, 12, 0);
         _profileChevron.IsVisible = inline;
@@ -440,22 +509,11 @@ public sealed class ChromeLayout : Grid
     {
         _wide = wide;
         s_lastWide = wide;
-        _menuButton.IsVisible = !wide;
         var width = Width > 0 ? Width : Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Width ?? 0;
         ArrangeChips(width);
         _main.Margin = new Thickness(wide ? SidebarWidth : 0, 0, 0, 0);
-        SetMenu(false);
-    }
-
-    private void SetMenu(bool open)
-    {
-        _menuOpen = open && _wide == false;
-        _sidebar.IsVisible = _wide == true || _menuOpen;
-        _shade.IsVisible = _menuOpen;
-        if (open)
-        {
-            SetProfileMenu(false);
-        }
+        _sidebar.IsVisible = wide;
+        ShowBars();
     }
 
     /// <summary>
@@ -643,6 +701,8 @@ public sealed class ChromeLayout : Grid
     private View BuildSidebar(AppChrome chrome)
     {
         var mark = new Image { Source = AppChrome.LogoImage, WidthRequest = 40, HeightRequest = 40 };
+        var placeText = new Label { FontSize = 12, TextColor = Res("SidebarText"), LineBreakMode = LineBreakMode.TailTruncation };
+        placeText.SetBinding(Label.TextProperty, static (AppChrome c) => c.PlaceText);
         var brand = new VerticalStackLayout
         {
             Spacing = 0,
@@ -650,11 +710,11 @@ public sealed class ChromeLayout : Grid
             Children =
             {
                 new Label { Text = chrome.Name, FontFamily = "InterBold", FontSize = 16, TextColor = Colors.White },
-                new Label { Text = chrome.By, FontSize = 11, TextColor = Res("SidebarMuted") },
+                placeText,
             },
         };
         var header = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
-                                ColumnSpacing = 10, Padding = new Thickness(8, 4, 4, 18) };
+                                ColumnSpacing = 10, Padding = new Thickness(8, 0, 4, 10) };
         header.Add(mark, 0);
         header.Add(brand, 1);
 
@@ -664,11 +724,11 @@ public sealed class ChromeLayout : Grid
 
         var footer = new VerticalStackLayout
         {
-            Padding = new Thickness(8, 12, 8, 0),
+            Padding = new Thickness(8, 8, 8, 0),
             Children =
             {
                 new Label { Text = chrome.Slogan, FontSize = 11, TextColor = Res("SidebarMuted") },
-                new Label { Text = chrome.Version, FontSize = 11, TextColor = Res("SidebarMuted") },
+                new Label { Text = $"{chrome.By} · {chrome.Version}", FontSize = 11, TextColor = Res("SidebarMuted") },
             },
         };
 
@@ -677,7 +737,7 @@ public sealed class ChromeLayout : Grid
             WidthRequest = SidebarWidth,
             HorizontalOptions = LayoutOptions.Start,
             BackgroundColor = Res("Sidebar"),
-            Padding = new Thickness(12, 16, 12, 14),
+            Padding = new Thickness(12, 14, 12, 10),
             RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) },
         };
         layout.Add(header, 0, 0);
@@ -686,45 +746,147 @@ public sealed class ChromeLayout : Grid
         return layout;
     }
 
-    private View NavRow(AppChrome chrome)
+    /// <summary>A row of the sidebar. Tools are lower, without an icon, and stand in from the service they belong to.</summary>
+    private static View NavRow(AppChrome chrome)
     {
         var row = new Border
         {
             StrokeThickness = 0,
             BackgroundColor = Colors.Transparent,
             StrokeShape = new RoundRectangle { CornerRadius = 6 },
-            Padding = new Thickness(12, 0),
-            HeightRequest = 46,
+            Padding = new Thickness(10, 0, 8, 0),
+            HeightRequest = 40,
         };
-        var icon = new AppIcon { Look = IconLook.Dark, Size = 26 };
+        row.Triggers.Add(When(typeof(Border), IsTool(), HeightRequestProperty, 34d));
+        row.Triggers.Add(When(typeof(Border), IsActive(), BackgroundColorProperty, Res("Primary")));
+
+        var icon = new AppIcon { Look = IconLook.Dark, Size = 24 };
         icon.SetBinding(AppIcon.NameProperty, static (NavItem i) => i.Icon);
-        var text = new Label { FontFamily = "InterMedium", FontSize = 15, TextColor = Res("SidebarText"), VerticalTextAlignment = TextAlignment.Center };
+        icon.Triggers.Add(When(typeof(AppIcon), IsTool(), OpacityProperty, 0d));
+        var text = new Label { FontFamily = "InterMedium", FontSize = 14, TextColor = Res("SidebarText"), VerticalTextAlignment = TextAlignment.Center,
+                               LineBreakMode = LineBreakMode.TailTruncation };
         text.SetBinding(Label.TextProperty, static (NavItem i) => i.Title);
-        var grid = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) }, ColumnSpacing = 12 };
+        text.Triggers.Add(When(typeof(Label), IsTool(), Label.FontSizeProperty, 13.5d));
+        text.Triggers.Add(When(typeof(Label), IsOpen(), Label.TextColorProperty, Colors.White));
+        text.Triggers.Add(When(typeof(Label), IsActive(), Label.TextColorProperty, Colors.White));
+        var arrow = new Label { FontFamily = Symbols.FontFamily, FontSize = 18, Text = Symbols.ChevronRight, TextColor = Res("SidebarMuted"),
+                                VerticalTextAlignment = TextAlignment.Center };
+        arrow.SetBinding(IsVisibleProperty, static (NavItem i) => i.IsService);
+        arrow.Triggers.Add(When(typeof(Label), IsOpen(), Label.TextProperty, Symbols.ExpandMore));
+        var grid = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+            ColumnSpacing = 8,
+        };
         grid.Add(icon, 0);
         grid.Add(text, 1);
+        grid.Add(arrow, 2);
         row.Content = grid;
-
-        var active = new DataTrigger(typeof(Border)) { Binding = BindingBase.Create(static (NavItem i) => i.IsActive), Value = true };
-        active.Setters.Add(new Setter { Property = BackgroundColorProperty, Value = Res("Primary") });
-        row.Triggers.Add(active);
-        var activeText = new DataTrigger(typeof(Label)) { Binding = BindingBase.Create(static (NavItem i) => i.IsActive), Value = true };
-        activeText.Setters.Add(new Setter { Property = Label.TextColorProperty, Value = Colors.White });
-        text.Triggers.Add(activeText);
 
         var tap = new TapGestureRecognizer { Command = chrome.GoCommand };
         tap.SetBinding(TapGestureRecognizer.CommandParameterProperty, static (NavItem i) => i);
-        tap.Tapped += (_, _) => SetMenu(false);
         row.GestureRecognizers.Add(tap);
 
-        // The first row of a group carries its name ("Your businesses", "Whole business").
+        // The first row of a group carries its name ("Manage", "Whole business").
         var heading = new Label { FontFamily = "InterSemiBold", FontSize = 11, CharacterSpacing = 0.6, TextTransform = TextTransform.Uppercase,
-                                  TextColor = Res("SidebarMuted"), Margin = new Thickness(12, 14, 8, 6) };
+                                  TextColor = Res("SidebarMuted"), Margin = new Thickness(12, 12, 8, 4) };
         heading.SetBinding(Label.TextProperty, static (NavItem i) => i.Heading);
         heading.SetBinding(IsVisibleProperty, static (NavItem i) => i.HasHeading);
         var item = new VerticalStackLayout { Spacing = 0, Children = { heading, row } };
         item.SetBinding(IsVisibleProperty, static (NavItem i) => i.IsVisible);
         return item;
+    }
+
+    private static BindingBase IsTool() => BindingBase.Create(static (NavItem i) => i.IsTool);
+
+    private static BindingBase IsOpen() => BindingBase.Create(static (NavItem i) => i.IsOpen);
+
+    private static BindingBase IsActive() => BindingBase.Create(static (NavItem i) => i.IsActive);
+
+    /// <summary>Sets a property while the binding is true.</summary>
+    private static DataTrigger When(Type target, BindingBase isTrue, BindableProperty property, object value)
+    {
+        var trigger = new DataTrigger(target) { Binding = isTrue, Value = true };
+        trigger.Setters.Add(new Setter { Property = property, Value = value });
+        return trigger;
+    }
+
+    /// <summary>The bar at the bottom of phones and the Z108: Home, Sell, Manage, Whole business.</summary>
+    private static Grid BuildPlaces(AppChrome chrome)
+    {
+        var bar = new Grid { HeightRequest = 56, BackgroundColor = Colors.White, IsVisible = false };
+        var column = 0;
+        foreach (var place in chrome.Places)
+        {
+            bar.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            var icon = new AppIcon { Name = place.Icon, Size = 24 };
+            var text = new Label { Text = place.Title, FontFamily = "InterMedium", FontSize = 11, TextColor = Res("Muted"),
+                                   HorizontalTextAlignment = TextAlignment.Center, LineBreakMode = LineBreakMode.TailTruncation };
+            text.Triggers.Add(When(typeof(Label), IsActive(), Label.TextColorProperty, Res("Primary")));
+            text.Triggers.Add(When(typeof(Label), IsActive(), Label.FontFamilyProperty, "InterBold"));
+            var mark = new BoxView { HeightRequest = 3, Color = Colors.Transparent, VerticalOptions = LayoutOptions.Start };
+            mark.Triggers.Add(When(typeof(BoxView), IsActive(), BoxView.ColorProperty, Res("Primary")));
+            var button = new Grid
+            {
+                BindingContext = place,
+                BackgroundColor = Colors.Transparent,
+                Children = { mark, new VerticalStackLayout { Spacing = 1, VerticalOptions = LayoutOptions.Center, Children = { icon, text } } },
+            };
+            button.SetBinding(IsVisibleProperty, static (NavItem i) => i.IsVisible);
+            button.GestureRecognizers.Add(new TapGestureRecognizer { Command = chrome.GoCommand, CommandParameter = place });
+            SemanticProperties.SetDescription(button, place.Title);
+            bar.Add(button, column++);
+        }
+
+        var line = new BoxView { HeightRequest = 1, Color = Res("CardBorder"), VerticalOptions = LayoutOptions.Start, InputTransparent = true };
+        Grid.SetColumnSpan(line, column);
+        bar.Insert(0, line);
+        return bar;
+    }
+
+    /// <summary>One tool of the service, above its screens on phones and the Z108.</summary>
+    private static View TabButton(AppChrome chrome)
+    {
+        var text = new Label { FontFamily = "InterSemiBold", FontSize = 14, TextColor = Res("Muted"), Padding = new Thickness(9, 0),
+                               VerticalTextAlignment = TextAlignment.Center, HorizontalTextAlignment = TextAlignment.Center };
+        text.SetBinding(Label.TextProperty, static (NavItem i) => i.Title);
+        text.Triggers.Add(When(typeof(Label), IsActive(), Label.TextColorProperty, Res("Primary")));
+        var mark = new BoxView { HeightRequest = 3, Color = Colors.Transparent, VerticalOptions = LayoutOptions.End, Margin = new Thickness(7, 0) };
+        mark.Triggers.Add(When(typeof(BoxView), IsActive(), BoxView.ColorProperty, Res("Primary")));
+        var tab = new Grid { HeightRequest = 44, BackgroundColor = Colors.Transparent, Children = { text, mark } };
+        tab.SetBinding(IsVisibleProperty, static (NavItem i) => i.IsAllowed);
+        var tap = new TapGestureRecognizer { Command = chrome.GoCommand };
+        tap.SetBinding(TapGestureRecognizer.CommandParameterProperty, static (NavItem i) => i);
+        tab.GestureRecognizers.Add(tap);
+        return tab;
+    }
+
+    /// <summary>"Store ▾" in the top bar of Sell, when this counter sells more than one kind of thing.</summary>
+    private static Border BuildSellSwitch(AppChrome chrome)
+    {
+        var text = new Label { FontFamily = "InterBold", FontSize = 16, TextColor = Res("Primary"), VerticalTextAlignment = TextAlignment.Center,
+                               LineBreakMode = LineBreakMode.TailTruncation };
+        text.SetBinding(Label.TextProperty, static (AppChrome c) => c.SellTitle, stringFormat: "Sell: {0}");
+        var arrow = new Label { Text = Symbols.ExpandMore, FontFamily = Symbols.FontFamily, FontSize = 20, TextColor = Res("Primary"),
+                                VerticalTextAlignment = TextAlignment.Center };
+        var grid = new Grid { ColumnSpacing = 4, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
+        grid.Add(text, 0);
+        grid.Add(arrow, 1);
+        var button = new Border
+        {
+            BackgroundColor = Res("PrimarySoft"),
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = 6 },
+            Padding = new Thickness(10, 0, 6, 0),
+            HeightRequest = 40,
+            HorizontalOptions = LayoutOptions.Start,
+            VerticalOptions = LayoutOptions.Center,
+            IsVisible = false,
+            Content = grid,
+        };
+        button.GestureRecognizers.Add(new TapGestureRecognizer { Command = chrome.SwitchSellCommand });
+        SemanticProperties.SetDescription(button, "Change what you sell");
+        return button;
     }
 
     private static Label IconButton(string glyph, Action action)
