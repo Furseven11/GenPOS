@@ -7,7 +7,7 @@
 @inject IConfiguration Settings
 
 <a class="skip-link" href="@(Nav.ToBaseRelativePath(Nav.Uri).Split('#')[0])#content">Skip to the page</a>
-<div class="shell @(Slim ? "shell--slim" : null)" data-shell>
+<div class="shell shell--owner @(Slim ? "shell--slim" : null)" data-shell>
     <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Open menu" />
     <aside class="sidebar">
         <div class="brand-row brand-row--nav">
@@ -18,6 +18,9 @@
             </div>
             <label for="nav-toggle" class="icon-button nav-close" aria-label="Close menu"><Icon Name="close" /></label>
         </div>
+        <button type="button" class="quick-open quick-open--nav" data-quick-open aria-haspopup="dialog" title="@(Slim ? "Search or go to (Ctrl K)" : null)">
+            <Icon Name="search" Look="dark" /><span class="nav-text">Search or go to</span><kbd class="nav-text">Ctrl K</kbd>
+        </button>
         <nav class="nav" aria-label="Main">
             @foreach (var group in PortalMenu.Pages.Where(Shown).GroupBy(p => p.Group))
             {
@@ -56,38 +59,19 @@
             }
         </nav>
         <div class="nav-foot">
-            <p class="nav-note nav-text">@(Central ? "Changes made here reach every counter on its next sync." : "Products, prices and staff are changed on your counter.")</p>
-            <p class="nav-note nav-text">Version @PortalVersion.Text(Settings[PortalVersion.Setting])</p>
-            <button type="button" class="nav-item nav-slim" data-slim aria-pressed="@(Slim ? "true" : "false")" title="@(Slim ? "Widen the menu" : null)">
-                <Icon Name="@(Slim ? "left_panel_open" : "left_panel_close")" /><span class="nav-text">Narrow the menu</span>
-            </button>
-        </div>
-    </aside>
-    <label for="nav-toggle" class="nav-shade" aria-hidden="true"></label>
-    <div class="main">
-        <header class="topbar">
-            <label for="nav-toggle" class="icon-button nav-open" aria-label="Menu"><Icon Name="menu" /></label>
-            <div class="crumbs">
-                <span class="crumb-business">@Business</span>
-                @if (Here is not null)
-                {
-                    <Icon Name="chevron_right" />
-                    <span class="crumb-page">@Here.Name</span>
-                }
-            </div>
-            <button type="button" class="quick-open" data-quick-open aria-haspopup="dialog">
-                <Icon Name="search" /><span>Search or go to</span><kbd>Ctrl K</kbd>
-            </button>
-            <details class="menu menu--right" data-menu>
-                <summary class="user-button" aria-label="Your account">
+            <details class="menu menu--up" data-menu>
+                <summary class="account" aria-label="Your account" title="@(Slim ? Business : null)">
                     <span class="avatar" aria-hidden="true">@PortalMenu.Initials(UserName)</span>
-                    <span class="topbar-name">@UserName</span>
-                    <Icon Name="expand_more" />
+                    <span class="account-names nav-text">
+                        <strong>@Business</strong>
+                        @if (!SameName) { <span>@UserName</span> }
+                    </span>
+                    <span class="nav-text"><Icon Name="expand_less" /></span>
                 </summary>
                 <div class="menu-pop">
                     <div class="menu-head">
-                        <strong>@UserName</strong>
-                        @if (Email.Length > 0 && Email != UserName) { <span class="muted small">@Email</span> }
+                        @if (!SameName) { <strong>@UserName</strong> }
+                        @if (Email.Length > 0 && Email != UserName) { <span class="muted small account-email">@Email</span> }
                         @if (PlanName is not null) { <span class="muted small">Plan: @PlanName</span> }
                     </div>
                     <a class="menu-item" href="devices">Plan and counters</a>
@@ -98,6 +82,21 @@
                     </form>
                 </div>
             </details>
+            <div class="nav-end">
+                <span class="nav-note nav-text">Version @PortalVersion.Text(Settings[PortalVersion.Setting])</span>
+                <button type="button" class="nav-item nav-slim" data-slim aria-label="Narrow menu" aria-pressed="@(Slim ? "true" : "false")" title="Narrow or widen the menu">
+                    <Icon Name="@(Slim ? "left_panel_open" : "left_panel_close")" />
+                </button>
+            </div>
+        </div>
+    </aside>
+    <label for="nav-toggle" class="nav-shade" aria-hidden="true"></label>
+    <div class="main">
+        @* Phones and tablets only: a computer has the search and the account in the menu, so its pages start at the top. *@
+        <header class="topbar">
+            <label for="nav-toggle" class="icon-button nav-open" aria-label="Menu"><Icon Name="menu" /></label>
+            <span class="topbar-title">@Business</span>
+            <button type="button" class="quick-open" data-quick-open aria-haspopup="dialog" aria-label="Search or go to"><Icon Name="search" /></button>
         </header>
         <main class="content" id="content" tabindex="-1">
             @if (Loaded && Visit is not null && Here?.Href != "support-access")
@@ -169,6 +168,9 @@
     private string Email { get; set; } = string.Empty;
 
     private string Business { get; set; } = "Your business";
+
+    /// <summary>Many owners give their own name as the business name: it is then shown once.</summary>
+    private bool SameName => string.Equals(Business.Trim(), UserName.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private bool Central { get; set; } = true;
 
