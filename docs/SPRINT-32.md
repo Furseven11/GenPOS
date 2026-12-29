@@ -7,10 +7,10 @@ and the remark is only words. Change class: **minor**. Migration `S32_DeliveryDr
 ## What the owner sees
 
 - **Scan barcodes one after another**: each scan (USB or Bluetooth scanner, or typed and Enter) adds the item to the list and the box is ready for the
-  next. *Use the camera* does the same with a phone or a webcam and keeps reading until *Done*. An item already on the list is shown, not added
+  next. The barcode icon in the box (as on the app's Sell screen) opens the camera and does the same with a phone or a webcam and keeps reading until *Done*. An item already on the list is shown, not added
   twice. An item with serial numbers is refused: it is received on a counter.
-- **A barcode that is not in the products** goes on the list with *Add product*. *New product* also stands above the list. Both open a pop-up; the delivery
-  behind it keeps everything typed, and the new product (its pack, when one was entered) lands on its line.
+- **A scanned barcode that is not in the products** asks at once: *Add now* opens the form with the barcode filled in, *Skip* leaves it off the list. Codes
+  scanned meanwhile wait in line, and the camera opens again afterwards. One typed on a line gets *Add product* beside it. The delivery behind the form keeps everything typed, and the new product (its pack, when one was entered) lands on its line.
 - **Finish later**: the list is kept on the server about a second after each change, also half filled in. *Unfinished deliveries* on the same page
   opens it again, on any device, or throws it away. Nothing is in the stock before *Receive into stock*.
 - **×** takes an item off the list at once, with *Undo*. **Remark** (120 characters) shows on the delivery's record.

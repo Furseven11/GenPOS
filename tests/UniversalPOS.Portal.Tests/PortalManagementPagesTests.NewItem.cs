@@ -88,6 +88,7 @@ public sealed partial class PortalManagementPagesTests
         var b = await SignedInAsync();
         var page = await b.Client.GetStringAsync("/stock/receive");
         page.ShouldContain("data-popup=\"new-item\"");
+        page.ShouldMatch("<dialog id=\"ask-new\"(?![^>]* open)"); // the question about an unknown barcode, closed until one is scanned
         var fields = new Dictionary<string, string> { ["_handler"] = "receive", ["id"] = Guid.CreateVersion7().ToString(), ["reference"] = "DR-1", ["newitem"] = "open" };
         var open = Text(await (await PostAsync(b.Client, "/stock/receive", page, fields)).Content.ReadAsStringAsync());
         open.ShouldMatch("<dialog id=\"new-item\"[^>]* open");

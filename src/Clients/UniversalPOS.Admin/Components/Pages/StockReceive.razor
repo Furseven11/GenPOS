@@ -109,19 +109,16 @@
             </div>
             @* Needs scripts, so it stays hidden without them; the boxes below take a barcode too. *@
             <div class="scan" data-scan hidden>
-                <label class="field">
-                    <span class="field-label">Scan barcodes one after another</span>
-                    <input class="input" data-scan-box autocomplete="off" maxlength="48" placeholder="Scan, or type a barcode and press Enter" enterkeyhint="done" />
-                </label>
-                <button type="button" class="btn btn-primary" data-popup="scan-camera" data-scan-camera hidden><Icon Name="photo_camera" /> Use the camera</button>
+                <button type="button" class="scan-open" data-popup="scan-camera" data-scan-camera hidden aria-label="Scan with the camera" title="Scan with the camera"><Icon Name="scan" /></button>
+                <input class="input" data-scan-box autocomplete="off" maxlength="48" placeholder="Scan or type a barcode" enterkeyhint="done" aria-label="Scan or type a barcode" />
                 <p class="scan-said" data-scan-said role="status"></p>
             </div>
-            <p class="muted small">Each scan adds the item to the list. Type quantity and cost whenever you like: the list is kept as you go. The cost is for one of the unit shown, such as one sack.</p>
+            <p class="muted small">Quantity and cost can wait: the list is kept as you go. Cost is for one of the unit shown, such as one sack.</p>
             @if (f.Services.Count > 0 || f.Categories.Count > 0)
             {
                 @* Only shortens the list of suggestions; needs scripts, so it stays hidden without them. *@
                 <div class="filters after" data-narrow="items" hidden>
-                    <span class="muted small">Show in the list:</span>
+                    <span class="muted small wide">Show in the list:</span>
                     @if (f.Services.Count > 0)
                     {
                         <select class="input" data-narrow-service aria-label="Service">
@@ -190,11 +187,32 @@
             <button type="submit" class="btn btn-secondary" name="later" value="1" formnovalidate>Finish later</button>
             <span class="muted small" data-kept role="status"></span>
         </div>
+        @if (New is not null)
+        {
+            @* A scanned barcode that is no product yet. The heading has the focus, so a scanner's Enter presses no button. *@
+            <dialog id="ask-new" class="popup" aria-labelledby="ask-new-title">
+                <fieldset class="popup-frame">
+                    <div class="popup-head">
+                        <h2 id="ask-new-title" class="card-title" tabindex="-1" data-popup-first>Not in your products yet</h2>
+                        <button type="button" class="popup-close" data-popup-close aria-label="Skip"><Icon Name="close" /></button>
+                    </div>
+                    <div class="popup-body">
+                        <p class="ask-code" data-ask-code aria-live="assertive"></p>
+                        <p>Add this product now? What you scanned so far stays on the list.</p>
+                        <p class="muted small" data-ask-more></p>
+                    </div>
+                    <div class="popup-foot">
+                        <button type="button" class="btn btn-secondary" data-popup-close>Skip</button>
+                        <button type="button" class="btn btn-primary" data-popup="new-item" data-ask-add>Add now</button>
+                    </div>
+                </fieldset>
+            </dialog>
+        }
         @* The camera (js/receive.js). A pop-up like the others; it holds no boxes. *@
         <dialog id="scan-camera" class="popup" aria-labelledby="scan-camera-title">
             <fieldset class="popup-frame">
                 <div class="popup-head">
-                    <h2 id="scan-camera-title" class="card-title">Scan with the camera</h2>
+                    <h2 id="scan-camera-title" class="card-title">Scan barcodes</h2>
                     <button type="button" class="popup-close" data-popup-close aria-label="Close"><Icon Name="close" /></button>
                 </div>
                 <div class="popup-body">

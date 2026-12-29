@@ -51,7 +51,7 @@
         row.scrollIntoView({ block: 'nearest' });
     }
 
-    /** One scanned or typed code. Returns what happened: "added", "new", "there" or "no". */
+    /** One scanned or typed code. Returns what happened: "added", "ask", "there" or "no". */
     function scan(code) {
         code = code.trim();
         if (!code) { return 'no'; }
@@ -69,6 +69,11 @@
             return 'there';
         }
 
+        if (!label && document.getElementById('ask-new')) {
+            ask(code);
+            return 'ask';
+        }
+
         const row = rows().find(function (r) { return Array.from(r.querySelectorAll('input')).every(function (b) { return !b.value.trim(); }); });
         if (!row) {
             say('The list is full (' + rows().length + ' lines). Receive this delivery, then start another.', 'warn');
@@ -81,6 +86,60 @@
         mark(row);
         if (label) { say('Added: ' + label + '. ' + count(), 'ok'); } else { say('Added ' + code + ', which is not in your products yet. ' + count(), 'warn'); }
         return label ? 'added' : 'new';
+    }
+
+    // Not a product yet: add it now, or skip it and scan on. A scanner may be faster than the answer, so they wait in line.
+    let asking = [];
+    const store = function (name, value) { if (value) { sessionStorage.setItem(name, value); } else { sessionStorage.removeItem(name); } };
+    function ask(code) {
+        if (!asking.some(function (c) { return plain(c) === plain(code); })) { asking.push(code); }
+        showAsk();
+    }
+
+    function showAsk() {
+        const dialog = document.getElementById('ask-new');
+        dialog.querySelector('[data-ask-code]').textContent = asking[0];
+        dialog.querySelector('[data-ask-add]').dataset.code = asking[0];
+        dialog.querySelector('[data-ask-more]').textContent = asking.length > 1 ? 'Then ' + (asking.length - 1) + ' more that you scanned.' : '';
+        if (dialog.open) { return; }
+        dialog.querySelector('fieldset').disabled = false;
+        dialog.dataset.start = '';
+        dialog.showModal();
+        dialog.querySelector('[data-popup-first]').focus();
+    }
+
+    // Scanning goes on while the question stands.
+    let typed = '';
+    document.addEventListener('keydown', function (e) {
+        const dialog = document.getElementById('ask-new');
+        if (!dialog || !dialog.open || !dialog.contains(e.target)) { typed = ''; return; }
+        if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey) { typed += e.key; return; }
+        if (e.key !== 'Enter') { return; }
+        if (typed.length > 3) { e.preventDefault(); scan(typed); }
+        typed = '';
+    }, true);
+
+    document.addEventListener('close', function (e) {
+        if (e.target.id === 'ask-new') {
+            const added = e.target.dataset.adding;
+            delete e.target.dataset.adding;
+            const code = asking.shift();
+            if (added) { return; }
+            say('Skipped ' + code + '. ' + count());
+            if (asking.length) { showAsk(); }
+        } else if (e.target.id === 'new-item' && !e.target.open) {
+            goOn(); // cancelled: back to scanning
+        }
+    }, true);
+
+    // After the new product is added the page comes back from the server, so what was going on is noted for it.
+    function goOn() {
+        const camera = sessionStorage.getItem('tm_scan_camera') === '1';
+        const more = JSON.parse(sessionStorage.getItem('tm_scan_more') || '[]');
+        store('tm_scan_camera');
+        store('tm_scan_more');
+        if (camera) { form().querySelector('[data-scan-camera]').click(); }
+        if (more.length) { asking = more; showAsk(); }
     }
 
     // A line that is none of the products gets a button to add it.
@@ -140,18 +199,25 @@
         if (!e.target.closest) { return; }
         const x = e.target.closest('[data-line-remove]');
         if (x) { remove(x.closest('tr')); }
-        const camera = e.target.closest('[data-scan-camera]');
-        if (camera) { openCamera(); }
+        if (e.target.closest('[data-scan-camera]')) { openCamera(); }
+        if (e.target.closest('[data-ask-add]')) { // js/portal.js has just opened the form on top
+            const dialog = document.getElementById('ask-new'), view = document.getElementById('scan-camera');
+            store('tm_scan_camera', view.open ? '1' : '');
+            store('tm_scan_more', asking.length > 1 ? JSON.stringify(asking.slice(1)) : '');
+            dialog.dataset.adding = '1';
+            dialog.close();
+            if (view.open) { view.close(); }
+        }
         if (e.target.closest('[data-scan-light]')) { light(); }
 
         // "Throw away" asks on the button itself: the second press does it.
-        const ask = e.target.closest('form[data-ask] button');
-        if (ask && !ask.dataset.sure) {
+        const away = e.target.closest('form[data-ask] button');
+        if (away && !away.dataset.sure) {
             e.preventDefault();
-            const text = ask.textContent;
-            ask.dataset.sure = '1';
-            ask.textContent = 'Yes, throw it away';
-            setTimeout(function () { delete ask.dataset.sure; ask.textContent = text; }, 5000);
+            const text = away.textContent;
+            away.dataset.sure = '1';
+            away.textContent = 'Yes, throw it away';
+            setTimeout(function () { delete away.dataset.sure; away.textContent = text; }, 5000);
         }
     });
 
@@ -318,7 +384,8 @@
         const canvas = document.createElement('canvas'), pen = canvas.getContext('2d', { willReadFrequently: true });
         let last = '', times = 0, done = '', gone = 0;
         while (turn === looking) {
-            if (video.videoWidth) {
+            const question = document.getElementById('ask-new');
+            if (video.videoWidth && !(question && question.open)) {
                 // The part inside the frame, a little wider.
                 const w = video.videoWidth, h = video.videoHeight, sh = Math.round(h * 0.6);
                 canvas.width = Math.min(w, 1000);
@@ -342,10 +409,10 @@
     function seen(what, dialog) {
         beep(what === 'added');
         if (navigator.vibrate) { navigator.vibrate(what === 'added' ? 60 : [60, 60, 60]); }
-        if (what !== 'added' && what !== 'new') { return; }
+        if (what !== 'added') { return; }
         const list = dialog.querySelector('[data-scan-last]'), line = document.createElement('li');
         const filled = rows().filter(function (r) { return itemBox(r).value.trim(); });
-        line.textContent = itemBox(document.querySelector('tr.line--here') || filled[filled.length - 1]).value + (what === 'new' ? ' (not in your products yet)' : '');
+        line.textContent = itemBox(document.querySelector('tr.line--here') || filled[filled.length - 1]).value;
         list.prepend(line);
         while (list.children.length > 4) { list.lastElementChild.remove(); }
     }
@@ -383,6 +450,9 @@
         f.querySelector('[data-scan-camera]').hidden = !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
         f.querySelectorAll('[data-line-remove]').forEach(function (b) { b.hidden = false; });
         rows().forEach(check);
+        asking = [];
+        const adding = document.getElementById('new-item');
+        if (!adding || !adding.open) { goOn(); }
     }
 
     start();
