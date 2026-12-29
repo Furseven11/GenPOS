@@ -14,15 +14,15 @@ code at every sign-in. Portal only: no migration, no new package, no app update.
 
 ## 2. Remember this device
 
-1. At the code, the owner can tick *Remember this device for 30 days*. It is only ticked beforehand if the owner
+1. At the code, the owner can tick *Remember this device for 15 days*. It is only ticked beforehand if the owner
    ticked *Remember this device* on the sign-in page. Nothing is remembered before the code is accepted.
-2. In that browser the next sign-ins ask only for the email and password, or Google. After 30 days the code is asked once more.
+2. In that browser the next sign-ins ask only for the email and password, or Google. After 15 days the code is asked once more.
 3. *Remembered devices* (account menu, top right) lists them with the last sign-in. *Forget* one, or *Sign out everywhere else* after a loss.
 
 Rules:
 
 - The password is always asked. The cookie alone opens nothing.
-- The 30 days count from the code and are not made longer by use. `PORTAL_REMEMBER_DAYS` changes them (0 = off, also for devices remembered before; at most 90).
+- The 15 days (30 until Dec 29) count from the code and are not made longer by use. `PORTAL_REMEMBER_DAYS` changes them (0 = off; at most 90). A shorter time counts at once, also for devices remembered before.
 - A new password, a sign-in reset, a new authenticator or a newly linked Google account ends every remembered device at once.
 - At most 10 per owner; the one unused the longest goes first.
 - Kept with the owner's sign-in data (Identity's `AspNetUserTokens`): hash of the secret, kind of browser ("Chrome on Windows"), dates.
@@ -43,5 +43,5 @@ Rules:
 
 ## 4. Tests in the repository
 
-`PortalRememberedDeviceTests` (asked unless ticked, other browsers and owners, changed cookies, 30 days, new password, forgetting, signing out
+`PortalRememberedDeviceTests` (asked unless ticked, other browsers and owners, changed cookies, 15 days, a shorter setting, new password, forgetting, signing out
 elsewhere, switched off) and `SignInPageTests` (logo, portfolio link).

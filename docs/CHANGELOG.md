@@ -8,7 +8,7 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - The sign-in page shows the owner's logo moving, three messages about TindahanMate that take turns, and a footer link to the
   Fourseventechnology.com portfolio (docs/SPRINT-26.md).
 - The form is a wide card with icons in the boxes, and every password box on the portal can show what is typed.
-- *Remember this device for 30 days* at the authenticator code: after that, only the email and password in that browser. *Remembered devices* in the
+- *Remember this device for 15 days* at the authenticator code: after that, only the email and password in that browser. *Remembered devices* in the
   account menu lists them, forgets one, or signs out everywhere else. A new password or a reset ends all of them.
 - No migration, no new package, no app update. No change to receipts, totals or tax. The provider portal still asks for its code every time.
 

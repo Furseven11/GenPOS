@@ -28,7 +28,7 @@ public sealed partial class PortalRememberedDeviceTests(PortalFactory factory)
         await SignOutAsync(client);
 
         (await PasswordAsync(client, email)).ShouldBe("/login/code");
-        (await client.GetStringAsync("/login/code")).ShouldContain("Remember this device for 30 days");
+        (await client.GetStringAsync("/login/code")).ShouldContain("Remember this device for 15 days");
         PathOf(await client.GetAsync("/")).ShouldBe("/login");
     }
 
@@ -96,16 +96,16 @@ public sealed partial class PortalRememberedDeviceTests(PortalFactory factory)
     }
 
     [Fact]
-    public async Task It_ends_after_30_days_however_often_it_is_used()
+    public async Task It_ends_after_15_days_however_often_it_is_used()
     {
         var clock = new MovingClock();
         await using var portal = OpenPortal(s => s.AddSingleton<IClock>(clock));
         var email = await OwnerAsync(portal);
         var match = Cookie().Match((await SignInAsync(portal, Client(portal), email, remember: true))!);
         var value = match.Groups["id"].Value + "." + match.Groups["secret"].Value;
-        clock.Ahead = TimeSpan.FromDays(29);
+        clock.Ahead = TimeSpan.FromDays(14);
         (await CodeSkippedAsync(portal, email, value)).ShouldBeTrue();
-        clock.Ahead = TimeSpan.FromDays(30) + TimeSpan.FromMinutes(1);
+        clock.Ahead = TimeSpan.FromDays(15) + TimeSpan.FromMinutes(1);
         (await CodeSkippedAsync(portal, email, value)).ShouldBeFalse();
     }
 
@@ -186,6 +186,20 @@ public sealed partial class PortalRememberedDeviceTests(PortalFactory factory)
         await PasswordAsync(client, email);
         (await client.GetStringAsync("/login/code")).ShouldNotContain("Remember this device");
         (await SignInAsync(off, client, email, remember: true)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_shorter_time_also_counts_for_devices_remembered_before()
+    {
+        var clock = new MovingClock();
+        await using var before = OpenPortal(s => s.AddSingleton<IClock>(clock)).WithWebHostBuilder(b => b.UseSetting("Portal:RememberDays", "30"));
+        var email = await OwnerAsync(before);
+        var match = Cookie().Match((await SignInAsync(before, Client(before), email, remember: true))!);
+        var cookie = match.Groups["id"].Value + "." + match.Groups["secret"].Value;
+        clock.Ahead = TimeSpan.FromDays(16);
+        (await CodeSkippedAsync(before, email, cookie)).ShouldBeTrue();
+        await using var now = OpenPortal(s => s.AddSingleton<IClock>(clock));
+        (await CodeSkippedAsync(now, email, cookie)).ShouldBeFalse();
     }
 
     [Theory]

@@ -31,8 +31,9 @@ public sealed class RememberedDeviceService(
     internal const string Store = "TindahanMate.RememberedDevice";
     private const int MostDevices = 10;
 
-    /// <summary>How long a device is remembered (<c>Portal:RememberDays</c>). 0 switches it off, also for devices remembered before.</summary>
-    public int Days { get; } = Math.Clamp(configuration.GetValue("Portal:RememberDays", 30), 0, 90);
+    /// <summary>How long a device is remembered (<c>Portal:RememberDays</c>). A shorter time counts at once, also for devices
+    /// remembered before; 0 switches it off.</summary>
+    public int Days { get; } = Math.Clamp(configuration.GetValue("Portal:RememberDays", 15), 0, 90);
 
     private bool Secure { get; } = configuration.GetValue("Portal:RequireHttps", true);
 
@@ -102,7 +103,7 @@ public sealed class RememberedDeviceService(
         ArgumentNullException.ThrowIfNull(user);
         var (now, here) = (clock.UtcNow, IdIn(http, user));
         return Days == 0 ? [] : (await EntriesAsync(user, cancellationToken)).Where(e => IsGood(e.Entry, user, now)).OrderByDescending(e => e.Entry!.Used)
-            .Select(e => new RememberedDevice(e.Id, e.Entry!.Name, e.Entry.Added, e.Entry.Used, e.Entry.Ends, e.Id == here)).ToList();
+            .Select(e => new RememberedDevice(e.Id, e.Entry!.Name, e.Entry.Added, e.Entry.Used, EndOf(e.Entry), e.Id == here)).ToList();
     }
 
     /// <summary>The code is asked there at the next sign-in. A session that is open there goes on; see <see cref="SignOutOthersAsync"/>.</summary>
@@ -149,8 +150,11 @@ public sealed class RememberedDeviceService(
     private async Task<List<(string Id, Entry? Entry)>> EntriesAsync(PortalUser user, CancellationToken cancellationToken) =>
         (await Rows(user).AsNoTracking().ToListAsync(cancellationToken)).Select(t => (t.Name, Read(t.Value))).ToList();
 
-    private static bool IsGood(Entry? entry, PortalUser user, DateTimeOffset now) =>
-        entry is not null && entry.Ends > now && Same(entry.Stamp, Hash(user.SecurityStamp));
+    /// <summary>Never later than what the setting allows now, so making it shorter also reaches the devices remembered before.</summary>
+    private DateTimeOffset EndOf(Entry entry) => entry.Added.AddDays(Days) is var end && end < entry.Ends ? end : entry.Ends;
+
+    private bool IsGood(Entry? entry, PortalUser user, DateTimeOffset now) =>
+        entry is not null && EndOf(entry) > now && Same(entry.Stamp, Hash(user.SecurityStamp));
 
     private static Entry? Read(string? value) => value is null ? null : JsonSerializer.Deserialize<Entry>(value);
 
