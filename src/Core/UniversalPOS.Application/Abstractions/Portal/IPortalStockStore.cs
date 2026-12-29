@@ -7,7 +7,11 @@ public sealed record PortalStockItem(Guid ProductId, string Sku, string Name, st
 
 /// <param name="Device">The till that made it, or null when it was made on the portal.</param>
 /// <param name="Number">The portal document's number, when it was made there.</param>
-public sealed record PortalStockEntry(Guid Id, DateTimeOffset At, string Type, decimal Delta, decimal UnitCost, string? Reason, string? Device, string? Number, Guid? DocumentId);
+public sealed record PortalStockEntry(Guid Id, DateTimeOffset At, string Type, decimal Delta, decimal UnitCost, string? Reason, string? Device, string? Number, Guid? DocumentId)
+{
+    /// <summary>The transfer between branches it belongs to.</summary>
+    public Guid? TransferId { get; init; }
+}
 
 public sealed record PortalStockDocument(Guid Id, Guid StoreId, string Number, string Type, string? Supplier, string? Reference, string? Reason, string? Notes,
     DateTimeOffset PostedAt, Guid? ReversalOfId, string? ReversedBy);

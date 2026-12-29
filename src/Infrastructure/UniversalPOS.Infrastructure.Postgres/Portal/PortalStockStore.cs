@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Portal;
+using UniversalPOS.Domain.Inventory;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 using UniversalPOS.Infrastructure.Postgres.Persistence.Records;
 
@@ -69,10 +70,13 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
                           from w in ws.DefaultIfEmpty()
                           orderby m.Seq descending
                           select new { m.Id, m.OccurredAt, m.Type, m.QuantityDelta, m.UnitCost, m.Reason, m.DeviceId, Device = d == null ? null : d.DeviceName,
-                              Number = w == null ? null : w.Number, Document = w == null ? (Guid?)null : w.Id })
+                              Number = w == null ? null : w.Number, Document = w == null ? (Guid?)null : w.Id, m.DocumentId })
             .ToListAsync(cancellationToken);
         return rows.Select(r => new PortalStockEntry(r.Id, r.OccurredAt, r.Type, r.QuantityDelta, r.UnitCost, r.Reason,
-            r.Device ?? (r.Number is null ? "A counter" : null), r.Number, r.Document)).ToList();
+            r.Device ?? (r.Number is null && r.DeviceId is not null ? "A counter" : null), r.Number, r.Document)
+        {
+            TransferId = r.Type is nameof(StockMovementType.TransferOut) or nameof(StockMovementType.TransferIn) or nameof(StockMovementType.TransferBack) ? r.DocumentId : null,
+        }).ToList();
     }
 
     public async Task<IReadOnlyList<PortalStockDocument>> DocumentsAsync(Guid tenantId, Guid? storeId, int max, CancellationToken cancellationToken = default) =>

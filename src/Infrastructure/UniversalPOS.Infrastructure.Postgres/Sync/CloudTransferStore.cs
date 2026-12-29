@@ -21,8 +21,8 @@ internal sealed class CloudTransferStore(CloudDbContext db) : ICloudTransferStor
     public async Task AppendAsync(CloudTransferEvent row, CancellationToken cancellationToken = default)
     {
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-        await LockAsync(row.TenantId, cancellationToken);
-        await InsertAsync(row, cancellationToken);
+        await LockAsync(db, row.TenantId, cancellationToken);
+        await InsertAsync(db, row, cancellationToken);
         await tx.CommitAsync(cancellationToken);
     }
 
@@ -39,7 +39,7 @@ internal sealed class CloudTransferStore(CloudDbContext db) : ICloudTransferStor
     {
         ArgumentNullException.ThrowIfNull(cancellation);
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-        await LockAsync(cancellation.TenantId, cancellationToken);
+        await LockAsync(db, cancellation.TenantId, cancellationToken);
         var known = await db.TransferEvents.AsNoTracking()
             .Where(x => x.TenantId == cancellation.TenantId && x.TransferId == cancellation.TransferId && x.EntryType != null)
             .OrderBy(x => x.Seq)
@@ -51,22 +51,25 @@ internal sealed class CloudTransferStore(CloudDbContext db) : ICloudTransferStor
         }
 
         // A receipt can be in the inbox a moment before it is filed here.
-        if (known.Count > 0 || await db.SyncInbox.AsNoTracking().AnyAsync(x => x.TenantId == cancellation.TenantId
-                && x.AggregateId == cancellation.TransferId && x.EventType == StockTransferEvents.Entry
-                && x.ProcessingStatus == CloudInboxProcessing.Pending, cancellationToken))
+        if (known.Count > 0 || await IsWaitingAsync(db, cancellation.TenantId, cancellation.TransferId, cancellationToken))
         {
             return new CancelGrant(true, Guid.Empty);
         }
 
-        await InsertAsync(cancellation, cancellationToken);
+        await InsertAsync(db, cancellation, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return new CancelGrant(false, cancellation.Id);
     }
 
-    private Task<int> LockAsync(Guid tenantId, CancellationToken ct) =>
+    /// <summary>A device uploaded something about the transfer that is not filed yet.</summary>
+    internal static Task<bool> IsWaitingAsync(CloudDbContext db, Guid tenantId, Guid transferId, CancellationToken ct) =>
+        db.SyncInbox.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.AggregateId == transferId && x.EventType == StockTransferEvents.Entry
+            && x.ProcessingStatus == CloudInboxProcessing.Pending, ct);
+
+    internal static Task<int> LockAsync(CloudDbContext db, Guid tenantId, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"transfer:" + tenantId}, 0))", ct);
 
-    private Task<int> InsertAsync(CloudTransferEvent r, CancellationToken ct) =>
+    internal static Task<int> InsertAsync(CloudDbContext db, CloudTransferEvent r, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO sync.transfer_events (id, transfer_id, tenant_id, from_branch_id, to_branch_id, kind, entry_type, device_id, payload, occurred_at,
                 received_at)

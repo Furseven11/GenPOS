@@ -1,0 +1,288 @@
+@page "/transfers/{Id:guid}"
+@using UniversalPOS.Domain.Inventory
+@inject PortalTransferHandler Handler
+
+<PageTitle>Transfer · TindahanMate</PageTitle>
+
+<a class="back" href="transfers"><Icon Name="arrow_back" /> Transfers</a>
+@if (NotFound)
+{
+    <h1 class="page-title">Transfer not found</h1>
+}
+else if (View is { } v)
+{
+    var t = v.Transfer;
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">@t.FromStoreName to @t.ToStoreName</h1>
+            <p class="muted">@t.Number, sent @Fmt.When(t.SentAt!.Value, Zone)@(t.SentByName is { } by ? $" by {by}" : string.Empty)</p>
+        </div>
+        <Badge Kind="@TransferWords.Kind(t.Status, t.Problem, v.Late)" Text="@TransferWords.Status(t.Status, t.Problem, v.Late)" />
+    </div>
+
+    @if (Message is not null || SentText == "1")
+    {
+        <p class="alert alert--ok" role="status"><Icon Name="success" /> @(Message ?? $"Sent. The items are out of {t.FromStoreName}'s stock. The counters there can print the slip that goes with them.")</p>
+    }
+    @if (Error is not null)
+    {
+        <p class="alert alert--error" role="alert">@Error</p>
+    }
+    @if (t.Problem != StockTransferProblem.None)
+    {
+        <p class="alert alert--error" role="alert">@(t.Problem == StockTransferProblem.ReceivedTwice
+            ? $"More was received or settled than was sent. If {t.ToStoreName} received it twice, take one receipt back below."
+            : $"This transfer was cancelled, but {t.ToStoreName} received it. Take the receipt back below, or return the goods with a new transfer.")</p>
+    }
+
+    <section class="card card--table">
+        <h2 class="card-title">Items</h2>
+        <div class="table-wrap">
+            <table class="table table--form">
+                <thead><tr><th scope="col">Item</th><th scope="col" class="num">Sent</th><th scope="col" class="num">Received</th><th scope="col" class="num">@(t.Status == StockTransferStatus.Difference ? "Missing" : "Not received")</th><th scope="col" class="num">Value</th></tr></thead>
+                <tbody>
+                    @foreach (var l in t.Lines)
+                    {
+                        var open = t.Status == StockTransferStatus.Cancelled ? 0 : Math.Max(0, l.Open.Value);
+                        <tr>
+                            <td><div><a class="row-link" href="@($"stock/{t.FromBranchId}/{l.ProductId}")">@l.ProductName</a>
+                                @if (l.PutBack.Value > 0) { <div class="muted small">Put back: @TransferWords.Quantity(l, l.PutBack.Value)</div> }
+                                @if (l.Lost.Value > 0) { <div class="muted small">Lost: @TransferWords.Quantity(l, l.Lost.Value)</div> }
+                            </div></td>
+                            <td class="num" data-label="Sent">@TransferWords.Quantity(l, l.QuantityInBase.Value)</td>
+                            <td class="num" data-label="Received">@(l.Received.Value > 0 ? TransferWords.Quantity(l, l.Received.Value) : "—")</td>
+                            <td class="num" data-label="@(t.Status == StockTransferStatus.Difference ? "Missing" : "Not received")">@if (open > 0) { <strong>@TransferWords.Quantity(l, open)</strong> } else { @("—") }</td>
+                            <td class="num" data-label="Value">@Fmt.Peso(l.QuantityInBase.Value * l.UnitCost.Amount)</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot><tr><td colspan="4" class="wide"><strong>Total at cost</strong></td><td class="num" data-label="Total at cost"><strong>@Fmt.Peso(t.ValueSent.Amount)</strong></td></tr></tfoot>
+            </table>
+        </div>
+        @if (t.Notes is not null) { <p class="small">Note: @t.Notes</p> }
+    </section>
+
+    @if (v.HasSerials && v.CanChange && (t.CanReceive || t.Problem != StockTransferProblem.None))
+    {
+        <p class="alert alert--info after">This transfer has items with serial numbers. Receive or settle it on a counter, where they are scanned.</p>
+    }
+
+    @if (v.CanSettle)
+    {
+        <section class="card after">
+            <h2 class="card-title">Settle what is missing</h2>
+            <p class="small muted">@t.ToStoreName finished counting and these did not arrive. If they never left @t.FromStoreName, put them back into its stock. If they are gone, record the loss.</p>
+            <form method="post" @formname="settle" @onsubmit="SettleAsync" class="form">
+                <AntiforgeryToken />
+                <input type="hidden" name="id" value="@FormId" />
+                @Boxes(v, "settle")
+                <label class="field">
+                    <span class="field-label">Note (optional)</span>
+                    <input name="note" class="input" maxlength="300" value="@Typed("settle", "note")" autocomplete="off" />
+                </label>
+                <div class="button-row">
+                    <button type="submit" class="btn btn-primary" name="how" value="back">Put back into stock</button>
+                    <button type="submit" class="btn btn-danger" name="how" value="loss">Record as a loss</button>
+                </div>
+            </form>
+        </section>
+    }
+
+    @if (v.CanReceive)
+    {
+        <section class="card after">
+            <h2 class="card-title">@(t.Status == StockTransferStatus.Difference ? "Did it arrive after all?" : $"Receive at {t.ToStoreName}")</h2>
+            <p class="small muted">Type what was counted. Receive each trip once, here or on one counter of @t.ToStoreName.</p>
+            @if (v.Silent.Count > 0)
+            {
+                <p class="alert alert--info small before">@string.Join(", ", v.Silent) @(v.Silent.Count == 1 ? "has" : "have") not synced in the last minutes, so this page may not know yet that it was received there. Ask @t.ToStoreName first.</p>
+            }
+            <form method="post" @formname="receive" @onsubmit="ReceiveAsync" class="form">
+                <AntiforgeryToken />
+                <input type="hidden" name="id" value="@FormId" />
+                @Boxes(v, "receive")
+                <div class="button-row" role="radiogroup" aria-label="If less arrived">
+                    <span class="small">If less arrived:</span>
+                    <label class="check"><input type="radio" name="rest" value="no" checked="@(Typed("receive", "rest") != "coming")" /> <span>That is all, the rest is missing</span></label>
+                    <label class="check"><input type="radio" name="rest" value="coming" checked="@(Typed("receive", "rest") == "coming")" /> <span>The rest is coming</span></label>
+                </div>
+                <label class="field">
+                    <span class="field-label">Note (optional)</span>
+                    <input name="note" class="input" maxlength="300" value="@Typed("receive", "note")" autocomplete="off" />
+                </label>
+                <div class="button-row"><button type="submit" class="btn @(v.CanSettle ? "btn-secondary" : "btn-primary")">Receive into stock</button></div>
+            </form>
+        </section>
+    }
+
+    <section class="card card--table after">
+        <h2 class="card-title">What happened</h2>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Items</th><th scope="col" class="wide">Who</th></tr></thead>
+                <tbody>
+                    <tr><td>@Fmt.When(t.SentAt!.Value, Zone)</td><td>Sent</td><td>@(t.Lines.Count == 1 ? "1 item" : $"{t.Lines.Count} items")</td><td class="wide">@t.SentByName</td></tr>
+                    @foreach (var e in t.Entries.OrderBy(e => e.OccurredAt).ThenBy(e => e.Id))
+                    {
+                        <tr>
+                            <td>@Fmt.When(e.OccurredAt, Zone)</td>
+                            <td>@TransferWords.Step(e, t.IsReversed(e))</td>
+                            <td>@TransferWords.Items(t, e)
+                                @if (e.Note is not null) { <div class="muted small">@e.Note</div> }
+                                @if (v.CanTakeBack(e))
+                                {
+                                    <form method="post" @formname="@($"back-{e.Id}")" @onsubmit="() => TakeBackAsync(e.Id)" class="after">
+                                        <AntiforgeryToken />
+                                        <input type="hidden" name="id" value="@FormId" />
+                                        <button type="submit" class="btn btn-secondary btn-small">Take this receipt back</button>
+                                    </form>
+                                }
+                            </td>
+                            <td class="wide">@e.UserName</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    @if (v.CanCancel)
+    {
+        <section class="card card--narrow after">
+            <h2 class="card-title">Sent by mistake?</h2>
+            <p class="small muted">You can cancel until @t.ToStoreName receives it. The items go back into @t.FromStoreName's stock.</p>
+            @if (v.Silent.Count > 0)
+            {
+                <p class="alert alert--info small before">@string.Join(", ", v.Silent) @(v.Silent.Count == 1 ? "has" : "have") not synced in the last minutes, so it may already be received there. Ask @t.ToStoreName first.</p>
+            }
+            <form method="post" @formname="cancel" @onsubmit="CancelAsync" class="form">
+                <AntiforgeryToken />
+                <input type="hidden" name="id" value="@FormId" />
+                <label class="check"><input type="checkbox" name="sure" value="yes" required /> <span>Yes, the items are still at @t.FromStoreName</span></label>
+                <button type="submit" class="btn btn-danger">Cancel this transfer</button>
+            </form>
+        </section>
+    }
+    else if (v.CanChange && !v.MadeHere && t.Status == StockTransferStatus.OnTheWay)
+    {
+        <p class="small muted after">To cancel this transfer, use the counter at @t.FromStoreName that sent it.</p>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "sent")]
+    private string? SentText { get; set; }
+
+    private PortalTransferView? View { get; set; }
+
+    private TimeZoneInfo Zone => PortalPeriod.Zone(View?.TimeZone);
+
+    private Guid FormId { get; set; } = Guid.CreateVersion7();
+
+    private bool NotFound { get; set; }
+
+    private string? Message { get; set; }
+
+    private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            View = await Handler.GetAsync((await Auth).User.Actor(), Id);
+        }
+        catch (PortalNotFoundException)
+        {
+            NotFound = true;
+        }
+    }
+
+    /// <summary>What was typed in this form, only while it still has to be corrected.</summary>
+    private string? Typed(string handler, string key) =>
+        Error is not null && Http.Request.Form["_handler"] == handler ? Http.Request.Form[key].ToString() : null;
+
+    /// <summary>One box per item that is still open, filled in with all of it. In the unit it was sent in, unless what is open does not come out even.</summary>
+    private RenderFragment Boxes(PortalTransferView v, string handler) =>@<div class="table-wrap">
+        <table class="table table--form">
+            <thead><tr><th scope="col">Item</th><th scope="col" class="num">@(handler == "receive" ? "Arrived" : "How many")</th><th scope="col">Unit</th></tr></thead>
+            <tbody>
+                @foreach (var l in v.Transfer.Lines.Where(l => l.Open.Value > 0))
+                {
+                    var inUnit = l.Open.Value / l.UnitSize.Value;
+                    var even = decimal.Round(inUnit, 3) == inUnit;
+                    <tr>
+                        <td data-label="Item">@l.ProductName</td>
+                        <td data-label="@(handler == "receive" ? "Arrived" : "How many")" class="num"><input name="@($"quantity.{l.LineNumber}")" class="input input--num" inputmode="decimal" value="@(Typed(handler, $"quantity.{l.LineNumber}") ?? FormNumbers.Text(even ? inUnit : l.Open.Value))" autocomplete="off" aria-label="@($"Quantity of {l.ProductName}")" /></td>
+                        <td data-label="Unit">@(even ? l.UnitCode : l.BaseUnitCode) <span class="muted small">of @TransferWords.Quantity(l, l.Open.Value)</span><input type="hidden" name="@($"base.{l.LineNumber}")" value="@(even ? "0" : "1")" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>;
+
+    private PortalTransferCount Count(bool moreComing)
+    {
+        var form = Http.Request.Form;
+        var lines = View!.Transfer.Lines.Where(l => form[$"quantity.{l.LineNumber}"].ToString().Trim().Length > 0)
+            .Select(l => new PortalTransferQuantity(l.LineNumber, FormNumbers.Read(form[$"quantity.{l.LineNumber}"], "the quantity")!.Value, form[$"base.{l.LineNumber}"] == "1")).ToList();
+        return new PortalTransferCount(Step, Id, lines, moreComing, form["note"]);
+    }
+
+    private Guid Step => Address.Id(Http.Request.Form["id"]) ?? Guid.Empty;
+
+    private Task ReceiveAsync() => DoAsync(async actor =>
+    {
+        await Handler.ReceiveAsync(actor, Count(Http.Request.Form["rest"] == "coming"));
+        return $"Received. The items are in {View!.Transfer.ToStoreName}'s stock, on every counter there.";
+    });
+
+    private Task SettleAsync() => DoAsync(async actor =>
+    {
+        var back = Http.Request.Form["how"].ToString() switch { "back" => true, "loss" => false, _ => throw new PortalCatalogException("Choose to put it back or to record a loss.") };
+        await Handler.SettleAsync(actor, Count(false), back);
+        return back ? $"Put back into {View!.Transfer.FromStoreName}'s stock." : $"Recorded as a loss of {View!.Transfer.FromStoreName}.";
+    });
+
+    private Task TakeBackAsync(Guid receipt) => DoAsync(async actor =>
+    {
+        await Handler.TakeBackAsync(actor, Id, receipt, Step);
+        return $"The receipt is taken back. Its items are out of {View!.Transfer.ToStoreName}'s stock.";
+    });
+
+    private Task CancelAsync() => DoAsync(async actor =>
+    {
+        if (Http.Request.Form["sure"] != "yes")
+        {
+            throw new PortalCatalogException("Tick the box first.");
+        }
+
+        await Handler.CancelAsync(actor, Id, Step);
+        return $"Cancelled. The items are back in {View!.Transfer.FromStoreName}'s stock.";
+    });
+
+    private async Task DoAsync(Func<PortalActor, Task<string>> step)
+    {
+        SentText = null;
+        try
+        {
+            Message = await step((await Auth).User.Actor());
+        }
+        catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
+        {
+            Error = ex.Message;
+        }
+
+        await LoadAsync();
+    }
+}

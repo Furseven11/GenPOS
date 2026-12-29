@@ -230,7 +230,10 @@
 
     private bool InEWallet => PortalMenu.IsEWallet(Path);
 
-    private bool Shown(PortalMenuItem item) => (Central || !item.Central) && (EWallet || item.Href != PortalMenu.EWalletSetup);
+    private bool Shown(PortalMenuItem item) => (Central || !item.Central) && (EWallet || item.Href != PortalMenu.EWalletSetup)
+        && (Branches > 1 || item.Href.Split('/')[0] != PortalMenu.Transfers);
+
+    private int Branches { get; set; }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -249,7 +252,8 @@
                 Services = BusinessAreas.Each(PortalBusinesses.Active(f => account?.Bought(f, Clock.UtcNow) ?? true)).ToList();
                 EWallet = account?.Bought(UniversalPOS.Domain.Licensing.PlanFeatures.EServices, Clock.UtcNow) ?? true;
                 Business = await Queries.BusinessNameAsync(tenant) ?? Business;
-                Zone = PortalPeriod.Zone((await Queries.StoresAsync(tenant)).FirstOrDefault()?.TimeZone);
+                var branches = await Queries.StoresAsync(tenant);
+                (Branches, Zone) = (branches.Count, PortalPeriod.Zone(branches.FirstOrDefault()?.TimeZone));
                 Parked = (await Queries.ParkedAsync(tenant, 100)).Count;
                 Visit = (await Visits.ListAsync(tenant, 1)).FirstOrDefault(v => v.IsWaiting(Clock.UtcNow) || v.IsOpen(Clock.UtcNow));
             }

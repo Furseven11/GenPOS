@@ -156,7 +156,7 @@
                 </table>
             </div>
             <datalist id="items">
-                @foreach (var c in f.Choices) { <option value="@c.Label" data-category="@(c.CategoryId?.ToString() ?? PortalServices.NoCategory)" data-services="@Keys(c.Services)" data-codes="@string.Join('\n', c.Codes)"></option> }
+                @foreach (var c in f.Choices) { <option value="@c.Label" data-category="@(c.CategoryId?.ToString() ?? PortalServices.NoCategory)" data-services="@PortalServices.KeyList(c.Services)" data-codes="@string.Join('\n', c.Codes)"></option> }
             </datalist>
             <datalist id="counter-items">
                 @foreach (var c in f.CounterOnly) { <option value="@c.Name" data-codes="@string.Join('\n', c.Codes)"></option> }
@@ -208,24 +208,7 @@
                 </fieldset>
             </dialog>
         }
-        @* The camera (js/receive.js). A pop-up like the others; it holds no boxes. *@
-        <dialog id="scan-camera" class="popup" aria-labelledby="scan-camera-title">
-            <fieldset class="popup-frame">
-                <div class="popup-head">
-                    <h2 id="scan-camera-title" class="card-title">Scan barcodes</h2>
-                    <button type="button" class="popup-close" data-popup-close aria-label="Close"><Icon Name="close" /></button>
-                </div>
-                <div class="popup-body">
-                    <div class="scan-view"><video data-scan-video playsinline muted></video></div>
-                    <p class="scan-said" data-scan-said role="status">Hold a barcode in the frame.</p>
-                    <ul class="scan-last" data-scan-last></ul>
-                </div>
-                <div class="popup-foot">
-                    <button type="button" class="btn btn-secondary" data-scan-light aria-pressed="false" hidden>Light</button>
-                    <button type="button" class="btn btn-primary" data-popup-close data-popup-first>Done</button>
-                </div>
-            </fieldset>
-        </dialog>
+        <ScanCamera />
         @if (New is { } product) { <NewItemPopup Form="product" Open="PopupOpen" Error="@PopupError" /> }
     </form>
 }
@@ -324,8 +307,6 @@
         Form = await Handler.ReceiveFormAsync(actor);
         New = await Products.FormAsync(actor) is { Units.Count: > 0 } form ? form : null;
     }
-
-    private static string Keys(BusinessArea services) => string.Join(' ', BusinessAreas.Each(services).Select(PortalServices.Key));
 
     private string? Typed(string key) => FocusLine is { } line && key == $"item.{line}" ? FocusItem : HttpMethods.IsPost(Http.Request.Method)
         ? Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null

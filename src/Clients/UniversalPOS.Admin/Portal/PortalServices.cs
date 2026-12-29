@@ -1,3 +1,4 @@
+using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Portal;
 using UniversalPOS.Domain.Catalog;
 
@@ -12,6 +13,9 @@ public static class PortalServices
     {
         [BusinessArea.Store] = "store", [BusinessArea.Carinderia] = "food", [BusinessArea.FastFood] = "fastfood", [BusinessArea.Gadgets] = "gadgets",
     };
+
+    /// <summary>For the list filter of js/portal.js.</summary>
+    public static string KeyList(BusinessArea services) => string.Join(' ', BusinessAreas.Each(services).Select(Key));
 
     public static string Key(BusinessArea service) => Keys[service];
 

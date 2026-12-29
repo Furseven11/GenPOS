@@ -24,7 +24,14 @@ public sealed record PortalStockItemView(PortalStore Store, PortalStockItem Item
 /// <summary>What can be picked on a delivery line: one product in one of its units.</summary>
 /// <param name="Services">The services that list it.</param>
 /// <param name="Codes">The barcodes that mean this unit; with one unit the SKU too.</param>
-public sealed record PortalReceiveChoice(Guid ProductId, Guid UnitId, string Label, Guid? CategoryId, BusinessArea Services, IReadOnlyList<string> Codes);
+public sealed record PortalReceiveChoice(Guid ProductId, Guid UnitId, string Label, Guid? CategoryId, BusinessArea Services, IReadOnlyList<string> Codes)
+{
+    public decimal Factor { get; init; } = 1;
+
+    public string UnitCode { get; init; } = string.Empty;
+
+    public string BaseUnitCode { get; init; } = string.Empty;
+}
 
 /// <summary>Has serial numbers, so it is received on a counter; the scan box says so.</summary>
 public sealed record PortalCounterItem(string Name, IReadOnlyList<string> Codes);
@@ -108,7 +115,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
     }
 
     /// <summary>A till that has not been in touch may hold sales the server doesn't know, and a count would take them off twice.</summary>
-    private async Task<IReadOnlyList<string>> CountWarningsAsync(PortalActor actor, Guid storeId, CancellationToken ct)
+    internal async Task<IReadOnlyList<string>> CountWarningsAsync(PortalActor actor, Guid storeId, CancellationToken ct)
     {
         var now = clock.UtcNow;
         return (await queries.DevicesAsync(actor.TenantId, ct)).Where(d => d.StoreId == storeId && !d.IsBlocked)
@@ -323,6 +330,28 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         return posted.Number!;
     }
 
+    /// <summary>What was typed or scanned on the lines of a transfer, as items in their units.</summary>
+    internal async Task<IReadOnlyList<StockTransferLine>> TransferLinesAsync(PortalActor actor, IReadOnlyList<PortalTransferLine> lines, CancellationToken ct)
+    {
+        var products = await StockProductsAsync(actor, ct);
+        var units = await UnitInfoAsync(actor, ct);
+        var choices = Choices(products, units.ToDictionary(u => u.Key, u => u.Value.Code), BusinessArea.All);
+        return lines.Select(line =>
+        {
+            var (product, unit) = Find(line.Item, products, choices);
+            var p = product.Product;
+            if (HasSerials(p))
+            {
+                throw new PortalCatalogException($"{p.Name} has serial numbers. Send it from a counter, where they are scanned.");
+            }
+
+            var factor = Units(p).First(u => u.UnitId == unit).Factor;
+            var quantity = InBase(p.Name, line.Quantity, unit, factor, units);
+            return new StockTransferLine(product.Id, p.Sku, p.Name, unit, units.GetValueOrDefault(unit)?.Code ?? "?", new Quantity(factor),
+                units.GetValueOrDefault(p.BaseUnitId)?.Code ?? "?", new Quantity(quantity), Money.Zero);
+        }).ToList();
+    }
+
     private async Task<PortalStore> StoreAsync(PortalActor actor, Guid storeId, CancellationToken ct) =>
         (await queries.StoresAsync(actor.TenantId, ct)).FirstOrDefault(s => s.Id == storeId) ?? throw new PortalNotFoundException("That branch is not in your business.");
 
@@ -358,7 +387,10 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             var holds = u.UnitId == p.Product.BaseUnitId ? unit : $"{unit} of {Num(u.Factor)} {codes.GetValueOrDefault(p.Product.BaseUnitId, "?")}";
             return new PortalReceiveChoice(p.Id, u.UnitId, $"{p.Product.Name} · {holds} · {p.Product.Sku}", p.Product.CategoryId,
                 (p.Areas & active) == 0 ? active : p.Areas & active,
-                [.. p.Product.Barcodes.Where(b => b.UnitId == u.UnitId).Select(b => b.Code), .. Units(p.Product).Count() == 1 ? [p.Product.Sku] : Array.Empty<string>()]);
+                [.. p.Product.Barcodes.Where(b => b.UnitId == u.UnitId).Select(b => b.Code), .. Units(p.Product).Count() == 1 ? [p.Product.Sku] : Array.Empty<string>()])
+            {
+                Factor = u.Factor, UnitCode = unit, BaseUnitCode = codes.GetValueOrDefault(p.Product.BaseUnitId, "?"),
+            };
         })).ToList();
 
     private static (StockProduct Product, Guid Unit) Find(string typed, IReadOnlyList<StockProduct> products, IReadOnlyList<PortalReceiveChoice> choices)

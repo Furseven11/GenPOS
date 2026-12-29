@@ -3,6 +3,12 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server: stock transfers on the owner portal (unreleased) — minor
+
+- New *Transfers* page: send stock from one branch to another, receive it, settle what is missing, and cancel (docs/SPRINT-37.md). Works together with the
+  transfers on the counters. A transfer sent from a counter is still cancelled on that counter; items with serial numbers stay on the counter for now.
+- New database right for the portal (`db-roles.sql`). No migration, no new package, no app update. No change to receipts, totals or tax.
+
 ## App 0.41.0 and server: quantity prices on the owner portal (unreleased) — minor
 
 - *Products* and *Add product* on the owner portal have a table of quantity prices per unit, for all branches (docs/SPRINT-36.md). The counters charge them by
