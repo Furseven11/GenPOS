@@ -38,6 +38,7 @@
         if (!dirty()) { then(); return; }
         const ask = document.createElement('dialog');
         ask.className = 'popup popup--ask';
+        ask.dataset.page = '';
         ask.setAttribute('aria-labelledby', 'popup-ask');
         const head = document.createElement('div'), title = document.createElement('h2'), note = document.createElement('p');
         head.className = 'popup-head';
@@ -139,7 +140,10 @@
             const asked = new URL(url).searchParams.get('tab');
             show(body, (tabs.find(function (p) { return p.hasAttribute('data-tab-on') || p.dataset.tab === asked; }) || tabs[0]).dataset.tab);
         }
-        box.replaceChildren(top, body);
+        const frame = document.createElement('div');
+        frame.className = 'popup-frame';
+        frame.append(top, body);
+        box.replaceChildren(frame);
         open.url = url;
         open.before = new Map(Array.from(body.querySelectorAll('form')).map(function (f) { return [f, text(f)]; }));
         open.typed = false;
@@ -161,6 +165,7 @@
         const fresh = !open;
         if (fresh) {
             const box = document.createElement('dialog');
+            box.dataset.page = '';
             box.setAttribute('aria-labelledby', 'popup-title');
             box.addEventListener('cancel', function (e) { e.preventDefault(); back(); }); // Esc, and Back on Android
             open = { box: box, from: link, before: new Map(), typed: false };

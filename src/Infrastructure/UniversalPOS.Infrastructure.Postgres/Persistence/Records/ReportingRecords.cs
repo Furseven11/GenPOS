@@ -118,6 +118,21 @@ public sealed class CloudPortalStockDocumentRecord
     /// <summary>The portal user.</summary>
     public Guid PostedBy { get; set; }
     public Guid? ReversalOfId { get; set; }
+
+    /// <summary>Remarks on a delivery's lines: movement id to text (docs/SPRINT-32.md).</summary>
+    public string? LineRemarks { get; set; }
+}
+
+/// <summary>A delivery the owner has not finished (docs/SPRINT-32.md): what was typed, nothing more. Gone once received or thrown away.</summary>
+public sealed class CloudDeliveryDraftRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid PageId { get; set; }
+    public int Items { get; set; }
+    public string Content { get; set; } = null!;
+    public DateTimeOffset KeptAt { get; set; }
+    public Guid KeptBy { get; set; }
 }
 
 /// <summary>

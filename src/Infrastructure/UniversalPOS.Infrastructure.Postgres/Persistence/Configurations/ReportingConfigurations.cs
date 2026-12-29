@@ -91,6 +91,17 @@ internal sealed class CloudPortalStockDocumentConfiguration : IEntityTypeConfigu
         b.Property(x => x.Notes).HasMaxLength(300);
         b.HasIndex(x => new { x.TenantId, x.BranchId, x.Number }).IsUnique();
         b.HasIndex(x => x.ReversalOfId).IsUnique();
+        b.Property(x => x.LineRemarks).HasColumnType("jsonb");
+    }
+}
+
+internal sealed class CloudDeliveryDraftConfiguration : IEntityTypeConfiguration<CloudDeliveryDraftRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudDeliveryDraftRecord> b)
+    {
+        b.ToTable("delivery_drafts", CloudDbContext.ReportingSchema);
+        b.HasKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.Content).HasColumnType("jsonb").IsRequired();
     }
 }
 

@@ -180,7 +180,8 @@ try
         h.XContentTypeOptions = "nosniff";
         h.XFrameOptions = "DENY";
         h["Referrer-Policy"] = "no-referrer";
-        h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+        // The camera reads barcodes on Receive delivery; the browser still asks first. For every page, because moving between pages keeps the first one's rule.
+        h["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()";
 
         // Cloudflare otherwise turns every email address on a page into a link to its own "Email Protection" page. Added last, because
         // the pages set their own Cache-Control.
@@ -241,6 +242,7 @@ try
         return Results.File(UniversalPOS.Application.Portal.PortalMonthlyExportHandler.ToCsv(rows), "text/csv; charset=utf-8", $"tindahanmate-sales-{month}.csv");
     });
     app.MapGet("/updates/{file}", (string file, AppDownloads apps, CancellationToken stop) => apps.SendAsync(file, stop)).AllowAnonymous();
+    app.MapDeliveryKeep();
     app.MapRazorComponents<App>();
 
     await app.RunAsync();

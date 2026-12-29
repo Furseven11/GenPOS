@@ -46,7 +46,7 @@ else if (View is { } v)
                     @foreach (var l in v.Lines)
                     {
                         <tr>
-                            <td><a class="row-link" href="@($"stock/{v.Store.Id}/{l.ProductId}")">@l.Name</a></td>
+                            <td><a class="row-link" href="@($"stock/{v.Store.Id}/{l.ProductId}")">@l.Name</a>@if (l.Remark is not null) { <p class="muted small">Remark: @l.Remark</p> }</td>
                             <td class="num">@(l.QuantityEntered is { } q ? FormNumbers.Text(q) + " " + l.Unit : "—")</td>
                             <td class="num"><strong>@StockWords.Change(l.Delta)</strong></td>
                             <td class="num wide">@Fmt.Peso(l.UnitCost)</td>

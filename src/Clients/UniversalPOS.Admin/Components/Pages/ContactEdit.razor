@@ -118,7 +118,7 @@ else
                 }
             }
         </section>
-        <div class="button-row savebar popup-foot">
+        <div class="button-row savebar form-foot">
             @if (Contact is { } gone) { <a class="popup-only popup-delete" href="@Base/@gone.Id/delete" data-popup-link>Delete…</a> }
             <a class="btn btn-secondary" href="@Base" data-popup-cancel>Cancel</a>
             <button type="submit" class="btn btn-primary">@(Contact is null ? Heading : "Save")</button>

@@ -121,7 +121,7 @@ else
                 <span>Active (untick to hide it on the counters)</span>
             </label>
         }
-        <div class="button-row popup-foot">
+        <div class="button-row form-foot">
             @if (Edit is not null) { <a class="popup-only popup-delete" href="@Base/@Id/delete" data-popup-link>Delete…</a> }
             <a class="btn btn-secondary" href="@Base" data-popup-cancel>Cancel</a>
             <button type="submit" class="btn btn-primary">@(Edit is null ? Heading : "Save")</button>

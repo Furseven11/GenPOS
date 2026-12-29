@@ -37,7 +37,7 @@ public sealed record PortalProductEdit(
 public sealed record PortalProductSave(Guid Id, long RowVersion, string Name, string? ReceiptName, Guid? CategoryId, bool IsActive,
     IReadOnlyDictionary<string, decimal?> Prices, PortalProductDetails? Details = null, string? NewCategory = null, string? NewBrand = null);
 
-public sealed class PortalCatalogException(string message) : Exception(message);
+public class PortalCatalogException(string message) : Exception(message);
 
 /// <summary>What the account's plan leaves out on the portal (docs/SPRINT-11.md §4).</summary>
 public static class PortalPlan

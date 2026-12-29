@@ -53,7 +53,7 @@
             <input name="address" class="input" value="@Value("address", Branch?.Address)" maxlength="500" autocomplete="off" />
         </label>
     </section>
-    <div class="button-row savebar popup-foot">
+    <div class="button-row savebar form-foot">
         <a class="btn btn-secondary" href="stores" data-popup-cancel>Cancel</a>
         <button type="submit" class="btn btn-primary">@(Branch is null ? "Add branch" : "Save")</button>
     </div>

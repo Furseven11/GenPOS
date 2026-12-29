@@ -116,7 +116,7 @@ else if (View is { } v)
                             <span class="field-label">Note (optional)</span>
                             <input name="notes" class="input" maxlength="300" value="@Typed("notes")" autocomplete="off" />
                         </label>
-                        <div class="button-row popup-foot">
+                        <div class="button-row form-foot">
                             <a class="btn btn-secondary popup-only" href="@($"stock?store={Store}")" data-popup-cancel>Cancel</a>
                             <button type="submit" class="btn btn-primary">Save correction</button>
                         </div>
@@ -131,7 +131,7 @@ else if (View is { } v)
                         <span class="field-label">Warn at this many @unit or fewer (0 = never)</span>
                         <input name="level" class="input" inputmode="decimal" value="@FormNumbers.Text(v.Item.ReorderLevel)" autocomplete="off" />
                     </label>
-                    <div class="button-row popup-foot">
+                    <div class="button-row form-foot">
                         <a class="btn btn-secondary popup-only" href="@($"stock?store={Store}")" data-popup-cancel>Cancel</a>
                         <button type="submit" class="btn btn-primary">Save</button>
                     </div>
