@@ -114,6 +114,7 @@ public sealed partial class PortalFrameTests(PortalFactory factory)
         PortalDevice on = Till(now, false), blocked = Till(now, true), never = Till(null, false);
         DeviceState.Text(blocked, now).ShouldBe("Blocked");
         DeviceState.Text(never, now).ShouldBe("Never synced");
+        DeviceState.Text(blocked with { BlockedReason = "moved to Town branch" }, now).ShouldBe("Moved");
         DeviceState.Count([on, blocked, never], now).ShouldBe("1 of 2 online");
     }
 

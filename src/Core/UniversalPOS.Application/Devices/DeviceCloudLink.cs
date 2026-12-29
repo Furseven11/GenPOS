@@ -256,7 +256,7 @@ public sealed class DeviceCloudLinkHandler(
         session.ApplyPlan(await licences.NotInPlanAsync(cancellationToken));
     }
 
-    private async Task<Actor> EnsureOwnerAsync(string? ownerPassword, CancellationToken ct)
+    internal async Task<Actor> EnsureOwnerAsync(string? ownerPassword, CancellationToken ct)
     {
         var actor = await authorization.EnsureAsync(Permissions.BusinessLink, null, ct);
         if (await accessState.GetMovedAtAsync(ct) is not null)

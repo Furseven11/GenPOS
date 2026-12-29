@@ -34,6 +34,9 @@ public sealed class SqliteDatabaseOptions
     /// <summary>Photos of a restore waiting to be applied.</summary>
     internal string RestorePhotosDirectory => Path.Combine(DatabaseDirectory, "restore-photos");
 
+    /// <summary>Asks for the database to be put aside at the next start, because the device moves to another branch.</summary>
+    internal string FreshStartMarkerPath => DatabasePath + ".fresh";
+
     /// <summary>A restore that was applied and still needs its last step.</summary>
     internal string RestoredMarkerPath => DatabasePath + ".restored.json";
 }

@@ -120,6 +120,7 @@ internal sealed class PortalQueries(CloudDbContext db) : IPortalQueries
                                  d.Id, d.DeviceName, d.BranchId, StoreName = b.Name, d.Platform, d.AppVersion, d.LastSeenAt,
                                  Revoked = c != null && c.Status == DeviceCredentialStatus.Revoked,
                                  RevokedAt = c == null ? null : c.RevokedAt,
+                                 RevokedReason = c == null ? null : c.RevokedReason,
                              }).ToListAsync(cancellationToken);
         var ids = devices.Select(d => d.Id).ToList();
         var counts = await db.SyncInbox.AsNoTracking()
@@ -138,7 +139,7 @@ internal sealed class PortalQueries(CloudDbContext db) : IPortalQueries
         {
             var c = counts.FirstOrDefault(x => x.Key == d.Id);
             return new PortalDevice(d.Id, d.DeviceName, d.BranchId, d.StoreName, d.Platform.ToString(), d.AppVersion, d.LastSeenAt,
-                c?.Last, c?.Waiting ?? 0, c?.Done ?? 0, c?.Parked ?? 0, d.Revoked, d.RevokedAt);
+                c?.Last, c?.Waiting ?? 0, c?.Done ?? 0, c?.Parked ?? 0, d.Revoked, d.RevokedAt, d.RevokedReason);
         }).ToList();
     }
 

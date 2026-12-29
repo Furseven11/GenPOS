@@ -22,8 +22,10 @@ public sealed partial class CreateActivationCodeHandler(
 {
     /// <param name="accountId">Link-business codes: the signed-up account. Left out by the server's admin command, which opens a new one.</param>
     /// <param name="planCode">Plan of that new account; unlimited when left out.</param>
+    /// <param name="forMove">A counter of the business is moving: it leaves its place first, so a full plan is no reason to refuse. Joining checks again.</param>
     public async Task<CreatedActivationCode> HandleAsync(ActivationCodeKind kind, string? tenantCode, string? branchCode,
-        int? validHours = null, string? note = null, CancellationToken cancellationToken = default, Guid? accountId = null, string? planCode = null)
+        int? validHours = null, string? note = null, CancellationToken cancellationToken = default, Guid? accountId = null, string? planCode = null,
+        bool forMove = false)
     {
         Guid? tenantId = null;
         Guid? branchId = null;
@@ -38,7 +40,11 @@ public sealed partial class CreateActivationCodeHandler(
                 throw new CloudRequestException(DeviceProblemTypes.CodeInvalid, 400, "That store is closed.");
             }
 
-            await PlanLimits.EnsureRoomForDeviceAsync(accounts, tenant.Id, null, cancellationToken);
+            if (!forMove)
+            {
+                await PlanLimits.EnsureRoomForDeviceAsync(accounts, tenant.Id, null, cancellationToken);
+            }
+
             (tenantId, branchId) = (tenant.Id, branch.Id);
         }
 

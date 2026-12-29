@@ -10,7 +10,7 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence;
 
 /// <summary>
 /// Startup: load (or create) the device key, back up the database file if migrations are pending,
-/// apply migrations, then run a quick integrity check. Never deletes or replaces the database.
+/// apply migrations, then run a quick integrity check. Never deletes the database; a move to another branch only renames it.
 /// </summary>
 public sealed partial class DatabaseInitializer(
     SqliteDatabaseOptions options,
@@ -33,6 +33,13 @@ public sealed partial class DatabaseInitializer(
         var exists = File.Exists(path);
         var key = await keyProvider.GetOrCreateAsync(exists, cancellationToken);
         connectionStrings.Set(path, key);
+
+        // The device moves to another branch (docs/SPRINT-30.md): it starts as new and its old database stays beside the new one.
+        if (await Backup.FreshStart.ApplyAsync(options, connectionStrings.ConnectionString, clock.UtcNow, cancellationToken))
+        {
+            LogPutAside(logger);
+            exists = false;
+        }
 
         // A restore chosen on the Backup screen (docs/SPRINT-09.md) is applied before anything opens the database.
         Backup.RestoreFiles.CleanWorkFolder(options);
@@ -98,6 +105,9 @@ public sealed partial class DatabaseInitializer(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A backup file was restored into the local database (safety copy kept)")]
     private static partial void LogRestoreApplied(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The device moved to another branch; its old database was put aside")]
+    private static partial void LogPutAside(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "Local database integrity check failed: {Result}")]
     private static partial void LogIntegrityFailed(ILogger logger, string result);

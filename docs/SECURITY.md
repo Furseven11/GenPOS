@@ -210,6 +210,8 @@ device/token revocation tools.
   replaced database and field key; the old device's cloud token is never restored. A moved device is read-only.
   Restore/move need `backup.restore` (Owner/Admin); on a device not yet set up, the passphrase is the gate.
 - **Sprint 16**: provider portal without access to clients' records; support visits the client's owner allows, 1 hour, logged per page.
+- **Sprint 30**: moving a device to another branch needs a one-time code from the portal and the owner password on the device. The old credential is revoked,
+  the new branch gives a new one. The old encrypted database stays on the device as `*.kept`.
 - **Phase 6–7**: signed sync, RLS, rate limiting, revocation.
 - **Phase 8**: portal MFA, security headers. **Phase 10**: signed releases, accredited channel.
 - **Before any real business use**: run the MASVS/ASVS checklists, a dependency audit, a restore test,

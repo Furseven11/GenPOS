@@ -15,6 +15,7 @@ namespace UniversalPOS.Cloud.Api.Controllers;
 public sealed class DevicesController(
     EnrolDeviceHandler enrol,
     RefreshDeviceTokenHandler refresh,
+    MoveDeviceHandler move,
     DeviceLicenceIssuer licences,
     IServerErrorLog problems,
     IClock clock) : ControllerBase
@@ -138,6 +139,36 @@ public sealed class DevicesController(
         }
 
         return Ok(request);
+    }
+
+    /// <summary>A device going to another branch: which branch the code is for and, with <c>leave</c>, the end of its present place (docs/SPRINT-30.md).</summary>
+    [HttpPost("move")]
+    [Authorize(Policy = DeviceAuthorization.DevicePolicy)]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [RequestSizeLimit(4 * 1024)]
+    [ProducesResponseType<MoveDeviceResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<MoveDeviceResponse>> Move([FromBody] MoveDeviceRequest request, CancellationToken cancellationToken)
+    {
+        if (DeviceClaims.Read(User) is not { } device)
+        {
+            return Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(request?.ActivationCode))
+        {
+            return Problem(detail: "The device code is required.", statusCode: StatusCodes.Status400BadRequest, type: DeviceProblemTypes.CodeInvalid);
+        }
+
+        try
+        {
+            return Ok(await move.HandleAsync(device.DeviceId, device.TenantId, device.BranchId, request, cancellationToken));
+        }
+        catch (CloudRequestException ex)
+        {
+            return ProblemResults.From(this, ex);
+        }
     }
 
     /// <summary>The authenticated device as the server sees it.</summary>

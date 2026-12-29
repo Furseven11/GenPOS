@@ -33,6 +33,19 @@ else
             <p class="small">Single use, valid until @Fmt.When(c.ExpiresAt, Zone). It is not stored in readable form, so write it down now.</p>
         </section>
     }
+    @if (MoveTo is { } to)
+    {
+        <section class="card card--info" role="status">
+            <h2 class="card-title">Code to move @d.Name to @to.Store</h2>
+            <p class="code-big">@to.Code.Code</p>
+            <ol class="small">
+                <li>On @d.Name: close the shift, then save a backup file (Settings, Backup).</li>
+                <li>Open Settings, <strong>Cloud account</strong>, <strong>Move this device to another branch</strong>. Type this code and the owner password.</li>
+                <li>The device uploads everything, leaves @d.StoreName and joins @to.Store. You set your PIN again. Product pictures stay on devices only, so add them again there.</li>
+            </ol>
+            <p class="small">Single use, valid until @Fmt.When(to.Code.ExpiresAt, Zone). It is not stored in readable form, so write it down now. Nothing changes until it is used.</p>
+        </section>
+    }
     @if (Message is not null)
     {
         <p class="alert alert--error" role="alert">@Message</p>
@@ -49,7 +62,33 @@ else
         <p class="muted small after">Stock, prices and products belong to the branch: <a href="stock?store=@d.StoreId">stock of @d.StoreName</a>, <a href="products">products and prices</a>.
             Printer, scanner and the open shift are on the device itself.</p>
     </section>
-    <section class="card card--narrow">
+    @if (d.IsMoved)
+    {
+        <p class="alert" role="status">This device @d.BlockedReason on @Fmt.When(d.BlockedAt, Zone). Its old sales stay here with @d.StoreName. It is a new counter there.</p>
+    }
+    <div class="halves halves--top">
+    @if (!d.IsBlocked && Others.Count > 0)
+    {
+        <section class="card">
+            <h2 class="card-title">Move to another branch</h2>
+            <p class="small">@d.Name becomes a new counter in the other branch, with its own receipt numbers and that branch's stock. Its old sales and stock stay with @d.StoreName.</p>
+            @if (TooOld(d.AppVersion))
+            {
+                <p class="small"><strong>Update the app on @d.Name first.</strong> Moving needs version 0.37.0 or later; it has @d.AppVersion.</p>
+            }
+            <form method="post" @formname="move" @onsubmit="MoveAsync" class="form">
+                <AntiforgeryToken />
+                <label class="field">
+                    <span class="field-label">Branch</span>
+                    <select name="Target" class="input">
+                        @foreach (var s in Others) { <option value="@s.Id" selected="@(s.Id == Target)">@s.Name (@s.Code)</option> }
+                    </select>
+                </label>
+                <div class="button-row"><button type="submit" class="btn btn-primary">Make a code to move it</button></div>
+            </form>
+        </section>
+    }
+    <section class="card">
         <h2 class="card-title">Replace this device</h2>
         <p class="small">For a new phone, tablet or PC that takes over from @d.Name. The new device joins @d.StoreName, and all uploaded records stay in the cloud.</p>
         <p class="small muted">Sync @d.Name one last time first when it still works: sales that were never uploaded exist only on it. The new device starts its own invoice numbers. When your plan has no room for one more counter, block the old one first.</p>
@@ -61,6 +100,7 @@ else
             </div>
         </form>
     </section>
+    </div>
 }
 
 @code {
@@ -78,11 +118,36 @@ else
 
     private string? Message { get; set; }
 
+    [SupplyParameterFromForm(FormName = "move")]
+    private Guid Target { get; set; }
+
+    /// <summary>The business's other branches.</summary>
+    private IReadOnlyList<PortalStore> Others { get; set; } = [];
+
+    private (string Store, UniversalPOS.Application.Devices.CreatedActivationCode Code)? MoveTo { get; set; }
+
+    private static bool TooOld(string version) => !Version.TryParse(version, out var v) || v < new Version(0, 37, 0);
+
     protected override async Task OnInitializedAsync()
     {
         var actor = (await Auth).User.Actor();
         Row = (await Handler.ListAsync(actor)).FirstOrDefault(d => d.Id == Id);
-        Zone = PortalPeriod.Zone((await Queries.StoresAsync(actor.TenantId)).FirstOrDefault(s => s.Id == Row?.StoreId)?.TimeZone);
+        var stores = await Queries.StoresAsync(actor.TenantId);
+        Zone = PortalPeriod.Zone(stores.FirstOrDefault(s => s.Id == Row?.StoreId)?.TimeZone);
+        Others = stores.Where(s => s.Id != Row?.StoreId).ToList();
+    }
+
+    private async Task MoveAsync()
+    {
+        try
+        {
+            var code = await Handler.CreateMoveCodeAsync((await Auth).User.Actor(), Id, Target);
+            MoveTo = (Others.First(s => s.Id == Target).Name, code);
+        }
+        catch (Exception ex) when (ex is PortalNotFoundException or UniversalPOS.Application.Devices.CloudRequestException)
+        {
+            Message = ex.Message;
+        }
     }
 
     private async Task ReplaceAsync()

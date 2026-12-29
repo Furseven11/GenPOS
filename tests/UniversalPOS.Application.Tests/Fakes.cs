@@ -289,6 +289,7 @@ internal sealed class TestApp : IDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IClock>(Clock);
+        services.AddSingleton<UniversalPOS.Application.Devices.IFreshStart, NoFreshStart>();
         services.AddUniversalPosApplication();
         services.AddSingleton(Store);
         services.AddSingleton<UniversalPOS.Application.Abstractions.Devices.IFingerprintVault>(Fingerprint);
@@ -359,6 +360,9 @@ internal sealed class FakeCloud : UniversalPOS.Application.Abstractions.Devices.
         FailWith is not null ? throw FailWith
         : Plan is not null ? Task.FromResult(Sign(Plan))
         : throw new UniversalPOS.Application.Devices.CloudRequestException(string.Empty, 404, "no plans");
+
+    public Task<UniversalPOS.Contracts.Devices.MoveDeviceResponse> MoveAsync(string accessToken, UniversalPOS.Contracts.Devices.MoveDeviceRequest request,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public List<UniversalPOS.Contracts.Devices.AppProblemDto> Reported { get; } = [];
 
@@ -470,4 +474,10 @@ internal sealed class FakeCounterApi : UniversalPOS.Application.Abstractions.Syn
 
     public Task<UniversalPOS.Contracts.Sync.TakeOverResponse> ContinueAsync(Guid fromDeviceId, CancellationToken cancellationToken = default) =>
         throw new UniversalPOS.Application.Devices.CloudRequestException(string.Empty, 409, "No counter to continue.");
+}
+
+/// <summary>Moving to another branch is tested on a real database (DeviceToCloudTests.Move).</summary>
+internal sealed class NoFreshStart : UniversalPOS.Application.Devices.IFreshStart
+{
+    public Task RequestAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 }

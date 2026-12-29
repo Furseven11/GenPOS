@@ -10,7 +10,8 @@ namespace UniversalPOS.App.ViewModels;
 /// Cloud account: link a business that was started offline (Owner, with a one-time code and the owner password),
 /// and check this device's link.
 /// </summary>
-public sealed partial class CloudAccountViewModel(CommandRunner runner) : PageViewModel(runner)
+public sealed partial class CloudAccountViewModel(CommandRunner runner, INavigator navigator, IAppEnvironment environment, StartupViewModel startup)
+    : PageViewModel(runner)
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNotLinked))]
@@ -111,6 +112,59 @@ public sealed partial class CloudAccountViewModel(CommandRunner runner) : PageVi
             await LoadAsync();
             Notify.Show(NoticeKind.Success, "Linked. Changes will upload when the device is online.");
         }
+    }
+
+    /// <summary>
+    /// Moves this device to another branch of the business (docs/SPRINT-30.md): it leaves the old branch, starts with an empty database
+    /// (the old one is kept) and joins the new branch with the same code.
+    /// </summary>
+    [RelayCommand]
+    private async Task MoveAsync()
+    {
+        var command = new MoveToBranchCommand(ActivationCode, OwnerPassword);
+        var plan = await RunAsync((sp, _) => sp.GetRequiredService<MoveToBranchHandler>().CheckAsync(command));
+        if (plan is null)
+        {
+            return;
+        }
+
+        var refused = plan.Refused > 0
+            ? $"\n\n{plan.Refused:N0} record(s) were refused by the cloud. They stay only in this device's old data and in your backup file."
+            : string.Empty;
+        if (!await navigator.ConfirmAsync($"Move to {plan.ToBranch}",
+                $"{plan.DeviceName} leaves {plan.FromBranch} and becomes a new counter in {plan.ToBranch} with its own receipt numbers. "
+                + $"Its old sales and stock stay with {plan.FromBranch}. You set your PIN again after this.{refused}", "Move", "Cancel"))
+        {
+            return;
+        }
+
+        if (!await RunAsync((sp, _) => sp.GetRequiredService<MoveToBranchHandler>().LeaveAsync(command)))
+        {
+            return;
+        }
+
+        ActivationCode = OwnerPassword = string.Empty;
+        await Runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Identity.SignInHandler>().SignOutAsync());
+        using (BeginBusy())
+        {
+            if (await startup.InitializeAsync() is null)
+            {
+                ErrorMessage = startup.Status; // the next start of the app tries again
+                return;
+            }
+        }
+
+        var joined = await RunAsync((sp, _) => sp.GetRequiredService<DeviceCloudLinkHandler>().JoinAccountAsync(
+            new JoinAccountCommand(command.ActivationCode, plan.DeviceName, environment.Platform, environment.AppVersion)));
+        if (joined)
+        {
+            await navigator.GoToAsync(Routes.FirstUser);
+            return;
+        }
+
+        // The old branch is left and nothing is lost: joining can be tried again with the same code.
+        await navigator.AlertAsync("Almost done", $"{ErrorMessage}\n\nChoose \"Link to account\" and type the code {command.ActivationCode} again to finish the move to {plan.ToBranch}.");
+        await navigator.GoToAsync(Routes.FirstRun);
     }
 
     [RelayCommand]

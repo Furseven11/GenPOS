@@ -3,6 +3,14 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.37.0 and server: move a device to another branch (unreleased) — minor
+
+- The owner makes a code on the portal (Counters, the device, *Move to another branch*) and types it on the device (Settings, Cloud account). The device
+  uploads everything, leaves its branch and joins the other as a **new counter** with its own series, Z-counter and grand total (docs/SPRINT-30.md).
+- Old sales and stock stay with the old branch, and the old database is kept on the device. The old counter shows as *Moved* on the portal.
+- Product pictures stay on devices. They are never uploaded, stored on the server, or carried along in a move.
+- No migration, no new package. No change to receipts, totals or tax. Install the server first: an app 0.37.0 can't move against an older server.
+
 ## Server: unpaid deliveries on the owner portal (unreleased) — minor
 
 - *Receive delivery* can be paid in full, not paid yet or partly paid, with a due date; what is owed is recorded at that branch (docs/SPRINT-29.md).

@@ -343,3 +343,10 @@ and have their own numbers, outside the sales series.
   a deposit count as when the store keeps it after a cancellation?
 - A unit given free under warranty: which document should go with it? The app prints a service slip and records a stock movement at cost, no sale.
 - Is this module a minor or a major change for an accredited version?
+
+### Questions for the tax practitioner (added in Sprint 30)
+
+- A POS machine moves from one branch to another branch of the same business. The app closes the old counter (series, Z-counter and grand total stay with
+  the old branch) and starts a new counter with new numbers, which prints `NOT AN INVOICE` until its own PTU and MIN are entered. Is that right, and what
+  must be filed with the RDOs of the old and the new branch?
+- Is this a minor or a major change for an accredited version?

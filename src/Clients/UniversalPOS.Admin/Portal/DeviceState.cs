@@ -6,11 +6,13 @@ namespace UniversalPOS.Admin.Portal;
 /// <summary>Whether a device is online, in one word and colour, the same on every page.</summary>
 public static class DeviceState
 {
-    public static string Kind(PortalDevice d, DateTimeOffset now) => d.IsBlocked ? "error"
+    public static string Kind(PortalDevice d, DateTimeOffset now) => d.IsMoved ? "neutral"
+        : d.IsBlocked ? "error"
         : IsOnline(d, now) ? "success"
         : "neutral";
 
-    public static string Text(PortalDevice d, DateTimeOffset now) => d.IsBlocked ? "Blocked"
+    public static string Text(PortalDevice d, DateTimeOffset now) => d.IsMoved ? "Moved"
+        : d.IsBlocked ? "Blocked"
         : d.LastSyncAt is null ? "Never synced"
         : IsOnline(d, now) ? "Online"
         : "Offline";
