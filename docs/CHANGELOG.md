@@ -10,6 +10,8 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - The boxes have icons, and every password box on the portal can show what is typed.
 - *Remember this device for 15 days* at the authenticator code: after that, only the email and password in that browser. *Remembered devices* in the
   account menu lists them, forgets one, or signs out everywhere else. A new password or a reset ends all of them.
+- Email addresses on the portal's pages no longer open Cloudflare's "Email Protection" page: every page now tells Cloudflare not to change it
+  (`Cache-Control: no-transform`). Cloudflare then sends the pages uncompressed; styles, scripts and pictures are still compressed.
 - No migration, no new package, no app update. No change to receipts, totals or tax. The provider portal still asks for its code every time.
 
 ## Server: profit of all counters on the owner portal (unreleased) — minor

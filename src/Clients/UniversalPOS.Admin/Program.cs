@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Primitives;
 using Serilog;
 using UniversalPOS.Admin.Components;
 using UniversalPOS.Admin;
@@ -179,6 +180,18 @@ try
         h.XFrameOptions = "DENY";
         h["Referrer-Policy"] = "no-referrer";
         h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+
+        // Cloudflare otherwise turns every email address on a page into a link to its own "Email Protection" page. Added last, because
+        // the pages set their own Cache-Control.
+        context.Response.OnStarting(() =>
+        {
+            if (context.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                h.CacheControl = StringValues.IsNullOrEmpty(h.CacheControl) ? "no-transform" : h.CacheControl + ", no-transform";
+            }
+
+            return Task.CompletedTask;
+        });
         await next();
     });
 

@@ -61,6 +61,22 @@ public sealed class PortalTests(PortalFactory factory)
         login.Headers.GetValues("Content-Security-Policy").Single().ShouldContain("frame-ancestors 'none'");
     }
 
+    /// <summary>Without this header Cloudflare turned the email addresses on live pages into links to its "Email Protection" page (Dec 29).</summary>
+    [Theory]
+    [InlineData("/login")]
+    [InlineData("/forgot")]
+    [InlineData("/terms")]
+    [InlineData("/no-such-page")]
+    public async Task Every_page_tells_Cloudflare_not_to_rewrite_email_addresses(string path)
+    {
+        var client = factory.CreateClient();
+        var page = await client.GetAsync(path);
+        page.Content.Headers.ContentType!.MediaType.ShouldBe("text/html");
+        page.Headers.CacheControl!.NoTransform.ShouldBeTrue();
+        page.Headers.CacheControl.NoStore.ShouldBe(path == "/login"); // what a page with a form sets itself is still there
+        (await client.GetAsync("/favicon.svg")).Headers.CacheControl?.NoTransform.ShouldNotBe(true);
+    }
+
     [Fact]
     public async Task Dashboard_counts_only_the_signed_in_business_and_leaves_voids_out()
     {

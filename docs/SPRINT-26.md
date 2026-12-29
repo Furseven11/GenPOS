@@ -15,6 +15,9 @@ code at every sign-in. Portal only: no migration, no new package, no app update.
 - A mail and a key icon in the boxes. The eye shows the password; it is hidden again when the form is sent. All password boxes of the owner portal have it.
 - The last line links to the portfolio, <https://fourseventechnology.com/portfolio/>; `PORTAL_PORTFOLIO_URL` in the server's `.env` changes it.
 
+- Cloudflare's *Email Address Obfuscation* replaced the email addresses on live pages with links to its own page (Dec 29). The portal sends
+  `Cache-Control: no-transform` with every page, which switches that off whatever the setting in Cloudflare is (`Program.cs`, tested).
+
 ## 2. Remember this device
 
 1. At the code, the owner can tick *Remember this device for 15 days*. It is only ticked beforehand if the owner
