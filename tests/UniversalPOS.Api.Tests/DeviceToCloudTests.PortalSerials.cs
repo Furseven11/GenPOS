@@ -100,7 +100,7 @@ public sealed partial class DeviceToCloudTests
         Task<string> Correct(PortalCorrectionKind kind, decimal? quantity, string? serials) => StockHereAsync(s.TenantId, (h, actor) =>
             h.CorrectAsync(actor, new PortalCorrection(Guid.CreateVersion7(), s.MainId, gpu, kind, pc, quantity, 0, AdjustmentReason.Damage, null, serials)));
         async Task<Guid> Last() => await PortalAsync(s.TenantId, async (sp, actor) =>
-            (await sp.GetRequiredService<PortalStockHandler>().ItemAsync(actor, s.MainId, gpu)).History[0].DocumentId!.Value);
+            (await sp.GetRequiredService<PortalStockHandler>().ItemAsync(actor, s.MainId, gpu, null)).History[0].DocumentId!.Value);
 
         await Correct(PortalCorrectionKind.TakeOut, null, "GPU-002");
         await UnitShouldBeAsync(s, counter, gpu, "GPU-002", SerialState.Removed);
@@ -116,7 +116,7 @@ public sealed partial class DeviceToCloudTests
 
         // Two found, one of them with a serial number; the other gets its number later.
         await Correct(PortalCorrectionKind.Add, 2m, "GPU-030");
-        var view = await PortalAsync(s.TenantId, (sp, actor) => sp.GetRequiredService<PortalStockHandler>().ItemAsync(actor, s.MainId, gpu));
+        var view = await PortalAsync(s.TenantId, (sp, actor) => sp.GetRequiredService<PortalStockHandler>().ItemAsync(actor, s.MainId, gpu, null));
         (view.Item.OnHand, view.Here.Count, view.Unlisted).ShouldBe((4m, 3, 1m));
         (await SerialsAsync(s.TenantId, (h, actor) => h.RegisterAsync(actor, s.MainId, gpu, "gpu-031"))).ShouldBe(1);
         await UnitShouldBeAsync(s, s.Main, gpu, "GPU-031", SerialState.InStock);
@@ -148,7 +148,7 @@ public sealed partial class DeviceToCloudTests
     {
         var (s, counter, gpu, pc) = await GadgetStoresAsync();
         await DeliverAsync(s, Guid.CreateVersion7(), 4m, "GPU-003\nGPU-004"); // six in all, two of them without a number
-        var form = await PortalAsync(s.TenantId, (sp, actor) => sp.GetRequiredService<PortalTransferHandler>().FormAsync(actor, s.MainId));
+        var form = await PortalAsync(s.TenantId, (sp, actor) => sp.GetRequiredService<PortalTransferHandler>().FormAsync(actor, s.MainId, null));
         form.Units.Select(u => u.Serial).ShouldBe(["GPU-001", "GPU-002", "GPU-003", "GPU-004"], ignoreOrder: true);
         async Task<Guid> Send(decimal? quantity, string serials)
         {
@@ -254,7 +254,7 @@ public sealed partial class DeviceToCloudTests
         async Task Save(PortalGadget? gadget) => await PortalAsync(s.TenantId, async (sp, actor) =>
         {
             var handler = sp.GetRequiredService<PortalCatalogHandler>();
-            var p = await handler.GetAsync(actor, phone);
+            var p = await handler.GetAsync(actor, phone, null);
             p.ShowGadget.ShouldBeTrue();
             await handler.SaveAsync(actor, new PortalProductSave(phone, p.RowVersion, p.Name, p.ReceiptName, p.CategoryId, p.IsActive, new Dictionary<string, decimal?>(),
                 p.Details! with { Gadget = gadget }));

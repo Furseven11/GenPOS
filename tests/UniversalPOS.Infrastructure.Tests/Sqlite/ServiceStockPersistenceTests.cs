@@ -168,4 +168,50 @@ public sealed class ServiceStockPersistenceTests : IAsyncLifetime
         await SellAsync(coke, _piece, OrderType.DineIn);
         (await StockAsync(coke))[BusinessArea.Carinderia].ShouldBe((9, 20));
     }
+
+    [Fact]
+    public async Task The_sales_list_of_a_service_shows_its_own_part_and_all_sales_adds_them_up()
+    {
+        await SellsAsync(gadgets: true);
+        var soap = await ProductAsync("SOAP", areas: BusinessArea.Store, price: 10);
+        var mouse = await ProductAsync("MOUSE", areas: BusinessArea.Gadgets, price: 200);
+        var rice = await ProductAsync("RICE", ProductType.Menu, BusinessArea.Carinderia, 15);
+        await SellAsync(soap, _piece);
+        await SellAsync(rice, _order, OrderType.DineIn);
+        await DoAsync(sp => sp.GetRequiredService<CheckoutHandler>().CompleteAsync(new CompleteSaleCommand(
+            new CartInput(PriceMode.Auto, [new CartLineInput(soap, _piece, 2), new CartLineInput(mouse, _piece, 1)]), [new TenderInput("CASH", 500)])));
+
+        Task<SalesDay> DayAsync(BusinessArea? service) => InScopeAsync(sp => sp.GetRequiredService<SalesQueries>().ListDayAsync(null, service: service));
+        var all = await DayAsync(null);
+        (all.Count, all.Total).ShouldBe((3, 245));
+        all.ByService.Select(s => (s.Service, s.Count, s.Amount)).ShouldBe(
+            [(BusinessArea.Store, 2, 30m), (BusinessArea.Carinderia, 1, 15m), (BusinessArea.Gadgets, 1, 200m)]);
+        all.Rows.Single(r => r.Total == 220).Services.ShouldBe(BusinessArea.Store | BusinessArea.Gadgets);
+
+        var store = await DayAsync(BusinessArea.Store);
+        (store.Count, store.Total).ShouldBe((2, 30));
+        store.ByMethod.ShouldBeEmpty(); // one cash payment paid for both services
+        var carinderia = await DayAsync(BusinessArea.Carinderia);
+        carinderia.Rows.Single().OrderText.ShouldBe("Dine-in");
+        carinderia.ByMethod.Single().Amount.ShouldBe(15);
+        (await DayAsync(BusinessArea.Gadgets)).Total.ShouldBe(200);
+    }
+
+    [Fact]
+    public async Task A_service_lists_its_own_categories_and_a_name_in_two_services_is_one_category()
+    {
+        await SellsAsync();
+        Task<Guid> AddAsync(string name, BusinessArea area) => InScopeAsync(sp => sp.GetRequiredService<CatalogSetupHandler>()
+            .SaveCategoryAsync(new SaveCategoryCommand(null, name, null, null, area)));
+        Task<IReadOnlyList<ServiceCategory>> OfAsync(BusinessArea area) => InScopeAsync(sp => sp.GetRequiredService<ItemCategories>().OfServiceAsync(area));
+
+        await AddAsync("Zz soaps", BusinessArea.Store);
+        var drinks = await AddAsync("Zz drinks", BusinessArea.Store);
+        (await OfAsync(BusinessArea.Carinderia)).ShouldNotContain(c => c.Name.StartsWith("Zz", StringComparison.Ordinal));
+
+        (await AddAsync("zz drinks", BusinessArea.Carinderia)).ShouldBe(drinks);
+        var seen = (await OfAsync(BusinessArea.Carinderia)).Single(c => c.Name.StartsWith("Zz", StringComparison.Ordinal));
+        (seen.Id, seen.Others, seen.Items).ShouldBe((drinks, BusinessArea.Store, 0));
+        (await OfAsync(BusinessArea.Store)).Count(c => c.Name.StartsWith("Zz", StringComparison.Ordinal)).ShouldBe(2);
+    }
 }

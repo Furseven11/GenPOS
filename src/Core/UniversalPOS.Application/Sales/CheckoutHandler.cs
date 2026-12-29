@@ -790,6 +790,7 @@ public sealed partial class CheckoutHandler(
     {
         m.Id,
         m.ProductId,
+        Area = m.Area.ToString(), // the service that sold it: the server must not guess (docs/SPRINT-39.md)
         Type = m.Type.ToString(),
         QuantityDelta = m.QuantityDelta.Value,
         m.UnitId,

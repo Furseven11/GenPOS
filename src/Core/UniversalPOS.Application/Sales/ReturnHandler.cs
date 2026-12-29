@@ -321,6 +321,7 @@ public sealed class ReturnHandler(
         {
             m.Id,
             m.ProductId,
+            Area = m.Area.ToString(),
             Type = m.Type.ToString(),
             QuantityDelta = m.QuantityDelta.Value,
             m.UnitId,

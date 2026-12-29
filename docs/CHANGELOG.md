@@ -3,6 +3,15 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.42.0 and server: own modules, stock and prices for every service (unreleased) — minor
+
+- Every service has its own Products, Categories, Receive, Stock, Sales and Reports, on the owner portal and in the app (docs/SPRINT-39.md).
+- Stock is kept per service. *Move to another service* takes goods from one to the other. A sale takes from the service that sells.
+- A product can be used in several services ("Also used in"), each with its own price. The first price counts until a service sets its own.
+- The app's *Sales* under Whole business is now *All sales*, with a total per service.
+- Migration `S39_ServiceStock` in both databases and new database rights (`db-roles.sql`). No new package. No change to receipts, totals or tax. Install the
+  server first, then every counter of a branch on the same day.
+
 ## Server and app 0.41.0: items with serial numbers on the owner portal (unreleased) — minor
 
 - Products, deliveries, stock corrections and transfers on the owner portal take serial numbers and IMEIs, and a new *Serial numbers* page lists every unit with

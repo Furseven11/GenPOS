@@ -405,3 +405,8 @@ content as jsonb, when and by whom): unfinished deliveries, deleted once receive
 **Sprint 35 (PostgreSQL, migration `S35_DeviceLog`)** — `reporting.device_log` (tenant and id, branch, device, place in the device's audit trail, when, who,
 action, kind, `needs_look`, `facts` and `before` as jsonb): a cut-down copy of each device's audit trail for the owner's Logs page. Insert only for the API;
 row-level security per account. On the device the place reached is one app setting, no migration.
+
+**Sprint 39 (SQLite and PostgreSQL, migration `S39_ServiceStock`)** — `area` (one service: 1 store, 2 carinderia, 4 fast food, 8 gadgets) on the stock ledger. SQLite:
+`stock_movements`, `stock_balances` (unique per branch, product and area; it also holds the low-stock level), `stock_documents` with `to_area` for a move between
+services, `stock_transfers`, `price_lists` (a list of one service), and `areas` on `categories`. PostgreSQL: `reporting.stock_movements`, `stock_balances`, `stock_levels`,
+`stock_holds` (area is in the keys), `portal_stock_documents` with `to_area`, and `store_services` (what the counters of a branch have switched on). The migration gives existing rows the product's first service (docs/SPRINT-39.md).

@@ -235,6 +235,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
             changes.Add(oldName == name ? "details" : $"name '{oldName}' to '{name}'");
         }
 
+        var pricesBefore = UnitIds(p).Distinct().ToDictionary(u => u, sheet.Shown); // the quantity prices are checked when a normal price changes
         foreach (var (key, amount) in Ordered(input.Prices, lists[0].Id))
         {
             var parts = key.Split(':');
@@ -266,7 +267,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
 
         if (input.QuantityPrices is { } typedBreaks)
         {
-            await SetQuantityPricesAsync(actor.TenantId, input, typedBreaks, UnitIds(p).ToList(), sheet, newPrices, writes, changes, now, cancellationToken);
+            await SetQuantityPricesAsync(actor.TenantId, input, typedBreaks, UnitIds(p).ToList(), sheet, pricesBefore, newPrices, writes, changes, now, cancellationToken);
         }
 
         if (writes.Count == 0)
@@ -387,7 +388,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
     /// is refused, so nobody's price is lost unseen.
     /// </summary>
     private async Task SetQuantityPricesAsync(Guid tenantId, PortalProductSave input, PortalBreaksSave typed, List<Guid> unitIds, PriceSheet sheet,
-        PortalPriceWrites newPrices, List<PortalMasterWrite> writes, List<string> changes, DateTimeOffset now, CancellationToken ct)
+        Dictionary<Guid, decimal?> pricesBefore, PortalPriceWrites newPrices, List<PortalMasterWrite> writes, List<string> changes, DateTimeOffset now, CancellationToken ct)
     {
         // Lines of a pack that is removed in the same form go with it; any other unit must be one of the product's.
         if (typed.Lines.Any(l => !unitIds.Contains(l.UnitId) && !typed.Shown.Contains(l)))
@@ -408,7 +409,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
             var lines = typed.Lines.Where(l => l.UnitId == unitId).ToList();
             var shown = typed.Shown.Where(l => l.UnitId == unitId).ToHashSet();
             var current = PortalQuantityPrices.InForce(rows, list, unitId, now);
-            var before = sheet.Shown(unitId);
+            var before = pricesBefore[unitId];
             var price = input.Prices.TryGetValue($"{sheet.Lists[0].Id}:{unitId}", out var typedPrice) && typedPrice is not null ? typedPrice : before;
             if (lines.Count == shown.Count && shown.SetEquals(lines))
             {

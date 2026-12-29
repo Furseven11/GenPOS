@@ -42,6 +42,9 @@ is wrong, the products are still imported and the stock columns are not; fix the
 (products already in are left as they are, opening stock is never taken twice). Opening stock needs
 `inventory.receive` and reorder levels `inventory.adjust`. Export does not write these columns.
 
+Prices in the file are the first prices, and opening stock and reorder levels go to the product's first service (docs/SPRINT-39.md). A price or stock
+of another service is set in that service.
+
 ## Example
 
 ```csv
