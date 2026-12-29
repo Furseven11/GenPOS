@@ -46,33 +46,32 @@
     <p class="alert alert--info">@string.Join(", ", s.OldCounters) @(s.OldCounters.Count == 1 ? "needs" : "need") app version @PortalServiceSetupHandler.FirstSharing or later to take this setup, and @(s.OldCounters.Count == 1 ? "keeps its" : "keep their") own until then.</p>
 }
 
+<RowHint />
+
 <div class="setup-top">
     <section class="card">
         <div class="card-head"><h2 class="card-title">Your fees</h2></div>
         <table class="table setup">
-            <thead><tr><th scope="col">Service</th><th scope="col" class="wide">Fee</th>@foreach (var a in Examples) { <th scope="col" class="@Example(a)">On ₱@($"{a:#,0}")</th> }<th scope="col"><span class="sr-only">Change</span></th></tr></thead>
+            <thead><tr><th scope="col">Service</th><th scope="col" class="wide">Fee</th>@foreach (var a in Examples) { <th scope="col" class="@Example(a)">On ₱@($"{a:#,0}")</th> }</tr></thead>
             <tbody>
                 @foreach (var kind in Kinds)
                 {
                     var f = FeeOf(kind);
-                    <tr class="@Fresh($"fee.{kind}")">
-                        <td><span class="strong-text">@ServiceSettings.KindName(kind)</span><div class="narrow muted small">@FeeText(f)</div></td>
+                    <tr data-row="@($"fee.{kind}")" class="@Fresh($"fee.{kind}")">
+                        <td>@RowLink($"fee.{kind}", ServiceSettings.KindName(kind))<div class="narrow muted small">@FeeText(f)</div></td>
                         <td class="wide">@FeeText(f)</td>
                         @foreach (var a in Examples) { <td class="@Example(a)">@(HasFee(f) ? $"₱{FormNumbers.Text(f.FeeFor(a))}" : "—")</td> }
-                        <td class="actions">@EditLink($"fee.{kind}", $"the {ServiceSettings.KindName(kind)} fee")</td>
                     </tr>
                 }
-                <tr class="@Fresh("cashout")">
-                    <td><span class="strong-text">Cash-out fee</span><div class="narrow muted small">@CashOutText</div></td>
+                <tr data-row="cashout" class="@Fresh("cashout")">
+                    <td>@RowLink("cashout", "Cash-out fee")<div class="narrow muted small">@CashOutText</div></td>
                     <td class="wide" colspan="4">@CashOutText</td>
                     <td class="narrow-cell"></td>
-                    <td class="actions">@EditLink("cashout", "how the cash-out fee is paid")</td>
                 </tr>
-                <tr class="@Fresh("name")">
-                    <td><span class="strong-text">Customer's name</span><div class="narrow muted small">@NameText</div></td>
+                <tr data-row="name" class="@Fresh("name")">
+                    <td>@RowLink("name", "Customer's name")<div class="narrow muted small">@NameText</div></td>
                     <td class="wide" colspan="4">@NameText</td>
                     <td class="narrow-cell"></td>
-                    <td class="actions">@EditLink("name", "when the customer's name is asked")</td>
                 </tr>
             </tbody>
         </table>
@@ -81,14 +80,13 @@
     <section class="card">
         <div class="card-head"><h2 class="card-title">Your wallets</h2><a class="btn btn-secondary btn-small" href="ewallet?edit=wallet" data-keep-place>Add a wallet</a></div>
         <table class="table setup">
-            <thead><tr><th scope="col">Wallet</th><th scope="col" class="num">Warn below</th><th scope="col"><span class="sr-only">Change</span></th></tr></thead>
+            <thead><tr><th scope="col">Wallet</th><th scope="col" class="num">Warn below</th></tr></thead>
             <tbody>
                 @foreach (var w in s.Settings.Wallets)
                 {
-                    <tr class="@Fresh($"wallet.{w.Code}") @(w.Active ? null : "is-off")">
-                        <td><span class="strong-text">@w.Name</span>@if (!w.Active) { @Off }</td>
+                    <tr data-row="@($"wallet.{w.Code}")" class="@Fresh($"wallet.{w.Code}") @(w.Active ? null : "is-off")">
+                        <td>@RowLink($"wallet.{w.Code}", w.Name)@if (!w.Active) { @Off }</td>
                         <td class="num">@(w.LowBalance > 0 ? $"₱{FormNumbers.Text(w.LowBalance)}" : "—")</td>
-                        <td class="actions">@EditLink($"wallet.{w.Code}", w.Name)</td>
                     </tr>
                 }
             </tbody>
@@ -100,18 +98,17 @@
 <section class="card setup-services">
     <div class="card-head"><h2 class="card-title">Services and billers</h2><a class="btn btn-secondary btn-small" href="ewallet?edit=service" data-keep-place>Add a service</a></div>
     <table class="table setup">
-        <thead><tr><th scope="col">Service</th><th scope="col" class="wide">Wallet it uses</th><th scope="col" class="num">Commission</th><th scope="col"><span class="sr-only">Change</span></th></tr></thead>
+        <thead><tr><th scope="col">Service</th><th scope="col" class="wide">Wallet it uses</th><th scope="col" class="num">Commission</th></tr></thead>
         @foreach (var group in s.Settings.Providers.GroupBy(p => p.Kind).OrderBy(g => g.Key))
         {
             <tbody>
-                <tr class="group-row"><th scope="rowgroup" colspan="4">@ServiceSettings.KindName(group.Key)</th></tr>
+                <tr class="group-row"><th scope="rowgroup" colspan="3">@ServiceSettings.KindName(group.Key)</th></tr>
                 @foreach (var p in group)
                 {
-                    <tr class="@Fresh($"service.{p.Code}") @(p.Active ? null : "is-off")">
-                        <td><span class="strong-text">@p.Name</span>@if (!p.Active) { @Off }<div class="narrow muted small">@s.Settings.Wallet(p.WalletCode)?.Name</div></td>
+                    <tr data-row="@($"service.{p.Code}")" class="@Fresh($"service.{p.Code}") @(p.Active ? null : "is-off")">
+                        <td>@RowLink($"service.{p.Code}", p.Name)@if (!p.Active) { @Off }<div class="narrow muted small">@s.Settings.Wallet(p.WalletCode)?.Name</div></td>
                         <td class="wide">@s.Settings.Wallet(p.WalletCode)?.Name</td>
                         <td class="num">@(p.CommissionPercent > 0 ? $"{FormNumbers.Text(p.CommissionPercent)}%" : p.Kind == ServiceKind.Load ? "0%" : null)</td>
-                        <td class="actions">@EditLink($"service.{p.Code}", $"{ServiceSettings.KindName(p.Kind)}, {p.Name}")</td>
                     </tr>
                 }
             </tbody>
@@ -336,7 +333,7 @@
 
     private RenderFragment Off => @<text> <Badge Kind="neutral" Text="Off" /></text>;
 
-    private RenderFragment EditLink(string item, string what) => @<a href="ewallet?edit=@Uri.EscapeDataString(item)" class="edit-link" data-keep-place aria-label="@($"Edit {what}")">Edit</a>;
+    private RenderFragment RowLink(string item, string name) => @<a href="ewallet?edit=@Uri.EscapeDataString(item)" class="row-link" data-keep-place>@name</a>;
 
     private RenderFragment FeeBox(string part, string label, decimal saved) => @<label class="field"><span class="field-label">@label</span>
         <input name="@part" data-fee-part="@part" class="input" inputmode="decimal" value="@Value(part, Amount(saved))" autocomplete="off" /></label>;

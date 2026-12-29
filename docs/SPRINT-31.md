@@ -10,7 +10,7 @@ Change class: **minor** (to be confirmed, see COMPLIANCE-PH.md). Needs the serve
 percent, with an example that follows the typing), how cash-out fees are paid, from which amount the customer's name is asked, and the services and
 billers with the wallet they use and the load commission. Owners without the module don't see it.
 
-Everything shows as plain lists in straight columns. **Edit** on a line opens a pop-up with only that line's boxes (`/ewallet?edit=fee.CashIn`), in the shared
+Everything shows as plain lists in straight columns. A double click or double tap on a line (or Enter on its name) opens a pop-up with only that line's boxes (`/ewallet?edit=fee.CashIn`), in the shared
 pop-up of docs/SPRINT-32.md. A save sends only that line, and the others stay as they are. *Use on all counters* shares the setup as it is.
 
 ## Rules

@@ -111,7 +111,7 @@ public sealed partial class PortalManagementPagesTests
         (await RefusedAsync(b.Client, "wallet.MAYA", ("on", null))).ShouldContain("Cash-in, Maya uses Store Maya, which is switched off.");
         await SavedAsync(b.Client, "service.MAYA-IN", ("on", null));
         await SavedAsync(b.Client, "service.MAYA-OUT", ("on", null));
-        (await SavedAsync(b.Client, "wallet.MAYA", ("on", null))).ShouldContain("<tr class=\"fresh is-off\">");
+        (await SavedAsync(b.Client, "wallet.MAYA", ("on", null))).ShouldContain("<tr data-row=\"wallet.MAYA\" class=\"fresh is-off\">");
 
         // Saved as it is: nothing happens.
         await SavedAsync(b.Client, "wallet.GCASH");
