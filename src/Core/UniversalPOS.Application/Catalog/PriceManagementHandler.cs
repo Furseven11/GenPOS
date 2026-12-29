@@ -101,7 +101,7 @@ public sealed class PriceManagementHandler(
             prices.Add(price);
             await outbox.EnqueueAsync(CatalogEvents.PriceSet, "product_price", price.Id, CatalogPayloads.Price(price, list), ct);
             await auditLog.AppendAsync(Audit(actor, "price.set", "product", product.Id,
-                new { product.Sku, command.UnitId, Amount = command.Amount, EffectiveFrom = from, List = list.Code },
+                new { product.Sku, command.UnitId, Amount = command.Amount, EffectiveFrom = from, List = list.Code, Service = list.Area == BusinessArea.None ? null : list.Area.ToString() },
                 previous is null ? null : new { Amount = previous.Amount?.Amount, previous.EffectiveFrom }), ct);
         }, cancellationToken);
         return price.Id;

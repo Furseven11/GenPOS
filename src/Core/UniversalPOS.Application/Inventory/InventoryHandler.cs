@@ -666,6 +666,8 @@ public sealed class InventoryHandler(
                     doc.Supplier,
                     doc.Reference,
                     Reason = doc.Reason?.ToString(),
+                    Service = doc.Area?.ToString(),
+                    ToService = doc.ToArea?.ToString(),
                     Lines = movements.Count,
                     Value = movements.Sum(m => m.CostAmount.Amount),
                     approvedBy = actor.ApprovedBy,
