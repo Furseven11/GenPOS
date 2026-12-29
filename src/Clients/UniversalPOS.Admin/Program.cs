@@ -109,6 +109,7 @@ try
     builder.Services.AddScoped<OwnerInviteService>();
     builder.Services.AddHostedService<OwnerInviteMailer>();
     builder.Services.AddScoped<PasswordResetService>();
+    builder.Services.AddScoped<RememberedDeviceService>();
     builder.Services.AddSingleton<PasswordResetQueue>();
     builder.Services.AddHostedService(sp => sp.GetRequiredService<PasswordResetQueue>());
     builder.Services.AddSingleton<AppDownloads>();

@@ -15,7 +15,7 @@
        back on a redirect chain that started at Google. Moving on from this page counts as same-site. *@
     <HeadContent><meta http-equiv="refresh" content="0;url=@Next" /></HeadContent>
     <h1 class="auth-title">Google account checked</h1>
-    <p class="muted">@(SettingUp ? "Next, finish setting up your authenticator app." : "Next, the 6-digit code from your authenticator app.")</p>
+    <p class="muted">@(SettingUp ? "Next, finish setting up your authenticator app." : "Next, the 6-digit code from your authenticator app, unless this device is remembered.")</p>
     <a class="btn btn-primary btn-block" href="@Next">Continue</a>
 }
 else

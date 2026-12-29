@@ -1,0 +1,14 @@
+@inject IConfiguration Configuration
+
+<aside class="auth-ad @Class" aria-label="From the maker of TindahanMate">
+    <div>
+        <p class="auth-ad-title">@SignInMessages.AdTitle</p>
+        <p>@SignInMessages.AdText</p>
+    </div>
+    <a class="btn btn-secondary" href="@SignInMessages.PortfolioUrl(Configuration)" target="_blank" rel="noopener">See our portfolio</a>
+</aside>
+
+@code {
+    [Parameter]
+    public string? Class { get; set; }
+}

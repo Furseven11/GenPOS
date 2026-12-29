@@ -96,7 +96,10 @@ is `--tm-shadow-pop` for menus, the quick search and chart tips.
 - **Status badge**: pill, soft background + text colour + dot: Synced (success), Waiting (warning), Parked or Blocked
   (error), Never synced (grey).
 - **Empty state**: one line of text-2 and the next action; no illustrations.
-- **Sign-in**: navy half with the brand and the sales bars, white half with the form (380 px); on phones only the form.
+- **Sign-in**: navy half with the moving logo (`LiveLogo.razor`), three messages that take turns, the sales bars and the blue advert band; white
+  half with the form (380 px). Words and advert: `Portal/SignInMessages.cs`. On phones the logo, the form, then the advert.
+- **Motion** belongs to the sign-in page only. The logo opens like a shop (awnings, goods, receipt) once, then prints a new receipt every 10 seconds.
+  Only its own shapes move, and at rest it equals the file. *Stop animation* and the system's reduced-motion setting switch it all off.
 
 ## Script and security
 

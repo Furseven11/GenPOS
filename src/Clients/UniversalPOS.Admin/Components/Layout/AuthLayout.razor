@@ -1,17 +1,24 @@
 @inherits LayoutComponentBase
+@inject NavigationManager Nav
 
-<div class="auth">
+@* The logo puts itself together once, when the sign-in page opens. The pages after it, and a wrong password, start with the logo complete. *@
+<div class="auth @(Opening ? "auth--opening" : null)">
     <aside class="auth-side">
-        <div class="brand-row brand-row--nav">
-            <img class="brand-mark" src="@Assets["favicon.svg"]" width="36" height="36" alt="" />
+        <div class="auth-hero">
+            <LiveLogo />
             <div>
-                <div class="brand-name">TindahanMate POS</div>
-                <div class="brand-sub">Owner portal</div>
+                <div class="auth-hero-name">TindahanMate POS</div>
+                <div class="auth-hero-sub">Owner portal</div>
             </div>
         </div>
-        <div class="auth-pitch">
-            <p class="auth-line">See every branch from one place.</p>
-            <p>Sales, stock, staff and counters, as your counters upload them.</p>
+        <div class="auth-pitch auth-lines">
+            @foreach (var (title, text) in SignInMessages.Lines)
+            {
+                <div>
+                    <p class="auth-line">@title</p>
+                    <p>@text</p>
+                </div>
+            }
         </div>
         <svg class="auth-bars" viewBox="0 0 480 160" preserveAspectRatio="none" aria-hidden="true">
             @foreach (var (h, i) in new[] { 34, 52, 46, 78, 66, 104, 92, 132 }.Select((h, i) => (h, i)))
@@ -20,18 +27,30 @@
                 <rect class="auth-bar-now" x="@(i * 60 + 16)" y="@(160 - h)" width="28" height="@h" />
             }
         </svg>
-        <p class="auth-foot">Fourseventechnology.com. Your trusted partner in every sale.</p>
+        <SignInAd />
+        <div class="auth-foot">
+            <span>Fourseventechnology.com. Your trusted partner in every sale.</span>
+            <label class="auth-still"><input type="checkbox" class="auth-still-box" /> <span>Stop animation</span></label>
+        </div>
     </aside>
     <main class="auth-main">
         <div class="auth-card">
             <div class="brand-row auth-brand">
-                <img class="brand-mark" src="@Assets["favicon.svg"]" width="36" height="36" alt="" />
+                <LiveLogo />
                 <div>
                     <div class="brand-name">TindahanMate POS</div>
                     <div class="brand-sub">Owner portal</div>
                 </div>
             </div>
             @Body
+            <SignInAd Class="auth-ad--phone" />
         </div>
     </main>
 </div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? Http { get; set; }
+
+    private bool Opening => Http?.Request.Method == HttpMethods.Get && Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0] == "login";
+}

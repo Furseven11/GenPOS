@@ -266,6 +266,8 @@
             ready();
             showNarrow();
             lastLoad = Date.now();
+            const first = document.querySelector('main [autofocus]'); // the browser only does this on a full load
+            if (first) { first.focus(); }
             if (tip) { tip.remove(); tip = null; }
         });
     }

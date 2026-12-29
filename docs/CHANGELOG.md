@@ -3,6 +3,14 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server: new sign-in page and "Remember this device" on the owner portal (unreleased) — minor
+
+- The sign-in page shows the owner's logo large and moving, three messages about TindahanMate that take turns, and an advert with a link to the
+  Fourseventechnology.com portfolio (docs/SPRINT-26.md).
+- *Remember this device for 30 days* at the authenticator code: after that, only the email and password in that browser. *Remembered devices* in the
+  account menu lists them, forgets one, or signs out everywhere else. A new password or a reset ends all of them.
+- No migration, no new package, no app update. No change to receipts, totals or tax. The provider portal still asks for its code every time.
+
 ## Server: profit of all counters on the owner portal (unreleased) — minor
 
 - New *Profit* page (docs/SPRINT-24.md): income, costs, gross profit, expenses and profit after expenses for today, yesterday, this week, this month or last
