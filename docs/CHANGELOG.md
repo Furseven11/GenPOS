@@ -3,6 +3,15 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server and app: brands, categories and deleting on the owner portal (unreleased) — minor
+
+- New *Categories* and *Brands* pages, and a brand when adding or editing a product (docs/SPRINT-28.md).
+- Products, categories, brands, customers and suppliers can be deleted. Never used: deleted completely. With sales, stock or a balance: removed from
+  selling and from every list, old records stay. The portal says which before the owner confirms.
+- A sale made offline before the counter heard of the deletion is kept.
+- Migration `S28_DeletedRecords` on the server only. No new package. No change to receipts, totals or tax. Devices take erased records off with the next
+  app update; until then they hide them.
+
 ## Server: no wasted space on the owner portal (unreleased) — minor
 
 - Search and account are in the side menu, and computers have no top bar. The business name shows once. Pages are wider, and Home has no empty box on a day

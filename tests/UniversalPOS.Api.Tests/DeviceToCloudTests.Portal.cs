@@ -171,7 +171,7 @@ public sealed partial class DeviceToCloudTests
             var allStores = p.Prices.First(c => c.StoreId is null).PriceListId;
             PortalProductSave Save(string sku, string barcode) => new(item, p.RowVersion, p.Name, p.ReceiptName, null, true,
                 new Dictionary<string, decimal?> { [$"{allStores}:{sack}"] = 2300m },
-                new PortalProductDetails(sku, p.Details!.TaxCategoryId, false, [new PortalPack(sack, 50m)], [new PortalBarcode(barcode, sack)]));
+                new PortalProductDetails(sku, p.Details!.TaxCategoryId, false, [new PortalPack(sack, 50m)], [new PortalBarcode(barcode, sack)], p.Details!.BrandId));
             (await Should.ThrowAsync<PortalCatalogException>(() => catalog.SaveAsync(actor, Save("700002", "ABC123")))).Message.ShouldContain("already used by Item 700002");
             await catalog.SaveAsync(actor, Save("700009", "ABC123"));
             var again = await catalog.GetAsync(actor, other);

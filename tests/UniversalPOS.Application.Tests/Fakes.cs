@@ -274,6 +274,13 @@ internal sealed class FakeBackup : UniversalPOS.Application.Backup.IBackupArchiv
     }
 }
 
+/// <summary>Taking deleted records off a device is tested on the real database (DeviceToCloudTests.Deleting).</summary>
+internal sealed class FakeUnusedRecords : UniversalPOS.Application.Abstractions.Persistence.IUnusedRecords
+{
+    public Task<UniversalPOS.Application.Abstractions.Persistence.UnusedRecordResult> RemoveAsync(string kind, Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(UniversalPOS.Application.Abstractions.Persistence.UnusedRecordResult.NotHere);
+}
+
 /// <summary>DI container wired like the app, with the fake store behind every repository.</summary>
 internal sealed class TestApp : IDisposable
 {
@@ -301,6 +308,7 @@ internal sealed class TestApp : IDisposable
             services.AddSingleton(type, Backup);
         }
 
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Persistence.IUnusedRecords, FakeUnusedRecords>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.IOutboxSender, FakeSyncUpload>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudSyncApi, FakeSyncUpload>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ISharedStockStore, FakeSharedStock>();

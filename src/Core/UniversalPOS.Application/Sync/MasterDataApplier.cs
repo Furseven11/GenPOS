@@ -34,6 +34,7 @@ public sealed class MasterDataApplier(
     IUserRepository users,
     IAppSettingsRepository settings,
     IPriceBreakRepository priceBreaks,
+    IUnusedRecords unused,
     Inventory.StockTransferApplier transfers,
     Gadgets.GadgetApplier gadgets)
 {
@@ -52,6 +53,13 @@ public sealed class MasterDataApplier(
         if (Gadgets.GadgetEvents.Shared.Contains(change.Kind))
         {
             await gadgets.ApplyAsync(change, ct);
+            return null;
+        }
+
+        // Deleted completely by the owner, because nothing in the cloud used it (docs/SPRINT-28.md). It goes here too, unless this device used it
+        // meanwhile: then it is only switched off, and what this device uploads about it brings it back for its old records.
+        if (IsDeleted(p) && Bool(p, "erased") == true && await unused.RemoveAsync(change.Kind, change.Id, ct) == UnusedRecordResult.NotHere)
+        {
             return null;
         }
 
@@ -83,6 +91,13 @@ public sealed class MasterDataApplier(
             return null;
         }
 
+        if (local is not null && IsDeleted(p))
+        {
+            // The note may come without phone and address; whoever still has to pay here keeps them.
+            local.ApplyRemote(local.Name, local.Phone, local.Address, local.Notes, local.CreditLimit, local.TermsDays, CustomerStatus.Inactive, c.RowVersion, at);
+            return null;
+        }
+
         var name = Text(p, "name") ?? "?";
         var limit = new Money(Decimal(p, "creditLimit"));
         var terms = NullableInt(p, "termsDays");
@@ -108,6 +123,12 @@ public sealed class MasterDataApplier(
         var local = await suppliers.GetAsync(c.Id, ct);
         if (local is not null && local.RowVersion >= c.RowVersion)
         {
+            return null;
+        }
+
+        if (local is not null && IsDeleted(p))
+        {
+            local.ApplyRemote(local.Name, local.ContactPerson, local.Phone, local.Address, local.TermsDays, local.Notes, SupplierStatus.Inactive, c.RowVersion, at);
             return null;
         }
 
@@ -528,6 +549,9 @@ public sealed class MasterDataApplier(
 
         return null;
     }
+
+    /// <summary>The owner deleted it on the portal; what comes is the note that stays in its place.</summary>
+    internal static bool IsDeleted(JsonElement p) => p.ValueKind == JsonValueKind.Object && Text(p, "deletedAt") is not null;
 
     private static IEnumerable<JsonElement> Items(JsonElement root, string name) =>
         root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : [];

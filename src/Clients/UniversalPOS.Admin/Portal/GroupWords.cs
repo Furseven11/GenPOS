@@ -15,5 +15,5 @@ internal static class GroupWords
 
     public static string Title(PortalGroupKind kind) => kind == PortalGroupKind.Brand ? "Brands" : "Categories";
 
-    public static string Products(int count) => count == 1 ? "1 product" : Components.Fmt.Count(count) + " products";
+    public static string Products(int count) => count == 1 ? "1 product" : Fmt.Count(count) + " products";
 }

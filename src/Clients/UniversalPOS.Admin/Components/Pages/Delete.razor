@@ -25,9 +25,10 @@ else
         <h1 class="page-title">Delete @p.Name?</h1>
         @if (p.Completely)
         {
-            <p class="alert alert--warn"><Icon Name="delete" /> <span><strong>It will be deleted completely.</strong> @Unused</span></p>
+            <p class="alert alert--warn"><Icon Name="delete" /> <span><strong>This @One will be deleted completely.</strong> @Unused</span></p>
             <ul class="plain-list">
-                <li>It goes from the database and from every counter. You can't get it back.</li>
+                <li>@(Kind is PortalDeleteKind.Customer or PortalDeleteKind.Supplier ? "It leaves the database's lists" : "It is erased from the database"), and no counter shows it any more. You can't get it back.</li>
+                @if (Kind is PortalDeleteKind.Customer or PortalDeleteKind.Supplier) { <li>Phone, address and notes are erased. Only the name and number stay behind as a mark, so that the counters know it was deleted.</li> }
                 @if (p.Products > 0) { <li>@GroupWords.Products(p.Products) will have no @One. The @(p.Products == 1 ? "product stays" : "products stay").</li> }
                 @if (p.Children > 0) { <li>@(p.Children == 1 ? "Its sub-category moves" : $"Its {p.Children} sub-categories move") one step up.</li> }
                 @if (Kind == PortalDeleteKind.Product) { <li>Its prices go too. The SKU and barcodes can be used again.</li> }
@@ -35,17 +36,17 @@ else
         }
         else
         {
-            <p class="alert alert--warn"><Icon Name="warning" /> <span><strong>It will be removed from every list, but its old records stay.</strong> @Used</span></p>
+            <p class="alert alert--warn"><Icon Name="warning" /> <span><strong>This @One will be removed from every list, but the old records stay.</strong> @Used</span></p>
             <ul class="plain-list">
                 <li>@(Kind == PortalDeleteKind.Product ? "No counter can sell it any more." : $"No counter can choose this {One} any more.") You can't undo this.</li>
                 <li>Past sales, reports and profit stay as they are. BIR rules don't allow erasing them.</li>
                 @if (Kind == PortalDeleteKind.Product) { <li>Its barcodes can be used again on another product.</li> }
-                @if (p.OnHand != 0) { <li><strong>@Fmt.Quantity(p.OnHand) still on hand.</strong> It leaves your stock list and reports. If it is really gone, correct the stock first.</li> }
-                @if (p.Balance > 0) { <li><strong>@(Kind == PortalDeleteKind.Customer ? $"Still owes you {Fmt.Peso(p.Balance)}." : $"You still owe {Fmt.Peso(p.Balance)}.")</strong> It stays in the @(Kind == PortalDeleteKind.Customer ? "Utang" : "Payables") report. Settle it on the counter first if you can.</li> }
-                @if (p.Balance < 0) { <li><strong>There is an advance of @Fmt.Peso(-p.Balance).</strong> It stays in the @(Kind == PortalDeleteKind.Customer ? "Utang" : "Payables") report.</li> }
+                @if (p.OnHand != 0) { <li><strong>@p.OnHand.ToString("#,0.####", CultureInfo.InvariantCulture) still on hand.</strong> It leaves your stock list and reports. If it is really gone, correct the stock first.</li> }
+                @if (p.Balance > 0) { <li><strong>@(Kind == PortalDeleteKind.Customer ? $"Still owes you {Fmt.Peso(p.Balance)}." : $"You still owe {Fmt.Peso(p.Balance)}.")</strong> This stays in the @(Kind == PortalDeleteKind.Customer ? "Utang" : "Payables") report. Settle it on the counter first if you can.</li> }
+                @if (p.Balance < 0) { <li><strong>There is an advance of @Fmt.Peso(-p.Balance).</strong> This stays in the @(Kind == PortalDeleteKind.Customer ? "Utang" : "Payables") report.</li> }
             </ul>
         }
-        <p class="muted small">Online counters follow within moments. A counter that is offline follows on its next sync; if it sells the item before that, the sale is still recorded.</p>
+        <p class="muted small">Online counters follow within moments. A counter that is offline follows on its next sync.@(Kind is PortalDeleteKind.Category or PortalDeleteKind.Brand ? "" : " What it records before that is kept.")</p>
         <form method="post" @formname="delete" @onsubmit="DeleteAsync" class="form">
             <AntiforgeryToken />
             <input type="hidden" name="version" value="@p.RowVersion" />
@@ -87,7 +88,7 @@ else
 
     private string Unused => Kind is PortalDeleteKind.Category or PortalDeleteKind.Brand ? $"Old sales don't need the {One}." : "Nothing was ever recorded with it.";
 
-    private string Used => Kind == PortalDeleteKind.Product ? "It already has sales or stock records." : $"This {One} already has records.";
+    private string Used => Kind == PortalDeleteKind.Product ? "It already has sales or stock records." : "There are already sales or payments on record.";
 
     protected override Task OnInitializedAsync() => LoadAsync();
 

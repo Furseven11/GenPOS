@@ -391,3 +391,7 @@ ciphertext.
 | Customer payment | Cash | Accounts receivable |
 
 Account mappings are tenant configuration; treatments should be reviewed by the business's accountant.
+
+**Sprint 28 (PostgreSQL, migration `S28_DeletedRecords`)** — `deleted_at` on `reporting.products`, `categories`, `customers` and `suppliers`. A record with
+sales, stock or ledger lines gets it and stays; an unused one is deleted. `sync.master_records` keeps a mark (`deletedAt`, `erased`) for the devices
+(docs/SPRINT-28.md).
