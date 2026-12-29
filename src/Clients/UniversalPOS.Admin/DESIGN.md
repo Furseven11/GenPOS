@@ -97,7 +97,7 @@ is `--tm-shadow-pop` for menus, the quick search and chart tips.
   (error), Never synced (grey).
 - **Empty state**: one line of text-2 and the next action; no illustrations.
 - **Sign-in** (`AuthLayout.razor`, its own `css/sign-in.css`; owner's pick, Dec 29): the same look as the app's sign-in. Light above and navy below a wide
-  curve, one blue card (radius 28) with the logo in a white ring on a darker blue circle, and the form beside it: white pill boxes (60 px) with an icon
+  curve, one blue card (at most 920 px, radius 28) with the logo in a white ring on a darker blue circle, and the form beside it: white pill boxes (48 px) with an icon
   and a placeholder (the name is in `aria-label`), the eye on every password box (`ShowPassword.razor`), a navy button. Behind the card the portal's own
   screens at half strength (`SignInBackdrop.razor`, sample figures only). Under it four strengths of the POS with icons for navy; words in
   `Portal/SignInMessages.cs`. The portfolio is a plain link in the last line. Phones: the logo over the card, strengths without their text. Terms and
