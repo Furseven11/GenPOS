@@ -59,12 +59,15 @@ Text blocks stay under 72 characters wide.
 
 4-px base scale: `--tm-space-1` 4, `-2` 8, `-3` 12, `-4` 16, `-5` 20, `-6` 24, `-8` 32, `-10` 40, `-12` 48.
 
-- **Shell**: navy sidebar 240 px, places grouped as Overview, Manage and Stores (one list: `Portal/PortalMenu.cs`), with a count on
-  Set-aside records. It narrows to 68 px icons (cookie `tm_menu`) and slides in under 960 px. White top bar 56 px: business and page name,
-  quick search (Ctrl K) and the owner's menu. Content max width 1440 px, padding 24 px (16 px on phones).
+- **Shell** (`css/owner-shell.css`): navy sidebar 256 px with the search (Ctrl K) on top, the places grouped (one list: `Portal/PortalMenu.cs`) with a count on
+  Set-aside records, and the account at the foot: the business, and the owner's name only when it differs. It narrows to 68 px icons (cookie `tm_menu`).
+  Computers have no top bar. At 960 px and less the menu slides in from a 56 px bar with the business name and the search.
+  Content max width 1760 px, padding 24 px (16 px on phones). The provider portal keeps the bar, 240 px and 1440 px.
+- **Never the same word twice**: no breadcrumb that repeats the menu and the title.
 - **Page head**: title and one line on the left; period (segments) and store (menu) on the right: `PeriodStore.razor`.
-- **Dashboard**: one lead panel, the net sales figure (48 px) with its chart, next to "Needs attention" and the devices. Then one panel of
-  six totals split by hairlines, not six cards. Then payments and latest sales, then tables by store and by device.
+- **Dashboard**: one lead panel, the net sales figure (48 px) with its chart, and right under it one panel of six totals split by hairlines, not six cards.
+  Beside them "Needs attention", the counters and the latest five sales. Then payments and the tables by branch and by counter. No card is stretched to
+  match its neighbour.
 - **Reports**: a menu on the left by subject (Money, Stock, Accounts, By business); on narrow screens it is a row that scrolls.
   Every business page has the same order: totals, what sold, its own tables, low stock, on hand.
 - **Edit pages**: a way back, cards in two columns, and a save bar that stays in view.
@@ -93,8 +96,8 @@ is `--tm-shadow-pop` for menus, the quick search and chart tips.
 - **Quick search**: pages, reports and actions by English and Tagalog words, products by name, serial numbers. Arrow keys and Enter.
 - **Switch** for modules; ticks for lists of choices.
 - **Tables**: 14 px cells, 44 px rows, small grey header without fill, first column bold, numbers right-aligned, hover row soft, no zebra stripes.
-- **Status badge**: pill, soft background + text colour + dot: Synced (success), Waiting (warning), Parked or Blocked
-  (error), Never synced (grey).
+- **Status badge**: pill, soft background + text colour + dot. Counters (`DeviceState.cs`): Online (success, heard from in 5 minutes), Offline (grey, with the last
+  sync), Not syncing (warning, over 24 hours), Records set aside or Blocked (error), Never uploaded (grey).
 - **Empty state**: one line of text-2 and the next action; no illustrations.
 - **Sign-in** (`AuthLayout.razor`, its own `css/sign-in.css`; owner's pick, Dec 29): the same look as the app's sign-in. Light above and navy below a wide
   curve, one blue card (at most 920 px, radius 28) with the logo in a white ring on a darker blue circle, and the form beside it: white pill boxes (48 px) with an icon

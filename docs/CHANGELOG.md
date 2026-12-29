@@ -3,6 +3,14 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server: no wasted space on the owner portal (unreleased) — minor
+
+- Search and account are in the side menu, and computers have no top bar. The business name shows once. Pages are wider, and Home has no empty box on a day
+  without sales (docs/SPRINT-27.md).
+- Lists and the side menu no longer show a scrollbar when everything fits.
+- A counter reads *Online*, *Offline* with its last sync, or *Not syncing*, instead of "Uploading" next to "20 hours ago".
+- No migration, no new package, no app update. No change to receipts, totals or tax.
+
 ## Server: new sign-in page and "Remember this device" on the owner portal (unreleased) — minor
 
 - The sign-in page has the same look as the app: a blue card with the owner's logo moving, the portal's own screens faded behind it (sample figures),
