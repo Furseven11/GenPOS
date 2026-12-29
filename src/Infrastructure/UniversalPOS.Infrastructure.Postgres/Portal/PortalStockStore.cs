@@ -85,8 +85,7 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
         // One row per product: with one service it is that service's own, otherwise all services added up.
         var stock = balances.GroupBy(b => b.ProductId).Select(g => new
         {
-            ProductId = g.Key, OnHand = g.Sum(b => b.OnHand),
-            AverageCost = g.Count() == 1 || g.Sum(b => b.OnHand) <= 0 ? g.Max(b => b.AverageCost) : Math.Round(g.Sum(b => b.OnHand * b.AverageCost) / g.Sum(b => b.OnHand), 4),
+            ProductId = g.Key, Services = g.Count(), OnHand = g.Sum(b => b.OnHand), Value = g.Sum(b => b.OnHand * b.AverageCost), HighestCost = g.Max(b => b.AverageCost),
         });
         var levels = set.GroupBy(l => l.ProductId).Select(g => new { ProductId = g.Key, ReorderLevel = g.Sum(l => l.ReorderLevel) });
         return
@@ -97,11 +96,11 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
         from l in ls.DefaultIfEmpty()
         join u in db.Units.AsNoTracking() on p.BaseUnitId equals u.Id into us
         from u in us.DefaultIfEmpty()
-        where p.IsActive || (b != null && b.OnHand != 0)
+        where p.IsActive || ((decimal?)b.OnHand ?? 0) != 0 // a missing group is NULL; comparing the group itself has no SQL
         select new Row
         {
-            Id = p.Id, Sku = p.Sku, Name = p.Name, Unit = u == null ? null : u.Code, IsActive = p.IsActive, OnHand = b == null ? 0 : b.OnHand,
-            Cost = b == null ? 0 : b.AverageCost, Level = l == null ? 0 : l.ReorderLevel,
+            Id = p.Id, Sku = p.Sku, Name = p.Name, Unit = u == null ? null : u.Code, IsActive = p.IsActive, OnHand = (decimal?)b.OnHand ?? 0,
+            Cost = b.Services > 1 && b.OnHand > 0 ? Math.Round(b.Value / b.OnHand, 4) : (decimal?)b.HighestCost ?? 0, Level = (decimal?)l.ReorderLevel ?? 0,
         };
     }
 

@@ -19,7 +19,7 @@
             <label for="nav-toggle" class="icon-button nav-close" aria-label="Close menu"><Icon Name="close" /></label>
         </div>
         <nav class="nav" aria-label="Main">
-            @foreach (var group in PortalMenu.Pages.Where(Shown).GroupBy(p => p.Group))
+            @foreach (var group in PortalMenu.Pages.Where(p => p.Group == PortalMenu.Manage || (Shown(p) && !(p.Href == PortalMenu.Sales && Services.Count == 1))).GroupBy(p => p.Group))
             {
                 <div class="nav-group">
                     <div class="nav-heading nav-text">@group.Key</div>
@@ -33,7 +33,7 @@
                                 </summary>
                                 @foreach (var tool in PortalMenu.Tools(service).Where(Shown))
                                 {
-                                    var here = service == Service && tool.Href.Split('?')[0] == Path.Split('/', '?', '#')[0];
+                                    var here = service == Service && PortalMenu.IsAt(tool, Path);
                                     <a class="nav-item nav-item--sub @(here ? "active" : null)" href="@tool.Href" title="@(Slim ? $"{tool.Group}: {tool.Name}" : null)" aria-current="@(here ? "page" : null)">
                                         <Icon Name="@tool.Icon" Look="dark" /><span class="nav-text">@tool.Name</span>
                                     </a>
@@ -124,7 +124,7 @@
             }
             else if (Central || !IsCentralPage)
             {
-                @Body
+                <CascadingValue Value="new ServiceHere(Service, Services)" IsFixed="true">@Body</CascadingValue>
             }
             else if (Paused)
             {
@@ -149,7 +149,7 @@
         <kbd>Esc</kbd>
     </div>
     <div class="quick-list" data-quick-list>
-        @foreach (var group in PortalMenu.Pages.Concat(PortalMenu.Actions).Concat(Services.SelectMany(PortalMenu.Tools).Where(t => Services.Count > 1 || t.Href == PortalMenu.Serials)).Concat(PortalMenu.Reports.Select(r => r with { Group = "Reports" })).Where(Shown).GroupBy(p => p.Group))
+        @foreach (var group in PortalMenu.Pages.Select(p => p.Group == PortalMenu.Manage && Services.Count > 1 ? p with { Group = "All services together" } : p).Concat(PortalMenu.Actions).Concat(Services.SelectMany(PortalMenu.Tools).Where(t => Services.Count > 1 || t.Href == PortalMenu.Serials)).Concat(PortalMenu.Reports.Select(r => r with { Group = "Reports" })).Where(Shown).GroupBy(p => p.Group))
         {
             <div class="quick-group" data-quick-group>
                 <div class="quick-heading">@group.Key</div>
@@ -221,7 +221,7 @@
 
     /// <summary>The service this page is about: a business with one service is always in it.</summary>
     private BusinessArea? Service => PortalMenu.ServiceOf(Path) is { } s && Services.Contains(s) ? s
-        : Services.Count == 1 && Path.Split('?', '#')[0].Split('/')[0] is "products" or "stock" && Here?.Href != "stock/receive" ? Services[0] : null;
+        : Services.Count == 1 && PortalMenu.IsOfService(Path) ? Services[0] : null;
 
     private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "stock" or "customers" or "suppliers" or "staff" or "changes" or PortalMenu.Serials or PortalMenu.EWalletSetup;
 
@@ -231,7 +231,7 @@
     private bool InEWallet => PortalMenu.IsEWallet(Path);
 
     private bool Shown(PortalMenuItem item) => (Central || !item.Central) && (EWallet || item.Href != PortalMenu.EWalletSetup)
-        && (Branches > 1 || item.Href.Split('/')[0] != PortalMenu.Transfers);
+        && (Branches > 1 || Services.Count > 1 || item.Href.Split('/')[0] != PortalMenu.Transfers);
 
     private int Branches { get; set; }
 

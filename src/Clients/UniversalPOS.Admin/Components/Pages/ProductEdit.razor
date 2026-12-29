@@ -1,22 +1,24 @@
 @page "/products/{Id:guid}"
 @inject PortalCatalogHandler Handler
+@inject PortalGroupsHandler Groups
 
 <PageTitle>Edit product · TindahanMate</PageTitle>
 
 @if (NotFound)
 {
     <h1 class="page-title">Product not found</h1>
-    <p><a href="products">Back to products</a></p>
+    <p><a href="@Here.To("products")">Back to products</a></p>
 }
 else if (Product is { } p)
 {
-    <a class="back" href="@("products" + (PortalServices.Read(Service) is { } s ? "?service=" + PortalServices.Key(s) : string.Empty))"><Icon Name="arrow_back" /> Products</a>
+    <a class="back" href="@Here.To("products")"><Icon Name="arrow_back" /> Products</a>
     <div class="page-head">
         <div>
+            <ServiceLine />
             <h1 class="page-title">@p.Name</h1>
             <p class="muted">SKU @p.Sku. Photos are changed on a counter.</p>
         </div>
-        @if (p.Type == "Stock") { <a class="btn btn-secondary" href="@($"stock?q={Uri.EscapeDataString(p.Sku)}")"><Icon Name="stock" /> See stock</a> }
+        @if (p.Type == "Stock") { <a class="btn btn-secondary" href="@Here.To($"stock?q={Uri.EscapeDataString(p.Sku)}")"><Icon Name="stock" /> See stock</a> }
     </div>
 
     @if (Saved || Added)
@@ -63,10 +65,7 @@ else if (Product is { } p)
                 <span class="field-label">Category</span>
                 <select name="category" class="input">
                     <option value="">No category</option>
-                    @foreach (var c in p.Categories)
-                    {
-                        <option value="@c.Id" selected="@(c.Id == p.CategoryId)">@c.Name</option>
-                    }
+                    <CategoryOptions Categories="p.Categories" Here="UsedHere" Title="@Here.Name" Chosen="p.CategoryId" />
                 </select>
             </label>
             <label class="field">
@@ -90,6 +89,18 @@ else if (Product is { } p)
                     <input name="newBrand" class="input" maxlength="100" autocomplete="off" />
                 </label>
             }
+            @if (p.Services.Count > 1)
+            {
+                <fieldset class="field field--set">
+                    <legend class="field-label">Used in</legend>
+                    <input type="hidden" name="areas" value="shown" />
+                    @foreach (var a in p.Services)
+                    {
+                        <label class="check"><input type="checkbox" name="area" value="@a.Area" checked="@(Error is null ? (p.Areas & a.Area) != 0 : Http.Request.Form["area"].Contains(a.Area.ToString()))" /> <span>@a.Name</span></label>
+                    }
+                    <p class="muted small">Each has its own stock and may have its own price. A service that still has stock of it can't be unticked: transfer the stock first.</p>
+                </fieldset>
+            }
             <label class="check">
                 <input type="checkbox" name="active" value="true" checked="@p.IsActive" />
                 <span>On sale (untick to hide it on the counters)</span>
@@ -112,7 +123,11 @@ else if (Product is { } p)
             </section>
         }
         <section class="card">
-            <h2 class="card-title">Prices</h2>
+            <h2 class="card-title">@(Here.InOne ? "Prices in " + BusinessAreas.Title(p.Service ?? Here.Service!.Value) : "Prices")</h2>
+            @if (Here.InOne && p.OwnPrices)
+            {
+                <p class="alert alert--info small">@(p.UsesFirstPrice ? $"{BusinessAreas.Title(p.Service!.Value)} has no price of its own yet, so it uses the first price. Type another one here and it is only for {BusinessAreas.Title(p.Service.Value)}." : $"These prices are only for {BusinessAreas.Title(p.Service!.Value)}. The other services keep theirs.")</p>
+            }
             <p class="muted small">A new price applies from now on; earlier sales keep the price they were sold at. Leave a branch's price empty to use the all-branches price.</p>
             <div class="table-wrap">
                 <table class="table">
@@ -142,9 +157,16 @@ else if (Product is { } p)
         </section>
         <section class="card">
             <h2 class="card-title">Quantity prices</h2>
-            <p class="muted small">Cheaper when a customer buys more, in all branches. The counters use the price by themselves. Empty a line to remove it.</p>
-            <input type="hidden" name="@BreakLines.ShownName" value="@BreakLines.Shown(p.QuantityPrices)" />
-            <QuantityPriceLines Units="BreakUnits(p)" Lines="Lines ?? BreakLines.Of(p.QuantityPrices)" />
+            @if (p.QuantityPricesIn is { } keeper)
+            {
+                <p class="muted small">They are set in <a href="@ServiceHere.In($"products/{p.Id}", keeper)">@BusinessAreas.Title(keeper)</a>. @Here.Name has them too for as long as it uses the first price.</p>
+            }
+            else
+            {
+                <p class="muted small">Cheaper when a customer buys more, in all branches. The counters use the price by themselves. Empty a line to remove it.</p>
+                <input type="hidden" name="@BreakLines.ShownName" value="@BreakLines.Shown(p.QuantityPrices)" />
+                <QuantityPriceLines Units="BreakUnits(p)" Lines="Lines ?? BreakLines.Of(p.QuantityPrices)" />
+            }
             @foreach (var note in p.QuantityNotes)
             {
                 <p class="muted small card-note">@note</p>
@@ -212,10 +234,10 @@ else if (Product is { } p)
         }
         <div class="button-row savebar">
             <button type="submit" class="btn btn-primary">Save changes</button>
-            <a class="btn btn-secondary" href="products">Cancel</a>
+            <a class="btn btn-secondary" href="@Here.To("products")">Cancel</a>
         </div>
     </form>
-    <DeleteLink Href="@($"products/{p.Id}/delete")" What="product" />
+    <DeleteLink Href="@Here.To($"products/{p.Id}/delete")" What="product" />
 }
 
 @code {
@@ -226,14 +248,17 @@ else if (Product is { } p)
     private Task<AuthenticationState> Auth { get; set; } = null!;
 
     [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
+
+    [CascadingParameter]
     private HttpContext Http { get; set; } = null!;
 
     private PortalProductEdit? Product { get; set; }
 
     private bool NotFound { get; set; }
 
-    [SupplyParameterFromQuery(Name = "service")]
-    private string? Service { get; set; }
+    /// <summary>The categories the service uses, offered first.</summary>
+    private IReadOnlySet<Guid>? UsedHere { get; set; }
 
     [SupplyParameterFromQuery(Name = "added")]
     private string? AddedText { get; set; }
@@ -253,7 +278,8 @@ else if (Product is { } p)
     {
         try
         {
-            Product = await Handler.GetAsync((await Auth).User.Actor(), Id);
+            var actor = (await Auth).User.Actor();
+            (Product, UsedHere) = (await Handler.GetAsync(actor, Id, Here.Service), await Groups.IdsAsync(actor, Here.Service));
         }
         catch (PortalNotFoundException)
         {
@@ -293,7 +319,8 @@ else if (Product is { } p)
                 form["name"].ToString(), form["receiptName"].ToString(), Guid.TryParse(form["category"], out var cat) ? cat : null,
                 form["active"].ToString() == "true", prices, Details(p, form, prices),
                 Typed(form["newCategory"]), Typed(form["newBrand"]),
-                form.ContainsKey(BreakLines.ShownName) && p.BaseUnitId is { } unit ? new PortalBreaksSave(BreakLines.Read(form, unit), BreakLines.ReadShown(form)) : null));
+                form.ContainsKey(BreakLines.ShownName) && p.BaseUnitId is { } unit ? new PortalBreaksSave(BreakLines.Read(form, unit), BreakLines.ReadShown(form)) : null,
+                Here.Service, form.ContainsKey("areas") ? form["area"].Aggregate(BusinessArea.None, (all, a) => Enum.TryParse<BusinessArea>(a, out var one) ? all | one : all) : null));
             Saved = true;
         }
         catch (PortalCatalogException ex)

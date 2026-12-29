@@ -40,7 +40,7 @@ public static class DeliveryKeep
         new(form["store"].ToString(), form["supplier"].ToString(), form["reference"].ToString(), form["notes"].ToString(), form["paid"].ToString(),
             form["paidamount"].ToString(), form["due"].ToString(), Enumerable.Range(0, PortalStockHandler.MaxLines).Select(i =>
                 new PortalDraftLine(form[$"item.{i}"].ToString(), form[$"quantity.{i}"].ToString(), form[$"cost.{i}"].ToString(), form[$"remark.{i}"].ToString(),
-                    form[$"serials.{i}"].ToString())).ToList());
+                    form[$"serials.{i}"].ToString())).ToList(), form["service"].ToString());
 
     /// <summary>The boxes of the form as they were kept.</summary>
     public static Dictionary<string, string> Boxes(PortalDraftContent content)
@@ -49,7 +49,7 @@ public static class DeliveryKeep
         var boxes = new Dictionary<string, string>
         {
             ["store"] = content.Store, ["supplier"] = content.Supplier, ["reference"] = content.Reference, ["notes"] = content.Notes,
-            ["paid"] = content.Paid, ["paidamount"] = content.PaidAmount, ["due"] = content.Due,
+            ["paid"] = content.Paid, ["paidamount"] = content.PaidAmount, ["due"] = content.Due, ["service"] = content.Service ?? string.Empty,
         };
         for (var i = 0; i < content.Lines.Count; i++)
         {

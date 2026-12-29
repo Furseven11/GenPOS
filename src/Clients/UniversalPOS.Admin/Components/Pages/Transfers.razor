@@ -5,26 +5,63 @@
 
 <div class="page-head">
     <div>
+        <ServiceLine />
         <h1 class="page-title">Transfers</h1>
-        <p class="muted">Stock sent from one branch to another, from here or from a counter. Goods on the way are in neither branch's stock.</p>
+        <p class="muted">@(Here.Many ? "Stock moved to another service of the same branch" + (View?.Stores.Count > 1 ? ", or sent to another branch." : ".") : "Stock sent from one branch to another, from here or from a counter.")@(View?.Stores.Count > 1 ? " Goods on the way are in neither branch's stock." : string.Empty)</p>
     </div>
-    @if (View is { CanChange: true, Stores.Count: > 1 } able)
+    @if (View is { CanChange: true } able && (able.Stores.Count > 1 || Here.Many))
     {
-        <a class="btn btn-primary" href="@("transfers/new" + (able.Store is { } at ? "?from=" + at.Id : string.Empty))"><Icon Name="add" /> New transfer</a>
+        <a class="btn btn-primary" href="@Here.To("transfers/new" + (able.Store is { } at ? "?from=" + at.Id : string.Empty))"><Icon Name="add" /> New transfer</a>
     }
 </div>
 
 @if (View is { } v)
 {
-    @if (v.Stores.Count < 2)
+    @if (v.Stores.Count < 2 && !Here.Many)
     {
         <section class="card"><p class="empty">Transfers need two branches. <a href="stores/new">Add a branch</a></p></section>
         return;
     }
 
-    <section class="card card--table">
+    @if (Here.Many && !v.OpenOnly)
+    {
+        <section class="card card--table">
+            <h2 class="card-title">Between services</h2>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th scope="col">Transfer</th><th scope="col">From and to</th>@if (v.Stores.Count > 1) { <th scope="col" class="wide">Branch</th> }<th scope="col">When</th><th scope="col" class="wide">Note</th></tr></thead>
+                    <tbody>
+                        @if (v.Moves.Count == 0)
+                        {
+                            <tr><td colspan="5" class="empty">Nothing moved here yet. A transfer made on a counter shows in the item's own stock page.</td></tr>
+                        }
+                        @foreach (var m in v.Moves)
+                        {
+                            var branch = v.Stores.FirstOrDefault(s => s.Id == m.StoreId);
+                            <tr data-row="@m.Id">
+                                <td><a class="row-link" href="@Here.To("stock/changes/" + m.Id)">@m.Number</a></td>
+                                <td>@BusinessAreas.Title(m.Service!.Value) <span class="muted">to</span> @BusinessAreas.Title(m.ToService!.Value)</td>
+                                @if (v.Stores.Count > 1) { <td class="wide">@branch?.Name</td> }
+                                <td>@Fmt.When(m.PostedAt, PortalPeriod.Zone(branch?.TimeZone))</td>
+                                <td class="wide">@m.Notes</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    @if (v.Stores.Count < 2)
+    {
+        return;
+    }
+
+    <section class="card card--table @(Here.Many ? "after" : null)">
+        @if (Here.Many) { <h2 class="card-title">Between branches</h2> }
         <div class="toolbar">
             <form method="get" action="transfers" class="filters">
+                @if (Here.InOne) { <input type="hidden" name="service" value="@PortalServices.Key(Here.Service!.Value)" /> }
                 <label for="store" class="sr-only">Branch</label>
                 <select id="store" name="store" class="input" data-submit>
                     <option value="">All branches</option>
@@ -63,7 +100,7 @@
                     @foreach (var t in v.Rows)
                     {
                         <tr data-row="@t.Id">
-                            <td><a class="row-link" href="transfers/@t.Id">@t.Number</a></td>
+                            <td><a class="row-link" href="@Here.To("transfers/" + t.Id)">@t.Number</a></td>
                             <td>@t.FromStore <span class="muted">to</span> @t.ToStore</td>
                             <td class="wide">@t.Items@if (t.Missing.Length > 0) { <div class="muted small">Missing: @t.Missing</div> }</td>
                             <td><Badge Kind="@TransferWords.Kind(t)" Text="@TransferWords.Status(t)" /></td>
@@ -81,6 +118,9 @@
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
 
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
+
     [SupplyParameterFromQuery(Name = "store")]
     private string? StoreText { get; set; }
 
@@ -89,5 +129,5 @@
 
     private PortalTransferList? View { get; set; }
 
-    protected override async Task OnParametersSetAsync() => View = await Handler.ListAsync((await Auth).User.Actor(), Address.Id(StoreText), Show == "open");
+    protected override async Task OnParametersSetAsync() => View = await Handler.ListAsync((await Auth).User.Actor(), Address.Id(StoreText), Show == "open", Here.InOne ? Here.Service : null);
 }

@@ -14,13 +14,23 @@ using UniversalPOS.Domain.Inventory;
 namespace UniversalPOS.Application.Portal;
 
 /// <param name="CanChange">The plan has central management; otherwise the pages only show.</param>
-public sealed record PortalTransferList(IReadOnlyList<PortalStore> Stores, PortalStore? Store, bool OpenOnly, IReadOnlyList<PortalTransferRow> Rows, bool CanChange);
+/// <param name="Moves">Transfers between two services of one branch that were made here, newest first.</param>
+/// <param name="Services">What the business sells; empty with one service.</param>
+public sealed record PortalTransferList(IReadOnlyList<PortalStore> Stores, PortalStore? Store, bool OpenOnly, IReadOnlyList<PortalTransferRow> Rows, bool CanChange,
+    IReadOnlyList<PortalStockDocument> Moves, IReadOnlyList<PortalAreaChoice> Services);
 
 /// <summary>What the sending branch can send: only what it has in stock.</summary>
 /// <param name="InStock">By the choice's label, in its own unit, such as "4 SACK (100 KG)".</param>
 /// <param name="Units">The units with serial numbers it can send.</param>
 public sealed record PortalTransferForm(IReadOnlyList<PortalStore> Stores, PortalStore? From, PortalReceiveForm Items, IReadOnlyDictionary<string, string> InStock,
-    IReadOnlyList<PortalSerialUnit> Units);
+    IReadOnlyList<PortalSerialUnit> Units)
+{
+    /// <summary>The service they leave.</summary>
+    public BusinessArea? Service { get; init; }
+
+    /// <summary>In base units, by product and service: what a transfer to another service leaves on both sides.</summary>
+    public IReadOnlyDictionary<(Guid ProductId, BusinessArea Service), decimal> OnHand { get; init; } = new Dictionary<(Guid, BusinessArea), decimal>();
+}
 
 /// <param name="Item">A label of the list, a barcode, an SKU or the exact name.</param>
 /// <param name="Quantity">Empty only with serial numbers: then it is as many as those.</param>
@@ -67,35 +77,44 @@ public sealed class PortalTransferHandler(IPortalTransferStore store, IPortalRep
 
     public const int MaxLines = StockTransfer.MaxLines;
 
-    public async Task<PortalTransferList> ListAsync(PortalActor actor, Guid? storeId, bool openOnly, CancellationToken ct = default)
+    public async Task<PortalTransferList> ListAsync(PortalActor actor, Guid? storeId, bool openOnly, BusinessArea? service = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
         var stores = await queries.StoresAsync(actor.TenantId, ct);
         var one = stores.FirstOrDefault(s => s.Id == storeId);
         var now = clock.UtcNow;
         var rows = PortalTransfers.Fold(await reports.TransfersAsync(actor.TenantId, one?.Id, now - PortalTransfers.LookBack, ct), now);
-        return new PortalTransferList(stores, one, openOnly, openOnly ? rows.Where(r => r.IsOpen).ToList() : rows, await CanChangeAsync(actor, ct));
+        var active = await filters.ActiveAsync(actor, ct);
+        var services = PortalItemFilters.Services(active);
+        var place = services.Any(s => s.Area == service) ? service : null;
+        var moves = services.Count == 0 || openOnly ? [] : (await stock.DocumentsAsync(actor, one?.Id, place, ct)).Where(d => d.ToService is not null).ToList();
+        return new PortalTransferList(stores, one, openOnly, rows.Where(r => (!openOnly || r.IsOpen) && (place is null || r.Service is null || r.Service == place)).ToList(),
+            await CanChangeAsync(actor, ct), moves, services);
     }
 
     /// <param name="fromId">Null: the page first asks which branch sends.</param>
     public async Task<PortalTransferForm> FormAsync(PortalActor actor, Guid? fromId, BusinessArea? service, CancellationToken ct = default)
     {
         var items = await stock.ReceiveFormAsync(actor, ct);
-        var from = items.Stores.FirstOrDefault(s => s.Id == fromId);
+        var from = items.Stores.FirstOrDefault(s => s.Id == fromId) ?? (items.Stores.Count == 1 ? items.Stores[0] : null);
         if (from is null)
         {
             return new PortalTransferForm(items.Stores, null, items with { Choices = [] }, new Dictionary<string, string>(), []);
         }
 
         var places = await filters.PlacesAsync(actor, ct);
-        var here = (await store.OnHandAsync(actor.TenantId, from.Id, ct)).Where(s => s.Key.Service == places.Of(s.Key.ProductId, service))
+        var all = await store.OnHandAsync(actor.TenantId, from.Id, ct);
+        var here = all.Where(s => s.Key.Service == places.Of(s.Key.ProductId, service))
             .ToDictionary(s => s.Key.ProductId, s => s.Value);
         var choices = items.Choices.Where(c => here.GetValueOrDefault(c.ProductId) is { OnHand: > 0 }).ToList();
         var used = choices.Select(c => c.CategoryId).ToHashSet();
         return new PortalTransferForm(items.Stores, from, items with { Choices = choices, Categories = items.Categories.Where(c => used.Contains(c.Id)).ToList() },
             choices.DistinctBy(c => c.Label).ToDictionary(c => c.Label,
                 c => StockTransferQueries.QuantityText(here[c.ProductId].OnHand, c.Factor, c.UnitCode, c.BaseUnitCode, CultureInfo.InvariantCulture)),
-            choices.Any(c => c.Serials != SerialTracking.None) ? (await stock.InStockAsync(actor, from, null, ct)).Where(u => u.State == SerialState.InStock).ToList() : []);
+            choices.Any(c => c.Serials != SerialTracking.None) ? (await stock.InStockAsync(actor, from, null, ct)).Where(u => u.State == SerialState.InStock).ToList() : [])
+        {
+            Service = places.Checked(service), OnHand = all.ToDictionary(s => s.Key, s => s.Value.OnHand),
+        };
     }
 
     public async Task<PortalTransferView> GetAsync(PortalActor actor, Guid id, CancellationToken ct = default)

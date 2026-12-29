@@ -7,6 +7,10 @@
                 {
                     <th scope="col">Branch</th>
                 }
+                @if (ShowService)
+                {
+                    <th scope="col">Service</th>
+                }
                 <th scope="col" class="num">On hand</th>
                 <th scope="col" class="num">Reorder at</th>
                 <th scope="col">Last movement</th>
@@ -15,7 +19,7 @@
         <tbody>
             @if (Rows.Count == 0)
             {
-                <tr><td colspan="5" class="empty">@Empty</td></tr>
+                <tr><td colspan="6" class="empty">@Empty</td></tr>
             }
             @foreach (var r in Rows)
             {
@@ -24,6 +28,10 @@
                     @if (ShowStore)
                     {
                         <td>@r.StoreName</td>
+                    }
+                    @if (ShowService)
+                    {
+                        <td>@BusinessAreas.Title(r.Service)</td>
                     }
                     <td class="num">
                         @Qty(r.OnHand) @r.Unit
@@ -44,6 +52,10 @@
 
     [Parameter]
     public bool ShowStore { get; set; }
+
+    /// <summary>With several services every one has its own row.</summary>
+    [Parameter]
+    public bool ShowService { get; set; }
 
     [Parameter]
     public string Empty { get; set; } = "Nothing here.";

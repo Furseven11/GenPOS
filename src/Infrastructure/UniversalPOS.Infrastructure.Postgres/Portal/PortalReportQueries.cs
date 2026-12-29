@@ -323,6 +323,50 @@ internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQuer
             """).ToListAsync(cancellationToken);
     }
 
+    // The service of a sale line, as SoldBy and PortalBusinesses.One: food by the order on the sale, the Sell till's goods by the product.
+    public async Task<IReadOnlyList<PortalServiceSales>> ServiceTotalsAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc, PortalSoldBy by,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        var (from, to) = (fromUtc.ToUniversalTime(), toUtc.ToUniversalTime());
+        return await db.Database.SqlQuery<PortalServiceSales>($"""
+            SELECT CASE WHEN s.order_code IS NOT NULL THEN 4 WHEN s.order_type IS NOT NULL AND s.order_type <> 'None' THEN 2
+                        WHEN s.branch_id = ANY({by.GadgetsOnlyStores}) OR (s.branch_id = ANY({by.SplitStores}) AND l.product_id = ANY({by.GadgetProducts})) THEN 8
+                        ELSE 1 END AS service, count(DISTINCT s.id)::int AS sales, sum(l.net) AS amount
+            FROM reporting.sales s JOIN reporting.sale_lines l ON l.tenant_id = s.tenant_id AND l.sale_id = s.id
+            WHERE s.tenant_id = {tenantId} AND ({storeId}::uuid IS NULL OR s.branch_id = {storeId}) AND s.voided_at IS NULL
+              AND s.occurred_at >= {from} AND s.occurred_at < {to}
+            GROUP BY 1
+            """).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<PortalServiceSale>> ServiceSalesAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc, PortalSoldBy by, int max,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        var (from, to, service) = (fromUtc.ToUniversalTime(), toUtc.ToUniversalTime(), (int)by.Business);
+        return await db.Database.SqlQuery<PortalServiceSale>($"""
+            WITH parts AS (
+                SELECT s.id, CASE WHEN s.order_code IS NOT NULL THEN 4 WHEN s.order_type IS NOT NULL AND s.order_type <> 'None' THEN 2
+                                  WHEN s.branch_id = ANY({by.GadgetsOnlyStores}) OR (s.branch_id = ANY({by.SplitStores}) AND l.product_id = ANY({by.GadgetProducts})) THEN 8
+                                  ELSE 1 END AS service, l.net
+                FROM reporting.sales s LEFT JOIN reporting.sale_lines l ON l.tenant_id = s.tenant_id AND l.sale_id = s.id
+                WHERE s.tenant_id = {tenantId} AND ({storeId}::uuid IS NULL OR s.branch_id = {storeId}) AND s.occurred_at >= {from} AND s.occurred_at < {to}),
+            whole AS (
+                SELECT id, bit_or(service) AS services, sum(net) FILTER (WHERE service = {service}) AS net, count(*) FILTER (WHERE service = {service}) AS lines
+                FROM parts GROUP BY id HAVING {service} = 0 OR (bit_or(service) & {service}) <> 0)
+            SELECT s.id, s.number, s.series_number, s.occurred_at, b.name AS store_name, coalesce(d.device_name, '?') AS device_name,
+                   CASE WHEN {service} = 0 OR w.services = {service} THEN s.total ELSE w.net END AS amount,
+                   CASE WHEN {service} = 0 OR w.services = {service} THEN s.discounts ELSE 0 END AS discounts,
+                   CASE WHEN {service} = 0 OR w.services = {service} THEN s.line_count ELSE w.lines END::int AS lines,
+                   w.services, s.order_type, s.order_code, s.voided_at, s.void_number
+            FROM whole w JOIN reporting.sales s ON s.tenant_id = {tenantId} AND s.id = w.id
+            JOIN organization.branches b ON b.id = s.branch_id
+            LEFT JOIN identity.devices d ON d.id = s.device_id
+            ORDER BY s.occurred_at DESC, s.id DESC LIMIT {Math.Clamp(max, 1, 1000)}
+            """).ToListAsync(cancellationToken);
+    }
+
     /// <summary>The sales a business can have lines on: food by the order on the sale, goods by what the store sells.</summary>
     private static IQueryable<CloudSaleRecord> SoldBy(PortalSoldBy by, IQueryable<CloudSaleRecord> sales)
     {

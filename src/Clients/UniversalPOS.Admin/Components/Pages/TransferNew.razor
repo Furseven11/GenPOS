@@ -1,15 +1,17 @@
 @page "/transfers/new"
 @using UniversalPOS.Domain.Gadgets
 @inject PortalTransferHandler Handler
+@inject PortalStockHandler Stock
 @inject NavigationManager Nav
 
 <PageTitle>New transfer · TindahanMate</PageTitle>
 
-<a class="back" href="transfers"><Icon Name="arrow_back" /> Transfers</a>
+<a class="back" href="@Here.To("transfers")"><Icon Name="arrow_back" /> Transfers</a>
 <div class="page-head">
     <div>
+        <ServiceLine />
         <h1 class="page-title">New transfer</h1>
-        <p class="muted">The items leave the sending branch's stock when you send, and enter the other branch's stock when they are counted there.</p>
+        <p class="muted">@(Moves ? $"Takes the items out of {(Here.InOne ? Here.Name : "one service")} and puts them in another service of the same branch, at once." : "The items leave the sending branch's stock when you send, and enter the other branch's stock when they are counted there.")</p>
     </div>
 </div>
 
@@ -20,7 +22,7 @@
 
 @if (Form is { } f)
 {
-    @if (f.Stores.Count < 2)
+    @if (f.Stores.Count < 2 && !Moves)
     {
         <section class="card"><p class="empty">Transfers need two branches. <a href="stores/new">Add a branch</a></p></section>
         return;
@@ -28,34 +30,76 @@
 
     @* Its own form: another branch has other items in stock, so the page loads again. *@
     <section class="card card--narrow">
+        @if (Here.Many && f.Stores.Count > 1)
+        {
+            <div class="segments after-less" role="navigation" aria-label="Where it goes">
+                <a class="segment @(Moves ? "segment--on" : null)" href="@Here.To(Mode("service", f.From))" aria-current="@(Moves ? "true" : null)">To another service</a>
+                <a class="segment @(Moves ? null : "segment--on")" href="@Here.To(Mode("branch", f.From))" aria-current="@(Moves ? null : "true")">To another branch</a>
+            </div>
+        }
         <form method="get" action="transfers/new" class="form">
-            <label class="field">
-                <span class="field-label">Send from</span>
-                <select name="from" class="input" required data-submit>
-                    @if (f.From is null) { <option value="">Choose a branch…</option> }
-                    @foreach (var s in f.Stores)
-                    {
-                        <option value="@s.Id" selected="@(s.Id == f.From?.Id)">@s.Name (@s.Code)</option>
-                    }
-                </select>
-            </label>
+            <input type="hidden" name="kind" value="@(Moves ? "service" : "branch")" />
+            @if (f.Stores.Count > 1)
+            {
+                <label class="field">
+                    <span class="field-label">@(Moves ? "Branch" : "Send from")</span>
+                    <select name="from" class="input" required data-submit>
+                        @if (f.From is null) { <option value="">Choose a branch…</option> }
+                        @foreach (var s in f.Stores)
+                        {
+                            <option value="@s.Id" selected="@(s.Id == f.From?.Id)">@s.Name (@s.Code)</option>
+                        }
+                    </select>
+                </label>
+            }
+            @if (Moves)
+            {
+                <label class="field">
+                    <span class="field-label">Take from</span>
+                    <select name="service" class="input" required data-submit>
+                        @if (!Here.InOne) { <option value="">Choose a service…</option> }
+                        @foreach (var s in Here.Services) { <option value="@PortalServices.Key(s)" selected="@(s == Here.Service)">@BusinessAreas.Title(s)</option> }
+                    </select>
+                </label>
+            }
+            else if (Here.InOne)
+            {
+                <input type="hidden" name="service" value="@PortalServices.Key(Here.Service!.Value)" />
+            }
             <noscript><button type="submit" class="btn btn-secondary">Show its items</button></noscript>
         </form>
     </section>
 
+    @if (Moves && !Here.InOne)
+    {
+        return;
+    }
+
     @if (f.From is { } from && f.Items.Choices.Count == 0)
     {
-        <section class="card after"><p class="empty">@from.Name has nothing in stock that can be sent.</p></section>
+        <section class="card after"><p class="empty">@(Here.InOne ? $"{Here.Name} at {from.Name}" : from.Name) has nothing in stock that can be sent.</p></section>
     }
     else if (f.From is { } sender)
     {
-        <form method="post" @formname="transfer" @onsubmit="SendAsync" class="form form--page after" data-receive data-unknown="@($"is not in stock at {sender.Name}.")">
+        var mine = Moves ? Here.Name : sender.Name;
+        <form method="post" @formname="transfer" @onsubmit="SendAsync" class="form form--page after" data-receive data-unknown="@($"is not in stock {(Here.InOne ? $"in {Here.Name} " : string.Empty)}at {sender.Name}.")" data-move="@(Moves ? "1" : null)">
             <AntiforgeryToken />
-            <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Send transfer</button>
+            <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">@(Moves ? "Move" : "Send transfer")</button>
             <input type="hidden" name="id" value="@FormId" />
             <input type="hidden" name="from" value="@sender.Id" />
             <section class="card">
                 <div class="halves">
+                    @if (Moves)
+                    {
+                        <label class="field">
+                            <span class="field-label">Move to</span>
+                            <select name="toservice" class="input" required data-move-to>
+                                @foreach (var s in Here.Others) { <option value="@PortalServices.Key(s)" selected="@((Typed("toservice") ?? ToText) == PortalServices.Key(s))">@BusinessAreas.Title(s)</option> }
+                            </select>
+                        </label>
+                    }
+                    else
+                    {
                     <label class="field">
                         <span class="field-label">Send to</span>
                         <select name="to" class="input" required>
@@ -66,9 +110,10 @@
                             }
                         </select>
                     </label>
+                    }
                     <label class="field">
                         <span class="field-label">Note (optional)</span>
-                        <input name="notes" class="input" maxlength="300" value="@Typed("notes")" placeholder="Driver, plate number" autocomplete="off" />
+                        <input name="notes" class="input" maxlength="300" value="@Typed("notes")" placeholder="@(Moves ? null : "Driver, plate number")" autocomplete="off" />
                     </label>
                 </div>
             </section>
@@ -79,12 +124,12 @@
                     <input class="input" data-scan-box autocomplete="off" maxlength="48" placeholder="Scan or type a barcode" enterkeyhint="done" aria-label="Scan or type a barcode" />
                     <p class="scan-said" data-scan-said role="status"></p>
                 </div>
-                <p class="muted small">Only items that @sender.Name has in stock are on the list.@(f.Units.Count > 0 ? " For an item with serial numbers, choose or scan each unit that goes." : string.Empty)</p>
-                @if (f.Items.Services.Count > 0 || f.Items.Categories.Count > 0)
+                <p class="muted small">Only items that @(Here.InOne ? $"{Here.Name} at {sender.Name}" : sender.Name) has in stock are on the list.@(f.Units.Count > 0 && !Moves ? " For an item with serial numbers, choose or scan each unit that goes." : string.Empty)</p>
+                @if ((f.Items.Services.Count > 0 && !Here.InOne) || f.Items.Categories.Count > 0)
                 {
                     <div class="filters after" data-narrow="items" hidden>
                         <span class="muted small wide">Show in the list:</span>
-                        @if (f.Items.Services.Count > 0)
+                        @if (f.Items.Services.Count > 0 && !Here.InOne)
                         {
                             <select class="input" data-narrow-service aria-label="Service">
                                 <option value="">All services</option>
@@ -104,32 +149,33 @@
                 }
                 <div class="table-wrap">
                     <table class="table table--form receive-table">
-                        <thead><tr><th scope="col">Item and unit</th><th scope="col" class="num">Quantity</th><th scope="col">In stock at @sender.Name</th></tr></thead>
+                        <thead><tr><th scope="col">Item and unit</th><th scope="col" class="num">Quantity</th><th scope="col">@(Moves ? $"{mine} has" : $"In stock at {mine}")</th>@if (Moves) { <th scope="col">After</th> }</tr></thead>
                         <tbody data-grow="@PortalTransferHandler.MaxLines">
                             @for (var i = 0; i < Rows; i++)
                             {
                                 var n = i;
                                 <tr>
-                                    <td class="line-item" data-label="Item and unit"><input name="@($"item.{n}")" class="input" list="items" value="@Typed($"item.{n}")" maxlength="250" autocomplete="off" data-next data-item aria-label="Item" />
+                                    <td class="line-item" data-label="Item and unit"><input name="@($"item.{n}")" class="input" list="items" value="@ItemOf(n)" maxlength="250" autocomplete="off" data-next data-item aria-label="Item" />
                                         <button type="button" class="line-remove" data-line-remove hidden aria-label="Remove this item from the list"><Icon Name="close" /></button>
-                                        <LineSerials Line="n" Value="@Typed($"serials.{n}")" /></td>
+                                        @if (!Moves) { <LineSerials Line="n" Value="@Typed($"serials.{n}")" /> }</td>
                                     <td data-label="Quantity" class="num"><input name="@($"quantity.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"quantity.{n}")" autocomplete="off" data-next aria-label="Quantity" /></td>
-                                    <td data-label="In stock"><span class="stock-here" data-stock-here>@f.InStock.GetValueOrDefault(Typed($"item.{n}") ?? string.Empty)</span></td>
+                                    <td data-label="In stock"><span class="stock-here" data-stock-here>@f.InStock.GetValueOrDefault(ItemOf(n) ?? string.Empty)</span></td>
+                                    @if (Moves) { <td data-label="After"><span class="stock-here" data-stock-after></span></td> }
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
                 <datalist id="items">
-                    @foreach (var c in f.Items.Choices) { <option value="@c.Label" data-stock="@f.InStock.GetValueOrDefault(c.Label)" data-category="@(c.CategoryId?.ToString() ?? PortalServices.NoCategory)" data-services="@PortalServices.KeyList(c.Services)" data-codes="@string.Join('\n', c.Codes)" data-product="@c.ProductId" data-serials="@(c.Serials == SerialTracking.None ? null : c.Serials)" data-factor="@c.Factor.ToString(CultureInfo.InvariantCulture)"></option> }
+                    @foreach (var c in f.Items.Choices) { <option value="@c.Label" data-stock="@f.InStock.GetValueOrDefault(c.Label)" data-category="@(c.CategoryId?.ToString() ?? PortalServices.NoCategory)" data-services="@PortalServices.KeyList(c.Services)" data-codes="@string.Join('\n', c.Codes)" data-product="@c.ProductId" data-serials="@(Moves || c.Serials == SerialTracking.None ? null : c.Serials)" data-factor="@c.Factor.ToString(CultureInfo.InvariantCulture)" data-base="@(Moves ? c.BaseUnitCode : null)" data-has="@(Moves ? Has(f, c.ProductId) : null)"></option> }
                 </datalist>
                 <datalist id="units">
-                    @foreach (var u in f.Units) { <option value="@u.Display" data-product="@u.ProductId"></option> }
+                    @foreach (var u in f.Units.Where(_ => !Moves)) { <option value="@u.Display" data-product="@u.ProductId"></option> }
                 </datalist>
             </section>
             <div class="button-row savebar">
-                <button type="submit" class="btn btn-primary">Send transfer</button>
-                <a class="btn btn-secondary" href="transfers">Cancel</a>
+                <button type="submit" class="btn btn-primary">@(Moves ? "Move the items" : "Send transfer")</button>
+                <a class="btn btn-secondary" href="@Here.To("transfers")">Cancel</a>
             </div>
             <ScanCamera />
         </form>
@@ -141,10 +187,26 @@
     private Task<AuthenticationState> Auth { get; set; } = null!;
 
     [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
+
+    [CascadingParameter]
     private HttpContext Http { get; set; } = null!;
 
     [SupplyParameterFromQuery(Name = "from")]
     private string? FromText { get; set; }
+
+    /// <summary>To another "service" of the same branch, or to another "branch".</summary>
+    [SupplyParameterFromQuery(Name = "kind")]
+    private string? KindText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "to")]
+    private string? ToText { get; set; }
+
+    /// <summary>An item to start with, from its stock page.</summary>
+    [SupplyParameterFromQuery(Name = "item")]
+    private string? ItemText { get; set; }
+
+    private bool Moves => Here.Many && (KindText == "service" || Form?.Stores.Count == 1 || (KindText is null && Here.InOne));
 
     private PortalTransferForm? Form { get; set; }
 
@@ -157,9 +219,18 @@
     private bool Posted => HttpMethods.IsPost(Http.Request.Method);
 
     protected override async Task OnInitializedAsync() =>
-        Form = await Handler.FormAsync((await Auth).User.Actor(), Address.Id(Posted ? Http.Request.Form["from"].ToString() : FromText));
+        Form = await Handler.FormAsync((await Auth).User.Actor(), Address.Id(Posted ? Http.Request.Form["from"].ToString() : FromText), Here.InOne ? Here.Service : null);
 
     private string? Typed(string key) => Posted && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
+
+    private string? ItemOf(int line) => Typed($"item.{line}") ?? (!Posted && line == 0 && Address.Id(ItemText) is { } id
+        ? Form!.Items.Choices.Where(c => c.ProductId == id).OrderBy(c => c.Factor).FirstOrDefault()?.Label : null);
+
+    private static string Mode(string kind, PortalStore? from) => "transfers/new?kind=" + kind + (from is null ? string.Empty : "&from=" + from.Id);
+
+    /// <summary>"store:36 food:12", in base units, for the numbers after the move (js/receive.js).</summary>
+    private string Has(PortalTransferForm f, Guid product) => string.Join(' ', Here.Services.Select(s =>
+        $"{PortalServices.Key(s)}:{f.OnHand.GetValueOrDefault((product, s)).ToString("0.####", CultureInfo.InvariantCulture)}"));
 
     private async Task SendAsync()
     {
@@ -190,8 +261,16 @@
                     FormNumbers.Read(quantity, "the quantity"), serials));
             }
 
+            if (Moves)
+            {
+                await Stock.MoveAsync((await Auth).User.Actor(), new PortalServiceMove(FormId, Address.Id(form["from"]) ?? Guid.Empty, Here.Service ?? BusinessArea.None,
+                    PortalServices.Read(form["toservice"]) ?? BusinessArea.None, form["notes"], lines));
+                Nav.NavigateTo(Here.To($"stock/changes/{FormId}?saved=1"));
+                return;
+            }
+
             await Handler.SendAsync((await Auth).User.Actor(), new PortalTransferNew(FormId, Address.Id(form["from"]) ?? Guid.Empty, Address.Id(form["to"]) ?? Guid.Empty,
-                form["notes"], lines));
+                form["notes"], lines, Here.InOne ? Here.Service : null));
         }
         catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
         {
@@ -199,6 +278,6 @@
             return;
         }
 
-        Nav.NavigateTo($"transfers/{FormId}?sent=1");
+        Nav.NavigateTo(Here.To($"transfers/{FormId}?sent=1"));
     }
 }

@@ -55,7 +55,7 @@ public sealed class PortalDraftHandler(IPortalDraftStore drafts, IAccountStore a
         }
 
         content = new PortalDraftContent(Cut(content.Store), Cut(content.Supplier), Cut(content.Reference), Cut(content.Notes), Cut(content.Paid),
-            Cut(content.PaidAmount), Cut(content.Due), lines);
+            Cut(content.PaidAmount), Cut(content.Due), lines, Cut(content.Service, 20));
         if (!await drafts.KeepAsync(actor.TenantId, actor.UserId, new PortalDeliveryDraft(id, page, clock.UtcNow, lines.Count(l => l.Item.Length > 0), content), basis, ct))
         {
             throw new PortalDraftChangedException();

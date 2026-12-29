@@ -102,10 +102,11 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         page = Math.Max(1, page);
         var (choices, query) = await filters.ResolveAsync(actor, filter, cancellationToken);
         var (rows, total) = await store.ProductsAsync(actor.TenantId, query, (page - 1) * PageSize, PageSize, cancellationToken);
+        var places = await filters.PlacesAsync(actor, cancellationToken);
+        rows = rows.Select(r => r with { Areas = places.AreasOf(r.Id) & places.Active }).ToList();
         if (query.Service is { } service)
         {
             // Quantity prices belong to the product's first service; the others have them only while they use the first price.
-            var places = await filters.PlacesAsync(actor, cancellationToken);
             rows = rows.Select(r => r.OwnPrice && places.Of(r.Id, null) != places.Of(r.Id, service) ? r with { QuantityPrices = [] } : r).ToList();
         }
 

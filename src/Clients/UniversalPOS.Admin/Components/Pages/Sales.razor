@@ -1,83 +1,109 @@
 @page "/sales"
-@inject IPortalQueries Queries
-@inject UniversalPOS.Application.Abstractions.IClock Clock
+@inject PortalSalesHandler Handler
 
 <PageTitle>Sales · TindahanMate</PageTitle>
 
-<div class="page-head">
-    <div>
-        <h1 class="page-title">Sales</h1>
-        <p class="muted small">Newest first, up to @Max.</p>
+@if (View is { } v)
+{
+    var all = Here.Many && !Here.InOne;
+    var food = Here.InOne && Here.Service is BusinessArea.Carinderia or BusinessArea.FastFood;
+    <div class="page-head">
+        <div>
+            <ServiceLine />
+            <h1 class="page-title">@(all ? "All sales" : "Sales")</h1>
+            <p class="muted small">@(Here.InOne ? $"Only what {Here.Name} sold. " : all ? "Every service together. " : string.Empty)Newest first, up to @PortalSalesHandler.MaxRows.</p>
+        </div>
+        <PeriodStore Kind="v.Period.Kind" Stores="v.Stores" Store="v.Store" Link="Link" />
     </div>
-    <PeriodStore Kind="Kind" Stores="Stores" Store="Store" Link="Link" />
-</div>
 
-<section class="card card--table">
-    <div class="toolbar">
-        <div class="search"><Icon Name="search" /><input type="search" class="input" data-filter-rows="sales-table" placeholder="Number, counter or voided" aria-label="Filter the sales on this page" /></div>
-        <p class="toolbar-note"><strong>@Fmt.Count(Rows.Count(r => r.VoidedAt is null))</strong> sales, <strong>@Fmt.Peso(Rows.Where(r => r.VoidedAt is null).Sum(r => r.Total))</strong>@(Rows.Any(r => r.VoidedAt is not null) ? $", {Rows.Count(r => r.VoidedAt is not null)} voided" : string.Empty)</p>
-    </div>
-    <div class="table-wrap">
-        <table class="table table--sticky" id="sales-table">
-            <thead>
-                <tr>
-                    <th scope="col">Time</th>
-                    <th scope="col">Number</th>
-                    @if (Stores.Count > 1)
-                    {
-                        <th scope="col" class="wide">Branch</th>
-                    }
-                    <th scope="col" class="wide">Counter</th>
-                    <th scope="col" class="num wide">Items</th>
-                    <th scope="col" class="num wide">Discount</th>
-                    <th scope="col" class="num">Total</th>
-                    <th scope="col" class="wide">Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (Rows.Count == 0)
-                {
-                    <tr data-none><td colspan="8" class="empty">No sales in this period.</td></tr>
-                }
-                else
-                {
-                    <tr data-none hidden><td colspan="8" class="empty">No sale on this page matches.</td></tr>
-                }
-                @foreach (var r in Rows)
-                {
+    @if (all)
+    {
+        <section class="kpis kpis--row" aria-label="Sales by service">
+            <div class="kpi">
+                <div class="kpi-label">All services</div>
+                <div class="kpi-value">@Fmt.Peso(v.Totals.Sum(t => t.Amount))</div>
+            </div>
+            @foreach (var s in v.Services)
+            {
+                var sold = v.Totals.FirstOrDefault(t => t.Service == s.Area);
+                <a class="kpi" href="@ServiceHere.In(Link(v.Period.Kind, v.Store?.Id), s.Area)">
+                    <div class="kpi-label"><Icon Name="@PortalServices.Icon(s.Area)" /> @s.Name</div>
+                    <div class="kpi-value">@Fmt.Peso(sold?.Amount ?? 0)</div>
+                    <div class="kpi-note">@Fmt.Count(sold?.Sales ?? 0) @(sold?.Sales == 1 ? "sale" : "sales")</div>
+                </a>
+            }
+        </section>
+    }
+
+    <section class="card card--table">
+        <div class="toolbar">
+            <div class="search"><Icon Name="search" /><input type="search" class="input" data-filter-rows="sales-table" placeholder="@(all ? "Number, service or counter" : "Number, counter or voided")" aria-label="Filter the sales on this page" /></div>
+            <p class="toolbar-note"><strong>@Fmt.Count(v.Rows.Count(r => r.VoidedAt is null))</strong> sales, <strong>@Fmt.Peso(v.Rows.Where(r => r.VoidedAt is null).Sum(r => r.Amount))</strong>@(v.Rows.Any(r => r.VoidedAt is not null) ? $", {v.Rows.Count(r => r.VoidedAt is not null)} voided" : string.Empty)</p>
+        </div>
+        <div class="table-wrap">
+            <table class="table table--sticky" id="sales-table">
+                <thead>
                     <tr>
-                        <td class="when"><span class="wide">@Fmt.When(r.OccurredAt, Zone)</span><span class="narrow">@TimeZoneInfo.ConvertTime(r.OccurredAt, Zone).ToString("MMM d", CultureInfo.InvariantCulture)<br />@Fmt.Time(r.OccurredAt, Zone)</span></td>
-                        <td class="strong">@(r.SeriesNumber ?? r.Number)<div class="narrow muted small">@r.DeviceName</div></td>
-                        @if (Stores.Count > 1)
-                        {
-                            <td class="wide">@r.StoreName</td>
-                        }
-                        <td class="wide">@r.DeviceName</td>
-                        <td class="num wide">@r.LineCount</td>
-                        <td class="num wide">@Fmt.Peso(r.Discounts)</td>
-                        <td class="num strong">@Fmt.Peso(r.Total)@if (r.VoidedAt is not null) { <div class="narrow"><Badge Kind="error" Text="Voided" /></div> }</td>
-                        <td class="wide">
-                            @if (r.VoidedAt is not null)
-                            {
-                                <Badge Kind="error" Text="@($"Voided{(r.VoidNumber is null ? string.Empty : " " + r.VoidNumber)}")" />
-                            }
-                            else
-                            {
-                                <Badge Kind="success" Text="Completed" />
-                            }
-                        </td>
+                        <th scope="col">Time</th>
+                        <th scope="col">Number</th>
+                        @if (all) { <th scope="col" class="wide">Service</th> }
+                        @if (food) { <th scope="col" class="wide">Order</th> }
+                        @if (v.Stores.Count > 1) { <th scope="col" class="wide">Branch</th> }
+                        <th scope="col" class="wide">Counter</th>
+                        <th scope="col" class="num wide">Items</th>
+                        <th scope="col" class="num wide">Discount</th>
+                        <th scope="col" class="num">Total</th>
+                        <th scope="col" class="wide">Status</th>
                     </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-</section>
+                </thead>
+                <tbody>
+                    @if (v.Rows.Count == 0)
+                    {
+                        <tr data-none><td colspan="9" class="empty">@(Here.InOne ? $"{Here.Name} sold nothing in this period." : "No sales in this period.")</td></tr>
+                    }
+                    else
+                    {
+                        <tr data-none hidden><td colspan="9" class="empty">No sale on this page matches.</td></tr>
+                    }
+                    @foreach (var r in v.Rows)
+                    {
+                        // A receipt of the Sell screen can hold goods of two services: here only this one's part counts.
+                        var part = Here.InOne && r.Services != Here.Service;
+                        var services = string.Join(", ", BusinessAreas.Each(r.Services).Select(BusinessAreas.Title));
+                        <tr>
+                            <td class="when"><span class="wide">@Fmt.When(r.OccurredAt, v.Zone)</span><span class="narrow">@TimeZoneInfo.ConvertTime(r.OccurredAt, v.Zone).ToString("MMM d", CultureInfo.InvariantCulture)<br />@Fmt.Time(r.OccurredAt, v.Zone)</span></td>
+                            <td class="strong">@(r.SeriesNumber ?? r.Number)@if (part) { <div class="muted small">Also on it: @Here.Also(r.Services)</div> }<div class="narrow muted small">@(all ? services : r.DeviceName)</div></td>
+                            @if (all) { <td class="wide">@services</td> }
+                            @if (food) { <td class="wide">@Order(r)</td> }
+                            @if (v.Stores.Count > 1) { <td class="wide">@r.StoreName</td> }
+                            <td class="wide">@r.DeviceName</td>
+                            <td class="num wide">@r.Lines</td>
+                            <td class="num wide">@Fmt.Peso(r.Discounts)</td>
+                            <td class="num strong">@Fmt.Peso(r.Amount)@if (r.VoidedAt is not null) { <div class="narrow"><Badge Kind="error" Text="Voided" /></div> }</td>
+                            <td class="wide">
+                                @if (r.VoidedAt is not null)
+                                {
+                                    <Badge Kind="error" Text="@($"Voided{(r.VoidNumber is null ? string.Empty : " " + r.VoidNumber)}")" />
+                                }
+                                else
+                                {
+                                    <Badge Kind="success" Text="Completed" />
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
 
 @code {
-    private const int Max = 500;
-
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
 
     [SupplyParameterFromQuery(Name = "period")]
     private string? Period { get; set; }
@@ -85,27 +111,13 @@
     [SupplyParameterFromQuery(Name = "store")]
     private string? StoreId { get; set; }
 
-    private PortalPeriodKind Kind { get; set; }
+    private PortalSalesView? View { get; set; }
 
-    private IReadOnlyList<PortalStore> Stores { get; set; } = [];
+    protected override async Task OnParametersSetAsync() =>
+        View = await Handler.ListAsync((await Auth).User.Actor(), Address.Id(StoreId), PortalPeriod.Parse(Period), Here.Service);
 
-    private PortalStore? Store { get; set; }
+    private string Link(PortalPeriodKind kind, Guid? store) =>
+        Here.To($"sales?period={PortalPeriod.Key(kind)}" + (store is { } s ? $"&store={s}" : string.Empty));
 
-    private TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
-
-    private IReadOnlyList<PortalSaleRow> Rows { get; set; } = [];
-
-    protected override async Task OnParametersSetAsync()
-    {
-        var actor = (await Auth).User.Actor();
-        Stores = await Queries.StoresAsync(actor.TenantId);
-        Store = Address.Id(StoreId) is { } id ? Stores.FirstOrDefault(s => s.Id == id) : null;
-        Zone = PortalPeriod.Zone(Store?.TimeZone ?? Stores.FirstOrDefault()?.TimeZone);
-        Kind = PortalPeriod.Parse(Period);
-        var period = PortalPeriod.For(Kind, Clock.UtcNow, Zone);
-        Rows = await Queries.SalesAsync(actor.TenantId, Store?.Id, period.From, period.To, Max);
-    }
-
-    private static string Link(PortalPeriodKind kind, Guid? store) =>
-        $"sales?period={PortalPeriod.Key(kind)}" + (store is { } s ? $"&store={s}" : string.Empty);
+    private static string Order(PortalServiceSale r) => Reports.OrderTypeName(r.OrderType ?? string.Empty) + (r.OrderCode is { Length: > 0 } code ? ", " + code : string.Empty);
 }

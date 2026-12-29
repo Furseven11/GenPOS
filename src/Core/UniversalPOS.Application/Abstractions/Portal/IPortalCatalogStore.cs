@@ -11,6 +11,9 @@ public sealed record PortalProductRow(Guid Id, string Sku, string Name, string? 
 {
     /// <summary>The price is the service's own, not the first one.</summary>
     public bool OwnPrice { get; init; }
+
+    /// <summary>The services that use it, without those the business doesn't have.</summary>
+    public BusinessArea Areas { get; init; }
 }
 
 /// <summary>From this quantity of the unit up, each costs this much.</summary>

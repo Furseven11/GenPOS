@@ -1,0 +1,10 @@
+@* The service a page stands in, above its title. Not there with one service, or on a page about the whole business. *@
+@if (Here.InOne)
+{
+    <p class="service-line"><Icon Name="@PortalServices.Icon(Here.Service!.Value)" /> @Here.Name</p>
+}
+
+@code {
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
+}

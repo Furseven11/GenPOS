@@ -6,7 +6,7 @@ namespace UniversalPOS.Application.Abstractions.Portal;
 public sealed record PortalDraftLine(string Item, string Quantity, string Cost, string Remark, string Serials = "");
 
 public sealed record PortalDraftContent(string Store, string Supplier, string Reference, string Notes, string Paid, string PaidAmount, string Due,
-    IReadOnlyList<PortalDraftLine> Lines);
+    IReadOnlyList<PortalDraftLine> Lines, string Service = "");
 
 /// <param name="Id">The delivery's own id, so receiving it twice still counts once.</param>
 /// <param name="Page">The page that kept it last. A page may only write over what it opened itself.</param>

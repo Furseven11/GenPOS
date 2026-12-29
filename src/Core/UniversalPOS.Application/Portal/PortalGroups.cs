@@ -73,22 +73,30 @@ public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditL
     {
         ArgumentNullException.ThrowIfNull(actor);
         var text = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
-        var all = await RowsAsync(store, actor.TenantId, kind, ct);
-        if ((await filters.PlacesAsync(actor, ct)).Checked(service) is { } show)
-        {
-            // Names nobody uses yet belong to no service; they show with "all" ticked, so they can be used here.
-            var unused = all.Where(g => g.Products == 0 && g.Areas == BusinessArea.None).Select(g => g.Id).ToHashSet();
-            var here = (await RowsAsync(store, actor.TenantId, kind, ct, (await ListedAsync(actor, show, ct)).Contains)).ToList();
-            bool Mine(PortalGroupRow g) => g.Products > 0 || (g.Areas & show) != 0;
-            all = here.Where(g => Mine(g) || here.Any(c => Mine(c) && IsUnder(here, c, g.Id)) || (!usedOnly && unused.Contains(g.Id))).ToList();
-            usedOnly = false;
-        }
-
-        var rows = all.Where(g => (!usedOnly || g.Products > 0 || all.Any(c => c.Products > 0 && IsUnder(all, c, g.Id)))
+        var show = (await filters.PlacesAsync(actor, ct)).Checked(service);
+        var all = show is { } one ? await HereAsync(actor, kind, one, usedOnly, ct) : await RowsAsync(store, actor.TenantId, kind, ct);
+        var rows = all.Where(g => (!usedOnly || show is not null || g.Products > 0 || all.Any(c => c.Products > 0 && IsUnder(all, c, g.Id)))
             && (text is null || g.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase))).ToList();
         page = Math.Clamp(page, 1, Math.Max(1, (rows.Count + PageSize - 1) / PageSize));
         var without = kind == PortalGroupKind.Category ? (await PickAsync(actor, null, 1, service, ct)).Total : 0;
         return new PortalGroupsView(rows.Skip((page - 1) * PageSize).Take(PageSize).ToList(), rows.Count, page, PageSize, text, usedOnly, without);
+    }
+
+    /// <summary>The categories of one service, to put them first where one is chosen; empty without a service.</summary>
+    public async Task<IReadOnlySet<Guid>> IdsAsync(PortalActor actor, BusinessArea? service, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        return (await filters.PlacesAsync(actor, ct)).Checked(service) is null ? new HashSet<Guid>()
+            : (await HereAsync(actor, PortalGroupKind.Category, service!.Value, true, ct)).Select(g => g.Id).ToHashSet();
+    }
+
+    private async Task<IReadOnlyList<PortalGroupRow>> HereAsync(PortalActor actor, PortalGroupKind kind, BusinessArea service, bool usedOnly, CancellationToken ct)
+    {
+        // Names nobody uses yet belong to no service; they show with "all" ticked, so they can be used here.
+        var unused = usedOnly ? [] : (await RowsAsync(store, actor.TenantId, kind, ct)).Where(g => g.Products == 0 && g.Areas == BusinessArea.None).Select(g => g.Id).ToHashSet();
+        var here = (await RowsAsync(store, actor.TenantId, kind, ct, (await ListedAsync(actor, service, ct)).Contains)).ToList();
+        bool Mine(PortalGroupRow g) => g.Products > 0 || (g.Areas & service) != 0;
+        return here.Where(g => Mine(g) || here.Any(c => Mine(c) && IsUnder(here, c, g.Id)) || unused.Contains(g.Id)).ToList();
     }
 
     /// <summary>The products that have no category yet.</summary>

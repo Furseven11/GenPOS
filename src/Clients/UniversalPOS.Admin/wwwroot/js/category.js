@@ -93,7 +93,7 @@
     async function search(form) {
         const mine = ++asked, typed = form.querySelector('[data-pick-search]').value.trim();
         try {
-            const answer = await fetch('/categories/new?find=' + encodeURIComponent(typed), { credentials: 'same-origin' });
+            const answer = await fetch(form.dataset.find.replace('find=', 'find=' + encodeURIComponent(typed)), { credentials: 'same-origin' });
             const page = new DOMParser().parseFromString(await answer.text(), 'text/html'), list = page.querySelector('[data-pick-rows]');
             if (mine !== asked || !list) { return; }
             form.querySelector('[data-pick-rows]').replaceChildren.apply(form.querySelector('[data-pick-rows]'), Array.from(list.children).map(function (c) { return document.importNode(c, true); }));

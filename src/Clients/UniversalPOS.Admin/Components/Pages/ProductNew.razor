@@ -1,15 +1,17 @@
 @page "/products/new"
 @using UniversalPOS.Domain.Catalog
 @inject PortalNewProductHandler Handler
+@inject PortalGroupsHandler Groups
 @inject NavigationManager Nav
 
 <PageTitle>Add product · TindahanMate</PageTitle>
 
-<a class="back" href="products"><Icon Name="arrow_back" /> Products</a>
+<a class="back" href="@Here.To("products")"><Icon Name="arrow_back" /> Products</a>
 <div class="page-head">
     <div>
+        <ServiceLine />
         <h1 class="page-title">Add product</h1>
-        <p class="muted">It appears on every counter of your branches within moments while they are online, or on their next sync.</p>
+        <p class="muted">@(Here.InOne ? $"It is added to {Here.Name}. " : string.Empty)It appears on every counter of your branches within moments while they are online, or on their next sync.</p>
     </div>
 </div>
 
@@ -46,12 +48,12 @@
             <label class="field">
                 <span class="field-label">Kind</span>
                 <select name="type" class="input">
-                    <option value="Stock" selected="@Chosen("type", "Stock", true)">Stock item (counted)</option>
+                    <option value="Stock" selected="@Chosen("type", "Stock", !InFood)">Stock item (counted)</option>
                     <option value="NonStock" selected="@Chosen("type", "NonStock")">Sold but not counted</option>
                     <option value="Service" selected="@Chosen("type", "Service")">Service</option>
-                    @if (f.Areas.Any(a => a.Area is BusinessArea.Carinderia or BusinessArea.FastFood))
+                    @if (f.Areas.Any(a => a.Area is BusinessArea.Carinderia or BusinessArea.FastFood) && (!Here.InOne || InFood))
                     {
-                        <option value="Menu" selected="@Chosen("type", "Menu")">Menu item (dish or drink)</option>
+                        <option value="Menu" selected="@Chosen("type", "Menu", InFood)">Menu item (dish or drink)</option>
                     }
                 </select>
             </label>
@@ -59,10 +61,7 @@
                 <span class="field-label">Category</span>
                 <select name="category" class="input">
                     <option value="">No category</option>
-                    @foreach (var c in f.Categories)
-                    {
-                        <option value="@c.Id" selected="@Chosen("category", c.Id.ToString())">@c.Name</option>
-                    }
+                    <CategoryOptions Categories="f.Categories" Here="UsedHere" Title="@Here.Name" Chosen="@(Guid.TryParse(Typed("category"), out var picked) ? picked : null)" />
                 </select>
             </label>
             <label class="field">
@@ -92,7 +91,18 @@
                     }
                 </select>
             </label>
-            @if (f.Areas.Count > 1)
+            @if (Here.InOne)
+            {
+                <fieldset class="field field--set">
+                    <legend class="field-label">Also used in</legend>
+                    @foreach (var a in f.Areas.Where(a => a.Area != Here.Service))
+                    {
+                        <label class="check"><input type="checkbox" name="area" value="@a.Area" checked="@IsTicked("area", a.Area.ToString())" /> <span>@a.Name</span></label>
+                    }
+                    <p class="muted small">It shows there with 0 stock until you transfer or receive some, at the same price until you set another one there.</p>
+                </fieldset>
+            }
+            else if (f.Areas.Count > 1)
             {
                 <fieldset class="field field--set">
                     <legend class="field-label">Show it under (none ticked: the usual place for its kind)</legend>
@@ -109,7 +119,7 @@
         </section>
 
         <div class="form-column">
-        @if (f.Areas.Any(a => a.Area == BusinessArea.Gadgets))
+        @if (f.Areas.Any(a => a.Area == BusinessArea.Gadgets) && !InFood)
         {
             <section class="card">
                 <h2 class="card-title">Serial numbers and warranty</h2>
@@ -136,7 +146,7 @@
                 <input name="barcode" class="input" value="@Typed("barcode")" maxlength="48" autocomplete="off" data-next />
             </label>
             <h3 class="field-label">By branch</h3>
-            <p class="muted small">Leave a price empty to use the all-branches price. Opening stock is what is on the shelf now, for stock items.@(f.Areas.Any(a => a.Area == BusinessArea.Gadgets) ? " Its serial numbers are added after this, on the item's stock page." : string.Empty)</p>
+            <p class="muted small">Leave a price empty to use the all-branches price. Opening stock is what is on the shelf now@(Here.InOne ? " in " + Here.Name : string.Empty), for stock items.@(f.Areas.Any(a => a.Area == BusinessArea.Gadgets) ? " Its serial numbers are added after this, on the item's stock page." : string.Empty)</p>
             <div class="table-wrap">
                 <table class="table table--form">
                     <thead><tr><th scope="col">Branch</th><th scope="col" class="num">Own price (₱)</th><th scope="col" class="num">Opening stock</th><th scope="col" class="num">Cost of one (₱)</th></tr></thead>
@@ -193,7 +203,7 @@
         </section>
         <div class="button-row savebar">
             <button type="submit" class="btn btn-primary">Add product</button>
-            <a class="btn btn-secondary" href="products">Cancel</a>
+            <a class="btn btn-secondary" href="@Here.To("products")">Cancel</a>
         </div>
     </form>
 }
@@ -205,6 +215,9 @@
     private Task<AuthenticationState> Auth { get; set; } = null!;
 
     [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
+
+    [CascadingParameter]
     private HttpContext Http { get; set; } = null!;
 
     private PortalProductForm? Form { get; set; }
@@ -213,7 +226,17 @@
 
     private string? Error { get; set; }
 
-    protected override async Task OnInitializedAsync() => Form = await Handler.FormAsync((await Auth).User.Actor());
+    /// <summary>The categories the service uses, offered first.</summary>
+    private IReadOnlySet<Guid>? UsedHere { get; set; }
+
+    /// <summary>In a food service a new product is usually a dish or a drink.</summary>
+    private bool InFood => Here.InOne && Here.Service is BusinessArea.Carinderia or BusinessArea.FastFood;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        (Form, UsedHere) = (await Handler.FormAsync(actor), await Groups.IdsAsync(actor, Here.Service));
+    }
 
     private static List<(string, string)> BreakUnits(PortalProductForm f) =>
         [(string.Empty, "The unit above"), .. f.Units.Select(u => (u.Id.ToString(), $"{u.Name} ({u.Code})"))];
@@ -263,12 +286,13 @@
             }
 
             var areas = form["area"].Aggregate(BusinessArea.None, (all, a) => Enum.TryParse<BusinessArea>(a, out var one) ? all | one : all);
+            areas = Here.InOne ? areas | Here.Service!.Value : areas;
             await Handler.CreateAsync((await Auth).User.Actor(), new PortalProductNew(ProductId, form["sku"].ToString(), form["name"].ToString(), Typed("receiptName"),
                 Enum.TryParse<ProductType>(form["type"], out var type) && Enum.IsDefined(type) ? type : ProductType.Stock, Read("unit"), Read("tax"),
                 Guid.TryParse(form["category"], out var category) ? category : null, Typed("newCategory"), areas == BusinessArea.None ? null : areas,
                 form["override"].ToString() == "true", Typed("barcode"), FormNumbers.Money(form["price"], "the price"), prices, packs, openings,
                 Guid.TryParse(form["brand"], out var brand) ? brand : null, Typed("newBrand"),
-                BreakLines.Read(form, Read("unit")), GadgetFields.Read(form)));
+                BreakLines.Read(form, Read("unit")), GadgetFields.Read(form), Here.Service));
         }
         catch (PortalCatalogException ex)
         {
@@ -276,7 +300,7 @@
             return;
         }
 
-        Nav.NavigateTo($"products/{ProductId}?added=1");
+        Nav.NavigateTo(Here.To($"products/{ProductId}?added=1"));
 
         Guid Read(string key) => Guid.TryParse(form[key], out var value) ? value : Guid.Empty;
     }

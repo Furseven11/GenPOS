@@ -68,8 +68,26 @@ public sealed record PortalSoldBy(BusinessArea Business, Guid[] GadgetsOnlyStore
 /// <summary>What one business sold of a product, less returns.</summary>
 public sealed record PortalSoldProduct(Guid ProductId, string Sku, string Name, decimal Quantity, decimal Net, decimal Vat, decimal Cost);
 
+/// <param name="Sales">Sales with something of the service; one with two services counts in both.</param>
+public sealed record PortalServiceSales(BusinessArea Service, int Sales, decimal Amount);
+
+/// <summary>A sale as one service sees it, or as a whole.</summary>
+/// <param name="Services">Every service with something on it.</param>
+/// <param name="Amount">Of the service's own items; the total for the whole business.</param>
+/// <param name="Lines">Likewise.</param>
+public sealed record PortalServiceSale(Guid Id, string Number, string? SeriesNumber, DateTimeOffset OccurredAt, string StoreName, string DeviceName, decimal Amount,
+    decimal Discounts, int Lines, BusinessArea Services, string? OrderType, string? OrderCode, DateTimeOffset? VoidedAt, string? VoidNumber);
+
 public interface IPortalReportQueries
 {
+    /// <summary>What each service sold, less nothing: returns have their own report. Voided sales are left out.</summary>
+    Task<IReadOnlyList<PortalServiceSales>> ServiceTotalsAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc, PortalSoldBy by,
+        CancellationToken cancellationToken = default);
+
+    /// <param name="by">Its business is the service to show; none = every sale as a whole.</param>
+    Task<IReadOnlyList<PortalServiceSale>> ServiceSalesAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc, PortalSoldBy by, int max,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Every product of the business with the businesses it belongs to.</summary>
     Task<IReadOnlyList<PortalProductArea>> ProductAreasAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
