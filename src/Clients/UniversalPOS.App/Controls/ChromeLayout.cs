@@ -66,6 +66,8 @@ public sealed class ChromeLayout : Grid
     /// <summary>The route of the page this frame is around; known once it is loaded.</summary>
     private string? _route;
 
+    private bool _onTopOfMenuScreen;
+
     public ChromeLayout()
     {
         var chrome = AppChrome.Current ?? throw new InvalidOperationException("AppChrome must be created before any screen.");
@@ -232,8 +234,8 @@ public sealed class ChromeLayout : Grid
         _route = Routing.GetRoute(page);
         var depth = Shell.Current?.Navigation?.NavigationStack?.Count ?? 0;
 
-        // Menu screens sit straight on Home and need no Back: the menu is always there.
-        _backButton.IsVisible = depth > 2;
+        // Menu screens sit straight on Home and need no Back: the menu is always there, except under a full-screen till (ShowBars).
+        _onTopOfMenuScreen = depth > 2;
         var tabs = AppChrome.Current?.TabsOf(_route) ?? [];
         if (tabs.Count > 0)
         {
@@ -269,7 +271,9 @@ public sealed class ChromeLayout : Grid
     {
         var wide = _wide == true;
         var room = Height <= 0 || Height >= RoomForBars;
-        _places.IsVisible = !wide && room;
+        var fullScreen = !wide && AppChrome.IsFullScreen(_route ?? AppChrome.Current?.OpeningRoute);
+        _places.IsVisible = !wide && room && !fullScreen;
+        _backButton.IsVisible = _onTopOfMenuScreen || fullScreen;
         _tabs.IsVisible = !wide && room && _tabs.Content is not null;
         if (AppChrome.TitleOf(_route, wide) is { } title)
         {

@@ -414,6 +414,12 @@ public sealed partial class AppChrome : ObservableObject
 
     public static bool IsSell(string? route) => SellRoutes.Contains(route, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The tills fill narrow screens: no bar with the four places under them, and Back in the top bar instead (docs/SPRINT-34.md).</summary>
+    public static bool IsFullScreen(string? route) => route is Routes.Till or Routes.FoodTill or Routes.FastOrder;
+
+    /// <summary>The menu screen being opened, for a frame that is made before its page is on show.</summary>
+    public string? OpeningRoute => _opening;
+
     /// <summary>Screens opened from a menu screen light up that menu item.</summary>
     private static readonly Dictionary<string, string> ParentOf = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -581,6 +587,11 @@ public sealed partial class AppChrome : ObservableObject
     /// <summary>Back in the top bar: asks first when it would leave a sale with items.</summary>
     public async Task BackAsync()
     {
+        if (Shell.Current?.CurrentPage is IGoesBack page && page.GoBack())
+        {
+            return;
+        }
+
         if (Shell.Current is { } shell && (!IsSell(Routing.GetRoute(shell.CurrentPage)) || await MayLeaveAsync(shell.Navigation)))
         {
             await shell.GoToAsync("..");
@@ -653,6 +664,13 @@ public sealed partial class AppChrome : ObservableObject
             _runner.Notifier.Show(NoticeKind.Error, error, "Could not sign out");
         }
     }
+}
+
+/// <summary>A screen with views of its own, such as the sale on the till: Back closes those first.</summary>
+public interface IGoesBack
+{
+    /// <summary>True when it went back within the screen; false when the screen itself should close.</summary>
+    bool GoBack();
 }
 
 /// <summary>One thing that can be sold on this counter: the till it opens and the words on the switch.</summary>
