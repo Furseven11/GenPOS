@@ -158,7 +158,12 @@ public sealed partial class PaymentMethodRow(PaymentMethodSetting method, bool i
 {
     public PaymentMethodSetting Method { get; } = method;
 
-    public string Title => Method.Name;
+    /// <summary>Set for "Other": the ways to pay that a tap on it offers.</summary>
+    public IReadOnlyList<PaymentMethodRow> Inside { get; init; } = [];
+
+    /// <summary>The method; on "Other", the one that was picked there.</summary>
+    [ObservableProperty]
+    public partial string Title { get; set; } = method.Name;
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; } = isSelected;
@@ -220,6 +225,9 @@ public sealed partial class TillViewModel : PageViewModel
 
     public ObservableCollection<PaymentMethodRow> Methods { get; } = [];
 
+    /// <summary>The buttons of the payment: the methods, with bank transfer and installment inside Other.</summary>
+    public ObservableCollection<PaymentMethodRow> MethodButtons { get; } = [];
+
     public ObservableCollection<TenderRow> Tenders { get; } = [];
 
     public ObservableCollection<HeldCartRow> HeldCarts { get; } = [];
@@ -262,13 +270,14 @@ public sealed partial class TillViewModel : PageViewModel
     public partial string SummaryText { get; set; } = string.Empty;
 
     /// <summary>The cart bar under the products on phones and the Z108: "3 items" (docs/SPRINT-34.md).</summary>
-    public string CartBarText => Priced is { Lines.Count: > 0 } p ? $"{Numbers.Quantity(p.ItemCount)} {(p.ItemCount == 1 ? "item" : "items")}" : "No items yet";
+    public string CartBarText => Priced is { Lines.Count: > 0 } p ? $"{Numbers.Quantity(p.ItemCount)} {(p.ItemCount == 1 ? "item" : "items")}{(WholesaleAll ? " · wholesale" : string.Empty)}" : "No items yet";
 
     /// <summary>The item added or changed last, so the cashier sees that a tap or scan was counted.</summary>
     public string LastItemText => Selected is { } line ? $"{Numbers.Quantity(line.Line.Quantity)} {line.Line.UnitCode} · {line.Line.ScreenName}"
-        : Priced is { Lines.Count: > 0 } ? "Tap to check and pay" : "Tap an item or scan it";
+        : Priced is { Lines.Count: > 0 } ? "Tap to check and pay" : LastChangeText ?? "Tap an item or scan it";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CartBarText))]
     public partial bool WholesaleAll { get; set; }
 
     [ObservableProperty]
@@ -375,6 +384,21 @@ public sealed partial class TillViewModel : PageViewModel
     public bool HasPrintError => PrintError is not null;
 
     private ReceiptDocument? _lastReceipt;
+
+    /// <summary>How long "Sale complete" stays on the Sell and Carinderia tills (chosen by the owner, docs/SPRINT-34.md).</summary>
+    private static readonly TimeSpan SaleDoneTime = TimeSpan.FromSeconds(1.5);
+
+    private Guid _doneSaleId;
+    private int _saleDoneShown;
+
+    /// <summary>"Sale complete" over the next sale. It closes by itself, but stays while the receipt could not be printed.</summary>
+    [ObservableProperty]
+    public partial bool SaleDoneOpen { get; set; }
+
+    /// <summary>"Last change ₱19.00" beside the empty sale, because the message is gone before the money is counted out.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LastItemText))]
+    public partial string? LastChangeText { get; set; }
 
     /// <summary>The service on sale: the tiles and categories are its own. A search and a scan still find every item.</summary>
     public UniversalPOS.Domain.Catalog.BusinessArea? Area { get; set; }
@@ -525,6 +549,7 @@ public sealed partial class TillViewModel : PageViewModel
             return;
         }
 
+        SaleDoneOpen &= HasPrintError; // the next customer's first item
         var (hit, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<TillService>().ScanAsync(code));
         if (error is not null)
         {
@@ -834,6 +859,15 @@ public sealed partial class TillViewModel : PageViewModel
         lines[index] = lines[index] with { Quantity = q, Amount = null, Serials = Fit(index, lines[index].Serials, q) };
         return index;
     });
+
+    [RelayCommand]
+    private void ToggleWholesale()
+    {
+        if (CanEditCart)
+        {
+            WholesaleAll = !WholesaleAll;
+        }
+    }
 
     partial void OnWholesaleAllChanged(bool value) => _ = ChangeAsync(_ => Selected?.Index);
 
@@ -1149,11 +1183,8 @@ public sealed partial class TillViewModel : PageViewModel
         var channel = CurrentChannel;
         SelectedMethod = (channel?.PaymentMethodCode is { } code ? Methods.FirstOrDefault(m => m.Method.Code == code) : null)
                          ?? Methods.FirstOrDefault(m => m.Method.IsCash) ?? Methods.FirstOrDefault();
-        foreach (var m in Methods)
-        {
-            m.IsSelected = m == SelectedMethod;
-        }
-
+        ShowMethodButtons();
+        MarkMethod();
         Tenders.Clear();
         PayAmount = PayReference = string.Empty;
         AddDepositTender(priced);
@@ -1170,8 +1201,58 @@ public sealed partial class TillViewModel : PageViewModel
         Panel = TillPanel.Payment;
     }
 
+    private const string OtherCode = "OTHER";
+
+    /// <summary>Used so seldom in a store that they share the Other button (owner, docs/SPRINT-34.md).</summary>
+    private static readonly string[] InsideOther = ["BANK", PaymentMethodSetting.InstallmentCode, OtherCode];
+
+    private void ShowMethodButtons()
+    {
+        var inside = Methods.Where(m => InsideOther.Contains(m.Method.Code, StringComparer.OrdinalIgnoreCase))
+            .OrderBy(m => string.Equals(m.Method.Code, OtherCode, StringComparison.OrdinalIgnoreCase)).ToList();
+        MethodButtons.Clear();
+        foreach (var m in Methods.Where(m => inside.Count < 2 || !inside.Contains(m)))
+        {
+            MethodButtons.Add(m);
+        }
+
+        if (inside.Count >= 2)
+        {
+            var other = new PaymentMethodRow(new PaymentMethodSetting(OtherCode, "Other", false, false), false) { Inside = inside };
+            var account = MethodButtons.FirstOrDefault(m => m.Method.IsAccount);
+            MethodButtons.Insert(account is null ? MethodButtons.Count : MethodButtons.IndexOf(account), other);
+        }
+    }
+
+    private void MarkMethod()
+    {
+        foreach (var m in Methods)
+        {
+            m.IsSelected = m == SelectedMethod;
+        }
+
+        foreach (var other in MethodButtons.Where(b => b.Inside.Count > 0))
+        {
+            var picked = other.Inside.FirstOrDefault(m => m == SelectedMethod);
+            other.IsSelected = picked is not null;
+            other.Title = picked?.Title ?? other.Method.Name;
+        }
+    }
+
+    /// <summary>A payment button; Other asks which way first.</summary>
     [RelayCommand]
-    private void SelectMethod(PaymentMethodRow? row)
+    private async Task SelectMethodAsync(PaymentMethodRow? row)
+    {
+        if (row is { Inside.Count: > 0 })
+        {
+            var title = await _navigator.ChooseAsync("Other ways to pay", [.. row.Inside.Select(m => m.Title)]);
+            row = row.Inside.FirstOrDefault(m => m.Title == title);
+        }
+
+        UseMethod(row);
+    }
+
+    private void UseMethod(PaymentMethodRow? row)
     {
         if (row is null)
         {
@@ -1179,10 +1260,7 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         SelectedMethod = row;
-        foreach (var m in Methods)
-        {
-            m.IsSelected = m == row;
-        }
+        MarkMethod();
 
         PayReference = string.Empty;
         if (!row.Method.IsCash && string.IsNullOrWhiteSpace(PayAmount))
@@ -1203,7 +1281,7 @@ public sealed partial class TillViewModel : PageViewModel
 
         if (SelectedMethod?.Method.IsCash != true)
         {
-            SelectMethod(Methods.FirstOrDefault(m => m.Method.IsCash));
+            UseMethod(Methods.FirstOrDefault(m => m.Method.IsCash));
         }
 
         Numbers.TryParse(PayAmount, out var current);
@@ -1380,23 +1458,89 @@ public sealed partial class TillViewModel : PageViewModel
         ChangeText = Numbers.Money(outcome.result.Change);
         _lastReceipt = outcome.receipt;
         ReceiptText = string.Join('\n', ReceiptBuilder.ToText(outcome.receipt));
-        Panel = TillPanel.Done;
+        if (_fastMode)
+        {
+            Panel = TillPanel.Done; // the order number to call out stays until the next order
+        }
+
         ResetCart();
         _resumeOrderId = partOfOrder ? orderId : null;
         NextBillText = partOfOrder ? "Next bill" : "New sale";
         ClearFastDone();
         DoneCode = outcome.result.OrderCode;
-        await PrintAsync(outcome.result.PaidWithCash);
-        if (_fastMode)
+        if (!_fastMode)
         {
-            await ShowFastDoneAsync(outcome.result);
+            await ShowSaleDoneAsync(outcome.result, outcome.receipt);
+            return;
         }
+
+        await PrintAsync(outcome.result.PaidWithCash);
+        await ShowFastDoneAsync(outcome.result);
     }
 
     /// <summary>Prints the receipt; a failure never undoes the sale, it shows "Print again".</summary>
+    /// <summary>Opens the next sale at once, with "Sale complete" over it, and prints the receipt.</summary>
+    private async Task ShowSaleDoneAsync(CompleteSaleResult result, ReceiptDocument receipt)
+    {
+        var next = NewSaleAsync(); // clears the last receipt before its first wait, so the new one is set after it
+        _lastReceipt = receipt;
+        _doneSaleId = result.SaleId;
+        LastChangeText = result.Change > 0 ? $"Last change {ChangeText}" : null;
+        SummaryText = LastChangeText ?? string.Empty;
+        SaleDoneOpen = true;
+        _ = CloseSaleDoneSoonAsync();
+        await PrintAsync(result.PaidWithCash);
+        SaleDoneOpen |= HasPrintError; // a printer that answers late: the message comes back with the reason
+        await next;
+    }
+
+    private async Task CloseSaleDoneSoonAsync()
+    {
+        var shown = ++_saleDoneShown;
+        await Task.Delay(SaleDoneTime);
+        if (shown == _saleDoneShown && !HasPrintError)
+        {
+            SaleDoneOpen = false;
+        }
+    }
+
+    [RelayCommand]
+    private void CloseSaleDone() => SaleDoneOpen = false;
+
+    /// <summary>
+    /// Print receipt on "Sale complete". The receipt prints by itself after the payment: when that failed, this prints it; otherwise it is
+    /// a second copy, which is marked REPRINT, needs the right to reprint and is audited (docs/COMPLIANCE-PH.md).
+    /// </summary>
+    [RelayCommand]
+    private async Task PrintDoneSaleAsync()
+    {
+        _saleDoneShown++; // no closing while it prints or a manager approves
+        if (!_printerSettings.Get().CanPrint)
+        {
+            PrintError = "No receipt printer is set up on this device. Choose one in App settings, then print from Sales.";
+            return;
+        }
+
+        if (!HasPrintError)
+        {
+            var width = _printerSettings.Get().PaperWidth;
+            var saleId = _doneSaleId;
+            var copy = await RunAsync((sp, approvalId) => sp.GetRequiredService<CheckoutHandler>().ReprintAsync(saleId, width, approvalId));
+            if (copy is null)
+            {
+                return;
+            }
+
+            _lastReceipt = copy;
+        }
+
+        await PrintAsync(openDrawer: false);
+        _ = CloseSaleDoneSoonAsync();
+    }
+
     private async Task PrintAsync(bool openDrawer)
     {
-        if (_lastReceipt is null)
+        if (_lastReceipt is not { } receipt)
         {
             return;
         }
@@ -1409,12 +1553,12 @@ public sealed partial class TillViewModel : PageViewModel
                 await _printer.OpenCashDrawerAsync();
             }
 
-            await _printer.PrintReceiptAsync(_lastReceipt);
+            await _printer.PrintReceiptAsync(receipt);
         }
         catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException or InvalidOperationException)
         {
             _logger.LogWarning(ex, "Receipt printing failed");
-            PrintError = "The printer did not respond. Check it and tap Print again.";
+            PrintError = _fastMode ? "The printer did not respond. Check it and tap Print the receipt again." : "The printer did not respond. Check it and tap Print receipt.";
         }
     }
 

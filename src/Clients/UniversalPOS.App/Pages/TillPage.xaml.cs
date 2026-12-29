@@ -118,6 +118,12 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
     /// <summary>Back from the payment goes to the sale, and from the sale to the products, before it leaves the till.</summary>
     public bool GoBack()
     {
+        if (_viewModel.SaleDoneOpen)
+        {
+            _viewModel.CloseSaleDoneCommand.Execute(null);
+            return true;
+        }
+
         if (_kind is not (ScreenKind.Narrow or ScreenKind.Phone))
         {
             return false;
@@ -129,11 +135,6 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
             _cartOpen = false;
             ShowPanes();
             return wasOpen;
-        }
-
-        if (_viewModel.ShowDone)
-        {
-            return false;
         }
 
         _viewModel.BackToTilesCommand.Execute(null);
@@ -244,7 +245,6 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
         // The size of the cards, Drawer, Held carts, Sales and the others share one sideways-scrolling row that More opens.
         var tools = new List<View> { TileSizeButton, DrawerButton };
         tools.AddRange(ScanRow.Children.OfType<View>().Where(v => v != ScanBox && v != OrdersButton && v != TileSizeButton && v != MoreButton));
-        tools.Add(SaleTools);
         foreach (var tool in tools)
         {
             Move(tool, PhoneTools);
@@ -267,6 +267,7 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
             Set(button, MinimumWidthRequestProperty, 64.0);
         }
 
+        Set(SaleTools, IsVisibleProperty, false);
         Set(SaleButtons, IsVisibleProperty, true);
         Set(AddItemsButton, IsVisibleProperty, true);
         Set(PayRow, Grid.ColumnDefinitionsProperty,
@@ -286,6 +287,13 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
         Set(CartLines, BindableLayout.ItemTemplateProperty, Resources["PhoneLine"]);
         Set(CartPane, Border.PaddingProperty, new Thickness(8));
         Set(CartTitle, IsVisibleProperty, false);
+        foreach (var button in SaleButtons.Children.OfType<Button>().Append(AddItemsButton))
+        {
+            Set(button, Button.PaddingProperty, new Thickness(9, 4));
+            Set(button, Button.FontSizeProperty, 15.0);
+            Set(button, MinimumWidthRequestProperty, 48.0);
+        }
+
 
         // The amount over "3 items · VAT ₱41.47": beside each other, a large total hides the words.
         Set(TotalCaption, IsVisibleProperty, false);
@@ -308,10 +316,8 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
         MoreButton.IsVisible = narrow && !cart;
         CartPane.IsVisible = !narrow || cart;
 
-        // The payment and the other panels with a sale of their own show their own errors; a finished sale does not.
-        BottomBar.IsVisible = narrow && !cart
-            && (_viewModel.CanEditCart || (_viewModel.ShowDone && (_viewModel.HasError || _viewModel.HasInfo)));
-        CartBar.IsVisible = _viewModel.CanEditCart;
+        // The payment and the other panels with a sale of their own show their own errors.
+        BottomBar.IsVisible = narrow && !cart && _viewModel.CanEditCart;
         if (narrow)
         {
             Root.RowDefinitions[0].Height = cart ? GridLength.Auto : GridLength.Star;
@@ -377,9 +383,11 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
                 _hadLines = _viewModel.HasLines;
                 ShowPanes();
                 break;
-            case nameof(TillViewModel.CanEditCart) or nameof(TillViewModel.HasInfo) or nameof(TillViewModel.HasError):
-                _cartOpen &= !_viewModel.ShowDone;
+            case nameof(TillViewModel.CanEditCart):
                 ShowPanes();
+                break;
+            case nameof(TillViewModel.SaleDoneOpen):
+                KeepScanning(); // the next sale is open already, and its first scan closes the message
                 break;
             case nameof(TillViewModel.Selected) when _viewModel.Selected is not null:
                 // The list is rebuilt on every change: wait for its new layout before looking up where the line is.

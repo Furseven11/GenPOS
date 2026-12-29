@@ -114,6 +114,7 @@
         </DataTemplate>
     </ContentPage.Resources>
 
+    <Grid>
     <Grid x:Name="Root" ColumnDefinitions="3*,2*" RowDefinitions="*" ColumnSpacing="16" RowSpacing="12" Padding="{OnIdiom Phone=10, Default=16}">
 
         <!-- ===== Cart (right-hand card on wide screens) ===== -->
@@ -122,7 +123,7 @@
             <!-- Header: the options wrap below the title. -->
             <FlexLayout Wrap="Wrap" AlignItems="Center" JustifyContent="SpaceBetween">
                 <!-- Phones, the Z108 and narrow windows only: the sale has the screen to itself, and this goes back to the products. -->
-                <Button x:Name="AddItemsButton" Text="‹ Add items" Style="{StaticResource Small}" LineBreakMode="NoWrap" Margin="0,0,8,0"
+                <Button x:Name="AddItemsButton" Text="‹ Items" Style="{StaticResource Small}" LineBreakMode="NoWrap" Margin="0,0,8,0"
                         Clicked="OnAddItemsClicked" IsVisible="False" />
                 <HorizontalStackLayout x:Name="CartTitle" Spacing="6" Margin="0,0,8,0">
                     <controls:AppIcon Name="{x:Static icons:Icons.Sell}" Size="22" />
@@ -167,8 +168,19 @@
                     <Switch IsToggled="{Binding WholesaleAll}" IsEnabled="{Binding CanEditCart}" VerticalOptions="Center" />
                     <Button x:Name="DrawerButton" Text="Drawer" Style="{StaticResource Small}" Command="{Binding OpenDrawerScreenCommand}" LineBreakMode="NoWrap" />
                 </HorizontalStackLayout>
-                <!-- Phones, the Z108 and narrow windows only: Hold and Clear move in here. -->
-                <HorizontalStackLayout x:Name="SaleButtons" Spacing="6" IsVisible="False" />
+                <!-- Phones, the Z108 and narrow windows only: Hold and Clear move in here, and Wholesale takes the place of the switch. -->
+                <HorizontalStackLayout x:Name="SaleButtons" Spacing="6" IsVisible="False">
+                    <Button Text="Wholesale" Style="{StaticResource Small}" LineBreakMode="NoWrap" Command="{Binding ToggleWholesaleCommand}"
+                            SemanticProperties.Hint="Wholesale prices for every item of this sale">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding WholesaleAll}" Value="True">
+                                <Setter Property="Text" Value="✓ Wholesale" />
+                                <Setter Property="BackgroundColor" Value="{StaticResource Teal}" />
+                                <Setter Property="TextColor" Value="White" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                </HorizontalStackLayout>
             </FlexLayout>
 
             <!-- Outside the scrolling list, so a small screen always shows the whole message. Tap it to open the drawer. -->
@@ -512,24 +524,6 @@
             <!-- Payment (shared with the fast order screen) -->
             <controls:PaymentPanel IsVisible="{Binding ShowPayment}" />
 
-            <!-- Done -->
-            <ScrollView IsVisible="{Binding ShowDone}">
-                <VerticalStackLayout Spacing="10">
-                    <Label Text="{Binding ResultTitle}" FontAttributes="Bold" />
-                    <Label Text="Change" Style="{StaticResource Caption}" />
-                    <Label Text="{Binding ChangeText}" FontSize="56" FontFamily="InterExtraBold" TextColor="{StaticResource SuccessText}" />
-                    <Label Text="{Binding PrintError}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasPrintError}" />
-                    <Grid ColumnDefinitions="2*,*" ColumnSpacing="8">
-                        <Button Text="{Binding NextBillText}" FontSize="24" Command="{Binding NewSaleCommand}" />
-                        <Button Grid.Column="1" Text="Print again" Style="{StaticResource SecondaryButton}" Command="{Binding PrintAgainCommand}"
-                                IsVisible="{Binding HasPrintError}" />
-                    </Grid>
-                    <Border Padding="12" StrokeShape="RoundRectangle 6" BackgroundColor="#FFFDF5" HorizontalOptions="Start">
-                        <Label Text="{Binding ReceiptText}" FontFamily="Courier New" FontSize="13" TextColor="Black" />
-                    </Border>
-                </VerticalStackLayout>
-            </ScrollView>
-
             <!-- Add-ons and set-meal choices of a tapped dish (Sprint 08e) -->
             <ScrollView IsVisible="{Binding ShowAddOns}">
                 <VerticalStackLayout Spacing="12">
@@ -717,5 +711,38 @@
                 </Grid>
             </Border>
         </VerticalStackLayout>
+    </Grid>
+
+    <!-- ===== A finished sale: closes by itself; the next sale is already open behind it (docs/SPRINT-34.md) ===== -->
+    <Grid IsVisible="{Binding SaleDoneOpen}">
+        <BoxView Color="#660B1F3A">
+            <BoxView.GestureRecognizers>
+                <TapGestureRecognizer Command="{Binding CloseSaleDoneCommand}" />
+            </BoxView.GestureRecognizers>
+        </BoxView>
+        <Border Style="{StaticResource Card}" Padding="20" Margin="16" MaximumWidthRequest="380" HorizontalOptions="Center" VerticalOptions="Center"
+                StrokeShape="RoundRectangle 14">
+            <VerticalStackLayout Spacing="10" MinimumWidthRequest="280">
+                <controls:AppIcon Name="{x:Static icons:Icons.Approve}" Size="52" HorizontalOptions="Center" />
+                <Label Text="Sale complete" FontFamily="InterExtraBold" FontSize="26" TextColor="{StaticResource Heading}" HorizontalTextAlignment="Center" />
+                <Label Text="{Binding ResultTitle}" Style="{StaticResource Caption}" FontSize="14" HorizontalTextAlignment="Center" />
+                <Border Style="{StaticResource SoftPanel}">
+                    <VerticalStackLayout>
+                        <Label Text="Change" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" />
+                        <Label Text="{Binding ChangeText}" FontSize="42" FontFamily="InterExtraBold" TextColor="{StaticResource SuccessText}"
+                               HorizontalTextAlignment="Center" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label Text="{Binding PrintError}" TextColor="{StaticResource Danger}" HorizontalTextAlignment="Center" IsVisible="{Binding HasPrintError}" />
+                <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" HorizontalTextAlignment="Center" IsVisible="{Binding HasError}" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Text="Print receipt" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="56" Padding="6,4" LineBreakMode="NoWrap"
+                            Command="{Binding PrintDoneSaleCommand}" />
+                    <Button Grid.Column="1" Text="{Binding NextBillText}" MinimumHeightRequest="56" Padding="6,4" LineBreakMode="NoWrap"
+                            Command="{Binding CloseSaleDoneCommand}" />
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
     </Grid>
 </ContentPage>
