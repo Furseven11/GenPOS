@@ -96,7 +96,7 @@ is `--tm-shadow-pop` for menus, the quick search and chart tips.
 - **Status badge**: pill, soft background + text colour + dot: Synced (success), Waiting (warning), Parked or Blocked
   (error), Never synced (grey).
 - **Empty state**: one line of text-2 and the next action; no illustrations.
-- **Sign-in**: a white card with the form (520 px) lies over the edge of a navy panel (owner's sample, Dec 29). The panel has the moving logo
+- **Sign-in**: a white card with the form (520 px) is on the right and lies over the edge of a navy panel (owner's sample and wish, Dec 29). The panel has the moving logo
   (`LiveLogo.razor`, 72 px), three messages that take turns and the sales bars. Email and password show an icon and a placeholder instead of a label
   above (the name is in `aria-label`), with a blue left edge. Every password box has the eye (`ShowPassword.razor` in an `.input-wrap`). The portfolio is a plain link in the footer. Words: `Portal/SignInMessages.cs`. On phones the logo, the form, the link.
 - **Motion** belongs to the sign-in page only. The logo opens like a shop (awnings, goods, receipt) once, then prints a new receipt every 10 seconds.

@@ -385,14 +385,13 @@ input[type="checkbox"]:not(.switch, .nav-toggle) { width: 18px; height: 18px; ma
 .auth-main { display: grid; place-items: center; padding: var(--tm-space-8) var(--tm-space-5); background: var(--tm-surface); }
 .auth-card { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: var(--tm-space-4); }
 .auth-brand, .auth-maker { display: none; }
-/* Owner portal (owner's sample, Dec 29): a white card with the form lies over the edge of the navy panel. */
-.auth--owner { --card: 520px; --over: 64px; background: var(--tm-surface-soft); place-content: center; padding: var(--tm-space-8); grid-template-columns: calc(var(--card) - var(--over)) var(--over) minmax(0, 700px); }
+/* Owner portal (owner's sample, Dec 29): a white card with the form lies over the right edge of the navy panel. */
+.auth--owner { --card: 520px; --over: 64px; background: var(--tm-surface-soft); place-content: center; padding: var(--tm-space-8); grid-template-columns: minmax(0, 700px) var(--over) calc(var(--card) - var(--over)); }
 .auth--owner:has(.legal) { --card: 760px; }
-.auth--owner > .auth-main { grid-area: 1 / 1 / 2 / 3; z-index: 1; align-self: center; padding: var(--tm-space-12); border-radius: var(--tm-radius-md); box-shadow: var(--tm-shadow-pop); }
-.auth--owner > .auth-side { grid-area: 1 / 2 / 2 / 4; position: relative; height: auto; min-height: min(720px, calc(100vh - 64px)); padding-left: calc(var(--over) + var(--tm-space-10)); border-radius: var(--tm-radius-md); }
+.auth--owner > .auth-main { grid-area: 1 / 2 / 2 / 4; z-index: 1; align-self: center; padding: var(--tm-space-12); border-radius: var(--tm-radius-md); box-shadow: var(--tm-shadow-pop); }
+.auth--owner > .auth-side { grid-area: 1 / 1 / 2 / 3; position: relative; height: auto; min-height: min(720px, calc(100vh - 64px)); padding-right: calc(var(--over) + var(--tm-space-10)); border-radius: var(--tm-radius-md); }
 .auth--owner .auth-card { max-width: none; gap: var(--tm-space-5); }
-.auth--owner .auth-bars { width: calc(100% + var(--over) + 80px); margin-left: calc(-1 * var(--over) - var(--tm-space-10)); }
-.auth--owner .auth-foot { margin-left: calc(-1 * var(--over) - var(--tm-space-10)); padding-left: calc(var(--over) + var(--tm-space-10)); }
+.auth--owner .auth-foot { margin-right: calc(-1 * var(--over) - var(--tm-space-10)); padding-right: calc(var(--over) + var(--tm-space-10)); }
 .auth--owner .auth-card .input, .auth--owner .auth-card .btn { height: 48px; }
 .auth-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--tm-space-2) var(--tm-space-4); font-size: var(--tm-text-sm); }
 .input-wrap { position: relative; display: block; }

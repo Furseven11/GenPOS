@@ -7,7 +7,7 @@ code at every sign-in. Portal only: no migration, no new package, no app update.
 
 - The logo is the owner's file, shape for shape (`LiveLogo.razor`; a test compares it with `favicon.svg`). The awnings come down, the goods appear,
   a receipt is printed. Then a new receipt every 10 seconds. *Stop animation* switches it off, and so does the reduced-motion setting of the device.
-- The form is on a wide white card that lies over the edge of the navy panel, with a mail and a key icon in the boxes. The eye shows the password; it is
+- The form is on a wide white card that lies over the right edge of the navy panel, with a mail and a key icon in the boxes. The eye shows the password; it is
   hidden again when the form is sent. All password boxes of the owner portal have it.
 - In the panel three messages take turns, and the footer links to the portfolio. The words are in
   `Portal/SignInMessages.cs`. The link is <https://fourseventechnology.com/portfolio/>; `PORTAL_PORTFOLIO_URL` in the server's `.env` changes it.
