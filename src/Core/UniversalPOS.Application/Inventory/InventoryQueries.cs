@@ -55,7 +55,11 @@ public sealed record StockMovementRow(
     string? UserName,
     bool IsReversal,
     bool OtherTill = false,
-    string? Service = null);
+    string? Service = null)
+{
+    /// <summary>"Moved to Carinderia", for goods moved between services on this counter.</summary>
+    public string? MovedText { get; init; }
+}
 
 public sealed record ProductStockDetails(
     Guid ProductId,
@@ -201,9 +205,15 @@ public sealed class InventoryQueries(
         var movements = await stock.ListMovementsAsync(actor.BranchId, productId, place, Math.Clamp(take, 1, 1000), cancellationToken);
         var userNames = (await users.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.DisplayName);
         var docNumbers = new Dictionary<Guid, string?>();
+        var moves = new Dictionary<Guid, (BusinessArea From, BusinessArea To)>();
         foreach (var docId in movements.Where(m => m.DocumentId is not null).Select(m => m.DocumentId!.Value).Distinct())
         {
-            docNumbers[docId] = (await documents.GetAsync(docId, cancellationToken))?.Number;
+            var doc = await documents.GetAsync(docId, cancellationToken);
+            docNumbers[docId] = doc?.Number;
+            if (doc is { Type: StockDocumentType.ServiceTransfer, Area: { } from, ToArea: { } to })
+            {
+                moves[docId] = (from, to);
+            }
         }
 
         foreach (var (id, number) in await transfers.NumbersAsync(docNumbers.Where(d => d.Value is null).Select(d => d.Key).ToList(), cancellationToken))
@@ -223,7 +233,11 @@ public sealed class InventoryQueries(
                 userNames.GetValueOrDefault(m.UserId),
                 m.ReversalOfId is not null,
                 m.DeviceId != actor.DeviceId,
-                BusinessAreas.Title(m.Area)))
+                BusinessAreas.Title(m.Area))
+            {
+                MovedText = m.DocumentId is { } moved && moves.TryGetValue(moved, out var way)
+                    ? m.Type == StockMovementType.TransferOut ? $"Moved to {BusinessAreas.Title(way.To)}" : $"Moved from {BusinessAreas.Title(way.From)}" : null,
+            })
             .ToList();
         return new ProductStockDetails(row.ProductId, row.Sku, row.Name, row.BaseUnitCode, row.OnHand, row.OnHandText, row.Status,
             row.ReorderLevel, row.AverageCost, row.Value, history,

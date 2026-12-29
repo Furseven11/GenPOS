@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             x:Class="UniversalPOS.App.Pages.ServiceMovePage"
+             x:DataType="vm:ServiceMoveViewModel"
+             Title="Move stock">
+    <Grid RowDefinitions="*,Auto" MaximumWidthRequest="700">
+        <ScrollView>
+            <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}">
+                <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="{Binding FromText}" FontFamily="InterSemiBold" TextColor="{StaticResource Heading}" />
+                        <FlexLayout Wrap="Wrap" Margin="0,0,-8,-8" BindableLayout.ItemsSource="{Binding Targets}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AreaChoice">
+                                    <Border Padding="10,8,14,8" Margin="0,0,8,8" MinimumHeightRequest="48" Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 8"
+                                            BackgroundColor="{StaticResource CardBackground}" SemanticProperties.Description="{Binding Title}">
+                                        <Border.Triggers>
+                                            <DataTrigger TargetType="Border" Binding="{Binding IsOn}" Value="True">
+                                                <Setter Property="BackgroundColor" Value="{StaticResource PrimarySoft}" />
+                                                <Setter Property="Stroke" Value="{StaticResource Primary}" />
+                                            </DataTrigger>
+                                        </Border.Triggers>
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer CommandParameter="{Binding .}"
+                                                                  Command="{Binding ChooseCommand, Source={RelativeSource AncestorType={x:Type vm:ServiceMoveViewModel}}, x:DataType=vm:ServiceMoveViewModel}" />
+                                        </Border.GestureRecognizers>
+                                        <HorizontalStackLayout Spacing="8">
+                                            <controls:AppIcon Name="{Binding Icon}" Size="24" VerticalOptions="Center" />
+                                            <Label Text="{Binding Title}" FontFamily="InterSemiBold" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <controls:ItemPickerView BindingContext="{Binding Picker}" />
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding Picker.HasProduct}">
+                            <Label Text="{Binding Picker.ProductTitle}" FontFamily="InterSemiBold" />
+                            <Label Text="{Binding HasText}" Style="{StaticResource Caption}" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Entry Text="{Binding LineQuantity}" Placeholder="How many" Keyboard="Numeric" ReturnCommand="{Binding AddLineCommand}" />
+                                <Picker Grid.Column="1" Title="Unit" ItemsSource="{Binding Picker.Units}" SelectedItem="{Binding Picker.SelectedUnit, Mode=TwoWay}" />
+                            </Grid>
+                            <Button Text="Add to the list" Style="{StaticResource SecondaryButton}" Command="{Binding AddLineCommand}" />
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ServiceMoveLine">
+                            <Border Style="{StaticResource Card}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="{Binding Title}" FontFamily="InterSemiBold" />
+                                        <Label Text="{Binding Before}" Style="{StaticResource Caption}" />
+                                        <Label Text="{Binding After}" FontFamily="InterSemiBold" FontSize="14" TextColor="{StaticResource Primary}" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                        <Label Text="{Binding QuantityText}" FontFamily="InterBold" FontSize="18" TextColor="{StaticResource Heading}" HorizontalTextAlignment="End" />
+                                        <Button Text="Remove" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="44" Padding="12,4" FontSize="14" CommandParameter="{Binding .}"
+                                                Command="{Binding RemoveLineCommand, Source={RelativeSource AncestorType={x:Type vm:ServiceMoveViewModel}}, x:DataType=vm:ServiceMoveViewModel}" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <Entry Text="{Binding Notes}" Placeholder="Note (optional)" MaxLength="300" IsVisible="{Binding HasLines}" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <Button Grid.Row="1" Text="{Binding MoveText}" Margin="{OnIdiom Phone='16,8,16,16', Default='24,8,24,24'}" Command="{Binding MoveCommand}" IsEnabled="{Binding IsNotBusy}" />
+    </Grid>
+</ContentPage>

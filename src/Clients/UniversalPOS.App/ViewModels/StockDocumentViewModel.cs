@@ -60,11 +60,11 @@ public sealed partial class StockDocumentViewModel(
     public ObservableCollection<Option> Directions { get; } = new(DirectionOptions);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ScreenTitle), nameof(Heading), nameof(IsDelivery), nameof(IsAdjustment), nameof(HasCost), nameof(ShowPayment))]
+    [NotifyPropertyChangedFor(nameof(ScreenTitle), nameof(Heading), nameof(IsDelivery), nameof(IsAdjustment), nameof(HasCost), nameof(ShowPayment), nameof(CanReverse))]
     public partial StockDocumentType Type { get; set; } = StockDocumentType.Delivery;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDraft), nameof(CanReverse), nameof(ShowPayment))]
+    [NotifyPropertyChangedFor(nameof(IsDraft), nameof(CanReverse), nameof(ShowPayment), nameof(CanStartAnother))]
     public partial StockDocumentStatus Status { get; set; } = StockDocumentStatus.Draft;
 
     [ObservableProperty]
@@ -169,7 +169,20 @@ public sealed partial class StockDocumentViewModel(
 
     public bool HasCost => Type is StockDocumentType.Delivery or StockDocumentType.Opening;
 
-    public bool CanReverse => Status == StockDocumentStatus.Posted && !IsReversal;
+    /// <summary>Goods moved between services go back with another move.</summary>
+    public bool CanReverse => Status == StockDocumentStatus.Posted && !IsReversal && Type != StockDocumentType.ServiceTransfer;
+
+    /// <summary>"From Store to Carinderia", or the service a delivery went to.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlace))]
+    public partial string PlaceText { get; set; } = string.Empty;
+
+    public bool HasPlace => PlaceText.Length > 0;
+
+    /// <summary>Opened from the menu (the Receive module), not for one document.</summary>
+    private bool _isModule;
+
+    public bool CanStartAnother => _isModule && Status == StockDocumentStatus.Posted;
 
     partial void OnNumberChanged(string? value) => OnPropertyChanged(nameof(Heading));
 
@@ -188,7 +201,9 @@ public sealed partial class StockDocumentViewModel(
         SelectedMethodName = _methods.FirstOrDefault(m => m.IsCash)?.Name ?? _methods.FirstOrDefault()?.Name;
         if (documentId is not { } id)
         {
+            _isModule = type is null;
             Type = type ?? StockDocumentType.Delivery;
+            PlaceText = IsDelivery && Area is { } to && AppChrome.Current?.Businesses.Count > 1 ? $"What you receive goes into the stock of {BusinessAreas.Title(to)}." : string.Empty;
             if (productId is { } start)
             {
                 await ChooseAsync(Picker, new ListRow(start, string.Empty, string.Empty));
@@ -205,6 +220,9 @@ public sealed partial class StockDocumentViewModel(
 
         DocumentId = d.Id;
         Type = d.Type;
+        Area = d.Area ?? Area; // it stays in the service it was started in
+        PlaceText = d is { Area: { } from, ToArea: { } into } ? $"From {BusinessAreas.Title(from)} to {BusinessAreas.Title(into)}"
+            : d.Area is { } place && AppChrome.Current?.Businesses.Count > 1 ? $"Stock of {BusinessAreas.Title(place)}" : string.Empty;
         Status = d.Status;
         Number = d.Number;
         IsReversal = d.IsReversal;
@@ -399,7 +417,7 @@ public sealed partial class StockDocumentViewModel(
             IsAdjustment && SelectedReason is { } r ? ReasonValues[Reasons.IndexOf(r)] : null, Notes,
             Lines.Select(l => new StockLineInput(l.ProductId, l.UnitId, l.Quantity, l.UnitCost, l.Direction, l.Serials)).ToList(), post,
             SupplierId: IsDelivery ? SupplierId : null, PurchaseOrderId: IsDelivery ? PurchaseOrderId : null, Payment: payment,
-            Width: printerSettings.Get().PaperWidth);
+            Width: printerSettings.Get().PaperWidth, Area: Area);
         var result = await RunAsync((sp, approvalId) =>
             sp.GetRequiredService<InventoryHandler>().SaveAsync(command with { ApprovalId = approvalId }));
         if (result is null)
@@ -414,11 +432,6 @@ public sealed partial class StockDocumentViewModel(
             Status = StockDocumentStatus.Posted;
             InfoMessage = $"Posted as {number}. Stock is updated."
                           + (SupplierId is not null && payment is null ? " Added to what we owe the supplier." : string.Empty);
-            if (HasCost && Area is { } area)
-            {
-                await BringIntoAsync(area, [.. command.Lines.Select(l => l.ProductId).Distinct()]);
-            }
-
             OnPropertyChanged(nameof(ShowPayment));
             if (result.CashSlip is { } slip)
             {
@@ -433,27 +446,12 @@ public sealed partial class StockDocumentViewModel(
         }
     }
 
-    /// <summary>What a business received belongs to it from now on. The delivery is already posted, so a refusal only leaves a note.</summary>
-    private async Task BringIntoAsync(BusinessArea area, IReadOnlyList<Guid> products)
-    {
-        if (session.Current?.Has(Permissions.CatalogManage) != true)
-        {
-            return;
-        }
-
-        var (_, error) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<ProductManagementHandler>().AddToAreaAsync(new AddToAreaCommand(products, area)));
-        if (error is not null)
-        {
-            Notify.Show(NoticeKind.Warning, error, $"Not listed in {BusinessAreas.Title(area)} yet");
-        }
-    }
-
     [RelayCommand]
     private async Task DeleteAsync()
     {
         if (DocumentId is not { } id)
         {
-            await navigator.BackAsync();
+            await LeaveAsync();
             return;
         }
 
@@ -465,8 +463,38 @@ public sealed partial class StockDocumentViewModel(
         if (await RunAsync((sp, approvalId) =>
                 sp.GetRequiredService<InventoryHandler>().DeleteDraftAsync(new DeleteStockDraftCommand(id, approvalId))))
         {
-            await navigator.BackAsync();
+            await LeaveAsync();
         }
+    }
+
+    /// <summary>The Receive module has nowhere to go back to: it starts empty again.</summary>
+    private Task LeaveAsync()
+    {
+        if (!_isModule)
+        {
+            return navigator.BackAsync();
+        }
+
+        StartAnother();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>"Receive another delivery", after one was posted.</summary>
+    [RelayCommand]
+    private void StartAnother()
+    {
+        Lines.Clear();
+        Picker.Clear();
+        LineSerials.Close();
+        ClearSupplier();
+        _slip = null;
+        SlipText = Number = null;
+        DocumentId = null;
+        IsReversal = false;
+        Supplier = Reference = Notes = PaymentReference = LineQuantity = LineCost = string.Empty;
+        ErrorMessage = InfoMessage = null;
+        Status = StockDocumentStatus.Draft;
+        UpdateTotal();
     }
 
     [RelayCommand]

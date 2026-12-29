@@ -403,6 +403,10 @@ public sealed partial class TillViewModel : PageViewModel
     /// <summary>The service on sale: the tiles and categories are its own. A search and a scan still find every item.</summary>
     public UniversalPOS.Domain.Catalog.BusinessArea? Area { get; set; }
 
+    /// <summary>The food service whose prices count; null = goods, each from its own service.</summary>
+    private UniversalPOS.Domain.Catalog.BusinessArea? SellingService => _fastMode ? UniversalPOS.Domain.Catalog.BusinessArea.FastFood
+        : UsesOrderType && CurrentOrderType != OrderType.None ? UniversalPOS.Domain.Catalog.BusinessArea.Carinderia : null;
+
     /// <summary>
     /// The menu is one tap away on every screen, so leaving a sale with items asks what to do with them. False = stay here.
     /// </summary>
@@ -734,7 +738,7 @@ public sealed partial class TillViewModel : PageViewModel
             }
 
             var (q, error) = await Runner.RunAsync((sp, _) =>
-                sp.GetRequiredService<TillService>().QuantityForAmountAsync(input.ProductId, input.UnitId, peso));
+                sp.GetRequiredService<TillService>().QuantityForAmountAsync(input.ProductId, input.UnitId, peso, service: SellingService));
             if (error is not null)
             {
                 ErrorMessage = error;

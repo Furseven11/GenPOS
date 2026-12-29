@@ -21,9 +21,10 @@
                 <VerticalStackLayout Spacing="12">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <VerticalStackLayout Spacing="2">
-                            <Label Text="Price" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding PriceTitle}" Style="{StaticResource Caption}" />
                             <Label Text="{Binding PriceText}" FontFamily="InterBold" FontSize="24" TextColor="{StaticResource Heading}" />
                             <Label Text="{Binding OtherPrices}" IsVisible="{Binding HasOtherPrices}" />
+                            <Label Text="{Binding PriceNote}" Style="{StaticResource Caption}" IsVisible="{Binding HasPriceNote}" />
                         </VerticalStackLayout>
                         <Button Grid.Column="1" Text="Change price" VerticalOptions="Center" Command="{Binding ChangePriceCommand}" IsVisible="{Binding CanSetPrices}" />
                     </Grid>
@@ -59,7 +60,7 @@
                 <VerticalStackLayout Spacing="12">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <VerticalStackLayout Spacing="2">
-                            <Label Text="Stock at this branch" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding StockTitle}" Style="{StaticResource Caption}" />
                             <Label Text="{Binding StockText}" FontFamily="InterBold" FontSize="24" TextColor="{StaticResource Heading}" />
                             <Label Text="{Binding StockStatusText}" TextColor="{StaticResource Success}">
                                 <Label.Triggers>
@@ -68,6 +69,7 @@
                                     </DataTrigger>
                                 </Label.Triggers>
                             </Label>
+                            <Label Text="{Binding StockOthers}" TextColor="{StaticResource Primary}" IsVisible="{Binding HasStockOthers}" />
                         </VerticalStackLayout>
                         <Button Grid.Column="1" Text="Add stock" VerticalOptions="Center" Command="{Binding OpenAddStockCommand}" IsVisible="{Binding CanReceive}" />
                     </Grid>
@@ -94,6 +96,7 @@
                         <Button Text="Correct stock" Style="{StaticResource SecondaryButton}" Command="{Binding CorrectStockCommand}" IsVisible="{Binding CanAdjust}" />
                         <Button Grid.Column="1" Text="Stock history" Style="{StaticResource SecondaryButton}" Command="{Binding OpenStockCommand}" />
                     </Grid>
+                    <Button Text="Move to another service" Style="{StaticResource SecondaryButton}" Command="{Binding MoveStockCommand}" IsVisible="{Binding CanMove}" />
                 </VerticalStackLayout>
             </Border>
 
@@ -135,18 +138,19 @@
                     <Entry Text="{Binding ReceiptName}" MaxLength="32" />
                     <Picker Title="Type" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType, Mode=TwoWay}" />
                     <VerticalStackLayout Spacing="4" IsVisible="{Binding AsksAreas}">
-                        <Label Text="Used in (turn on every service that sells or uses it)" Style="{StaticResource Caption}" />
+                        <Label Text="{Binding AreasText}" Style="{StaticResource Caption}" />
                         <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Areas}">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:AreaChoice">
                                     <HorizontalStackLayout Spacing="8" Margin="0,0,18,0" MinimumHeightRequest="48">
-                                        <Switch IsToggled="{Binding IsOn}" VerticalOptions="Center" SemanticProperties.Description="{Binding Title}" />
+                                        <CheckBox IsChecked="{Binding IsOn}" VerticalOptions="Center" SemanticProperties.Description="{Binding Title}" />
                                         <controls:AppIcon Name="{Binding Icon}" Size="22" />
                                         <Label Text="{Binding Title}" VerticalOptions="Center" />
                                     </HorizontalStackLayout>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
                         </FlexLayout>
+                        <Label Text="{Binding AreasNote}" Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
                     <Picker Title="Base unit (how it is counted)" ItemsSource="{Binding AllUnits}" SelectedItem="{Binding SelectedBaseUnit, Mode=TwoWay}"
                             IsEnabled="{Binding IsNew}" />
@@ -169,7 +173,7 @@
                             </Grid>
                             <Button Grid.Column="1" Text="Make one" Style="{StaticResource SecondaryButton}" Command="{Binding GenerateBarcodeCommand}" />
                         </Grid>
-                        <Label Text="Price for all branches (optional)" Style="{StaticResource Caption}" />
+                        <Label Text="{Binding FirstPriceText}" Style="{StaticResource Caption}" />
                         <Entry Text="{Binding FirstPrice}" Placeholder="e.g. 25.00" Keyboard="Numeric" />
                     </VerticalStackLayout>
 
@@ -214,6 +218,7 @@
                 <VerticalStackLayout Spacing="8">
                     <Label Text="From this quantity of the unit, the till uses this price (e.g. 10 SACK and up at 1,150). Leave rows empty to remove."
                            Style="{StaticResource Caption}" />
+                    <Label Text="{Binding BreaksNote}" Style="{StaticResource Caption}" IsVisible="{Binding HasBreaksNote}" />
                     <Picker Title="Unit" ItemsSource="{Binding ProductUnits}" SelectedItem="{Binding BreakUnit, Mode=TwoWay}" />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding BreakRows}" Spacing="6">
                         <BindableLayout.ItemTemplate>

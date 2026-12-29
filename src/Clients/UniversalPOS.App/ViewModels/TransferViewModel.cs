@@ -246,6 +246,7 @@ public sealed partial class TransferViewModel(
         TransferId = v.Id;
         IsDraft = v.Status == StockTransferStatus.Draft;
         Notes = v.Notes ?? string.Empty;
+        Area = v.Area ?? Area; // it leaves the service it was started in
         SelectedStore = Stores.FirstOrDefault(s => s.Id == v.ToBranchId);
         Heading = v.Number is null ? "Transfer draft" : $"Transfer {v.Number}";
         Subheading = IsDraft
@@ -422,7 +423,7 @@ public sealed partial class TransferViewModel(
         }
 
         var command = new EditStockTransferCommand(TransferId, store.Id, Notes,
-            Lines.Select(l => new TransferLineInput(l.ProductId, l.UnitId, l.Quantity, l.Serials)).ToList(), send);
+            Lines.Select(l => new TransferLineInput(l.ProductId, l.UnitId, l.Quantity, l.Serials)).ToList(), send, Area: Area);
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<StockTransferHandler>().SaveAsync(command with { ApprovalId = approvalId }))
             is not { } saved)
         {

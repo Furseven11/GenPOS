@@ -853,7 +853,7 @@ public sealed class ChromeLayout : Grid
     {
         var text = new Label { FontFamily = "InterSemiBold", FontSize = 14, TextColor = Res("Muted"), Padding = new Thickness(9, 0),
                                VerticalTextAlignment = TextAlignment.Center, HorizontalTextAlignment = TextAlignment.Center };
-        text.SetBinding(Label.TextProperty, static (NavItem i) => i.Title);
+        text.SetBinding(Label.TextProperty, static (NavItem i) => i.TabText);
         text.Triggers.Add(When(typeof(Label), IsActive(), Label.TextColorProperty, Res("Primary")));
         var mark = new BoxView { HeightRequest = 3, Color = Colors.Transparent, VerticalOptions = LayoutOptions.End, Margin = new Thickness(7, 0) };
         mark.Triggers.Add(When(typeof(BoxView), IsActive(), BoxView.ColorProperty, Res("Primary")));

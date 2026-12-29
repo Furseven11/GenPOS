@@ -101,7 +101,7 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
         _ => "Add product",
     };
 
-    public string? Hint => Picking ? "Tap a product to use it here too. It stays where it is now, with the same stock." : null;
+    public string? Hint => Picking ? "Tap a product to use it here too. It starts here with no stock: receive it here, or move some from the other service." : null;
 
     public bool HasHint => Hint is not null;
 
@@ -173,7 +173,7 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
             var list = byBarcode is null ? await lookup.SearchAsync(text, category, showInactive, 200,
                 area: picking ? null : area, kind: kind, exceptArea: picking && area is { } a ? a : BusinessArea.None) : [];
             var stock = showStock && list.Count > 0
-                ? await sp.GetRequiredService<UniversalPOS.Application.Inventory.InventoryQueries>().OnHandAsync(list.Select(p => p.Id).ToList())
+                ? await sp.GetRequiredService<UniversalPOS.Application.Inventory.InventoryQueries>().OnHandAsync(list.Select(p => p.Id).ToList(), area: picking ? null : area)
                 : new Dictionary<Guid, UniversalPOS.Application.Inventory.OnHandSummary>();
             var elsewhere = byBarcode is null && area is { } own && !picking && text.Length > 0
                 ? await lookup.SearchAsync(text, null, false, 20, exceptArea: own) : [];
@@ -335,7 +335,7 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
         }
 
         var ids = Products.Select(p => p.Id).ToList();
-        var labels = await RunAsync((sp, _) => sp.GetRequiredService<ProductLookup>().LabelsAsync(ids));
+        var labels = await RunAsync((sp, _) => sp.GetRequiredService<ProductLookup>().LabelsAsync(ids, service: Area));
         if (labels is null)
         {
             return;

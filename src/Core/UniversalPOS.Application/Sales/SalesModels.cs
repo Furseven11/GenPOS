@@ -232,13 +232,27 @@ public sealed record SaleListRow(
     string CashierName,
     int LineCount,
     bool IsVoided,
-    string? SeriesNumber = null);
+    string? SeriesNumber = null)
+{
+    /// <summary>The services on this receipt; the Sell screen can put goods of the Store and of Computers on one.</summary>
+    public BusinessArea Services { get; init; } = BusinessArea.Store;
+
+    /// <summary>"Dine-in" or "Take-out, A12"; null for goods.</summary>
+    public string? OrderText { get; init; }
+}
+
+/// <param name="Amount">What this service sold; a receipt of two services counts its own lines in each.</param>
+public sealed record ServiceSales(BusinessArea Service, int Count, decimal Amount);
 
 public sealed record PaymentTotal(string MethodCode, string MethodName, decimal Amount, int Count);
 
 /// <param name="Total">Completed (not voided) sales.</param>
 public sealed record SalesDay(DateOnly Day, IReadOnlyList<SaleListRow> Rows, int Count, decimal Total, decimal Voided,
-    IReadOnlyList<PaymentTotal> ByMethod, bool AllUsers);
+    IReadOnlyList<PaymentTotal> ByMethod, bool AllUsers)
+{
+    /// <summary>Completed sales per service, those that are on or sold something, in menu order.</summary>
+    public IReadOnlyList<ServiceSales> ByService { get; init; } = [];
+}
 
 public sealed record SaleLineView(int LineNumber, string Name, string Sku, string UnitCode, decimal Quantity, decimal UnitPrice,
     decimal ListPrice, LinePriceSource PriceSource, decimal Discount, decimal Net, string? Note = null, int? ParentLineNumber = null, string? MealName = null,

@@ -78,7 +78,9 @@ public sealed partial class AppChrome : ObservableObject
             .. ServiceMenu.All.SelectMany(ServiceRows),
 
             // Shared by every service: one set of sales, customers, cash and suppliers.
-            Whole(Icons.Receipt, "Sales", "Every sale, reprint, void and return.", Routes.Sales, s => s.Has(Permissions.SalesSell)),
+            // With one service on, its own Sales is all there is.
+            Whole(Icons.Receipt, "All sales", "Every service together: reprint, void and return.", Routes.Sales,
+                s => s.Has(Permissions.SalesSell) && ServiceMenu.All.Count(m => m.Area is not null && ToolsOf(m, s).Count > 0) != 1),
             Whole(Icons.Customers, "Customers & utang", "Who owes, payments and statements.", Routes.Customers, s => s.Has(Permissions.CustomersView)),
             Whole(Icons.CashDrawer, "Cash drawer", "Shift, cash in and out, X- and Z-readings.", Routes.CashDrawer, s => s.Has(Permissions.SalesSell)),
             Whole(Icons.Suppliers, "Suppliers", "Orders, deliveries and what you owe them.", Routes.Suppliers, s => s.Has(Permissions.SuppliersView)),
@@ -111,6 +113,22 @@ public sealed partial class AppChrome : ObservableObject
                 s => _openService == service.Key && ToolsOf(service, s).Contains(tool)) { Group = ManageGroup, Service = service, Tool = tool };
         }
     }
+
+    /// <summary>The picture of a module, on the buttons of Manage.</summary>
+    public static string IconOf(ServiceTool tool) => tool switch
+    {
+        ServiceTool.Categories => Icons.Discount,
+        ServiceTool.Receive => Icons.Suppliers,
+        ServiceTool.Stock => Icons.Stock,
+        ServiceTool.Orders => Icons.Bills,
+        ServiceTool.Sales => Icons.Receipt,
+        ServiceTool.Reports => Icons.Reports,
+        ServiceTool.Settings => Icons.Settings,
+        _ => Icons.Products,
+    };
+
+    /// <summary>The service opened last, so Manage shows it open again.</summary>
+    public string? OpenService => _openService;
 
     public static string IconOf(MenuService service)
     {
@@ -376,15 +394,37 @@ public sealed partial class AppChrome : ObservableObject
             return (SellPlace, null, SellPlace);
         }
 
+        // Inside a service: its module that the screen belongs to, else the module it was opened from.
+        var from = path.Reverse().Select(ServiceMenu.Find).FirstOrDefault(f => f is not null)?.Service ?? (Services.Where(s => s.Area is not null).ToList() is [var one] ? one : null);
+        if (from is not null)
+        {
+            foreach (var screen in path.Reverse())
+            {
+                var row = ParentOf.GetValueOrDefault(screen, screen);
+                var tool = row switch
+                {
+                    Routes.Products => from.Tool(ServiceTool.Products),
+                    Routes.CatalogSetup => from.Tool(ServiceTool.Categories),
+                    Routes.Stock => from.Tool(ServiceTool.Stock),
+                    Routes.Sales => from.Tool(ServiceTool.Sales),
+                    _ => from.Tools.FirstOrDefault(t => t.Route == row),
+                };
+                if (tool is not null)
+                {
+                    return (Routes.Manage, from, tool.Route);
+                }
+
+                if (path.Contains(Routes.Whole) || Items.Any(i => i.Group == WholeGroup && i.IsVisible && i.Route == row))
+                {
+                    break;
+                }
+            }
+        }
+
         // From the deepest screen up: the first one that is in the menu, or belongs to one that is.
         foreach (var screen in path.Reverse())
         {
             var row = ParentOf.GetValueOrDefault(screen, screen);
-            if (row is Routes.Products or Routes.Stock && Services is [var only])
-            {
-                row = only.Tool(row == Routes.Stock ? ServiceTool.Stock : ServiceTool.Products)?.Route ?? row;
-            }
-
             if (ServiceMenu.Find(row) is var (service, _))
             {
                 return (Routes.Manage, service, row);
@@ -395,7 +435,7 @@ public sealed partial class AppChrome : ObservableObject
                 return (Routes.Whole, null, whole.Route);
             }
 
-            if (row is Routes.Manage or Routes.Products or Routes.Stock)
+            if (row is Routes.Manage or Routes.Products or Routes.Stock or Routes.CatalogSetup)
             {
                 return (Routes.Manage, null, null);
             }
@@ -424,7 +464,6 @@ public sealed partial class AppChrome : ObservableObject
     private static readonly Dictionary<string, string> ParentOf = new(StringComparer.OrdinalIgnoreCase)
     {
         [Routes.ProductEdit] = Routes.Products,
-        [Routes.CatalogSetup] = Routes.Products,
         [Routes.CatalogCsv] = Routes.Products,
         [Routes.PriceCheck] = Routes.Products,
         [Routes.StockItem] = Routes.Stock,
@@ -434,6 +473,7 @@ public sealed partial class AppChrome : ObservableObject
         [Routes.OpenSack] = Routes.Stock,
         [Routes.Transfers] = Routes.Stock,
         [Routes.Transfer] = Routes.Stock,
+        [Routes.ServiceMove] = Routes.Stock,
         [Routes.SaleDetails] = Routes.Sales,
         [Routes.SaleReturn] = Routes.Sales,
         [Routes.Customer] = Routes.Customers,
@@ -691,6 +731,9 @@ public sealed partial class NavItem(string icon, string title, string route, Fun
     public MenuTool? Tool { get; init; }
 
     public bool IsTool => Tool is not null;
+
+    /// <summary>The words on the tab of a narrow screen.</summary>
+    public string TabText => Tool?.Short ?? Title;
 
     public bool IsService => Service is not null && Tool is null;
 

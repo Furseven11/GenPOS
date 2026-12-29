@@ -8,6 +8,12 @@ namespace UniversalPOS.Application.Catalog;
 /// <param name="Id"><see cref="CategoryTree.NoCategory"/> stands for the items without a category.</param>
 public sealed record ItemCategory(Guid Id, string Name);
 
+/// <summary>A category as one service sees it.</summary>
+/// <param name="Items">Products of this service in it and in its subcategories.</param>
+/// <param name="Others">The other services that use it too.</param>
+/// <param name="IsHere">False = a name nobody uses yet.</param>
+public sealed record ServiceCategory(Guid Id, string Name, string Path, int Depth, int Items, BusinessArea Others, bool IsHere);
+
 /// <summary>Works with categories and their subcategories (at most three levels).</summary>
 public static class CategoryTree
 {
@@ -100,11 +106,27 @@ public sealed class ItemCategories(IAuthorizationService authorization, ICategor
     }
 
     /// <summary>The categories a service manages (docs/SPRINT-39.md): those made in it, those its products use, and everything above them.</summary>
-    public async Task<IReadOnlySet<Guid>> OfServiceAsync(BusinessArea area, CancellationToken cancellationToken = default)
+    /// <param name="all">Also the names no service uses yet, so one of them can be taken instead of made again.</param>
+    public async Task<IReadOnlyList<ServiceCategory>> OfServiceAsync(BusinessArea area, bool all = false, CancellationToken cancellationToken = default)
     {
         var actor = authorization.RequireSignedIn();
-        var used = await products.ListCategoryIdsAsync(actor.TenantId, null, null, await areas.FilterAsync(actor.TenantId, area, cancellationToken), cancellationToken);
-        return CategoryTree.OfService(await categories.ListAsync(actor.TenantId, cancellationToken), used, area);
+        var filter = (await areas.FilterAsync(actor.TenantId, area, cancellationToken))!;
+        var list = (await categories.ListAsync(actor.TenantId, cancellationToken)).Where(c => c.IsActive).ToList();
+        var items = (await products.SearchAsync(new ProductSearch(actor.TenantId, null, null, false, int.MaxValue), cancellationToken))
+            .Where(p => p.CategoryId is not null).ToList();
+        var here = CategoryTree.OfService(list, items.Where(p => filter.Includes(p.Areas)).Select(p => p.CategoryId!.Value), area);
+        var anywhere = items.Select(p => p.CategoryId!.Value).ToHashSet();
+        var byId = list.ToDictionary(c => c.Id);
+        string PathOf(Category c) => c.ParentId is { } p && byId.TryGetValue(p, out var parent) ? $"{PathOf(parent)} › {c.Name}" : c.Name;
+        return list.Where(c => here.Contains(c.Id) || (all && c.Areas == BusinessArea.None && !anywhere.Overlaps(CategoryTree.WithDescendants(list, c.Id))))
+            .Select(c =>
+            {
+                var under = CategoryTree.WithDescendants(list, c.Id);
+                var inside = items.Where(p => under.Contains(p.CategoryId!.Value)).ToList();
+                var others = inside.Aggregate(c.Areas, (sum, p) => sum | p.Areas) & filter.Active & ~area;
+                return new ServiceCategory(c.Id, c.Name, PathOf(c), c.Depth, inside.Count(p => filter.Includes(p.Areas)), others, here.Contains(c.Id));
+            })
+            .OrderBy(c => c.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     /// <summary>Every item of a category with its subcategories, for lists that are already on screen (a count sheet, today's menu).</summary>

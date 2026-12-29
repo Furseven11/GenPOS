@@ -148,6 +148,14 @@ public sealed class CatalogSetupHandler(
                 Rule(() => category.Move(parent, all.Any(c => c.ParentId == category.Id), now));
             }
         }
+        else if (command.Area is { } joins && all.FirstOrDefault(c => c.ParentId == parent?.Id && c.Name.Equals(command.Name.Trim(), StringComparison.CurrentCultureIgnoreCase)) is { } known)
+        {
+            // Another service already has it: one category, used in both, instead of two with the same name.
+            category = known;
+            category.SetAreas(known.Areas | joins, now);
+            category.SetActive(true, now);
+            command = command with { CategoryId = known.Id };
+        }
         else
         {
             category = Rule(() => new Category(ids.NewId(), actor.TenantId, command.Name, parent, now, actor.UserId));

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.CategoriesPage"
+             x:DataType="vm:CategoriesViewModel"
+             Title="Categories">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
+        <VerticalStackLayout Spacing="8">
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+            <Border Style="{StaticResource Card}" IsVisible="{Binding FormOpen}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding FormTitle}" FontFamily="InterBold" FontSize="18" TextColor="{StaticResource Heading}" />
+                    <Entry Text="{Binding Name}" Placeholder="Name" MaxLength="100" ReturnCommand="{Binding SaveCommand}" />
+                    <Picker Title="Inside another category" ItemsSource="{Binding Parents}" SelectedItem="{Binding Parent, Mode=TwoWay}" />
+                    <Label Text="{Binding SharedText}" Style="{StaticResource Caption}" IsVisible="{Binding IsShared}" />
+                    <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Cancel" Style="{StaticResource SecondaryButton}" Command="{Binding CloseCommand}" />
+                        <Button Grid.Column="1" Text="Hide it" Style="{StaticResource SecondaryButton}" Command="{Binding HideCommand}" IsVisible="{Binding CanHide}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="8">
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="6">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CategoryRow">
+                            <Border Style="{StaticResource Card}" Padding="14,10" MinimumHeightRequest="56">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer CommandParameter="{Binding .}"
+                                                          Command="{Binding EditCommand, Source={RelativeSource AncestorType={x:Type vm:CategoriesViewModel}}, x:DataType=vm:CategoriesViewModel}" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                        <Label Text="{Binding Title}" FontFamily="InterSemiBold" TextColor="{StaticResource Heading}" />
+                                        <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <Label Grid.Column="1" Text="{Binding Count}" FontFamily="InterSemiBold" VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+                <Label Text="No categories here yet. Add one, or give a product a category." Style="{StaticResource Caption}" IsVisible="{Binding NoRows}" />
+                <controls:SkeletonList IsLoading="{Binding IsBusy}" ItemCount="{Binding Rows.Count}" />
+                <Button Text="Brands and units" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Command="{Binding BrandsCommand}" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <Button Grid.Row="2" Text="Add category" Command="{Binding AddCommand}" IsVisible="{Binding ShowAdd}" />
+    </Grid>
+</ContentPage>

@@ -49,8 +49,11 @@ public static class SearchPlaces
     private static readonly Dictionary<ServiceTool, string> ToolWords = new()
     {
         [ServiceTool.Products] = "products items goods menu dishes supplies price change price add product sold out",
-        [ServiceTool.Stock] = "stock inventory imbentaryo add stock receive delivery count low",
+        [ServiceTool.Categories] = "categories category groups sub-category",
+        [ServiceTool.Receive] = "receive delivery deliveries receiving stock in supplier dating",
+        [ServiceTool.Stock] = "stock inventory imbentaryo add stock count low transfer lipat",
         [ServiceTool.Orders] = "orders open orders claims repairs quotations",
+        [ServiceTool.Sales] = "sales history receipts today's sales benta",
         [ServiceTool.Reports] = "reports sales profit benta kita",
         [ServiceTool.Settings] = "settings setup options recipes add-ons",
     };
@@ -69,7 +72,7 @@ public static class SearchPlaces
         .. ServiceMenu.All.SelectMany(s => s.Tools.Select(t => Screen($"{s.Title} › {t.Title}", ToolWords[t.Tool], t.Route, [.. t.AnyOf]))),
         Screen("Fast food order", "fast food burger coffee cafe kape order counter pay first meal combo", "fastorder", [Permissions.SalesSell]),
         Screen("Ready list", "ready list preparing claimed pick up order number late orders", "readylist", [Permissions.SalesSell]),
-        Screen("Sales", "sales history receipts transactions benta today's sales void return refund reprint", "sales", [Permissions.SalesSell]),
+        Screen("All sales", "sales history receipts transactions benta today's sales void return refund reprint", "sales", [Permissions.SalesSell]),
         Screen("E-wallet & bills", "e-wallet ewallet gcash maya paymaya cash in cash out load eload prepaid bills payment bayad meralco water internet bank transfer instapay pesonet services padala",
             "services", [Permissions.ServicesSell]),
         Screen("All products", "products items catalog paninda price prices sku barcode list", "products", Everyone),

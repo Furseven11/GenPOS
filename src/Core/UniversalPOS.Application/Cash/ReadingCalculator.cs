@@ -68,7 +68,7 @@ internal static class ReadingCalculator
         };
     }
 
-    private static string TypeName(OrderType type) => type switch
+    public static string TypeName(OrderType type) => type switch
     {
         OrderType.DineIn => "Dine-in",
         OrderType.TakeOut => "Take-out",

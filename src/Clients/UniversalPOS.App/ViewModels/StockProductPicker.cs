@@ -187,7 +187,7 @@ public abstract partial class StockPickerViewModel(CommandRunner runner) : PageV
             var hit = text.Length >= 6 && !text.Contains(' ', StringComparison.Ordinal) ? await lookup.FindByBarcodeAsync(text) : null;
             return hit is null
                 ? new Found(null, null, await SearchAsync(lookup, text, 50, category))
-                : new Found(await lookup.GetDetailsAsync(hit.ProductId), hit.UnitId, []);
+                : new Found(await lookup.GetDetailsAsync(hit.ProductId, service: area), hit.UnitId, []);
         });
         if (found is null)
         {
@@ -260,7 +260,7 @@ public abstract partial class StockPickerViewModel(CommandRunner runner) : PageV
     {
         ArgumentNullException.ThrowIfNull(picker);
         ArgumentNullException.ThrowIfNull(row);
-        var details = await RunAsync((sp, _) => sp.GetRequiredService<ProductLookup>().GetDetailsAsync(row.Id));
+        var details = await RunAsync((sp, _) => sp.GetRequiredService<ProductLookup>().GetDetailsAsync(row.Id, service: ItemsOf));
         if (details is not null)
         {
             Accept(picker, details, null);

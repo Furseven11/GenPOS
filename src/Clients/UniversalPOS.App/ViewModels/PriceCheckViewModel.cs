@@ -175,6 +175,28 @@ public sealed partial class PriceCheckViewModel : PageViewModel
         var source = hit.PriceSource == PriceSource.StoreList ? " · branch price" : string.Empty;
         var inactive = hit.IsActive ? string.Empty : " · INACTIVE, not for sale";
         Detail = $"{hit.Sku} · {tax}{pack}{source}{inactive}";
+
+        // One item can have another price in another service.
+        var on = AppChrome.Current?.Businesses.Select(b => b.Area).ToList() ?? [];
+        if (on.Count > 1)
+        {
+            var (prices, _) = await Runner.RunAsync(async (sp, _) =>
+            {
+                var lookup = sp.GetRequiredService<ProductLookup>();
+                var list = new List<(string Service, decimal? Price)>();
+                foreach (var service in BusinessAreas.Each((await lookup.GetDetailsAsync(hit.ProductId)).Areas).Where(on.Contains))
+                {
+                    var of = await lookup.GetDetailsAsync(hit.ProductId, service: service);
+                    list.Add((BusinessAreas.Title(service), of.Units.First(u => u.UnitId == hit.UnitId).Price));
+                }
+
+                return list;
+            });
+            if (ProductId == hit.ProductId && prices is not null && prices.Select(p => p.Price).Distinct().Count() > 1)
+            {
+                Detail += "\n" + string.Join(" · ", prices.Select(p => $"{p.Service} {Numbers.Money(p.Price)}"));
+            }
+        }
     }
 
     [RelayCommand]

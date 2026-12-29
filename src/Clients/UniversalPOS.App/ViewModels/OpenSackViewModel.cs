@@ -61,7 +61,7 @@ public sealed partial class OpenSackViewModel(CommandRunner runner, INavigator n
 
         var notes = Notes;
         var number = await RunAsync((sp, approvalId) => sp.GetRequiredService<InventoryHandler>().ConvertAsync(
-            new ConvertStockCommand(from.Id, fromUnit.Id, fromQty, to.Id, toUnit.Id, toQty, notes, approvalId)));
+            new ConvertStockCommand(from.Id, fromUnit.Id, fromQty, to.Id, toUnit.Id, toQty, notes, approvalId, Area)));
         if (number is null)
         {
             return;

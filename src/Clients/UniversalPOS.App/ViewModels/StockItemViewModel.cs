@@ -4,8 +4,10 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
+using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Application.Inventory;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Inventory;
 using Permissions = UniversalPOS.Domain.Identity.Permissions;
 
@@ -15,6 +17,15 @@ namespace UniversalPOS.App.ViewModels;
 public sealed partial class StockItemViewModel(CommandRunner runner, INavigator navigator, ICurrentSession session) : PageViewModel(runner)
 {
     private Guid _productId;
+
+    /// <summary>The service the item was opened in: its stock, low-stock level and history. Null = the whole branch.</summary>
+    public BusinessArea? Area { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOthers))]
+    public partial string OthersLine { get; set; } = string.Empty;
+
+    public bool HasOthers => OthersLine.Length > 0;
 
     public ObservableCollection<ListRow> History { get; } = [];
 
@@ -51,13 +62,15 @@ public sealed partial class StockItemViewModel(CommandRunner runner, INavigator 
 
     private async Task RefreshAsync()
     {
-        var d = await RunAsync((sp, _) => sp.GetRequiredService<InventoryQueries>().GetProductStockAsync(_productId));
+        var d = await RunAsync((sp, _) => sp.GetRequiredService<InventoryQueries>().GetProductStockAsync(_productId, area: Area));
         if (d is null)
         {
             return;
         }
 
-        Heading = d.Name;
+        var several = AppChrome.Current?.Businesses.Count > 1;
+        Heading = several && d.Service is { } service ? $"{d.Name} in {BusinessAreas.Title(service)}" : d.Name;
+        OthersLine = d.OtherServices is { } others ? $"In other services: {others}" : string.Empty;
         BaseUnitCode = d.BaseUnitCode;
         var status = d.Status switch
         {
@@ -75,19 +88,20 @@ public sealed partial class StockItemViewModel(CommandRunner runner, INavigator 
         foreach (var m in d.Movements)
         {
             var sign = m.QuantityDelta > 0 ? "+" : string.Empty;
-            var what = InventoryText.MovementTitle(m.Type) + (m.IsReversal ? " (reversal)" : string.Empty)
+            var what = (m.MovedText ?? InventoryText.MovementTitle(m.Type)) + (m.IsReversal ? " (reversal)" : string.Empty)
                        + (m.Reason is { } reason ? $" · {reason}" : string.Empty);
             var cost = m.UnitCost is { } c ? $" · cost {Numbers.Money(c)}" : string.Empty;
             var detail = string.Join(" · ", new[]
                 {
                     m.OccurredAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture),
                     $"{sign}{Numbers.Quantity(m.QuantityDelta)} {d.BaseUnitCode} (entered {m.Entered})",
+                    several && d.Service is null ? m.Service : null,
                     m.DocumentNumber,
                     m.UserName,
                     m.OtherTill ? "other counter" : null,
                 }.Where(x => !string.IsNullOrEmpty(x))) + cost;
             if (m.DocumentId is { } transferId
-                && m.Type is StockMovementType.TransferOut or StockMovementType.TransferIn or StockMovementType.TransferBack)
+                && m.MovedText is null && m.Type is StockMovementType.TransferOut or StockMovementType.TransferIn or StockMovementType.TransferBack)
             {
                 _transferIds.Add(transferId);
             }
@@ -108,7 +122,7 @@ public sealed partial class StockItemViewModel(CommandRunner runner, INavigator 
         }
 
         if (await RunAsync((sp, approvalId) =>
-                sp.GetRequiredService<InventoryHandler>().SetReorderLevelAsync(new SetReorderLevelCommand(_productId, level, approvalId))))
+                sp.GetRequiredService<InventoryHandler>().SetReorderLevelAsync(new SetReorderLevelCommand(_productId, level, approvalId, Area))))
         {
             await RefreshAsync();
             Notify.Show(NoticeKind.Success, "Reorder level saved.");
@@ -126,7 +140,7 @@ public sealed partial class StockItemViewModel(CommandRunner runner, INavigator 
             SelectedMovement = null;
             if (row.Id != Guid.Empty)
             {
-                await navigator.GoToAsync(_transferIds.Contains(row.Id) ? Routes.Transfer : Routes.StockDocument, new Dictionary<string, object> { [Routes.IdParameter] = row.Id });
+                await navigator.GoToAsync(_transferIds.Contains(row.Id) ? Routes.Transfer : Routes.StockDocument, AreaQuery.With(Area, (Routes.IdParameter, row.Id)));
             }
         }
     }
@@ -147,8 +161,8 @@ public static class InventoryText
         StockMovementType.Sale => "Sale",
         StockMovementType.Return => "Return",
         StockMovementType.Ingredient => "Used in a recipe",
-        StockMovementType.TransferOut => "Sent to another branch",
-        StockMovementType.TransferIn => "Received from another branch",
+        StockMovementType.TransferOut => "Sent to another branch or service",
+        StockMovementType.TransferIn => "Received from another branch or service",
         StockMovementType.TransferBack => "Transfer put back",
         StockMovementType.WarrantyOut => "Given under warranty or used in a repair",
         StockMovementType.WarrantyIn => "Back from a warranty claim",
