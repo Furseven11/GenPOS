@@ -126,16 +126,17 @@
 
 @if (Item is { } item)
 {
-    <a class="popup-shade" href="ewallet" data-keep-place data-popup-shade tabindex="-1" aria-hidden="true"></a>
-    <form method="post" @formname="setup" @onsubmit="SaveAsync" class="popup" role="dialog" aria-modal="true" aria-labelledby="popup-title" data-popup>
+    <dialog class="popup" open data-popup-page="ewallet" aria-labelledby="popup-title">
+    <form method="post" @formname="setup" @onsubmit="SaveAsync">
+        <fieldset class="popup-frame">
         <AntiforgeryToken />
         <input type="hidden" name="version" value="@(Typed("version") ?? s.Version.ToString(CultureInfo.InvariantCulture))" />
         <div class="popup-head">
             <div>
-                <h2 class="popup-title" id="popup-title">@Title(item)</h2>
+                <h2 class="card-title" id="popup-title">@Title(item)</h2>
                 <p>For all your counters</p>
             </div>
-            <a class="popup-close" href="ewallet" data-keep-place data-popup-close aria-label="Close"><Icon Name="close" /></a>
+            <button type="button" class="popup-close" data-popup-close aria-label="Close"><Icon Name="close" /></button>
         </div>
         <div class="popup-body">
             @if (Error is not null) { <p class="alert alert--error" role="alert">@Error</p> }
@@ -146,7 +147,7 @@
                     var how = Typed("how") ?? (f.Percent > 0 ? "percent" : HasFee(f) ? "amount" : "none");
                     <div class="fee" data-fee>
                         <label class="field"><span class="field-label">How the fee is counted</span>
-                            <select name="how" class="input" data-fee-how>
+                            <select name="how" class="input" data-fee-how data-popup-first>
                                 <option value="none" selected="@(how == "none")">No fee</option>
                                 <option value="amount" selected="@(how == "amount")">By amount</option>
                                 <option value="percent" selected="@(how == "percent")">Percent</option>
@@ -213,7 +214,7 @@
                     break;
                 case "name":
                     <label class="field"><span class="field-label">Ask for it from this amount (₱)</span>
-                        <input name="namefrom" class="input" inputmode="decimal" value="@Value("namefrom", Amount(s.Settings.NameRequiredFrom))" placeholder="Never" autocomplete="off" /></label>
+                        <input name="namefrom" class="input" data-popup-first inputmode="decimal" value="@Value("namefrom", Amount(s.Settings.NameRequiredFrom))" placeholder="Never" autocomplete="off" /></label>
                     break;
                 case "all":
                     <p class="hint">Every counter will use the wallets, services and fees on this page. Counters stop using their own setup.</p>
@@ -221,10 +222,12 @@
             }
         </div>
         <div class="popup-foot">
-            <a class="btn btn-secondary" href="ewallet" data-keep-place data-popup-close>Cancel</a>
-            <button type="submit" class="btn btn-primary">@(s.IsShared ? "Save" : "Save for all counters")</button>
+            <button type="button" class="btn btn-secondary" data-popup-close>Cancel</button>
+            <button type="submit" class="btn btn-primary" data-popup-enter>@(s.IsShared ? "Save" : "Save for all counters")</button>
         </div>
+        </fieldset>
     </form>
+    </dialog>
 }
 
 @code {
@@ -339,7 +342,7 @@
         <input name="@part" data-fee-part="@part" class="input" inputmode="decimal" value="@Value(part, Amount(saved))" autocomplete="off" /></label>;
 
     private RenderFragment NameBox(string label, string? saved, string example) => @<label class="field"><span class="field-label">@label</span>
-        <input name="name" class="input" maxlength="50" value="@Value("name", saved)" placeholder="@example" autocomplete="off" /></label>;
+        <input name="name" class="input" data-popup-first maxlength="50" value="@Value("name", saved)" placeholder="@example" autocomplete="off" /></label>;
 
     private RenderFragment InUse(bool saved) => @<label class="switch-row"><input type="checkbox" class="switch" name="on" value="true" checked="@(Posted ? Http.Request.Form.ContainsKey("on") : saved)" />
         <span>In use</span></label>;

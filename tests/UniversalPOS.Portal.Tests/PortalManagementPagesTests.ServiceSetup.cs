@@ -81,9 +81,9 @@ public sealed partial class PortalManagementPagesTests
         text.ShouldContain("Nothing changes on your counters until you save here.");
         text.ShouldContain("Counter 1 needs app version 0.38.0"); // it has 0.34.0
         text.ShouldContain("₱10 up to ₱500, then ₱10 per ₱500");
-        text.ShouldNotContain("role=\"dialog\"");
+        text.ShouldNotContain("<dialog class=\"popup\"");
         page.ShouldMatch("<details class=\"nav-service\"[^>]* open[^>]*>\\s*<summary[^>]*>.*?E-wallet &amp; bills");
-        Text(await b.Client.GetStringAsync("/ewallet?edit=wallet.NOTHING")).ShouldNotContain("role=\"dialog\"");
+        Text(await b.Client.GetStringAsync("/ewallet?edit=wallet.NOTHING")).ShouldNotContain("<dialog class=\"popup\"");
 
         // A mistake keeps the pop-up open with what was typed.
         (await RefusedAsync(b.Client, "fee.CashIn", ("how", "percent"))).ShouldContain("Type the percent of the fee, or choose No fee.");
@@ -127,7 +127,7 @@ public sealed partial class PortalManagementPagesTests
         var b = await SignedInAsync();
         var other = await SignedInAsync();
         (await SavedAsync(b.Client, "all")).ShouldNotContain("Nothing changes on your counters until");
-        Text(await b.Client.GetStringAsync("/ewallet?edit=all")).ShouldNotContain("role=\"dialog\""); // only once
+        Text(await b.Client.GetStringAsync("/ewallet?edit=all")).ShouldNotContain("<dialog class=\"popup\""); // only once
         await SavedAsync(b.Client, "wallet.GCASH", ("name", "Only mine"));
 
         var theirs = Text(await other.Client.GetStringAsync("/ewallet"));

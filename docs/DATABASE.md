@@ -398,3 +398,6 @@ sales, stock or ledger lines gets it and stays; an unused one is deleted. `sync.
 
 **Sprint 29 (PostgreSQL, migration `S29_PortalPayables`)** — `document_id`, `reversal_of_id` (unique), `note` and `posted_by` on `reporting.supplier_ledger`,
 filled only on lines written on the portal.
+
+**Sprint 32 (PostgreSQL, migration `S32_DeliveryDrafts`)** — `reporting.delivery_drafts` (tenant and id, page that kept it last, number of items, typed
+content as jsonb, when and by whom): unfinished deliveries, deleted once received. `line_remarks` (jsonb) on `reporting.portal_stock_documents`.

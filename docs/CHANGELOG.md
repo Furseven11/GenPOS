@@ -3,6 +3,14 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server: receive many items fast on the owner portal (unreleased) — minor
+
+- *Receive delivery*: scan barcodes one after another, with a scanner or the camera; quantity and cost can wait (docs/SPRINT-32.md).
+- Unfinished deliveries are kept while typing and can be finished later on any device. Nothing is in the stock before *Receive into stock*.
+- *New product* in a pop-up, without leaving the delivery. An item can be taken off the list, and can have a remark.
+- Migration `S32_DeliveryDrafts` on the server only. Adds ZXing (free) as a script file for browsers without their own barcode reader. No app update. No
+  change to receipts, totals or tax.
+
 ## App 0.38.0 and server: e-wallet setup on the owner portal (unreleased) — minor
 
 - New *Wallets & fees* page: wallets, services, billers, service fees and load commissions are set once and reach every counter (docs/SPRINT-31.md).

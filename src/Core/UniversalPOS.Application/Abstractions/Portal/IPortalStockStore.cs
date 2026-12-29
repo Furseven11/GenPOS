@@ -13,11 +13,15 @@ public sealed record PortalStockDocument(Guid Id, Guid StoreId, string Number, s
     DateTimeOffset PostedAt, Guid? ReversalOfId, string? ReversedBy);
 
 public sealed record PortalStockDocumentLine(Guid MovementId, Guid ProductId, string Sku, string Name, string? Unit, decimal? QuantityEntered, decimal Delta,
-    decimal UnitCost, Guid? UnitId, string Type);
+    decimal UnitCost, Guid? UnitId, string Type)
+{
+    /// <summary>What the owner wrote about this line of a delivery, such as "box torn".</summary>
+    public string? Remark { get; init; }
+}
 
 /// <param name="UnitCost">Cost of one base unit; null = the store's average cost at that moment.</param>
 public sealed record PortalStockLinePost(Guid MovementId, Guid ProductId, string ProductName, string Type, decimal Delta, Guid UnitId, decimal QuantityEntered,
-    decimal? UnitCost, string? Reason = null, Guid? ReversalOfId = null);
+    decimal? UnitCost, string? Reason = null, Guid? ReversalOfId = null, string? Remark = null);
 
 /// <param name="Id">Made with the form: sending the same form twice posts once.</param>
 /// <param name="Owed">What it writes in the supplier's account, in the same transaction.</param>

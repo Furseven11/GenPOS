@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
@@ -111,6 +112,11 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
                            select new PortalStockDocumentLine(m.Id, m.ProductId, p == null ? "" : p.Sku, p == null ? "?" : p.Name, u == null ? null : u.Code,
                                m.QuantityEntered, m.QuantityDelta, m.UnitCost, m.UnitId, m.Type))
             .ToListAsync(cancellationToken);
+        if (found.Doc.LineRemarks is { } json && JsonSerializer.Deserialize<Dictionary<Guid, string>>(json) is { } remarks)
+        {
+            lines = lines.Select(l => l with { Remark = remarks.GetValueOrDefault(l.MovementId) }).ToList();
+        }
+
         return (Map(found.Doc, found.ReversedBy), lines);
     }
 
@@ -155,12 +161,14 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
             return new PortalStockPosted(null, missing);
         }
 
+        var remarks = post.Lines.Where(l => l.Remark is not null).ToDictionary(l => l.MovementId, l => l.Remark);
         var next = await db.PortalStockDocuments.CountAsync(d => d.TenantId == tenant && d.BranchId == store, cancellationToken) + 1;
         var number = string.Create(CultureInfo.InvariantCulture, $"WEB-{next:000000}");
         db.PortalStockDocuments.Add(new CloudPortalStockDocumentRecord
         {
             Id = post.Id, TenantId = tenant, BranchId = store, Number = number, Type = post.Type, Supplier = post.Supplier, Reference = post.Reference,
             Reason = post.Reason, Notes = post.Notes, PostedAt = at, PostedBy = post.UserId, ReversalOfId = post.ReversalOfId,
+            LineRemarks = remarks.Count == 0 ? null : JsonSerializer.Serialize(remarks),
         });
         PortalSupplierStore.Add(db, tenant, store, post.UserId, post.Id, number, post.Owed ?? [], at);
         await db.SaveChangesAsync(cancellationToken);

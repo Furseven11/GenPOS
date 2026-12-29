@@ -33,6 +33,7 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
     public DbSet<CloudStockBalanceRecord> StockBalances => Set<CloudStockBalanceRecord>();
 
     public DbSet<CloudPortalStockDocumentRecord> PortalStockDocuments => Set<CloudPortalStockDocumentRecord>();
+    public DbSet<CloudDeliveryDraftRecord> DeliveryDrafts => Set<CloudDeliveryDraftRecord>();
 
     public DbSet<CloudStockHoldRecord> StockHolds => Set<CloudStockHoldRecord>();
 

@@ -100,20 +100,166 @@
 
     // A barcode scanner ends with Enter: go to the next box instead of sending a half-filled form.
     document.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('input[data-next]')) { return; }
+        if (e.key !== 'Enter' || e.defaultPrevented || !e.target.matches || !e.target.matches('input[data-next]')) { return; }
         e.preventDefault();
-        const boxes = Array.from(e.target.form.querySelectorAll('input:not([type=hidden]), select')).filter(function (b) { return b.offsetParent !== null; });
-        const next = boxes[boxes.indexOf(e.target) + 1];
+        const within = e.target.closest('dialog') || e.target.form;
+        const boxes = Array.from(within.querySelectorAll('input:not([type=hidden]), select')).filter(function (b) { return b.offsetParent !== null; });
+        // Boxes hardly ever filled in, and items already on the list, are passed over.
+        const next = boxes.slice(boxes.indexOf(e.target) + 1).find(function (b) { return !b.matches('[data-skip]') && !(b.matches('[data-item]') && b.value); });
         if (next) { next.focus(); }
     });
+
+    // Pop-ups with a form (docs/SPRINT-32.md): <button data-popup="id"> opens <dialog id="id" class="popup">. Its boxes are only sent while it is open.
+    function popupText(dialog) {
+        return Array.from(dialog.querySelectorAll('input:not([type=hidden]), select, textarea')).map(function (b) {
+            return b.type === 'checkbox' || b.type === 'radio' ? b.checked : b.value;
+        }).join('\n');
+    }
+
+    /** @param {boolean} changed It came back from the server with what was typed. */
+    function openPopup(dialog, changed) {
+        if (dialog.open) { dialog.close(); }
+        dialog.querySelector('fieldset').disabled = false;
+        askPopup(dialog, false);
+        dialog.showModal();
+        dialog.dataset.start = changed ? '\u0000' : popupText(dialog);
+        const first = dialog.querySelector('[data-popup-first]');
+        if (first) { first.focus(); }
+    }
+
+    // Esc, Cancel, the cross or a tap outside: ask first when something was typed.
+    function leavePopup(dialog) {
+        if (popupText(dialog) === dialog.dataset.start) { dialog.close(); } else { askPopup(dialog, true); }
+    }
+
+    function askPopup(dialog, on) {
+        const foot = dialog.querySelector('.popup-foot');
+        let ask = foot.querySelector('.popup-ask');
+        if (!ask && !on) { return; }
+        if (!ask) {
+            ask = document.createElement('span');
+            ask.className = 'popup-ask';
+            ask.setAttribute('role', 'alert');
+            ask.textContent = 'Leave without saving?';
+            foot.append(ask, askButton('Leave', 'data-popup-leave', 'btn-danger'), askButton('Keep editing', 'data-popup-stay', 'btn-primary'));
+        }
+        Array.from(foot.children).forEach(function (c) {
+            const asks = c === ask || c.hasAttribute('data-popup-leave') || c.hasAttribute('data-popup-stay');
+            c.hidden = asks !== on;
+        });
+        if (on) { foot.querySelector('[data-popup-stay]').focus(); }
+    }
+
+    function askButton(text, mark, look) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn ' + look;
+        b.textContent = text;
+        b.setAttribute(mark, '');
+        return b;
+    }
+
+    // Back to how the page came, so what was left out isn't there the next time. After an error it came with what was typed: empty that too.
+    function clearPopup(dialog) {
+        const failed = dialog.dataset.start === '\u0000';
+        if (failed) { dialog.querySelectorAll('.alert').forEach(function (a) { a.remove(); }); }
+        dialog.querySelectorAll('input:not([type=hidden]), textarea').forEach(function (b) {
+            if (b.type === 'checkbox' || b.type === 'radio') { b.checked = b.defaultChecked; } else { b.value = failed && !b.hasAttribute('data-popup-keep') ? '' : b.defaultValue; }
+        });
+        dialog.querySelectorAll('select').forEach(function (x) {
+            const usual = Array.from(x.options).findIndex(function (o) { return o.defaultSelected; });
+            x.selectedIndex = Math.max(0, usual);
+        });
+    }
+
+    // The first item typed on the delivery that is in no list: that is the one to add. A number is a barcode, anything else the name.
+    function startNewItem(dialog, row) {
+        const lines = Array.from(document.querySelectorAll('input[list=items]'));
+        const known = new Set(Array.from(document.getElementById('items').options).map(function (o) { return o.value.toLowerCase(); }));
+        const line = row ? row.querySelector('input[list=items]') : lines.find(function (b) { return b.value.trim() && !known.has(b.value.trim().toLowerCase()); });
+        const text = line ? line.value.trim() : '';
+        const box = function (name) { return dialog.querySelector('[name="new.' + name + '"]'); };
+        box('line').value = line ? line.name.replace(/^\D+/, '') : '';
+        if (text) {
+            const target = /^\d{6,}$/.test(text) ? box('barcode') : box('name');
+            if (!target.value || row) { target.value = text; }
+        }
+    }
+
+    document.addEventListener('click', function (e) {
+        const opener = e.target.closest('[data-popup]');
+        if (opener) {
+            const dialog = document.getElementById(opener.dataset.popup);
+            if (!dialog || !dialog.showModal) { return; }
+            e.preventDefault();
+            if (dialog.id === 'new-item') { startNewItem(dialog, opener.closest('tr')); }
+            openPopup(dialog, false);
+            return;
+        }
+        const inside = e.target.closest('.popup');
+        if (!inside) { return; }
+        if (e.target === inside || e.target.closest('[data-popup-close]')) {
+            leavePopup(inside); // the shade around a pop-up counts as the pop-up itself
+        } else if (e.target.closest('[data-popup-leave]')) {
+            clearPopup(inside);
+            inside.close();
+        } else if (e.target.closest('[data-popup-stay]')) {
+            askPopup(inside, false);
+            inside.querySelector('input:not([type=hidden])').focus();
+        }
+    });
+
+    document.addEventListener('cancel', function (e) {
+        if (!e.target.matches || !e.target.matches('.popup')) { return; }
+        e.preventDefault();
+        leavePopup(e.target);
+    }, true);
+
+    // Enter in a pop-up presses the pop-up's own button, never the button of the page behind it.
+    document.addEventListener('keydown', function (e) {
+        const dialog = e.key === 'Enter' && !e.defaultPrevented && e.target.matches && e.target.matches('.popup input') && e.target.closest('.popup');
+        if (!dialog) { return; }
+        e.preventDefault();
+        dialog.querySelector('[data-popup-enter]').click();
+    });
+
+    // "close" does not bubble, so it is caught on the way down.
+    document.addEventListener('close', function (e) {
+        if (e.target.matches && e.target.matches('.popup') && !e.target.open) { e.target.querySelector('fieldset').disabled = true; }
+    }, true);
+
+    // The server sends a pop-up back open when something in it is wrong.
+    function showPopups() {
+        document.querySelectorAll('.popup[open]').forEach(function (d) { openPopup(d, !d.dataset.popupPage || d.querySelector('[role="alert"]') !== null); });
+    }
+
+    // A pop-up that is an address of its own (<dialog open data-popup-page="ewallet">): closing it goes back to the page, and the list stays where it was.
+    function keepPlace() { sessionStorage.setItem('tm_place', location.pathname + ' ' + window.scrollY); }
+    function backToPlace() {
+        const place = sessionStorage.getItem('tm_place');
+        sessionStorage.removeItem('tm_place');
+        if (place !== null && place.startsWith(location.pathname + ' ')) { window.scrollTo(0, Number(place.split(' ')[1])); }
+    }
+    document.addEventListener('close', function (e) {
+        const page = e.target.dataset && e.target.dataset.popupPage;
+        if (!page || e.target.open || !e.target.isConnected) { return; }
+        keepPlace();
+        window.Blazor.navigateTo(new URL(page, document.baseURI).href, { replaceHistoryEntry: true });
+    }, true);
+    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-keep-place]')) { keepPlace(); } }, true);
+    document.addEventListener('submit', function (e) { if (e.target.closest('[data-popup-page]')) { keepPlace(); } });
+    backToPlace();
+
+    showPopups();
 
     // A list that always has an empty line at the end: <tbody data-grow="most lines">, names end in ".number".
     document.addEventListener('input', function (e) {
         const body = e.target.closest && e.target.closest('tbody[data-grow]');
         if (!body || !body.lastElementChild.contains(e.target) || body.children.length >= Number(body.dataset.grow)) { return; }
         const row = body.lastElementChild.cloneNode(true);
-        row.querySelectorAll('input').forEach(function (box) {
-            box.value = '';
+        row.querySelectorAll('[data-line-new]').forEach(function (x) { x.remove(); });
+        row.querySelectorAll('input, select').forEach(function (box) {
+            if (box.matches('select')) { box.selectedIndex = 0; } else { box.value = ''; }
             box.name = box.name.replace(/\d+$/, String(body.children.length));
         });
         body.append(row);
@@ -139,45 +285,6 @@
     }
     document.addEventListener('input', feeExample);
     document.addEventListener('change', feeExample);
-
-    // Pop-up form: it is part of the address (?edit=…), so it also works without this. Here: the list behind stays where it was, the first box is
-    // ready to type in, Esc closes, and a tap outside closes only when nothing was changed.
-    const pop = function () { return document.querySelector('[data-popup]'); };
-    const popState = function (form) { return new URLSearchParams(new FormData(form)).toString(); };
-    const keepPlace = function () { sessionStorage.setItem('tm_place', location.pathname + ' ' + window.scrollY); };
-    function popReady() {
-        const place = sessionStorage.getItem('tm_place');
-        sessionStorage.removeItem('tm_place');
-        if (place !== null && place.startsWith(location.pathname + ' ')) { window.scrollTo(0, Number(place.split(' ')[1])); }
-        const form = pop();
-        if (!form || form.dataset.was !== undefined) { return; }
-        form.dataset.was = form.querySelector('[role="alert"]') ? 'refused' : popState(form);
-        const first = form.querySelector('.popup-body :is(input, select):not([type="hidden"])') || form.querySelector('[type="submit"]');
-        if (first) { first.focus({ preventScroll: true }); }
-    }
-    document.addEventListener('click', function (e) {
-        const link = e.target.closest && e.target.closest('[data-keep-place]');
-        if (!link) { return; }
-        if (link.matches('[data-popup-shade]') && pop() && pop().dataset.was !== popState(pop())) {
-            e.preventDefault();
-            e.stopPropagation();
-            return;
-        }
-        keepPlace();
-    }, true);
-    document.addEventListener('submit', function (e) { if (e.target === pop()) { keepPlace(); } });
-    document.addEventListener('keydown', function (e) {
-        const form = pop();
-        if (!form) { return; }
-        if (e.key === 'Escape') { form.querySelector('[data-popup-close]').click(); }
-        if (e.key === 'Tab') {
-            const all = Array.from(form.querySelectorAll('a[href], button, input:not([type="hidden"]), select')).filter(function (x) { return x.offsetParent !== null; });
-            const at = all.indexOf(document.activeElement);
-            if (at < 0 || (e.shiftKey ? at === 0 : at === all.length - 1)) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
-        }
-    });
-
-    popReady();
 
     // A filter box that goes to its choice at once.
     document.addEventListener('change', function (e) {
@@ -362,8 +469,9 @@
         window.Blazor.addEventListener('enhancedload', function () {
             ready();
             showNarrow();
+            showPopups();
             readClock();
-            popReady();
+            backToPlace();
             lastLoad = Date.now();
             const first = document.querySelector('main [autofocus]'); // the browser only does this on a full load
             if (first) { first.focus(); }
