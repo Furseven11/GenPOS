@@ -213,7 +213,11 @@ internal sealed class CloudSupplierLedgerConfiguration : IEntityTypeConfiguratio
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Type).HasMaxLength(30).IsRequired();
         b.Property(x => x.ReferenceNumber).HasMaxLength(40);
+        b.Property(x => x.Note).HasMaxLength(200);
         b.HasIndex(x => new { x.TenantId, x.SupplierId, x.OccurredAt });
+        b.HasIndex(x => x.DocumentId).HasFilter("document_id IS NOT NULL");
+        // One line can be taken back once.
+        b.HasIndex(x => x.ReversalOfId).IsUnique().HasFilter("reversal_of_id IS NOT NULL");
     }
 }
 

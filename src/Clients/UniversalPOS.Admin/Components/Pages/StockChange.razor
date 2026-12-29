@@ -1,5 +1,6 @@
 @page "/stock/changes/{Id:guid}"
 @inject PortalStockHandler Handler
+@inject PortalPayablesHandler Payables
 
 <PageTitle>Stock change · TindahanMate</PageTitle>
 
@@ -29,6 +30,10 @@ else if (View is { } v)
     <section class="card card--table">
         <dl class="facts">
             @if (d.Supplier is not null) { <div><dt>Supplier</dt><dd>@d.Supplier</dd></div> }
+            @foreach (var o in Owed)
+            {
+                <div><dt>@SupplierWords.Line(o.Type)</dt><dd><a href="@($"suppliers/{o.SupplierId}#owed")">@Fmt.Peso(Math.Abs(o.Amount))</a>@(o.DueDate is { } due ? $", due {Fmt.Day(due)}" : string.Empty)</dd></div>
+            }
             @if (d.Reference is not null) { <div><dt>Their number</dt><dd>@d.Reference</dd></div> }
             @if (d.Reason is not null) { <div><dt>Reason</dt><dd>@StockWords.Reason(d.Reason)</dd></div> }
             @if (d.Notes is not null) { <div><dt>Note</dt><dd>@d.Notes</dd></div> }
@@ -57,7 +62,7 @@ else if (View is { } v)
     {
         <section class="card card--narrow">
             <h2 class="card-title">Entered by mistake?</h2>
-            <p class="small muted">Cancelling adds the opposite change. This record stays, marked as cancelled.</p>
+            <p class="small muted">Cancelling adds the opposite change. This record stays, marked as cancelled.@(Owed.Count > 0 ? " What you owe for it is taken back too." : string.Empty)@(Owed.Any(o => o.Type == "Payment") ? " What you paid stays as an advance at the supplier. If you never paid it, take the payment back on the supplier's page." : string.Empty)</p>
             <form method="post" @formname="cancel" @onsubmit="CancelAsync" class="form">
                 <AntiforgeryToken />
                 <label class="check"><input type="checkbox" name="sure" value="yes" required /> <span>Yes, take @d.Number back out of the stock</span></label>
@@ -82,6 +87,8 @@ else if (View is { } v)
 
     private (PortalStockDocument Document, PortalStore Store, IReadOnlyList<PortalStockDocumentLine> Lines)? View { get; set; }
 
+    private IReadOnlyList<PortalSupplierLine> Owed { get; set; } = [];
+
     private bool NotFound { get; set; }
 
     private string? Message { get; set; }
@@ -95,6 +102,7 @@ else if (View is { } v)
         try
         {
             View = await Handler.DocumentAsync((await Auth).User.Actor(), Id);
+            Owed = await Payables.OfDocumentAsync((await Auth).User.Actor(), Id);
         }
         catch (PortalNotFoundException)
         {

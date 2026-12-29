@@ -20,9 +20,11 @@ public sealed record PortalStockLinePost(Guid MovementId, Guid ProductId, string
     decimal? UnitCost, string? Reason = null, Guid? ReversalOfId = null);
 
 /// <param name="Id">Made with the form: sending the same form twice posts once.</param>
+/// <param name="Owed">What it writes in the supplier's account, in the same transaction.</param>
 /// <param name="OnlyWithoutHistory">Opening stock: refused when an item already has stock changes in the store.</param>
 public sealed record PortalStockPost(Guid Id, Guid TenantId, Guid StoreId, Guid UserId, string Type, string? Supplier, string? Reference, string? Reason,
-    string? Notes, IReadOnlyList<PortalStockLinePost> Lines, Guid? ReversalOfId = null, bool OnlyWithoutHistory = false);
+    string? Notes, IReadOnlyList<PortalStockLinePost> Lines, Guid? ReversalOfId = null, bool OnlyWithoutHistory = false,
+    IReadOnlyList<PortalSupplierLinePost>? Owed = null);
 
 /// <param name="Problem">Why nothing was saved; null when it was.</param>
 /// <param name="AlreadyPosted">The same form was already saved before; nothing was added.</param>

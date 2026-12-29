@@ -57,7 +57,6 @@
                     <input name="notes" class="input" maxlength="300" value="@Typed("notes")" autocomplete="off" />
                 </label>
             </div>
-            <p class="muted small after">This changes stock only. When you still owe the supplier for it, receive it on a counter under Suppliers, so the amount you owe is recorded too.</p>
         </section>
         <section class="card">
             <h2 class="card-title">Items</h2>
@@ -105,6 +104,26 @@
                 @foreach (var c in f.Choices) { <option value="@c.Label" data-category="@(c.CategoryId?.ToString() ?? PortalServices.NoCategory)" data-services="@Keys(c.Services)"></option> }
             </datalist>
         </section>
+        <section class="card pay-card">
+            <h2 class="card-title">Payment to the supplier</h2>
+            <div class="button-row" role="radiogroup" aria-label="Payment to the supplier">
+                @foreach (var (value, text) in PaidChoices)
+                {
+                    <label class="check"><input type="radio" name="paid" value="@value" checked="@((Typed("paid") ?? "full") == value)" /> <span>@text</span></label>
+                }
+            </div>
+            <div class="halves after pay-more">
+                <label class="field pay-part">
+                    <span class="field-label">Paid already (₱)</span>
+                    <input name="paidamount" class="input" inputmode="decimal" value="@Typed("paidamount")" placeholder="0.00" autocomplete="off" />
+                </label>
+                <label class="field">
+                    <span class="field-label">Pay the rest by (empty: the supplier's usual days)</span>
+                    <input name="due" class="input" type="date" value="@Typed("due")" />
+                </label>
+            </div>
+            <p class="muted small after pay-more">What you owe is recorded at this branch, under the supplier. Choose the supplier from the list above.</p>
+        </section>
         <div class="button-row savebar">
             <button type="submit" class="btn btn-primary">Receive into stock</button>
             <a class="btn btn-secondary" href="stock">Cancel</a>
@@ -123,6 +142,8 @@
     private string? StoreText { get; set; }
 
     private PortalReceiveForm? Form { get; set; }
+
+    private static readonly (string Value, string Text)[] PaidChoices = [("full", "Paid in full"), ("none", "Not paid yet"), ("part", "Partly paid")];
 
     private Guid FormId { get; set; } = Guid.CreateVersion7();
 
@@ -166,7 +187,10 @@
                 throw new PortalCatalogException("Choose the branch that received it.");
             }
 
-            await Handler.ReceiveAsync((await Auth).User.Actor(), new PortalDelivery(FormId, store, form["supplier"], form["reference"], form["notes"], lines));
+            await Handler.ReceiveAsync((await Auth).User.Actor(), new PortalDelivery(FormId, store, form["supplier"], form["reference"], form["notes"], lines,
+                form["paid"].ToString() switch { "none" => PortalDeliveryPaid.NotYet, "part" => PortalDeliveryPaid.Partly, _ => PortalDeliveryPaid.InFull },
+                FormNumbers.Money(form["paidamount"], "the amount paid"),
+                DateOnly.TryParseExact(form["due"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var due) ? due : null));
         }
         catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
         {

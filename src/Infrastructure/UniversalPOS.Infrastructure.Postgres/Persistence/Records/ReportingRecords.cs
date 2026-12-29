@@ -257,6 +257,12 @@ public sealed class CloudSupplierLedgerRecord
     public DateOnly? DueDate { get; set; }
     public string? ReferenceNumber { get; set; }
     public DateTimeOffset OccurredAt { get; set; }
+
+    /// <summary>Only on lines written on the portal (docs/SPRINT-29.md): the delivery, the line it takes back, a note and the portal user.</summary>
+    public Guid? DocumentId { get; set; }
+    public Guid? ReversalOfId { get; set; }
+    public string? Note { get; set; }
+    public Guid? PostedBy { get; set; }
 }
 
 /// <summary>An e-wallet, load or bills service. Account numbers are never filed (only the provider and amounts).</summary>

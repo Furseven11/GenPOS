@@ -23,5 +23,7 @@ public static class Fmt
         ? TimeZoneInfo.ConvertTime(v, zone).ToString("MMM d, yyyy · h:mm tt", Inv)
         : "Never";
 
+    public static string Day(DateOnly day) => day.ToString("MMM d, yyyy", Inv);
+
     public static string Time(DateTimeOffset utc, TimeZoneInfo zone) => TimeZoneInfo.ConvertTime(utc, zone).ToString("h:mm tt", Inv);
 }

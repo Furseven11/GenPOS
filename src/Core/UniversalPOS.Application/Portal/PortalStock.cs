@@ -32,7 +32,18 @@ public sealed record PortalReceiveForm(IReadOnlyList<PortalStore> Stores, IReadO
 /// <param name="UnitCost">Cost of one of the picked unit, e.g. of one sack.</param>
 public sealed record PortalReceiveLine(string Item, decimal Quantity, decimal UnitCost);
 
-public sealed record PortalDelivery(Guid Id, Guid StoreId, string? Supplier, string? Reference, string? Notes, IReadOnlyList<PortalReceiveLine> Lines);
+public enum PortalDeliveryPaid
+{
+    /// <summary>Nothing is written in the supplier's account.</summary>
+    InFull = 1,
+    NotYet = 2,
+    Partly = 3,
+}
+
+/// <param name="PaidAmount">With <see cref="PortalDeliveryPaid.Partly"/>.</param>
+/// <param name="DueDate">Empty: the supplier's days to pay, if any.</param>
+public sealed record PortalDelivery(Guid Id, Guid StoreId, string? Supplier, string? Reference, string? Notes, IReadOnlyList<PortalReceiveLine> Lines,
+    PortalDeliveryPaid Paid = PortalDeliveryPaid.InFull, decimal? PaidAmount = null, DateOnly? DueDate = null);
 
 public enum PortalCorrectionKind
 {
@@ -54,7 +65,7 @@ public sealed record PortalOpening(Guid StoreId, decimal Quantity, decimal UnitC
 /// tills' own (InventoryHandler); the changes join the store's numbered stock log, so every till of the store gets them.
 /// </summary>
 public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogStore catalog, IPortalQueries queries, IPortalAuditLog audit, IClock clock,
-    IAccountStore accounts, PortalItemFilters filters)
+    IAccountStore accounts, PortalItemFilters filters, PortalPayablesHandler payables)
 {
     public const int PageSize = 50;
     public const int HistoryShown = 30;
@@ -153,7 +164,8 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         }
 
         return await PostAsync(actor, store, new PortalStockPost(input.Id, actor.TenantId, store.Id, actor.UserId, nameof(StockDocumentType.Delivery),
-            Clean(input.Supplier, 100, "supplier"), Clean(input.Reference, 60, "reference"), null, Clean(input.Notes, 300, "note"), lines), "stock.received", ct);
+            Clean(input.Supplier, 100, "supplier"), Clean(input.Reference, 60, "reference"), null, Clean(input.Notes, 300, "note"), lines,
+            Owed: await payables.OwedAsync(actor, store, input, ct)), "stock.received", ct);
     }
 
     public async Task<string> CorrectAsync(PortalActor actor, PortalCorrection input, CancellationToken ct = default)
@@ -277,7 +289,8 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
 
         return await PostAsync(actor, store, new PortalStockPost(Guid.CreateVersion7(), actor.TenantId, store.Id, actor.UserId, doc.Type, doc.Supplier, doc.Reference,
             doc.Reason, $"Cancels {doc.Number}", lines.Select(l => new PortalStockLinePost(Guid.CreateVersion7(), l.ProductId, l.Name, l.Type, -l.Delta,
-                l.UnitId ?? Guid.Empty, l.QuantityEntered ?? Math.Abs(l.Delta), l.UnitCost, doc.Reason, l.MovementId)).ToList(), doc.Id), "stock.cancelled", ct);
+                l.UnitId ?? Guid.Empty, l.QuantityEntered ?? Math.Abs(l.Delta), l.UnitCost, doc.Reason, l.MovementId)).ToList(), doc.Id,
+            Owed: await payables.TakenBackAsync(actor, doc, ct)), "stock.cancelled", ct);
     }
 
     private async Task<string> PostAsync(PortalActor actor, PortalStore store, PortalStockPost post, string action, CancellationToken ct)
@@ -296,7 +309,8 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         if (!posted.AlreadyPosted)
         {
             await audit.WriteAsync(actor.TenantId, actor.UserId, action, Cut($"{store.Code} {posted.Number}: " + string.Join("; ",
-                post.Lines.Select(l => $"{l.ProductName} {(l.Delta > 0 ? "+" : string.Empty)}{Num(l.Delta)}")), 900), ct);
+                post.Lines.Select(l => $"{l.ProductName} {(l.Delta > 0 ? "+" : string.Empty)}{Num(l.Delta)}")
+                    .Prepend(post.Owed is { Count: > 0 } owed ? $"owed to the supplier {Num(owed.Sum(o => o.Amount))}" : null).OfType<string>()), 900), ct);
         }
 
         return posted.Number!;

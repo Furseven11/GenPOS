@@ -113,6 +113,8 @@ BEGIN
         reporting.file_stock_level(uuid, uuid, uuid, numeric, bigint, timestamptz) TO tm_api, tm_portal;
     -- The owner's own stock changes and new products (docs/SPRINT-23.md). Movements and documents are only ever added.
     GRANT INSERT ON reporting.stock_movements, reporting.portal_stock_documents, reporting.products, reporting.categories TO tm_portal;
+    -- What a branch owes a supplier (docs/SPRINT-29.md): lines are only ever added.
+    GRANT INSERT ON reporting.supplier_ledger TO tm_portal;
     GRANT UPDATE ON reporting.categories TO tm_portal;
     GRANT INSERT, UPDATE ON reporting.stock_balances, reporting.stock_levels TO tm_portal;
     GRANT INSERT, UPDATE ON reporting.customers, reporting.suppliers, organization.branches TO tm_portal;

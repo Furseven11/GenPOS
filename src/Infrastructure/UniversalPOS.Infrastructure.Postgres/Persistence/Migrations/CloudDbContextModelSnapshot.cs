@@ -2148,18 +2148,35 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("branch_id");
 
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
                     b.Property<DateOnly?>("DueDate")
                         .HasColumnType("date")
                         .HasColumnName("due_date");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
 
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
 
+                    b.Property<Guid?>("PostedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("posted_by");
+
                     b.Property<string>("ReferenceNumber")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("reference_number");
+
+                    b.Property<Guid?>("ReversalOfId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reversal_of_id");
 
                     b.Property<Guid>("SupplierId")
                         .HasColumnType("uuid")
@@ -2177,6 +2194,15 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_supplier_ledger");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("ix_supplier_ledger_document_id")
+                        .HasFilter("document_id IS NOT NULL");
+
+                    b.HasIndex("ReversalOfId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_supplier_ledger_reversal_of_id")
+                        .HasFilter("reversal_of_id IS NOT NULL");
 
                     b.HasIndex("TenantId", "SupplierId", "OccurredAt")
                         .HasDatabaseName("ix_supplier_ledger_tenant_id_supplier_id_occurred_at");

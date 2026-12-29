@@ -529,3 +529,10 @@ html[data-busy]::before {
 .delete-card .card-title { margin-bottom: var(--tm-space-1); }
 .btn-delete { color: var(--tm-error-text); }
 .plain-list { margin: var(--tm-space-4) 0; padding-left: 1.25rem; display: grid; gap: var(--tm-space-2); }
+
+/* Paying suppliers (docs/SPRINT-29.md): the boxes show only for the choice that needs them; without :has() they always show. */
+.pay-card:has(input[value="full"]:checked) .pay-more, .pay-card:has(input[value="none"]:checked) .pay-part { display: none; }
+.span-top { margin-top: var(--tm-space-5); }
+.span-top + .card { margin-top: var(--tm-space-5); }
+.take-back > summary { cursor: pointer; color: var(--tm-text-2); font-size: var(--tm-text-sm); }
+.take-back form { margin-top: var(--tm-space-2); }

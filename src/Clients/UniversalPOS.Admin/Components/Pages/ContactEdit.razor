@@ -92,8 +92,9 @@ else
                         <option value="Inactive" selected="@(Value("status", D?.Status) == "Inactive")">Hidden from the counter</option>
                     </select>
                 </label>
-                <h3 class="field-label">@(IsCustomer ? "Owes you" : "You owe")</h3>
-                @if (c.Balances.Count == 0)
+                @if (IsCustomer) { <h3 class="field-label">Owes you</h3> }
+                @if (!IsCustomer) { }
+                else if (c.Balances.Count == 0)
                 {
                     <p class="muted">Nothing.</p>
                 }
@@ -107,7 +108,7 @@ else
                             </tbody>
                         </table>
                     </div>
-                    <p class="muted small after">As uploaded by your counters. <a href="@(IsCustomer ? "reports?tab=utang" : "reports?tab=payables")">See the report</a></p>
+                    <p class="muted small after">As uploaded by your counters. <a href="reports?tab=utang">See the report</a></p>
                 }
             }
         </section>
@@ -116,6 +117,7 @@ else
             <a class="btn btn-secondary" href="@Base">Cancel</a>
         </div>
     </form>
+    @if (!IsCustomer && Contact is { } paid) { <SupplierAccount SupplierId="@paid.Id" /> }
     @if (Contact is { } old) { <DeleteLink Href="@($"{Base}/{old.Id}/delete")" What="@(IsCustomer ? "customer" : "supplier")" /> }
 }
 
@@ -147,7 +149,8 @@ else
 
     private bool NotFound { get; set; }
 
-    private bool Again => HttpMethods.IsPost(Http.Request.Method);
+    /// <summary>The page also holds a supplier's payments, with their own forms.</summary>
+    private bool Again => HttpMethods.IsPost(Http.Request.Method) && Http.Request.Form["_handler"] == "contact";
 
     private bool Added => AddedMark is not null && !Again;
 

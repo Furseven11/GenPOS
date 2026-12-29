@@ -32,7 +32,7 @@ public sealed record PortalContactEdit(Guid Id, long RowVersion, string Code, Po
 
 /// <summary>
 /// Customers and suppliers on the portal (docs/SPRINT-23.md). The same rules as on a device, by the same domain classes; every device downloads the
-/// change. Balances are only shown: charges and payments are made on the till. A supplier's TIN is encrypted by a device, so it is changed there.
+/// change. Balances are only shown here; a supplier's payments are in PortalPayables, a customer's are made on the till. A supplier's TIN is encrypted by a device, so it is changed there.
 /// </summary>
 public sealed class PortalContactsHandler(IPortalCatalogStore store, IPortalQueries queries, IPortalAuditLog audit, IClock clock, IAccountStore accounts)
 {

@@ -150,6 +150,11 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
             }
         }
 
+        if (post.Owed is { Count: > 0 } owes && await PortalSupplierStore.MissingAsync(db, tenant, owes, cancellationToken) is { } missing)
+        {
+            return new PortalStockPosted(null, missing);
+        }
+
         var next = await db.PortalStockDocuments.CountAsync(d => d.TenantId == tenant && d.BranchId == store, cancellationToken) + 1;
         var number = string.Create(CultureInfo.InvariantCulture, $"WEB-{next:000000}");
         db.PortalStockDocuments.Add(new CloudPortalStockDocumentRecord
@@ -157,6 +162,7 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
             Id = post.Id, TenantId = tenant, BranchId = store, Number = number, Type = post.Type, Supplier = post.Supplier, Reference = post.Reference,
             Reason = post.Reason, Notes = post.Notes, PostedAt = at, PostedBy = post.UserId, ReversalOfId = post.ReversalOfId,
         });
+        PortalSupplierStore.Add(db, tenant, store, post.UserId, post.Id, number, post.Owed ?? [], at);
         await db.SaveChangesAsync(cancellationToken);
         foreach (var l in post.Lines)
         {
@@ -187,6 +193,5 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
     }
 
     /// <summary>The same lock the filing functions take: nothing is filed for this business until this is saved.</summary>
-    private Task LockAsync(Guid tenantId, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended('stock:' || {tenantId}::text, 0))", ct);
+    private Task LockAsync(Guid tenantId, CancellationToken ct) => PortalSupplierStore.LockAsync(db, tenantId, ct);
 }

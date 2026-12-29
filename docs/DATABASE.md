@@ -395,3 +395,6 @@ Account mappings are tenant configuration; treatments should be reviewed by the 
 **Sprint 28 (PostgreSQL, migration `S28_DeletedRecords`)** — `deleted_at` on `reporting.products`, `categories`, `customers` and `suppliers`. A record with
 sales, stock or ledger lines gets it and stays; an unused one is deleted. `sync.master_records` keeps a mark (`deletedAt`, `erased`) for the devices
 (docs/SPRINT-28.md).
+
+**Sprint 29 (PostgreSQL, migration `S29_PortalPayables`)** — `document_id`, `reversal_of_id` (unique), `note` and `posted_by` on `reporting.supplier_ledger`,
+filled only on lines written on the portal.

@@ -3,6 +3,12 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server: unpaid deliveries on the owner portal (unreleased) — minor
+
+- *Receive delivery* can be paid in full, not paid yet or partly paid, with a due date; what is owed is recorded at that branch (docs/SPRINT-29.md).
+- A supplier's page shows what each branch owes and its deliveries and payments, and records a payment or takes one back.
+- Migration `S29_PortalPayables` on the server only. No new package, no app update. No change to receipts, totals or tax.
+
 ## Server and app: brands, categories and deleting on the owner portal (unreleased) — minor
 
 - New *Categories* and *Brands* pages, and a brand when adding or editing a product (docs/SPRINT-28.md).
@@ -50,7 +56,7 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - The bottom of the menu shows which version of the portal runs, with the same code as the "Version:" line of the install.
 - The portals say **Branch** for a place and **Counter** for a POS linked to it, everywhere. The monthly CSV's *Store* column is now *Branch*.
 - Online tills get a portal change within moments instead of on their next sync.
-- A portal delivery does not record what is owed to the supplier. Items with serial numbers are still received on a device.
+- Items with serial numbers are still received on a device.
 - Migration `S23_PortalStock` on the server only. No new package, no app update. No change to receipts, totals or tax.
 
 ## 0.35.0 and server: last-piece check (unreleased) — minor
