@@ -8,8 +8,17 @@
         <h1 class="page-title">Products</h1>
         <p class="muted">A change made here reaches every counter within moments while it is online, or on its next sync.</p>
     </div>
-    <a class="btn btn-primary" href="products/new"><Icon Name="add" /> Add product</a>
+    <div class="button-row">
+        <a class="btn btn-secondary" href="categories">Categories</a>
+        <a class="btn btn-secondary" href="brands">Brands</a>
+        <a class="btn btn-primary" href="products/new"><Icon Name="add" /> Add product</a>
+    </div>
 </div>
+
+@if (Deleted is not null)
+{
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> Deleted. Online counters follow within moments, the others on their next sync.</p>
+}
 
 @if (View is { } v)
 {
@@ -78,6 +87,9 @@
 
     [SupplyParameterFromQuery(Name = "service")]
     private string? Service { get; set; }
+
+    [SupplyParameterFromQuery(Name = "deleted")]
+    private string? Deleted { get; set; }
 
     [SupplyParameterFromQuery(Name = "page")]
     private string? PageNo { get; set; }

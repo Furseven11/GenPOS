@@ -116,6 +116,7 @@ else
             <a class="btn btn-secondary" href="@Base">Cancel</a>
         </div>
     </form>
+    @if (Contact is { } old) { <DeleteLink Href="@($"{Base}/{old.Id}/delete")" What="@(IsCustomer ? "customer" : "supplier")" /> }
 }
 
 @code {

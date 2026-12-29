@@ -39,22 +39,24 @@ public sealed record PortalTaxChoice(Guid Id, string Code, string Name);
 public sealed record PortalAreaChoice(BusinessArea Area, string Name);
 
 public sealed record PortalProductForm(string Sku, IReadOnlyList<PortalUnit> Units, IReadOnlyList<PortalTaxChoice> Taxes, IReadOnlyList<PortalNamed> Categories,
-    IReadOnlyList<PortalAreaChoice> Areas, IReadOnlyList<PortalStore> Stores);
+    IReadOnlyList<PortalNamed> Brands, IReadOnlyList<PortalAreaChoice> Areas, IReadOnlyList<PortalStore> Stores);
 
 /// <param name="Quantity">Base units in one pack.</param>
 public sealed record PortalNewPack(Guid UnitId, decimal Quantity, decimal? Price, string? Barcode);
 
 /// <param name="Id">Made with the form: sending the same form twice adds one product.</param>
 /// <param name="NewCategory">Typed name; wins over <paramref name="CategoryId"/> and is made when it doesn't exist.</param>
+/// <param name="NewBrand">As <paramref name="NewCategory"/>.</param>
 /// <param name="StorePrices">Base-unit price of a store that differs from the all-stores price.</param>
 public sealed record PortalProductNew(Guid Id, string Sku, string Name, string? ReceiptName, ProductType Type, Guid BaseUnitId, Guid TaxCategoryId, Guid? CategoryId,
     string? NewCategory, BusinessArea? Areas, bool AllowPriceOverride, string? Barcode, decimal? Price, IReadOnlyDictionary<Guid, decimal> StorePrices,
-    IReadOnlyList<PortalNewPack> Packs, IReadOnlyList<PortalOpening> Openings);
+    IReadOnlyList<PortalNewPack> Packs, IReadOnlyList<PortalOpening> Openings, Guid? BrandId = null, string? NewBrand = null);
 
 /// <summary>What only the full edit page sends; null on <see cref="PortalProductSave"/> leaves all of it as it is.</summary>
 /// <param name="Packs">All packs besides the base unit.</param>
 /// <param name="Barcodes">All barcodes.</param>
-public sealed record PortalProductDetails(string Sku, Guid TaxCategoryId, bool AllowPriceOverride, IReadOnlyList<PortalPack> Packs, IReadOnlyList<PortalBarcode> Barcodes);
+public sealed record PortalProductDetails(string Sku, Guid TaxCategoryId, bool AllowPriceOverride, IReadOnlyList<PortalPack> Packs, IReadOnlyList<PortalBarcode> Barcodes,
+    Guid? BrandId);
 
 public sealed record PortalPack(Guid UnitId, decimal Quantity);
 
@@ -69,12 +71,12 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
         ArgumentNullException.ThrowIfNull(actor);
         var account = await accounts.ForTenantAsync(actor.TenantId, ct);
         var areas = PortalBusinesses.Active(f => account?.Bought(f, clock.UtcNow) ?? true);
-        var highest = (await store.MasterAsync(actor.TenantId, "product", ct)).Select(r => Sku(r.PayloadJson))
+        var highest = (await store.MasterAsync(actor.TenantId, "product", ct)).Concat(await store.DeletedAsync(actor.TenantId, "product", ct)).Select(r => Sku(r.PayloadJson))
             .Select(s => s is not null && s.All(char.IsAsciiDigit) && long.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n < 1_000_000_000 ? n : 0)
             .DefaultIfEmpty(0).Max();
         return new PortalProductForm((highest + 1).ToString(new string('0', ProductManagementHandler.SkuDigits), CultureInfo.InvariantCulture),
             (await PortalUnit.ListAsync(store, actor.TenantId, ct)).Where(u => u.IsActive).ToList(), Taxes(actor.TenantId),
-            await store.CategoriesAsync(actor.TenantId, ct),
+            await store.CategoriesAsync(actor.TenantId, ct), await PortalGroupsHandler.BrandsAsync(store, actor.TenantId, ct),
             BusinessAreas.Each(areas).Select(a => new PortalAreaChoice(a, BusinessAreas.Title(a))).ToList(),
             await queries.StoresAsync(actor.TenantId, ct));
     }
@@ -114,10 +116,11 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
         var price = Price(input.Price, "the price for all branches");
         var now = clock.UtcNow;
         var writes = new List<PortalMasterWrite>();
-        var category = Category(actor, input, form.Categories, now, writes);
+        var category = PortalGroupsHandler.ChosenOrNew(actor.TenantId, PortalGroupKind.Category, input.CategoryId, input.NewCategory, form.Categories, now, writes);
+        var brand = PortalGroupsHandler.ChosenOrNew(actor.TenantId, PortalGroupKind.Brand, input.BrandId, input.NewBrand, form.Brands, now, writes);
         var product = Rule(() =>
         {
-            var p = new Product(input.Id, actor.TenantId, input.Sku, input.Name, input.ReceiptName, input.Type, baseUnit.Id, input.TaxCategoryId, category, null,
+            var p = new Product(input.Id, actor.TenantId, input.Sku, input.Name, input.ReceiptName, input.Type, baseUnit.Id, input.TaxCategoryId, category, brand,
                 input.AllowPriceOverride, now);
             if (input.Areas is { } areas && form.Areas.Count > 1)
             {
@@ -180,27 +183,15 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
             string.Create(CultureInfo.InvariantCulture, $"{product.Sku} {product.Name}, {price:0.00} per {baseUnit.Code}"), ct);
     }
 
-    private static Guid? Category(PortalActor actor, PortalProductNew input, IReadOnlyList<PortalNamed> known, DateTimeOffset now, List<PortalMasterWrite> writes)
-    {
-        if (input.NewCategory?.Trim() is { Length: > 0 } name)
-        {
-            if (known.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)) is { } same)
-            {
-                return same.Id;
-            }
-
-            var made = Rule(() => new Category(Guid.CreateVersion7(), actor.TenantId, name, null, now));
-            writes.Add(new PortalMasterWrite("category", made.Id, null, 0, made.RowVersion, Json(CatalogPayloads.Category(made))));
-            return made.Id;
-        }
-
-        return input.CategoryId is { } id && known.All(c => c.Id != id) ? throw new PortalCatalogException("Choose one of your categories.") : input.CategoryId;
-    }
-
     /// <summary>A device refuses a product whose SKU or barcode it already has on another one, so the portal must not make it.</summary>
     internal static async Task EnsureFreeAsync(IPortalCatalogStore store, Guid tenantId, Guid productId, string sku, IEnumerable<string> barcodes, CancellationToken ct)
     {
         var codes = barcodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if ((await store.DeletedAsync(tenantId, "product", ct)).Any(r => string.Equals(Sku(r.PayloadJson), sku, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new PortalCatalogException($"SKU {sku} belongs to a product you deleted; its old sales still carry it. Type another SKU.");
+        }
+
         foreach (var r in await store.MasterAsync(tenantId, "product", ct))
         {
             if (r.Id == productId)

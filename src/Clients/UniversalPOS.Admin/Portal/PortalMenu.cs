@@ -22,6 +22,8 @@ public static class PortalMenu
         new("Overview", "Profit", "profit", "cash_drawer", Words: "tubo kita earnings income cost margin branch counter business"),
         new(Manage, "Products", "products", "products", true, "prices items presyo"),
         new(Manage, "Stock", "stock", "stock", true, "inventory on hand low count correct"),
+        new(Manage, "Categories", "categories", "discount", true, "groups kinds of products delete"),
+        new(Manage, "Brands", "brands", "discount", true, "makers tatak delete"),
         new("Whole business", "Sales", "sales", "receipt", Words: "receipts voids benta"),
         new("Whole business", "Customers & utang", "customers", "customers", true, "credit limit terms suki phone"),
         new("Whole business", "Suppliers", "suppliers", "bills", true, "vendors contact terms"),
@@ -57,6 +59,8 @@ public static class PortalMenu
     public static readonly IReadOnlyList<PortalMenuItem> Actions =
     [
         new("Do", "Add a product", "products/new", "add", true, "item new"),
+        new("Do", "Add a category", "categories/new", "add", true, "group new"),
+        new("Do", "Add a brand", "brands/new", "add", true, "maker new"),
         new("Do", "Stock changes made here", "stock/changes", "readings", true, "deliveries corrections cancel"),
         new("Do", "Add a customer", "customers/new", "add", true, "utang credit new"),
         new("Do", "Add a supplier", "suppliers/new", "add", true, "vendor new"),

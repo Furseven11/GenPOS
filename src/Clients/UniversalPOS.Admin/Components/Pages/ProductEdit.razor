@@ -69,6 +69,27 @@ else if (Product is { } p)
                     }
                 </select>
             </label>
+            <label class="field">
+                <span class="field-label">Or a new category</span>
+                <input name="newCategory" class="input" maxlength="100" autocomplete="off" />
+            </label>
+            @if (p.Details is { } made)
+            {
+                <label class="field">
+                    <span class="field-label">Brand</span>
+                    <select name="brand" class="input">
+                        <option value="">No brand</option>
+                        @foreach (var b in p.Brands)
+                        {
+                            <option value="@b.Id" selected="@(b.Id == made.BrandId)">@b.Name</option>
+                        }
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="field-label">Or a new brand</span>
+                    <input name="newBrand" class="input" maxlength="100" autocomplete="off" />
+                </label>
+            }
             <label class="check">
                 <input type="checkbox" name="active" value="true" checked="@p.IsActive" />
                 <span>On sale (untick to hide it on the counters)</span>
@@ -175,6 +196,7 @@ else if (Product is { } p)
             <a class="btn btn-secondary" href="products">Cancel</a>
         </div>
     </form>
+    <DeleteLink Href="@($"products/{p.Id}/delete")" What="product" />
 }
 
 @code {
@@ -243,7 +265,8 @@ else if (Product is { } p)
             await Handler.SaveAsync((await Auth).User.Actor(), new PortalProductSave(Id,
                 long.TryParse(form["version"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : -1,
                 form["name"].ToString(), form["receiptName"].ToString(), Guid.TryParse(form["category"], out var cat) ? cat : null,
-                form["active"].ToString() == "true", prices, Details(p, form, prices)));
+                form["active"].ToString() == "true", prices, Details(p, form, prices),
+                Typed(form["newCategory"]), Typed(form["newBrand"])));
             Saved = true;
         }
         catch (PortalCatalogException ex)
@@ -286,6 +309,9 @@ else if (Product is { } p)
             prices[$"{allStores}:{unit}"] = FormNumbers.Money(form[$"new.price.{i}"], "a price") ?? throw new PortalCatalogException("Type a price for the new pack.");
         }
 
-        return new PortalProductDetails(form["sku"].ToString(), Guid.TryParse(form["tax"], out var tax) ? tax : Guid.Empty, form["override"].ToString() == "true", packs, codes);
+        return new PortalProductDetails(form["sku"].ToString(), Guid.TryParse(form["tax"], out var tax) ? tax : Guid.Empty, form["override"].ToString() == "true", packs, codes,
+            form.ContainsKey("brand") ? Guid.TryParse(form["brand"], out var brand) ? brand : null : p.Details.BrandId);
     }
+
+    private static string? Typed(string? text) => string.IsNullOrWhiteSpace(text) ? null : text;
 }

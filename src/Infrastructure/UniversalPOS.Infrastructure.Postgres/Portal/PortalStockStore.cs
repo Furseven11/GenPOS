@@ -103,7 +103,7 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
 
         var lines = await (from m in db.StockMovements.AsNoTracking()
                                .Where(m => m.TenantId == tenantId && m.BranchId == found.Doc.BranchId && m.DocumentId == id && m.DeviceId == null)
-                           join p in db.Products.AsNoTracking() on m.ProductId equals p.Id into ps
+                           join p in db.Products.IgnoreQueryFilters().AsNoTracking() on m.ProductId equals p.Id into ps
                            from p in ps.DefaultIfEmpty()
                            join u in db.Units.AsNoTracking() on m.UnitId equals u.Id into us
                            from u in us.DefaultIfEmpty()

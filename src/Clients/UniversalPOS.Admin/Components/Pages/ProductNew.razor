@@ -70,6 +70,20 @@
                 <input name="newCategory" class="input" value="@Typed("newCategory")" maxlength="100" autocomplete="off" />
             </label>
             <label class="field">
+                <span class="field-label">Brand</span>
+                <select name="brand" class="input">
+                    <option value="">No brand</option>
+                    @foreach (var b in f.Brands)
+                    {
+                        <option value="@b.Id" selected="@Chosen("brand", b.Id.ToString())">@b.Name</option>
+                    }
+                </select>
+            </label>
+            <label class="field">
+                <span class="field-label">Or a new brand</span>
+                <input name="newBrand" class="input" value="@Typed("newBrand")" maxlength="100" autocomplete="off" />
+            </label>
+            <label class="field">
                 <span class="field-label">Tax</span>
                 <select name="tax" class="input">
                     @foreach (var t in f.Taxes)
@@ -234,7 +248,8 @@
             await Handler.CreateAsync((await Auth).User.Actor(), new PortalProductNew(ProductId, form["sku"].ToString(), form["name"].ToString(), Typed("receiptName"),
                 Enum.TryParse<ProductType>(form["type"], out var type) && Enum.IsDefined(type) ? type : ProductType.Stock, Read("unit"), Read("tax"),
                 Guid.TryParse(form["category"], out var category) ? category : null, Typed("newCategory"), areas == BusinessArea.None ? null : areas,
-                form["override"].ToString() == "true", Typed("barcode"), FormNumbers.Money(form["price"], "the price"), prices, packs, openings));
+                form["override"].ToString() == "true", Typed("barcode"), FormNumbers.Money(form["price"], "the price"), prices, packs, openings,
+                Guid.TryParse(form["brand"], out var brand) ? brand : null, Typed("newBrand")));
         }
         catch (PortalCatalogException ex)
         {

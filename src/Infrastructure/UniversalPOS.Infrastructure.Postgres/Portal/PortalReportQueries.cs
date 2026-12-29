@@ -240,7 +240,7 @@ internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQuer
         // A return line carries no name, and its product may not have been sold in this period.
         var known = plus.Select(p => p.Key).ToHashSet();
         var missing = minus.Where(m => !known.Contains(m.Key)).Select(m => m.Key).ToArray();
-        var names = missing.Length == 0 ? [] : await db.Products.AsNoTracking().Where(p => p.TenantId == tenantId && missing.Contains(p.Id))
+        var names = missing.Length == 0 ? [] : await db.Products.IgnoreQueryFilters().AsNoTracking().Where(p => p.TenantId == tenantId && missing.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
         var rows = plus.Select(p => new PortalSoldProduct(p.Key, p.Sku!, p.Name!, p.Quantity, p.Net, p.Vat, p.Cost))
             .Concat(minus.Select(m => new PortalSoldProduct(m.Key, m.Sku!, names.GetValueOrDefault(m.Key) ?? m.Sku!, -m.Quantity, -m.Net, -m.Vat, -m.Cost)))

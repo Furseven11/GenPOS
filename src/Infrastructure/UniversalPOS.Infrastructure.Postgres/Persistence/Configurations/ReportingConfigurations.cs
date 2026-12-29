@@ -131,6 +131,7 @@ internal sealed class CloudProductConfiguration : IEntityTypeConfiguration<Cloud
         b.Property(x => x.Sku).HasMaxLength(40).IsRequired();
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();
         b.Property(x => x.Type).HasMaxLength(20).IsRequired();
+        b.HasQueryFilter(x => x.DeletedAt == null); // a deleted one is in no list; its history asks for it with IgnoreQueryFilters
         b.HasIndex(x => new { x.TenantId, x.Sku });
     }
 }
@@ -156,6 +157,7 @@ internal sealed class CloudCategoryConfiguration : IEntityTypeConfiguration<Clou
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.HasQueryFilter(x => x.DeletedAt == null); // a deleted one is in no list; its history asks for it with IgnoreQueryFilters
         b.HasIndex(x => x.TenantId);
     }
 }

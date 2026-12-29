@@ -23,6 +23,11 @@ public sealed record PortalMasterRecord(Guid Id, long RowVersion, string Payload
 public sealed record PortalConflict(DateTimeOffset At, string Kind, Guid RecordId, string? RecordName, string? DeviceName, long DeviceVersion,
     long ServerVersion, string DevicePayloadJson);
 
+/// <summary>What stands in the way of deleting a product, customer or supplier completely.</summary>
+/// <param name="Used">A sale, stock change, delivery, balance or any other record of a counter names it.</param>
+/// <param name="OnHand">Products: what is left in all branches together.</param>
+public sealed record PortalUse(bool Used, decimal OnHand = 0);
+
 /// <summary>What one customer owes one store, or one store owes one supplier.</summary>
 public sealed record PortalContactBalance(Guid ContactId, Guid StoreId, decimal Balance);
 
@@ -44,6 +49,19 @@ public interface IPortalCatalogStore
     Task<IReadOnlyList<PortalMasterRecord>> MasterAsync(Guid tenantId, string kind, CancellationToken cancellationToken = default);
 
     Task<PortalMasterRecord?> MasterAsync(Guid tenantId, string kind, Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>The records the owner deleted. Every other method leaves them out.</summary>
+    Task<IReadOnlyList<PortalMasterRecord>> DeletedAsync(Guid tenantId, string kind, CancellationToken cancellationToken = default);
+
+    Task<PortalUse> UseAsync(Guid tenantId, string kind, Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes one record (docs/SPRINT-28.md), all of it in one transaction.</summary>
+    /// <param name="mark">What the devices download in place of the record, so that they delete it too.</param>
+    /// <param name="erase">Never used: its rows go. Otherwise they stay for the old records, out of every list.</param>
+    /// <param name="first">Records that pointed at it and no longer do.</param>
+    /// <returns>False when something changed meanwhile, or when it is used after all; then nothing is deleted.</returns>
+    Task<bool> DeleteAsync(Guid tenantId, Guid userId, PortalMasterWrite mark, bool erase, IReadOnlyList<PortalMasterWrite> first, DateTimeOffset at,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Newest first.</summary>
     Task<IReadOnlyList<PortalConflict>> ConflictsAsync(Guid tenantId, int max, CancellationToken cancellationToken = default);

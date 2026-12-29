@@ -3,6 +3,11 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Abstractions.Sync;
+using UniversalPOS.Application.Catalog;
+using UniversalPOS.Application.Customers;
+using UniversalPOS.Application.Inventory;
+using UniversalPOS.Application.Purchasing;
+using UniversalPOS.Application.Sales;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 using UniversalPOS.Infrastructure.Postgres.Sync;
 
@@ -11,6 +16,9 @@ namespace UniversalPOS.Infrastructure.Postgres.Portal;
 /// <summary>Portal side of the master store (Sprint 10 Step 3). Every query and write is limited to the caller's business.</summary>
 internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStore
 {
+    /// <summary>A deleted record keeps its place as a short note with this field, so that no counter brings it back (docs/SPRINT-28.md).</summary>
+    private const string DeletedMark = "deletedAt";
+
     public async Task<(IReadOnlyList<PortalProductRow> Rows, int Total)> ProductsAsync(Guid tenantId, PortalItemQuery query, int skip, int take,
         CancellationToken cancellationToken = default)
     {
@@ -67,7 +75,7 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
     public async Task<(string PayloadJson, long RowVersion)?> ProductAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default)
     {
         var row = await db.MasterRecords.AsNoTracking()
-            .Where(m => m.TenantId == tenantId && m.Kind == "product" && m.Id == productId)
+            .Where(m => m.TenantId == tenantId && m.Kind == "product" && m.Id == productId && !EF.Functions.JsonExists(m.Payload, DeletedMark))
             .Select(m => new { m.Payload, m.RowVersion }).FirstOrDefaultAsync(cancellationToken);
         return row is null ? null : (row.Payload, row.RowVersion);
     }
@@ -125,13 +133,20 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
 
     public async Task<IReadOnlyList<PortalMasterRecord>> MasterAsync(Guid tenantId, string kind, CancellationToken cancellationToken = default)
     {
-        var rows = await db.MasterRecords.AsNoTracking().Where(m => m.TenantId == tenantId && m.Kind == kind)
+        var rows = await db.MasterRecords.AsNoTracking().Where(m => m.TenantId == tenantId && m.Kind == kind && !EF.Functions.JsonExists(m.Payload, DeletedMark))
+            .Select(m => new { m.Id, m.RowVersion, m.Payload }).ToListAsync(cancellationToken);
+        return rows.Select(r => new PortalMasterRecord(r.Id, r.RowVersion, r.Payload)).ToList();
+    }
+
+    public async Task<IReadOnlyList<PortalMasterRecord>> DeletedAsync(Guid tenantId, string kind, CancellationToken cancellationToken = default)
+    {
+        var rows = await db.MasterRecords.AsNoTracking().Where(m => m.TenantId == tenantId && m.Kind == kind && EF.Functions.JsonExists(m.Payload, DeletedMark))
             .Select(m => new { m.Id, m.RowVersion, m.Payload }).ToListAsync(cancellationToken);
         return rows.Select(r => new PortalMasterRecord(r.Id, r.RowVersion, r.Payload)).ToList();
     }
 
     public async Task<PortalMasterRecord?> MasterAsync(Guid tenantId, string kind, Guid id, CancellationToken cancellationToken = default) =>
-        await db.MasterRecords.AsNoTracking().Where(m => m.TenantId == tenantId && m.Kind == kind && m.Id == id)
+        await db.MasterRecords.AsNoTracking().Where(m => m.TenantId == tenantId && m.Kind == kind && m.Id == id && !EF.Functions.JsonExists(m.Payload, DeletedMark))
             .Select(m => new { m.Id, m.RowVersion, m.Payload }).FirstOrDefaultAsync(cancellationToken) is { } r
             ? new PortalMasterRecord(r.Id, r.RowVersion, r.Payload)
             : null;
@@ -181,6 +196,116 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
     {
         ArgumentNullException.ThrowIfNull(writes);
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await WriteAsync(tenantId, userId, writes, at, cancellationToken))
+        {
+            return false; // the transaction is rolled back on dispose
+        }
+
+        await PortalChanges.NotifyAsync(db, tenantId, null, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<PortalUse> UseAsync(Guid tenantId, string kind, Guid id, CancellationToken cancellationToken = default)
+    {
+        var onHand = 0m;
+        bool used;
+        switch (kind)
+        {
+            case "product":
+                onHand = await db.StockBalances.AsNoTracking().Where(b => b.TenantId == tenantId && b.ProductId == id).SumAsync(b => b.OnHand, cancellationToken);
+                used = await db.StockMovements.AnyAsync(m => m.TenantId == tenantId && m.ProductId == id, cancellationToken)
+                       || await db.SaleLines.AnyAsync(l => l.TenantId == tenantId && l.ProductId == id, cancellationToken)
+                       || await db.SaleReturnLines.AnyAsync(l => l.TenantId == tenantId && l.ProductId == id, cancellationToken);
+                break;
+            case "customer":
+                used = await db.CustomerLedger.AnyAsync(l => l.TenantId == tenantId && l.CustomerId == id, cancellationToken)
+                       || await db.Sales.AnyAsync(s => s.TenantId == tenantId && s.CustomerId == id, cancellationToken);
+                break;
+            case "supplier":
+                used = await db.SupplierLedger.AnyAsync(l => l.TenantId == tenantId && l.SupplierId == id, cancellationToken);
+                break;
+            default:
+                return new PortalUse(false); // no sale or stock record names a category or brand
+        }
+
+        // Whatever else a counter uploaded about it (an order, a recipe, a serial number, a record still waiting), besides the record itself.
+        var like = "%" + id.ToString("D") + "%";
+        return new PortalUse(used || (await db.Database.SqlQuery<bool>($"""
+            SELECT EXISTS (SELECT 1 FROM sync.sync_inbox WHERE tenant_id = {tenantId} AND NOT event_type = ANY ({OwnEvents}) AND payload::text LIKE {like}) AS "Value"
+            """).ToListAsync(cancellationToken))[0], onHand);
+    }
+
+    public async Task<bool> DeleteAsync(Guid tenantId, Guid userId, PortalMasterWrite mark, bool erase, IReadOnlyList<PortalMasterWrite> first, DateTimeOffset at,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+        ArgumentNullException.ThrowIfNull(first);
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        // No stock is filed while it is decided (the same lock as in reporting.file_stock_movement).
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended('stock:' || {tenantId}::text, 0))", cancellationToken);
+        if ((erase && (await UseAsync(tenantId, mark.Kind, mark.Id, cancellationToken)).Used)
+            || !await WriteAsync(tenantId, userId, [.. first, mark], at, cancellationToken))
+        {
+            return false;
+        }
+
+        var (kind, id) = (mark.Kind, mark.Id);
+        if (!erase)
+        {
+            _ = kind switch
+            {
+                "product" => await db.Products.Where(x => x.TenantId == tenantId && x.Id == id).ExecuteUpdateAsync(u => u.SetProperty(x => x.DeletedAt, at), cancellationToken),
+                "customer" => await db.Customers.Where(x => x.TenantId == tenantId && x.Id == id).ExecuteUpdateAsync(u => u.SetProperty(x => x.DeletedAt, at), cancellationToken),
+                "supplier" => await db.Suppliers.Where(x => x.TenantId == tenantId && x.Id == id).ExecuteUpdateAsync(u => u.SetProperty(x => x.DeletedAt, at), cancellationToken),
+                _ => throw new InvalidOperationException("A " + kind + " is always deleted completely."),
+            };
+        }
+        else
+        {
+            switch (kind)
+            {
+                case "product":
+                    await db.MasterRecords.Where(m => m.TenantId == tenantId && (m.Kind == "price" || m.Kind == "price_breaks") && m.ParentId == id)
+                        .ExecuteDeleteAsync(cancellationToken);
+                    await db.StockLevels.Where(l => l.TenantId == tenantId && l.ProductId == id).ExecuteDeleteAsync(cancellationToken);
+                    await db.Products.Where(x => x.TenantId == tenantId && x.Id == id).ExecuteDeleteAsync(cancellationToken);
+                    break;
+                case "category":
+                    await db.Categories.Where(x => x.TenantId == tenantId && x.Id == id).ExecuteDeleteAsync(cancellationToken);
+                    break;
+                case "customer":
+                    await db.Customers.Where(x => x.TenantId == tenantId && x.Id == id).ExecuteDeleteAsync(cancellationToken);
+                    break;
+                case "supplier":
+                    await db.Suppliers.Where(x => x.TenantId == tenantId && x.Id == id).ExecuteDeleteAsync(cancellationToken);
+                    break;
+            }
+
+            // Older copies of it: edits that lost, and for people also the details in what the counters uploaded.
+            await db.MasterConflicts.Where(c => c.TenantId == tenantId && c.Kind == kind && c.RecordId == id).ExecuteDeleteAsync(cancellationToken);
+            if (kind is "customer" or "supplier")
+            {
+                var saved = kind == "customer" ? CustomerEvents.CustomerSaved : PurchasingEvents.SupplierSaved;
+                await db.SyncInbox.Where(e => e.TenantId == tenantId && e.EventType == saved && e.AggregateId == id && e.ProcessingStatus == CloudInboxProcessing.Processed)
+                    .ExecuteUpdateAsync(u => u.SetProperty(e => e.Payload, "{}"), cancellationToken);
+            }
+        }
+
+        await PortalChanges.NotifyAsync(db, tenantId, null, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>What the devices upload when the record itself, its prices or its low-stock level are set; that is not using it.</summary>
+    private static readonly string[] OwnEvents =
+    [
+        CatalogEvents.ProductCreated, CatalogEvents.ProductUpdated, CatalogEvents.PriceSet, SalesEvents.PriceBreaksSet, InventoryEvents.ReorderLevelSet,
+        CustomerEvents.CustomerSaved, PurchasingEvents.SupplierSaved,
+    ];
+
+    private async Task<bool> WriteAsync(Guid tenantId, Guid userId, IReadOnlyList<PortalMasterWrite> writes, DateTimeOffset at, CancellationToken cancellationToken)
+    {
         foreach (var w in writes)
         {
             int changed;
@@ -207,7 +332,7 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
 
             if (changed != 1)
             {
-                return false; // the transaction is rolled back on dispose
+                return false;
             }
 
             if (w.Kind == "branch")
@@ -237,8 +362,6 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
             }
         }
 
-        await PortalChanges.NotifyAsync(db, tenantId, null, cancellationToken);
-        await tx.CommitAsync(cancellationToken);
         return true;
     }
 

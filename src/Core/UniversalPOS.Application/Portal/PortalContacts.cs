@@ -82,10 +82,17 @@ public sealed class PortalContactsHandler(IPortalCatalogStore store, IPortalQuer
             return;
         }
 
-        var wanted = string.IsNullOrWhiteSpace(code) ? NextCode(kind, all.Select(c => c.Code)) : code.Trim().ToUpperInvariant();
+        // A code is never given twice: the counters keep the one of a deleted record.
+        var gone = (await store.DeletedAsync(actor.TenantId, Kind(kind), cancellationToken)).Select(r => Read(r, kind).Code).ToList();
+        var wanted = string.IsNullOrWhiteSpace(code) ? NextCode(kind, all.Select(c => c.Code).Concat(gone)) : code.Trim().ToUpperInvariant();
         if (all.FirstOrDefault(c => string.Equals(c.Code, wanted, StringComparison.OrdinalIgnoreCase)) is { } taken)
         {
             throw new PortalCatalogException($"The code {wanted} is already used by {taken.Details.Name}.");
+        }
+
+        if (gone.Any(c => string.Equals(c, wanted, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new PortalCatalogException($"The code {wanted} belongs to a {Kind(kind)} you deleted. Type another code, or leave it empty.");
         }
 
         EnsureNameFree(kind, all, id, input);

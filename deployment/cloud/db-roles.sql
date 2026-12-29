@@ -67,7 +67,8 @@ BEGIN
        OR to_regclass('platform.store_modules') IS NULL
        OR to_regprocedure('platform.visit_open()') IS NULL OR to_regclass('portal.owner_invites') IS NULL OR to_regclass('provider.clients') IS NULL
        OR to_regclass('platform.server_errors') IS NULL OR to_regclass('reporting.stock_balances') IS NULL
-       OR to_regclass('sync.stock_holds') IS NULL OR to_regclass('reporting.portal_stock_documents') IS NULL THEN
+       OR to_regclass('sync.stock_holds') IS NULL OR to_regclass('reporting.portal_stock_documents') IS NULL
+       OR NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('reporting.products') AND attname = 'deleted_at' AND NOT attisdropped) THEN
         RETURN;
     END IF;
 
@@ -115,6 +116,9 @@ BEGIN
     GRANT UPDATE ON reporting.categories TO tm_portal;
     GRANT INSERT, UPDATE ON reporting.stock_balances, reporting.stock_levels TO tm_portal;
     GRANT INSERT, UPDATE ON reporting.customers, reporting.suppliers, organization.branches TO tm_portal;
+    -- What the owner deletes and no record ever used (docs/SPRINT-28.md). Sales, stock movements and ledgers can't be deleted by anybody.
+    GRANT DELETE ON reporting.products, reporting.categories, reporting.customers, reporting.suppliers, reporting.stock_levels, sync.master_records,
+        sync.master_conflicts TO tm_portal;
     REVOKE INSERT, UPDATE ON reporting.portal_stock_documents FROM tm_api;
     -- Last-piece check (docs/SPRINT-21.md): holds are short notes of a till's cart, not records, and are cleared by the API.
     GRANT DELETE ON sync.stock_holds TO tm_api;
@@ -164,7 +168,7 @@ BEGIN
     GRANT SELECT ON reporting.sale_payments, reporting.sale_returns, reporting.stock_movements, reporting.stock_levels, reporting.z_readings,
         reporting.units TO tm_visit;
     GRANT SELECT (id, tenant_id, branch_id, spent_on, amount, voided_at) ON reporting.expenses TO tm_visit;
-    GRANT SELECT (id, tenant_id, sku, name, type, base_unit_id, is_active) ON reporting.products TO tm_visit;
+    GRANT SELECT (id, tenant_id, sku, name, type, base_unit_id, is_active, deleted_at) ON reporting.products TO tm_visit;
     -- On top of "own business only": nothing at all without an allowed, running visit. Every table of this login gets it.
     FOR s IN SELECT format('%I.%I', n.nspname, c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
              WHERE c.relkind = 'r' AND n.nspname <> 'pg_catalog' AND n.nspname <> 'information_schema'

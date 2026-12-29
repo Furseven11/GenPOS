@@ -175,6 +175,9 @@ public sealed class CloudProductRecord
     public Guid? CategoryId { get; set; }
     public bool IsActive { get; set; }
     public long RowVersion { get; set; }
+
+    /// <summary>Deleted by the owner on the portal (docs/SPRINT-28.md): out of every list, kept for its old records.</summary>
+    public DateTimeOffset? DeletedAt { get; set; }
 }
 
 public sealed class CloudUnitRecord
@@ -192,6 +195,9 @@ public sealed class CloudCategoryRecord
     public Guid TenantId { get; set; }
     public string Name { get; set; } = null!;
     public long RowVersion { get; set; }
+
+    /// <summary>Deleted by the owner on the portal (docs/SPRINT-28.md): out of every list, kept for its old records.</summary>
+    public DateTimeOffset? DeletedAt { get; set; }
 }
 
 /// <summary>A customer (utang account). Only what the portal shows; no notes or address.</summary>
@@ -206,6 +212,9 @@ public sealed class CloudCustomerRecord
     public int TermsDays { get; set; }
     public string Status { get; set; } = null!;
     public long RowVersion { get; set; }
+
+    /// <summary>Deleted by the owner on the portal (docs/SPRINT-28.md): out of every list, kept for its old records.</summary>
+    public DateTimeOffset? DeletedAt { get; set; }
 }
 
 /// <summary>One customer ledger line: signed amount (charges positive, payments negative).</summary>
@@ -231,6 +240,9 @@ public sealed class CloudSupplierRecord
     public int TermsDays { get; set; }
     public string Status { get; set; } = null!;
     public long RowVersion { get; set; }
+
+    /// <summary>Deleted by the owner on the portal (docs/SPRINT-28.md): out of every list, kept for its old records.</summary>
+    public DateTimeOffset? DeletedAt { get; set; }
 }
 
 /// <summary>One supplier ledger line: signed amount (deliveries positive, payments negative).</summary>

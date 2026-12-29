@@ -13,6 +13,11 @@
     <a class="btn btn-primary" href="@Base/new"><Icon Name="add" /> Add @One</a>
 </div>
 
+@if (Deleted is not null)
+{
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> Deleted. Online counters follow within moments, the others on their next sync.</p>
+}
+
 @if (View is { } v)
 {
     <section class="card card--table">
@@ -76,6 +81,9 @@
 
     [SupplyParameterFromQuery(Name = "q")]
     private string? Search { get; set; }
+
+    [SupplyParameterFromQuery(Name = "deleted")]
+    private string? Deleted { get; set; }
 
     [SupplyParameterFromQuery(Name = "page")]
     private string? PageNo { get; set; }

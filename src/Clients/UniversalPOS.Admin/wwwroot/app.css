@@ -523,3 +523,9 @@ html[data-busy]::before {
 }
 .notes { margin: 0; padding-left: var(--tm-space-5); max-width: 80ch; }
 .notes li + li { margin-top: var(--tm-space-2); }
+
+/* Deleting (docs/SPRINT-28.md): the way there at the bottom of an edit page, and what the delete page lists. */
+.delete-card { display: flex; align-items: center; justify-content: space-between; gap: var(--tm-space-4); flex-wrap: wrap; margin-top: var(--tm-space-5); }
+.delete-card .card-title { margin-bottom: var(--tm-space-1); }
+.btn-delete { color: var(--tm-error-text); }
+.plain-list { margin: var(--tm-space-4) 0; padding-left: 1.25rem; display: grid; gap: var(--tm-space-2); }

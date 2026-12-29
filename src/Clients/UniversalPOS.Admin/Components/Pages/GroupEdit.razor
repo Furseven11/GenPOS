@@ -1,0 +1,175 @@
+@page "/categories/new"
+@page "/brands/new"
+@page "/categories/{Id:guid}"
+@page "/brands/{Id:guid}"
+@inject PortalGroupsHandler Handler
+@inject NavigationManager Nav
+
+<PageTitle>@Heading · TindahanMate</PageTitle>
+
+@if (NotFound)
+{
+    <h1 class="page-title">@(IsBrand ? "Brand" : "Category") not found</h1>
+    <p><a href="@Base">Back to @Base</a></p>
+}
+else
+{
+    <a class="back" href="@Base"><Icon Name="arrow_back" /> @GroupWords.Title(Kind)</a>
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">@Heading</h1>
+            <p class="muted">@(Edit is { } known ? GroupWords.Products(known.Group.Products) + ". " : string.Empty)Used by all your branches.</p>
+        </div>
+        @if (Edit is { Group.Products: > 0 } && !IsBrand) { <a class="btn btn-secondary" href="products?category=@Id"><Icon Name="products" /> See its products</a> }
+    </div>
+
+    @if (Saved || Added)
+    {
+        <p class="alert alert--ok" role="status"><Icon Name="success" /> <span>@(Added ? "Added." : "Saved.") Online counters have it within moments. <a href="@Base/new">Add another @GroupWords.One(Kind)</a></span></p>
+    }
+
+    @if (Error is not null)
+    {
+        <p class="alert alert--error" role="alert">@Error</p>
+    }
+
+    <form method="post" @formname="group" @onsubmit="SaveAsync" class="form">
+        <AntiforgeryToken />
+        <input type="hidden" name="id" value="@FormId" />
+        <input type="hidden" name="version" value="@Version" />
+        <section class="card card--narrow">
+            <label class="field">
+                <span class="field-label">Name</span>
+                <input name="name" class="input" value="@Value("name", Edit?.Group.Name)" maxlength="100" required autocomplete="off" />
+            </label>
+            @if (Parents.Count > 0)
+            {
+                <label class="field">
+                    <span class="field-label">Under another category (optional)</span>
+                    <select name="parent" class="input">
+                        <option value="">None, it stands by itself</option>
+                        @foreach (var p in Parents)
+                        {
+                            <option value="@p.Id" selected="@(Value("parent", Edit?.Group.ParentId?.ToString()) == p.Id.ToString())">@p.Name</option>
+                        }
+                    </select>
+                </label>
+            }
+            else if (Edit is { HasChildren: true } parent)
+            {
+                <input type="hidden" name="parent" value="@parent.Group.ParentId" />
+                <p class="muted small">It has sub-categories, so it stays where it is.</p>
+            }
+            @if (Edit is { } e)
+            {
+                <label class="check">
+                    <input type="checkbox" name="active" value="true" checked="@(Again ? Http.Request.Form["active"] == "true" : e.Group.IsActive)" />
+                    <span>Active (untick to hide it on the counters)</span>
+                </label>
+            }
+            <div class="button-row">
+                <button type="submit" class="btn btn-primary">@(Edit is null ? Heading : "Save")</button>
+                <a class="btn btn-secondary" href="@Base">Cancel</a>
+            </div>
+        </section>
+    </form>
+    @if (Edit is not null) { <DeleteLink Href="@($"{Base}/{Id}/delete")" What="@GroupWords.One(Kind)" /> }
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [Parameter]
+    public Guid? Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "added")]
+    private string? AddedMark { get; set; }
+
+    [SupplyParameterFromQuery(Name = "saved")]
+    private string? SavedMark { get; set; }
+
+    private PortalGroupEdit? Edit { get; set; }
+
+    private IReadOnlyList<PortalNamed> Parents { get; set; } = [];
+
+    private Guid FormId { get; set; } = Guid.CreateVersion7();
+
+    private long Version { get; set; }
+
+    private string? Error { get; set; }
+
+    private bool NotFound { get; set; }
+
+    private bool Again => HttpMethods.IsPost(Http.Request.Method);
+
+    private bool Added => AddedMark is not null && !Again;
+
+    private bool Saved => SavedMark is not null && !Again;
+
+    private PortalGroupKind Kind => GroupWords.Kind(Nav);
+
+    private bool IsBrand => Kind == PortalGroupKind.Brand;
+
+    private string Base => GroupWords.Base(Kind);
+
+    private string Heading => Edit?.Group.Name ?? "Add " + GroupWords.One(Kind);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        if (Id is not { } id)
+        {
+            Parents = await Handler.ParentsAsync(actor, Kind);
+            return;
+        }
+
+        try
+        {
+            Edit = await Handler.GetAsync(actor, Kind, id);
+            Parents = Edit.Parents;
+            Version = Edit.Group.RowVersion;
+        }
+        catch (PortalNotFoundException)
+        {
+            NotFound = true;
+        }
+    }
+
+    private string? Value(string key, string? saved) => Again ? Http.Request.Form[key].ToString() : saved;
+
+    private async Task SaveAsync()
+    {
+        if (NotFound)
+        {
+            return;
+        }
+
+        var form = Http.Request.Form;
+        FormId = Guid.TryParse(form["id"], out var formId) ? formId : FormId;
+        var actor = (await Auth).User.Actor();
+        Guid? parent = Guid.TryParse(form["parent"], out var chosen) ? chosen : null;
+        try
+        {
+            if (Edit is { } e)
+            {
+                Version = long.TryParse(form["version"], out var version) ? version : 0; // the one the page was opened with
+                await Handler.SaveAsync(actor, Kind, e.Group.Id, Version, form["name"], parent, form["active"] == "true");
+            }
+            else
+            {
+                await Handler.AddAsync(actor, Kind, FormId, form["name"], parent);
+            }
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+            return;
+        }
+
+        Nav.NavigateTo(Edit is { } done ? $"{Base}/{done.Group.Id}?saved=1" : $"{Base}/{FormId}?added=1");
+    }
+}
