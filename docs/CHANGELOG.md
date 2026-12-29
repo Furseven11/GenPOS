@@ -5,7 +5,7 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
 ## Server: new sign-in page and "Remember this device" on the owner portal (unreleased) — minor
 
-- The sign-in page shows the owner's logo large and moving, three messages about TindahanMate that take turns, and an advert with a link to the
+- The sign-in page shows the owner's logo moving, three messages about TindahanMate that take turns, and a footer link to the
   Fourseventechnology.com portfolio (docs/SPRINT-26.md).
 - *Remember this device for 30 days* at the authenticator code: after that, only the email and password in that browser. *Remembered devices* in the
   account menu lists them, forgets one, or signs out everywhere else. A new password or a reset ends all of them.

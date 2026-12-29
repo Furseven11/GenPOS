@@ -1,8 +1,9 @@
 @inherits LayoutComponentBase
 @inject NavigationManager Nav
+@inject IConfiguration Configuration
 
 @* The logo puts itself together once, when the sign-in page opens. The pages after it, and a wrong password, start with the logo complete. *@
-<div class="auth @(Opening ? "auth--opening" : null)">
+<div class="auth auth--owner @(Opening ? "auth--opening" : null)">
     <aside class="auth-side">
         <div class="auth-hero">
             <LiveLogo />
@@ -27,9 +28,8 @@
                 <rect class="auth-bar-now" x="@(i * 60 + 16)" y="@(160 - h)" width="28" height="@h" />
             }
         </svg>
-        <SignInAd />
         <div class="auth-foot">
-            <span>Fourseventechnology.com. Your trusted partner in every sale.</span>
+            <span>Fourseventechnology.com. Your trusted partner in every sale. <a href="@SignInMessages.PortfolioUrl(Configuration)" target="_blank" rel="noopener">See our portfolio</a></span>
             <label class="auth-still"><input type="checkbox" class="auth-still-box" /> <span>Stop animation</span></label>
         </div>
     </aside>
@@ -43,7 +43,7 @@
                 </div>
             </div>
             @Body
-            <SignInAd Class="auth-ad--phone" />
+            <p class="auth-maker muted small">Made by Fourseventechnology.com. <a href="@SignInMessages.PortfolioUrl(Configuration)" target="_blank" rel="noopener">See our portfolio</a></p>
         </div>
     </main>
 </div>

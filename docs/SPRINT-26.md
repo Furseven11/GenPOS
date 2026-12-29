@@ -1,13 +1,13 @@
 # Sprint 26: sign-in page and "Remember this device" on the owner portal
 
-Asked for by the owner on Dec 29, 2026: a livelier sign-in page with the logo moving, an advert with a link to the portfolio, and no authenticator
+Asked for by the owner on Dec 29, 2026: a livelier sign-in page with the logo moving, messages, a link to the portfolio, and no authenticator
 code at every sign-in. Portal only: no migration, no new package, no app update. Change class: **minor**.
 
 ## 1. Sign-in page
 
 - The logo is the owner's file, shape for shape (`LiveLogo.razor`; a test compares it with `favicon.svg`). The awnings come down, the goods appear,
   a receipt is printed. Then a new receipt every 10 seconds. *Stop animation* switches it off, and so does the reduced-motion setting of the device.
-- Three messages take turns, and a blue band advertises Fourseventechnology.com with *See our portfolio*. The words are in
+- The sign-in panel is a third of the page. Three messages take turns in the rest, and the footer links to the portfolio. The words are in
   `Portal/SignInMessages.cs`. The link is <https://fourseventechnology.com/portfolio/>; `PORTAL_PORTFOLIO_URL` in the server's `.env` changes it.
 
 ## 2. Remember this device
