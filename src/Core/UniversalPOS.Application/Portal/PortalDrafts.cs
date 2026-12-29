@@ -14,6 +14,9 @@ public sealed class PortalDraftHandler(IPortalDraftStore drafts, IAccountStore a
     public const int MaxDrafts = 50;
     private const int MaxText = 300;
 
+    /// <summary>One line can hold every serial number a delivery takes, two IMEIs each.</summary>
+    private const int MaxSerials = PortalSerials.MaxAtOnce * 40;
+
     public Task<IReadOnlyList<PortalDeliveryDraft>> ListAsync(PortalActor actor, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
@@ -38,8 +41,8 @@ public sealed class PortalDraftHandler(IPortalDraftStore drafts, IAccountStore a
             throw new PortalCatalogException("Open the page again and retry.");
         }
 
-        var lines = content.Lines.Take(PortalStockHandler.MaxLines).Select(l => new PortalDraftLine(Cut(l.Item), Cut(l.Quantity), Cut(l.Cost), Cut(l.Remark)))
-            .Where(l => l.Item.Length + l.Quantity.Length + l.Cost.Length + l.Remark.Length > 0).ToList();
+        var lines = content.Lines.Take(PortalStockHandler.MaxLines).Select(l => new PortalDraftLine(Cut(l.Item), Cut(l.Quantity), Cut(l.Cost), Cut(l.Remark), Cut(l.Serials, MaxSerials)))
+            .Where(l => l.Item.Length + l.Quantity.Length + l.Cost.Length + l.Remark.Length + l.Serials.Length > 0).ToList();
         var known = await drafts.FindAsync(actor.TenantId, id, ct);
         if (lines.Count == 0 && known is null)
         {
@@ -77,7 +80,7 @@ public sealed class PortalDraftHandler(IPortalDraftStore drafts, IAccountStore a
         return drafts.DropAsync(actor.TenantId, id, ct);
     }
 
-    private static string Cut(string? text) => text?.Trim() is { } t ? t.Length <= MaxText ? t : t[..MaxText] : string.Empty;
+    private static string Cut(string? text, int max = MaxText) => text?.Trim() is { } t ? t.Length <= max ? t : t[..max] : string.Empty;
 }
 
 public sealed class PortalDraftChangedException()

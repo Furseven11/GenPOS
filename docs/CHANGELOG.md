@@ -3,10 +3,17 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Server and app 0.41.0: items with serial numbers on the owner portal (unreleased) — minor
+
+- Products, deliveries, stock corrections and transfers on the owner portal take serial numbers and IMEIs, and a new *Serial numbers* page lists every unit with
+  its history (docs/SPRINT-38.md). Specs and warranty of a product can be set there too.
+- App fix: when a transfer was received twice and one receipt is taken back, units that the other receipt holds stay in stock.
+- New database rights for the portal (`db-roles.sql`). No migration, no new package. No change to receipts, totals or tax.
+
 ## Server: stock transfers on the owner portal (unreleased) — minor
 
 - New *Transfers* page: send stock from one branch to another, receive it, settle what is missing, and cancel (docs/SPRINT-37.md). Works together with the
-  transfers on the counters. A transfer sent from a counter is still cancelled on that counter; items with serial numbers stay on the counter for now.
+  transfers on the counters. A transfer sent from a counter is still cancelled on that counter.
 - New database right for the portal (`db-roles.sql`). No migration, no new package, no app update. No change to receipts, totals or tax.
 
 ## App 0.41.0 and server: quantity prices on the owner portal (unreleased) — minor

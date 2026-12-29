@@ -4,6 +4,8 @@ using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Catalog;
+using UniversalPOS.Application.Gadgets;
+using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Sync;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
@@ -18,8 +20,16 @@ public sealed record PortalStockView(IReadOnlyList<PortalStore> Stores, PortalSt
 /// <param name="Factor">How many base units one of it holds.</param>
 public sealed record PortalUnitChoice(Guid UnitId, string Code, decimal Factor);
 
-public sealed record PortalStockItemView(PortalStore Store, PortalStockItem Item, bool HasSerials, IReadOnlyList<PortalUnitChoice> Units,
-    IReadOnlyList<PortalStockEntry> History, IReadOnlyList<string> CountWarnings);
+/// <param name="Serials">What identifies one unit of it.</param>
+/// <param name="Here">Its units with a serial number that are in stock at this branch, newest first.</param>
+public sealed record PortalStockItemView(PortalStore Store, PortalStockItem Item, SerialTracking Serials, IReadOnlyList<PortalUnitChoice> Units,
+    IReadOnlyList<PortalStockEntry> History, IReadOnlyList<string> CountWarnings, IReadOnlyList<PortalSerialUnit> Here)
+{
+    public bool HasSerials => Serials != SerialTracking.None;
+
+    /// <summary>In stock without a serial number on the list; below zero when more are listed than there are.</summary>
+    public decimal Unlisted => HasSerials ? Item.OnHand - Here.Count : 0;
+}
 
 /// <summary>What can be picked on a delivery line: one product in one of its units.</summary>
 /// <param name="Services">The services that list it.</param>
@@ -31,18 +41,20 @@ public sealed record PortalReceiveChoice(Guid ProductId, Guid UnitId, string Lab
     public string UnitCode { get; init; } = string.Empty;
 
     public string BaseUnitCode { get; init; } = string.Empty;
+
+    /// <summary>What identifies one unit of it; the page then asks for the serial numbers.</summary>
+    public SerialTracking Serials { get; init; }
 }
 
-/// <summary>Has serial numbers, so it is received on a counter; the scan box says so.</summary>
-public sealed record PortalCounterItem(string Name, IReadOnlyList<string> Codes);
-
 public sealed record PortalReceiveForm(IReadOnlyList<PortalStore> Stores, IReadOnlyList<PortalReceiveChoice> Choices, IReadOnlyList<string> Suppliers,
-    IReadOnlyList<PortalNamed> Categories, IReadOnlyList<PortalAreaChoice> Services, IReadOnlyList<PortalCounterItem> CounterOnly);
+    IReadOnlyList<PortalNamed> Categories, IReadOnlyList<PortalAreaChoice> Services);
 
 /// <param name="Item">A label of the list, a barcode, an SKU or the exact name.</param>
 /// <param name="UnitCost">Cost of one of the picked unit, e.g. of one sack.</param>
+/// <param name="Quantity">Empty only with serial numbers: then it is as many as those.</param>
 /// <param name="Remark">Only words: the whole quantity goes into the stock.</param>
-public sealed record PortalReceiveLine(string Item, decimal Quantity, decimal UnitCost, string? Remark = null);
+/// <param name="Serials">As typed, one unit per row (<see cref="PortalSerials.Read"/>).</param>
+public sealed record PortalReceiveLine(string Item, decimal? Quantity, decimal UnitCost, string? Remark = null, string? Serials = null);
 
 public enum PortalDeliveryPaid
 {
@@ -66,9 +78,11 @@ public enum PortalCorrectionKind
     Counted = 3,
 }
 
+/// <param name="Quantity">Empty only with serial numbers: then it is as many as those.</param>
 /// <param name="Shown">The stock the page showed when the owner counted.</param>
-public sealed record PortalCorrection(Guid Id, Guid StoreId, Guid ProductId, PortalCorrectionKind Kind, Guid UnitId, decimal Quantity, decimal Shown,
-    AdjustmentReason? Reason, string? Notes);
+/// <param name="Serials">Which units are added or taken out, one per row.</param>
+public sealed record PortalCorrection(Guid Id, Guid StoreId, Guid ProductId, PortalCorrectionKind Kind, Guid UnitId, decimal? Quantity, decimal Shown,
+    AdjustmentReason? Reason, string? Notes, string? Serials = null);
 
 public sealed record PortalOpening(Guid StoreId, decimal Quantity, decimal UnitCost);
 
@@ -77,13 +91,16 @@ public sealed record PortalOpening(Guid StoreId, decimal Quantity, decimal UnitC
 /// tills' own (InventoryHandler); the changes join the store's numbered stock log, so every till of the store gets them.
 /// </summary>
 public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogStore catalog, IPortalQueries queries, IPortalAuditLog audit, IClock clock,
-    IAccountStore accounts, PortalItemFilters filters, PortalPayablesHandler payables)
+    IAccountStore accounts, PortalItemFilters filters, PortalPayablesHandler payables, IPortalSerialStore serials)
 {
     public const int PageSize = 50;
     public const int HistoryShown = 30;
     public const int DocumentsShown = 50;
     public const int MaxLines = 200;
     public const int MaxRemark = 120;
+
+    /// <summary>Units of one item at one branch that a page lists.</summary>
+    public const int MaxUnits = 5000;
     private const decimal MaxQuantity = 9_999_999m;
     private const decimal MaxCost = 99_999_999m;
 
@@ -110,8 +127,31 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         var item = await stock.ItemAsync(actor.TenantId, storeId, productId, ct) ?? throw new PortalNotFoundException("This stock item is not in your business.");
         var product = await ProductAsync(actor, productId, ct);
         var codes = await catalog.UnitsAsync(actor.TenantId, ct);
-        return new PortalStockItemView(store, item, HasSerials(product), Units(product).Select(u => new PortalUnitChoice(u.UnitId, codes.GetValueOrDefault(u.UnitId, "?"), u.Factor)).ToList(),
-            await stock.HistoryAsync(actor.TenantId, storeId, productId, HistoryShown, ct), await CountWarningsAsync(actor, storeId, ct));
+        return new PortalStockItemView(store, item, Tracking(product), Units(product).Select(u => new PortalUnitChoice(u.UnitId, codes.GetValueOrDefault(u.UnitId, "?"), u.Factor)).ToList(),
+            await stock.HistoryAsync(actor.TenantId, storeId, productId, HistoryShown, ct), await CountWarningsAsync(actor, storeId, ct),
+            Tracking(product) == SerialTracking.None ? [] : await InStockAsync(actor, store, productId, ct));
+    }
+
+    /// <summary>Units with a serial number that are in stock at a branch, also the ones set aside for a customer; newest first.</summary>
+    internal async Task<IReadOnlyList<PortalSerialUnit>> InStockAsync(PortalActor actor, PortalStore store, Guid? productId, CancellationToken ct) =>
+        PortalSerials.Units(await serials.HereAsync(actor.TenantId, store.Id, productId, null, MaxUnits, ct),
+                DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.UtcNow, PortalPeriod.Zone(store.TimeZone)).DateTime))
+            .Where(u => u.InStock).OrderByDescending(u => u.Since).ThenBy(u => u.Serial, StringComparer.Ordinal).ToList();
+
+    /// <summary>
+    /// Units that leave are named: only as many may go without a serial number as the branch has unlisted ones. A counter lets a cashier skip the scan;
+    /// here the list is on the page.
+    /// </summary>
+    private async Task EnsureNamedAsync(PortalActor actor, PortalStore store, Guid productId, string name, decimal quantity, int named, CancellationToken ct)
+    {
+        var listed = (await InStockAsync(actor, store, productId, ct)).Count;
+        var onHand = (await stock.ItemAsync(actor.TenantId, store.Id, productId, ct))?.OnHand ?? 0;
+        var unlisted = Math.Max(0, onHand - listed);
+        if (quantity <= onHand && quantity - named > unlisted) // more than there is gets its own message
+        {
+            throw new PortalCatalogException(string.Create(CultureInfo.InvariantCulture,
+                $"{name}: choose the serial number of each unit ({named} of {quantity:0.####} chosen{(unlisted > 0 ? $"; {unlisted:0.####} in stock have none" : string.Empty)})."));
+        }
     }
 
     /// <summary>A till that has not been in touch may hold sales the server doesn't know, and a count would take them off twice.</summary>
@@ -137,8 +177,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         var choices = Choices(products, await catalog.UnitsAsync(actor.TenantId, ct), active);
         var used = choices.Select(c => c.CategoryId).ToHashSet();
         return new PortalReceiveForm(await queries.StoresAsync(actor.TenantId, ct), choices, suppliers,
-            (await catalog.CategoriesAsync(actor.TenantId, ct)).Where(c => used.Contains(c.Id)).ToList(), PortalItemFilters.Services(active),
-            products.Where(p => HasSerials(p.Product)).Select(p => new PortalCounterItem(p.Product.Name, [.. p.Product.Barcodes.Select(b => b.Code), p.Product.Sku])).ToList());
+            (await catalog.CategoriesAsync(actor.TenantId, ct)).Where(c => used.Contains(c.Id)).ToList(), PortalItemFilters.Services(active));
     }
 
     /// <returns>The document's number.</returns>
@@ -162,24 +201,28 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         var units = await UnitInfoAsync(actor, ct);
         var choices = Choices(products, units.ToDictionary(u => u.Key, u => u.Value.Code), BusinessArea.All);
         var lines = new List<PortalStockLinePost>();
+        var named = new List<PortalSerialChange>();
+        var counted = new List<PortalReceiveLine>();
+        var supplier = Clean(input.Supplier, 100, "supplier");
         foreach (var line in input.Lines)
         {
             var (product, unit) = Find(line.Item, products, choices);
-            if (HasSerials(product.Product))
-            {
-                throw new PortalCatalogException($"{product.Product.Name} has serial numbers. Receive it on a counter, where they are scanned.");
-            }
-
             CheckCost(line.UnitCost, product.Product.Name);
             var factor = Units(product.Product).First(u => u.UnitId == unit).Factor;
-            var delta = InBase(product.Product.Name, line.Quantity, unit, factor, units);
-            lines.Add(new PortalStockLinePost(Guid.CreateVersion7(), product.Id, product.Product.Name, nameof(StockMovementType.Receipt), delta, unit, line.Quantity,
+            var (quantity, received) = Counted(product.Product, line.Quantity, factor, line.Serials);
+            var delta = InBase(product.Product.Name, quantity, unit, factor, units);
+            PortalSerials.CheckCount(product.Product.Name, received.Count, delta);
+            counted.Add(line with { Quantity = quantity });
+            named.AddRange(received.Select(u => new PortalSerialChange(product.Id, product.Product.Sku, product.Product.Name, u, SerialEntryType.Received,
+                PortalSerialNeeds.NotInStock, supplier)));
+            lines.Add(new PortalStockLinePost(Guid.CreateVersion7(), product.Id, product.Product.Name, nameof(StockMovementType.Receipt), delta, unit, quantity,
                 new Money(line.UnitCost / factor).Amount, Remark: Clean(line.Remark, MaxRemark, "remark")));
         }
 
+        PortalSerials.CheckTotal(named.Count);
         return await PostAsync(actor, store, new PortalStockPost(input.Id, actor.TenantId, store.Id, actor.UserId, nameof(StockDocumentType.Delivery),
-            Clean(input.Supplier, 100, "supplier"), Clean(input.Reference, 60, "reference"), null, Clean(input.Notes, 300, "note"), lines,
-            Owed: await payables.OwedAsync(actor, store, input, ct)), "stock.received", ct);
+            supplier, Clean(input.Reference, 60, "reference"), null, Clean(input.Notes, 300, "note"), lines,
+            Owed: await payables.OwedAsync(actor, store, input with { Lines = counted }, ct), Units: named), "stock.received", ct);
     }
 
     public async Task<string> CorrectAsync(PortalActor actor, PortalCorrection input, CancellationToken ct = default)
@@ -194,16 +237,20 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             throw new PortalCatalogException($"{product.Name} is not a stock item, so it has no stock.");
         }
 
-        if (HasSerials(product))
+        var counted = input.Kind == PortalCorrectionKind.Counted;
+        // A count changes only how many there are; which units they are is put right on the list of serial numbers, as on a counter.
+        var tracking = counted ? SerialTracking.None : Tracking(product);
+        var named = tracking == SerialTracking.None ? [] : PortalSerials.Read(input.Serials, tracking, product.Name);
+        PortalSerials.CheckTotal(named.Count);
+        if (input.Quantity is null)
         {
-            throw new PortalCatalogException($"{product.Name} has serial numbers. Correct its stock on a counter, where they are scanned.");
+            input = named.Count > 0 ? input with { Quantity = named.Count, UnitId = product.BaseUnitId } : throw new PortalCatalogException("Type the quantity.");
         }
 
         var factor = Units(product).Where(u => u.UnitId == input.UnitId).Select(u => (decimal?)u.Factor).FirstOrDefault()
                      ?? throw new PortalCatalogException("Choose one of the item's units.");
         var units = await UnitInfoAsync(actor, ct);
-        var counted = input.Kind == PortalCorrectionKind.Counted;
-        var amount = InBase(product.Name, input.Quantity, input.UnitId, factor, units, zeroAllowed: counted);
+        var amount = InBase(product.Name, input.Quantity!.Value, input.UnitId, factor, units, zeroAllowed: counted);
         var delta = input.Kind switch
         {
             PortalCorrectionKind.Add => amount,
@@ -221,12 +268,22 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             throw new PortalCatalogException("Choose a reason.");
         }
 
+        PortalSerials.CheckCount(product.Name, named.Count, amount);
+        if (input.Kind == PortalCorrectionKind.TakeOut && tracking != SerialTracking.None)
+        {
+            await EnsureNamedAsync(actor, store, input.ProductId, product.Name, amount, named.Count, ct);
+        }
+
         var type = counted ? StockMovementType.CountVariance : delta > 0 ? StockMovementType.AdjustmentIn : StockMovementType.AdjustmentOut;
         var why = counted ? null : input.Reason.ToString();
         var line = new PortalStockLinePost(Guid.CreateVersion7(), input.ProductId, product.Name, type.ToString(), delta, counted ? product.BaseUnitId : input.UnitId,
-            counted ? Math.Abs(delta) : input.Quantity, null, why);
+            counted ? Math.Abs(delta) : input.Quantity.Value, null, why);
         return await PostAsync(actor, store, new PortalStockPost(input.Id, actor.TenantId, store.Id, actor.UserId,
-            counted ? nameof(StockDocumentType.Count) : nameof(StockDocumentType.Adjustment), null, null, why, Clean(input.Notes, 300, "note"), [line]), "stock.corrected", ct);
+            counted ? nameof(StockDocumentType.Count) : nameof(StockDocumentType.Adjustment), null, null, why, Clean(input.Notes, 300, "note"), [line],
+            Units: named.Select(u => delta > 0
+                ? new PortalSerialChange(input.ProductId, product.Sku, product.Name, u, SerialEntryType.Registered, PortalSerialNeeds.NotInStock, Note: InventoryHandler.ReasonText(input.Reason!.Value))
+                : new PortalSerialChange(input.ProductId, product.Sku, product.Name, u, SerialEntryType.Removed, PortalSerialNeeds.InStockHere, Note: InventoryHandler.ReasonText(input.Reason!.Value)))
+                .ToList()), "stock.corrected", ct);
     }
 
     /// <summary>The first stock of a product just added on the portal, per store.</summary>
@@ -283,8 +340,13 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
     {
         ArgumentNullException.ThrowIfNull(actor);
         var (doc, lines) = await stock.DocumentAsync(actor.TenantId, id, ct) ?? throw new PortalNotFoundException("This record is not in your business.");
-        return (doc, await StoreAsync(actor, doc.StoreId, ct), lines);
+        var store = await StoreAsync(actor, doc.StoreId, ct);
+        var units = (await serials.OfDocumentAsync(actor.TenantId, doc.StoreId, id, ct)).ToLookup(e => e.Entry.ProductId, e => Unit(e.Entry).Display);
+        var first = new HashSet<Guid>(); // an item on two lines shows its units once
+        return (doc, store, lines.Select(l => units.Contains(l.ProductId) && first.Add(l.ProductId) ? l with { Serials = units[l.ProductId].ToList() } : l).ToList());
     }
+
+    private static UnitSerial Unit(SerialEntryPayload e) => new(e.Serial, e.Serial2);
 
     /// <summary>Takes a portal document back with opposite stock changes; the original stays (nothing is ever deleted).</summary>
     public async Task<string> CancelAsync(PortalActor actor, Guid id, CancellationToken ct = default)
@@ -301,10 +363,15 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             throw new PortalCatalogException($"{doc.Number} was already cancelled by {doc.ReversedBy}.");
         }
 
+        // What it brought in leaves again (refused when a unit was sold meanwhile), what it took out comes back.
+        var note = $"Cancels {doc.Number}";
+        var units = (await serials.OfDocumentAsync(actor.TenantId, store.Id, id, ct)).Select(e => e.Entry).Select(e => e.Type == SerialEntryType.Removed
+            ? new PortalSerialChange(e.ProductId, e.Sku, e.ProductName, Unit(e), SerialEntryType.BackInStock, PortalSerialNeeds.Away, Note: note)
+            : new PortalSerialChange(e.ProductId, e.Sku, e.ProductName, Unit(e), SerialEntryType.Removed, PortalSerialNeeds.InStockHere, Note: note)).ToList();
         return await PostAsync(actor, store, new PortalStockPost(Guid.CreateVersion7(), actor.TenantId, store.Id, actor.UserId, doc.Type, doc.Supplier, doc.Reference,
-            doc.Reason, $"Cancels {doc.Number}", lines.Select(l => new PortalStockLinePost(Guid.CreateVersion7(), l.ProductId, l.Name, l.Type, -l.Delta,
+            doc.Reason, note, lines.Select(l => new PortalStockLinePost(Guid.CreateVersion7(), l.ProductId, l.Name, l.Type, -l.Delta,
                 l.UnitId ?? Guid.Empty, l.QuantityEntered ?? Math.Abs(l.Delta), l.UnitCost, doc.Reason, l.MovementId)).ToList(), doc.Id,
-            Owed: await payables.TakenBackAsync(actor, doc, ct)), "stock.cancelled", ct);
+            Owed: await payables.TakenBackAsync(actor, doc, ct), Units: units), "stock.cancelled", ct);
     }
 
     private async Task<string> PostAsync(PortalActor actor, PortalStore store, PortalStockPost post, string action, CancellationToken ct)
@@ -331,25 +398,37 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
     }
 
     /// <summary>What was typed or scanned on the lines of a transfer, as items in their units.</summary>
-    internal async Task<IReadOnlyList<StockTransferLine>> TransferLinesAsync(PortalActor actor, IReadOnlyList<PortalTransferLine> lines, CancellationToken ct)
+    internal async Task<IReadOnlyList<StockTransferLine>> TransferLinesAsync(PortalActor actor, PortalStore from, IReadOnlyList<PortalTransferLine> lines, CancellationToken ct)
     {
         var products = await StockProductsAsync(actor, ct);
         var units = await UnitInfoAsync(actor, ct);
         var choices = Choices(products, units.ToDictionary(u => u.Key, u => u.Value.Code), BusinessArea.All);
-        return lines.Select(line =>
+        var result = lines.Select(line =>
         {
             var (product, unit) = Find(line.Item, products, choices);
             var p = product.Product;
-            if (HasSerials(p))
-            {
-                throw new PortalCatalogException($"{p.Name} has serial numbers. Send it from a counter, where they are scanned.");
-            }
-
             var factor = Units(p).First(u => u.UnitId == unit).Factor;
-            var quantity = InBase(p.Name, line.Quantity, unit, factor, units);
+            var (typed, named) = Counted(p, line.Quantity, factor, line.Serials);
+            var quantity = InBase(p.Name, typed, unit, factor, units);
+            PortalSerials.CheckCount(p.Name, named.Count, quantity);
             return new StockTransferLine(product.Id, p.Sku, p.Name, unit, units.GetValueOrDefault(unit)?.Code ?? "?", new Quantity(factor),
-                units.GetValueOrDefault(p.BaseUnitId)?.Code ?? "?", new Quantity(quantity), Money.Zero);
+                units.GetValueOrDefault(p.BaseUnitId)?.Code ?? "?", new Quantity(quantity), Money.Zero, named.Select(u => u.Text).ToList());
         }).ToList();
+        PortalSerials.CheckTotal(result.Sum(l => l.Serials.Count));
+        var tracked = products.Where(p => Tracking(p.Product) != SerialTracking.None).Select(p => p.Id).ToHashSet();
+        foreach (var item in result.Where(l => tracked.Contains(l.ProductId)).GroupBy(l => l.ProductId))
+        {
+            await EnsureNamedAsync(actor, from, item.Key, item.First().ProductName, item.Sum(l => l.QuantityInBase.Value), item.Sum(l => l.Serials.Count), ct);
+        }
+
+        return result;
+    }
+
+    /// <summary>The quantity as typed, or as many as there are serial numbers; and those, checked for this item.</summary>
+    private static (decimal Quantity, IReadOnlyList<UnitSerial> Units) Counted(RemoteProduct p, decimal? typed, decimal factor, string? serials)
+    {
+        var units = Tracking(p) == SerialTracking.None ? [] : PortalSerials.Read(serials, Tracking(p), p.Name);
+        return (typed ?? (units.Count > 0 ? units.Count / factor : throw new PortalCatalogException($"Type the quantity of {p.Name}.")), units);
     }
 
     private async Task<PortalStore> StoreAsync(PortalActor actor, Guid storeId, CancellationToken ct) =>
@@ -381,7 +460,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
     }
 
     private static List<PortalReceiveChoice> Choices(IReadOnlyList<StockProduct> products, IReadOnlyDictionary<Guid, string> codes, BusinessArea active) =>
-        products.Where(p => !HasSerials(p.Product)).SelectMany(p => Units(p.Product).Select(u =>
+        products.SelectMany(p => Units(p.Product).Select(u =>
         {
             var unit = codes.GetValueOrDefault(u.UnitId, "?");
             var holds = u.UnitId == p.Product.BaseUnitId ? unit : $"{unit} of {Num(u.Factor)} {codes.GetValueOrDefault(p.Product.BaseUnitId, "?")}";
@@ -389,7 +468,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
                 (p.Areas & active) == 0 ? active : p.Areas & active,
                 [.. p.Product.Barcodes.Where(b => b.UnitId == u.UnitId).Select(b => b.Code), .. Units(p.Product).Count() == 1 ? [p.Product.Sku] : Array.Empty<string>()])
             {
-                Factor = u.Factor, UnitCode = unit, BaseUnitCode = codes.GetValueOrDefault(p.Product.BaseUnitId, "?"),
+                Serials = Tracking(p.Product), Factor = u.Factor, UnitCode = unit, BaseUnitCode = codes.GetValueOrDefault(p.Product.BaseUnitId, "?"),
             };
         })).ToList();
 
@@ -426,7 +505,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
     private static IEnumerable<(Guid UnitId, decimal Factor)> Units(RemoteProduct p) =>
         new[] { (p.BaseUnitId, 1m) }.Concat(p.Units.Where(u => u.UnitId != p.BaseUnitId).Select(u => (u.UnitId, u.QuantityInBase.Value)));
 
-    private static bool HasSerials(RemoteProduct p) => p.Gadget is { Serials: not SerialTracking.None };
+    private static SerialTracking Tracking(RemoteProduct p) => p.Gadget?.Serials ?? SerialTracking.None;
 
     private async Task<Dictionary<Guid, PortalUnit>> UnitInfoAsync(PortalActor actor, CancellationToken ct) =>
         (await PortalUnit.ListAsync(catalog, actor.TenantId, ct)).ToDictionary(u => u.Id);

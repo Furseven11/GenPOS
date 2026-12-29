@@ -23,7 +23,7 @@ internal sealed class PortalTransferStore(CloudDbContext db) : IPortalTransferSt
         ArgumentNullException.ThrowIfNull(decide);
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        // First the stock, then the transfers. Nothing else holds both, so two programs can't wait for each other.
+        // First the stock, then the transfers, then the serial numbers. Nothing else holds more than one, so two programs can't wait for each other.
         await PortalSupplierStore.LockAsync(db, tenantId, cancellationToken);
         await CloudTransferStore.LockAsync(db, tenantId, cancellationToken);
         if (await db.TransferEvents.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.Id == eventId, cancellationToken))
@@ -47,6 +47,7 @@ internal sealed class PortalTransferStore(CloudDbContext db) : IPortalTransferSt
                 """, cancellationToken);
         }
 
+        await PortalSerialStore.WriteAsync(db, tenantId, step.Units, step.Event.OccurredAt, cancellationToken);
         if (step.Movements.Count > 0)
         {
             await PortalChanges.NotifyAsync(db, tenantId, stockStoreId, cancellationToken);

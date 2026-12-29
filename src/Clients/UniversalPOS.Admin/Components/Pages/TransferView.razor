@@ -48,6 +48,7 @@ else if (View is { } v)
                             <td><div><a class="row-link" href="@($"stock/{t.FromBranchId}/{l.ProductId}")">@l.ProductName</a>
                                 @if (l.PutBack.Value > 0) { <div class="muted small">Put back: @TransferWords.Quantity(l, l.PutBack.Value)</div> }
                                 @if (l.Lost.Value > 0) { <div class="muted small">Lost: @TransferWords.Quantity(l, l.Lost.Value)</div> }
+                                @if (l.Serials.Count > 0) { <SerialList Serials="l.Serials.Select(TransferWords.Unit)" /> }
                             </div></td>
                             <td class="num" data-label="Sent">@TransferWords.Quantity(l, l.QuantityInBase.Value)</td>
                             <td class="num" data-label="Received">@(l.Received.Value > 0 ? TransferWords.Quantity(l, l.Received.Value) : "—")</td>
@@ -61,11 +62,6 @@ else if (View is { } v)
         </div>
         @if (t.Notes is not null) { <p class="small">Note: @t.Notes</p> }
     </section>
-
-    @if (v.HasSerials && v.CanChange && (t.CanReceive || t.Problem != StockTransferProblem.None))
-    {
-        <p class="alert alert--info after">This transfer has items with serial numbers. Receive or settle it on a counter, where they are scanned.</p>
-    }
 
     @if (v.CanSettle)
     {
@@ -128,6 +124,7 @@ else if (View is { } v)
                             <td>@Fmt.When(e.OccurredAt, Zone)</td>
                             <td>@TransferWords.Step(e, t.IsReversed(e))</td>
                             <td>@TransferWords.Items(t, e)
+                                @if (e.Lines.Any(l => l.Serials.Count > 0)) { <SerialList Serials="e.Lines.SelectMany(l => l.Serials).Select(TransferWords.Unit)" /> }
                                 @if (e.Note is not null) { <div class="muted small">@e.Note</div> }
                                 @if (v.CanTakeBack(e))
                                 {
@@ -219,6 +216,13 @@ else if (View is { } v)
             <tbody>
                 @foreach (var l in v.Transfer.Lines.Where(l => l.Open.Value > 0))
                 {
+                    var units = v.Transfer.SerialsOpen(l.LineNumber);
+                    if (units.Count > 0)
+                    {
+                        @UnitBoxes(l, units, handler)
+                        continue;
+                    }
+
                     var inUnit = l.Open.Value / l.UnitSize.Value;
                     var even = decimal.Round(inUnit, 3) == inUnit;
                     <tr>
@@ -231,11 +235,38 @@ else if (View is { } v)
         </table>
     </div>;
 
+    /// <summary>An item with serial numbers: a tick for each unit, and a box for the ones that were sent without a number.</summary>
+    private RenderFragment UnitBoxes(StockTransferLine l, IReadOnlyList<string> units, string handler) =>
+        @<tr class="units-row">
+            <td colspan="3">
+                <fieldset class="field field--set">
+                    <legend>@l.ProductName <span class="muted small">of @TransferWords.Quantity(l, l.Open.Value). @(handler == "receive" ? "Untick a unit that did not arrive." : "Untick a unit this is not about.")</span></legend>
+                    <input type="hidden" name="@($"units.{l.LineNumber}")" value="1" />
+                    <div class="unit-pick">
+                        @foreach (var u in units)
+                        {
+                            <label class="check"><input type="checkbox" name="@($"serial.{l.LineNumber}")" value="@u" checked="@Ticked(handler, l.LineNumber, u)" /> <span class="serial">@TransferWords.Unit(u)</span></label>
+                        }
+                    </div>
+                    @if (l.Open.Value > units.Count)
+                    {
+                        <label class="check unit-rest"><input name="@($"quantity.{l.LineNumber}")" class="input input--num" inputmode="decimal" value="@(Typed(handler, $"quantity.{l.LineNumber}") ?? FormNumbers.Text(l.Open.Value - units.Count))" autocomplete="off" /> <span>more without a serial number, of @FormNumbers.Text(l.Open.Value - units.Count)</span></label>
+                    }
+                </fieldset>
+            </td>
+        </tr>;
+
+    private bool Ticked(string handler, int line, string unit) =>
+        Typed(handler, $"units.{line}") is null || Http.Request.Form[$"serial.{line}"].Contains(unit);
+
     private PortalTransferCount Count(bool moreComing)
     {
         var form = Http.Request.Form;
-        var lines = View!.Transfer.Lines.Where(l => form[$"quantity.{l.LineNumber}"].ToString().Trim().Length > 0)
-            .Select(l => new PortalTransferQuantity(l.LineNumber, FormNumbers.Read(form[$"quantity.{l.LineNumber}"], "the quantity")!.Value, form[$"base.{l.LineNumber}"] == "1")).ToList();
+        var named = View!.Transfer.Lines.Where(l => form.ContainsKey($"units.{l.LineNumber}")).Select(l => (Line: l.LineNumber,
+                Units: form[$"serial.{l.LineNumber}"].OfType<string>().ToList(), Others: FormNumbers.Read(form[$"quantity.{l.LineNumber}"], "the quantity") ?? 0))
+            .Where(x => x.Units.Count > 0 || x.Others != 0).Select(x => new PortalTransferQuantity(x.Line, x.Units.Count + x.Others, true, x.Units));
+        var lines = View.Transfer.Lines.Where(l => !form.ContainsKey($"units.{l.LineNumber}")).Where(l => form[$"quantity.{l.LineNumber}"].ToString().Trim().Length > 0)
+            .Select(l => new PortalTransferQuantity(l.LineNumber, FormNumbers.Read(form[$"quantity.{l.LineNumber}"], "the quantity")!.Value, form[$"base.{l.LineNumber}"] == "1")).Concat(named).ToList();
         return new PortalTransferCount(Step, Id, lines, moreComing, form["note"]);
     }
 

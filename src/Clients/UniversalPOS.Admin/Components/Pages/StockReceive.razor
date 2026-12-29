@@ -1,4 +1,5 @@
 @page "/stock/receive"
+@using UniversalPOS.Domain.Gadgets
 @inject PortalStockHandler Handler
 @inject PortalNewProductHandler Products
 @inject PortalDraftHandler Drafts
@@ -113,7 +114,7 @@
                 <input class="input" data-scan-box autocomplete="off" maxlength="48" placeholder="Scan or type a barcode" enterkeyhint="done" aria-label="Scan or type a barcode" />
                 <p class="scan-said" data-scan-said role="status"></p>
             </div>
-            <p class="muted small">Quantity and cost can wait: the list is kept as you go. Cost is for one of the unit shown, such as one sack.</p>
+            <p class="muted small">Quantity and cost can wait: the list is kept as you go. Cost is for one of the unit shown, such as one sack.@(f.Choices.Any(c => c.Serials != SerialTracking.None) ? " After an item with serial numbers, scan the serial number of each unit." : string.Empty)</p>
             @if (f.Services.Count > 0 || f.Categories.Count > 0)
             {
                 @* Only shortens the list of suggestions; needs scripts, so it stays hidden without them. *@
@@ -146,7 +147,8 @@
                             var n = i;
                             <tr>
                                 <td class="line-item" data-label="Item and unit"><input name="@($"item.{n}")" class="input" list="items" value="@Typed($"item.{n}")" maxlength="250" autocomplete="off" data-next data-item aria-label="Item" />
-                                    <button type="button" class="line-remove" data-line-remove hidden aria-label="Remove this item from the list"><Icon Name="close" /></button></td>
+                                    <button type="button" class="line-remove" data-line-remove hidden aria-label="Remove this item from the list"><Icon Name="close" /></button>
+                                    <LineSerials Line="n" Value="@Typed($"serials.{n}")" /></td>
                                 <td data-label="Quantity" class="num"><input name="@($"quantity.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"quantity.{n}")" autofocus="@(n == FocusLine)" autocomplete="off" data-next aria-label="Quantity" /></td>
                                 <td data-label="Cost of one (₱)" class="num"><input name="@($"cost.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"cost.{n}")" autocomplete="off" data-next aria-label="Cost of one" /></td>
                                 <td data-label="Remark"><input name="@($"remark.{n}")" class="input" value="@Typed($"remark.{n}")" maxlength="@PortalStockHandler.MaxRemark" autocomplete="off" data-next data-skip aria-label="Remark" /></td>
@@ -156,10 +158,7 @@
                 </table>
             </div>
             <datalist id="items">
-                @foreach (var c in f.Choices) { <option value="@c.Label" data-category="@(c.CategoryId?.ToString() ?? PortalServices.NoCategory)" data-services="@PortalServices.KeyList(c.Services)" data-codes="@string.Join('\n', c.Codes)"></option> }
-            </datalist>
-            <datalist id="counter-items">
-                @foreach (var c in f.CounterOnly) { <option value="@c.Name" data-codes="@string.Join('\n', c.Codes)"></option> }
+                @foreach (var c in f.Choices) { <option value="@c.Label" data-category="@(c.CategoryId?.ToString() ?? PortalServices.NoCategory)" data-services="@PortalServices.KeyList(c.Services)" data-codes="@string.Join('\n', c.Codes)" data-product="@c.ProductId" data-serials="@(c.Serials == SerialTracking.None ? null : c.Serials)" data-factor="@c.Factor.ToString(CultureInfo.InvariantCulture)"></option> }
             </datalist>
         </section>
         <section class="card pay-card">
@@ -319,7 +318,7 @@
         (PageId, Basis) = (DeliveryKeep.Id(form, "page") ?? PageId, DeliveryKeep.Id(form, "basis"));
         for (var i = 0; i < PortalStockHandler.MaxLines; i++)
         {
-            if ($"{form[$"item.{i}"]}{form[$"quantity.{i}"]}{form[$"cost.{i}"]}{form[$"remark.{i}"]}".Trim().Length > 0)
+            if ($"{form[$"item.{i}"]}{form[$"quantity.{i}"]}{form[$"cost.{i}"]}{form[$"remark.{i}"]}{form[$"serials.{i}"]}".Trim().Length > 0)
             {
                 Rows = Math.Min(PortalStockHandler.MaxLines, Math.Max(Rows, i + 2));
             }
@@ -355,8 +354,8 @@
             for (var i = 0; i < PortalStockHandler.MaxLines; i++)
             {
                 var (item, quantity, cost) = (form[$"item.{i}"].ToString().Trim(), form[$"quantity.{i}"].ToString(), form[$"cost.{i}"].ToString());
-                var remark = form[$"remark.{i}"].ToString().Trim();
-                if (item.Length + quantity.Trim().Length + cost.Trim().Length + remark.Length == 0)
+                var (remark, serials) = (form[$"remark.{i}"].ToString().Trim(), form[$"serials.{i}"].ToString().Trim());
+                if (item.Length + quantity.Trim().Length + cost.Trim().Length + remark.Length + serials.Length == 0)
                 {
                     continue;
                 }
@@ -366,8 +365,8 @@
                     throw new PortalCatalogException($"Choose the item on line {i + 1}.");
                 }
 
-                lines.Add(new PortalReceiveLine(item, FormNumbers.Read(quantity, "the quantity") ?? throw new PortalCatalogException($"Type the quantity of {item}."),
-                    FormNumbers.Read(cost, "the cost") ?? throw new PortalCatalogException($"Type the cost of {item} (0 when it was free)."), remark));
+                lines.Add(new PortalReceiveLine(item, FormNumbers.Read(quantity, "the quantity"),
+                    FormNumbers.Read(cost, "the cost") ?? throw new PortalCatalogException($"Type the cost of {item} (0 when it was free)."), remark, serials));
             }
 
             if (!Guid.TryParse(form["store"], out var store))

@@ -27,7 +27,7 @@ needs one new database right (`db-roles.sql`).
 
 ## Limits
 
-- Items with serial numbers are sent, received and settled on a counter until the next portal task.
+- Items with serial numbers: added in docs/SPRINT-38.md.
 - No drafts on the portal. The slip for the driver is printed on a counter of the sending branch.
 - Two people receiving the same goods, one here and one on a counter that is offline, is found when the counter syncs; it shows as "received twice".
 

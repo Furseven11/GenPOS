@@ -1,0 +1,144 @@
+@page "/serials/unit"
+@inject PortalSerialHandler Handler
+
+<PageTitle>Serial number · TindahanMate</PageTitle>
+
+<a class="back" href="serials"><Icon Name="arrow_back" /> Serial numbers</a>
+@if (NotFound)
+{
+    <h1 class="page-title">Serial number not found</h1>
+}
+else if (View is { } v)
+{
+    var u = v.Unit;
+    var zone = PortalPeriod.Zone(v.Store.TimeZone);
+    <div class="page-head">
+        <div>
+            <h1 class="page-title serial">@u.Display</h1>
+            <p class="muted"><a href="@($"stock/{u.StoreId}/{u.ProductId}")">@u.ProductName</a>, at @u.StoreName</p>
+        </div>
+        <Badge Kind="@SerialWords.Kind(u)" Text="@(u.Problem ?? SerialWords.State(u.State))" />
+    </div>
+    @if (Message is not null) { <p class="alert alert--ok" role="status"><Icon Name="success" /> @Message</p> }
+    @if (Error is not null) { <p class="alert alert--error" role="alert">@Error</p> }
+
+    <section class="card card--table">
+        <dl class="facts">
+            @if (u.Supplier is not null) { <div><dt>Came from</dt><dd>@u.Supplier</dd></div> }
+            @if (u.SaleNumber is not null) { <div><dt>Sale</dt><dd>@u.SaleNumber@(u.SoldAt is { } at ? ", " + Fmt.When(at, zone) : string.Empty)</dd></div> }
+            @if (u.Customer is not null) { <div><dt>Customer</dt><dd>@u.Customer</dd></div> }
+            @if (u.Warranty is not null) { <div><dt>Warranty</dt><dd>@u.Warranty</dd></div> }
+        </dl>
+        <h2 class="card-title">What happened</h2>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Details</th><th scope="col" class="wide">Who</th></tr></thead>
+                <tbody>
+                    @foreach (var s in u.Steps)
+                    {
+                        <tr>
+                            <td>@Fmt.When(s.At, zone)</td>
+                            <td>@s.What</td>
+                            <td>@string.Join(", ", new[] { s.Number, s.Party, s.Note }.OfType<string>())</td>
+                            <td class="wide">@s.Who</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    @if (v.CanChange && u.NeedsCheck)
+    {
+        <section class="card card--narrow after">
+            <h2 class="card-title">Sold without being scanned in</h2>
+            <p class="small muted">This unit was sold, but no delivery brought it in. Check that the serial number is right, then mark it as checked.</p>
+            <form method="post" @formname="check" @onsubmit="CheckAsync" class="form">
+                <AntiforgeryToken />
+                <label class="field">
+                    <span class="field-label">Note (optional)</span>
+                    <input name="note" class="input" maxlength="200" autocomplete="off" />
+                </label>
+                <button type="submit" class="btn btn-primary">Mark as checked</button>
+            </form>
+        </section>
+    }
+    @if (v.CanChange && u.State == UniversalPOS.Domain.Gadgets.SerialState.InStock)
+    {
+        <section class="card card--narrow after">
+            <h2 class="card-title">Typed wrong, or no longer here?</h2>
+            <p class="small muted">This takes the serial number off the list. The quantity in stock stays as it is. For a broken or lost unit, use Take out on <a href="@($"stock/{u.StoreId}/{u.ProductId}")">the item's stock page</a>.</p>
+            <form method="post" @formname="off" @onsubmit="TakeOffAsync" class="form">
+                <AntiforgeryToken />
+                <label class="field">
+                    <span class="field-label">Reason</span>
+                    <input name="reason" class="input" maxlength="200" required autocomplete="off" />
+                </label>
+                <button type="submit" class="btn btn-danger">Take off the list</button>
+            </form>
+        </section>
+    }
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "store")]
+    private string? StoreText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "item")]
+    private string? ItemText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "sn")]
+    private string? Serial { get; set; }
+
+    private PortalSerialView? View { get; set; }
+
+    private bool NotFound { get; set; }
+
+    private string? Message { get; set; }
+
+    private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            View = await Handler.GetAsync((await Auth).User.Actor(), Address.Id(StoreText) ?? Guid.Empty, Address.Id(ItemText) ?? Guid.Empty, Serial);
+        }
+        catch (PortalNotFoundException)
+        {
+            NotFound = true;
+        }
+    }
+
+    private Task CheckAsync() => DoAsync((actor, u) => Handler.CheckAsync(actor, u.StoreId, u.ProductId, u.Serial, Http.Request.Form["note"]), "Marked as checked.");
+
+    private Task TakeOffAsync() => DoAsync((actor, u) => Handler.TakeOffAsync(actor, u.StoreId, u.ProductId, u.Serial, Http.Request.Form["reason"]), "Taken off the list.");
+
+    private async Task DoAsync(Func<PortalActor, PortalSerialUnit, Task> step, string done)
+    {
+        if (View is not { } v)
+        {
+            return;
+        }
+
+        try
+        {
+            await step((await Auth).User.Actor(), v.Unit);
+            Message = done;
+        }
+        catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
+        {
+            Error = ex.Message;
+        }
+
+        await LoadAsync();
+    }
+}

@@ -261,7 +261,7 @@
         if (!body || !body.lastElementChild.contains(e.target) || body.children.length >= Number(body.dataset.grow)) { return; }
         const row = body.lastElementChild.cloneNode(true);
         row.querySelectorAll('[data-line-new]').forEach(function (x) { x.remove(); });
-        row.querySelectorAll('input, select').forEach(function (box) {
+        row.querySelectorAll('input, select, textarea').forEach(function (box) {
             if (box.matches('select')) { box.selectedIndex = 0; } else { box.value = ''; }
             box.name = box.name.replace(/\d+$/, String(body.children.length));
         });

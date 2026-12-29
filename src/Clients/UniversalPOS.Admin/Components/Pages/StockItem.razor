@@ -1,6 +1,8 @@
 @page "/stock/{Store:guid}/{Id:guid}"
+@using UniversalPOS.Domain.Gadgets
 @using UniversalPOS.Domain.Inventory
 @inject PortalStockHandler Handler
+@inject PortalSerialHandler Serials
 
 <PageTitle>Stock of an item · TindahanMate</PageTitle>
 
@@ -66,12 +68,6 @@ else if (View is { } v)
             </section>
             <section class="card" id="correct" data-popup-part data-tab="Correct stock">
                 <h2 class="card-title page-only">Correct stock</h2>
-                @if (v.HasSerials)
-                {
-                    <p class="small">This item has serial numbers. Correct its stock on a counter, where they are scanned.</p>
-                }
-                else
-                {
                     @if (v.CountWarnings.Count > 0)
                     {
                         <p class="alert alert--info small before">@string.Join(", ", v.CountWarnings) @(v.CountWarnings.Count == 1 ? "has" : "have") not synced in the last minutes. Before using a count, sync @(v.CountWarnings.Count == 1 ? "it" : "them") first and open this again.</p>
@@ -88,10 +84,27 @@ else if (View is { } v)
                                 <option value="TakeOut" selected="@Chosen("kind", "TakeOut")">Take out</option>
                             </select>
                         </label>
+                        @if (v.HasSerials)
+                        {
+                            <label class="field when-add">
+                                <span class="field-label">Serial numbers, one unit per row</span>
+                                <textarea name="serials" class="input input--lines" rows="3" autocomplete="off" autocapitalize="characters" spellcheck="false">@Typed("serials")</textarea>
+                            </label>
+                            <fieldset class="field field--set when-out">
+                                <legend class="field-label">Which units?</legend>
+                                <div class="unit-pick">
+                                    @foreach (var u in v.Here.Where(u => u.State == SerialState.InStock))
+                                    {
+                                        <label class="check"><input type="checkbox" name="unitout" value="@u.Display" checked="@(Error is not null && Http.Request.Form["unitout"].Contains(u.Display))" /> <span class="serial">@u.Display</span></label>
+                                    }
+                                    @if (v.Here.All(u => u.State != SerialState.InStock)) { <p class="muted small">No serial numbers are listed here.</p> }
+                                </div>
+                            </fieldset>
+                        }
                         <div class="pair">
                         <label class="field">
                             <span class="field-label">Quantity</span>
-                            <input name="quantity" class="input" inputmode="decimal" value="@Typed("quantity")" required autocomplete="off" />
+                            <input name="quantity" class="input" inputmode="decimal" value="@Typed("quantity")" required="@(!v.HasSerials)" autocomplete="off" />
                         </label>
                         <label class="field">
                             <span class="field-label">Unit</span>
@@ -103,6 +116,12 @@ else if (View is { } v)
                             </select>
                         </label>
                         </div>
+                        @if (v.HasSerials)
+                        {
+                            <p class="muted small when-add">Leave the quantity empty to add as many as there are serial numbers.</p>
+                            <p class="muted small when-out">Leave the quantity empty to take out as many as you ticked.@(v.Unlisted > 0 ? $" {FormNumbers.Text(v.Unlisted)} in stock have no serial number listed; to take one of those out, type the whole quantity." : string.Empty)</p>
+                            <p class="muted small when-count">A count changes how many there are, not the list of serial numbers. Put that right under Serial numbers.</p>
+                        }
                         <label class="field field--reason">
                             <span class="field-label">Reason</span>
                             <select name="reason" class="input">
@@ -121,8 +140,40 @@ else if (View is { } v)
                             <button type="submit" class="btn btn-primary">Save correction</button>
                         </div>
                     </form>
-                }
             </section>
+            @if (v.HasSerials)
+            {
+                <section class="card" id="serials" data-popup-part data-tab="Serial numbers">
+                    <h2 class="card-title page-only">Serial numbers in stock (@v.Here.Count)</h2>
+                    @if (v.Unlisted != 0)
+                    {
+                        <p class="alert alert--info small">@(v.Unlisted > 0
+                            ? $"{FormNumbers.Text(v.Unlisted)} of {FormNumbers.Text(v.Item.OnHand)} in stock have no serial number yet. Add them below."
+                            : $"{v.Here.Count} are listed but {FormNumbers.Text(v.Item.OnHand)} are in stock. Open a unit that is no longer there and take it off the list.")</p>
+                    }
+                    @if (v.Here.Count > 0)
+                    {
+                        <ul class="units">
+                            @foreach (var u in v.Here)
+                            {
+                                <li><a class="serial" href="@SerialWords.Href(u)">@u.Display</a> <span class="muted small">@(u.State == SerialState.SetAside ? "Set aside" : u.Since is { } since ? "since " + Fmt.Day(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(since, Zone).DateTime)) : string.Empty)</span></li>
+                            }
+                        </ul>
+                    }
+                    <form method="post" @formname="register" @onsubmit="RegisterAsync" class="form">
+                        <AntiforgeryToken />
+                        <label class="field">
+                            <span class="field-label">Add missing serial numbers, one unit per row</span>
+                            <textarea name="missing" class="input input--lines" rows="3" autocomplete="off" autocapitalize="characters" spellcheck="false">@Typed("missing")</textarea>
+                        </label>
+                        <p class="muted small">For units that are in stock already. The quantity stays as it is.</p>
+                        <div class="button-row form-foot">
+                            <a class="btn btn-secondary popup-only" href="@($"stock?store={Store}")" data-popup-cancel>Cancel</a>
+                            <button type="submit" class="btn btn-primary">Add to the list</button>
+                        </div>
+                    </form>
+                </section>
+            }
             <section class="card" data-popup-part data-tab="Low-stock warning">
                 <h2 class="card-title page-only">Low-stock warning</h2>
                 <form method="post" @formname="level" @onsubmit="LevelAsync" class="form">
@@ -192,11 +243,27 @@ else if (View is { } v)
         {
             var number = await Handler.CorrectAsync((await Auth).User.Actor(), new PortalCorrection(Guid.TryParse(form["id"], out var id) ? id : Guid.Empty, Store, Id,
                 Enum.TryParse<PortalCorrectionKind>(form["kind"], out var kind) ? kind : 0, Guid.TryParse(form["unit"], out var unit) ? unit : Guid.Empty,
-                FormNumbers.Read(form["quantity"], "the quantity") ?? throw new PortalCatalogException("Type the quantity."),
-                FormNumbers.Read(form["shown"], "the stock") ?? 0, Enum.TryParse<AdjustmentReason>(form["reason"], out var reason) ? reason : null, form["notes"]));
+                FormNumbers.Read(form["quantity"], "the quantity"),
+                FormNumbers.Read(form["shown"], "the stock") ?? 0, Enum.TryParse<AdjustmentReason>(form["reason"], out var reason) ? reason : null, form["notes"],
+                kind == PortalCorrectionKind.TakeOut ? string.Join('\n', form["unitout"].OfType<string>()) : form["serials"].ToString()));
             Saved = $"Saved as {number}. The counters of this branch get it within moments while online.";
         }
         catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task RegisterAsync()
+    {
+        try
+        {
+            var added = await Serials.RegisterAsync((await Auth).User.Actor(), Store, Id, Http.Request.Form["missing"]);
+            Saved = added == 1 ? "1 serial number added to the list." : $"{added} serial numbers added to the list.";
+        }
+        catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
         {
             Error = ex.Message;
         }

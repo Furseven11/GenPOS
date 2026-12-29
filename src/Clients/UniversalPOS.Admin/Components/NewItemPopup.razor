@@ -74,6 +74,11 @@
                     }
                 </fieldset>
             }
+            @if (Form.Areas.Any(a => a.Area == BusinessArea.Gadgets))
+            {
+                <h3 class="field-label">Serial numbers and warranty (optional)</h3>
+                <GadgetFields Prefix="new." Again="Open && HttpMethods.IsPost(Http.Request.Method) ? Http.Request.Form : null" />
+            }
             <h3 class="field-label">Delivered in a bigger pack, such as a box or sack? (optional)</h3>
             <div class="halves">
                 <label class="field">
@@ -96,7 +101,7 @@
                     <input name="new.packcode" class="input" value="@Typed("new.packcode")" maxlength="48" autocomplete="off" data-next />
                 </label>
             </div>
-            <p class="muted small">Quantity and cost are typed on the delivery. Items with serial numbers are added on a counter.</p>
+            <p class="muted small">Quantity and cost are typed on the delivery, and serial numbers are scanned there.</p>
         </div>
         <div class="popup-foot">
             <button type="button" class="btn btn-secondary" data-popup-close>Cancel</button>
@@ -143,6 +148,6 @@
         return new PortalProductNew(One("new.id") ?? Guid.Empty, form["new.sku"].ToString(), Text("new.name") ?? throw new PortalCatalogException("Type the name."), null,
             ProductType.Stock, One("new.unit") ?? Guid.Empty, One("new.tax") ?? Guid.Empty, One("new.category"), Text("new.newcategory"),
             areas == BusinessArea.None ? null : areas, false, Text("new.barcode"), FormNumbers.Money(Text("new.price"), "the price"), new Dictionary<Guid, decimal>(),
-            packs, [], One("new.brand"), Text("new.newbrand"));
+            packs, [], One("new.brand"), Text("new.newbrand"), Gadget: GadgetFields.Read(form, "new."));
     }
 }

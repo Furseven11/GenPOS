@@ -1,4 +1,5 @@
 @page "/transfers/new"
+@using UniversalPOS.Domain.Gadgets
 @inject PortalTransferHandler Handler
 @inject NavigationManager Nav
 
@@ -44,11 +45,11 @@
 
     @if (f.From is { } from && f.Items.Choices.Count == 0)
     {
-        <section class="card after"><p class="empty">@from.Name has nothing in stock that can be sent from here.@(f.Items.CounterOnly.Count > 0 ? " Items with serial numbers are sent from a counter." : string.Empty)</p></section>
+        <section class="card after"><p class="empty">@from.Name has nothing in stock that can be sent.</p></section>
     }
     else if (f.From is { } sender)
     {
-        <form method="post" @formname="transfer" @onsubmit="SendAsync" class="form form--page after" data-receive data-serials="Send it from a counter, where they are scanned." data-unknown="@($"is not in stock at {sender.Name}.")">
+        <form method="post" @formname="transfer" @onsubmit="SendAsync" class="form form--page after" data-receive data-unknown="@($"is not in stock at {sender.Name}.")">
             <AntiforgeryToken />
             <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Send transfer</button>
             <input type="hidden" name="id" value="@FormId" />
@@ -78,7 +79,7 @@
                     <input class="input" data-scan-box autocomplete="off" maxlength="48" placeholder="Scan or type a barcode" enterkeyhint="done" aria-label="Scan or type a barcode" />
                     <p class="scan-said" data-scan-said role="status"></p>
                 </div>
-                <p class="muted small">Only items that @sender.Name has in stock are on the list.</p>
+                <p class="muted small">Only items that @sender.Name has in stock are on the list.@(f.Units.Count > 0 ? " For an item with serial numbers, choose or scan each unit that goes." : string.Empty)</p>
                 @if (f.Items.Services.Count > 0 || f.Items.Categories.Count > 0)
                 {
                     <div class="filters after" data-narrow="items" hidden>
@@ -110,7 +111,8 @@
                                 var n = i;
                                 <tr>
                                     <td class="line-item" data-label="Item and unit"><input name="@($"item.{n}")" class="input" list="items" value="@Typed($"item.{n}")" maxlength="250" autocomplete="off" data-next data-item aria-label="Item" />
-                                        <button type="button" class="line-remove" data-line-remove hidden aria-label="Remove this item from the list"><Icon Name="close" /></button></td>
+                                        <button type="button" class="line-remove" data-line-remove hidden aria-label="Remove this item from the list"><Icon Name="close" /></button>
+                                        <LineSerials Line="n" Value="@Typed($"serials.{n}")" /></td>
                                     <td data-label="Quantity" class="num"><input name="@($"quantity.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"quantity.{n}")" autocomplete="off" data-next aria-label="Quantity" /></td>
                                     <td data-label="In stock"><span class="stock-here" data-stock-here>@f.InStock.GetValueOrDefault(Typed($"item.{n}") ?? string.Empty)</span></td>
                                 </tr>
@@ -119,10 +121,10 @@
                     </table>
                 </div>
                 <datalist id="items">
-                    @foreach (var c in f.Items.Choices) { <option value="@c.Label" data-stock="@f.InStock.GetValueOrDefault(c.Label)" data-category="@(c.CategoryId?.ToString() ?? PortalServices.NoCategory)" data-services="@PortalServices.KeyList(c.Services)" data-codes="@string.Join('\n', c.Codes)"></option> }
+                    @foreach (var c in f.Items.Choices) { <option value="@c.Label" data-stock="@f.InStock.GetValueOrDefault(c.Label)" data-category="@(c.CategoryId?.ToString() ?? PortalServices.NoCategory)" data-services="@PortalServices.KeyList(c.Services)" data-codes="@string.Join('\n', c.Codes)" data-product="@c.ProductId" data-serials="@(c.Serials == SerialTracking.None ? null : c.Serials)" data-factor="@c.Factor.ToString(CultureInfo.InvariantCulture)"></option> }
                 </datalist>
-                <datalist id="counter-items">
-                    @foreach (var c in f.Items.CounterOnly) { <option value="@c.Name" data-codes="@string.Join('\n', c.Codes)"></option> }
+                <datalist id="units">
+                    @foreach (var u in f.Units) { <option value="@u.Display" data-product="@u.ProductId"></option> }
                 </datalist>
             </section>
             <div class="button-row savebar">
@@ -168,7 +170,7 @@
             var lines = new List<PortalTransferLine>();
             for (var i = 0; i < PortalTransferHandler.MaxLines; i++)
             {
-                var (item, quantity) = (form[$"item.{i}"].ToString().Trim(), form[$"quantity.{i}"].ToString().Trim());
+                var (item, quantity) = (form[$"item.{i}"].ToString().Trim(), form[$"quantity.{i}"].ToString().Trim() + form[$"serials.{i}"].ToString().Trim());
                 if (item.Length + quantity.Length > 0)
                 {
                     Rows = Math.Min(PortalTransferHandler.MaxLines, Math.Max(Rows, i + 2));
@@ -178,13 +180,14 @@
             for (var i = 0; i < Rows; i++)
             {
                 var (item, quantity) = (form[$"item.{i}"].ToString().Trim(), form[$"quantity.{i}"].ToString().Trim());
-                if (item.Length + quantity.Length == 0)
+                var serials = form[$"serials.{i}"].ToString().Trim();
+                if (item.Length + quantity.Length + serials.Length == 0)
                 {
                     continue;
                 }
 
                 lines.Add(new PortalTransferLine(item.Length > 0 ? item : throw new PortalCatalogException($"Choose the item on line {i + 1}."),
-                    FormNumbers.Read(quantity, "the quantity") ?? throw new PortalCatalogException($"Type the quantity of {item}.")));
+                    FormNumbers.Read(quantity, "the quantity"), serials));
             }
 
             await Handler.SendAsync((await Auth).User.Actor(), new PortalTransferNew(FormId, Address.Id(form["from"]) ?? Guid.Empty, Address.Id(form["to"]) ?? Guid.Empty,

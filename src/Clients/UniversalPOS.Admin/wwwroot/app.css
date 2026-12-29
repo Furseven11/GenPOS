@@ -745,3 +745,32 @@ form[data-picking] > :not([data-picker]), .popup:has(form[data-picking]) .popup-
   .narrow-cell { display: table-cell; }
   .setup .num { padding-right: 0; }
 }
+
+/* Serial numbers (docs/SPRINT-38.md) */
+.serial { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.card--table > .facts { margin-bottom: var(--tm-space-5); }
+.pair:where(:has(+ .field)) { margin-bottom: var(--tm-space-4); }
+.input--lines { height: auto; field-sizing: content; min-height: 80px; max-height: 320px; padding-top: 9px; padding-bottom: 9px; line-height: 1.5; resize: vertical; }
+.line-serials { margin-top: var(--tm-space-2); }
+.line-serials[hidden], .unit-pick[hidden] { display: none; }
+.line-serials > summary { display: inline-block; padding: 4px 0; font-size: var(--tm-text-sm); font-weight: 500; color: var(--tm-primary); cursor: pointer; }
+.receive-table .line-serials .input { width: 100%; padding-right: var(--tm-space-3); font-variant-numeric: tabular-nums; }
+.line-serials p { margin: 4px 0 0; }
+.line-serials p:empty { display: none; }
+.line-serials .btn { margin-top: var(--tm-space-2); }
+.line-serials--pick .input--lines { display: none; }
+.unit-pick { background: var(--tm-surface); display: flex; flex-direction: column; gap: var(--tm-space-2); max-height: 220px; overflow-y: auto; padding: var(--tm-space-3); border: 1px solid var(--tm-border); border-radius: var(--tm-radius-sm); }
+.unit-pick .check + .check { margin-top: 0; }
+.units-row fieldset legend { padding: 0 0 var(--tm-space-2); }
+.unit-rest { margin-top: var(--tm-space-3); }
+.unit-rest .input { width: 90px; min-width: 0; }
+.units { list-style: none; margin: 0 0 var(--tm-space-4); padding: 0; max-height: 260px; overflow-y: auto; font-size: var(--tm-text-sm); }
+.units li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--tm-space-3); padding: var(--tm-space-2) 0; border-top: 1px solid var(--tm-border); }
+.units li:first-child { border-top: 0; }
+.serial-list { overflow-wrap: anywhere; }
+.serial-list summary { cursor: pointer; color: var(--tm-text-2); }
+.serial-list ul { margin: 4px 0 0; padding-left: 18px; font-variant-numeric: tabular-nums; }
+.when-add, .when-out, .when-count { display: none; }
+.form:has(option[value="Add"]:checked) .when-add, .form:has(option[value="TakeOut"]:checked) .when-out, .form:has(option[value="Counted"]:checked) .when-count { display: block; }
+.form:has(option[value="Add"]:checked) .field.when-add { display: flex; }
+@media (max-width: 720px) { .unit-pick .check { min-height: 32px; } .table td .serial { font-size: var(--tm-text-xs); } }

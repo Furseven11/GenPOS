@@ -1,0 +1,85 @@
+@page "/serials"
+@inject PortalSerialHandler Handler
+
+<PageTitle>Serial numbers · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Serial numbers</h1>
+        <p class="muted">Every unit with a serial number or IMEI, in all branches. New ones are scanned when a delivery is received.</p>
+    </div>
+    <a class="btn btn-primary" href="stock/receive"><Icon Name="suppliers" /> Receive delivery</a>
+</div>
+
+@if (View is { } v)
+{
+    <section class="card card--table">
+        <div class="toolbar">
+            <form method="get" action="serials" class="filters" role="search">
+                <label for="q" class="sr-only">Serial number, IMEI or item</label>
+                <input id="q" name="q" class="input" value="@v.Search" placeholder="Serial, IMEI or item" maxlength="60" autocomplete="off" />
+                @if (v.Stores.Count > 1)
+                {
+                    <label for="store" class="sr-only">Branch</label>
+                    <select id="store" name="store" class="input" data-submit>
+                        <option value="">All branches</option>
+                        @foreach (var s in v.Stores) { <option value="@s.Id" selected="@(s.Id == v.Store?.Id)">@s.Name</option> }
+                    </select>
+                }
+                <label for="show" class="sr-only">Show</label>
+                <select id="show" name="show" class="input" data-submit>
+                    <option value="">At the branch now</option>
+                    <option value="all" selected="@(v.Show == PortalSerialShow.All)">All, also sold</option>
+                    <option value="check" selected="@(v.Show == PortalSerialShow.ToCheck)">To check</option>
+                </select>
+                <button type="submit" class="btn btn-secondary">Show</button>
+            </form>
+            <p class="toolbar-note">@if (v.More) { @("The latest ") }<strong>@Fmt.Count(v.Units.Count)</strong> @(v.Units.Count == 1 ? "unit" : "units")@(v.More ? ". Search to find others." : string.Empty)</p>
+        </div>
+        <div class="table-wrap">
+            @if (v.Units.Count > 0) { <RowHint What="a unit" Do="see its history" /> }
+            <table class="table">
+                <thead><tr><th scope="col">Serial or IMEI</th><th scope="col">Item</th><th scope="col">Status</th><th scope="col" class="wide">Branch</th><th scope="col" class="wide">Last change</th></tr></thead>
+                <tbody>
+                    @if (v.Units.Count == 0)
+                    {
+                        <tr><td colspan="5" class="empty">@Nothing(v)</td></tr>
+                    }
+                    @foreach (var u in v.Units)
+                    {
+                        <tr data-row="@($"{u.StoreId}-{u.ProductId}-{u.Serial}")">
+                            <td><a class="row-link serial" href="@SerialWords.Href(u)">@u.Display</a></td>
+                            <td>@u.ProductName<div class="muted small">@u.Sku</div></td>
+                            <td><Badge Kind="@SerialWords.Kind(u)" Text="@(u.Problem ?? SerialWords.State(u.State))" /></td>
+                            <td class="wide">@u.StoreName</td>
+                            <td class="wide">@Fmt.When(u.ChangedAt, PortalPeriod.Zone(v.TimeZone))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "store")]
+    private string? StoreText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "show")]
+    private string? ShowText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "q")]
+    private string? Search { get; set; }
+
+    private PortalSerialList? View { get; set; }
+
+    private static string Nothing(PortalSerialList v) => v.Search is not null ? "No unit with that serial number or item. Try \"All, also sold\"."
+        : v.Show == PortalSerialShow.ToCheck ? "Nothing to check."
+        : "No serial numbers yet. Turn them on in a product, then scan them when you receive a delivery.";
+
+    protected override async Task OnParametersSetAsync() => View = await Handler.ListAsync((await Auth).User.Actor(), Address.Id(StoreText),
+        ShowText switch { "all" => PortalSerialShow.All, "check" => PortalSerialShow.ToCheck, _ => PortalSerialShow.Here }, Address.Text(Search));
+}

@@ -29,6 +29,7 @@ public sealed class PortalBreakItTests(PortalFactory factory)
         {
             paths.AddRange([$"/?store={n}", $"/?period={n}", $"/sales?store={n}&period={n}", $"/products?q={n}", $"/products?page={n}",
                 $"/profit?store={n}&period={n}", $"/reports?tab={n}", $"/reports?tab=stock&store={n}", $"/reports?tab=gadgets&serial={n}", $"/reports?period={n}",
+                $"/serials?q={n}&show={n}&store={n}", $"/serials?show=all&q={n}", $"/serials/unit?store={n}&item={n}&sn={n}",
                 $"/reports/monthly.csv?month={n}", $"/reports/monthly.csv?month=2026-12&store={n}", $"/welcome?code={n}", $"/login?returnUrl={n}&google={n}"]);
         }
 

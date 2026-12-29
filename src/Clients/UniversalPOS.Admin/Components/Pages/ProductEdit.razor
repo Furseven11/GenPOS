@@ -14,7 +14,7 @@ else if (Product is { } p)
     <div class="page-head">
         <div>
             <h1 class="page-title">@p.Name</h1>
-            <p class="muted">SKU @p.Sku. Photos, serial numbers and warranty are changed on a counter.</p>
+            <p class="muted">SKU @p.Sku. Photos are changed on a counter.</p>
         </div>
         @if (p.Type == "Stock") { <a class="btn btn-secondary" href="@($"stock?q={Uri.EscapeDataString(p.Sku)}")"><Icon Name="stock" /> See stock</a> }
     </div>
@@ -104,6 +104,13 @@ else if (Product is { } p)
         </section>
 
         <div class="form-column">
+        @if (p.ShowGadget && p.Details is { } details)
+        {
+            <section class="card">
+                <h2 class="card-title">Serial numbers and warranty</h2>
+                <GadgetFields Value="details.Gadget" Again="Error is null ? null : Http.Request.Form" />
+            </section>
+        }
         <section class="card">
             <h2 class="card-title">Prices</h2>
             <p class="muted small">A new price applies from now on; earlier sales keep the price they were sold at. Leave a branch's price empty to use the all-branches price.</p>
@@ -331,7 +338,7 @@ else if (Product is { } p)
         }
 
         return new PortalProductDetails(form["sku"].ToString(), Guid.TryParse(form["tax"], out var tax) ? tax : Guid.Empty, form["override"].ToString() == "true", packs, codes,
-            form.ContainsKey("brand") ? Guid.TryParse(form["brand"], out var brand) ? brand : null : p.Details.BrandId);
+            form.ContainsKey("brand") ? Guid.TryParse(form["brand"], out var brand) ? brand : null : p.Details.BrandId, GadgetFields.Read(form));
     }
 
     private static string? Typed(string? text) => string.IsNullOrWhiteSpace(text) ? null : text;

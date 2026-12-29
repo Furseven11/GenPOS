@@ -119,6 +119,8 @@ BEGIN
     GRANT UPDATE ON reporting.categories TO tm_portal;
     -- Transfers made, received or settled on the portal (docs/SPRINT-37.md): steps are only ever added.
     GRANT INSERT ON sync.transfer_events TO tm_portal;
+    -- Serial numbers received, sent or corrected on the portal (docs/SPRINT-38.md): also only ever added.
+    GRANT INSERT ON sync.store_events, reporting.serial_entries TO tm_portal;
     GRANT INSERT, UPDATE ON reporting.stock_balances, reporting.stock_levels TO tm_portal;
     GRANT INSERT, UPDATE ON reporting.customers, reporting.suppliers, organization.branches TO tm_portal;
     -- What the owner deletes and no record ever used (docs/SPRINT-28.md). Sales, stock movements and ledgers can't be deleted by anybody.

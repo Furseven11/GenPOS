@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalSupplierStore, Portal.PortalSupplierStore>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalStockStore, Portal.PortalStockStore>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalTransferStore, Portal.PortalTransferStore>();
+        services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalSerialStore, Portal.PortalSerialStore>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalDraftStore, Portal.PortalDraftStore>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalDeviceLogs, Portal.PortalDeviceLogs>();
         return services;

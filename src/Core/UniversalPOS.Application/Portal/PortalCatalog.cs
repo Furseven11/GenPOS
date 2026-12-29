@@ -8,6 +8,7 @@ using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Domain.Sales;
 
 namespace UniversalPOS.Application.Portal;
@@ -34,7 +35,11 @@ public sealed record PortalProductEdit(
     IReadOnlyList<PortalUnit> Units,
     IReadOnlyList<PortalNamed> Brands,
     IReadOnlyList<PortalBreak> QuantityPrices,
-    IReadOnlyList<string> QuantityNotes);
+    IReadOnlyList<string> QuantityNotes)
+{
+    /// <summary>The business has Computers and gadgets, or this product already has a serial, specs or a warranty.</summary>
+    public bool ShowGadget { get; init; }
+}
 
 /// <summary>What the owner typed. Price keys are "listId:unitId"; an empty price for a store means "use the all-stores price".</summary>
 public sealed record PortalProductSave(Guid Id, long RowVersion, string Name, string? ReceiptName, Guid? CategoryId, bool IsActive,
@@ -104,11 +109,16 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         var breaks = UnitIds(p).SelectMany(u => PortalQuantityPrices.InForce(breakRows, allStores, u, now).Select(b => new PortalBreak(u, b.MinQuantity.Value, b.Price.Amount)))
             .ToList();
 
+        var details = Details(found.PayloadJson);
         return new PortalProductEdit(productId, found.RowVersion, Str(p, "sku") ?? string.Empty, Str(p, "name") ?? string.Empty, Str(p, "receiptName"),
             Id(p, "categoryId"), p["isActive"]?.GetValue<bool>() ?? true, Str(p, "type") ?? string.Empty, Id(p, "baseUnitId"),
-            await store.CategoriesAsync(actor.TenantId, cancellationToken), cells, Details(found.PayloadJson), PortalNewProductHandler.Taxes(actor.TenantId),
+            await store.CategoriesAsync(actor.TenantId, cancellationToken), cells, details, PortalNewProductHandler.Taxes(actor.TenantId),
             (await PortalUnit.ListAsync(store, actor.TenantId, cancellationToken)).Where(u => u.IsActive || UnitIds(p).Contains(u.Id)).ToList(),
-            await PortalGroupsHandler.BrandsAsync(store, actor.TenantId, cancellationToken), breaks, PortalQuantityPrices.Notes(cells, breaks));
+            await PortalGroupsHandler.BrandsAsync(store, actor.TenantId, cancellationToken), breaks, PortalQuantityPrices.Notes(cells, breaks))
+        {
+            ShowGadget = details?.Gadget is { } g && (g != new PortalGadget(SerialTracking.None, null, null, null, null)
+                || ((await accounts.ForTenantAsync(actor.TenantId, cancellationToken))?.Bought(PlanFeatures.Gadgets, now) ?? true)),
+        };
     }
 
     public async Task SaveAsync(PortalActor actor, PortalProductSave input, CancellationToken cancellationToken = default)
@@ -302,7 +312,8 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         using var doc = JsonDocument.Parse(payload);
         return ProductPayload.Read(doc.RootElement) is not { } p ? null : new PortalProductDetails(p.Sku, p.TaxCategoryId, p.AllowPriceOverride,
             p.Units.Where(u => u.UnitId != p.BaseUnitId).Select(u => new PortalPack(u.UnitId, u.QuantityInBase.Value)).ToList(),
-            p.Barcodes.Select(b => new PortalBarcode(b.Code, b.UnitId)).ToList(), p.BrandId);
+            p.Barcodes.Select(b => new PortalBarcode(b.Code, b.UnitId)).ToList(), p.BrandId,
+            new PortalGadget(p.Gadget?.Serials ?? SerialTracking.None, p.Gadget?.Specs, p.Gadget?.Warranty?.ReplaceDays, p.Gadget?.Warranty?.Months, p.Gadget?.Warranty?.By));
     }
 
     /// <summary>Puts the packs, barcodes, SKU and tax into the record, after the devices' own rules agreed with them. The rest of the record stays.</summary>
@@ -337,6 +348,11 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
                 Units = details.Packs.Select(u => (u.UnitId, new Quantity(u.Quantity))).Prepend((old.BaseUnitId, Quantity.One)).ToList(),
                 Barcodes = details.Barcodes.Select(b => (b.Code, b.UnitId)).ToList(),
             }, 1, now);
+            if (details.Gadget is { } typed)
+            {
+                made.SetGadgetDetails(typed.Serials, typed.Specs, typed.Warranty, now);
+            }
+
             return made;
         });
         await PortalNewProductHandler.EnsureFreeAsync(store, tenantId, id, product.Sku, product.Barcodes.Select(b => b.Code), ct);
@@ -359,6 +375,29 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         if (product.AllowPriceOverride != old.AllowPriceOverride)
         {
             p["allowPriceOverride"] = product.AllowPriceOverride;
+        }
+
+        if (details.Gadget is not null)
+        {
+            var before = old.Gadget ?? new RemoteGadget(SerialTracking.None, null, null);
+            if (product.SerialTracking != before.Serials)
+            {
+                p["serialTracking"] = product.SerialTracking.ToString();
+                // An item still at the usual place of its kind moves along, as on a counter (Product.SetGadgetDetails).
+                p["areas"] = product.Areas.ToString();
+            }
+
+            if (product.Specs != before.Specs)
+            {
+                p["specs"] = product.Specs;
+            }
+
+            if (product.Warranty != before.Warranty)
+            {
+                p["warrantyReplaceDays"] = product.WarrantyReplaceDays;
+                p["warrantyMonths"] = product.WarrantyMonths;
+                p["warrantyBy"] = product.WarrantyBy?.ToString();
+            }
         }
 
         var packs = product.Units.Select(u => (u.UnitId, u.QuantityInBase)).ToHashSet();
