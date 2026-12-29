@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.EServices;
 using UniversalPOS.Contracts.Sync;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
@@ -35,6 +36,7 @@ public sealed class MasterDataApplier(
     IAppSettingsRepository settings,
     IPriceBreakRepository priceBreaks,
     IUnusedRecords unused,
+    IServiceSettingsRepository serviceSettings,
     Inventory.StockTransferApplier transfers,
     Gadgets.GadgetApplier gadgets)
 {
@@ -78,9 +80,33 @@ public sealed class MasterDataApplier(
             "branch" => await BranchAsync(tenantId, change, p, at, ct),
             "role" => await RoleAsync(tenantId, change, p, at, ct),
             "user" => await UserAsync(tenantId, change, p, at, ct),
+            ServiceSetupSync.Kind => await ServiceSetupAsync(tenantId, change, p, ct),
             Inventory.StockTransferApplier.SentKind or Inventory.StockTransferApplier.EntryKind => await transfers.ApplyAsync(change, ct),
             _ => null, // a kind this app version doesn't know yet: skip it
         };
+    }
+
+    /// <summary>The e-wallet setup of the whole business (docs/SPRINT-31.md): a new version of this device's setting, never over the old one.</summary>
+    private async Task<string?> ServiceSetupAsync(Guid tenantId, SyncChangeDto c, JsonElement p, CancellationToken ct)
+    {
+        if (await ServiceSetupSync.VersionAsync(settings, ct) >= c.RowVersion)
+        {
+            return null;
+        }
+
+        if (ServiceSetupSync.Read(p) is not { } setup)
+        {
+            return "The e-wallet setup can't be read by this version of the app. Update the app.";
+        }
+
+        setup.Validate();
+        if (!ServiceSetupSync.Same(setup, await serviceSettings.GetAsync(tenantId, ct)))
+        {
+            await serviceSettings.SaveAsync(tenantId, setup, null, ct);
+        }
+
+        await ServiceSetupSync.SetVersionAsync(settings, c.RowVersion, ct);
+        return null;
     }
 
     private async Task<string?> CustomerAsync(Guid tenantId, SyncChangeDto c, JsonElement p, DateTimeOffset at, CancellationToken ct)

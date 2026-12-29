@@ -375,6 +375,16 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                 await store.MarkServiceVoidedAsync(tenantId, Guid(root, "id") ?? e.AggregateId, Time(root, "voidedAt") ?? e.OccurredAt, ct);
                 return null;
 
+            case ServiceEvents.SettingsUpdated:
+                // Each counter has its own setup until the owner saves one for all on the portal (docs/SPRINT-31.md); the portal reads these to start from.
+                if (await store.HasMasterAsync(tenantId, ServiceSetupSync.Kind, tenantId, ct))
+                {
+                    await store.FileMasterAsync(new CloudMasterIn(e.Id, tenantId, ServiceSetupSync.Kind, tenantId, null, Long(root, "rowVersion"), root.GetRawText(),
+                        e.SourceDeviceId, clock.UtcNow), ct);
+                }
+
+                return null;
+
             case ExpenseEvents.Recorded:
                 await store.AddExpenseAsync(new CloudExpenseRow(Guid(root, "id") ?? e.AggregateId, tenantId, branchId,
                     Guid(root, "deviceId") ?? e.SourceDeviceId, Text(root, "number") ?? string.Empty,

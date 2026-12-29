@@ -536,3 +536,21 @@ html[data-busy]::before {
 .span-top + .card { margin-top: var(--tm-space-5); }
 .take-back > summary { cursor: pointer; color: var(--tm-text-2); font-size: var(--tm-text-sm); }
 .take-back form { margin-top: var(--tm-space-2); }
+
+/* Wallets and fees (docs/SPRINT-31.md): one line per kind of service; only the boxes of the chosen way show, all of them without :has() */
+.fee { display: grid; grid-template-columns: 110px 130px minmax(0, 1fr); gap: var(--tm-space-2) var(--tm-space-3); align-items: center; padding: var(--tm-space-3) 0; border-bottom: 1px solid var(--tm-border); font-size: var(--tm-text-sm); }
+.fee-kind { font-weight: 600; }
+.fee-line { grid-column: 3; display: flex; flex-wrap: wrap; align-items: center; gap: var(--tm-space-2); }
+.fee-part { display: flex; align-items: center; gap: var(--tm-space-2); white-space: nowrap; }
+.fee-line .input { width: 76px; padding: 0 var(--tm-space-2); text-align: right; font-variant-numeric: tabular-nums; }
+.fee-example { grid-column: 2 / -1; font-variant-numeric: tabular-nums; }
+.fee:not(:has(option[value="amount"]:checked)) .fee-line--amount, .fee:not(:has(option[value="percent"]:checked)) .fee-line--percent,
+.fee:has(option[value="none"]:checked) .fee-example { display: none; }
+@media (min-width: 1200px) { .form--fees { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+.fee-name { max-width: 200px; }
+.field--set .check { margin-top: var(--tm-space-2); align-items: flex-start; }
+.group-row th { padding-top: var(--tm-space-5); font-size: var(--tm-text-sm); font-weight: 600; color: var(--tm-heading); text-align: left; background: none; }
+@media (max-width: 720px) {
+  .fee { grid-template-columns: minmax(0, 1fr) 140px; }
+  .fee-line, .fee-example { grid-column: 1 / -1; }
+}

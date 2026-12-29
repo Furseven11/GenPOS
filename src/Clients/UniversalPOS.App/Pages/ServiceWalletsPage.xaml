@@ -11,6 +11,9 @@
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource SuccessText}" IsVisible="{Binding HasInfo}" />
 
+            <Label Text="The owner can also set wallets, services and fees on the owner portal. Once saved there, every counter shares one setup, and a change here reaches the others too."
+                   Style="{StaticResource Caption}" />
+
             <VerticalStackLayout Spacing="12" IsVisible="{Binding ShowWallets}">
             <Label Text="A wallet goes down with cash-ins, loads and bills, and up with cash-outs. Top up, withdraw, or match it to what the wallet app shows."
                    Style="{StaticResource Caption}" />

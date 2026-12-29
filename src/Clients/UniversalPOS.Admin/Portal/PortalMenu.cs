@@ -16,12 +16,34 @@ public static class PortalMenu
     /// <summary>Under this heading the side menu shows each service with its own products, stock and reports, as the app does.</summary>
     public const string Manage = "Manage";
 
+    public const string EWalletSetup = "ewallet";
+
+    /// <summary>E-wallet and bills has no products or stock of its own: its wallets and fees (docs/SPRINT-31.md), and its report.</summary>
+    public static readonly IReadOnlyList<PortalMenuItem> EWallet =
+    [
+        new("E-wallet & bills", "Wallets & fees", EWalletSetup, "ewallet", true),
+        new("E-wallet & bills", "Reports", "reports?tab=ewallet", "reports"),
+    ];
+
+    /// <summary>Whether an address is about E-wallet and bills.</summary>
+    public static bool IsEWallet(string relativePath)
+    {
+        var parts = relativePath.Split('#')[0].Split('?', 2);
+        return parts[0].Trim('/').ToLowerInvariant() switch
+        {
+            EWalletSetup => true,
+            "reports" => QueryHelpers.ParseQuery(parts.ElementAtOrDefault(1)).GetValueOrDefault("tab") == "ewallet",
+            _ => false,
+        };
+    }
+
     public static readonly IReadOnlyList<PortalMenuItem> Pages =
     [
         new("Overview", "Home", "", "home", Words: "dashboard totals today"),
         new("Overview", "Profit", "profit", "cash_drawer", Words: "tubo kita earnings income cost margin branch counter business"),
         new(Manage, "Products", "products", "products", true, "prices items presyo"),
         new(Manage, "Stock", "stock", "stock", true, "inventory on hand low count correct"),
+        new(Manage, "Wallets & fees", EWalletSetup, "ewallet", true, "e-wallet gcash maya load bills biller commission cash-in cash-out setup"),
         new("Whole business", "Categories", "categories", "discount", true, "groups kinds of products delete"),
         new("Whole business", "Brands", "brands", "discount", true, "makers tatak delete"),
         new("Whole business", "Sales", "sales", "receipt", Words: "receipts voids benta"),

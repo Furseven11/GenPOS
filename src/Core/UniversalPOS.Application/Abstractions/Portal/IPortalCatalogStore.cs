@@ -28,6 +28,9 @@ public sealed record PortalConflict(DateTimeOffset At, string Kind, Guid RecordI
 /// <param name="OnHand">Products: what is left in all branches together.</param>
 public sealed record PortalUse(bool Used, decimal OnHand = 0);
 
+/// <summary>The last e-wallet setup one counter uploaded, from before the setup was shared (docs/SPRINT-31.md).</summary>
+public sealed record PortalCounterSetup(string DeviceName, DateTimeOffset At, string PayloadJson);
+
 /// <summary>What one customer owes one store, or one store owes one supplier.</summary>
 public sealed record PortalContactBalance(Guid ContactId, Guid StoreId, decimal Balance);
 
@@ -45,6 +48,9 @@ public interface IPortalCatalogStore
     /// <param name="kind">customer or supplier.</param>
     /// <param name="contactId">null: all of them.</param>
     Task<IReadOnlyList<PortalContactBalance>> BalancesAsync(Guid tenantId, string kind, Guid? contactId, CancellationToken cancellationToken = default);
+
+    /// <summary>The newest e-wallet setup of each counter that changed its own, newest first.</summary>
+    Task<IReadOnlyList<PortalCounterSetup>> CounterSetupsAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PortalMasterRecord>> MasterAsync(Guid tenantId, string kind, CancellationToken cancellationToken = default);
 
