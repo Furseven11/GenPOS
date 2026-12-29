@@ -18,7 +18,7 @@ else
             <h1 class="page-title">@d.Name</h1>
             <p class="muted">@d.StoreName</p>
         </div>
-        <Badge Kind="@DeviceState.Kind(d, Clock.UtcNow)" Text="@DeviceState.Text(d, Clock.UtcNow)" />
+        <DeviceStatus Device="d" Now="Clock.UtcNow" />
     </div>
     @if (Created is { } c)
     {

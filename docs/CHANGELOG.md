@@ -20,10 +20,11 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
 ## Server: no wasted space on the owner portal (unreleased) — minor
 
-- Search and account are in the side menu, and computers have no top bar. The business name shows once. Pages are wider, and Home has no empty box on a day
-  without sales (docs/SPRINT-27.md).
+- A slim top bar with the search, the date and time, and the owner's name, which opens Profile and Sign out. The name shows once. Pages are wider, and Home
+  has no empty box on a day without sales (docs/SPRINT-27.md).
+- New *Profile* page: change your name, and your password (needs the present one).
 - Lists and the side menu no longer show a scrollbar when everything fits.
-- A counter reads *Online*, *Offline* with its last sync, or *Not syncing*, instead of "Uploading" next to "20 hours ago".
+- Every counter shows *Online* (green dot) or *Offline* (grey dot, with its last sync) instead of "Uploading" next to "20 hours ago".
 - No migration, no new package, no app update. No change to receipts, totals or tax.
 
 ## Server: new sign-in page and "Remember this device" on the owner portal (unreleased) — minor

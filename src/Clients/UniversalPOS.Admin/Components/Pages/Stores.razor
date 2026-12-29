@@ -5,7 +5,7 @@
 
 <PageTitle>My branches · TindahanMate</PageTitle>
 
-<div class="page-head">
+<div class="page-head" data-refresh="60">
     <div>
         <h1 class="page-title">My branches</h1>
         <p class="muted">Each branch with its counters. Stock and prices belong to a branch, so a change there reaches all its counters.</p>
@@ -48,9 +48,9 @@
             @foreach (var d in own)
             {
                 <li class="@(d.IsBlocked ? "device device--blocked" : "device")">
-                    <span class="tile" aria-hidden="true"><Icon Name="@DeviceState.Icon(d)" Look="tile" /></span>
+                    <DeviceMark Device="d" Now="Clock.UtcNow" />
                     <div class="device-name"><strong><a class="row-link" href="devices/@d.Id">@d.Name</a></strong><span class="muted small">Last sync @Fmt.When(d.LastSyncAt, PortalPeriod.Zone(s.TimeZone))</span></div>
-                    <Badge Kind="@DeviceState.Kind(d, Clock.UtcNow)" Text="@DeviceState.Text(d, Clock.UtcNow)" />
+                    <DeviceStatus Device="d" Now="Clock.UtcNow" />
                 </li>
             }
         </ul>

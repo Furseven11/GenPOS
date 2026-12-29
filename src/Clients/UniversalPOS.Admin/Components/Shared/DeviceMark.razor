@@ -1,0 +1,10 @@
+@* A device's picture with a dot: green while it is online, grey otherwise. The word stands beside it (DeviceStatus), never the colour alone. *@
+<span class="tile device-mark @(DeviceState.IsOnline(Device, Now) ? "device-mark--online" : null)" aria-hidden="true"><Icon Name="@DeviceState.Icon(Device)" Look="tile" /></span>
+
+@code {
+    [Parameter, EditorRequired]
+    public PortalDevice Device { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public DateTimeOffset Now { get; set; }
+}

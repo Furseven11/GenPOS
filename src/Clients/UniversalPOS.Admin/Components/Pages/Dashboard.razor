@@ -8,7 +8,7 @@
 
 @if (View is { } v)
 {
-    <div class="page-head" data-refresh="120">
+    <div class="page-head" data-refresh="60">
         <div>
             <h1 class="page-title">Home</h1>
             <p class="muted small">Updated @Fmt.Time(Clock.UtcNow, v.Zone). Counters sync every 2 minutes while the app is open.</p>
@@ -90,7 +90,7 @@
                 }
             </section>
             <section class="card">
-                <div class="card-head"><h2 class="card-title">Counters</h2><a class="small" href="devices">Manage</a></div>
+                <div class="card-head"><h2 class="card-title">Counters <span class="muted small count-note">@(Tills.Count == 0 ? null : DeviceState.Count(Tills, Clock.UtcNow))</span></h2><a class="small" href="devices">Manage</a></div>
                 @if (Tills.Count == 0)
                 {
                     <p class="empty">No counters linked yet. <a href="devices#add">Add the first one</a></p>
@@ -99,10 +99,10 @@
                     @foreach (var d in Tills.Take(6))
                     {
                         <li>
-                            <span class="tile" aria-hidden="true"><Icon Name="@DeviceState.Icon(d)" Look="tile" /></span>
+                            <DeviceMark Device="d" Now="Clock.UtcNow" />
                             <span class="rows-main"><strong>@d.Name</strong><span class="muted small">@d.StoreName</span></span>
                             <span class="rows-end">
-                                <Badge Kind="@DeviceState.Kind(d, Clock.UtcNow)" Text="@DeviceState.Text(d, Clock.UtcNow)" />
+                                <DeviceStatus Device="d" Now="Clock.UtcNow" />
                                 @if (d.LastSyncAt is { } up && !DeviceState.IsOnline(d, Clock.UtcNow)) { <span class="muted small">Synced @PortalDashboardHandler.Ago(Clock.UtcNow - up) ago</span> }
                             </span>
                         </li>

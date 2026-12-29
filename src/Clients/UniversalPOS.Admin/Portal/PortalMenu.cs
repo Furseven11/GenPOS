@@ -67,6 +67,7 @@ public static class PortalMenu
         new("Do", "Add a person", "staff/new", "add", true, "cashier staff new"),
         new("Do", "Add a branch", "stores/new", "add", Words: "store new place"),
         new("Do", "Add a counter", "devices#add", "add", Words: "device code link new till"),
+        new("Do", "Your profile", "profile", "staff", Words: "name email change password account"),
         new("Do", "Remembered devices", "remembered-devices", "lock", Words: "authenticator code sign in out everywhere browser trust security"),
         new("Do", "See lost edits", "changes", "readings", true, "conflicts"),
     ];
