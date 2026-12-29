@@ -1,6 +1,7 @@
 using System.Globalization;
 using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Portal;
+using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Domain.Inventory;
 
 namespace UniversalPOS.Admin.Portal;
@@ -37,6 +38,9 @@ internal static class TransferWords
     /// <summary>"2 SACK (50 KG)".</summary>
     public static string Quantity(StockTransferLine line, decimal quantityInBase) =>
         StockTransferQueries.QuantityText(quantityInBase, line.UnitSize.Value, line.UnitCode, line.BaseUnitCode, CultureInfo.InvariantCulture);
+
+    /// <summary>A unit as people read it: two IMEIs with a slash between them.</summary>
+    public static string Unit(string serial) => serial.Replace(UnitSerial.Pair.ToString(), " / ", StringComparison.Ordinal);
 
     public static string Items(StockTransfer t, StockTransferEntry e) => e.Lines.Count == 0
         ? e.Type == StockTransferEntryType.Receipt ? "Nothing arrived" : string.Empty

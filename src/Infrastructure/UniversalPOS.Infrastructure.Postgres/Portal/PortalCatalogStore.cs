@@ -268,7 +268,8 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
                 onHand = await db.StockBalances.AsNoTracking().Where(b => b.TenantId == tenantId && b.ProductId == id).SumAsync(b => b.OnHand, cancellationToken);
                 used = await db.StockMovements.AnyAsync(m => m.TenantId == tenantId && m.ProductId == id, cancellationToken)
                        || await db.SaleLines.AnyAsync(l => l.TenantId == tenantId && l.ProductId == id, cancellationToken)
-                       || await db.SaleReturnLines.AnyAsync(l => l.TenantId == tenantId && l.ProductId == id, cancellationToken);
+                       || await db.SaleReturnLines.AnyAsync(l => l.TenantId == tenantId && l.ProductId == id, cancellationToken)
+                       || await db.SerialEntries.AnyAsync(x => x.TenantId == tenantId && x.ProductId == id, cancellationToken);
                 break;
             case "customer":
                 used = await db.CustomerLedger.AnyAsync(l => l.TenantId == tenantId && l.CustomerId == id, cancellationToken)

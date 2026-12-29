@@ -16,15 +16,21 @@ internal sealed class CloudGadgetStore(CloudDbContext db) : ICloudGadgetStore
     {
         ArgumentNullException.ThrowIfNull(row);
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"store:" + row.TenantId}, 0))", cancellationToken);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await LockAsync(db, row.TenantId, cancellationToken);
+        await InsertAsync(db, row, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+    }
+
+    internal static Task<int> LockAsync(CloudDbContext db, Guid tenantId, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"store:" + tenantId}, 0))", ct);
+
+    internal static Task<int> InsertAsync(CloudDbContext db, CloudStoreEvent row, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO sync.store_events (id, tenant_id, branch_id, shared, kind, aggregate_id, device_id, payload, occurred_at, received_at)
             VALUES ({row.Id}, {row.TenantId}, {row.BranchId}, {row.Shared}, {row.Kind}, {row.AggregateId}, {row.DeviceId}, {row.PayloadJson}::jsonb,
                     {row.OccurredAt}, {row.ReceivedAt})
             ON CONFLICT (tenant_id, id) DO NOTHING
-            """, cancellationToken);
-        await tx.CommitAsync(cancellationToken);
-    }
+            """, ct);
 
     public async Task<IReadOnlyList<MasterChange>> AfterAsync(Guid tenantId, Guid branchId, long after, int max,
         CancellationToken cancellationToken = default) =>

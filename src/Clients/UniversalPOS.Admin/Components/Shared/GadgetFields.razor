@@ -1,0 +1,84 @@
+@* Serial numbers, specs and warranty of a product (docs/SPRINT-38.md): on the pages for one product and in the delivery's New product. *@
+@using UniversalPOS.Domain.Catalog
+@using UniversalPOS.Domain.Gadgets
+
+<label class="field">
+    <span class="field-label">Serial numbers</span>
+    <select name="@(Prefix + "serials")" class="input">
+        @foreach (var (kind, text) in Kinds)
+        {
+            <option value="@kind" selected="@(Shown.Serials == kind)">@text</option>
+        }
+    </select>
+</label>
+<label class="field">
+    <span class="field-label">Specs (optional)</span>
+    <textarea name="@(Prefix + "specs")" class="input input--lines" rows="2" maxlength="@Product.SpecsMaxLength">@Shown.Specs</textarea>
+</label>
+<div class="pair">
+    <label class="field">
+        <span class="field-label">Replace within (days)</span>
+        <input name="@(Prefix + "wdays")" class="input" inputmode="numeric" value="@Shown.ReplaceDays" maxlength="4" autocomplete="off" />
+    </label>
+    <label class="field">
+        <span class="field-label">Warranty (months)</span>
+        <input name="@(Prefix + "wmonths")" class="input" inputmode="numeric" value="@Shown.Months" maxlength="4" autocomplete="off" />
+    </label>
+</div>
+<label class="field">
+    <span class="field-label">Who handles the warranty</span>
+    <select name="@(Prefix + "wby")" class="input">
+        @foreach (var by in Enum.GetValues<WarrantyBy>())
+        {
+            <option value="@by" selected="@(Shown.By == by)">@WarrantyTerms.Name(by)</option>
+        }
+    </select>
+</label>
+<p class="muted small">Leave days and months empty to use the warranty of its category. Type 0 in both for no warranty.</p>
+
+@code {
+    private static readonly (SerialTracking Kind, string Text)[] Kinds =
+    [
+        (SerialTracking.None, "No serial numbers"), (SerialTracking.Serial, "Serial number per unit"), (SerialTracking.Imei, "Phone or tablet with one IMEI"),
+        (SerialTracking.DualImei, "Phone with two IMEIs"),
+    ];
+
+    private static readonly PortalGadget Empty = new(SerialTracking.None, null, null, null, null);
+
+    [Parameter]
+    public string Prefix { get; set; } = string.Empty;
+
+    [Parameter]
+    public PortalGadget? Value { get; set; }
+
+    /// <summary>What was typed, after an error; wins over <see cref="Value"/>.</summary>
+    [Parameter]
+    public IFormCollection? Again { get; set; }
+
+    private PortalGadget Shown => Again is { } form && form.ContainsKey(Prefix + "serials")
+        ? new PortalGadget(Kind(form, Prefix), form[Prefix + "specs"], Whole(form[Prefix + "wdays"]), Whole(form[Prefix + "wmonths"]), By(form, Prefix))
+        : Value ?? Empty;
+
+    private static SerialTracking Kind(IFormCollection form, string prefix) =>
+        Enum.TryParse<SerialTracking>(form[prefix + "serials"], out var kind) && Enum.IsDefined(kind) ? kind : SerialTracking.None;
+
+    private static WarrantyBy? By(IFormCollection form, string prefix) =>
+        Enum.TryParse<WarrantyBy>(form[prefix + "wby"], out var by) && Enum.IsDefined(by) ? by : null;
+
+    private static int? Whole(string? text) => int.TryParse(text?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
+
+    /// <returns>null when the form had no such fields: nothing changes then.</returns>
+    /// <exception cref="PortalCatalogException">Days or months are not whole numbers.</exception>
+    internal static PortalGadget? Read(IFormCollection form, string prefix = "")
+    {
+        if (!form.ContainsKey(prefix + "serials"))
+        {
+            return null;
+        }
+
+        int? Number(string key) => string.IsNullOrWhiteSpace(form[prefix + key]) ? null
+            : Whole(form[prefix + key]) ?? throw new PortalCatalogException("Type the warranty days and months as whole numbers, or leave them empty.");
+        var (days, months) = (Number("wdays"), Number("wmonths"));
+        return new PortalGadget(Kind(form, prefix), form[prefix + "specs"].ToString().ReplaceLineEndings("\n"), days, months, days is null && months is null ? null : By(form, prefix));
+    }
+}

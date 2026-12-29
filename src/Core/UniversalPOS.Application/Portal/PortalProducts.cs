@@ -6,6 +6,7 @@ using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Domain.Sales;
 
 namespace UniversalPOS.Application.Portal;
@@ -52,13 +53,20 @@ public sealed record PortalNewPack(Guid UnitId, decimal Quantity, decimal? Price
 public sealed record PortalProductNew(Guid Id, string Sku, string Name, string? ReceiptName, ProductType Type, Guid BaseUnitId, Guid TaxCategoryId, Guid? CategoryId,
     string? NewCategory, BusinessArea? Areas, bool AllowPriceOverride, string? Barcode, decimal? Price, IReadOnlyDictionary<Guid, decimal> StorePrices,
     IReadOnlyList<PortalNewPack> Packs, IReadOnlyList<PortalOpening> Openings, Guid? BrandId = null, string? NewBrand = null,
-    IReadOnlyList<PortalBreak>? QuantityPrices = null);
+    IReadOnlyList<PortalBreak>? QuantityPrices = null, PortalGadget? Gadget = null);
+
+/// <summary>Serial numbers and warranty (docs/SPRINT-38.md). No days, no months and nobody chosen: the category's terms apply; 0 days and 0 months: no warranty.</summary>
+public sealed record PortalGadget(SerialTracking Serials, string? Specs, int? ReplaceDays, int? Months, WarrantyBy? By)
+{
+    internal WarrantyTerms? Warranty => WarrantyTerms.From(ReplaceDays, Months, By);
+}
 
 /// <summary>What only the full edit page sends; null on <see cref="PortalProductSave"/> leaves all of it as it is.</summary>
 /// <param name="Packs">All packs besides the base unit.</param>
 /// <param name="Barcodes">All barcodes.</param>
+/// <param name="Gadget">null leaves it as it is.</param>
 public sealed record PortalProductDetails(string Sku, Guid TaxCategoryId, bool AllowPriceOverride, IReadOnlyList<PortalPack> Packs, IReadOnlyList<PortalBarcode> Barcodes,
-    Guid? BrandId);
+    Guid? BrandId, PortalGadget? Gadget = null);
 
 public sealed record PortalPack(Guid UnitId, decimal Quantity);
 
@@ -124,6 +132,11 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
         {
             var p = new Product(input.Id, actor.TenantId, input.Sku, input.Name, input.ReceiptName, input.Type, baseUnit.Id, input.TaxCategoryId, category, brand,
                 input.AllowPriceOverride, now);
+            if (input.Gadget is { } gadget)
+            {
+                p.SetGadgetDetails(gadget.Serials, gadget.Specs, gadget.Warranty, now); // before the areas: it moves the usual one
+            }
+
             if (input.Areas is { } areas && form.Areas.Count > 1)
             {
                 p.SetAreas(areas, now);

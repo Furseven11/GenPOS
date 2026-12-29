@@ -39,7 +39,8 @@ public static class DeliveryKeep
     private static PortalDraftContent Read(IFormCollection form) =>
         new(form["store"].ToString(), form["supplier"].ToString(), form["reference"].ToString(), form["notes"].ToString(), form["paid"].ToString(),
             form["paidamount"].ToString(), form["due"].ToString(), Enumerable.Range(0, PortalStockHandler.MaxLines).Select(i =>
-                new PortalDraftLine(form[$"item.{i}"].ToString(), form[$"quantity.{i}"].ToString(), form[$"cost.{i}"].ToString(), form[$"remark.{i}"].ToString())).ToList());
+                new PortalDraftLine(form[$"item.{i}"].ToString(), form[$"quantity.{i}"].ToString(), form[$"cost.{i}"].ToString(), form[$"remark.{i}"].ToString(),
+                    form[$"serials.{i}"].ToString())).ToList());
 
     /// <summary>The boxes of the form as they were kept.</summary>
     public static Dictionary<string, string> Boxes(PortalDraftContent content)
@@ -54,6 +55,7 @@ public static class DeliveryKeep
         {
             (boxes[$"item.{i}"], boxes[$"quantity.{i}"], boxes[$"cost.{i}"], boxes[$"remark.{i}"]) =
                 (content.Lines[i].Item, content.Lines[i].Quantity, content.Lines[i].Cost, content.Lines[i].Remark);
+            boxes[$"serials.{i}"] = content.Lines[i].Serials;
         }
 
         return boxes;

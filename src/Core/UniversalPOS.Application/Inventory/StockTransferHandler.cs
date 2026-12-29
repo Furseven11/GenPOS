@@ -337,7 +337,7 @@ public sealed class StockTransferHandler(
                 }
             });
             work.Movements.Add(Movement(work, line, StockMovementType.TransferIn, -got.QuantityInBase, line.UnitCost));
-            work.Units.AddRange(Units(line, got.Serials, SerialEntryType.Removed, transfer, transfer.FromStoreName, "Receipt taken back"));
+            work.Units.AddRange(Units(line, transfer.SerialsOnlyIn(receipt, line.LineNumber), SerialEntryType.Removed, transfer, transfer.FromStoreName, "Receipt taken back"));
         }
 
         await RecordAsync(work, transfer, entry, "stock.transfer_receipt_reversed", cancellationToken);

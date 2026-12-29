@@ -766,7 +766,7 @@ public sealed class InventoryHandler(
     private async Task<HashSet<Guid>> WithDescendantsAsync(Guid tenantId, Guid categoryId, CancellationToken ct) =>
         CategoryTree.WithDescendants(await categories.ListAsync(tenantId, ct), categoryId);
 
-    private static string ReasonText(AdjustmentReason reason) => reason switch
+    internal static string ReasonText(AdjustmentReason reason) => reason switch
     {
         AdjustmentReason.Damage => "Damaged",
         AdjustmentReason.Spoilage => "Spoiled",

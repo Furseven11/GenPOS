@@ -283,6 +283,17 @@ public sealed class StockTransfer : Entity, ITenantOwned
         return line.Serials.Where(s => !done.Contains(s)).ToList();
     }
 
+    /// <summary>
+    /// The units that leave when this receipt is taken back. One that another receipt holds too was received twice, and is really there.
+    /// </summary>
+    public IReadOnlyList<string> SerialsOnlyIn(StockTransferEntry receipt, int lineNumber)
+    {
+        ArgumentNullException.ThrowIfNull(receipt);
+        var others = _entries.Where(e => e.Type == StockTransferEntryType.Receipt && e.Id != receipt.Id && !IsReversed(e))
+            .SelectMany(e => e.Lines).Where(l => l.LineNumber == lineNumber).SelectMany(l => l.Serials).ToHashSet(StringComparer.Ordinal);
+        return receipt.Lines.Where(l => l.LineNumber == lineNumber).SelectMany(l => l.Serials).Where(s => !others.Contains(s)).ToList();
+    }
+
     public bool IsReversed(StockTransferEntry receipt)
     {
         ArgumentNullException.ThrowIfNull(receipt);

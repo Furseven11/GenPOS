@@ -37,7 +37,7 @@ service, *Whole business*, *Branches*. The bottom of the menu shows the version 
   undone. The page warns when a till of the store has not synced in the last minutes.
 - The same form sent twice counts once. An opening stock is refused when the item already has stock changes in that store.
 - A new product is made with the same domain class as on a device. An SKU or barcode that another product has is refused, because devices would refuse it.
-- Items with serial numbers are received and corrected on a device, where the serials are scanned.
+- Items with serial numbers were received and corrected on a device only, until docs/SPRINT-38.md.
 - A portal delivery changes stock only. **What is owed to a supplier is not recorded**; receive it on a device under Suppliers for that.
 - Customers and suppliers follow the devices' rules (one name and phone, limits, terms). Added here they get codes of their own (`CW0001`, `SW0001`), so an
   offline till's next `C0001` or `S0001` never meets them. Charges, payments and a supplier's TIN stay on the device. The audit log keeps codes, no names.
@@ -68,7 +68,7 @@ The owner decided on Dec 28, 2026 that portal work skips Beta while only testers
 
 ## 5. Later
 
-Quantity prices: done, docs/SPRINT-36.md. Stock transfers: done, docs/SPRINT-37.md. Still open: items with serial numbers, and settings per device (printer, scanner), which need an app update.
+Quantity prices: done, docs/SPRINT-36.md. Stock transfers: done, docs/SPRINT-37.md. Items with serial numbers: done, docs/SPRINT-38.md. Still open: settings per device (printer, scanner), which need an app update.
 
 ## 6. Tests in the repository
 

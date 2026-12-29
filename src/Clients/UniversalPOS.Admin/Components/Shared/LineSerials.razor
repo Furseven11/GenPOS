@@ -1,0 +1,17 @@
+@* The serial numbers of one line of a delivery or a transfer. js/receive.js shows it only under an item that has them, counts them, and puts scans in it.
+   Without script it is there under every line, closed. *@
+<details class="line-serials" data-line-serials open="@(Value is not null)">
+    <summary><span data-serial-title>Serial numbers</span></summary>
+    <textarea name="@($"serials.{Line}")" class="input input--lines" rows="3" autocomplete="off" autocapitalize="characters" spellcheck="false" data-serials placeholder="One unit per row" aria-label="Serial numbers, one unit per row">@Value</textarea>
+    <p class="muted small" data-serial-said role="status"></p>
+    <div class="unit-pick" data-unit-pick hidden></div>
+    <button type="button" class="btn btn-secondary btn-small" data-serial-scan hidden>Scan its serial numbers</button>
+</details>
+
+@code {
+    [Parameter, EditorRequired]
+    public int Line { get; set; }
+
+    [Parameter]
+    public string? Value { get; set; }
+}

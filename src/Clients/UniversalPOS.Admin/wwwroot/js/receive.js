@@ -6,6 +6,7 @@
     const form = function () { return document.querySelector('form[data-receive]'); };
     const rows = function () { return Array.from(form().querySelectorAll('tbody[data-grow] > tr')); };
     const itemBox = function (row) { return row.querySelector('[data-item]'); };
+    const boxes = function (row) { return Array.from(row.querySelectorAll('input:not([type=checkbox]), textarea')); };
 
     // The same product read as UPC-A (12 digits) or EAN-13 (a zero in front) is the same code.
     function plain(code) {
@@ -19,23 +20,29 @@
         const list = document.getElementById('items');
         if (book && bookOf === list) { return book; }
         bookOf = list;
-        book = { codes: new Map(), labels: new Set(), names: new Set(), counter: new Map() };
+        book = { codes: new Map(), labels: new Map(), names: new Set(), units: new Map() };
         Array.from(list.options).forEach(function (o) {
-            book.labels.add(o.value.toLowerCase());
+            book.labels.set(o.value.toLowerCase(), o);
             book.names.add(o.value.split(' · ')[0].toLowerCase());
             o.dataset.codes.split('\n').filter(Boolean).forEach(function (c) { book.codes.set(plain(c), o.value); });
         });
-        Array.from(document.getElementById('counter-items').options).forEach(function (o) {
-            o.dataset.codes.split('\n').filter(Boolean).forEach(function (c) { book.counter.set(plain(c), o.value); });
+        const units = document.getElementById('units'); // a transfer: what the branch has, so a unit's serial finds its item
+        Array.from(units ? units.options : []).forEach(function (o) {
+            o.value.split(' / ').forEach(function (c) { book.units.set(c, { text: o.value, product: o.dataset.product }); });
         });
         return book;
     }
 
+    /** @param {Element} [undo] A button after the words; in the camera's pop-up its copy presses it. */
     function say(text, kind, undo) {
         document.querySelectorAll('[data-scan-said]').forEach(function (p) {
             p.className = 'scan-said' + (kind ? ' scan-said--' + kind : '');
             p.replaceChildren(text);
-            if (undo && !p.closest('dialog')) { p.append(undo); }
+            if (!undo) { return; }
+            if (!p.closest('dialog')) { p.append(undo); return; }
+            const copy = undo.cloneNode(true);
+            copy.addEventListener('click', function () { undo.click(); });
+            p.append(copy);
         });
     }
 
@@ -56,14 +63,16 @@
         code = code.trim();
         if (!code) { return 'no'; }
         const known = lookUp(), label = known.codes.get(plain(code)) || (known.labels.has(code.toLowerCase()) ? code : null);
-        if (!label && known.counter.has(plain(code))) {
-            say(known.counter.get(plain(code)) + ' has serial numbers. ' + (form().dataset.serials || 'Receive it on a counter, where they are scanned.'), 'warn');
-            return 'no';
-        }
+        if (taking && !taking.isConnected) { taking = null; }
+        if (!label && taking) { return addSerial(taking, code); }
+        const unit = label ? null : known.units.get(clean(code));
+        if (unit) { return addUnit(unit, code); }
 
         const value = label || code;
         const there = rows().find(function (r) { return plain(itemBox(r).value) === plain(value) || known.codes.get(plain(itemBox(r).value)) === value; });
         if (there) {
+            if (kindOf(there)) { take(there); return 'item'; }
+            take(null);
             mark(there);
             say('Already on the list: ' + value + '. Type how many came in its Quantity.', 'warn');
             return 'there';
@@ -79,7 +88,7 @@
             return 'ask';
         }
 
-        const row = rows().find(function (r) { return Array.from(r.querySelectorAll('input')).every(function (b) { return !b.value.trim(); }); });
+        const row = rows().find(function (r) { return boxes(r).every(function (b) { return !b.value.trim(); }); });
         if (!row) {
             say('The list is full (' + rows().length + ' lines). Save this one, then start another.', 'warn');
             return 'no';
@@ -88,9 +97,135 @@
         itemBox(row).value = value;
         changed(itemBox(row));
         check(row);
+        latest = value;
+        if (kindOf(row)) { take(row); return 'added'; }
+        take(null);
         mark(row);
         if (label) { say('Added: ' + label + '. ' + count(), 'ok'); } else { say('Added ' + code + ', which is not in your products yet. ' + count(), 'warn'); }
         return label ? 'added' : 'new';
+    }
+
+    // Serial numbers (docs/SPRINT-38.md). After an item that has them, every scan is the serial number of one unit, until Done or another product.
+    let taking = null, latest = '';
+    const clean = function (code) { return code.replace(/\s/g, '').toUpperCase(); };
+    const serialBox = function (row) { return row.querySelector('[data-serials]'); };
+    const item = function (row) {
+        const known = lookUp(), typed = itemBox(row).value.trim();
+        return known.labels.get((known.codes.get(plain(typed)) || typed).toLowerCase());
+    };
+    const kindOf = function (row) { const o = item(row); return o ? o.dataset.serials || '' : ''; };
+    const serialsOf = function (row) {
+        const both = kindOf(row) === 'DualImei';
+        return serialBox(row).value.split(both ? /\n/ : /[\n,;]/).map(function (l) {
+            return both ? l.trim().split(/[\s/,;|]+/).filter(Boolean).map(clean).join(' / ') : clean(l);
+        }).filter(Boolean);
+    };
+
+    function wrongImei(code) {
+        if (!/^\d{15}$/.test(code)) { return 'An IMEI has 15 digits.'; }
+        const sum = Array.from(code).reduce(function (a, d, i) { const x = Number(d) * (i % 2 ? 2 : 1); return a + (x > 9 ? x - 9 : x); }, 0);
+        return sum % 10 ? code + ' is not a valid IMEI. Scan it again.' : '';
+    }
+
+    function take(row) {
+        taking = row;
+        document.querySelectorAll('[data-scan-box]').forEach(function (b) { b.placeholder = row ? 'Scan a serial number' : 'Scan or type a barcode'; });
+        if (!row) { return; }
+        row.querySelector('[data-line-serials]').open = true;
+        mark(row);
+        askSerial('Scan the ' + (kindOf(row) === 'Serial' ? 'serial number' : 'IMEI') + ' of each unit: ' + itemBox(row).value.split(' · ')[0] + '.', '');
+    }
+
+    function askSerial(text, kind) {
+        const done = document.createElement('button');
+        done.type = 'button';
+        done.className = 'btn btn-secondary btn-small';
+        done.textContent = 'Done';
+        done.addEventListener('click', function () { take(null); say(count(), 'ok'); toScan(); });
+        say(text, kind, done);
+    }
+
+    function toScan() { if (matchMedia('(pointer: fine)').matches) { document.querySelector('[data-scan-box]').focus({ preventScroll: true }); } }
+
+    /** One unit of the line's item. A phone with two IMEIs takes two scans, unless the branch's own list knows the pair. */
+    function addSerial(row, scanned) {
+        const kind = kindOf(row), code = clean(scanned), name = itemBox(row).value.split(' · ')[0], known = lookUp();
+        const wrong = kind === 'Serial' ? '' : wrongImei(code);
+        if (wrong) { askSerial(wrong + ' For another product, press Done first.', 'warn'); return 'no'; }
+        const twice = rows().some(function (r) { return kindOf(r) && item(r).dataset.product === item(row).dataset.product && serialsOf(r).some(function (s) { return s.split(' / ').includes(code); }); });
+        if (twice) { askSerial(code + ' is already on the list.', 'warn'); return 'there'; }
+        const list = serialsOf(row), half = kind === 'DualImei' && list.length && !list[list.length - 1].includes(' / ');
+        let text = code;
+        if (document.getElementById('units')) {
+            const unit = known.units.get(code);
+            if (!unit || unit.product !== item(row).dataset.product) { askSerial(code + ' is not a unit of ' + name + ' in stock here.', 'warn'); return 'no'; }
+            text = unit.text;
+        }
+        if (half) { list[list.length - 1] += ' / ' + code; } else { list.push(text); }
+        serialBox(row).value = list.join('\n') + '\n';
+        changed(serialBox(row));
+        latest = text;
+        const waits = kind === 'DualImei' && !list[list.length - 1].includes(' / ');
+        askSerial(waits ? 'Now the second IMEI of this phone.' : list.length + (list.length === 1 ? ' unit' : ' units') + ' of ' + name + '. Scan the next one.', 'ok');
+        return 'added';
+    }
+
+    /** A unit the branch has, scanned before its item: the item comes along. */
+    function addUnit(unit, code) {
+        const label = Array.from(lookUp().labels.values()).filter(function (o) { return o.dataset.product === unit.product; })
+            .sort(function (a, b) { return Number(a.dataset.factor) - Number(b.dataset.factor); })[0];
+        const there = rows().find(function (r) { const o = item(r); return o && o.dataset.product === unit.product; });
+        if (there) { take(there); } else if (!label || scan(label.value) !== 'added') { return 'no'; }
+        return addSerial(taking, code);
+    }
+
+    // The boxes under a line: there for an item with serial numbers only, and only then sent.
+    function showSerials(row) {
+        const place = row.querySelector('[data-line-serials]'), box = serialBox(row), kind = kindOf(row);
+        if (!place) { return; }
+        box.disabled = !kind;
+        place.hidden = !kind;
+        place.querySelector('[data-serial-scan]').hidden = !kind;
+        if (!kind) { if (taking === row) { take(null); } return; }
+        const pick = place.querySelector('[data-unit-pick]'), product = item(row).dataset.product;
+        if (document.getElementById('units') && pick.dataset.product !== product) {
+            pick.dataset.product = product;
+            const units = Array.from(document.getElementById('units').options).filter(function (o) { return o.dataset.product === product; });
+            pick.replaceChildren.apply(pick, units.slice(0, 100).map(function (o) {
+                const line = document.createElement('label'), tick = document.createElement('input'), text = document.createElement('span');
+                line.className = 'check';
+                tick.type = 'checkbox';
+                tick.value = o.value;
+                tick.dataset.unit = '';
+                tick.dataset.skip = '';
+                text.className = 'serial';
+                text.textContent = o.value;
+                line.append(tick, text);
+                return line;
+            }));
+            if (units.length > 100) { pick.append('and ' + (units.length - 100) + ' more: scan or type them.'); }
+            pick.hidden = false;
+            place.classList.add('line-serials--pick');
+        }
+        countSerials(row);
+    }
+
+    function countSerials(row) {
+        const list = serialsOf(row), kind = kindOf(row), quantity = row.querySelector('[name^="quantity."]'), factor = Number(item(row).dataset.factor) || 1;
+        const auto = list.length ? String(Math.round(list.length / factor * 10000) / 10000) : '';
+        if (!quantity.value.trim() || quantity.value === row.dataset.auto) { quantity.value = auto; row.dataset.auto = auto; }
+        const units = Math.round(Number(quantity.value.replace(/,/g, '')) * factor * 10000) / 10000, place = row.querySelector('[data-line-serials]');
+        const seen = new Set(), twice = list.find(function (s) { return s.split(' / ').some(function (c) { return seen.size === seen.add(c).size; }); });
+        const bad = kind === 'Serial' ? '' : list.map(function (s) {
+            const two = s.split(' / ');
+            return two.length > (kind === 'DualImei' ? 2 : 1) ? 'One phone per row.' : two.map(wrongImei).find(Boolean) || '';
+        }).find(Boolean) || '';
+        const said = place.querySelector('[data-serial-said]');
+        place.querySelector('[data-serial-title]').textContent = 'Serial numbers: ' + list.length + (units > 0 ? ' of ' + units : '');
+        said.textContent = bad || (twice ? twice + ' is on the list twice.' : units < list.length ? 'There are more serial numbers than units.'
+            : units > list.length && document.getElementById('units') ? 'Choose the units that go, or scan them.' : units > list.length ? (units - list.length) + ' without a serial number. You can add them later.' : '');
+        said.classList.toggle('scan-said--warn', !!bad || !!twice || units < list.length);
+        place.querySelectorAll('[data-unit]').forEach(function (t) { t.checked = list.includes(t.value); });
     }
 
     // Not a product yet: add it now, or skip it and scan on. A scanner may be faster than the answer, so they wait in line.
@@ -159,8 +294,9 @@
     // A line that is none of the products gets a button to add it.
     function check(row) {
         showStock(row);
+        showSerials(row);
         const known = lookUp(), typed = itemBox(row).value.trim().toLowerCase();
-        const missing = typed !== '' && !known.labels.has(typed) && !known.names.has(typed) && !known.codes.has(plain(typed)) && !known.counter.has(plain(typed));
+        const missing = typed !== '' && !known.labels.has(typed) && !known.names.has(typed) && !known.codes.has(plain(typed));
         const note = row.querySelector('[data-line-new]');
         if (!missing) {
             if (note) { note.remove(); }
@@ -180,14 +316,15 @@
 
     function number() {
         rows().forEach(function (r, i) {
-            r.querySelectorAll('input').forEach(function (b) { b.name = b.name.replace(/\d+$/, String(i)); });
+            boxes(r).forEach(function (b) { b.name = b.name.replace(/\d+$/, String(i)); });
         });
     }
 
     function remove(row) {
         const body = row.parentElement, after = row.nextElementSibling, name = itemBox(row).value.trim();
+        if (taking === row) { take(null); }
         if (!after) { // the empty line at the end stays
-            row.querySelectorAll('input').forEach(function (b) { b.value = ''; });
+            boxes(row).forEach(function (b) { b.value = ''; });
             check(row);
             keepSoon();
             return;
@@ -214,6 +351,8 @@
         if (!e.target.closest) { return; }
         const x = e.target.closest('[data-line-remove]');
         if (x) { remove(x.closest('tr')); }
+        const more = e.target.closest('[data-serial-scan]');
+        if (more) { take(more.closest('tr')); form().querySelector('[data-scan]').scrollIntoView({ block: 'nearest' }); toScan(); }
         if (e.target.closest('[data-scan-camera]')) { openCamera(); }
         if (e.target.closest('[data-ask-add]')) { // js/portal.js has just opened the form on top
             const dialog = document.getElementById('ask-new'), view = document.getElementById('scan-camera');
@@ -244,6 +383,14 @@
             e.preventDefault();
             scan(box.value);
             box.value = '';
+        } else if (box.matches('[data-item]')) {
+            check(box.closest('tr'));
+            if (kindOf(box.closest('tr'))) { // the next scan is a serial number, not the quantity
+                e.preventDefault();
+                changed(box);
+                take(box.closest('tr'));
+                toScan();
+            }
         } else if (box.matches('[name^="quantity."], [name^="cost."]')) {
             const found = codeAtEnd(box.value.trim());
             if (found) { // scanned while the cursor stood in a number box: give back what was typed before it
@@ -272,9 +419,17 @@
     document.addEventListener('change', function (e) {
         const row = e.target.matches && e.target.matches('[data-item]') && e.target.closest('tr');
         if (row) { check(row); }
+        if (e.target.matches && e.target.matches('[data-unit]')) { // ticked on the branch's own list
+            const line = e.target.closest('tr'), list = serialsOf(line).filter(function (s) { return s !== e.target.value; });
+            if (e.target.checked) { list.push(e.target.value); }
+            serialBox(line).value = list.length ? list.join('\n') + '\n' : '';
+            changed(serialBox(line));
+        }
         if (e.target.form && e.target.form === form()) { keepSoon(); }
     });
     document.addEventListener('input', function (e) {
+        const line = e.target.matches && e.target.matches('[data-serials], [name^="quantity."]') && e.target.closest('form[data-receive] tr');
+        if (line && kindOf(line)) { countSerials(line); }
         if (e.target.form && e.target.form === form() && !e.target.matches('[data-scan-box]')) { keepSoon(); }
     });
 
@@ -414,6 +569,7 @@
                 if (!code) { if (++gone > 8) { done = last = ''; } } else { gone = 0; }
                 if (code && times === 2 && code !== done) {
                     done = code;
+                    latest = '';
                     seen(scan(code), dialog);
                 }
             }
@@ -422,12 +578,12 @@
     }
 
     function seen(what, dialog) {
-        beep(what === 'added');
-        if (navigator.vibrate) { navigator.vibrate(what === 'added' ? 60 : [60, 60, 60]); }
+        const good = what === 'added' || what === 'item';
+        beep(good);
+        if (navigator.vibrate) { navigator.vibrate(good ? 60 : [60, 60, 60]); }
         if (what !== 'added') { return; }
         const list = dialog.querySelector('[data-scan-last]'), line = document.createElement('li');
-        const filled = rows().filter(function (r) { return itemBox(r).value.trim(); });
-        line.textContent = itemBox(document.querySelector('tr.line--here') || filled[filled.length - 1]).value;
+        line.textContent = latest;
         list.prepend(line);
         while (list.children.length > 4) { list.lastElementChild.remove(); }
     }
@@ -464,6 +620,7 @@
         f.querySelector('[data-scan]').hidden = false;
         f.querySelector('[data-scan-camera]').hidden = !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
         f.querySelectorAll('[data-line-remove]').forEach(function (b) { b.hidden = false; });
+        taking = null;
         rows().forEach(check);
         asking = [];
         const adding = document.getElementById('new-item');

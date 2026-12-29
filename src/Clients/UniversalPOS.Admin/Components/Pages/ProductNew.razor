@@ -109,6 +109,13 @@
         </section>
 
         <div class="form-column">
+        @if (f.Areas.Any(a => a.Area == BusinessArea.Gadgets))
+        {
+            <section class="card">
+                <h2 class="card-title">Serial numbers and warranty</h2>
+                <GadgetFields Again="Again ? Http.Request.Form : null" />
+            </section>
+        }
         <section class="card">
             <h2 class="card-title">Unit and price</h2>
             <label class="field">
@@ -129,7 +136,7 @@
                 <input name="barcode" class="input" value="@Typed("barcode")" maxlength="48" autocomplete="off" data-next />
             </label>
             <h3 class="field-label">By branch</h3>
-            <p class="muted small">Leave a price empty to use the all-branches price. Opening stock is what is on the shelf now, for stock items.</p>
+            <p class="muted small">Leave a price empty to use the all-branches price. Opening stock is what is on the shelf now, for stock items.@(f.Areas.Any(a => a.Area == BusinessArea.Gadgets) ? " Its serial numbers are added after this, on the item's stock page." : string.Empty)</p>
             <div class="table-wrap">
                 <table class="table table--form">
                     <thead><tr><th scope="col">Branch</th><th scope="col" class="num">Own price (₱)</th><th scope="col" class="num">Opening stock</th><th scope="col" class="num">Cost of one (₱)</th></tr></thead>
@@ -261,7 +268,7 @@
                 Guid.TryParse(form["category"], out var category) ? category : null, Typed("newCategory"), areas == BusinessArea.None ? null : areas,
                 form["override"].ToString() == "true", Typed("barcode"), FormNumbers.Money(form["price"], "the price"), prices, packs, openings,
                 Guid.TryParse(form["brand"], out var brand) ? brand : null, Typed("newBrand"),
-                BreakLines.Read(form, Read("unit"))));
+                BreakLines.Read(form, Read("unit")), GadgetFields.Read(form)));
         }
         catch (PortalCatalogException ex)
         {

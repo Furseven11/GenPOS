@@ -1,0 +1,16 @@
+@* Serial numbers under an item: a few at once, many behind a click. *@
+@if (All.Count <= 3)
+{
+    <div class="muted small serial-list">SN @string.Join(", ", All)</div>
+}
+else
+{
+    <details class="small serial-list"><summary>@All.Count serial numbers</summary><ul>@foreach (var s in All) { <li>@s</li> }</ul></details>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IEnumerable<string> Serials { get; set; } = [];
+
+    private List<string> All => Serials.ToList();
+}

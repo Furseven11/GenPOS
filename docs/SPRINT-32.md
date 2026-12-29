@@ -8,7 +8,7 @@ and the remark is only words. Change class: **minor**. Migration `S32_DeliveryDr
 
 - **Scan barcodes one after another**: each scan (USB or Bluetooth scanner, or typed and Enter) adds the item to the list and the box is ready for the
   next. The barcode icon in the box (as on the app's Sell screen) opens the camera and does the same with a phone or a webcam and keeps reading until *Done*. An item already on the list is shown, not added
-  twice. An item with serial numbers is refused: it is received on a counter.
+  twice. An item with serial numbers then takes the serial of each unit (docs/SPRINT-38.md).
 - **A scanned barcode that is not in the products** asks at once: *Add now* opens the form with the barcode filled in, *Skip* leaves it off the list. Codes
   scanned meanwhile wait in line, and the camera opens again afterwards. One typed on a line gets *Add product* beside it. The delivery behind the form keeps everything typed, and the new product (its pack, when one was entered) lands on its line.
 - **Finish later**: the list is kept on the server about a second after each change, also half filled in. *Unfinished deliveries* on the same page

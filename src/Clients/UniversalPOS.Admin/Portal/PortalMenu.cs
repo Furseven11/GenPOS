@@ -18,6 +18,9 @@ public static class PortalMenu
 
     public const string EWalletSetup = "ewallet";
 
+    /// <summary>Units with a serial number (docs/SPRINT-38.md), under Computers and gadgets.</summary>
+    public const string Serials = "serials";
+
     /// <summary>Only in the menu of a business with two or more branches.</summary>
     public const string Transfers = "transfers";
 
@@ -104,12 +107,18 @@ public static class PortalMenu
     public static IReadOnlyList<PortalMenuItem> Tools(BusinessArea service)
     {
         var (name, key) = (BusinessAreas.Title(service), PortalServices.Key(service));
-        return
+        List<PortalMenuItem> tools =
         [
             new(name, "Products", "products?service=" + key, "products", true, "prices items"),
             new(name, "Stock", "stock?service=" + key, "stock", true, "on hand low"),
             new(name, "Reports", "reports?tab=" + key, "reports", Words: "sold profit"),
         ];
+        if (service == BusinessArea.Gadgets)
+        {
+            tools.Insert(2, new(name, "Serial numbers", Serials, "scan", true, "serial imei sn unit find history warranty"));
+        }
+
+        return tools;
     }
 
     /// <summary>The service an address is about, or null.</summary>
@@ -121,6 +130,7 @@ public static class PortalMenu
         {
             "products" or "stock" => PortalServices.Read(query.GetValueOrDefault("service")),
             "reports" => PortalServices.Read(query.GetValueOrDefault("tab")),
+            Serials => BusinessArea.Gadgets,
             _ => null,
         };
     }

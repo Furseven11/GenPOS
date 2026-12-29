@@ -16,7 +16,8 @@ public sealed record PortalOnHand(decimal OnHand, decimal AverageCost);
 public sealed record PortalTransferState(IReadOnlyList<PortalTransferEvent> Log, bool Waiting, int SentHere, IReadOnlyDictionary<Guid, PortalOnHand> Stock);
 
 /// <param name="Movements">Stock changes of one branch; empty when only the transfer itself changes (a loss).</param>
-public sealed record PortalTransferStep(CloudTransferEvent Event, IReadOnlyList<StockMovement> Movements);
+/// <param name="Units">What happens to the units with serial numbers at that branch.</param>
+public sealed record PortalTransferStep(CloudTransferEvent Event, IReadOnlyList<StockMovement> Movements, PortalSerialWrite Units);
 
 public interface IPortalTransferStore
 {

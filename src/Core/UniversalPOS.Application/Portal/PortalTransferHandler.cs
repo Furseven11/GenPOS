@@ -3,9 +3,11 @@ using System.Text.Json;
 using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Abstractions.Portal;
+using UniversalPOS.Application.Gadgets;
 using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Sync;
 using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Domain.Inventory;
 
 namespace UniversalPOS.Application.Portal;
@@ -15,16 +17,21 @@ public sealed record PortalTransferList(IReadOnlyList<PortalStore> Stores, Porta
 
 /// <summary>What the sending branch can send: only what it has in stock.</summary>
 /// <param name="InStock">By the choice's label, in its own unit, such as "4 SACK (100 KG)".</param>
-public sealed record PortalTransferForm(IReadOnlyList<PortalStore> Stores, PortalStore? From, PortalReceiveForm Items, IReadOnlyDictionary<string, string> InStock);
+/// <param name="Units">The units with serial numbers it can send.</param>
+public sealed record PortalTransferForm(IReadOnlyList<PortalStore> Stores, PortalStore? From, PortalReceiveForm Items, IReadOnlyDictionary<string, string> InStock,
+    IReadOnlyList<PortalSerialUnit> Units);
 
 /// <param name="Item">A label of the list, a barcode, an SKU or the exact name.</param>
-public sealed record PortalTransferLine(string Item, decimal Quantity);
+/// <param name="Quantity">Empty only with serial numbers: then it is as many as those.</param>
+/// <param name="Serials">As typed, one unit per row (<see cref="PortalSerials.Read"/>).</param>
+public sealed record PortalTransferLine(string Item, decimal? Quantity, string? Serials = null);
 
 /// <param name="Id">Made with the form: sending the same form twice sends the goods once.</param>
 public sealed record PortalTransferNew(Guid Id, Guid FromStoreId, Guid ToStoreId, string? Notes, IReadOnlyList<PortalTransferLine> Lines);
 
 /// <param name="InBaseUnit">Typed in the item's base unit (KG), otherwise in the unit it was sent in (SACK).</param>
-public sealed record PortalTransferQuantity(int LineNumber, decimal Quantity, bool InBaseUnit);
+/// <param name="Serials">Which units, when the line has serial numbers; they are part of the quantity.</param>
+public sealed record PortalTransferQuantity(int LineNumber, decimal Quantity, bool InBaseUnit, IReadOnlyList<string>? Serials = null);
 
 /// <param name="Id">The step's own id, made with the form.</param>
 /// <param name="MoreComing">Receiving: the rest is coming in another trip.</param>
@@ -32,16 +39,16 @@ public sealed record PortalTransferCount(Guid Id, Guid TransferId, IReadOnlyList
 
 /// <param name="Zone">Of the sending branch.</param>
 /// <param name="Silent">Counters of the receiving branch that have not synced lately: one of them may have received it already.</param>
-public sealed record PortalTransferView(StockTransfer Transfer, string? TimeZone, bool Late, bool MadeHere, bool HasSerials, bool CanChange, IReadOnlyList<string> Silent)
+public sealed record PortalTransferView(StockTransfer Transfer, string? TimeZone, bool Late, bool MadeHere, bool CanChange, IReadOnlyList<string> Silent)
 {
-    public bool CanReceive => CanChange && !HasSerials && Transfer.CanReceive;
+    public bool CanReceive => CanChange && Transfer.CanReceive;
 
-    public bool CanSettle => CanChange && !HasSerials && Transfer.Status == StockTransferStatus.Difference;
+    public bool CanSettle => CanChange && Transfer.Status == StockTransferStatus.Difference;
 
     /// <summary>A counter puts its own goods back when it cancels, so only that counter can.</summary>
     public bool CanCancel => CanChange && MadeHere && Transfer.Status == StockTransferStatus.OnTheWay && Transfer.Entries.Count == 0;
 
-    public bool CanTakeBack(StockTransferEntry e) => CanChange && !HasSerials && Transfer.Problem != StockTransferProblem.None
+    public bool CanTakeBack(StockTransferEntry e) => CanChange && Transfer.Problem != StockTransferProblem.None
         && e.Type == StockTransferEntryType.Receipt && !Transfer.IsReversed(e);
 }
 
@@ -75,7 +82,7 @@ public sealed class PortalTransferHandler(IPortalTransferStore store, IPortalRep
         var from = items.Stores.FirstOrDefault(s => s.Id == fromId);
         if (from is null)
         {
-            return new PortalTransferForm(items.Stores, null, items with { Choices = [] }, new Dictionary<string, string>());
+            return new PortalTransferForm(items.Stores, null, items with { Choices = [] }, new Dictionary<string, string>(), []);
         }
 
         var here = await store.OnHandAsync(actor.TenantId, from.Id, ct);
@@ -83,7 +90,8 @@ public sealed class PortalTransferHandler(IPortalTransferStore store, IPortalRep
         var used = choices.Select(c => c.CategoryId).ToHashSet();
         return new PortalTransferForm(items.Stores, from, items with { Choices = choices, Categories = items.Categories.Where(c => used.Contains(c.Id)).ToList() },
             choices.DistinctBy(c => c.Label).ToDictionary(c => c.Label,
-                c => StockTransferQueries.QuantityText(here[c.ProductId].OnHand, c.Factor, c.UnitCode, c.BaseUnitCode, CultureInfo.InvariantCulture)));
+                c => StockTransferQueries.QuantityText(here[c.ProductId].OnHand, c.Factor, c.UnitCode, c.BaseUnitCode, CultureInfo.InvariantCulture)),
+            choices.Any(c => c.Serials != SerialTracking.None) ? (await stock.InStockAsync(actor, from, null, ct)).Where(u => u.State == SerialState.InStock).ToList() : []);
     }
 
     public async Task<PortalTransferView> GetAsync(PortalActor actor, Guid id, CancellationToken ct = default)
@@ -92,7 +100,7 @@ public sealed class PortalTransferHandler(IPortalTransferStore store, IPortalRep
         var now = clock.UtcNow;
         var t = PortalTransfers.Build(await store.LogAsync(actor.TenantId, id, ct), now) ?? throw NotHere();
         return new PortalTransferView(t, (await queries.StoresAsync(actor.TenantId, ct)).FirstOrDefault(s => s.Id == t.FromBranchId)?.TimeZone, PortalTransfers.IsLate(t, now),
-            MadeHere(t), t.Lines.Any(l => l.Serials.Count > 0), await CanChangeAsync(actor, ct),
+            MadeHere(t), await CanChangeAsync(actor, ct),
             t.CanReceive ? await stock.CountWarningsAsync(actor, t.ToBranchId, ct) : []);
     }
 
@@ -111,7 +119,7 @@ public sealed class PortalTransferHandler(IPortalTransferStore store, IPortalRep
             throw new PortalCatalogException("Add at least one item.");
         }
 
-        var lines = await stock.TransferLinesAsync(actor, input.Lines, ct);
+        var lines = await stock.TransferLinesAsync(actor, from, input.Lines, ct);
         var now = clock.UtcNow;
         StockTransfer? sent = null;
         var saved = await store.SaveAsync(actor.TenantId, input.Id, input.Id, from.Id, state => Rule(() =>
@@ -128,7 +136,8 @@ public sealed class PortalTransferHandler(IPortalTransferStore store, IPortalRep
             var movements = transfer.Lines.Select(l => Movement(transfer, l, from.Id, StockMovementType.TransferOut, -l.QuantityInBase, now)).ToList();
             sent = transfer;
             return new PortalTransferStep(new CloudTransferEvent(transfer.Id, transfer.Id, actor.TenantId, from.Id, to.Id, StockTransferApplier.SentKind, null, from.Id,
-                JsonSerializer.Serialize(TransferSentPayload.From(transfer, movements), TransferEntryPayload.Json), now, now), movements);
+                JsonSerializer.Serialize(TransferSentPayload.From(transfer, movements), TransferEntryPayload.Json), now, now), movements,
+                Units(transfer, from.Id, transfer.Lines.SelectMany(l => Changes(l, l.Serials, SerialEntryType.TransferOut, PortalSerialNeeds.InStockHere, to.Name))));
         }), ct);
         if (saved)
         {
@@ -183,19 +192,15 @@ public sealed class PortalTransferHandler(IPortalTransferStore store, IPortalRep
             }
 
             var t = PortalTransfers.Build(state.Log, now) ?? throw NotHere();
-            if (t.Lines.FirstOrDefault(l => l.Serials.Count > 0) is { } tracked)
-            {
-                throw new PortalCatalogException($"{tracked.ProductName} has serial numbers. Do this on a counter, where they are scanned.");
-            }
-
             var counted = input.Lines.Select(l => Count(t, l, units)).ToList();
             check(t, counted);
-            var lines = type switch
+            IReadOnlyList<StockTransferEntryLine> lines = type switch
             {
                 StockTransferEntryType.Cancellation => [],
-                StockTransferEntryType.ReceiptReversal => t.Entries.First(e => e.Id == receiptId).Lines.Select(l => new StockTransferEntryLine(l.LineNumber, l.QuantityInBase)).ToList(),
+                StockTransferEntryType.ReceiptReversal => t.Entries.First(e => e.Id == receiptId).Lines.Select(l => new StockTransferEntryLine(l.LineNumber, l.QuantityInBase, l.Serials)).ToList(),
                 _ => counted,
             };
+            var serials = Units(t, at, Moved(t, type, receiptId, lines));
             entry = new StockTransferEntry(input.Id, type, at, at, at, By, null, input.MoreComing, receiptId, input.Note, now, lines);
             t.Apply(entry, now);
             after = t;
@@ -212,7 +217,7 @@ public sealed class PortalTransferHandler(IPortalTransferStore store, IPortalRep
             var movements = movement is not { } kind ? []
                 : moved.Select(m => Movement(t, m.Line, at, kind, type == StockTransferEntryType.ReceiptReversal ? -m.QuantityInBase : m.QuantityInBase, now)).ToList();
             return new PortalTransferStep(new CloudTransferEvent(entry.Id, t.Id, actor.TenantId, t.FromBranchId, t.ToBranchId, StockTransferApplier.EntryKind, type.ToString(), at,
-                JsonSerializer.Serialize(TransferEntryPayload.From(t, entry, movements), TransferEntryPayload.Json), now, now), movements);
+                JsonSerializer.Serialize(TransferEntryPayload.From(t, entry, movements), TransferEntryPayload.Json), now, now), movements, serials);
         }), ct);
         if (saved)
         {
@@ -220,12 +225,56 @@ public sealed class PortalTransferHandler(IPortalTransferStore store, IPortalRep
         }
     }
 
+    /// <summary>What a step means for the units with serial numbers, as on a counter (StockTransferHandler).</summary>
+    private static IEnumerable<PortalSerialChange> Moved(StockTransfer t, StockTransferEntryType type, Guid? receiptId, IReadOnlyList<StockTransferEntryLine> lines)
+    {
+        if (type == StockTransferEntryType.Cancellation)
+        {
+            return t.Lines.SelectMany(l => Changes(l, l.Serials, SerialEntryType.TransferBack, PortalSerialNeeds.Away, t.ToStoreName, "Transfer cancelled"));
+        }
+
+        return lines.SelectMany(got =>
+        {
+            var line = t.Lines.First(l => l.LineNumber == got.LineNumber);
+            return type switch
+            {
+                StockTransferEntryType.Receipt => Changes(line, got.Serials, SerialEntryType.TransferIn, PortalSerialNeeds.NotInStockHere, t.FromStoreName),
+                StockTransferEntryType.PutBack => Changes(line, got.Serials, SerialEntryType.TransferBack, PortalSerialNeeds.Away, t.ToStoreName),
+                StockTransferEntryType.Loss => Changes(line, got.Serials, SerialEntryType.Removed, PortalSerialNeeds.Away, t.ToStoreName, "Lost in transfer"),
+                _ => Changes(line, t.SerialsOnlyIn(t.Entries.First(e => e.Id == receiptId), line.LineNumber), SerialEntryType.Removed, PortalSerialNeeds.InStockHere, t.FromStoreName, "Receipt taken back"),
+            };
+        });
+    }
+
+    private static IEnumerable<PortalSerialChange> Changes(StockTransferLine line, IEnumerable<string> units, SerialEntryType type, PortalSerialNeeds needs, string? otherStore,
+        string? note = null) =>
+        units.Select(s => new PortalSerialChange(line.ProductId, line.Sku, line.ProductName, GadgetSales.Split(s), type, needs, otherStore, note));
+
+    private static PortalSerialWrite Units(StockTransfer t, Guid branchId, IEnumerable<PortalSerialChange> changes) => new(branchId, changes.ToList(), t.Id, t.Number);
+
+    /// <summary>Which units a line is about: the ones chosen, or all that are open when the whole line is.</summary>
+    private static StockTransferEntryLine Named(StockTransfer t, StockTransferLine line, Quantity quantity, IReadOnlyList<string>? chosen)
+    {
+        var open = t.SerialsOpen(line.LineNumber);
+        if (open.Count == 0)
+        {
+            return new StockTransferEntryLine(line.LineNumber, quantity);
+        }
+
+        var given = (chosen ?? []).Distinct().ToList();
+        var units = given.Count == 0 && quantity >= line.Open ? open
+            : given.Select(s => open.FirstOrDefault(o => o == s) ?? throw new PortalCatalogException($"{line.ProductName}: {GadgetSales.Split(s).Display} was already counted. Look at the list again.")).ToList();
+        var without = Math.Max(0, line.Open.Value - open.Count);
+        return units.Count <= quantity.Value && units.Count >= quantity.Value - without ? new StockTransferEntryLine(line.LineNumber, quantity, units)
+            : throw new PortalCatalogException($"{line.ProductName}: tick the serial number of each unit counted.");
+    }
+
     private static StockTransferEntryLine Count(StockTransfer t, PortalTransferQuantity typed, Dictionary<string, int> units)
     {
         var line = t.Lines.FirstOrDefault(l => l.LineNumber == typed.LineNumber) ?? throw new PortalCatalogException("The item is not on this transfer.");
         var quantity = new Quantity(typed.InBaseUnit ? typed.Quantity : typed.Quantity * line.UnitSize.Value);
         var places = units.GetValueOrDefault(line.BaseUnitCode, 4);
-        return decimal.Round(quantity.Value, places) == quantity.Value ? new StockTransferEntryLine(line.LineNumber, quantity)
+        return decimal.Round(quantity.Value, places) == quantity.Value ? Named(t, line, quantity, typed.Serials)
             : throw new PortalCatalogException(places == 0 ? $"{line.ProductName}: {line.BaseUnitCode} is counted in whole numbers."
                 : $"{line.ProductName}: {line.BaseUnitCode} allows at most {places} decimals.");
     }

@@ -188,6 +188,12 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
         }
 
         await PortalChanges.NotifyAsync(db, tenant, store, cancellationToken);
+        if (post.Units is { Count: > 0 } units)
+        {
+            await PortalSerialStore.WriteAsync(db, tenant, new PortalSerialWrite(store, units, post.Id, number), at, cancellationToken);
+            await PortalChanges.NotifyAsync(db, tenant, null, cancellationToken);
+        }
+
         await tx.CommitAsync(cancellationToken);
         return new PortalStockPosted(number, null);
     }

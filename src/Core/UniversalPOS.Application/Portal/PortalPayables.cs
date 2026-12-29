@@ -88,6 +88,7 @@ public sealed class PortalPayablesHandler(IPortalSupplierStore ledger, IPortalCa
     }
 
     /// <summary>What a delivery writes in the supplier's account: all of it, and what was paid at once.</summary>
+    /// <param name="input">With the quantities worked out.</param>
     internal async Task<IReadOnlyList<PortalSupplierLinePost>> OwedAsync(PortalActor actor, PortalStore store, PortalDelivery input, CancellationToken ct)
     {
         if (input.Paid == PortalDeliveryPaid.InFull)
@@ -113,7 +114,7 @@ public sealed class PortalPayablesHandler(IPortalSupplierStore ledger, IPortalCa
             throw new PortalCatalogException($"{name} is not one of your suppliers yet. Add it under Suppliers first, so what you owe can be recorded.");
         }
 
-        var total = input.Lines.Sum(l => decimal.Round(l.Quantity * l.UnitCost, 2, MidpointRounding.AwayFromZero));
+        var total = input.Lines.Sum(l => decimal.Round((l.Quantity ?? 0) * l.UnitCost, 2, MidpointRounding.AwayFromZero));
         if (total <= 0)
         {
             throw new PortalCatalogException("Type the costs, so what you owe can be recorded.");

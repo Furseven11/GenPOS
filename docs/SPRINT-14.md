@@ -48,7 +48,7 @@ screens and refuses new records; claims, deposits and lender debts that are stil
 
 - *Sold by* on Sell tags the items; the setup can ask before every payment.
 - Reports: sales per salesperson, open claims and their age, deposits held, what lenders owe, serials to check. Portal: *Reports › Computers &
-  gadgets*, with a serial search over all stores.
+  gadgets*, with a serial search over all stores. Managing them on the portal: docs/SPRINT-38.md.
 
 ## 8. Setup
 
