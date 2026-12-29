@@ -113,7 +113,7 @@
                             <td class="wide">
                                 @if (c.Device is { } d)
                                 {
-                                    <Badge Kind="@DeviceState.Kind(d, Clock.UtcNow)" Text="@DeviceState.Text(d, Clock.UtcNow)" />
+                                    <DeviceStatus Device="d" Now="Clock.UtcNow" />
                                     @if (d.LastSyncAt is { } at) { <div class="muted small">@PortalDashboardHandler.Ago(Clock.UtcNow - at) ago</div> }
                                 }
                             </td>

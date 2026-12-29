@@ -1,0 +1,146 @@
+@page "/profile"
+@inject OwnerProfileService Profiles
+@inject UserManager<PortalUser> Users
+@inject RememberedDeviceService Remembered
+@inject NavigationManager Nav
+
+<PageTitle>Your profile · TindahanMate</PageTitle>
+
+<h1 class="page-title">Your profile</h1>
+
+@if (Done is not null)
+{
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> @Done</p>
+}
+
+@if (Me is not null)
+{
+<div class="halves halves--top">
+    <div class="board-main">
+        <section class="card">
+            <h2 class="card-title">Name and email</h2>
+            <EditForm Model="Name" FormName="name" OnValidSubmit="RenameAsync" method="post" class="form">
+                <DataAnnotationsValidator />
+                <label class="field">
+                    <span class="field-label">Your name</span>
+                    <InputText @bind-Value="Name.Value" class="input" autocomplete="name" maxlength="120" />
+                    <ValidationMessage For="() => Name.Value" class="field-error" />
+                </label>
+                <div class="field">
+                    <span class="field-label">Email for signing in</span>
+                    <span>@Me.Email</span>
+                </div>
+                <div class="button-row"><button type="submit" class="btn btn-primary">Save name</button></div>
+            </EditForm>
+        </section>
+        <section class="card">
+            <h2 class="card-title">Signing in</h2>
+            <p class="small">@(Remembered.Days == 0 ? "The authenticator code is asked at every sign-in." : "See where you sign in without the authenticator code, and sign out everywhere else after a loss.")</p>
+            <div class="button-row"><a class="btn btn-secondary" href="remembered-devices">Remembered devices</a></div>
+        </section>
+    </div>
+    <section class="card">
+        <h2 class="card-title">Change password</h2>
+        @if (Me.PasswordHash is null)
+        {
+            <p class="small">You sign in with Google and have no password here. To make one, sign out and choose "Forgot your password?".</p>
+        }
+        else
+        {
+            @if (Problem is not null)
+            {
+                <p class="alert alert--error" role="alert">@Problem</p>
+            }
+            <EditForm Model="Password" FormName="password" OnValidSubmit="ChangeAsync" method="post" class="form">
+                <DataAnnotationsValidator />
+                <input type="hidden" name="username" autocomplete="username" value="@Me.Email" />
+                <label class="field">
+                    <span class="field-label">Present password</span>
+                    <span class="input-wrap"><InputText @bind-Value="Password.Current" type="password" autocomplete="current-password" maxlength="128" class="input" /><ShowPassword /></span>
+                    <ValidationMessage For="() => Password.Current" class="field-error" />
+                </label>
+                <label class="field">
+                    <span class="field-label">New password (at least 12 characters)</span>
+                    <span class="input-wrap"><InputText @bind-Value="Password.New" type="password" autocomplete="new-password" maxlength="128" class="input" /><ShowPassword /></span>
+                    <ValidationMessage For="() => Password.New" class="field-error" />
+                </label>
+                <label class="field">
+                    <span class="field-label">Type it again</span>
+                    <span class="input-wrap"><InputText @bind-Value="Password.Confirm" type="password" autocomplete="new-password" maxlength="128" class="input" /><ShowPassword /></span>
+                    <ValidationMessage For="() => Password.Confirm" class="field-error" />
+                </label>
+                <p class="small muted">You stay signed in here. Every other device needs the new password and a code.</p>
+                <div class="button-row"><button type="submit" class="btn btn-primary">Change password</button></div>
+            </EditForm>
+        }
+    </section>
+</div>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromForm(FormName = "name")]
+    private NameInput Name { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "password")]
+    private PasswordInput Password { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "saved")]
+    private string? Saved { get; set; }
+
+    private PortalUser? Me { get; set; }
+
+    private string? Problem { get; set; }
+
+    private string? Done => Problem is not null ? null : Saved switch
+    {
+        "name" => "Your name is saved.",
+        "password" => "Your password is changed.",
+        _ => null,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        Password ??= new();
+        Me = await Users.GetUserAsync((await Auth).User) ?? throw new InvalidOperationException("Not signed in.");
+        Name ??= new() { Value = Me.DisplayName };
+    }
+
+    private async Task RenameAsync()
+    {
+        await Profiles.RenameAsync(Me!, Name.Value);
+        Nav.NavigateTo("profile?saved=name");
+    }
+
+    private async Task ChangeAsync()
+    {
+        Problem = Me!.PasswordHash is null ? "There is no password to change." : await Profiles.ChangePasswordAsync(Me, Password.Current, Password.New);
+        if (Problem is null)
+        {
+            Nav.NavigateTo("profile?saved=password");
+        }
+    }
+
+    private sealed class NameInput
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Type your name.")]
+        [System.ComponentModel.DataAnnotations.StringLength(120, ErrorMessage = "Use at most 120 characters.")]
+        public string Value { get; set; } = string.Empty;
+    }
+
+    private sealed class PasswordInput
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Type your present password.")]
+        [System.ComponentModel.DataAnnotations.StringLength(128)]
+        public string Current { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Choose a password.")]
+        [System.ComponentModel.DataAnnotations.StringLength(128, MinimumLength = 12, ErrorMessage = "Use at least 12 characters (a short sentence works well).")]
+        public string New { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Compare(nameof(New), ErrorMessage = "The two passwords are not the same.")]
+        public string Confirm { get; set; } = string.Empty;
+    }
+}

@@ -59,9 +59,9 @@ Text blocks stay under 72 characters wide.
 
 4-px base scale: `--tm-space-1` 4, `-2` 8, `-3` 12, `-4` 16, `-5` 20, `-6` 24, `-8` 32, `-10` 40, `-12` 48.
 
-- **Shell** (`css/owner-shell.css`): navy sidebar 256 px with the search (Ctrl K) on top, the places grouped (one list: `Portal/PortalMenu.cs`) with a count on
-  Set-aside records, and the account at the foot: the business, and the owner's name only when it differs. It narrows to 68 px icons (cookie `tm_menu`).
-  Computers have no top bar. At 960 px and less the menu slides in from a 56 px bar with the business name and the search.
+- **Shell** (`css/owner-shell.css`): navy sidebar 256 px with the places grouped (one list: `Portal/PortalMenu.cs`) and a count on Set-aside records. It narrows
+  to 68 px icons (cookie `tm_menu`). A slim top bar holds the search (Ctrl K), the date and time of the business, and the owner's name with its menu (Profile, Plan
+  and counters, Remembered devices, Sign out); the business stands under the name only when it differs. At 960 px and less the menu slides in.
   Content max width 1760 px, padding 24 px (16 px on phones). The provider portal keeps the bar, 240 px and 1440 px.
 - **Never the same word twice**: no breadcrumb that repeats the menu and the title.
 - **Page head**: title and one line on the left; period (segments) and store (menu) on the right: `PeriodStore.razor`.
@@ -97,7 +97,7 @@ is `--tm-shadow-pop` for menus, the quick search and chart tips.
 - **Switch** for modules; ticks for lists of choices.
 - **Tables**: 14 px cells, 44 px rows, small grey header without fill, first column bold, numbers right-aligned, hover row soft, no zebra stripes.
 - **Status badge**: pill, soft background + text colour + dot. Counters (`DeviceState.cs`): Online (success, heard from in 5 minutes), Offline (grey, with the last
-  sync), Not syncing (warning, over 24 hours), Records set aside or Blocked (error), Never uploaded (grey).
+  sync), Blocked (error), Never synced (grey). `DeviceMark.razor` is the device's picture with the same colour as a dot; the word always stands beside it.
 - **Empty state**: one line of text-2 and the next action; no illustrations.
 - **Sign-in** (`AuthLayout.razor`, its own `css/sign-in.css`; owner's pick, Dec 29): the same look as the app's sign-in. Light above and navy below a wide
   curve, one blue card (at most 920 px, radius 28) with the logo in a white ring on a darker blue circle, and the form beside it: white pill boxes (48 px) with an icon

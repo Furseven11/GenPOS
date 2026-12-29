@@ -204,6 +204,27 @@
         tip.style.top = Math.max(8, at.top + 12) + 'px';
     });
 
+    // The clock in the top bar: the server's time in the business's time zone, so a computer with a wrong clock still shows it right.
+    let ahead = 0;
+    function readClock() {
+        const clock = document.querySelector('[data-clock]');
+        if (clock) { ahead = Number(clock.dataset.clock) - Date.now(); }
+    }
+    function tick() {
+        const clock = document.querySelector('[data-clock]');
+        if (!clock) { return; }
+        const now = new Date(Date.now() + ahead), zone = clock.dataset.zone;
+        const show = function (selector, format) {
+            const text = new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: zone }, format)).format(now).replace(/\u202f/g, ' ');
+            const place = clock.querySelector(selector);
+            if (place.textContent !== text) { place.textContent = text; }
+        };
+        show('[data-clock-date]', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+        show('[data-clock-time]', { hour: 'numeric', minute: '2-digit' });
+    }
+    readClock();
+    setInterval(tick, 1000);
+
     // Refresh a page marked data-refresh (seconds) while someone is using it. It stops 30 minutes after the last click or key,
     // so a portal left open still signs itself out.
     let lastUse = Date.now(), lastLoad = Date.now();
@@ -281,6 +302,7 @@
         window.Blazor.addEventListener('enhancedload', function () {
             ready();
             showNarrow();
+            readClock();
             lastLoad = Date.now();
             const first = document.querySelector('main [autofocus]'); // the browser only does this on a full load
             if (first) { first.focus(); }

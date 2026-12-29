@@ -46,7 +46,7 @@
 <section class="card card--narrow">
     <h2 class="card-title">Lost a phone or computer?</h2>
     <p>This forgets every remembered device and signs you out everywhere except here. Open pages on the other devices close within 30 minutes.
-        If someone may know your password, change it too: sign out and choose “Forgot your password?”.</p>
+        If someone may know your password, <a href="profile">change it</a> too.</p>
     <form method="post" @formname="others" @onsubmit="OthersAsync">
         <AntiforgeryToken />
         <button type="submit" class="btn btn-danger">Sign out everywhere else</button>

@@ -9,7 +9,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">Counters</h1>
-        <p class="muted">Every counter linked to the cloud, and how its uploads are going.</p>
+        <p class="muted">@DeviceState.Count(Rows, Clock.UtcNow) at @Fmt.Time(Clock.UtcNow, Zone). A counter with the app open syncs every 2 minutes. It shows as offline when nothing was heard from it for 5 minutes.</p>
     </div>
 </div>
 
@@ -41,9 +41,9 @@
         @foreach (var d in Rows)
         {
             <li class="@(d.IsBlocked ? "device device--blocked" : "device")">
-                <span class="tile" aria-hidden="true"><Icon Name="@DeviceState.Icon(d)" Look="tile" /></span>
+                <DeviceMark Device="d" Now="Clock.UtcNow" />
                 <div class="device-name"><strong><a class="row-link" href="devices/@d.Id">@d.Name</a></strong><span class="muted small">@d.StoreName</span></div>
-                <Badge Kind="@DeviceState.Kind(d, Clock.UtcNow)" Text="@DeviceState.Text(d, Clock.UtcNow)" />
+                <DeviceStatus Device="d" Now="Clock.UtcNow" />
                 <dl class="facts">
                     <div><dt>Last sync</dt><dd>@Fmt.When(d.LastSyncAt, Zone)</dd></div>
                     <div><dt>Last new record</dt><dd>@Fmt.When(d.LastUploadAt, Zone)</dd></div>

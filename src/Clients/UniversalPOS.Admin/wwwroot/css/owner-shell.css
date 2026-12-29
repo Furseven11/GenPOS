@@ -1,29 +1,23 @@
 /* The owner portal's frame (DESIGN.md, "Layout"). app.css is shared with the provider portal, so what only the owner portal has is here. */
 .shell--owner { --tm-sidebar-width: 256px; --tm-content-max: 1760px; }
-.shell--owner .sidebar { overflow: visible; z-index: 11; }
 .shell--owner .nav { overflow-x: hidden; padding-right: var(--tm-space-1); scrollbar-gutter: stable; gap: var(--tm-space-4); }
 .shell--owner .nav-item { gap: 10px; }
 .shell--owner .nav-item > .nav-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-/* Search, on top of the menu */
-.quick-open--nav {
-  width: auto; flex: none; margin: var(--tm-space-1) var(--tm-space-3) 0;
-  background: var(--tm-nav-hover); border-color: var(--tm-nav-active); color: var(--tm-nav-text);
-}
-.quick-open--nav:hover { background: var(--tm-nav-active); border-color: var(--tm-nav-active); }
-.quick-open--nav kbd { background: none; border-color: var(--tm-nav-active); color: var(--tm-nav-text-2); }
-
-/* Account, at the foot of the menu */
-.shell--owner .nav-foot { padding: var(--tm-space-2) var(--tm-space-3); }
-.account { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px var(--tm-space-2); border-radius: var(--tm-radius-sm); cursor: pointer; color: #fff; }
-.account:hover { background: var(--tm-nav-hover); }
-.account-names { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: var(--tm-text-sm); line-height: var(--tm-leading-sm); }
+/* Top bar: search, then the date and time, then the owner */
+.shell--owner { --tm-topbar-height: 52px; }
+.shell--owner .topbar { gap: var(--tm-space-5); }
+.shell--owner .quick-open { width: 340px; margin: 0 auto 0 0; }
+.clock { font-size: var(--tm-text-sm); line-height: var(--tm-leading-sm); color: var(--tm-text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.clock strong { font-weight: 600; color: var(--tm-heading); margin-left: var(--tm-space-2); }
+.account-names { min-width: 0; max-width: 240px; display: flex; flex-direction: column; line-height: 18px; }
 .account-names > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.account-names strong { font-weight: 600; }
-.account-names span { font-size: var(--tm-text-xs); line-height: var(--tm-leading-xs); color: var(--tm-nav-text-2); }
+.account-names strong { font-weight: 600; color: var(--tm-heading); }
+.account-names span { font-size: var(--tm-text-xs); line-height: 14px; font-weight: 400; color: var(--tm-text-2); }
 .account-email { overflow-wrap: anywhere; }
-.menu--up > .menu-pop { left: 0; right: auto; top: auto; bottom: calc(100% + 6px); width: 232px; color: var(--tm-text); }
-.menu--up :focus-visible { box-shadow: var(--tm-focus-ring); }
+
+/* Foot of the menu */
+.shell--owner .nav-foot { padding: var(--tm-space-2) var(--tm-space-3); }
 .nav-end { display: flex; align-items: center; justify-content: space-between; }
 .nav-end .nav-note { padding: 0 var(--tm-space-2); }
 .shell--owner .nav-slim { width: 36px; height: 32px; padding: 0; justify-content: center; }
@@ -32,6 +26,20 @@
 .shell--owner .page-head p { max-width: 110ch; }
 /* A heading for screen readers only, in the last column, stood 1 px outside the table: every list got a scrollbar for nothing. */
 .shell--owner .table th > .sr-only { right: 0; }
+
+.main .input-wrap > .input { padding-right: 48px; }
+.main .input-eye { width: 40px; height: 40px; right: 0; }
+
+/* A device: its picture with a dot, the word beside it */
+.device-mark { position: relative; }
+.device-mark::after {
+  content: ""; position: absolute; right: -4px; bottom: -4px; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--tm-surface); background: var(--tm-series-4);
+}
+.device-mark--online::after { background: var(--tm-success); }
+.device-mark ~ * .badge-dot { display: none; }
+.device-status { display: inline-flex; flex-wrap: wrap; gap: var(--tm-space-1); justify-content: flex-end; }
+.count-note { margin-left: var(--tm-space-2); font-weight: 400; }
 
 /* Home */
 .board-main { display: flex; flex-direction: column; gap: var(--tm-space-5); }
@@ -46,17 +54,15 @@
 @container (max-width: 640px) { .chart-axis { font-size: 17px; } }
 
 @media (min-width: 961px) {
-  .shell--owner .topbar { display: none; }
-  .shell--owner .side-nav { top: var(--tm-space-6); }
-  .shell--owner.shell--slim .quick-open--nav { justify-content: center; padding: 0; }
   .shell--owner.shell--slim .nav { padding-left: var(--tm-space-2); padding-right: 0; }
-  .shell--owner.shell--slim .account { justify-content: center; padding: 6px 0; }
   .shell--owner.shell--slim .nav-end { justify-content: center; }
 }
 @media (max-width: 960px) {
-  .shell--owner .sidebar { z-index: 20; }
-  .quick-open--nav { display: none; }
-  .topbar-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--tm-text-sm); font-weight: 600; color: var(--tm-heading); }
+  .shell--owner .topbar { gap: var(--tm-space-2); }
+  .shell--owner .quick-open { width: 40px; order: 1; margin: 0; }
+  .shell--owner .topbar > .menu { order: 2; }
+  .clock { margin-right: auto; }
+  .account-names { display: none; }
 }
 @media (max-width: 720px) { .board-main { gap: var(--tm-space-4); } }
 @media (max-width: 1640px) { .dashboard-end { grid-template-columns: minmax(0, 1fr); } }
