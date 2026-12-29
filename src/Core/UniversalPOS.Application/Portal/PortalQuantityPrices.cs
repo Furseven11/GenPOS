@@ -43,13 +43,13 @@ internal static class PortalQuantityPrices
         return breaks;
     }
 
-    /// <summary>Branches whose own normal price is below a quantity price: there, buying more costs more.</summary>
+    /// <summary>Branches whose own normal price is below a quantity price: that quantity price is not used there (PriceBreaks.Apply).</summary>
     public static IReadOnlyList<string> Notes(IEnumerable<PortalPriceCell> cells, IReadOnlyList<PortalBreak> breaks) =>
         cells.Where(c => c.StoreId is not null && c.Amount is not null)
             .Select(c => (Cell: c, Break: breaks.Where(b => b.UnitId == c.UnitId && b.Price > c.Amount).OrderBy(b => b.From).FirstOrDefault()))
             .Where(x => x.Break is not null)
             .Select(x => string.Create(CultureInfo.InvariantCulture,
-                $"{x.Cell.ListName} are lower: one {x.Cell.Unit} is ₱{x.Cell.Amount:#,0.00} there, but {x.Break!.From:0.####} or more are ₱{x.Break.Price:#,0.00} each. The counter charges the quantity price."))
+                $"{x.Cell.ListName} are lower: ₱{x.Cell.Amount:#,0.00} per {x.Cell.Unit}, so the ₱{x.Break!.Price:#,0.00} from {x.Break.From:0.####} up is not used there. The counter charges the lower price."))
             .ToList();
 
     public static string Words(string unit, IReadOnlyList<ActiveBreak> breaks) =>

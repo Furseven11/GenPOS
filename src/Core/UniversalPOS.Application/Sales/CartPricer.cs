@@ -236,7 +236,7 @@ public sealed partial class CartPricer(
                 .Where(u => unitMap.ContainsKey(u.UnitId))
                 .Select(u => new UnitChoice(u.UnitId, unitMap[u.UnitId].Code, u.QuantityInBase.Value, unitMap[u.UnitId].DecimalPlaces))
                 .ToList();
-            meta.Add((input, product, unit, BreakHint(active), choices));
+            meta.Add((input, product, unit, BreakHint(active.Count == 0 ? active : PriceBreaks.Cheaper(active, retail!.Amount)), choices));
         }
 
         var ingredients = await IngredientsAsync(actor, drafts, productMap, ct);

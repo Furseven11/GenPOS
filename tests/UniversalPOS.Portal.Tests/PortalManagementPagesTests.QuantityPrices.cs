@@ -38,7 +38,7 @@ public sealed partial class PortalManagementPagesTests
         page = Text(await b.Client.GetStringAsync(path));
         page.ShouldContain("value=\"45.00\"");
         page.ShouldContain("value=\"2,100.00\"");
-        page.ShouldContain("Town branch prices are lower: one KG is ₱43.00 there"); // that branch is cheaper already
+        page.ShouldContain("Town branch prices are lower: ₱43.00 per KG, so the ₱45.00 from 10 up is not used there"); // that branch is cheaper already
         Text(await b.Client.GetStringAsync("/products")).ShouldContain("<span>10+ KG ₱45.00</span><span>5+ SACK ₱2,100.00</span>");
 
         Dictionary<string, string> Edit(string html, params (string Unit, string From, string Price)[] lines)

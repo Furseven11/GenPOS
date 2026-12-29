@@ -4,6 +4,7 @@ using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Identity;
 using UniversalPOS.Domain.Inventory;
 using UniversalPOS.Domain.Sales;
@@ -284,6 +285,11 @@ public sealed class TillService(
                     foreach (var u in p.Units.OrderByDescending(u => u.QuantityInBase))
                     {
                         var active = PriceBreaks.InForce(breakRows[(p.Id, u.UnitId)].Where(b => b.PriceListId == defaultList.Id), now);
+                        if (active.Count > 0 && PriceOf(u.UnitId) is { } normal)
+                        {
+                            active = PriceBreaks.Cheaper(active, new Money(normal));
+                        }
+
                         if (active.Count > 0)
                         {
                             hint = $"{unitMap.GetValueOrDefault(u.UnitId)?.Code} {CartPricer.BreakHint(active)}";

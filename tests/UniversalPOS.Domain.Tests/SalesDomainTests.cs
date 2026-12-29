@@ -70,6 +70,19 @@ public sealed class SalesDomainTests
         src.ShouldBe(source);
     }
 
+    [Theory]
+    [InlineData(10, PriceMode.Auto, 1140, LinePriceSource.Retail)] // the branch's own price is below the first break
+    [InlineData(50, PriceMode.Auto, 1120, LinePriceSource.Break)]
+    [InlineData(1, PriceMode.WholesaleAll, 1140, LinePriceSource.Retail)]
+    public void A_break_never_costs_more_than_the_normal_price(decimal qty, PriceMode mode, decimal expected, LinePriceSource source)
+    {
+        var breaks = new[] { new ActiveBreak(Q(10), M(1150)), new ActiveBreak(Q(50), M(1120)) };
+
+        PriceBreaks.Apply(M(1140), breaks, Q(qty), mode).ShouldBe((M(expected), source));
+        PriceBreaks.Cheaper(breaks, M(1140)).ShouldBe([breaks[1]]);
+        PriceBreaks.Apply(M(1150), breaks, Q(10), mode).ShouldBe((M(1150), LinePriceSource.Retail)); // the same price is not a discount
+    }
+
     [Fact]
     public void No_breaks_means_retail_even_in_wholesale_all() =>
         PriceBreaks.Apply(M(50), [], Q(100), PriceMode.WholesaleAll).ShouldBe((M(50), LinePriceSource.Retail));

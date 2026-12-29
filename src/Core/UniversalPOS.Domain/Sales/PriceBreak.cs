@@ -145,21 +145,23 @@ public static class PriceBreaks
             .ToList();
     }
 
-    /// <summary>The line price for a quantity: AUTO takes the highest break reached, WHOLESALE ALL the first break.</summary>
+    /// <summary>The breaks that are cheaper than the normal price. A branch's own price can be below some of them; those never apply there.</summary>
+    public static IReadOnlyList<ActiveBreak> Cheaper(IReadOnlyList<ActiveBreak> breaks, Money retail)
+    {
+        ArgumentNullException.ThrowIfNull(breaks);
+        return breaks.Where(b => b.Price < retail).ToList();
+    }
+
+    /// <summary>
+    /// The line price for a quantity: AUTO takes the highest break reached, WHOLESALE ALL the first break. Never more than the normal price
+    /// (owner, Dec 29, 2026; docs/SPRINT-36.md).
+    /// </summary>
     public static (Money Price, LinePriceSource Source) Apply(Money retail, IReadOnlyList<ActiveBreak> breaks, Quantity quantity, PriceMode mode)
     {
         ArgumentNullException.ThrowIfNull(breaks);
-        if (breaks.Count == 0)
-        {
-            return (retail, LinePriceSource.Retail);
-        }
-
-        if (mode == PriceMode.WholesaleAll)
-        {
-            return (breaks[0].Price, LinePriceSource.WholesaleAll);
-        }
-
-        var reached = breaks.LastOrDefault(b => quantity >= b.MinQuantity);
-        return reached is null ? (retail, LinePriceSource.Retail) : (reached.Price, LinePriceSource.Break);
+        var (reached, source) = mode == PriceMode.WholesaleAll
+            ? (breaks.FirstOrDefault(), LinePriceSource.WholesaleAll)
+            : (breaks.LastOrDefault(b => quantity >= b.MinQuantity), LinePriceSource.Break);
+        return reached is null || reached.Price >= retail ? (retail, LinePriceSource.Retail) : (reached.Price, source);
     }
 }

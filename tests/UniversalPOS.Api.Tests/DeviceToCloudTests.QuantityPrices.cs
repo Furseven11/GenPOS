@@ -85,6 +85,33 @@ public sealed partial class DeviceToCloudTests
     }
 
     [Fact]
+    public async Task A_branch_with_a_lower_price_of_its_own_never_pays_more_for_buying_more()
+    {
+        var (a, _, ids) = await LinkedBusinessAsync("QL");
+        var (item, pc) = await NewStockItemAsync(a, "570001");
+        await SyncAllAsync(a);
+        await SaveBreaksAsync(ids.TenantId, item, [new PortalBreak(pc, 10m, 45m), new PortalBreak(pc, 25m, 44m)], price: 46m);
+        await PortalAsync(ids.TenantId, async (sp, actor) =>
+        {
+            var handler = sp.GetRequiredService<PortalCatalogHandler>();
+            var p = await handler.GetAsync(actor, item);
+            var own = p.Prices.Single(c => c.StoreId == ids.BranchId && c.UnitId == pc);
+            await handler.SaveAsync(actor, new PortalProductSave(item, p.RowVersion, p.Name, p.ReceiptName, p.CategoryId, p.IsActive,
+                new Dictionary<string, decimal?> { [$"{own.PriceListId}:{pc}"] = 44.5m }));
+            (await handler.GetAsync(actor, item)).QuantityNotes.ShouldHaveSingleItem().ShouldContain("The counter charges the lower price");
+            return true;
+        });
+        await SyncAllAsync(a);
+
+        (await TotalAsync(a, item, pc, 9m)).ShouldBe(400.5m);
+        (await TotalAsync(a, item, pc, 10m)).ShouldBe(445m); // not 450
+        (await TotalAsync(a, item, pc, 25m)).ShouldBe(1100m); // 44 is cheaper than the branch's 44.50
+        (await TotalAsync(a, item, pc, 1m, PriceMode.WholesaleAll)).ShouldBe(44.5m);
+        (await In(a, sp => sp.GetRequiredService<TillService>().PriceAsync(new CartInput(PriceMode.Auto, [new CartLineInput(item, pc, 10m)]))))
+            .Lines.Single().BreakHint.ShouldBe("25+ ₱44");
+    }
+
+    [Fact]
     public async Task Quantity_prices_that_make_no_sense_are_refused_and_nothing_is_saved()
     {
         var (a, _, ids) = await LinkedBusinessAsync("QR");
