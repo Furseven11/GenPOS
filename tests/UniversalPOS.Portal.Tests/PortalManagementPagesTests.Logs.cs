@@ -88,6 +88,30 @@ public sealed partial class PortalManagementPagesTests
     }
 
     [Fact]
+    public async Task Owner_opens_the_logs_of_any_older_day()
+    {
+        var b = await SignedInAsync();
+        var old = new DateTimeOffset(2025, 3, 4, 16, 30, 0, TimeSpan.Zero); // March 5, 12:30 AM in Manila
+        await using (var db = factory.OpenAll())
+        {
+            db.DeviceLog.AddRange(
+                Line(b.Tenant, b.Main, b.Device, old, "expense.recorded", null, new { number = "E-1", amount = "11" }),
+                Line(b.Tenant, b.Main, b.Device, old.AddHours(-1), "expense.recorded", null, new { number = "E-2", amount = "22" }));
+            await db.SaveChangesAsync();
+        }
+
+        var page = Text(await b.Client.GetStringAsync($"/logs?day=2025-03-05&device={b.Device}"));
+        page.ShouldContain("Recorded an expense of ₱11.00");
+        page.ShouldNotContain("₱22.00");
+        page.ShouldContain("Wednesday, Mar 5, 2025");
+        page.ShouldContain($"logs?day=2025-03-05&device={b.Device}&kind=cash"); // the other choices keep the day
+        page.ShouldContain("logs?period=today");
+        Text(await b.Client.GetStringAsync("/logs?day=2025-03-04")).ShouldContain("₱22.00");
+        Text(await b.Client.GetStringAsync("/logs?day=2025-03-06")).ShouldContain("Nothing on Mar 6, 2025.");
+        Text(await b.Client.GetStringAsync("/logs?day=0002-03-06")).ShouldContain("Nothing in this period.");
+    }
+
+    [Fact]
     public async Task Long_logs_go_by_pages()
     {
         var b = await SignedInAsync();

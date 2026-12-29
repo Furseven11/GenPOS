@@ -289,9 +289,24 @@
     document.addEventListener('input', feeExample);
     document.addEventListener('change', feeExample);
 
+    // A day picked in the calendar opens at once. A date typed by hand changes with every digit, so it opens with Enter or on leaving the field.
+    function openDate(field) {
+        if (field.value && field.value !== field.defaultValue && field.checkValidity()) { field.form.requestSubmit(); }
+    }
+    document.addEventListener('keydown', function (e) {
+        if (!(e.target instanceof Element && e.target.matches('input[type=date][data-submit]'))) { return; }
+        if (e.key === 'Enter') { openDate(e.target); } else if (e.key !== 'Tab') { e.target.dataset.typed = ''; }
+    });
+    document.addEventListener('pointerdown', function (e) {
+        if (e.target instanceof Element && e.target.matches('input[type=date][data-submit]')) { delete e.target.dataset.typed; }
+    });
+    document.addEventListener('focusout', function (e) {
+        if (e.target.matches('input[type=date][data-submit][data-typed]')) { openDate(e.target); }
+    });
     // A filter box that goes to its choice at once.
     document.addEventListener('change', function (e) {
         if (e.target.matches('select[data-submit]')) { e.target.form.requestSubmit(); }
+        if (e.target.matches('input[type=date][data-submit]') && !('typed' in e.target.dataset)) { openDate(e.target); }
         const filter = e.target.closest && e.target.closest('[data-narrow]');
         if (filter) { narrow(filter); }
     });

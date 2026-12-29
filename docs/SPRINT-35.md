@@ -8,6 +8,7 @@ The owner asked on Dec 29, 2026: "Logs Module owner can see logs of each devices
 - **Logs**, in the menu under Branches, and *See its logs* on a counter's page. One line per event: time, what happened, details, who, counter.
 - Filters: period, branch, counter, kind (sign-ins and approvals, sales, cash, stock, products and prices, staff and settings, sync and app), person, and a
   search. Pages of 100.
+- A date picker next to the periods opens any one day, however old. Nothing deletes the logs on the server.
 - **To check** keeps only what deserves a look: voids, refunds, failed sign-ins, a drawer opened without a sale, a short or over count, app errors.
 - A counter with an app older than 0.40.0 shows its sales only; the page says so by name.
 

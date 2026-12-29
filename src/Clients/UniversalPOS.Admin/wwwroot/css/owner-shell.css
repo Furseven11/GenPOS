@@ -72,6 +72,7 @@
 .log-tools .search { flex: 1 1 200px; }
 .log-tools .menu-pop { left: 0; right: auto; }
 .log-look { margin-left: auto; }
+.log-day-pick .input { width: 140px; padding: 0 var(--tm-space-2) 0 var(--tm-space-3); font-size: var(--tm-text-sm); }
 .log .log-time { width: 88px; font-variant-numeric: tabular-nums; }
 .log-what { display: flex; align-items: center; gap: var(--tm-space-2); }
 .log-what strong { font-weight: 600; color: var(--tm-heading); overflow-wrap: anywhere; }
@@ -87,6 +88,7 @@
   .log-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .log-tools .search { grid-column: 1 / 3; grid-row: 1; }
   .log-tools .log-look { grid-column: 3; grid-row: 1; margin: 0; }
+  .picker:has(.log-day-pick) .segment { padding-left: 10px; padding-right: 10px; }
   .log-look > * { flex: 1; text-align: center; justify-content: center; }
   .log-what { min-width: 200px; }
   .log-tools .btn { width: 100%; justify-content: flex-start; }
@@ -103,6 +105,8 @@
   .log-tools .menu-label { overflow: hidden; text-overflow: ellipsis; }
   .log-tools .menu-pop { right: 0; min-width: 0; }
   .log-look { margin: 0; }
+  .log-day-pick { flex: 1; }
+  .log-day-pick .input { width: 100%; }
   .log td { vertical-align: top; }
   .log .log-time { width: 72px; }
   .log-under { padding-left: 28px; overflow-wrap: anywhere; }

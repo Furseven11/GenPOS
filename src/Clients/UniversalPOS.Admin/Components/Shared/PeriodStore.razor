@@ -5,19 +5,20 @@
         <div class="segments">
             @foreach (var kind in Periods)
             {
-                <a class="segment @(kind == Kind ? "segment--on" : null)" href="@Link(kind, Store?.Id)" aria-current="@(kind == Kind ? "true" : null)">@Name(kind)</a>
+                <a class="segment @(kind == Kind && !OtherDates ? "segment--on" : null)" href="@Link(kind, Store?.Id)" aria-current="@(kind == Kind && !OtherDates ? "true" : null)">@Name(kind)</a>
             }
         </div>
     }
+    @ChildContent
     @if (Stores.Count > 1)
     {
         <details class="menu" data-menu>
             <summary class="btn btn-secondary"><Icon Name="home" /> <span class="menu-label">@(Store?.Name ?? "All branches")</span> <Icon Name="expand_more" /></summary>
             <div class="menu-pop">
-                <a class="menu-item" href="@Link(Kind, null)" aria-current="@(Store is null ? "true" : null)">All branches @if (Store is null) { <Icon Name="check" /> }</a>
+                <a class="menu-item" href="@ForStore(null)" aria-current="@(Store is null ? "true" : null)">All branches @if (Store is null) { <Icon Name="check" /> }</a>
                 @foreach (var s in Stores)
                 {
-                    <a class="menu-item" href="@Link(Kind, s.Id)" aria-current="@(Store?.Id == s.Id ? "true" : null)">@s.Name @if (Store?.Id == s.Id) { <Icon Name="check" /> }</a>
+                    <a class="menu-item" href="@ForStore(s.Id)" aria-current="@(Store?.Id == s.Id ? "true" : null)">@s.Name @if (Store?.Id == s.Id) { <Icon Name="check" /> }</a>
                 }
             </div>
         </details>
@@ -43,6 +44,20 @@
     /// <summary>The page's address for a period and store (null = all stores).</summary>
     [Parameter, EditorRequired]
     public Func<PortalPeriodKind, Guid?, string> Link { get; set; } = null!;
+
+    /// <summary>The page shows dates of its own choice, so none of the periods is on.</summary>
+    [Parameter]
+    public bool OtherDates { get; set; }
+
+    /// <summary>The page's address for another branch, when it has more to keep than the period.</summary>
+    [Parameter]
+    public Func<Guid?, string>? StoreLink { get; set; }
+
+    /// <summary>One more choice of dates, between the periods and the branches.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string ForStore(Guid? store) => StoreLink?.Invoke(store) ?? Link(Kind, store);
 
     internal static string Name(PortalPeriodKind kind) => kind switch
     {

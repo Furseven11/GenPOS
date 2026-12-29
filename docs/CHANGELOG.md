@@ -5,7 +5,7 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
 ## App 0.40.0 and server: logs of each device on the owner portal (unreleased) — minor
 
-- New *Logs* page under Branches: what happened on every counter in plain words, newest first, by period, branch, counter, kind and person
+- New *Logs* page under Branches: what happened on every counter in plain words, newest first, by period or any one day, branch, counter, kind and person
   (docs/SPRINT-35.md). *To check* shows only voids, refunds, failed sign-ins, short drawers, app errors and the like.
 - The app sends a cut-down copy of its audit trail after each complete sync, up to 90 days back the first time. Sales already show for every app version.
 - The device now also records *back online* and *app updated*. The audit trail itself, its hashes and what may be changed on a device stay as they were.

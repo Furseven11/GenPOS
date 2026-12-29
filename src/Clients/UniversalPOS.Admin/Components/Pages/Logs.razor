@@ -8,9 +8,20 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">Logs</h1>
-        <p class="muted small">What happened on each counter, newest first.</p>
+        <p class="muted small">What happened on each counter.</p>
     </div>
-    <PeriodStore Kind="Period" Stores="Stores" Store="Store" Periods="Periods" Link="(p, s) => Link(p, s, s is not null && CounterRow?.StoreId != s ? null : Counter)" />
+    <PeriodStore Kind="Period" Stores="Stores" Store="Store" Periods="Periods" OtherDates="Day is not null"
+                 Link="(p, s) => Link(p, s, Counter)" StoreLink="s => Link(null, s, s is not null && CounterRow?.StoreId != s ? null : Counter)">
+        <form method="get" action="logs" class="log-day-pick">
+            <input type="date" name="day" class="input" value="@Shown?.ToString(DayFormat, CultureInfo.InvariantCulture)" min="@FirstDay.ToString(DayFormat, CultureInfo.InvariantCulture)"
+                   max="@Today.ToString(DayFormat, CultureInfo.InvariantCulture)" required data-submit aria-label="Open one day" title="Open one day" />
+            @if (Store is not null) { <input type="hidden" name="store" value="@Store.Id" /> }
+            @if (Counter is not null) { <input type="hidden" name="device" value="@Counter" /> }
+            @if (Kind is not null) { <input type="hidden" name="kind" value="@Kind" /> }
+            @if (Person is not null) { <input type="hidden" name="who" value="@Person" /> }
+            @if (Look) { <input type="hidden" name="look" value="1" /> }
+        </form>
+    </PeriodStore>
 </div>
 
 @if (View.TooOld.Count > 0)
@@ -24,36 +35,36 @@
         <details class="menu" data-menu>
             <summary class="btn btn-secondary"><Icon Name="point_of_sale" /> <span class="menu-label">@(CounterRow?.Name ?? "All counters")</span> <Icon Name="expand_more" /></summary>
             <div class="menu-pop">
-                @Choice("All counters", Counter is null, Link(Period, Store?.Id, null))
+                @Choice("All counters", Counter is null, Link(null, Store?.Id, null))
                 @foreach (var d in View.Devices.Where(d => Store is null || d.StoreId == Store.Id))
                 {
-                    @Choice(Stores.Count > 1 && Store is null ? $"{d.Name}, {d.StoreName}" : d.Name, d.Id == Counter, Link(Period, Store?.Id, d.Id))
+                    @Choice(Stores.Count > 1 && Store is null ? $"{d.Name}, {d.StoreName}" : d.Name, d.Id == Counter, Link(null, Store?.Id, d.Id))
                 }
             </div>
         </details>
         <details class="menu" data-menu>
             <summary class="btn btn-secondary"><Icon Name="@(Kind is null ? "reports" : LogWords.Icon(Kind))" /> <span class="menu-label">@(Kind is null ? "Everything" : LogWords.Kinds.First(k => k.Key == Kind).Name)</span> <Icon Name="expand_more" /></summary>
             <div class="menu-pop">
-                @Choice("Everything", Kind is null, Link(Period, Store?.Id, Counter, kind: ""))
+                @Choice("Everything", Kind is null, Link(null, Store?.Id, Counter, kind: ""))
                 @foreach (var k in LogWords.Kinds)
                 {
-                    @Choice(k.Name, k.Key == Kind, Link(Period, Store?.Id, Counter, kind: k.Key))
+                    @Choice(k.Name, k.Key == Kind, Link(null, Store?.Id, Counter, kind: k.Key))
                 }
             </div>
         </details>
         <details class="menu" data-menu>
             <summary class="btn btn-secondary"><Icon Name="staff" /> <span class="menu-label">@(View.People.FirstOrDefault(p => p.Id == Person)?.Name ?? "Everybody")</span> <Icon Name="expand_more" /></summary>
             <div class="menu-pop">
-                @Choice("Everybody", Person is null, Link(Period, Store?.Id, Counter, person: ""))
+                @Choice("Everybody", Person is null, Link(null, Store?.Id, Counter, person: ""))
                 @foreach (var p in View.People)
                 {
-                    @Choice(p.Name, p.Id == Person, Link(Period, Store?.Id, Counter, person: p.Id.ToString()))
+                    @Choice(p.Name, p.Id == Person, Link(null, Store?.Id, Counter, person: p.Id.ToString()))
                 }
             </div>
         </details>
         <div class="segments log-look">
-            <a class="segment @(Look ? null : "segment--on")" href="@Link(Period, Store?.Id, Counter, look: false)" aria-current="@(Look ? null : "true")">All</a>
-            <a class="segment @(Look ? "segment--on" : null)" href="@Link(Period, Store?.Id, Counter, look: true)" aria-current="@(Look ? "true" : null)" title="Voids, refunds, cash differences, refused sign-ins and errors">To check</a>
+            <a class="segment @(Look ? null : "segment--on")" href="@Link(null, Store?.Id, Counter, look: false)" aria-current="@(Look ? null : "true")">All</a>
+            <a class="segment @(Look ? "segment--on" : null)" href="@Link(null, Store?.Id, Counter, look: true)" aria-current="@(Look ? "true" : null)" title="Voids, refunds, cash differences, refused sign-ins and errors">To check</a>
         </div>
     </div>
     <div class="table-wrap">
@@ -68,12 +79,12 @@
                 </tr>
             </thead>
             <tbody>
-                <tr data-none hidden="@(View.Rows.Count > 0)"><td colspan="5" class="empty">@(View.Rows.Count > 0 ? "No line on this page matches." : Look ? "Nothing to check in this period." : "Nothing in this period.")</td></tr>
+                <tr data-none hidden="@(View.Rows.Count > 0)"><td colspan="5" class="empty">@(View.Rows.Count > 0 ? "No line on this page matches." : (Look ? "Nothing to check " : "Nothing ") + (Day is { } empty ? $"on {empty.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}." : "in this period."))</td></tr>
                 @foreach (var day in View.Rows.GroupBy(r => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(r.Line.OccurredAt, Zone).DateTime)))
                 {
-                    if (Period is not (PortalPeriodKind.Today or PortalPeriodKind.Yesterday))
+                    if (Day is not null || Period is not (PortalPeriodKind.Today or PortalPeriodKind.Yesterday))
                     {
-                        <tr class="log-day"><th scope="colgroup" colspan="5">@day.Key.ToString("dddd, MMM d", CultureInfo.InvariantCulture)</th></tr>
+                        <tr class="log-day"><th scope="colgroup" colspan="5">@day.Key.ToString(day.Key.Year == Today.Year ? "dddd, MMM d" : "dddd, MMM d, yyyy", CultureInfo.InvariantCulture)</th></tr>
                     }
                     @foreach (var r in day)
                     {
@@ -96,9 +107,9 @@
     @if (Page > 1 || View.More)
     {
         <nav class="log-pages" aria-label="Pages">
-            @if (Page > 1) { <a class="btn btn-secondary" href="@Link(Period, Store?.Id, Counter, page: Page - 1)"><Icon Name="arrow_back" /> Newer</a> }
+            @if (Page > 1) { <a class="btn btn-secondary" href="@Link(null, Store?.Id, Counter, page: Page - 1)"><Icon Name="arrow_back" /> Newer</a> }
             <span class="muted small">Page @Page</span>
-            @if (View.More) { <a class="btn btn-secondary" href="@Link(Period, Store?.Id, Counter, page: Page + 1)">Older <Icon Name="arrow_forward" /></a> }
+            @if (View.More) { <a class="btn btn-secondary" href="@Link(null, Store?.Id, Counter, page: Page + 1)">Older <Icon Name="arrow_forward" /></a> }
         </nav>
     }
 </section>
@@ -106,11 +117,19 @@
 @code {
     private static readonly IReadOnlyList<PortalPeriodKind> Periods = [.. PortalPeriod.Usual, PortalPeriodKind.LastMonth];
 
+    private const string DayFormat = "yyyy-MM-dd";
+
+    /// <summary>No business has logs from before this. It also keeps a half-typed year from opening.</summary>
+    private static readonly DateOnly FirstDay = new(2020, 1, 1);
+
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
 
     [SupplyParameterFromQuery(Name = "period")]
     private string? PeriodKey { get; set; }
+
+    [SupplyParameterFromQuery(Name = "day")]
+    private string? DayKey { get; set; }
 
     [SupplyParameterFromQuery(Name = "store")]
     private string? StoreId { get; set; }
@@ -131,6 +150,19 @@
     private string? PageKey { get; set; }
 
     private PortalPeriodKind Period { get; set; }
+
+    /// <summary>One day picked by its date. It goes before the period.</summary>
+    private DateOnly? Day { get; set; }
+
+    private DateOnly Today { get; set; }
+
+    /// <summary>The date in the picker: empty while a week or a month is shown.</summary>
+    private DateOnly? Shown => Day ?? Period switch
+    {
+        PortalPeriodKind.Today => Today,
+        PortalPeriodKind.Yesterday => Today.AddDays(-1),
+        _ => null,
+    };
 
     private IReadOnlyList<PortalStore> Stores { get; set; } = [];
 
@@ -159,21 +191,29 @@
         Store = Address.Id(StoreId) is { } id ? Stores.FirstOrDefault(s => s.Id == id) : null;
         Zone = PortalPeriod.Zone(Store?.TimeZone ?? Stores.FirstOrDefault()?.TimeZone);
         Period = PortalPeriod.Parse(PeriodKey);
+        Today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Clock.UtcNow, Zone).DateTime);
+        Day = DateOnly.TryParseExact(DayKey, DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) && day >= FirstDay && day <= Today ? day : null;
         Counter = Address.Id(DeviceId);
         Person = Address.Id(Who);
         Kind = LogWords.Kinds.Any(k => k.Key == KindKey) ? KindKey : null;
         Look = LookKey == "1";
         Page = Math.Min(Address.Page(PageKey), PortalDeviceLogHandler.MaxPage);
         var range = PortalPeriod.For(Period, Clock.UtcNow, Zone);
+        if (Day is { } d)
+        {
+            range = range with { From = PortalPeriod.ToUtc(d, Zone), To = PortalPeriod.ToUtc(d.AddDays(1), Zone) };
+        }
+
         View = await Handler.PageAsync(actor, new PortalLogFilter(Store?.Id, Counter, Person, Kind, Look, range.From, range.To, Page));
     }
 
-    /// <summary>This page with one thing changed; the other choices stay. A new choice starts on the first page.</summary>
-    private string Link(PortalPeriodKind period, Guid? store, Guid? counter, string? kind = null, string? person = null, bool? look = null, int page = 1)
+    /// <summary>This page with one thing changed; the other choices stay (no period: the dates shown now). A new choice starts on the first page.</summary>
+    private string Link(PortalPeriodKind? period, Guid? store, Guid? counter, string? kind = null, string? person = null, bool? look = null, int page = 1)
     {
         kind ??= Kind;
         person ??= Person?.ToString();
-        return $"logs?period={PortalPeriod.Key(period)}" + (store is { } s ? $"&store={s}" : string.Empty) + (counter is { } c ? $"&device={c}" : string.Empty)
+        var dates = period is null && Day is { } d ? "day=" + d.ToString(DayFormat, CultureInfo.InvariantCulture) : "period=" + PortalPeriod.Key(period ?? Period);
+        return "logs?" + dates + (store is { } s ? $"&store={s}" : string.Empty) + (counter is { } c ? $"&device={c}" : string.Empty)
             + (string.IsNullOrEmpty(kind) ? string.Empty : "&kind=" + kind) + (string.IsNullOrEmpty(person) ? string.Empty : "&who=" + person)
             + (look ?? Look ? "&look=1" : string.Empty) + (page > 1 ? $"&page={page.ToString(CultureInfo.InvariantCulture)}" : string.Empty);
     }
