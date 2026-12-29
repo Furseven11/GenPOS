@@ -9,8 +9,18 @@ public partial class LockPage : ContentPage
     {
         InitializeComponent();
         BindingContext = viewModel;
-        PinPad.SubmitCommand = viewModel.UnlockCommand;
+        PinBox.ReturnCommand = viewModel.UnlockCommand;
         PasswordBox.ReturnCommand = viewModel.UnlockCommand;
+    }
+
+    // On a PC the PIN can be typed at once. Not on Android, where it would open the keyboard over the digits.
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (DeviceInfo.Current.Platform == DevicePlatform.WinUI)
+        {
+            Dispatcher.Dispatch(() => PinBox.Focus());
+        }
     }
 
     // The Android back button must not get past the lock screen.

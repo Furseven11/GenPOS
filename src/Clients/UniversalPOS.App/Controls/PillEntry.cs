@@ -14,6 +14,14 @@ public sealed class PillEntry : Entry
         {
             box.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(Android.Graphics.Color.Transparent);
         }
+#elif WINDOWS
+        if (Handler?.PlatformView is Microsoft.UI.Xaml.Controls.TextBox box)
+        {
+            var none = new Microsoft.UI.Xaml.Thickness(0);
+            box.BorderThickness = none;
+            box.Resources["TextControlBorderThemeThickness"] = none;
+            box.Resources["TextControlBorderThemeThicknessFocused"] = none;
+        }
 #endif
     }
 }

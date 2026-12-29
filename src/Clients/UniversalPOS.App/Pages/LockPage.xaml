@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
+<!-- The lock screen, in the look of SignInPage (controls:SignInFrame), on every device. -->
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
@@ -6,59 +7,75 @@
              xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
              x:Class="UniversalPOS.App.Pages.LockPage"
              x:DataType="vm:LockViewModel"
-             BackgroundColor="{StaticResource PageBackground}"
+             BackgroundColor="{StaticResource PrimaryHover}"
              Title="Locked">
-    <Grid>
-        <ScrollView>
-            <Grid Padding="{OnIdiom Phone=12, Default=24}" VerticalOptions="Center">
-                <Border Style="{StaticResource Card}" Padding="{OnIdiom Phone=18, Default=32}" MaximumWidthRequest="520">
-                    <Border.Shadow>
-                        <Shadow Brush="#1F0B1F3A" Offset="0,8" Radius="24" Opacity="0.5" />
-                    </Border.Shadow>
-                    <VerticalStackLayout Spacing="14">
-                        <controls:BrandHeader ShowVersion="True" />
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                            <controls:AppIcon Name="{x:Static icons:Icons.Lock}" Size="30" />
-                            <VerticalStackLayout Grid.Column="1" Spacing="0">
-                                <Label Text="Screen locked" Style="{StaticResource Title}" />
-                                <Label Text="{Binding UserName, StringFormat='Signed in as {0}. Enter your PIN to continue.'}" Style="{StaticResource Caption}" />
-                            </VerticalStackLayout>
-                        </Grid>
+    <controls:SignInFrame Compact="True">
+        <VerticalStackLayout Spacing="12">
+            <Label Text="Screen locked" Style="{StaticResource SignInOnCard}" FontFamily="InterBold" FontSize="20" />
 
-                        <ContentView IsVisible="{Binding UsePin}">
-                            <controls:PinPad x:Name="PinPad" BindingContext="{Binding Pin}" />
-                        </ContentView>
-                        <VerticalStackLayout IsVisible="{Binding UsePassword}" Spacing="6">
-                            <Label Text="Password" Style="{StaticResource SectionTitle}" />
-                            <Entry x:Name="PasswordBox" Text="{Binding Password}" IsPassword="True" SemanticProperties.Description="Password" />
-                        </VerticalStackLayout>
-
-                        <Border Style="{StaticResource ErrorPanel}" IsVisible="{Binding HasError}">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                <controls:AppIcon Name="{x:Static icons:Icons.Warning}" Size="20" />
-                                <Label Grid.Column="1" Text="{Binding ErrorMessage}" Style="{StaticResource FieldError}" />
-                            </Grid>
-                        </Border>
-                        <Label Text="{Binding AutoHint}" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" IsVisible="{Binding HasAutoHint}" />
-
-                        <Label Text="{Binding InfoMessage}" Style="{StaticResource Caption}" IsVisible="{Binding HasInfo}" />
-                        <controls:LoadingButton Text="Unlock" LoadingText="Unlocking…" Command="{Binding UnlockCommand}" IsLoading="{Binding IsBusy}" />
-                        <Button Text="Use fingerprint" Style="{StaticResource SecondaryButton}" IsVisible="{Binding ShowFingerprint}" Command="{Binding UseFingerprintCommand}">
-                            <Button.ImageSource>
-                                <FontImageSource Glyph="{x:Static icons:Symbols.Fingerprint}" FontFamily="Icons" Size="24" Color="{StaticResource Primary}" />
-                            </Button.ImageSource>
-                        </Button>
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                            <Button Text="Use password" Style="{StaticResource SecondaryButton}" IsVisible="{Binding UsePin}"
-                                    Command="{Binding TogglePasswordCommand}" />
-                            <Button Text="Use PIN" Style="{StaticResource SecondaryButton}" IsVisible="{Binding UsePassword}"
-                                    Command="{Binding TogglePasswordCommand}" />
-                            <Button Grid.Column="1" Text="Switch user" Style="{StaticResource SecondaryButton}" Command="{Binding SwitchUserCommand}" />
-                        </Grid>
-                    </VerticalStackLayout>
+            <VerticalStackLayout Spacing="10">
+                <Border Style="{StaticResource SignInPill}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <controls:AppIcon Name="{x:Static icons:Icons.Staff}" Size="24" />
+                        <Label Grid.Column="1" Text="{Binding UserName}" FontFamily="InterSemiBold" VerticalOptions="Center"
+                               LineBreakMode="TailTruncation" />
+                    </Grid>
                 </Border>
-            </Grid>
-        </ScrollView>
-        <controls:ToastHost />
-    </Grid>
+                <Border Style="{StaticResource SignInPill}" IsVisible="{Binding UsePin}">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding IsFocused, Source={x:Reference PinBox}, x:DataType=controls:PillEntry}" Value="True">
+                            <Setter Property="Stroke" Value="{StaticResource Heading}" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <controls:AppIcon Name="{x:Static icons:Icons.Lock}" Size="24" />
+                        <controls:PillEntry x:Name="PinBox" Grid.Column="1" Text="{Binding Pin.Value}" IsPassword="True" Keyboard="Numeric" MaxLength="12" Placeholder="Enter PIN"
+                                             SemanticProperties.Description="PIN" />
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource SignInPill}" IsVisible="{Binding UsePassword}">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding IsFocused, Source={x:Reference PasswordBox}, x:DataType=controls:PillEntry}" Value="True">
+                            <Setter Property="Stroke" Value="{StaticResource Heading}" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <controls:AppIcon Name="{x:Static icons:Icons.Lock}" Size="24" />
+                        <controls:PillEntry x:Name="PasswordBox" Grid.Column="1" Text="{Binding Password}" IsPassword="True" Placeholder="Password" SemanticProperties.Description="Password" />
+                    </Grid>
+                </Border>
+
+                <Label Text="{Binding InfoMessage}" Style="{StaticResource SignInOnCard}" IsVisible="{Binding HasInfo}" />
+
+                <!-- Wrong PIN, lockout and other messages, right under the box they belong to. -->
+                <Border Style="{StaticResource ErrorPanel}" StrokeShape="RoundRectangle 16" IsVisible="{Binding HasError}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <controls:AppIcon Name="{x:Static icons:Icons.Warning}" Size="20" />
+                        <Label Grid.Column="1" Text="{Binding ErrorMessage}" Style="{StaticResource FieldError}" />
+                    </Grid>
+                </Border>
+
+                <ContentView IsVisible="{Binding UsePin}">
+                    <controls:PinKeys BindingContext="{Binding Pin}" />
+                </ContentView>
+
+                <Label Text="{Binding AutoHint}" Style="{StaticResource SignInOnCard}" IsVisible="{Binding HasAutoHint}" />
+
+                <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
+                    <controls:LoadingButton Text="Unlock" LoadingText="Unlocking…" Command="{Binding UnlockCommand}" IsLoading="{Binding IsBusy}"
+                                            ButtonStyle="{StaticResource SignInWhiteButton}" SpinnerColor="{StaticResource Primary}"
+                                            WidthRequest="200" />
+                    <Button Text="{x:Static icons:Symbols.Fingerprint}" Style="{StaticResource SignInFingerButton}" IsVisible="{Binding ShowFingerprint}"
+                            Command="{Binding UseFingerprintCommand}" SemanticProperties.Description="Use fingerprint" />
+                </HorizontalStackLayout>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Text="Use password" Style="{StaticResource SignInTextButton}" IsVisible="{Binding UsePin}"
+                            Command="{Binding TogglePasswordCommand}" />
+                    <Button Text="Use PIN" Style="{StaticResource SignInTextButton}" IsVisible="{Binding UsePassword}"
+                            Command="{Binding TogglePasswordCommand}" />
+                    <Button Grid.Column="1" Text="Switch user" Style="{StaticResource SignInTextButton}" Command="{Binding SwitchUserCommand}" />
+                </Grid>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </controls:SignInFrame>
 </ContentPage>
