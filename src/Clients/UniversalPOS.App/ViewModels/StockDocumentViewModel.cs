@@ -31,7 +31,6 @@ public sealed record StockLineRow(Guid ProductId, Guid UnitId, decimal Quantity,
 public sealed partial class StockDocumentViewModel(
     CommandRunner runner,
     INavigator navigator,
-    ICurrentSession session,
     IPrinterSettingsStore printerSettings,
     IReceiptPrinterService printer,
     ILogger<StockDocumentViewModel> logger) : StockPickerViewModel(runner)
