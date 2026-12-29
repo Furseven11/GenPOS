@@ -3,6 +3,14 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.39.0: full screen on Sell (unreleased) — minor
+
+- Phones, the Z108 and narrow windows: the products fill the Sell screen (docs/SPRINT-34.md). Categories on top, then the scan box, then 2 × 2 or 2 × 3
+  product cards, and one green cart bar with the number of items and the running total. A tap on it opens the sale, with Pay.
+- The bar with Home, Sell, Manage and Whole business makes room on the tills; the arrow in the top bar goes back, and asks first about a sale not paid.
+  The Back key of Android now does the same instead of leaving at once.
+- PC screens keep the products and the sale side by side. No migration, no server update, no new package. No change to receipts, totals or tax.
+
 ## Server: short edits in pop-up forms on the owner portal (unreleased) — minor
 
 - Category, brand, customer, supplier, branch, stock correction and low-stock warning open in a pop-up over the list, with a double click or double tap

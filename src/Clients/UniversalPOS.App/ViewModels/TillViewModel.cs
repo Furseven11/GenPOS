@@ -250,7 +250,7 @@ public sealed partial class TillViewModel : PageViewModel
     public partial string SearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasLines))]
+    [NotifyPropertyChangedFor(nameof(HasLines), nameof(CartBarText), nameof(LastItemText))]
     public partial PricedCart? Priced { get; set; }
 
     public bool HasLines => Lines.Count > 0;
@@ -260,6 +260,13 @@ public sealed partial class TillViewModel : PageViewModel
 
     [ObservableProperty]
     public partial string SummaryText { get; set; } = string.Empty;
+
+    /// <summary>The cart bar under the products on phones and the Z108: "3 items" (docs/SPRINT-34.md).</summary>
+    public string CartBarText => Priced is { Lines.Count: > 0 } p ? $"{Numbers.Quantity(p.ItemCount)} {(p.ItemCount == 1 ? "item" : "items")}" : "No items yet";
+
+    /// <summary>The item added or changed last, so the cashier sees that a tap or scan was counted.</summary>
+    public string LastItemText => Selected is { } line ? $"{Numbers.Quantity(line.Line.Quantity)} {line.Line.UnitCode} · {line.Line.ScreenName}"
+        : Priced is { Lines.Count: > 0 } ? "Tap to check and pay" : "Tap an item or scan it";
 
     [ObservableProperty]
     public partial bool WholesaleAll { get; set; }
@@ -306,7 +313,7 @@ public sealed partial class TillViewModel : PageViewModel
 
     // Line editor.
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(LastItemText))]
     public partial CartLineRow? Selected { get; set; }
 
     public bool HasSelection => Selected is not null;
