@@ -6,7 +6,7 @@ using UniversalPOS.Admin.Portal;
 
 namespace UniversalPOS.Portal.Tests;
 
-/// <summary>The sign-in page's logo, messages and advert (docs/SPRINT-26.md).</summary>
+/// <summary>The sign-in page's logo, strengths and portfolio link (docs/SPRINT-26.md).</summary>
 [Collection(PortalCollection.Name)]
 public sealed partial class SignInPageTests(PortalFactory factory)
 {
@@ -28,6 +28,19 @@ public sealed partial class SignInPageTests(PortalFactory factory)
         Url("https://example.com/work").ShouldBe("https://example.com/work");
         Url("javascript:alert(1)").ShouldBe("https://fourseventechnology.com/portfolio/");
         Url("").ShouldBe("https://fourseventechnology.com/portfolio/");
+    }
+
+    [Fact]
+    public async Task Says_what_the_pos_is_good_at_and_keeps_the_sample_screens_from_screen_readers()
+    {
+        var page = System.Net.WebUtility.HtmlDecode(await factory.CreateClient().GetStringAsync("/login"));
+        foreach (var (_, title, text) in SignInMessages.Strengths)
+        {
+            page.ShouldContain($"<strong>{title}</strong><span>{text}</span>");
+        }
+
+        page.ShouldContain("<div class=\"gate-back\" aria-hidden=\"true\">");
+        page.ShouldContain("css/sign-in");
     }
 
     private static string Url(string value) => SignInMessages.PortfolioUrl(

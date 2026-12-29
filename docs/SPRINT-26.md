@@ -5,12 +5,15 @@ code at every sign-in. Portal only: no migration, no new package, no app update.
 
 ## 1. Sign-in page
 
+- The owner's pick of three designs, the same look as the app's sign-in: a blue card with the logo in a ring, light above and navy below a curve.
+  It replaces the navy panel that was live on Dec 29. Every page before the sign-in uses it (`AuthLayout.razor`, `css/sign-in.css`).
 - The logo is the owner's file, shape for shape (`LiveLogo.razor`; a test compares it with `favicon.svg`). The awnings come down, the goods appear,
-  a receipt is printed. Then a new receipt every 10 seconds. *Stop animation* switches it off, and so does the reduced-motion setting of the device.
-- The form is on a wide white card that lies over the right edge of the navy panel, with a mail and a key icon in the boxes. The eye shows the password; it is
-  hidden again when the form is sent. All password boxes of the owner portal have it.
-- In the panel three messages take turns, and the footer links to the portfolio. The words are in
-  `Portal/SignInMessages.cs`. The link is <https://fourseventechnology.com/portfolio/>; `PORTAL_PORTFOLIO_URL` in the server's `.env` changes it.
+  a receipt is printed. Then a new receipt every 10 seconds.
+- On the light part, faded: the portal's own screens, with a moving chart and sales that roll by. The figures are samples, never a real store's,
+  because anyone can open this page. The pause button at the bottom right stops all movement, and so does the reduced-motion setting of the device.
+- Under the card, what the POS is good at: works offline, many businesses, management portal, stock under control. Words: `Portal/SignInMessages.cs`.
+- A mail and a key icon in the boxes. The eye shows the password; it is hidden again when the form is sent. All password boxes of the owner portal have it.
+- The last line links to the portfolio, <https://fourseventechnology.com/portfolio/>; `PORTAL_PORTFOLIO_URL` in the server's `.env` changes it.
 
 ## 2. Remember this device
 
@@ -44,4 +47,4 @@ Rules:
 ## 4. Tests in the repository
 
 `PortalRememberedDeviceTests` (asked unless ticked, other browsers and owners, changed cookies, 15 days, a shorter setting, new password, forgetting, signing out
-elsewhere, switched off) and `SignInPageTests` (logo, portfolio link).
+elsewhere, switched off) and `SignInPageTests` (logo, strengths, portfolio link).

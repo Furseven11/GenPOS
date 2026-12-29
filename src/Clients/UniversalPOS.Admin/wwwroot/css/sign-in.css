@@ -1,0 +1,201 @@
+/* Sign-in pages of the owner portal (AuthLayout.razor, DESIGN.md "Sign-in"). A file of its own: the provider portal shares app.css, not this look.
+   Light above and navy below a wide curve, the portal's own screens faded behind one blue card, and what the POS is good at under it. */
+.gate { --card: min(calc(100vw - 64px), clamp(880px, 60vw, 1120px)); --strip: calc((100vw - var(--card)) / 2); --top: 96px; position: relative; overflow: hidden; min-height: 100vh; display: grid; grid-template-rows: 1fr auto auto; place-items: center; gap: var(--tm-space-6); padding: var(--tm-space-8) var(--tm-space-8) var(--tm-space-5); background: var(--tm-nav); }
+.gate-card { position: relative; width: var(--card); min-height: min(560px, calc(100vh - 270px)); display: grid; grid-template-columns: 42% minmax(0, 1fr); border-radius: 28px; overflow: hidden; background: var(--tm-primary); color: #fff; }
+.gate-brand { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: var(--tm-space-10) 56px var(--tm-space-10) var(--tm-space-8); }
+.gate-brand::before { content: ""; position: absolute; right: 0; top: 50%; width: 1500px; height: max(1500px, 180%); transform: translateY(-50%); border-radius: 50%; background: var(--tm-primary-hover); }
+.gate-brand > * { position: relative; }
+.gate-badge { width: 220px; height: 220px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: var(--tm-primary); box-shadow: inset 0 0 0 7px #fff, inset 0 0 0 13px var(--tm-primary), inset 0 0 0 21px #fff; }
+.gate-badge .logo-live { width: 172px; clip-path: circle(50%); }
+.gate-name { margin-top: 28px; font-size: 2.125rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
+.gate-tag { font-size: 1.0625rem; }
+
+/* The form, on blue. */
+.gate-main { display: grid; place-items: center; padding: var(--tm-space-10) 56px; }
+.gate-form { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: var(--tm-space-4); }
+.gate-form p { margin: 0; }
+.gate-form .form { max-width: none; gap: 18px; }
+.gate-form .auth-title { font-size: 2.125rem; line-height: 1.15; }
+.gate-form .auth-title, .gate-form .step-title, .gate-form .muted, .gate-form .field-label, .gate-form a:not(.btn) { color: #fff; }
+.gate-form a:not(.btn) { text-decoration: underline; }
+.gate-form .auth-row a { text-decoration: none; }
+.gate-form .auth-row a:hover { text-decoration: underline; }
+.gate-form .input { width: 100%; height: 60px; border: 0; border-radius: 30px; padding: 0 var(--tm-space-6); }
+.gate-form .btn { height: 60px; border-radius: 30px; font-size: var(--tm-text-md); }
+.gate-form .btn-primary { background: var(--tm-nav); }
+.gate-form .btn-primary:hover { background: #132C50; }
+.gate-form .btn-secondary { border-color: #fff; }
+.gate-form .btn-quiet { color: #fff; }
+.gate-form .btn-quiet:hover { background: var(--tm-primary-hover); }
+.gate-form :is(.input, .btn, a, .input-eye, input[type="checkbox"]):focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: none; }
+.gate-form input[type="checkbox"] { width: 18px; height: 18px; flex: none; accent-color: var(--tm-nav); }
+.gate-form :is(.field-error, .validation-message, .ok-line) { padding: var(--tm-space-1) var(--tm-space-3); border-radius: var(--tm-radius-sm); background: var(--tm-surface); }
+.gate-form .validation-errors { display: none; }
+.gate-form .step-no { background: #fff; }
+.gate-form .auth-or { color: #fff; }
+.gate-form :is(.auth-or::before, .auth-or::after) { border-color: rgba(255, 255, 255, 0.45); }
+.gate-form .qr { background: #fff; }
+.gate-form .card { color: var(--tm-text); }
+.gate-form .card :is(.muted, a:not(.btn)) { color: inherit; }
+.gate-form code { overflow-wrap: anywhere; color: #fff; background: var(--tm-primary-hover); }
+.auth-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--tm-space-2) var(--tm-space-4); padding: 0 var(--tm-space-2); font-size: var(--tm-text-sm); }
+.check--top { align-items: flex-start; }
+.input-wrap { position: relative; display: block; }
+.gate-form .input-wrap > .input { padding-right: 60px; }
+.gate-form .input-wrap--icon > .input { padding-left: 60px; }
+.input-wrap--icon > .icon { position: absolute; left: 24px; top: 50%; transform: translateY(-50%); color: var(--tm-nav); font-size: 22px; pointer-events: none; }
+.input-wrap > .input::placeholder { color: var(--tm-text-2); opacity: 1; }
+.input-wrap > .input--code { text-align: left; }
+.input-wrap > .input--code::placeholder { font-size: var(--tm-text-md); letter-spacing: normal; }
+.input-eye { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: grid; place-items: center; border: 0; padding: 0; background: none; color: var(--tm-text-2); cursor: pointer; }
+.input-eye:hover { color: var(--tm-text); }
+.input-eye .icon { font-size: 22px; }
+
+/* Terms and privacy: long text reads on white, with the brand beside it. */
+.gate:has(.legal) .gate-main { background: var(--tm-surface); color: var(--tm-text); }
+.gate:has(.legal) .gate-form { max-width: 720px; }
+.gate:has(.legal) .gate-form .auth-title { color: var(--tm-heading); }
+.gate:has(.legal) .gate-form a:not(.btn) { color: var(--tm-primary); }
+.gate:has(.legal) .gate-card { grid-template-columns: 30% minmax(0, 1fr); }
+.gate:has(.legal) .gate-brand { justify-content: flex-start; padding-top: 64px; }
+
+/* What the POS is good at (Portal/SignInMessages.cs), and the last line. */
+.gate-plus { position: relative; width: min(calc(100vw - 64px), 1400px); margin: 0; padding: 0 0 var(--tm-space-5); list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px var(--tm-space-8); border-bottom: 1px solid var(--tm-nav-active); color: #fff; }
+.gate-plus li { display: flex; align-items: flex-start; gap: 14px; }
+.gate-plus .icon { width: 36px; height: 36px; flex: none; }
+.gate-plus strong { display: block; font-size: 1.0625rem; line-height: 1.3; }
+.gate-plus span { display: block; margin-top: 2px; font-size: var(--tm-text-sm); line-height: 1.45; color: var(--tm-nav-text); }
+.gate-foot { position: relative; width: min(calc(100vw - 64px), 1400px); display: flex; align-items: center; gap: 6px 14px; font-size: 0.8125rem; color: var(--tm-nav-text); }
+.gate-foot a { color: inherit; text-decoration: underline; }
+.gate-pause { margin-left: auto; position: relative; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; }
+.gate-pause:hover { background: var(--tm-nav-active); }
+.gate-pause input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.gate-pause:has(:focus-visible) { outline: 2px solid #fff; }
+.gate-pause .icon { font-size: 20px; }
+.gate-pause input:checked ~ .gate-pausing, .gate-pause input:not(:checked) ~ .gate-paused { display: none; }
+
+/* The portal's own screens, faded, inside the light part. Sample figures; nothing of a real store. */
+.gate-back { position: absolute; left: 50%; bottom: 32%; width: max(240vw, 2400px); height: max(240vw, 2400px); transform: translateX(-50%); border-radius: 50%; overflow: hidden; background: var(--tm-bg); }
+.gate-ui { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 100vw; height: 68vh; opacity: 0.5; font-size: var(--tm-text-sm); }
+.gate-w { position: absolute; padding: var(--tm-space-5); border: 1px solid var(--tm-border-strong); border-radius: var(--tm-radius-md); background: var(--tm-surface); }
+.gate-w small { display: block; color: var(--tm-text-2); font-size: 0.8125rem; }
+.gate-w b { font-weight: 600; }
+.gate-w-title { margin-bottom: 6px; font-size: var(--tm-text-lg); font-weight: 600; color: var(--tm-heading); }
+.gate-w ul { list-style: none; margin: 0; padding: 0; }
+.gate-w li { display: flex; align-items: center; gap: var(--tm-space-3); height: 60px; border-top: 1px solid var(--tm-border); }
+.gate-w li > div { flex: 1; min-width: 0; }
+.gate-w li > div > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gate-sales { left: 24px; top: var(--top); width: 620px; }
+.gate-sales strong { font-size: min(38px, calc((var(--strip) - 60px) / 6.2)); line-height: 1.3; letter-spacing: -0.03em; color: var(--tm-heading); }
+.gate-sales .delta { margin-left: 10px; vertical-align: 8px; }
+.gate-sales svg { display: block; width: 100%; height: 250px; margin-top: var(--tm-space-4); }
+.gate-before { fill: #98A2B3; }
+.gate-now { fill: var(--tm-primary); transform-box: fill-box; transform-origin: bottom; animation: gate-grow 0.8s var(--d, 0.2s) cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.gate-sales g:nth-of-type(n+4) { --d: 0.35s; }
+.gate-sales g:nth-of-type(n+7) { --d: 0.5s; }
+.gate-sales g:nth-of-type(n+10) { --d: 0.65s; }
+.gate-sales g:nth-of-type(n+13) { --d: 0.8s; }
+.gate-sales g:nth-of-type(n+17) { --d: 0.95s; }
+.gate-sales g:nth-of-type(4n) .gate-now { animation: gate-grow 0.8s 0.4s backwards, gate-more 12s 3s infinite; }
+.gate-sales g:nth-of-type(8n+3) .gate-now { animation: gate-grow 0.8s 0.4s backwards, gate-more 12s 5s infinite; }
+.gate-totals { left: 24px; right: 24px; top: 16px; height: 64px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.gate-totals > div { padding: 8px 20px; border-left: 1px solid var(--tm-border); }
+.gate-totals > div:first-child { border: 0; }
+.gate-totals b { display: block; font-size: 1.25rem; line-height: 1.4; font-weight: 700; letter-spacing: -0.02em; color: var(--tm-heading); }
+.gate-latest, .gate-stock { right: 24px; width: calc(var(--strip) - 44px); }
+.gate-latest { top: var(--top); }
+.gate-stock { top: calc(var(--top) + 340px); }
+.gate-roll { height: 240px; overflow: hidden; }
+.gate-roll ul { animation: gate-roll 24s 2s infinite; }
+@keyframes gate-grow { from { transform: scaleY(0); } }
+@keyframes gate-more { 0%, 30%, 100% { transform: none; } 38%, 60% { transform: scaleY(1.15); } 68%, 94% { transform: scaleY(1.3); } }
+@keyframes gate-roll { 0%, 12% { transform: none; } 16%, 28% { transform: translateY(-60px); } 32%, 45% { transform: translateY(-120px); } 49%, 62% { transform: translateY(-180px); } 66%, 78% { transform: translateY(-240px); } 82%, 95% { transform: translateY(-300px); } 100% { transform: translateY(-360px); } }
+
+/* The live logo (LiveLogo.razor). It opens like a shop: the awnings come down, the goods appear, the till prints a receipt. After that a
+   new receipt comes every 10 seconds, and the cup and the wallet move a little. */
+.logo-live { display: block; flex: none; width: 72px; height: auto; }
+.logo-tile, .logo-awning, .logo-receipt { transform-box: fill-box; transform-origin: center; }
+.logo-receipt { animation: tm-receipt 10s 4s infinite; }
+.logo-steam { animation: tm-steam 3.2s 2s ease-in-out infinite; }
+.logo-signal { animation: tm-signal 3.2s 3s ease-in-out infinite; }
+.gate--opening .logo-awning { animation: tm-awning 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) backwards; }
+.gate--opening .logo-awning--1 { animation-delay: 0.1s; }
+.gate--opening .logo-awning--2 { animation-delay: 0.22s; }
+.gate--opening .logo-awning--3 { animation-delay: 0.34s; }
+.gate--opening .logo-tile { animation: tm-tile 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) backwards; }
+.gate--opening .logo-tile--1 { animation-delay: 0.6s; }
+.gate--opening .logo-tile--5 { animation-delay: 0.7s; }
+.gate--opening .logo-tile--2 { animation-delay: 0.8s; }
+.gate--opening .logo-tile--3 { animation-delay: 0.9s; }
+.gate--opening .logo-tile--4 { animation-delay: 1s; }
+.gate--opening .logo-receipt { animation: tm-print 1s 1.4s steps(10) backwards, tm-receipt 10s 4s infinite; }
+@keyframes tm-awning { from { transform: translateY(-130%); } }
+@keyframes tm-tile { from { transform: scale(0); } }
+@keyframes tm-print { from { transform: translateY(-100%); clip-path: inset(100% 0 0 0); } to { transform: none; clip-path: inset(0); } }
+@keyframes tm-steam { 0%, 100% { transform: none; opacity: 1; } 50% { transform: translateY(-7px); opacity: 0.35; } }
+@keyframes tm-signal { 0%, 60%, 100% { opacity: 1; } 30% { opacity: 0.25; } }
+@keyframes tm-receipt {
+  0%, 60% { transform: none; clip-path: inset(0); opacity: 1; }
+  66% { transform: translateY(25%); clip-path: inset(0); opacity: 0; }
+  66.1% { transform: translateY(-100%); clip-path: inset(100% 0 0 0); opacity: 0; }
+  70% { transform: translateY(-100%); clip-path: inset(100% 0 0 0); opacity: 1; animation-timing-function: steps(10); }
+  80%, 100% { transform: none; clip-path: inset(0); opacity: 1; }
+}
+
+.gate:has(.gate-pause input:checked) :is(.logo-live *, .gate-now, .gate-roll ul) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .gate :is(.logo-live *, .gate-now, .gate-roll ul) { animation: none; }
+  .gate-pause { display: none; }
+}
+
+@media (max-width: 1600px) {
+  .gate-sales .delta { display: none; }
+  .gate-name { font-size: 1.75rem; }
+}
+@media (max-width: 1250px), (max-height: 760px) {
+  .gate { --top: 16px; }
+  .gate-totals { display: none; }
+}
+@media (max-height: 760px) { .gate-stock { display: none; } }
+@media (max-width: 1250px) {
+  .gate-latest, .gate-stock, .gate-sales :is(small, strong) { display: none; }
+  .gate-sales { left: -20px; right: -20px; width: auto; border: 0; background: none; }
+  .gate-sales svg { height: 52vh; margin: 0; }
+}
+/* Low windows: the strengths show their names only, so the form always fits. */
+@media (max-height: 800px) and (min-width: 961px) {
+  .gate { gap: 14px; padding-top: var(--tm-space-5); padding-bottom: 10px; }
+  .gate-card { min-height: min(500px, calc(100vh - 160px)); }
+  .gate-main, .gate-brand { padding-top: var(--tm-space-6); padding-bottom: var(--tm-space-6); }
+  .gate-plus { padding-bottom: var(--tm-space-3); }
+  .gate-plus li { align-items: center; justify-content: center; }
+  .gate-plus span { display: none; }
+  .gate-plus strong { font-size: 0.9375rem; }
+  .gate-plus .icon { width: 28px; height: 28px; }
+}
+@media (max-width: 960px) {
+  .gate, .gate:has(.legal) { --card: min(100%, 560px); grid-template-rows: auto 1fr auto; padding: 0 var(--tm-space-4) var(--tm-space-3); }
+  .gate-card, .gate:has(.legal) .gate-card { margin-top: 120px; min-height: 0; grid-template-columns: minmax(0, 1fr); border-radius: 24px; overflow: visible; }
+  .gate-brand, .gate:has(.legal) .gate-brand { display: block; margin-top: -88px; padding: 0; }
+  .gate-brand::before { display: none; }
+  .gate-badge { width: 160px; height: 160px; margin: auto; }
+  .gate-badge .logo-live { width: 116px; }
+  .gate-name { margin-top: var(--tm-space-3); font-size: var(--tm-text-xl); }
+  .gate-tag { font-size: var(--tm-text-sm); }
+  .gate-main { padding: var(--tm-space-5) var(--tm-space-5) 28px; border-radius: 0 0 24px 24px; }
+  .gate-form .auth-title { font-size: var(--tm-text-xl); text-align: center; }
+  .gate-form > .auth-title + .muted { text-align: center; }
+  .gate-form:has(.auth-row) > .auth-title + .muted { display: none; }
+  .auth-row { padding: 0; }
+  .gate-back { bottom: 58%; }
+  .gate:has(.legal) .gate-back { bottom: auto; top: 340px; transform: translate(-50%, -100%); }
+  .gate-ui { height: 42vh; }
+  .gate-sales { left: -60px; right: auto; width: 510px; }
+  .gate-sales svg { height: 190px; }
+  .gate-plus { width: 100%; align-content: center; grid-template-columns: 1fr 1fr; gap: 14px var(--tm-space-3); padding: 0; border: 0; }
+  .gate-plus li { align-items: center; gap: 10px; }
+  .gate-plus span { display: none; }
+  .gate-plus strong { font-size: var(--tm-text-sm); }
+  .gate-plus .icon { width: 28px; height: 28px; }
+  .gate-foot { width: 100%; }
+}

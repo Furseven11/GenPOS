@@ -18,11 +18,13 @@
 
 <EditForm Model="Input" FormName="code" OnValidSubmit="VerifyAsync" method="post" class="form">
     <DataAnnotationsValidator />
-    <label class="field">
-        <span class="field-label">6-digit code</span>
-        <InputText @bind-Value="Input.Code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" autofocus class="input input--code" />
+    <div class="field">
+        <span class="input-wrap input-wrap--icon">
+            <span class="icon" aria-hidden="true">password</span>
+            <InputText @bind-Value="Input.Code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" autofocus class="input input--code" placeholder="6-digit code" aria-label="6-digit code" />
+        </span>
         <ValidationMessage For="() => Input.Code" class="field-error" />
-    </label>
+    </div>
     @if (Devices.Days > 0)
     {
         <label class="check check--top">
@@ -31,7 +33,7 @@
                 <span class="muted">Next time, only your email and password. Don't tick this on a shared computer.</span></span>
         </label>
     }
-    <button type="submit" class="btn btn-primary btn-block"><Icon Name="login" /> Sign in</button>
+    <button type="submit" class="btn btn-primary btn-block">Sign in</button>
 </EditForm>
 <p class="muted small"><a href="login">Back to email and password</a></p>
 

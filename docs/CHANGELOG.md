@@ -5,9 +5,9 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
 ## Server: new sign-in page and "Remember this device" on the owner portal (unreleased) — minor
 
-- The sign-in page shows the owner's logo moving, three messages about TindahanMate that take turns, and a footer link to the
-  Fourseventechnology.com portfolio (docs/SPRINT-26.md).
-- The form is a wide card with icons in the boxes, and every password box on the portal can show what is typed.
+- The sign-in page has the same look as the app: a blue card with the owner's logo moving, the portal's own screens faded behind it (sample figures),
+  four strengths of the POS, and a link to the Fourseventechnology.com portfolio (docs/SPRINT-26.md).
+- The boxes have icons, and every password box on the portal can show what is typed.
 - *Remember this device for 15 days* at the authenticator code: after that, only the email and password in that browser. *Remembered devices* in the
   account menu lists them, forgets one, or signs out everywhere else. A new password or a reset ends all of them.
 - No migration, no new package, no app update. No change to receipts, totals or tax. The provider portal still asks for its code every time.

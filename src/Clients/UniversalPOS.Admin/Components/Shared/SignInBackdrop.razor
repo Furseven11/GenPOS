@@ -1,0 +1,68 @@
+@* The portal's own screens behind the sign-in card: sales, latest sales and stock. Fixed sample figures, never a real store's: anyone can open
+   the sign-in page. Decoration only, so hidden from screen readers. *@
+<div class="gate-back" aria-hidden="true">
+    <div class="gate-ui">
+        <div class="gate-w gate-sales">
+            <small>Net sales, this month</small>
+            <strong>₱202,835.10</strong>
+            <span class="delta delta--up"><Icon Name="arrow_upward" /> 3% up</span>
+            <svg viewBox="0 0 682 142" preserveAspectRatio="none">
+                @foreach (var ((now, before), i) in Days.Select((d, i) => (d, i)))
+                {
+                    <g>
+                        <rect class="gate-before" x="@(i * 31 + 3)" y="@(140 - before)" width="24" height="@before" rx="2" />
+                        <rect class="gate-now" x="@(i * 31 + 8)" y="@(140 - now)" width="14" height="@now" rx="2" />
+                    </g>
+                }
+            </svg>
+        </div>
+        <div class="gate-w gate-totals">
+            @foreach (var (name, value) in Totals)
+            {
+                <div><small>@name</small><b>@value</b></div>
+            }
+        </div>
+        <div class="gate-w gate-latest">
+            <div class="gate-w-title">Latest sales</div>
+            <div class="gate-roll">
+                <ul>
+                    @* Twice, so the list can start again without a jump. *@
+                    @foreach (var (what, where, amount) in Sales.Concat(Sales))
+                    {
+                        <li><div><b>@what</b><small>@where</small></div><b>@amount</b></li>
+                    }
+                </ul>
+            </div>
+        </div>
+        <div class="gate-w gate-stock">
+            <div class="gate-w-title">Stock</div>
+            <ul>
+                @foreach (var (what, left, percent) in Stock)
+                {
+                    <li>
+                        <div><b>@what</b><small>@left</small></div>
+                        <svg width="90" height="8"><rect width="90" height="8" rx="4" fill="#E4E7EC" /><rect width="@(percent * 90 / 100)" height="8" rx="4" fill="@(percent < 30 ? "#F79009" : "#0E9384")" /></svg>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+@code {
+    private static readonly (int Now, int Before)[] Days =
+        [(78, 68), (74, 52), (96, 128), (86, 86), (99, 72), (88, 130), (91, 120), (82, 86), (92, 82), (90, 66), (67, 86), (100, 80), (86, 62), (125, 93), (99, 96), (75, 76), (115, 80), (124, 92), (77, 99), (92, 111), (98, 70), (58, 66)];
+
+    private static readonly (string Name, string Value)[] Totals =
+        [("Sales", "664"), ("Average sale", "₱305.47"), ("Gross profit", "₱43,174.98"), ("Expenses", "₱9,060.00")];
+
+    private static readonly (string What, string Where, string Amount)[] Sales =
+    [
+        ("Rice 5 kg, eggs", "Main branch, Counter 1", "₱412.00"), ("Sinigang, 2 rice", "Carinderia", "₱165.00"),
+        ("Load ₱100", "Market branch", "₱103.00"), ("USB-C cable", "Main branch, Counter 2", "₱249.00"),
+        ("Hog feed, 1 sack", "Main branch, Counter 1", "₱1,480.00"), ("Coffee, bread", "Market branch", "₱38.00"),
+    ];
+
+    private static readonly (string What, string Left, int Percent)[] Stock =
+        [("Sinandomeng rice", "14 sacks left", 64), ("Eggs, large", "2 trays left", 18), ("Cooking oil 1 L", "31 left", 82), ("Sardines", "9 left", 26)];
+}

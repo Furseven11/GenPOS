@@ -1,16 +1,18 @@
 namespace UniversalPOS.Admin.Portal;
 
 /// <summary>
-/// What the navy half of the sign-in page says: three messages about TindahanMate that take turns, and the link to
-/// our portfolio. Change the words here. Say only what the live version can do.
+/// What the sign-in page says about TindahanMate under the card, and the link to our portfolio. Change the words here. Say only what the live
+/// version can do.
 /// </summary>
 public static class SignInMessages
 {
-    public static readonly IReadOnlyList<(string Title, string Text)> Lines =
+    /// <summary>An icon of <see cref="IconSet"/>, a name of a few words (phones show only that) and one line.</summary>
+    public static readonly IReadOnlyList<(string Icon, string Title, string Text)> Strengths =
     [
-        ("See every branch from one place.", "Sales, stock, staff and counters, as your counters upload them."),
-        ("Know your profit, not only your sales.", "Income, cost and expenses by business, branch and counter."),
-        ("Receive a delivery without going to the store.", "Add products and stock here. Your counters get them on their next sync."),
+        ("offline", "Works offline", "Keep selling without internet. It uploads when you are back online."),
+        ("sell", "One POS, many businesses", "Store, carinderia, café, gadgets, load and bills."),
+        ("reports", "Management portal", "See and manage every branch from any browser."),
+        ("stock", "Stock under control", "Deliveries, transfers and low-stock levels."),
     ];
 
     private const string Portfolio = "https://fourseventechnology.com/portfolio/";
