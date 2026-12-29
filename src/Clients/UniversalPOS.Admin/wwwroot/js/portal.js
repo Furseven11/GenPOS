@@ -100,15 +100,16 @@
 
     // A barcode scanner ends with Enter: go to the next box instead of sending a half-filled form.
     document.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('input[data-next]')) { return; }
+        if (e.key !== 'Enter' || e.defaultPrevented || !e.target.matches || !e.target.matches('input[data-next]')) { return; }
         e.preventDefault();
         const within = e.target.closest('dialog') || e.target.form;
         const boxes = Array.from(within.querySelectorAll('input:not([type=hidden]), select')).filter(function (b) { return b.offsetParent !== null; });
-        const next = boxes[boxes.indexOf(e.target) + 1];
+        // Boxes hardly ever filled in, and items already on the list, are passed over.
+        const next = boxes.slice(boxes.indexOf(e.target) + 1).find(function (b) { return !b.matches('[data-skip]') && !(b.matches('[data-item]') && b.value); });
         if (next) { next.focus(); }
     });
 
-    // Pop-ups with a form (docs/SPRINT-31.md): <button data-popup="id"> opens <dialog id="id" class="popup">. Its boxes are only sent while it is open.
+    // Pop-ups with a form (docs/SPRINT-32.md): <button data-popup="id"> opens <dialog id="id" class="popup">. Its boxes are only sent while it is open.
     function popupText(dialog) {
         return Array.from(dialog.querySelectorAll('input:not([type=hidden]), select, textarea')).map(function (b) {
             return b.type === 'checkbox' || b.type === 'radio' ? b.checked : b.value;
@@ -172,16 +173,16 @@
     }
 
     // The first item typed on the delivery that is in no list: that is the one to add. A number is a barcode, anything else the name.
-    function startNewItem(dialog) {
+    function startNewItem(dialog, row) {
         const lines = Array.from(document.querySelectorAll('input[list=items]'));
         const known = new Set(Array.from(document.getElementById('items').options).map(function (o) { return o.value.toLowerCase(); }));
-        const line = lines.find(function (b) { return b.value.trim() && !known.has(b.value.trim().toLowerCase()); });
+        const line = row ? row.querySelector('input[list=items]') : lines.find(function (b) { return b.value.trim() && !known.has(b.value.trim().toLowerCase()); });
         const text = line ? line.value.trim() : '';
         const box = function (name) { return dialog.querySelector('[name="new.' + name + '"]'); };
         box('line').value = line ? line.name.replace(/^\D+/, '') : '';
         if (text) {
             const target = /^\d{6,}$/.test(text) ? box('barcode') : box('name');
-            if (!target.value) { target.value = text; }
+            if (!target.value || row) { target.value = text; }
         }
     }
 
@@ -191,7 +192,7 @@
             const dialog = document.getElementById(opener.dataset.popup);
             if (!dialog || !dialog.showModal) { return; }
             e.preventDefault();
-            if (dialog.id === 'new-item') { startNewItem(dialog); }
+            if (dialog.id === 'new-item') { startNewItem(dialog, opener.closest('tr')); }
             openPopup(dialog, false);
             return;
         }
@@ -237,6 +238,7 @@
         const body = e.target.closest && e.target.closest('tbody[data-grow]');
         if (!body || !body.lastElementChild.contains(e.target) || body.children.length >= Number(body.dataset.grow)) { return; }
         const row = body.lastElementChild.cloneNode(true);
+        row.querySelectorAll('[data-line-new]').forEach(function (x) { x.remove(); });
         row.querySelectorAll('input').forEach(function (box) {
             box.value = '';
             box.name = box.name.replace(/\d+$/, String(body.children.length));

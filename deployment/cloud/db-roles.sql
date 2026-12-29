@@ -68,6 +68,7 @@ BEGIN
        OR to_regprocedure('platform.visit_open()') IS NULL OR to_regclass('portal.owner_invites') IS NULL OR to_regclass('provider.clients') IS NULL
        OR to_regclass('platform.server_errors') IS NULL OR to_regclass('reporting.stock_balances') IS NULL
        OR to_regclass('sync.stock_holds') IS NULL OR to_regclass('reporting.portal_stock_documents') IS NULL
+       OR to_regclass('reporting.delivery_drafts') IS NULL
        OR NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('reporting.products') AND attname = 'deleted_at' AND NOT attisdropped) THEN
         RETURN;
     END IF;
@@ -122,6 +123,9 @@ BEGIN
     GRANT DELETE ON reporting.products, reporting.categories, reporting.customers, reporting.suppliers, reporting.stock_levels, sync.master_records,
         sync.master_conflicts TO tm_portal;
     REVOKE INSERT, UPDATE ON reporting.portal_stock_documents FROM tm_api;
+    -- Unfinished deliveries (docs/SPRINT-32.md): the portal's notes, not records. Nobody else writes them.
+    GRANT INSERT, UPDATE, DELETE ON reporting.delivery_drafts TO tm_portal;
+    REVOKE INSERT, UPDATE ON reporting.delivery_drafts FROM tm_api;
     -- Last-piece check (docs/SPRINT-21.md): holds are short notes of a till's cart, not records, and are cleared by the API.
     GRANT DELETE ON sync.stock_holds TO tm_api;
     GRANT EXECUTE ON FUNCTION platform.current_tenant() TO tm_api, tm_portal;

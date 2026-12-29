@@ -23,14 +23,19 @@ public sealed record PortalStockItemView(PortalStore Store, PortalStockItem Item
 
 /// <summary>What can be picked on a delivery line: one product in one of its units.</summary>
 /// <param name="Services">The services that list it.</param>
-public sealed record PortalReceiveChoice(Guid ProductId, Guid UnitId, string Label, Guid? CategoryId, BusinessArea Services);
+/// <param name="Codes">The barcodes that mean this unit; with one unit the SKU too.</param>
+public sealed record PortalReceiveChoice(Guid ProductId, Guid UnitId, string Label, Guid? CategoryId, BusinessArea Services, IReadOnlyList<string> Codes);
+
+/// <summary>Has serial numbers, so it is received on a counter; the scan box says so.</summary>
+public sealed record PortalCounterItem(string Name, IReadOnlyList<string> Codes);
 
 public sealed record PortalReceiveForm(IReadOnlyList<PortalStore> Stores, IReadOnlyList<PortalReceiveChoice> Choices, IReadOnlyList<string> Suppliers,
-    IReadOnlyList<PortalNamed> Categories, IReadOnlyList<PortalAreaChoice> Services);
+    IReadOnlyList<PortalNamed> Categories, IReadOnlyList<PortalAreaChoice> Services, IReadOnlyList<PortalCounterItem> CounterOnly);
 
 /// <param name="Item">A label of the list, a barcode, an SKU or the exact name.</param>
 /// <param name="UnitCost">Cost of one of the picked unit, e.g. of one sack.</param>
-public sealed record PortalReceiveLine(string Item, decimal Quantity, decimal UnitCost);
+/// <param name="Remark">Only words: the whole quantity goes into the stock.</param>
+public sealed record PortalReceiveLine(string Item, decimal Quantity, decimal UnitCost, string? Remark = null);
 
 public enum PortalDeliveryPaid
 {
@@ -70,7 +75,8 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
     public const int PageSize = 50;
     public const int HistoryShown = 30;
     public const int DocumentsShown = 50;
-    public const int MaxLines = 100;
+    public const int MaxLines = 200;
+    public const int MaxRemark = 120;
     private const decimal MaxQuantity = 9_999_999m;
     private const decimal MaxCost = 99_999_999m;
 
@@ -124,7 +130,8 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         var choices = Choices(products, await catalog.UnitsAsync(actor.TenantId, ct), active);
         var used = choices.Select(c => c.CategoryId).ToHashSet();
         return new PortalReceiveForm(await queries.StoresAsync(actor.TenantId, ct), choices, suppliers,
-            (await catalog.CategoriesAsync(actor.TenantId, ct)).Where(c => used.Contains(c.Id)).ToList(), PortalItemFilters.Services(active));
+            (await catalog.CategoriesAsync(actor.TenantId, ct)).Where(c => used.Contains(c.Id)).ToList(), PortalItemFilters.Services(active),
+            products.Where(p => HasSerials(p.Product)).Select(p => new PortalCounterItem(p.Product.Name, [.. p.Product.Barcodes.Select(b => b.Code), p.Product.Sku])).ToList());
     }
 
     /// <returns>The document's number.</returns>
@@ -160,7 +167,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             var factor = Units(product.Product).First(u => u.UnitId == unit).Factor;
             var delta = InBase(product.Product.Name, line.Quantity, unit, factor, units);
             lines.Add(new PortalStockLinePost(Guid.CreateVersion7(), product.Id, product.Product.Name, nameof(StockMovementType.Receipt), delta, unit, line.Quantity,
-                new Money(line.UnitCost / factor).Amount));
+                new Money(line.UnitCost / factor).Amount, Remark: Clean(line.Remark, MaxRemark, "remark")));
         }
 
         return await PostAsync(actor, store, new PortalStockPost(input.Id, actor.TenantId, store.Id, actor.UserId, nameof(StockDocumentType.Delivery),
@@ -350,7 +357,8 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             var unit = codes.GetValueOrDefault(u.UnitId, "?");
             var holds = u.UnitId == p.Product.BaseUnitId ? unit : $"{unit} of {Num(u.Factor)} {codes.GetValueOrDefault(p.Product.BaseUnitId, "?")}";
             return new PortalReceiveChoice(p.Id, u.UnitId, $"{p.Product.Name} · {holds} · {p.Product.Sku}", p.Product.CategoryId,
-                (p.Areas & active) == 0 ? active : p.Areas & active);
+                (p.Areas & active) == 0 ? active : p.Areas & active,
+                [.. p.Product.Barcodes.Where(b => b.UnitId == u.UnitId).Select(b => b.Code), .. Units(p.Product).Count() == 1 ? [p.Product.Sku] : Array.Empty<string>()]);
         })).ToList();
 
     private static (StockProduct Product, Guid Unit) Find(string typed, IReadOnlyList<StockProduct> products, IReadOnlyList<PortalReceiveChoice> choices)
