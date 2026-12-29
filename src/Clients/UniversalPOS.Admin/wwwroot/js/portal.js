@@ -232,7 +232,26 @@
     }, true);
 
     // The server sends a pop-up back open when something in it is wrong.
-    function showPopups() { document.querySelectorAll(popup + '[open]').forEach(function (d) { openPopup(d, true); }); }
+    function showPopups() {
+        document.querySelectorAll(popup + '[open]').forEach(function (d) { openPopup(d, !d.dataset.popupPage || d.querySelector('[role="alert"]') !== null); });
+    }
+
+    // A pop-up that is an address of its own (<dialog open data-popup-page="ewallet">): closing it goes back to the page, and the list stays where it was.
+    function keepPlace() { sessionStorage.setItem('tm_place', location.pathname + ' ' + window.scrollY); }
+    function backToPlace() {
+        const place = sessionStorage.getItem('tm_place');
+        sessionStorage.removeItem('tm_place');
+        if (place !== null && place.startsWith(location.pathname + ' ')) { window.scrollTo(0, Number(place.split(' ')[1])); }
+    }
+    document.addEventListener('close', function (e) {
+        const page = e.target.dataset && e.target.dataset.popupPage;
+        if (!page || e.target.open || !e.target.isConnected) { return; }
+        keepPlace();
+        window.Blazor.navigateTo(new URL(page, document.baseURI).href, { replaceHistoryEntry: true });
+    }, true);
+    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-keep-place]')) { keepPlace(); } }, true);
+    document.addEventListener('submit', function (e) { if (e.target.closest('[data-popup-page]')) { keepPlace(); } });
+    backToPlace();
 
     showPopups();
 
@@ -262,9 +281,10 @@
             return part('base') + Math.ceil((amount - part('upto')) / part('per')) * part('step');
         };
         const show = function (n) { return '₱' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
-        const all = [500, 1000, 5000].map(function (a) { return [a, feeFor(a)]; });
-        fee.querySelector('[data-fee-example]').textContent = all.some(function (x) { return Number.isNaN(x[1]); }) ? ''
-            : all.map(function (x) { return show(x[0]) + ' pays ' + show(x[1]); }).join(' · ');
+        fee.querySelectorAll('[data-fee-on]').forEach(function (box) {
+            const n = feeFor(Number(box.dataset.feeOn));
+            box.textContent = Number.isNaN(n) ? '—' : show(n);
+        });
     }
     document.addEventListener('input', feeExample);
     document.addEventListener('change', feeExample);
@@ -455,6 +475,7 @@
             showNarrow();
             showPopups();
             readClock();
+            backToPlace();
             lastLoad = Date.now();
             const first = document.querySelector('main [autofocus]'); // the browser only does this on a full load
             if (first) { first.focus(); }

@@ -171,7 +171,7 @@ public sealed class PortalServiceSetupHandler(IPortalCatalogStore store, IPortal
         if (s.Providers.FirstOrDefault(p => p.Active && s.Wallet(p.WalletCode) is { Active: false }) is { } stranded)
         {
             throw new PortalCatalogException(
-                $"{ServiceSettings.KindName(stranded.Kind)}, {stranded.Name} uses {s.Wallet(stranded.WalletCode)!.Name}, which is switched off. Choose another wallet for it, or switch it off too.");
+                $"{ServiceSettings.KindName(stranded.Kind)}, {stranded.Name} uses {s.Wallet(stranded.WalletCode)!.Name}, which is switched off. Choose another wallet for it first, or switch it off.");
         }
     }
 

@@ -641,7 +641,6 @@ html[data-busy]::before {
 .popup-body .stock-card { flex-direction: row; align-items: baseline; justify-content: space-between; padding: var(--tm-space-3) var(--tm-space-4); border-radius: var(--tm-radius-sm); background: var(--tm-surface-soft); }
 .popup-body .stock-card .card-title { margin: 0; font-size: var(--tm-text-sm); font-weight: 400; }
 .popup-body .stock-card .stock-now { font-size: var(--tm-text-lg); line-height: var(--tm-leading-lg); }
-.toast { position: fixed; z-index: 40; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); display: flex; align-items: center; gap: var(--tm-space-2); padding: var(--tm-space-3) var(--tm-space-4); background: var(--tm-surface); border: 1px solid var(--tm-border); border-radius: var(--tm-radius-md); box-shadow: var(--tm-shadow-pop); font-size: var(--tm-text-sm); font-weight: 500; }
 
 /* List rows that open as a whole */
 tr[data-row] { cursor: pointer; }
@@ -685,25 +684,47 @@ form[data-picking] > :not([data-picker]), .popup:has(form[data-picking]) .popup-
   .popup .popup-delete { grid-area: 2 / 1 / 3 / -1; margin: 0; justify-self: center; padding: var(--tm-space-2) var(--tm-space-4); }
   .line .btn-quiet { height: 44px; }
   .popup .line--add .input, .line--add .btn { height: 44px; }
-  .toast { left: 16px; right: 16px; width: auto; transform: none; }
   tr[data-row] td { padding-top: 13px; padding-bottom: 13px; }
   .row-end { width: 28px; }
 }
 
-/* Wallets and fees (docs/SPRINT-31.md): one line per kind of service; only the boxes of the chosen way show, all of them without :has() */
-.fee { display: grid; grid-template-columns: 110px 130px minmax(0, 1fr); gap: var(--tm-space-2) var(--tm-space-3); align-items: center; padding: var(--tm-space-3) 0; border-bottom: 1px solid var(--tm-border); font-size: var(--tm-text-sm); }
-.fee-kind { font-weight: 600; }
-.fee-line { grid-column: 3; display: flex; flex-wrap: wrap; align-items: center; gap: var(--tm-space-2); }
-.fee-part { display: flex; align-items: center; gap: var(--tm-space-2); white-space: nowrap; }
-.fee-line .input { width: 76px; padding: 0 var(--tm-space-2); text-align: right; font-variant-numeric: tabular-nums; }
-.fee-example { grid-column: 2 / -1; font-variant-numeric: tabular-nums; }
+/* After a save: a short message, and the line that changed is green */
+.toast { position: fixed; z-index: 40; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); display: flex; gap: var(--tm-space-2); align-items: center; margin: 0; background: var(--tm-surface); border: 1px solid var(--tm-border); border-radius: var(--tm-radius-md); box-shadow: var(--tm-shadow-pop); padding: var(--tm-space-3) var(--tm-space-4); font-size: var(--tm-text-sm); font-weight: 500; animation: toast-out 0.3s 6s forwards; }
+@keyframes toast-out { to { opacity: 0; visibility: hidden; } }
+.table tr.fresh td { background: var(--tm-success-soft); }
+.edit-link { display: inline-block; padding: 4px 0 4px var(--tm-space-3); font-weight: 600; }
+@media (max-width: 720px) { .toast { left: 16px; right: 16px; width: auto; transform: none; } }
+
+/* Wallets and fees (docs/SPRINT-31.md) */
+.setup-top { display: grid; gap: var(--tm-space-5); }
+.card:has(> .setup) > .card-head { align-items: center; min-height: 32px; margin-bottom: var(--tm-space-2); }
+.card:has(> .setup) .card-title { margin: 0; }
+@media (min-width: 1420px) { .setup-top { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); align-items: stretch; } }
+.strong-text { font-weight: 600; color: var(--tm-heading); }
+.is-off .strong-text, .is-off td { color: var(--tm-text-2); }
+.narrow-cell { display: none; }
+@media (min-width: 1080px) { .setup td { white-space: nowrap; } }
+.setup-services .strong-text { font-weight: 400; }
+.setup-services .group-row th { padding-top: var(--tm-space-5); font-size: var(--tm-text-sm); font-weight: 600; color: var(--tm-heading); }
+@media (min-width: 721px) {
+  .setup td, .setup th { height: 44px; }
+  .setup-services .setup { table-layout: fixed; }
+  .setup-services th:nth-child(1) { width: 40%; } .setup-services th:nth-child(2) { width: 34%; } .setup-services th:nth-child(3) { width: 14%; }
+}
+.popup-head p, .hint { margin: 0; font-size: var(--tm-text-sm); line-height: var(--tm-leading-sm); color: var(--tm-text-2); }
+.popup-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--tm-space-4); align-items: end; }
+.popup .field { min-width: 0; }
+.popup .input { width: 100%; max-width: none; }
+.fee { display: flex; flex-direction: column; gap: var(--tm-space-4); }
+.fee-example { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; padding: var(--tm-space-3) 0; background: var(--tm-surface-soft); border-radius: var(--tm-radius-sm); text-align: center; }
+.fee-example dt { font-size: var(--tm-text-xs); color: var(--tm-text-2); }
+.fee-example dd { margin: 0; font-weight: 600; color: var(--tm-heading); font-variant-numeric: tabular-nums; }
 .fee:not(:has(option[value="amount"]:checked)) .fee-line--amount, .fee:not(:has(option[value="percent"]:checked)) .fee-line--percent,
 .fee:has(option[value="none"]:checked) .fee-example { display: none; }
-@media (min-width: 1200px) { .form--fees { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
-.fee-name { max-width: 200px; }
-.field--set .check { margin-top: var(--tm-space-2); align-items: flex-start; }
-.group-row th { padding-top: var(--tm-space-5); font-size: var(--tm-text-sm); font-weight: 600; color: var(--tm-heading); text-align: left; background: none; }
+.popup:has([name="kind"]):not(:has(option[value="Load"]:checked)) .rate { display: none; }
+.popup .check { align-items: flex-start; }
+.popup .check + .check { margin-top: var(--tm-space-3); }
 @media (max-width: 720px) {
-  .fee { grid-template-columns: minmax(0, 1fr) 140px; }
-  .fee-line, .fee-example { grid-column: 1 / -1; }
+  .narrow-cell { display: table-cell; }
+  .setup .edit-link { padding: 12px 0 12px var(--tm-space-3); }
 }

@@ -83,7 +83,7 @@
         line.textContent = words;
         toast.append(mark, line);
         document.body.append(toast);
-        setTimeout(function () { toast.remove(); }, 6000);
+        setTimeout(function () { toast.remove(); }, 6500);
     }
 
     // The page as the server made it, or null after a message or a new sign-in.
