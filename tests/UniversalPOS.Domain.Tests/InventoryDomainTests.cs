@@ -1,3 +1,4 @@
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Inventory;
 
@@ -8,10 +9,10 @@ public sealed class InventoryDomainTests
     private static readonly DateTimeOffset Now = new(2026, 12, 12, 1, 0, 0, TimeSpan.Zero);
     private static readonly Guid Tenant = Guid.CreateVersion7();
     private static readonly Guid Branch = Guid.CreateVersion7();
-    private static readonly Guid Product = Guid.CreateVersion7();
+    private static readonly Guid ProductId = Guid.CreateVersion7();
     private static readonly Guid Unit = Guid.CreateVersion7();
 
-    private static StockBalance NewBalance() => new(Guid.CreateVersion7(), Tenant, Branch, Product, Now);
+    private static StockBalance NewBalance() => new(Guid.CreateVersion7(), Tenant, Branch, ProductId, BusinessArea.Store, Now);
 
     private static Quantity Q(decimal v) => new(v);
 
@@ -82,9 +83,9 @@ public sealed class InventoryDomainTests
     public void Movements_must_change_stock_and_have_a_non_negative_cost()
     {
         Should.Throw<DomainException>(() => new StockMovement(Guid.CreateVersion7(), Tenant, Branch, Guid.CreateVersion7(), Guid.CreateVersion7(),
-            Product, StockMovementType.Receipt, Quantity.Zero, Unit, Quantity.Zero, M(1), null, null, null, Now));
-        var m = new StockMovement(Guid.CreateVersion7(), Tenant, Branch, Guid.CreateVersion7(), Guid.CreateVersion7(), Product,
-            StockMovementType.AdjustmentOut, Q(-2), Unit, Q(2), M(7.5m), null, AdjustmentReason.Damage, null, Now);
+            ProductId, BusinessArea.Store, StockMovementType.Receipt, Quantity.Zero, Unit, Quantity.Zero, M(1), null, null, null, Now));
+        var m = new StockMovement(Guid.CreateVersion7(), Tenant, Branch, Guid.CreateVersion7(), Guid.CreateVersion7(), ProductId,
+            BusinessArea.Store, StockMovementType.AdjustmentOut, Q(-2), Unit, Q(2), M(7.5m), null, AdjustmentReason.Damage, null, Now);
         m.CostAmount.ShouldBe(M(-15));
     }
 
@@ -93,19 +94,19 @@ public sealed class InventoryDomainTests
     {
         var doc = new StockDocument(Guid.CreateVersion7(), Tenant, Branch, Guid.CreateVersion7(), StockDocumentType.Conversion, Now,
             Guid.CreateVersion7());
-        doc.ReplaceLines([new StockDocumentLine(Product, Unit, Q(1), Q(1), Money.Zero, StockLineDirection.Out)], Now);
+        doc.ReplaceLines([new StockDocumentLine(ProductId, Unit, Q(1), Q(1), Money.Zero, StockLineDirection.Out)], Now);
         Should.Throw<DomainException>(doc.Validate);
 
         doc.ReplaceLines(
         [
-            new StockDocumentLine(Product, Unit, Q(1), Q(1), Money.Zero, StockLineDirection.Out),
-            new StockDocumentLine(Product, Unit, Q(25), Q(25), Money.Zero, StockLineDirection.In),
+            new StockDocumentLine(ProductId, Unit, Q(1), Q(1), Money.Zero, StockLineDirection.Out),
+            new StockDocumentLine(ProductId, Unit, Q(25), Q(25), Money.Zero, StockLineDirection.In),
         ], Now);
         Should.Throw<DomainException>(doc.Validate);
 
         doc.ReplaceLines(
         [
-            new StockDocumentLine(Product, Unit, Q(1), Q(1), Money.Zero, StockLineDirection.Out),
+            new StockDocumentLine(ProductId, Unit, Q(1), Q(1), Money.Zero, StockLineDirection.Out),
             new StockDocumentLine(Guid.CreateVersion7(), Unit, Q(25), Q(25), Money.Zero, StockLineDirection.In),
         ], Now);
         doc.Validate();
@@ -116,7 +117,7 @@ public sealed class InventoryDomainTests
     {
         var doc = new StockDocument(Guid.CreateVersion7(), Tenant, Branch, Guid.CreateVersion7(), StockDocumentType.Adjustment, Now,
             Guid.CreateVersion7());
-        doc.ReplaceLines([new StockDocumentLine(Product, Unit, Q(1), Q(1), Money.Zero, StockLineDirection.Out)], Now);
+        doc.ReplaceLines([new StockDocumentLine(ProductId, Unit, Q(1), Q(1), Money.Zero, StockLineDirection.Out)], Now);
         Should.Throw<DomainException>(() => doc.MarkPosted("ADJ-1", Now, Guid.CreateVersion7(), null)); // no reason
         doc.SetHeader(null, null, AdjustmentReason.Spoilage, null, Now);
         doc.MarkPosted("ADJ-1", Now, Guid.CreateVersion7(), null);
@@ -128,9 +129,9 @@ public sealed class InventoryDomainTests
 
         var count = new StockDocument(Guid.CreateVersion7(), Tenant, Branch, Guid.CreateVersion7(), StockDocumentType.Count, Now,
             Guid.CreateVersion7());
-        count.ReplaceLines([new StockDocumentLine(Product, Unit, Q(0), Q(0), Money.Zero, StockLineDirection.In, Q(5))], Now);
+        count.ReplaceLines([new StockDocumentLine(ProductId, Unit, Q(0), Q(0), Money.Zero, StockLineDirection.In, Q(5))], Now);
         Should.Throw<DomainException>(count.Validate); // nothing counted
-        count.SetCounted(Product, Q(4), Now);
+        count.SetCounted(ProductId, Q(4), Now);
         count.MarkPosted("CNT-1", Now, Guid.CreateVersion7(), null);
         Should.Throw<DomainException>(() => count.MarkReversed(Now));
     }
@@ -139,7 +140,7 @@ public sealed class InventoryDomainTests
     public void Line_cost_per_base_unit_divides_the_pack_cost()
     {
         // 2 SACK of 25 KG at 1,250 per sack = 50 KG at 50 per KG.
-        var line = new StockDocumentLine(Product, Unit, Q(2), Q(50), M(1250), StockLineDirection.In);
+        var line = new StockDocumentLine(ProductId, Unit, Q(2), Q(50), M(1250), StockLineDirection.In);
         line.UnitCostPerBase.ShouldBe(M(50));
     }
 }

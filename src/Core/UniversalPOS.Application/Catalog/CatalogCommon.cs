@@ -71,13 +71,19 @@ internal static class CatalogPayloads
         p.UpdatedAt,
     };
 
-    public static object Price(ProductPrice p) => new
+    /// <param name="p">The list; one of a service says so, and the server sends it on under its own name (docs/SPRINT-39.md).</param>
+    public static object PriceList(PriceList p) => new { p.Id, p.TenantId, p.Code, p.Name, p.BranchId, Area = AreaOf(p.Area) };
+
+    private static string? AreaOf(BusinessArea area) => area == BusinessArea.None ? null : area.ToString();
+
+    public static object Price(ProductPrice p, PriceList? list = null) => new
     {
         p.Id,
         p.TenantId,
         p.PriceListId,
         p.ProductId,
         p.UnitId,
+        Area = AreaOf(list?.Area ?? BusinessArea.None),
         Amount = p.Amount?.Amount,
         UsesDefault = p.Amount is null,
         p.EffectiveFrom,
@@ -98,6 +104,7 @@ internal static class CatalogPayloads
         c.WarrantyMonths,
         WarrantyBy = c.WarrantyBy?.ToString(),
         c.IsActive,
+        Areas = c.Areas.ToString(),
         c.RowVersion,
         c.UpdatedAt,
     };

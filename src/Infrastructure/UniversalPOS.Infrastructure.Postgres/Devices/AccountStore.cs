@@ -3,6 +3,7 @@ using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Domain.Devices;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 using UniversalPOS.Infrastructure.Postgres.Persistence.Records;
+using UniversalPOS.Domain.Catalog;
 
 namespace UniversalPOS.Infrastructure.Postgres.Devices;
 
@@ -43,6 +44,9 @@ internal sealed class AccountStore(CloudDbContext db) : IAccountStore
     public async Task<IReadOnlyList<StoreModuleOff>> StoreModulesOffAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
         await db.StoreModules.AsNoTracking().Where(m => m.TenantId == tenantId && !m.Enabled).OrderBy(m => m.Module)
             .Select(m => new StoreModuleOff(m.BranchId, m.Module)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, BusinessArea>> StoreServicesAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        await db.StoreServices.AsNoTracking().Where(s => s.TenantId == tenantId).ToDictionaryAsync(s => s.BranchId, s => s.Areas, cancellationToken);
 
     public async Task SetStoreModulesAsync(Guid tenantId, Guid branchId, IReadOnlyDictionary<string, bool> modules, DateTimeOffset now,
         CancellationToken cancellationToken = default)

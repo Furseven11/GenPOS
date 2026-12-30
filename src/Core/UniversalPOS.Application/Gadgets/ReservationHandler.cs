@@ -155,7 +155,7 @@ public sealed class ReservationHandler(
     {
         var wanted = lines.Where(l => l.TracksStock).GroupBy(l => l.ProductId).ToList();
         var held = await support.HeldAsync(actor.BranchId, null, ct);
-        var onHand = await support.OnHandAsync(actor.BranchId, wanted.Select(g => g.Key).ToList(), ct);
+        var onHand = await support.OnHandAsync(actor, wanted.Select(g => g.Key).ToList(), ct);
         foreach (var group in wanted)
         {
             var free = onHand.GetValueOrDefault(group.Key) - held.GetValueOrDefault(group.Key);

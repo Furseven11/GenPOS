@@ -5,12 +5,14 @@
 
 <div class="page-head">
     <div>
+        <ServiceLine />
         <h1 class="page-title">Stock</h1>
-        <p class="muted">What each branch has on hand, from all its counters together. Correct it here.</p>
+        <p class="muted">@(Here.InOne ? $"What {Here.Name} has on hand. The other services have their own count." : Here.Many ? "What each branch has on hand in all its services together." : "What each branch has on hand, from all its counters together. Correct it here.")</p>
     </div>
     <div class="button-row">
-        <a class="btn btn-secondary" href="stock/changes">Changes made here</a>
-        <a class="btn btn-primary" href="@("stock/receive" + (View?.Store is { } at ? "?store=" + at.Id : string.Empty))"><Icon Name="add" /> Receive delivery</a>
+        <a class="btn btn-secondary" href="@Here.To("stock/changes")">Changes made here</a>
+        @if (Here.InOne) { <a class="btn btn-secondary" href="@Here.To("transfers/new?kind=service" + (View?.Store is { } from ? "&from=" + from.Id : string.Empty))"><Icon Name="sync" /> Transfer</a> }
+        <a class="btn btn-primary" href="@Here.To("stock/receive" + (View?.Store is { } at ? "?store=" + at.Id : string.Empty))"><Icon Name="add" /> Receive delivery</a>
     </div>
 </div>
 
@@ -35,7 +37,7 @@
                 <label class="check"><input type="checkbox" name="low" value="1" checked="@v.LowOnly" /> <span>Low only</span></label>
                 <button type="submit" class="btn btn-secondary">Show</button>
             </form>
-            <p class="toolbar-note"><strong>@Fmt.Count(v.Total)</strong> @(v.Total == 1 ? "item" : "items") at @store.Name @if (!v.Filter.Chosen.IsEmpty || v.LowOnly) { <a href="stock?store=@store.Id">Show all</a> }</p>
+            <p class="toolbar-note"><strong>@Fmt.Count(v.Total)</strong> @(v.Total == 1 ? "item" : "items") at @store.Name @if (!(v.Filter.Chosen with { Service = Here.InOne ? null : v.Filter.Chosen.Service }).IsEmpty || v.LowOnly) { <a href="@Here.To("stock?store=" + store.Id)">Show all</a> }</p>
         </div>
         <div class="table-wrap">
             @if (v.Rows.Count > 0) { <RowHint /> }
@@ -44,7 +46,8 @@
                     <tr>
                         <th scope="col">Item</th>
                         <th scope="col" class="wide">SKU</th>
-                        <th scope="col" class="num">On hand</th>
+                        <th scope="col" class="num">@(Here.InOne ? $"{Here.Name} has" : "On hand")</th>
+                        @if (Here.InOne) { <th scope="col" class="wide">In other services</th> }
                         <th scope="col" class="num wide">Average cost</th>
                         <th scope="col" class="num wide">Low at</th>
                         <th scope="col" class="wide">Status</th>
@@ -53,15 +56,17 @@
                 <tbody>
                     @if (v.Rows.Count == 0)
                     {
-                        <tr><td colspan="6" class="empty">@(v.LowOnly ? "Nothing is low." : v.Filter.Chosen.IsEmpty ? "No stock items yet." : "No item matches.")</td></tr>
+                        <tr><td colspan="7" class="empty">@(v.LowOnly ? "Nothing is low." : !(v.Filter.Chosen with { Service = null }).IsEmpty ? "No item matches." : Here.InOne ? $"{Here.Name} has no stock items yet." : "No stock items yet.")</td></tr>
                     }
                     @foreach (var i in v.Rows)
                     {
-                        var link = $"stock/{store.Id}/{i.ProductId}" + (v.Filter.Chosen.Service is { } sv ? "?service=" + PortalServices.Key(sv) : string.Empty);
+                        var link = Here.To($"stock/{store.Id}/{i.ProductId}");
+                        var others = string.Join(", ", i.Others.Where(o => o.OnHand != 0).Select(o => $"{BusinessAreas.Title(o.Service)}: {FormNumbers.Text(o.OnHand)} {i.Unit}"));
                         <tr data-row="@i.ProductId">
-                            <td><a class="row-link" href="@link" data-popup-link>@i.Name</a><div class="narrow muted small">@i.Sku</div></td>
+                            <td><a class="row-link" href="@link" data-popup-link>@i.Name</a><div class="narrow muted small">@(Here.InOne && others.Length > 0 ? others : i.Sku)</div></td>
                             <td class="muted wide">@i.Sku</td>
                             <td class="num"><strong>@FormNumbers.Text(i.OnHand)</strong> @i.Unit</td>
+                            @if (Here.InOne) { <td class="wide">@(others.Length > 0 ? others : "—")</td> }
                             <td class="num wide">@Fmt.Peso(i.AverageCost)</td>
                             <td class="num wide">@(i.ReorderLevel > 0 ? FormNumbers.Text(i.ReorderLevel) : "—")</td>
                             <td class="wide">@if (i.OnHand <= 0) { <Badge Kind="error" Text="@(i.OnHand < 0 ? "Below zero" : "Out")" /> } else if (i.ReorderLevel > 0 && i.OnHand <= i.ReorderLevel) { <Badge Kind="warning" Text="Low" /> } else { <Badge Kind="success" Text="In stock" /> }</td>
@@ -89,6 +94,9 @@ else if (View is not null)
 @code {
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
 
     [SupplyParameterFromQuery(Name = "store")]
     private string? StoreText { get; set; }

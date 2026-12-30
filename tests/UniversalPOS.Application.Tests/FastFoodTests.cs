@@ -342,11 +342,11 @@ public sealed class FastFoodTests : IDisposable
         var bun = await MenuAsync("BUN", "Burger bun", 10, null, ProductType.Stock, "PC");
         var beans = await MenuAsync("BEANS", "Coffee beans", 900, null, ProductType.Stock, "KG");
         await _app.Get<InventoryHandler>().SaveAsync(new EditStockDocumentCommand(null, StockDocumentType.Delivery, "Supplier", null, null, null,
-            [new StockLineInput(bun, Unit("PC"), 10, 6m), new StockLineInput(beans, Unit("KG"), 1, 800m)], Post: true));
+            [new StockLineInput(bun, Unit("PC"), 10, 6m), new StockLineInput(beans, Unit("KG"), 1, 800m)], Post: true, Area: BusinessArea.FastFood));
         return (bun, beans);
     }
 
-    private decimal OnHand(Guid id) => Store.Balances.Single(b => b.ProductId == id).OnHand.Value;
+    private decimal OnHand(Guid id) => Store.Balances.Single(b => b.ProductId == id && b.Area == BusinessArea.FastFood).OnHand.Value;
 
     [Fact]
     public async Task A_paid_sale_takes_the_ingredients_out_and_puts_their_cost_on_the_line_and_a_void_puts_them_back()

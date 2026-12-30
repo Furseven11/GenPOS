@@ -6,24 +6,28 @@
 
 <PageTitle>Stock of an item · TindahanMate</PageTitle>
 
-<a class="back" href="@($"stock?store={Store}")"><Icon Name="arrow_back" /> Stock</a>
+<a class="back" href="@Here.To($"stock?store={Store}")"><Icon Name="arrow_back" /> Stock</a>
 @if (NotFound)
 {
     <h1 class="page-title">Item not found</h1>
-    <p><a href="stock">Back to stock</a></p>
+    <p><a href="@Here.To("stock")">Back to stock</a></p>
 }
 else if (View is { } v)
 {
     var unit = v.Item.Unit ?? "units";
     <div class="page-head">
         <div>
+            <ServiceLine />
             <h1 class="page-title">@v.Item.Name</h1>
             <p class="muted">SKU @v.Item.Sku, at @v.Store.Name</p>
         </div>
-        <a class="btn btn-secondary" href="products/@v.Item.ProductId">Prices and details</a>
+        <div class="button-row">
+            @if (v.ShowService) { <a class="btn btn-secondary" href="@ServiceHere.In($"transfers/new?kind=service&from={Store}&item={Id}", v.Service)"><Icon Name="sync" /> Transfer</a> }
+            <a class="btn btn-secondary" href="@Here.To($"products/{v.Item.ProductId}")">Prices and details</a>
+        </div>
     </div>
 
-    <PopupHead Title="@v.Item.Name">At @v.Store.Name. <a href="@($"stock/{Store}/{Id}")">See all its changes</a></PopupHead>
+    <PopupHead Title="@v.Item.Name">@(v.ShowService ? BusinessAreas.Title(v.Service) + ", " : "At ")@v.Store.Name. <a href="@Here.To($"stock/{Store}/{Id}")">See all its changes</a></PopupHead>
     @if (Saved is not null)
     {
         <p class="alert alert--ok" role="status"><Icon Name="success" /> <span data-popup-done>@Saved</span></p>
@@ -44,13 +48,13 @@ else if (View is { } v)
                         <tbody>
                             @if (v.History.Count == 0)
                             {
-                                <tr><td colspan="4" class="empty">No changes yet at this branch.</td></tr>
+                                <tr><td colspan="4" class="empty">No changes yet @(v.ShowService ? "in " + BusinessAreas.Title(v.Service) : string.Empty) at this branch.</td></tr>
                             }
                             @foreach (var h in v.History)
                             {
                                 <tr>
                                     <td>@Fmt.When(h.At, Zone)</td>
-                                    <td>@StockWords.Movement(h.Type)@(h.Reason is null ? string.Empty : ", " + StockWords.Reason(h.Reason).ToLowerInvariant())</td>
+                                    <td>@StockWords.Movement(h)@(h.Reason is null ? string.Empty : ", " + StockWords.Reason(h.Reason).ToLowerInvariant())</td>
                                     <td class="num"><strong>@StockWords.Change(h.Delta)</strong></td>
                                     <td class="wide">@if (h.Number is not null) { <a href="stock/changes/@h.DocumentId">Portal, @h.Number</a> } else if (h.TransferId is { } transfer) { <a href="transfers/@transfer">@(h.Device ?? "Portal"), transfer</a> } else { @(h.Device ?? "Portal") }</td>
                                 </tr>
@@ -62,8 +66,9 @@ else if (View is { } v)
         </div>
         <div class="board-side">
             <section class="card stock-card" data-popup-part>
-                <h2 class="card-title">On hand now</h2>
+                <h2 class="card-title">On hand now@(v.ShowService ? " in " + BusinessAreas.Title(v.Service) : string.Empty)</h2>
                 <p class="stock-now">@FormNumbers.Text(v.Item.OnHand) @unit</p>
+                @if (v.Item.Others.Any(o => o.OnHand != 0)) { <p class="small">In other services: @string.Join(", ", v.Item.Others.Where(o => o.OnHand != 0).Select(o => $"{BusinessAreas.Title(o.Service)} {FormNumbers.Text(o.OnHand)} {unit}"))</p> }
                 <p class="muted small page-only">Average cost @Fmt.Peso(v.Item.AverageCost) per @unit. Sales a counter has not uploaded yet are not in this number.</p>
             </section>
             <section class="card" id="correct" data-popup-part data-tab="Correct stock">
@@ -136,7 +141,7 @@ else if (View is { } v)
                             <input name="notes" class="input" maxlength="300" value="@Typed("notes")" autocomplete="off" />
                         </label>
                         <div class="button-row form-foot">
-                            <a class="btn btn-secondary popup-only" href="@($"stock?store={Store}")" data-popup-cancel>Cancel</a>
+                            <a class="btn btn-secondary popup-only" href="@Here.To($"stock?store={Store}")" data-popup-cancel>Cancel</a>
                             <button type="submit" class="btn btn-primary">Save correction</button>
                         </div>
                     </form>
@@ -145,11 +150,12 @@ else if (View is { } v)
             {
                 <section class="card" id="serials" data-popup-part data-tab="Serial numbers">
                     <h2 class="card-title page-only">Serial numbers in stock (@v.Here.Count)</h2>
+                    @if (v.ShowService) { <p class="muted small">Serial numbers are listed for the whole branch, also units that another service has.</p> }
                     @if (v.Unlisted != 0)
                     {
                         <p class="alert alert--info small">@(v.Unlisted > 0
-                            ? $"{FormNumbers.Text(v.Unlisted)} of {FormNumbers.Text(v.Item.OnHand)} in stock have no serial number yet. Add them below."
-                            : $"{v.Here.Count} are listed but {FormNumbers.Text(v.Item.OnHand)} are in stock. Open a unit that is no longer there and take it off the list.")</p>
+                            ? $"{FormNumbers.Text(v.Unlisted)} of {FormNumbers.Text(v.Unlisted + v.Here.Count)} in stock have no serial number yet. Add them below."
+                            : $"{v.Here.Count} are listed but {FormNumbers.Text(v.Unlisted + v.Here.Count)} are in stock. Open a unit that is no longer there and take it off the list.")</p>
                     }
                     @if (v.Here.Count > 0)
                     {
@@ -168,7 +174,7 @@ else if (View is { } v)
                         </label>
                         <p class="muted small">For units that are in stock already. The quantity stays as it is.</p>
                         <div class="button-row form-foot">
-                            <a class="btn btn-secondary popup-only" href="@($"stock?store={Store}")" data-popup-cancel>Cancel</a>
+                            <a class="btn btn-secondary popup-only" href="@Here.To($"stock?store={Store}")" data-popup-cancel>Cancel</a>
                             <button type="submit" class="btn btn-primary">Add to the list</button>
                         </div>
                     </form>
@@ -183,7 +189,7 @@ else if (View is { } v)
                         <input name="level" class="input" inputmode="decimal" value="@FormNumbers.Text(v.Item.ReorderLevel)" autocomplete="off" />
                     </label>
                     <div class="button-row form-foot">
-                        <a class="btn btn-secondary popup-only" href="@($"stock?store={Store}")" data-popup-cancel>Cancel</a>
+                        <a class="btn btn-secondary popup-only" href="@Here.To($"stock?store={Store}")" data-popup-cancel>Cancel</a>
                         <button type="submit" class="btn btn-primary">Save</button>
                     </div>
                 </form>
@@ -201,6 +207,9 @@ else if (View is { } v)
 
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
 
     [CascadingParameter]
     private HttpContext Http { get; set; } = null!;
@@ -223,7 +232,7 @@ else if (View is { } v)
     {
         try
         {
-            View = await Handler.ItemAsync((await Auth).User.Actor(), Store, Id);
+            View = await Handler.ItemAsync((await Auth).User.Actor(), Store, Id, Here.Service);
         }
         catch (PortalNotFoundException)
         {
@@ -245,7 +254,7 @@ else if (View is { } v)
                 Enum.TryParse<PortalCorrectionKind>(form["kind"], out var kind) ? kind : 0, Guid.TryParse(form["unit"], out var unit) ? unit : Guid.Empty,
                 FormNumbers.Read(form["quantity"], "the quantity"),
                 FormNumbers.Read(form["shown"], "the stock") ?? 0, Enum.TryParse<AdjustmentReason>(form["reason"], out var reason) ? reason : null, form["notes"],
-                kind == PortalCorrectionKind.TakeOut ? string.Join('\n', form["unitout"].OfType<string>()) : form["serials"].ToString()));
+                kind == PortalCorrectionKind.TakeOut ? string.Join('\n', form["unitout"].OfType<string>()) : form["serials"].ToString(), Here.Service));
             Saved = $"Saved as {number}. The counters of this branch get it within moments while online.";
         }
         catch (PortalCatalogException ex)
@@ -275,7 +284,7 @@ else if (View is { } v)
     {
         try
         {
-            await Handler.SetLevelAsync((await Auth).User.Actor(), Store, Id, FormNumbers.Read(Http.Request.Form["level"], "the level") ?? 0);
+            await Handler.SetLevelAsync((await Auth).User.Actor(), Store, Id, Here.Service, FormNumbers.Read(Http.Request.Form["level"], "the level") ?? 0);
             Saved = "Low-stock warning saved.";
         }
         catch (PortalCatalogException ex)

@@ -4,20 +4,31 @@ using UniversalPOS.Domain.Identity;
 
 namespace UniversalPOS.Application.Navigation;
 
-/// <summary>The tools of a service, always in this order (docs/SPRINT-25.md).</summary>
+/// <summary>The modules of a service, always in this order (docs/SPRINT-25.md, all of them since docs/SPRINT-39.md).</summary>
 public enum ServiceTool
 {
     Products = 1,
-    Stock = 2,
-    Orders = 3,
-    Reports = 4,
-    Settings = 5,
+    Categories = 2,
+    Receive = 3,
+    Stock = 4,
+    Orders = 5,
+    Sales = 6,
+    Reports = 7,
+    Settings = 8,
 }
 
 /// <param name="Route">The screen key the app opens, e.g. "store-products"; it says both the service and the tool.</param>
 /// <param name="AnyOf">Any one of these permissions shows it; empty = everyone signed in. Every screen checks again.</param>
 public sealed record MenuTool(ServiceTool Tool, string Title, string Route, IReadOnlyList<string> AnyOf)
 {
+    /// <summary>For the tabs and buttons of narrow screens.</summary>
+    public string Short => Tool switch
+    {
+        ServiceTool.Receive => "Receive",
+        ServiceTool.Orders => "Orders",
+        _ => Title,
+    };
+
     public bool VisibleTo(Func<string, bool> has)
     {
         ArgumentNullException.ThrowIfNull(has);
@@ -90,6 +101,8 @@ public static class ServiceMenu
         List<MenuTool> tools =
         [
             new(ServiceTool.Products, "Products", $"{key}-products", []),
+            new(ServiceTool.Categories, "Categories", $"{key}-categories", [Permissions.CatalogManage]),
+            new(ServiceTool.Receive, "Receive delivery", $"{key}-receive", [Permissions.InventoryReceive]),
             new(ServiceTool.Stock, "Stock", $"{key}-stock", [Permissions.InventoryView]),
         ];
         if (orders is not null)
@@ -97,6 +110,7 @@ public static class ServiceMenu
             tools.Add(new(ServiceTool.Orders, orders, $"{key}-orders", ordersPermissions));
         }
 
+        tools.Add(new(ServiceTool.Sales, "Sales", $"{key}-sales", [Permissions.SalesSell]));
         tools.Add(new(ServiceTool.Reports, "Reports", $"{key}-reports", [Permissions.ReportsView]));
         tools.Add(new(ServiceTool.Settings, "Settings", $"{key}-settings", SettingsPermissions(area)));
         return new MenuService(key, BusinessAreas.Title(area), area, tools);

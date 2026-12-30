@@ -4,6 +4,7 @@ using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Catalog;
+using UniversalPOS.Application.Sync;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Gadgets;
@@ -49,11 +50,12 @@ public sealed record PortalNewPack(Guid UnitId, decimal Quantity, decimal? Price
 /// <param name="Id">Made with the form: sending the same form twice adds one product.</param>
 /// <param name="NewCategory">Typed name; wins over <paramref name="CategoryId"/> and is made when it doesn't exist.</param>
 /// <param name="NewBrand">As <paramref name="NewCategory"/>.</param>
+/// <param name="Service">The service it is added in: its opening stock goes there (docs/SPRINT-39.md).</param>
 /// <param name="StorePrices">Base-unit price of a store that differs from the all-stores price.</param>
 public sealed record PortalProductNew(Guid Id, string Sku, string Name, string? ReceiptName, ProductType Type, Guid BaseUnitId, Guid TaxCategoryId, Guid? CategoryId,
     string? NewCategory, BusinessArea? Areas, bool AllowPriceOverride, string? Barcode, decimal? Price, IReadOnlyDictionary<Guid, decimal> StorePrices,
     IReadOnlyList<PortalNewPack> Packs, IReadOnlyList<PortalOpening> Openings, Guid? BrandId = null, string? NewBrand = null,
-    IReadOnlyList<PortalBreak>? QuantityPrices = null, PortalGadget? Gadget = null);
+    IReadOnlyList<PortalBreak>? QuantityPrices = null, PortalGadget? Gadget = null, BusinessArea? Service = null);
 
 /// <summary>Serial numbers and warranty (docs/SPRINT-38.md). No days, no months and nobody chosen: the category's terms apply; 0 days and 0 months: no warranty.</summary>
 public sealed record PortalGadget(SerialTracking Serials, string? Specs, int? ReplaceDays, int? Months, WarrantyBy? By)
@@ -111,7 +113,7 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
         }
 
         // Also when the product was already there: the first try may have stopped before the stock.
-        await stock.OpenAsync(actor, input.Id, input.Openings, ct);
+        await stock.OpenAsync(actor, input.Id, input.Service, input.Openings, ct);
     }
 
     private async Task AddAsync(PortalActor actor, PortalProductNew input, CancellationToken ct)
@@ -126,7 +128,7 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
         var price = Price(input.Price, "the price for all branches");
         var now = clock.UtcNow;
         var writes = new List<PortalMasterWrite>();
-        var category = PortalGroupsHandler.ChosenOrNew(actor.TenantId, PortalGroupKind.Category, input.CategoryId, input.NewCategory, form.Categories, now, writes);
+        var category = PortalGroupsHandler.ChosenOrNew(actor.TenantId, PortalGroupKind.Category, input.CategoryId, input.NewCategory, form.Categories, now, writes, input.Service);
         var brand = PortalGroupsHandler.ChosenOrNew(actor.TenantId, PortalGroupKind.Brand, input.BrandId, input.NewBrand, form.Brands, now, writes);
         var product = Rule(() =>
         {
@@ -271,7 +273,8 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
     internal static string Json(object payload) => JsonSerializer.Serialize(payload, JsonSerializerOptions.Web);
 }
 
-internal sealed record PortalPriceListInfo(Guid Id, string Code, string Name, Guid? StoreId);
+/// <param name="Service">The service it is for; null = the first prices.</param>
+internal sealed record PortalPriceListInfo(Guid Id, string Code, string Name, Guid? StoreId, BusinessArea? Service = null);
 
 /// <summary>The all-stores list and one list per store (made when first used, with the same ids the devices use).</summary>
 internal static class PortalPriceLists
@@ -283,6 +286,13 @@ internal static class PortalPriceLists
         var name = $"{s.Name} prices";
         return new PortalPriceListInfo(SeedIds.For(tenantId, "price-list:branch:" + s.Id.ToString("N")), "S-" + s.Id.ToString("N")[..8].ToUpperInvariant(),
             name.Length <= 100 ? name : name[..100], s.Id);
+    }
+
+    /// <summary>A service's own prices, in all branches or in one; the same record a counter makes.</summary>
+    public static PortalPriceListInfo OfService(Guid tenantId, BusinessArea service, PortalStore? s)
+    {
+        var list = ServicePriceLists.New(tenantId, service, s?.Id, DateTimeOffset.UnixEpoch, null);
+        return new PortalPriceListInfo(list.Id, list.Code, s is null ? "All branches" : Of(tenantId, s).Name, s?.Id, service);
     }
 }
 
@@ -296,9 +306,9 @@ internal sealed class PortalPriceWrites(Guid tenantId, Guid productId, IEnumerab
     {
         EnsureList(writes, list);
         var id = Guid.CreateVersion7();
-        writes.Add(new PortalMasterWrite("price", id, productId, 0, 1, JsonSerializer.Serialize(new
+        writes.Add(new PortalMasterWrite(list.Service is null ? "price" : MasterDataApplier.ServicePrice, id, productId, 0, 1, JsonSerializer.Serialize(new
         {
-            id, tenantId, priceListId = list.Id, productId, unitId, amount, usesDefault = amount is null, effectiveFrom = now, createdAt = now, createdBy = (Guid?)null,
+            id, tenantId, priceListId = list.Id, productId, unitId, area = list.Service?.ToString(), amount, usesDefault = amount is null, effectiveFrom = now, createdAt = now, createdBy = (Guid?)null,
         })));
     }
 
@@ -326,9 +336,10 @@ internal sealed class PortalPriceWrites(Guid tenantId, Guid productId, IEnumerab
     {
         if (_lists.Add(list.Id))
         {
-            writes.Add(new PortalMasterWrite("price_list", list.Id, null, 0, 1, JsonSerializer.Serialize(new
+            writes.Add(new PortalMasterWrite(list.Service is null ? "price_list" : MasterDataApplier.ServicePriceList, list.Id, null, 0, 1, JsonSerializer.Serialize(new
             {
-                id = list.Id, tenantId, code = list.Code, name = list.Name, branchId = list.StoreId,
+                id = list.Id, tenantId, code = list.Code, name = list.Service is { } s ? BusinessAreas.Title(s) + " prices" : list.Name, branchId = list.StoreId,
+                area = list.Service?.ToString(),
             })));
         }
     }

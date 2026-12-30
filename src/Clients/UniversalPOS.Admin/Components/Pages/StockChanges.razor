@@ -4,11 +4,12 @@
 
 <PageTitle>Stock changes made here · TindahanMate</PageTitle>
 
-<a class="back" href="stock"><Icon Name="arrow_back" /> Stock</a>
+<a class="back" href="@Here.To("stock")"><Icon Name="arrow_back" /> Stock</a>
 <div class="page-head">
     <div>
+        <ServiceLine />
         <h1 class="page-title">Stock changes made here</h1>
-        <p class="muted">Deliveries, corrections and counts entered on the portal, newest first. Open one to see its items or to cancel it.</p>
+        <p class="muted">Deliveries, corrections, counts@(Here.Many ? ", transfers to another service" : string.Empty) entered on the portal, newest first. Open one to see its items or to cancel it.</p>
     </div>
 </div>
 <section class="card card--table">
@@ -24,8 +25,8 @@
                 {
                     var store = Stores.FirstOrDefault(s => s.Id == d.StoreId);
                     <tr>
-                        <td><a class="row-link" href="stock/changes/@d.Id">@d.Number</a></td>
-                        <td>@(d.ReversalOfId is null ? StockWords.Document(d.Type) : "Cancellation")</td>
+                        <td><a class="row-link" href="@Here.To("stock/changes/" + d.Id)">@d.Number</a></td>
+                        <td>@(d.ReversalOfId is null ? StockWords.Document(d) : "Cancellation")@if (Here.Many && !Here.InOne && d is { Service: { } at, ToService: null }) { <div class="muted small">@BusinessAreas.Title(at)</div> }</td>
                         <td>@store?.Name</td>
                         <td class="wide">@(d.Supplier ?? (d.Reason is null ? d.Notes : StockWords.Reason(d.Reason)))</td>
                         <td>@Fmt.When(d.PostedAt, PortalPeriod.Zone(store?.TimeZone))</td>
@@ -41,6 +42,9 @@
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
 
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
+
     private IReadOnlyList<PortalStockDocument> Rows { get; set; } = [];
 
     private IReadOnlyList<PortalStore> Stores { get; set; } = [];
@@ -49,6 +53,6 @@
     {
         var actor = (await Auth).User.Actor();
         Stores = await Queries.StoresAsync(actor.TenantId);
-        Rows = await Handler.DocumentsAsync(actor, null);
+        Rows = await Handler.DocumentsAsync(actor, null, Here.InOne ? Here.Service : null);
     }
 }

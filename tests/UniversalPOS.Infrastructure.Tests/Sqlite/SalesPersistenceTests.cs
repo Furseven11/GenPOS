@@ -218,7 +218,7 @@ public sealed class SalesPersistenceTests : IAsyncLifetime
                         pc, vat, null, null, false, now);
                     db.Products.Add(p);
                     db.ProductPrices.Add(new ProductPrice(Guid.CreateVersion7(), tenant, list, p.Id, pc, new Money(10m + (i % 50)), now, now, null));
-                    var balance = new StockBalance(Guid.CreateVersion7(), tenant, branch, p.Id, now);
+                    var balance = new StockBalance(Guid.CreateVersion7(), tenant, branch, p.Id, BusinessArea.Store, now);
                     balance.ReceiveIn(new Quantity(100m), new Money(7m), now);
                     db.StockBalances.Add(balance);
                     if (i % 997 == 0)

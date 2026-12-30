@@ -189,13 +189,13 @@ public sealed class FoodHandler(
         var categoryNames = (await categories.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(c => c.Id, c => c.Name);
         var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
         var lists = await priceLists.ListAsync(actor.TenantId, cancellationToken);
-        var defaultList = lists.FirstOrDefault(l => l.IsDefault);
-        var storeList = lists.FirstOrDefault(l => l.BranchId == actor.BranchId);
+        var book = new PriceBook(lists, actor.BranchId);
+        var active = await areas.ActiveAsync(actor.TenantId, cancellationToken);
         var priceRows = (await prices.ListForProductsAsync(menu.Select(p => p.Id).ToList(), cancellationToken)).ToLookup(p => (p.ProductId, p.UnitId));
         var now = clock.UtcNow;
         return menu
             .Select(p => new MenuItemRow(p.Id, p.Sku, p.Name, p.CategoryId is { } c ? categoryNames.GetValueOrDefault(c) : null,
-                defaultList is null ? null : PriceResolver.Resolve(priceRows[(p.Id, p.BaseUnitId)], defaultList.Id, storeList?.Id, now)?.Amount.Amount,
+                book.Resolve(priceRows[(p.Id, p.BaseUnitId)], ServiceRules.Place(area ?? BusinessArea.Carinderia, p.Areas, active), now)?.Amount.Amount,
                 unitCodes.GetValueOrDefault(p.BaseUnitId) ?? "?", !soldOut.Contains(p.Id)))
             .OrderBy(r => r.CategoryName ?? "~", StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)

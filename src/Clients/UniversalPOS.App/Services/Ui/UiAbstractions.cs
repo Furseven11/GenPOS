@@ -143,6 +143,9 @@ public static class Routes
     public const string Transfers = "transfers";
     public const string Transfer = "transfer";
 
+    /// <summary>Goods from one service of this branch to another (docs/SPRINT-39.md).</summary>
+    public const string ServiceMove = "servicemove";
+
     // Computers and gadgets (docs/SPRINT-14.md).
     public const string Serials = "serials";
     public const string Jobs = "jobs";

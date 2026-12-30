@@ -45,7 +45,7 @@ public sealed partial class DeviceToCloudTests
         (await OnHandAsync(s.Main, s.Rice), await OnHandAsync(s.Second, s.Rice)).ShouldBe((main, second));
         foreach (var (store, stock) in new[] { (s.MainId, main), (s.SecondId, second) })
         {
-            (await PortalAsync(s.TenantId, (sp, actor) => sp.GetRequiredService<PortalStockHandler>().ItemAsync(actor, store, s.Rice))).Item.OnHand.ShouldBe(stock);
+            (await PortalAsync(s.TenantId, (sp, actor) => sp.GetRequiredService<PortalStockHandler>().ItemAsync(actor, store, s.Rice, null))).Item.OnHand.ShouldBe(stock);
         }
 
         (await CountAsync("SELECT COUNT(*) FROM sync.sync_inbox WHERE tenant_id = @id AND processing_status <> 'processed'", s.TenantId)).ShouldBe(0);
@@ -55,9 +55,9 @@ public sealed partial class DeviceToCloudTests
     public async Task A_transfer_sent_on_the_portal_is_received_on_a_counter_and_settled_on_the_portal()
     {
         var s = await TwoStoresAsync();
-        var form = await PortalAsync(s.TenantId, (sp, actor) => sp.GetRequiredService<PortalTransferHandler>().FormAsync(actor, s.MainId));
+        var form = await PortalAsync(s.TenantId, (sp, actor) => sp.GetRequiredService<PortalTransferHandler>().FormAsync(actor, s.MainId, null));
         form.InStock.ShouldBe(new Dictionary<string, string> { ["Rice · KG · RICE"] = "100 KG", ["Rice · SACK of 25 KG · RICE"] = "4 SACK (100 KG)" }, ignoreOrder: true);
-        (await PortalAsync(s.TenantId, (sp, actor) => sp.GetRequiredService<PortalTransferHandler>().FormAsync(actor, s.SecondId))).Items.Choices.ShouldBeEmpty();
+        (await PortalAsync(s.TenantId, (sp, actor) => sp.GetRequiredService<PortalTransferHandler>().FormAsync(actor, s.SecondId, null))).Items.Choices.ShouldBeEmpty();
 
         var id = Guid.CreateVersion7();
         var input = new PortalTransferNew(id, s.MainId, s.SecondId, "Truck 1", [new PortalTransferLine("Rice · SACK of 25 KG · RICE", 2m)]);

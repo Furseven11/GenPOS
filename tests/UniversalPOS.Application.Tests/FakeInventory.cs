@@ -21,7 +21,8 @@ internal sealed partial class FakeStore : IStockRepository, IStockDocumentReposi
             .Where(i => words.All(w => Products.Single(p => p.Id == i.ProductId).SearchKey.Contains(w, StringComparison.Ordinal)))
             .Select(i =>
             {
-                var b = Balances.FirstOrDefault(x => x.BranchId == query.BranchId && x.ProductId == i.ProductId);
+                var b = Balances.FirstOrDefault(x => x.BranchId == query.BranchId && x.ProductId == i.ProductId
+                    && (query.Area is not { } a || x.Area == Domain.Catalog.ServiceRules.Place(a.Show, i.Areas, a.Active)));
                 return new StockQueryRow(i, b?.OnHand.Value ?? 0m, b?.AverageCost.Amount ?? 0m, b?.Value.Amount ?? 0m, b?.ReorderLevel.Value ?? 0m);
             })
             .ToList();
@@ -56,16 +57,16 @@ internal sealed partial class FakeStore : IStockRepository, IStockDocumentReposi
     private readonly List<StockBalance> _stagedBalances = [];
 
     /// <summary>Includes balances staged in the current unit of work, like the real repository.</summary>
-    public Task<StockBalance?> GetBalanceAsync(Guid branchId, Guid productId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Balances.Concat(_stagedBalances).FirstOrDefault(b => b.BranchId == branchId && b.ProductId == productId));
+    public Task<StockBalance?> GetBalanceAsync(Guid branchId, Guid productId, Domain.Catalog.BusinessArea area, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Balances.Concat(_stagedBalances).FirstOrDefault(b => b.BranchId == branchId && b.ProductId == productId && b.Area == area));
 
     public Task<IReadOnlyList<StockBalance>> ListBalancesAsync(Guid branchId, IReadOnlyCollection<Guid>? productIds,
         CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<StockBalance>>(Balances
             .Where(b => b.BranchId == branchId && (productIds is null || productIds.Contains(b.ProductId))).ToList());
 
-    public Task<IReadOnlyList<StockMovement>> ListMovementsAsync(Guid branchId, Guid productId, int take, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<StockMovement>>(Movements.Where(m => m.BranchId == branchId && m.ProductId == productId)
+    public Task<IReadOnlyList<StockMovement>> ListMovementsAsync(Guid branchId, Guid productId, Domain.Catalog.BusinessArea? area, int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<StockMovement>>(Movements.Where(m => m.BranchId == branchId && m.ProductId == productId && (area is null || m.Area == area))
             .Reverse().Take(take).ToList());
 
     public Task<IReadOnlyList<StockMovement>> ListMovementsByDocumentAsync(Guid documentId, CancellationToken cancellationToken = default) =>

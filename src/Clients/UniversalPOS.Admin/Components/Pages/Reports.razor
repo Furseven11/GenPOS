@@ -8,14 +8,16 @@
 {
     <div class="page-head">
         <div>
-            <h1 class="page-title">@TabName(v.Tab)</h1>
+            <ServiceLine />
+            <h1 class="page-title">@(Here.InOne ? "Reports" : TabName(v.Tab))</h1>
             <p class="muted small">@(UsesPeriod ? v.Period.Label : "As of now"), @(v.Store?.Name ?? "all branches"). From what the counters have uploaded.</p>
         </div>
         <PeriodStore Kind="v.Period.Kind" Stores="v.Stores" Store="v.Store" ShowPeriod="UsesPeriod" Link="(kind, store) => Link(v.Tab, kind, store)" />
     </div>
 
-    <div class="with-side">
-    <nav class="side-nav" aria-label="Reports">
+    @* A service shows its own report only; the others are under All reports. *@
+    <div class="@(Here.InOne ? null : "with-side")">
+    <nav class="side-nav" aria-label="Reports" hidden="@Here.InOne">
         @foreach (var group in PortalMenu.Reports.Select(r => (Item: r, Tab: PortalReportsView.Parse(r.Href.Split('=')[1])))
             .Where(r => r.Tab != PortalReportTab.Transfers || v.Stores.Count > 1 || r.Tab == v.Tab).GroupBy(r => r.Item.Group))
         {
@@ -131,11 +133,11 @@
             var low = v.Stock.Where(s => s.ReorderLevel > 0 && s.OnHand <= s.ReorderLevel).ToList();
             <section class="card">
                 <h2 class="card-title">Low stock (@low.Count)</h2>
-                <StockTable Rows="low" ShowStore="v.Stores.Count > 1" Empty="Nothing is at or below its reorder level." />
+                <StockTable Rows="low" ShowStore="v.Stores.Count > 1" ShowService="Here.Many" Empty="Nothing is at or below its reorder level." />
             </section>
             <section class="card">
                 <h2 class="card-title">On hand (@v.Stock.Count)</h2>
-                <StockTable Rows="v.Stock" ShowStore="v.Stores.Count > 1" Empty="No stock uploaded yet." />
+                <StockTable Rows="v.Stock" ShowStore="v.Stores.Count > 1" ShowService="Here.Many" Empty="No stock uploaded yet." />
                 <p class="muted small">Counted from the stock movements the counters uploaded. A counter that has not uploaded yet is not included.</p>
             </section>
             break;
@@ -545,6 +547,9 @@
 
 @code {
     [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
+
+    [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
 
     [SupplyParameterFromQuery(Name = "tab")]
@@ -588,7 +593,7 @@
         _ => kind,
     };
 
-    private static string OrderTypeName(string value) => value switch
+    internal static string OrderTypeName(string value) => value switch
     {
         "DineIn" => "Dine in",
         "TakeOut" => "Take out",

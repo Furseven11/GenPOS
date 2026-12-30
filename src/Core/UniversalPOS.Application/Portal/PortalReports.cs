@@ -145,7 +145,8 @@ public sealed class PortalReportsHandler(IPortalQueries queries, IPortalReportQu
         var products = (await reports.ProductAreasAsync(tenantId, ct)).ToDictionary(p => p.Id, PortalBusinesses.AreasOf);
         var (sales, sold) = await reports.SoldAsync(tenantId, scope, period.From, period.To, PortalBusinesses.SoldBy(area, active, products), ct);
         var stock = (await reports.StockAsync(tenantId, scope, ct))
-            .Where(s => new AreaFilter(area, active.GetValueOrDefault(s.StoreId)).Includes(products.GetValueOrDefault(s.ProductId, BusinessArea.Store)))
+            .Where(s => products.GetValueOrDefault(s.ProductId, BusinessArea.Store) is var areas && active.GetValueOrDefault(s.StoreId) is var on
+                && new AreaFilter(area, on).Includes(areas) && s.Service == ServiceRules.Place(area, areas, on))
             .ToList();
         return new PortalBusinessView(area, sales, sold.Sum(p => p.Net), sold.Sum(p => p.Vat), sold.Sum(p => p.Cost), commission, sold, stock);
     }

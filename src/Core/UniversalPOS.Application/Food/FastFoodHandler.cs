@@ -109,7 +109,7 @@ public sealed class FastFoodHandler(
         {
             var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, null, null, false, FoodHandler.MaxMenuItems, ProductType.Menu), cancellationToken);
             var names = (await categories.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(c => c.Id, c => c.Name);
-            var all = (await till.TilesAsync(actor, menu, soldOut, cancellationToken)).ToDictionary(t => t.ProductId);
+            var all = (await till.TilesAsync(actor, menu, soldOut, BusinessArea.FastFood, cancellationToken)).ToDictionary(t => t.ProductId);
             return new FastBoardView(false, menu
                 .GroupBy(p => p.CategoryId is { } c && names.ContainsKey(c) ? c : Guid.Empty)
                 .Select(g => new BoardCategoryView(g.Key, names.GetValueOrDefault(g.Key) ?? NoCategoryName,
@@ -120,7 +120,7 @@ public sealed class FastFoodHandler(
 
         var onBoard = s.BoardList.SelectMany(c => c.ProductIds).Distinct().ToList();
         var active = (await products.ListByIdsAsync(onBoard, cancellationToken)).Where(p => p.TenantId == actor.TenantId && p.IsActive).ToList();
-        var tiles = (await till.TilesAsync(actor, active, soldOut, cancellationToken)).ToDictionary(t => t.ProductId);
+        var tiles = (await till.TilesAsync(actor, active, soldOut, BusinessArea.FastFood, cancellationToken)).ToDictionary(t => t.ProductId);
         return new FastBoardView(true, s.BoardList
             .Select(c => new BoardCategoryView(c.Id, c.Name, c.ProductIds.Where(tiles.ContainsKey).Select(id => tiles[id]).ToList()))
             .ToList());
@@ -146,7 +146,7 @@ public sealed class FastFoodHandler(
     internal async Task<ItemChoicesView> ChoicesForAsync(Actor actor, Guid productId, bool withMeals, CancellationToken cancellationToken)
     {
         var product = await LoadAsync(actor, productId, cancellationToken);
-        var groups = await till.AddOnsForAsync(actor, productId, cancellationToken);
+        var groups = await till.AddOnsForAsync(actor, productId, withMeals ? BusinessArea.FastFood : BusinessArea.Carinderia, cancellationToken);
         var s = withMeals ? await pricer.FastSettingsAsync(actor.TenantId, cancellationToken) : FastFoodSettings.Default;
         var meals = new List<MealOffer>();
         if (s.MealList.Count > 0)
@@ -159,7 +159,7 @@ public sealed class FastFoodHandler(
         var partProducts = (await products.ListByIdsAsync(partIds, cancellationToken)).Where(p => p.TenantId == actor.TenantId).ToDictionary(p => p.Id);
         var soldOut = await availability.ListSoldOutAsync(actor.BranchId, cancellationToken);
         var unitMap = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id);
-        var priceOf = await PricesAsync(actor, [product.Id], cancellationToken);
+        var priceOf = await PricesAsync(actor, product, withMeals ? BusinessArea.FastFood : BusinessArea.Carinderia, cancellationToken);
 
         string NameOf(Product p, Guid unitId) => p.SizeUnitIds.Contains(unitId) && unitMap.TryGetValue(unitId, out var u) ? $"{p.Name} ({u.Name})" : p.Name;
         MealChoiceView Choice(MealChoice c)
@@ -184,11 +184,12 @@ public sealed class FastFoodHandler(
     }
 
     // ---- Sizes ----
-    public async Task<IReadOnlyList<SizeChoiceView>> GetSizesAsync(Guid productId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<SizeChoiceView>> GetSizesAsync(Guid productId, CancellationToken cancellationToken = default,
+        BusinessArea service = BusinessArea.FastFood)
     {
         var actor = authorization.RequireSignedIn();
         var product = await LoadAsync(actor, productId, cancellationToken);
-        return Sizes(product, (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id), await PricesAsync(actor, [product.Id], cancellationToken));
+        return Sizes(product, (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id), await PricesAsync(actor, product, service, cancellationToken));
     }
 
     /// <summary>
@@ -263,15 +264,23 @@ public sealed class FastFoodHandler(
             throw new ValidationException($"{product.Name} is in the {inMeal.Name}. Take it out of the meal first, then change its sizes.");
         }
 
-        var priceOf = await PricesAsync(actor, [product.Id], cancellationToken);
+        var priceOf = await PricesAsync(actor, product, command.Service, cancellationToken);
         var before = old.Select(u => new { Unit = all.FirstOrDefault(x => x.Id == u)?.Name, Price = priceOf(product.Id, u) }).ToList();
-        var (list, isNewList) = await priceManagement.ListForAsync(actor, false, now, cancellationToken);
+        var priceRows = (await prices.ListForProductsAsync([product.Id], cancellationToken)).ToLookup(p => p.UnitId);
+        var newLists = new Dictionary<Guid, PriceList>();
+        var listOf = new Dictionary<Guid, PriceList>();
+        foreach (var (unit, _, _) in wanted)
+        {
+            var (list, isNew) = await priceManagement.ListForAsync(actor, product, command.Service, priceRows[unit.Id].ToList(), false, now, cancellationToken);
+            listOf[unit.Id] = isNew && !newLists.TryAdd(list.Id, list) ? newLists[list.Id] : list;
+        }
+
         await unitOfWork.ExecuteAsync(async ct =>
         {
-            if (isNewList)
+            foreach (var list in newLists.Values)
             {
                 priceLists.Add(list);
-                await outbox.EnqueueAsync(CatalogEvents.PriceListCreated, "price_list", list.Id, new { list.Id, list.TenantId, list.Code, list.Name, list.BranchId }, ct);
+                await outbox.EnqueueAsync(CatalogEvents.PriceListCreated, "price_list", list.Id, CatalogPayloads.PriceList(list), ct);
             }
 
             foreach (var (unit, isNew, _) in wanted)
@@ -300,9 +309,9 @@ public sealed class FastFoodHandler(
 
             foreach (var (unit, _, amount) in wanted.Where(w => !old.Contains(w.Unit.Id) || priceOf(product.Id, w.Unit.Id) != w.Price))
             {
-                var price = Rule(() => new ProductPrice(ids.NewId(), actor.TenantId, list.Id, product.Id, unit.Id, new Money(amount), now, now, actor.UserId));
+                var price = Rule(() => new ProductPrice(ids.NewId(), actor.TenantId, listOf[unit.Id].Id, product.Id, unit.Id, new Money(amount), now, now, actor.UserId));
                 prices.Add(price);
-                await outbox.EnqueueAsync(CatalogEvents.PriceSet, "product_price", price.Id, CatalogPayloads.Price(price), ct);
+                await outbox.EnqueueAsync(CatalogEvents.PriceSet, "product_price", price.Id, CatalogPayloads.Price(price, listOf[unit.Id]), ct);
             }
 
             await auditLog.AppendAsync(Audit(actor, "product.sizes_set", "product", product.Id,
@@ -313,10 +322,11 @@ public sealed class FastFoodHandler(
     /// <summary>The units a meal part can sell this product in: its sizes, or its base unit when it has none.</summary>
     public async Task<MealItemView> MealItemAsync(Guid productId, CancellationToken cancellationToken = default)
     {
+        const BusinessArea service = BusinessArea.FastFood;
         var actor = authorization.RequireSignedIn();
         var product = await LoadAsync(actor, productId, cancellationToken);
         var unitMap = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id);
-        var priceOf = await PricesAsync(actor, [product.Id], cancellationToken);
+        var priceOf = await PricesAsync(actor, product, service, cancellationToken);
         var sizes = Sizes(product, unitMap, priceOf);
         return new MealItemView(product.Id, product.Name, sizes.Count > 0 ? sizes
             : [new SizeChoiceView(product.BaseUnitId, "One size", priceOf(product.Id, product.BaseUnitId))]);
@@ -351,14 +361,14 @@ public sealed class FastFoodHandler(
         return code.Length > 0 ? code : throw new ValidationException($"\"{name}\" can't be used as a size name. Use letters or numbers.");
     }
 
-    private async Task<Func<Guid, Guid, decimal?>> PricesAsync(Actor actor, IReadOnlyList<Guid> productIds, CancellationToken ct)
+    private async Task<Func<Guid, Guid, decimal?>> PricesAsync(Actor actor, Product product, BusinessArea service, CancellationToken ct)
     {
         var lists = await priceLists.ListAsync(actor.TenantId, ct);
-        var defaultList = lists.FirstOrDefault(l => l.IsDefault);
-        var storeList = lists.FirstOrDefault(l => l.BranchId == actor.BranchId);
-        var rows = (await prices.ListForProductsAsync(productIds, ct)).ToLookup(p => (p.ProductId, p.UnitId));
+        var book = new PriceBook(lists, actor.BranchId);
+        var place = ServiceRules.Place(service, product.Areas, Catalog.BusinessAreas.Active(await pricer.ModulesAsync(actor.TenantId, ct)));
+        var rows = (await prices.ListForProductsAsync([product.Id], ct)).ToLookup(p => (p.ProductId, p.UnitId));
         var now = clock.UtcNow;
-        return (product, unit) => defaultList is null ? null : PriceResolver.Resolve(rows[(product, unit)], defaultList.Id, storeList?.Id, now)?.Amount.Amount;
+        return (id, unit) => book.Resolve(rows[(id, unit)], place, now)?.Amount.Amount;
     }
 
     private async Task<Product> LoadAsync(Actor actor, Guid productId, CancellationToken ct) =>

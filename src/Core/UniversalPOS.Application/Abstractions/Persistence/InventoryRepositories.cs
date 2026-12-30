@@ -47,13 +47,14 @@ public interface IStockRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>Includes a balance staged in the current unit of work.</summary>
-    Task<StockBalance?> GetBalanceAsync(Guid branchId, Guid productId, CancellationToken cancellationToken = default);
+    Task<StockBalance?> GetBalanceAsync(Guid branchId, Guid productId, BusinessArea area, CancellationToken cancellationToken = default);
 
-    /// <summary>Read-only balances of the store (all of them when <paramref name="productIds"/> is null); change balances got by <see cref="GetBalanceAsync"/>.</summary>
+    /// <summary>Read-only balances of the store, one per product and service (all of them when <paramref name="productIds"/> is null); change balances got by <see cref="GetBalanceAsync"/>.</summary>
     Task<IReadOnlyList<StockBalance>> ListBalancesAsync(Guid branchId, IReadOnlyCollection<Guid>? productIds,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<StockMovement>> ListMovementsAsync(Guid branchId, Guid productId, int take, CancellationToken cancellationToken = default);
+    /// <param name="area">Only the stock of this service; null = all services.</param>
+    Task<IReadOnlyList<StockMovement>> ListMovementsAsync(Guid branchId, Guid productId, BusinessArea? area, int take, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<StockMovement>> ListMovementsByDocumentAsync(Guid documentId, CancellationToken cancellationToken = default);
 

@@ -16,7 +16,7 @@ public sealed partial class DeviceToCloudTests
         await PortalAsync(tenant, async (sp, actor) =>
         {
             var handler = sp.GetRequiredService<PortalCatalogHandler>();
-            var p = await handler.GetAsync(actor, item);
+            var p = await handler.GetAsync(actor, item, null);
             var prices = p.Prices.ToDictionary(c => $"{c.PriceListId}:{c.UnitId}", c => c.StoreId is null && c.UnitId == p.BaseUnitId ? price ?? c.Amount : c.Amount);
             await handler.SaveAsync(actor, new PortalProductSave(item, p.RowVersion, p.Name, p.ReceiptName, p.CategoryId, p.IsActive, prices,
                 QuantityPrices: new PortalBreaksSave(lines, shown ?? p.QuantityPrices)));
@@ -65,10 +65,10 @@ public sealed partial class DeviceToCloudTests
         }
 
         // Changed on a till: the portal shows it, and a form opened before that does not undo it.
-        var old = (await PortalAsync(ids.TenantId, (sp, actor) => sp.GetRequiredService<PortalCatalogHandler>().GetAsync(actor, item))).QuantityPrices;
+        var old = (await PortalAsync(ids.TenantId, (sp, actor) => sp.GetRequiredService<PortalCatalogHandler>().GetAsync(actor, item, null))).QuantityPrices;
         await In(b, sp => sp.GetRequiredService<ProductSalesSetupHandler>().SetPriceBreaksAsync(new SetPriceBreaksCommand(item, kg, [new PriceBreakInput(12m, 44m)])));
         await SyncAllAsync(b, a);
-        (await PortalAsync(ids.TenantId, (sp, actor) => sp.GetRequiredService<PortalCatalogHandler>().GetAsync(actor, item))).QuantityPrices
+        (await PortalAsync(ids.TenantId, (sp, actor) => sp.GetRequiredService<PortalCatalogHandler>().GetAsync(actor, item, null))).QuantityPrices
             .ShouldBe([new PortalBreak(kg, 12m, 44m), new PortalBreak(sack, 5m, 2100m)]);
         await SaveBreaksAsync(ids.TenantId, item, old, old); // nothing typed: nothing changes
         (await Should.ThrowAsync<PortalCatalogException>(() => SaveBreaksAsync(ids.TenantId, item, [new PortalBreak(kg, 10m, 44m), .. old.Skip(1)], old))).Message
@@ -94,11 +94,11 @@ public sealed partial class DeviceToCloudTests
         await PortalAsync(ids.TenantId, async (sp, actor) =>
         {
             var handler = sp.GetRequiredService<PortalCatalogHandler>();
-            var p = await handler.GetAsync(actor, item);
+            var p = await handler.GetAsync(actor, item, null);
             var own = p.Prices.Single(c => c.StoreId == ids.BranchId && c.UnitId == pc);
             await handler.SaveAsync(actor, new PortalProductSave(item, p.RowVersion, p.Name, p.ReceiptName, p.CategoryId, p.IsActive,
                 new Dictionary<string, decimal?> { [$"{own.PriceListId}:{pc}"] = 44.5m }));
-            (await handler.GetAsync(actor, item)).QuantityNotes.ShouldHaveSingleItem().ShouldContain("The counter charges the lower price");
+            (await handler.GetAsync(actor, item, null)).QuantityNotes.ShouldHaveSingleItem().ShouldContain("The counter charges the lower price");
             return true;
         });
         await SyncAllAsync(a);

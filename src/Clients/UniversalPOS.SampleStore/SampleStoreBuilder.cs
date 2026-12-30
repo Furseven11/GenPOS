@@ -17,6 +17,7 @@ using UniversalPOS.Application.Licensing;
 using UniversalPOS.Application.Organization;
 using UniversalPOS.Application.Purchasing;
 using UniversalPOS.Application.Sales;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Devices;
 using UniversalPOS.Domain.Expenses;
 using UniversalPOS.Domain.Food;
@@ -268,6 +269,23 @@ public static class SampleStoreBuilder
             }), ct));
         }
 
+        /// <summary>Drinks the food services sell too: their own stock, moved over from the store, and their own price (docs/SPRINT-39.md).</summary>
+        private async Task SharedDrinksAsync()
+        {
+            var drinks = _goods.Where(i => i.Sku is "SOFT-01" or "SOFT-04" or "SOFT-06" or "WATR-01" && _onHand.GetValueOrDefault(i.Id) >= 48).ToList();
+            foreach (var (service, quantity, extra) in new[] { (BusinessArea.Carinderia, 24, 4m), (BusinessArea.FastFood, 12, 7m) })
+            {
+                await UseAsync<ProductManagementHandler>(h => h.AddToAreaAsync(new AddToAreaCommand([.. drinks.Select(d => d.Id)], service), ct));
+                await UseAsync<InventoryHandler>(h => h.SaveAsync(new EditStockDocumentCommand(null, StockDocumentType.ServiceTransfer, null, null, null, null,
+                    [.. drinks.Select(d => new StockLineInput(d.Id, d.UnitId, quantity))], Post: true, Area: BusinessArea.Store, ToArea: service), ct));
+                foreach (var drink in drinks)
+                {
+                    Take(drink, quantity);
+                    await UseAsync<PriceManagementHandler>(h => h.SetPriceAsync(new SetPriceCommand(drink.Id, drink.UnitId, drink.Price + extra, Service: service), ct));
+                }
+            }
+        }
+
         private async Task PeopleAsync()
         {
             var customers = await UseAsync<CustomerCsvImporter, CustomerImportSummary>(h => h.ImportAsync(Text("customers.csv"), cancellationToken: ct));
@@ -363,6 +381,11 @@ public static class SampleStoreBuilder
             if (daysAgo == 11 && last is not null)
             {
                 await UseAsync<ReturnHandler>(h => h.ReturnAsync(new ReturnSaleCommand(last.SaleId, [new ReturnLineInput(1, 1m)], "CASH", "Wrong item bought"), ct));
+            }
+
+            if (daysAgo == 2)
+            {
+                await SharedDrinksAsync();
             }
 
             if (daysAgo is 22 or 6)

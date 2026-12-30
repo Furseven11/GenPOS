@@ -3,15 +3,17 @@
 @inject PortalStockHandler Handler
 @inject PortalNewProductHandler Products
 @inject PortalDraftHandler Drafts
+@inject PortalGroupsHandler Groups
 @inject NavigationManager Nav
 
 <PageTitle>Receive delivery · TindahanMate</PageTitle>
 
-<a class="back" href="stock"><Icon Name="arrow_back" /> Stock</a>
+<a class="back" href="@Here.To("stock")"><Icon Name="arrow_back" /> Stock</a>
 <div class="page-head">
     <div>
+        <ServiceLine />
         <h1 class="page-title">Receive delivery</h1>
-        <p class="muted">Adds the items to the branch's stock on every counter there. Receive each delivery once, here or on one counter.</p>
+        <p class="muted">@(Here.InOne ? $"Adds the items to the stock of {Here.Name}, not to the other services." : "Adds the items to the branch's stock on every counter there.") Receive each delivery once, here or on one counter.</p>
     </div>
 </div>
 
@@ -38,12 +40,14 @@
             @foreach (var d in Unfinished)
             {
                 var at = shown.Stores.FirstOrDefault(s => s.Id.ToString() == d.Content.Store);
+                var goes = PortalServices.Read(d.Content.Service);
+                var open = goes is { } g && Here.Many ? ServiceHere.In($"stock/receive?draft={d.Id}", g) : $"stock/receive?draft={d.Id}";
                 <li>
                     <div>
-                        <a class="row-link" href="@($"stock/receive?draft={d.Id}")">@(d.Content.Supplier is { Length: > 0 } from ? from : "Supplier not chosen yet"), @(d.Items == 1 ? "1 item" : $"{d.Items} items")</a>
-                        <p class="muted small">@(at is null ? "Branch not chosen yet" : at.Name), last changed @Fmt.When(d.KeptAt, PortalPeriod.Zone((at ?? shown.Stores.FirstOrDefault())?.TimeZone))</p>
+                        <a class="row-link" href="@open">@(d.Content.Supplier is { Length: > 0 } from ? from : "Supplier not chosen yet"), @(d.Items == 1 ? "1 item" : $"{d.Items} items")</a>
+                        <p class="muted small">@(at is null ? "Branch not chosen yet" : at.Name)@(Here.Many && goes is { } into ? ", " + BusinessAreas.Title(into) : string.Empty), last changed @Fmt.When(d.KeptAt, PortalPeriod.Zone((at ?? shown.Stores.FirstOrDefault())?.TimeZone))</p>
                     </div>
-                    <a class="btn btn-secondary btn-small" href="@($"stock/receive?draft={d.Id}")">Continue</a>
+                    <a class="btn btn-secondary btn-small" href="@open">Continue</a>
                     <form method="post" @formname="@($"drop-{d.Id}")" @onsubmit="DropAsync" data-ask="Throw it away?">
                         <AntiforgeryToken />
                         <input type="hidden" name="drop" value="@d.Id" />
@@ -70,6 +74,7 @@
         <input type="hidden" name="id" value="@FormId" />
         <input type="hidden" name="page" value="@PageId" />
         <input type="hidden" name="basis" value="@Basis" />
+        @if (Here.InOne) { <input type="hidden" name="service" value="@PortalServices.Key(Here.Service!.Value)" /> }
         <section class="card">
             <h2 class="card-title">Delivery</h2>
             <div class="halves">
@@ -83,6 +88,16 @@
                         }
                     </select>
                 </label>
+                @if (Here.Many && !Here.InOne)
+                {
+                    <label class="field">
+                        <span class="field-label">Goes into the stock of</span>
+                        <select name="service" class="input">
+                            <option value="">Each item's own service</option>
+                            @foreach (var s in Here.Services) { <option value="@PortalServices.Key(s)" selected="@(Typed("service") == PortalServices.Key(s))">@BusinessAreas.Title(s)</option> }
+                        </select>
+                    </label>
+                }
                 <label class="field">
                     <span class="field-label">Supplier (optional)</span>
                     <input name="supplier" class="input" list="suppliers" maxlength="100" value="@Typed("supplier")" autocomplete="off" />
@@ -123,8 +138,8 @@
                     @if (f.Services.Count > 0)
                     {
                         <select class="input" data-narrow-service aria-label="Service">
-                            <option value="">All services</option>
-                            @foreach (var s in f.Services) { <option value="@PortalServices.Key(s.Area)">@s.Name</option> }
+                            <option value="">@(Here.InOne ? "All products" : "All services")</option>
+                            @foreach (var s in f.Services.Where(s => !Here.InOne || s.Area == Here.Service)) { <option value="@PortalServices.Key(s.Area)" selected="@(s.Area == Here.Service)">@(Here.InOne ? $"{s.Name} items" : s.Name)</option> }
                         </select>
                     }
                     @if (f.Categories.Count > 0)
@@ -208,13 +223,16 @@
             </dialog>
         }
         <ScanCamera />
-        @if (New is { } product) { <NewItemPopup Form="product" Open="PopupOpen" Error="@PopupError" /> }
+        @if (New is { } product) { <NewItemPopup Form="product" Open="PopupOpen" Error="@PopupError" UsedHere="UsedHere" /> }
     </form>
 }
 
 @code {
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
 
     [CascadingParameter]
     private HttpContext Http { get; set; } = null!;
@@ -227,6 +245,9 @@
 
     [SupplyParameterFromQuery(Name = "later")]
     private string? LaterText { get; set; }
+
+    /// <summary>The categories the service uses, offered first for a new product.</summary>
+    private IReadOnlySet<Guid>? UsedHere { get; set; }
 
     private IReadOnlyList<PortalDeliveryDraft> Unfinished { get; set; } = [];
 
@@ -269,13 +290,13 @@
         if (HttpMethods.IsPost(Http.Request.Method))
         {
             // "Throw away" is one of the list's own forms, so the list has to be there to take it.
-            Unfinished = Http.Request.Form.ContainsKey("drop") ? await Drafts.ListAsync(actor) : [];
+            Unfinished = Http.Request.Form.ContainsKey("drop") ? await ListAsync(actor) : [];
             return;
         }
 
         if (!Guid.TryParse(DraftText, out var id))
         {
-            Unfinished = await Drafts.ListAsync(actor);
+            Unfinished = await ListAsync(actor);
         }
         else if (await Drafts.FindAsync(actor, id) is { } draft)
         {
@@ -285,8 +306,15 @@
         else
         {
             Error = "That delivery is no longer unfinished: it was received or thrown away.";
-            Unfinished = await Drafts.ListAsync(actor);
+            Unfinished = await ListAsync(actor);
         }
+    }
+
+    /// <summary>The unfinished deliveries of this service, and those that name none.</summary>
+    private async Task<IReadOnlyList<PortalDeliveryDraft>> ListAsync(PortalActor actor)
+    {
+        var all = await Drafts.ListAsync(actor);
+        return Here.InOne ? all.Where(d => PortalServices.Read(d.Content.Service) is not { } s || s == Here.Service).ToList() : all;
     }
 
     private async Task DropAsync()
@@ -297,13 +325,14 @@
             await Drafts.DropAsync(actor, id);
         }
 
-        Nav.NavigateTo("stock/receive");
+        Nav.NavigateTo(Here.To("stock/receive"));
     }
 
     private async Task LoadAsync()
     {
         var actor = (await Auth).User.Actor();
         Form = await Handler.ReceiveFormAsync(actor);
+        UsedHere = await Groups.IdsAsync(actor, Here.Service);
         New = await Products.FormAsync(actor) is { Units.Count: > 0 } form ? form : null;
     }
 
@@ -379,7 +408,7 @@
             await Handler.ReceiveAsync(actor, new PortalDelivery(FormId, store, form["supplier"], form["reference"], form["notes"], lines,
                 form["paid"].ToString() switch { "none" => PortalDeliveryPaid.NotYet, "part" => PortalDeliveryPaid.Partly, _ => PortalDeliveryPaid.InFull },
                 FormNumbers.Money(form["paidamount"], "the amount paid"),
-                DateOnly.TryParseExact(form["due"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var due) ? due : null));
+                DateOnly.TryParseExact(form["due"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var due) ? due : null, PortalServices.Read(form["service"])));
             await Drafts.DropAsync(actor, FormId);
         }
         catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
@@ -388,7 +417,7 @@
             return;
         }
 
-        Nav.NavigateTo($"stock/changes/{FormId}?saved=1");
+        Nav.NavigateTo(Here.To($"stock/changes/{FormId}?saved=1"));
     }
 
     private async Task LaterAsync(IFormCollection form)
@@ -407,7 +436,7 @@
             return;
         }
 
-        Nav.NavigateTo("stock/receive?later=1");
+        Nav.NavigateTo(Here.To("stock/receive?later=1"));
     }
 
     /// <summary>Adds the product and puts it on the line it was opened for, or on the first empty one. The delivery itself is not saved yet.</summary>
@@ -419,7 +448,7 @@
             var line = int.TryParse(form["new.line"], NumberStyles.None, CultureInfo.InvariantCulture, out var asked) && asked < PortalStockHandler.MaxLines ? asked
                 : Enumerable.Range(0, PortalStockHandler.MaxLines).Where(i => Item(i).Length == 0).Cast<int?>().FirstOrDefault()
                   ?? throw new PortalCatalogException($"This delivery is full ({PortalStockHandler.MaxLines} lines). Receive it first, then add the product.");
-            var product = NewItemPopup.Read(form);
+            var product = NewItemPopup.Read(form, Here.InOne ? Here.Service : null);
             await Products.CreateAsync((await Auth).User.Actor(), product);
             await LoadAsync();
             var unit = product.Packs is [var pack, ..] ? pack.UnitId : product.BaseUnitId;

@@ -23,7 +23,7 @@ public static class InventoryEvents
 public sealed record StockLineInput(Guid ProductId, Guid UnitId, decimal Quantity, decimal? UnitCost = null,
     StockLineDirection Direction = StockLineDirection.In, IReadOnlyList<string>? Serials = null);
 
-public sealed record CreateStockDocumentCommand(StockDocumentType Type, Guid? ApprovalId = null);
+public sealed record CreateStockDocumentCommand(StockDocumentType Type, Guid? ApprovalId = null, BusinessArea? Area = null, BusinessArea? ToArea = null);
 
 /// <param name="SupplierId">Deliveries: the supplier picked from the list (its name replaces <paramref name="Supplier"/>).</param>
 public sealed record SaveStockDocumentCommand(
@@ -41,6 +41,8 @@ public sealed record SaveStockDocumentCommand(
 /// The document screen's save: creates the draft when <paramref name="DocumentId"/> is null, replaces its header and lines, and
 /// posts it when <paramref name="Post"/> is set. One permission check (and one manager approval) covers the whole step.
 /// </summary>
+/// <param name="Area">The service whose stock it changes (docs/SPRINT-39.md); null = each item's own service.</param>
+/// <param name="ToArea">Transfer to another service: where the goods go.</param>
 public sealed record EditStockDocumentCommand(
     Guid? DocumentId,
     StockDocumentType Type,
@@ -54,7 +56,9 @@ public sealed record EditStockDocumentCommand(
     Guid? SupplierId = null,
     Guid? PurchaseOrderId = null,
     Purchasing.SupplierPaymentInput? Payment = null,
-    PaperWidth Width = PaperWidth.Mm80);
+    PaperWidth Width = PaperWidth.Mm80,
+    BusinessArea? Area = null,
+    BusinessArea? ToArea = null);
 
 /// <param name="Number">Set when the document was posted.</param>
 /// <param name="CashSlip">The cash-out slip when a listed supplier's delivery was paid from the drawer.</param>
@@ -67,7 +71,7 @@ public sealed record PostStockDocumentCommand(Guid DocumentId, Guid? ApprovalId 
 /// <summary>"Add stock" on the product screen: one item that came in, posted as a delivery without a supplier (docs/SPRINT-25.md).</summary>
 /// <param name="UnitCost">Cost of one <paramref name="UnitId"/>; null keeps the item's present average cost.</param>
 public sealed record AddStockCommand(Guid ProductId, Guid UnitId, decimal Quantity, decimal? UnitCost = null, IReadOnlyList<string>? Serials = null,
-    Guid? ApprovalId = null);
+    Guid? ApprovalId = null, BusinessArea? Area = null);
 
 public sealed record DeleteStockDraftCommand(Guid DocumentId, Guid? ApprovalId = null);
 
@@ -88,9 +92,10 @@ public sealed record ConvertStockCommand(
     Guid ToUnitId,
     decimal ToQuantity,
     string? Notes = null,
-    Guid? ApprovalId = null);
+    Guid? ApprovalId = null,
+    BusinessArea? Area = null);
 
-public sealed record SetReorderLevelCommand(Guid ProductId, decimal Level, Guid? ApprovalId = null);
+public sealed record SetReorderLevelCommand(Guid ProductId, decimal Level, Guid? ApprovalId = null, BusinessArea? Area = null);
 
 /// <summary>
 /// Stock documents: opening stock, deliveries, adjustments, open sack / repack and counts, and their reversals.
@@ -119,6 +124,7 @@ public sealed class InventoryHandler(
     {
         StockDocumentType.Opening or StockDocumentType.Delivery => Permissions.InventoryReceive,
         StockDocumentType.Count => Permissions.InventoryCount,
+        StockDocumentType.ServiceTransfer => Permissions.InventoryTransfer,
         _ => Permissions.InventoryAdjust,
     };
 
@@ -136,6 +142,7 @@ public sealed class InventoryHandler(
         var actor = await authorization.EnsureAsync(EditPermission(command.Type), command.ApprovalId, cancellationToken);
         var doc = Rule(() => new StockDocument(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, command.Type, clock.UtcNow,
             actor.UserId));
+        Rule(() => doc.SetService(command.Area, command.ToArea, clock.UtcNow));
         await unitOfWork.ExecuteAsync(_ =>
         {
             documents.Add(doc);
@@ -193,6 +200,7 @@ public sealed class InventoryHandler(
         {
             doc.SetHeader(supplierName, command.Reference, command.Reason, command.Notes, now);
             doc.SetSupplier(command.SupplierId, command.PurchaseOrderId, now);
+            doc.SetService(command.Area, command.ToArea, now);
             doc.ReplaceLines(lines, now);
         });
 
@@ -228,17 +236,18 @@ public sealed class InventoryHandler(
         {
             var actor = authorization.RequireSignedIn();
             var product = await StockProductAsync(actor, command.ProductId, cancellationToken);
-            var balance = (await stock.ListBalancesAsync(actor.BranchId, [product.Id], cancellationToken)).FirstOrDefault();
-            if (balance is null || balance.AverageCost.Amount <= 0)
+            var place = ServiceRules.Receives(command.Area, product.Areas, await areas.ActiveAsync(actor.TenantId, cancellationToken));
+            var average = await stock.CostAsync(new StockBalance(ids.NewId(), actor.TenantId, actor.BranchId, product.Id, place, clock.UtcNow), cancellationToken);
+            if (average <= Money.Zero)
             {
                 throw new ValidationException($"Type what one costs you. {product.Name} has no cost yet.");
             }
 
-            cost = Rule(() => decimal.Round(balance.AverageCost.Amount * product.QuantityInBase(command.UnitId).Value, 4));
+            cost = Rule(() => decimal.Round(average.Amount * product.QuantityInBase(command.UnitId).Value, 4));
         }
 
         return await SaveAsync(new EditStockDocumentCommand(null, StockDocumentType.Delivery, null, null, null, null,
-            [new StockLineInput(command.ProductId, command.UnitId, command.Quantity, cost, Serials: command.Serials)], Post: true, command.ApprovalId), cancellationToken);
+            [new StockLineInput(command.ProductId, command.UnitId, command.Quantity, cost, Serials: command.Serials)], Post: true, command.ApprovalId, Area: command.Area), cancellationToken);
     }
 
     private async Task<List<StockDocumentLine>> BuildLinesAsync(Actor actor, StockDocumentType type, IReadOnlyList<StockLineInput>? inputs,
@@ -248,7 +257,7 @@ public sealed class InventoryHandler(
         foreach (var input in inputs ?? [])
         {
             var product = await StockProductAsync(actor, input.ProductId, ct);
-            var units = product.SerialTracking == Domain.Gadgets.SerialTracking.None ? []
+            var units = product.SerialTracking == Domain.Gadgets.SerialTracking.None || type == StockDocumentType.ServiceTransfer ? []
                 : await serials.ReadAsync(actor.BranchId, product.Id, product.Name, product.SerialTracking, input.Serials, ct);
             lines.Add(Rule(() =>
             {
@@ -261,7 +270,7 @@ public sealed class InventoryHandler(
                 var perUnit = product.QuantityInBase(input.UnitId);
                 var receiving = type is StockDocumentType.Delivery or StockDocumentType.Opening;
                 var cost = receiving ? new Money(input.UnitCost ?? 0m) : Money.Zero;
-                var direction = receiving ? StockLineDirection.In : input.Direction;
+                var direction = receiving ? StockLineDirection.In : type == StockDocumentType.ServiceTransfer ? StockLineDirection.Out : input.Direction;
                 Gadgets.SerialLedger.CheckCount(product.Name, units.Count, qty.Value * perUnit.Value, exact: false);
                 return new StockDocumentLine(product.Id, input.UnitId, qty, new Quantity(qty.Value * perUnit.Value), cost, direction,
                     serials: units.Select(u => u.Text).ToList());
@@ -319,11 +328,15 @@ public sealed class InventoryHandler(
             throw new ValidationException("There are no stock items to count here.");
         }
 
-        var balances = (await stock.ListBalancesAsync(actor.BranchId, null, cancellationToken)).ToDictionary(b => b.ProductId);
+        var active = await areas.ActiveAsync(actor.TenantId, cancellationToken);
+        BusinessArea? service = command.Area is { } one && ServiceRules.IsOne(one) ? one : null;
+        var balances = await stock.ListAtAsync(actor.BranchId, toCount.ToDictionary(p => p.ProductId, p => ServiceRules.Place(service, p.Areas, active)),
+            cancellationToken);
         var doc = Rule(() =>
         {
             var d = new StockDocument(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, StockDocumentType.Count, now, actor.UserId);
             d.SetCountScope(command.CategoryId, command.Blind, now);
+            d.SetService(service, null, now);
             d.ReplaceLines(toCount.Select(p => new StockDocumentLine(p.ProductId, p.BaseUnitId, Quantity.Zero, Quantity.Zero, Money.Zero,
                 StockLineDirection.In, balances.TryGetValue(p.ProductId, out var b) ? b.OnHand : Quantity.Zero)), now);
             return d;
@@ -360,6 +373,7 @@ public sealed class InventoryHandler(
             var d = new StockDocument(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, StockDocumentType.Conversion, now,
                 actor.UserId);
             d.SetHeader(null, null, null, command.Notes, now);
+            d.SetService(command.Area, null, now);
             var fromQty = new Quantity(command.FromQuantity);
             var toQty = new Quantity(command.ToQuantity);
             d.ReplaceLines(
@@ -404,14 +418,14 @@ public sealed class InventoryHandler(
             return d;
         });
 
-        var balances = new Dictionary<Guid, StockBalance>();
+        var balances = new Dictionary<(Guid, BusinessArea), StockBalance>();
         var newMovements = new List<StockMovement>();
         var newBalances = new List<StockBalance>();
 
         // Take back what came in first, so a reversal fails cleanly when that stock was already used.
         foreach (var m in movements.OrderBy(m => m.QuantityDelta.Value > 0 ? 0 : 1))
         {
-            var balance = await BalanceAsync(actor, m.ProductId, balances, newBalances, now, cancellationToken);
+            var balance = await BalanceAsync(actor, m.ProductId, m.Area, balances, newBalances, now, cancellationToken);
             var qty = new Quantity(Math.Abs(m.QuantityDelta.Value));
             Rule(() =>
             {
@@ -424,7 +438,7 @@ public sealed class InventoryHandler(
                     balance.ReceiveIn(qty, m.UnitCost, now);
                 }
             });
-            newMovements.Add(new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, m.ProductId, m.Type,
+            newMovements.Add(new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, m.ProductId, m.Area, m.Type,
                 -m.QuantityDelta, m.UnitId, m.QuantityEntered, m.UnitCost, reversal.Id, m.Reason, m.Id, now, actor.ApprovedBy));
         }
 
@@ -461,13 +475,13 @@ public sealed class InventoryHandler(
         await unitOfWork.ExecuteAsync(async ct =>
         {
             var created = new List<StockBalance>();
-            var balance = await BalanceAsync(actor, product.Id, [], created, now, ct);
+            var place = ServiceRules.Place(command.Area, product.Areas, await areas.ActiveAsync(actor.TenantId, ct));
+            var balance = await BalanceAsync(actor, product.Id, place, [], created, now, ct);
             var old = balance.ReorderLevel.Value;
             Rule(() => balance.SetReorderLevel(new Quantity(command.Level), now));
             created.ForEach(stock.Add);
             await outbox.EnqueueAsync(InventoryEvents.ReorderLevelSet, "stock_balance", balance.Id,
-                new { balance.Id, balance.TenantId, balance.BranchId, balance.ProductId, ReorderLevel = balance.ReorderLevel.Value, balance.RowVersion },
-                ct);
+                ReorderPayload(balance), ct);
             await auditLog.AppendAsync(new AuditEntry("stock.reorder_level_set", "product", product.Id, actor.TenantId, actor.BranchId,
                 actor.DeviceId, actor.UserId, AuditJson.Of(new { reorderLevel = old }),
                 AuditJson.Of(new { reorderLevel = balance.ReorderLevel.Value, approvedBy = actor.ApprovedBy })), ct);
@@ -488,13 +502,22 @@ public sealed class InventoryHandler(
     {
         ReceiptDocument? slip = null;
         var now = clock.UtcNow;
-        var balances = new Dictionary<Guid, StockBalance>();
+        var balances = new Dictionary<(Guid, BusinessArea), StockBalance>();
+        var active = await areas.ActiveAsync(actor.TenantId, cancellationToken);
         var newBalances = new List<StockBalance>();
         var movements = new List<StockMovement>();
         var lots = new List<CostLot>();
 
-        StockMovement Move(StockDocumentLine line, StockMovementType type, Quantity delta, Money unitCost, AdjustmentReason? reason = null) =>
-            new(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, line.ProductId, type, delta, line.UnitId,
+        async Task<StockBalance> At(StockDocumentLine line, bool comesIn, BusinessArea? service)
+        {
+            var place = comesIn
+                ? await products.ReceivesAsync(outbox, auditLog, actor, line.ProductId, service, active, now, cancellationToken)
+                : ServiceRules.Place(service, (await products.GetAsync(line.ProductId, cancellationToken))?.Areas ?? BusinessArea.Store, active);
+            return await BalanceAsync(actor, line.ProductId, place, balances, newBalances, now, cancellationToken);
+        }
+
+        StockMovement Move(StockDocumentLine line, StockBalance at, StockMovementType type, Quantity delta, Money unitCost, AdjustmentReason? reason = null) =>
+            new(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, line.ProductId, at.Area, type, delta, line.UnitId,
                 line.Quantity, unitCost, doc.Id, reason, null, now, actor.ApprovedBy);
 
         switch (doc.Type)
@@ -503,7 +526,7 @@ public sealed class InventoryHandler(
             case StockDocumentType.Delivery:
                 foreach (var line in doc.Lines)
                 {
-                    var balance = await BalanceAsync(actor, line.ProductId, balances, newBalances, now, cancellationToken);
+                    var balance = await At(line, comesIn: true, doc.Area);
                     if (doc.Type == StockDocumentType.Opening && balance.MovementCount > 0)
                     {
                         var name = (await products.GetAsync(line.ProductId, cancellationToken))?.Name ?? "A product";
@@ -512,7 +535,7 @@ public sealed class InventoryHandler(
 
                     var cost = line.UnitCostPerBase;
                     Rule(() => balance.ReceiveIn(line.QuantityInBase, cost, now));
-                    var move = Move(line, doc.Type == StockDocumentType.Opening ? StockMovementType.Opening : StockMovementType.Receipt,
+                    var move = Move(line, balance, doc.Type == StockDocumentType.Opening ? StockMovementType.Opening : StockMovementType.Receipt,
                         line.QuantityInBase, cost);
                     movements.Add(move);
                     lots.Add(new CostLot(ids.NewId(), actor.TenantId, actor.BranchId, line.ProductId, doc.Id, move.Id, line.QuantityInBase, cost,
@@ -524,17 +547,17 @@ public sealed class InventoryHandler(
             case StockDocumentType.Adjustment:
                 foreach (var line in doc.Lines)
                 {
-                    var balance = await BalanceAsync(actor, line.ProductId, balances, newBalances, now, cancellationToken);
+                    var balance = await At(line, line.Direction == StockLineDirection.In, doc.Area);
                     if (line.Direction == StockLineDirection.In)
                     {
-                        var cost = balance.AverageCost;
+                        var cost = await stock.CostAsync(balance, cancellationToken);
                         Rule(() => balance.ReceiveIn(line.QuantityInBase, cost, now));
-                        movements.Add(Move(line, StockMovementType.AdjustmentIn, line.QuantityInBase, cost, doc.Reason));
+                        movements.Add(Move(line, balance, StockMovementType.AdjustmentIn, line.QuantityInBase, cost, doc.Reason));
                     }
                     else
                     {
                         var cost = await IssueAsync(balance, line, now, cancellationToken);
-                        movements.Add(Move(line, StockMovementType.AdjustmentOut, -line.QuantityInBase, cost, doc.Reason));
+                        movements.Add(Move(line, balance, StockMovementType.AdjustmentOut, -line.QuantityInBase, cost, doc.Reason));
                     }
                 }
 
@@ -544,18 +567,37 @@ public sealed class InventoryHandler(
             {
                 var outLine = doc.Lines.Single(l => l.Direction == StockLineDirection.Out);
                 var inLine = doc.Lines.Single(l => l.Direction == StockLineDirection.In);
-                var fromBalance = await BalanceAsync(actor, outLine.ProductId, balances, newBalances, now, cancellationToken);
+                var fromBalance = await At(outLine, comesIn: false, doc.Area);
                 var outCost = await IssueAsync(fromBalance, outLine, now, cancellationToken);
-                movements.Add(Move(outLine, StockMovementType.ConversionOut, -outLine.QuantityInBase, outCost));
+                movements.Add(Move(outLine, fromBalance, StockMovementType.ConversionOut, -outLine.QuantityInBase, outCost));
 
                 // The cost moves with the stock: what left the sack is what the loose stock is worth.
                 var total = outCost.Amount * outLine.QuantityInBase.Value;
                 var inCost = new Money(total / inLine.QuantityInBase.Value);
-                var toBalance = await BalanceAsync(actor, inLine.ProductId, balances, newBalances, now, cancellationToken);
+                var toBalance = await At(inLine, comesIn: true, doc.Area);
                 Rule(() => toBalance.ReceiveIn(inLine.QuantityInBase, inCost, now));
-                movements.Add(Move(inLine, StockMovementType.ConversionIn, inLine.QuantityInBase, inCost));
+                movements.Add(Move(inLine, toBalance, StockMovementType.ConversionIn, inLine.QuantityInBase, inCost));
                 break;
             }
+
+            case StockDocumentType.ServiceTransfer:
+                // Out of one service and into the other at the same cost, in one step: the branch's total and value stay the same.
+                foreach (var line in doc.Lines)
+                {
+                    var from = await At(line, comesIn: false, doc.Area);
+                    var to = await At(line, comesIn: true, doc.ToArea);
+                    if (from.Area == to.Area)
+                    {
+                        throw new ValidationException($"{(await products.GetAsync(line.ProductId, cancellationToken))?.Name} is not kept in {BusinessAreas.Title(doc.Area!.Value)}.");
+                    }
+
+                    var cost = await IssueAsync(from, line, now, cancellationToken);
+                    movements.Add(Move(line, from, StockMovementType.TransferOut, -line.QuantityInBase, cost));
+                    Rule(() => to.ReceiveIn(line.QuantityInBase, cost, now));
+                    movements.Add(Move(line, to, StockMovementType.TransferIn, line.QuantityInBase, cost));
+                }
+
+                break;
 
             case StockDocumentType.Count:
                 foreach (var line in doc.Lines.Where(l => l.Counted is not null))
@@ -566,14 +608,14 @@ public sealed class InventoryHandler(
                         continue;
                     }
 
-                    var balance = await BalanceAsync(actor, line.ProductId, balances, newBalances, now, cancellationToken);
+                    var balance = await At(line, comesIn: false, doc.Area);
                     var qty = new Quantity(Math.Abs(delta));
                     if (delta > 0)
                     {
-                        var cost = balance.AverageCost;
+                        var cost = await stock.CostAsync(balance, cancellationToken);
                         Rule(() => balance.ReceiveIn(qty, cost, now));
                         movements.Add(new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, line.ProductId,
-                            StockMovementType.CountVariance, qty, line.UnitId, qty, cost, doc.Id, null, null, now, actor.ApprovedBy));
+                            balance.Area, StockMovementType.CountVariance, qty, line.UnitId, qty, cost, doc.Id, null, null, now, actor.ApprovedBy));
                     }
                     else
                     {
@@ -590,7 +632,7 @@ public sealed class InventoryHandler(
                             }
                         });
                         movements.Add(new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, line.ProductId,
-                            StockMovementType.CountVariance, -qty, line.UnitId, qty, cost, doc.Id, null, null, now, actor.ApprovedBy));
+                            balance.Area, StockMovementType.CountVariance, -qty, line.UnitId, qty, cost, doc.Id, null, null, now, actor.ApprovedBy));
                     }
                 }
 
@@ -624,6 +666,8 @@ public sealed class InventoryHandler(
                     doc.Supplier,
                     doc.Reference,
                     Reason = doc.Reason?.ToString(),
+                    Service = doc.Area?.ToString(),
+                    ToService = doc.ToArea?.ToString(),
                     Lines = movements.Count,
                     Value = movements.Sum(m => m.CostAmount.Amount),
                     approvedBy = actor.ApprovedBy,
@@ -710,22 +754,22 @@ public sealed class InventoryHandler(
         });
     }
 
-    private async Task<StockBalance> BalanceAsync(Actor actor, Guid productId, Dictionary<Guid, StockBalance> cache, List<StockBalance> created,
+    private async Task<StockBalance> BalanceAsync(Actor actor, Guid productId, BusinessArea place, Dictionary<(Guid, BusinessArea), StockBalance> cache, List<StockBalance> created,
         DateTimeOffset now, CancellationToken ct)
     {
-        if (cache.TryGetValue(productId, out var cached))
+        if (cache.TryGetValue((productId, place), out var cached))
         {
             return cached;
         }
 
-        var balance = await stock.GetBalanceAsync(actor.BranchId, productId, ct);
+        var balance = await stock.GetBalanceAsync(actor.BranchId, productId, place, ct);
         if (balance is null)
         {
-            balance = new StockBalance(ids.NewId(), actor.TenantId, actor.BranchId, productId, now);
+            balance = new StockBalance(ids.NewId(), actor.TenantId, actor.BranchId, productId, place, now);
             created.Add(balance);
         }
 
-        cache[productId] = balance;
+        cache[(productId, place)] = balance;
         return balance;
     }
 
@@ -781,8 +825,12 @@ public sealed class InventoryHandler(
         StockDocumentType.Delivery => "DLV",
         StockDocumentType.Adjustment => "ADJ",
         StockDocumentType.Conversion => "CNV",
+        StockDocumentType.ServiceTransfer => "SVT",
         _ => "CNT",
     };
+
+    internal static object ReorderPayload(StockBalance b) =>
+        new { b.Id, b.TenantId, b.BranchId, b.ProductId, Area = b.Area.ToString(), ReorderLevel = b.ReorderLevel.Value, b.RowVersion };
 
     private static object Payload(StockDocument d, IReadOnlyList<StockMovement> movements) => new
     {
@@ -791,6 +839,8 @@ public sealed class InventoryHandler(
         d.BranchId,
         d.DeviceId,
         Type = d.Type.ToString(),
+        Area = d.Area?.ToString(),
+        ToArea = d.ToArea?.ToString(),
         d.Number,
         d.Supplier,
         d.Reference,
@@ -804,6 +854,7 @@ public sealed class InventoryHandler(
         {
             m.Id,
             m.ProductId,
+            Area = m.Area.ToString(),
             Type = m.Type.ToString(),
             QuantityDelta = m.QuantityDelta.Value,
             m.UnitId,

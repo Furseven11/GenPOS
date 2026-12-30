@@ -8,6 +8,7 @@ using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Compliance;
 using UniversalPOS.Application.Customers;
 using UniversalPOS.Application.Identity;
+using UniversalPOS.Application.Inventory;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Compliance;
 using UniversalPOS.Domain.Customers;
@@ -154,7 +155,7 @@ public sealed partial class CheckoutHandler(
         var last = LastPieceOutcome.None;
         if (!trustedPrices)
         {
-            last = await lastPieces.BeforeSaleAsync(actor, priced.Drafts, cancellationToken);
+            last = await lastPieces.BeforeSaleAsync(actor, priced.Drafts, priced.Places!, cancellationToken);
             if (last.Stops && !command.SellAnyway)
             {
                 throw new LastPieceException(string.Join('\n', last.Notes.Where(n => n.Stops).Select(n => $"{n.Name}: {n.Text}")));
@@ -261,15 +262,11 @@ public sealed partial class CheckoutHandler(
             movements = [];
             foreach (var line in sale.Lines.Where(l => l.TracksStock))
             {
-                var balance = await stock.GetBalanceAsync(actor.BranchId, line.ProductId, ct);
-                if (balance is null)
-                {
-                    balance = new StockBalance(ids.NewId(), actor.TenantId, actor.BranchId, line.ProductId, now);
-                    stock.Add(balance);
-                }
-
+                // Only from the stock of the service that sells it (docs/SPRINT-39.md).
+                var place = priced.Places![line.ProductId];
+                var balance = await stock.OpenAsync(ids, actor, line.ProductId, place, now, ct);
                 var cost = balance.IssueOut(line.QuantityInBase, allowNegative: true, now);
-                var movement = new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, line.ProductId,
+                var movement = new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, line.ProductId, place,
                     StockMovementType.Sale, -line.QuantityInBase, line.UnitId, line.Quantity, cost, sale.Id, null, null, now, actor.ApprovedBy);
                 stock.Add(movement);
                 movements.Add(movement);
@@ -278,15 +275,9 @@ public sealed partial class CheckoutHandler(
             // Ingredients of the menu items' recipes (docs/SPRINT-12.md §5); like every sale, it goes through when the stock says none is left.
             foreach (var use in priced.Ingredients ?? [])
             {
-                var balance = await stock.GetBalanceAsync(actor.BranchId, use.ProductId, ct);
-                if (balance is null)
-                {
-                    balance = new StockBalance(ids.NewId(), actor.TenantId, actor.BranchId, use.ProductId, now);
-                    stock.Add(balance);
-                }
-
+                var balance = await stock.OpenAsync(ids, actor, use.ProductId, use.Place, now, ct);
                 var cost = balance.IssueOut(use.Quantity, allowNegative: true, now);
-                var movement = new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, use.ProductId,
+                var movement = new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, use.ProductId, use.Place,
                     StockMovementType.Ingredient, -use.Quantity, use.BaseUnitId, use.Quantity, cost, sale.Id, null, null, now, actor.ApprovedBy);
                 stock.Add(movement);
                 movements.Add(movement);
@@ -462,11 +453,11 @@ public sealed partial class CheckoutHandler(
             var back = new List<StockMovement>();
             foreach (var m in movements.Where(m => m.ReversalOfId is null))
             {
-                var balance = await stock.GetBalanceAsync(actor.BranchId, m.ProductId, ct)
+                var balance = await stock.GetBalanceAsync(actor.BranchId, m.ProductId, m.Area, ct)
                               ?? throw new InvalidOperationException("Stock balance missing for a sold product.");
                 var qty = new Quantity(-m.QuantityDelta.Value);
                 balance.ReceiveIn(qty, m.UnitCost, now);
-                var reversal = new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, m.ProductId,
+                var reversal = new StockMovement(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, actor.UserId, m.ProductId, m.Area,
                     m.Type, qty, m.UnitId, m.QuantityEntered, m.UnitCost, saleVoid.Id, null, m.Id, now, actor.ApprovedBy);
                 stock.Add(reversal);
                 back.Add(reversal);
@@ -799,6 +790,7 @@ public sealed partial class CheckoutHandler(
     {
         m.Id,
         m.ProductId,
+        Area = m.Area.ToString(), // the service that sold it: the server must not guess (docs/SPRINT-39.md)
         Type = m.Type.ToString(),
         QuantityDelta = m.QuantityDelta.Value,
         m.UnitId,

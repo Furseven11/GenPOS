@@ -8,13 +8,34 @@
              Title="Sales">
     <ScrollView>
         <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
-            <Label Text="Sales" Style="{StaticResource Title}" />
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" IsVisible="{Binding ShowHeading}" />
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <Button Text="‹ Day" Style="{StaticResource SecondaryButton}" Command="{Binding PreviousDayCommand}" />
                 <Label Grid.Column="1" Text="{Binding DayText}" FontAttributes="Bold" HorizontalTextAlignment="Center" VerticalOptions="Center" />
                 <Button Grid.Column="2" Text="Day ›" Style="{StaticResource SecondaryButton}" Command="{Binding NextDayCommand}" />
             </Grid>
-            <Label Text="{Binding Summary}" FontSize="20" FontAttributes="Bold" />
+            <VerticalStackLayout>
+                <Label Text="{Binding TotalText}" Style="{StaticResource BigNumber}" />
+                <Label Text="{Binding Summary}" Style="{StaticResource Caption}" />
+            </VerticalStackLayout>
+            <controls:EvenGrid MaxColumns="4" BindableLayout.ItemsSource="{Binding ByService}" IsVisible="{Binding HasServices}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ServiceSalesRow">
+                        <Border Style="{StaticResource Card}" Padding="12,10">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer CommandParameter="{Binding .}"
+                                                      Command="{Binding OpenServiceCommand, Source={RelativeSource AncestorType={x:Type vm:SalesViewModel}}, x:DataType=vm:SalesViewModel}" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="2">
+                                <controls:AppIcon Name="{Binding Icon}" Size="24" HorizontalOptions="Start" />
+                                <Label Text="{Binding Title}" Style="{StaticResource Caption}" />
+                                <Label Text="{Binding Amount}" FontFamily="InterBold" FontSize="18" TextColor="{StaticResource Heading}" />
+                                <Label Text="{Binding Count}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </controls:EvenGrid>
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Methods}">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="x:String">
@@ -34,7 +55,11 @@
                                                       CommandParameter="{Binding .}" />
                             </Border.GestureRecognizers>
                             <VerticalStackLayout>
-                                <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Label Text="{Binding Number}" FontFamily="InterSemiBold" />
+                                    <Label Grid.Column="1" Text="{Binding Total}" FontFamily="InterBold" TextColor="{StaticResource Heading}" />
+                                </Grid>
+                                <Label Text="VOIDED" FontFamily="InterBold" FontSize="13" TextColor="{StaticResource Danger}" IsVisible="{Binding IsVoided}" />
                                 <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
                             </VerticalStackLayout>
                         </Border>

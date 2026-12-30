@@ -2,6 +2,7 @@ using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Contracts.Sync;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Inventory;
 
@@ -12,7 +13,8 @@ namespace UniversalPOS.Application.Sync;
 /// wherever it came from, and keeps the device and person that made it. Nothing is written to the outbox: every device uploads only
 /// its own changes. Knows nothing about the cloud, so a later way to bring the records (the store's own Wi-Fi) can use it as it is.
 /// </summary>
-public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository stock, IIdGenerator ids, IClock clock)
+public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository stock, IIdGenerator ids, IClock clock,
+    Catalog.BusinessAreas services)
 {
     /// <summary>Inside a unit of work. Records whose product isn't here yet are kept and tried again.</summary>
     /// <returns>How many movements were new here.</returns>
@@ -26,13 +28,15 @@ public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository
         var here = await store.LoadAsync(branchId, movements.Select(m => m.Id).ToList(),
             movements.Select(m => m.ProductId).Concat(costs.Select(c => c.ProductId)).Concat(levels.Select(l => l.ProductId)).Distinct().ToList(),
             movements.Where(m => m.UnitId is not null).Select(m => m.UnitId!.Value).Distinct().ToList(), ct);
-        var seen = here.Movements.ToHashSet();
+        var active = await services.ActiveAsync(tenantId, ct);
+        var seen = here.Movements.Keys.ToHashSet();
         var done = new List<Guid>();
         var added = 0;
         foreach (var m in movements)
         {
             if (!seen.Add(m.Id))
             {
+                await FollowServerAsync(m);
                 done.Add(m.Id);
                 continue;
             }
@@ -44,9 +48,10 @@ public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository
             }
 
             StockMovement movement;
+            var area = AreaOf(m.ProductId, m.Area);
             try
             {
-                movement = ToMovement(tenantId, branchId, m, here.Units.Contains(m.UnitId ?? Guid.Empty) ? m.UnitId!.Value : baseUnit);
+                movement = ToMovement(tenantId, branchId, m, area, here.Units.Contains(m.UnitId ?? Guid.Empty) ? m.UnitId!.Value : baseUnit);
             }
             catch (DomainException ex)
             {
@@ -54,7 +59,7 @@ public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository
                 continue;
             }
 
-            Balance(m.ProductId).ApplyRemote(movement, now);
+            Balance(m.ProductId, area).ApplyRemote(movement, now);
             stock.Add(movement);
             done.Add(m.Id);
             added++;
@@ -62,7 +67,7 @@ public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository
 
         foreach (var cost in costs)
         {
-            if (here.Balances.TryGetValue(cost.ProductId, out var balance))
+            if (here.Areas.ContainsKey(cost.ProductId) && here.Balances.TryGetValue((cost.ProductId, AreaOf(cost.ProductId, cost.Area)), out var balance))
             {
                 balance.AdoptCost(new Money(cost.AverageCost), now);
             }
@@ -76,23 +81,51 @@ public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository
                 continue;
             }
 
-            var balance = Balance(level.ProductId);
+            var balance = Balance(level.ProductId, AreaOf(level.ProductId, level.Area));
             if (balance.ReorderLevel.Value != level.ReorderLevel)
             {
                 balance.SetReorderLevel(new Quantity(level.ReorderLevel), now);
             }
 
-            done.Add(level.ProductId);
+            done.Add(WaitingStock.LevelKey(level));
         }
 
         await store.DoneAsync(done, ct);
         return added;
 
-        StockBalance Balance(Guid productId)
+        // A server from before services say nothing: the product's own service then.
+        BusinessArea AreaOf(Guid productId, string? area) => Enum.TryParse<BusinessArea>(area, out var one) && ServiceRules.IsOne(one) ? one
+            : ServiceRules.Home(here.Areas.GetValueOrDefault(productId, BusinessArea.Store), active);
+
+        // Both sides gave the older changes a service by the same rule, but the product may have been different here at that moment.
+        async Task FollowServerAsync(StockMovementDto m)
         {
-            if (!here.Balances.TryGetValue(productId, out var balance))
+            if (!here.Movements.TryGetValue(m.Id, out var mine) || !Enum.TryParse<BusinessArea>(m.Area, out var right) || !ServiceRules.IsOne(right) || right == mine)
             {
-                here.Balances[productId] = balance = new StockBalance(ids.NewId(), tenantId, branchId, productId, now);
+                return;
+            }
+
+            var (from, to, delta) = (Balance(m.ProductId, mine), Balance(m.ProductId, right), new Quantity(m.QuantityDelta));
+            await store.MoveAsync(m.Id, right, ct);
+            from.Shift(delta, joins: false, now);
+            to.Shift(delta, joins: true, now);
+            if (to.AverageCost == Money.Zero)
+            {
+                to.AdoptCost(from.AverageCost, now);
+            }
+
+            if (from.MovementCount == 0 && from.ReorderLevel > Quantity.Zero && to.ReorderLevel == Quantity.Zero)
+            {
+                to.SetReorderLevel(from.ReorderLevel, now);
+                from.SetReorderLevel(Quantity.Zero, now);
+            }
+        }
+
+        StockBalance Balance(Guid productId, BusinessArea area)
+        {
+            if (!here.Balances.TryGetValue((productId, area), out var balance))
+            {
+                here.Balances[(productId, area)] = balance = new StockBalance(ids.NewId(), tenantId, branchId, productId, area, now);
                 stock.Add(balance);
             }
 
@@ -100,7 +133,7 @@ public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository
         }
     }
 
-    private static StockMovement ToMovement(Guid tenantId, Guid branchId, StockMovementDto m, Guid unitId)
+    private static StockMovement ToMovement(Guid tenantId, Guid branchId, StockMovementDto m, BusinessArea area, Guid unitId)
     {
         if (!Enum.TryParse<StockMovementType>(m.Type, out var type))
         {
@@ -108,7 +141,7 @@ public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository
         }
 
         var inUnit = unitId == m.UnitId && m.QuantityEntered is { } entered ? entered : Math.Abs(m.QuantityDelta);
-        return new StockMovement(m.Id, tenantId, branchId, m.DeviceId, m.UserId, m.ProductId, type, new Quantity(m.QuantityDelta), unitId, new Quantity(inUnit),
+        return new StockMovement(m.Id, tenantId, branchId, m.DeviceId, m.UserId, m.ProductId, area, type, new Quantity(m.QuantityDelta), unitId, new Quantity(inUnit),
             new Money(m.UnitCost), m.DocumentId, Enum.TryParse<AdjustmentReason>(m.Reason, out var reason) ? reason : null, m.ReversalOfId,
             m.OccurredAt.ToUniversalTime());
     }
@@ -118,12 +151,12 @@ public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository
     {
         var ledger = await store.LedgerTotalsAsync(branchId, ct);
         var balances = await store.BalanceTotalsAsync(branchId, ct);
-        var wrong = balances.Values.Where(b => ledger.GetValueOrDefault(b.ProductId) is var l
-            && ((l?.OnHand ?? 0m) != b.OnHand || (l?.MovementCount ?? 0) != b.MovementCount)).ToList();
-        foreach (var b in wrong)
+        var wrong = balances.Where(b => ledger.GetValueOrDefault(b.Key) is var l
+            && ((l?.OnHand ?? 0m) != b.Value.OnHand || (l?.MovementCount ?? 0) != b.Value.MovementCount)).Select(b => b.Key).ToList();
+        foreach (var key in wrong)
         {
-            var right = ledger.GetValueOrDefault(b.ProductId);
-            var balance = await stock.GetBalanceAsync(branchId, b.ProductId, ct);
+            var right = ledger.GetValueOrDefault(key);
+            var balance = await stock.GetBalanceAsync(branchId, key.ProductId, key.Area, ct);
             balance?.Rebuild(new Quantity(right?.OnHand ?? 0m), right?.MovementCount ?? 0, clock.UtcNow);
         }
 

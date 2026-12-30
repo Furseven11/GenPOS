@@ -2,6 +2,7 @@ using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Identity;
+using UniversalPOS.Application.Inventory;
 using UniversalPOS.Application.Sales;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
@@ -104,8 +105,9 @@ public sealed class GadgetSupport(
         var productMap = (await products.ListByIdsAsync(ids, ct)).Where(p => p.TenantId == actor.TenantId).ToDictionary(p => p.Id);
         var unitMap = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id);
         var lists = await priceLists.ListAsync(actor.TenantId, ct);
-        var defaultList = lists.FirstOrDefault(l => l.IsDefault);
-        var storeList = lists.FirstOrDefault(l => l.BranchId == actor.BranchId);
+        var book = new PriceBook(lists, actor.BranchId);
+        var defaultList = book.Default;
+        var active = Catalog.BusinessAreas.Active(await licences.ModulesAsync(foodSettings, actor.TenantId, ct));
         var priceRows = (await prices.ListForProductsAsync(ids, ct)).ToLookup(p => (p.ProductId, p.UnitId));
         var breakRows = (await priceBreaks.ListForProductsAsync(ids, ct)).ToLookup(b => (b.ProductId, b.UnitId));
         var lines = new List<AgreedLine>();
@@ -128,9 +130,11 @@ public sealed class GadgetSupport(
                 throw new ValidationException($"{product.Name}: check the quantity.");
             }
 
-            var retail = defaultList is null ? null : PriceResolver.Resolve(priceRows[(product.Id, unit.Id)], defaultList.Id, storeList?.Id, now);
+            var place = ServiceRules.Place(ServiceRules.OnSellTill(active, product.Areas), product.Areas, active);
+            var retail = book.Resolve(priceRows[(product.Id, unit.Id)], place, now);
             var today = retail is null ? (decimal?)null
-                : PriceBreaks.Apply(retail.Amount, PriceBreaks.InForce(breakRows[(product.Id, unit.Id)].Where(b => b.PriceListId == defaultList!.Id), now),
+                : defaultList is null || !PriceBook.HasQuantityPrices(retail, place, ServiceRules.Home(product.Areas, active)) ? retail.Amount.Amount
+                : PriceBreaks.Apply(retail.Amount, PriceBreaks.InForce(breakRows[(product.Id, unit.Id)].Where(b => b.PriceListId == defaultList.Id), now),
                     quantity, PriceMode.Auto).Item1.Amount;
             var price = input.Price ?? today ?? throw new ValidationException($"{product.Name} has no price. Enter one.");
             var known = agreedBefore?.Any(a => a.ProductId == product.Id && a.UnitId == unit.Id && a.Price == price) == true;
@@ -152,8 +156,17 @@ public sealed class GadgetSupport(
         .Where(r => r.HoldsStock && r.Id != except).SelectMany(r => r.Lines).Where(l => l.TracksStock)
         .GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.Sum(l => l.QuantityInBase));
 
-    internal async Task<IReadOnlyDictionary<Guid, decimal>> OnHandAsync(Guid branchId, IReadOnlyCollection<Guid> productIds, CancellationToken ct) =>
-        (await stock.ListBalancesAsync(branchId, productIds, ct)).ToDictionary(b => b.ProductId, b => b.OnHand.Value);
+    /// <summary>In the service that sells the product on the Sell screen (docs/SPRINT-39.md).</summary>
+    internal async Task<IReadOnlyDictionary<Guid, decimal>> OnHandAsync(Actor actor, IReadOnlyCollection<Guid> productIds, CancellationToken ct) =>
+        (await stock.ListAtAsync(actor.BranchId, await PlacesAsync(actor, productIds, ct), ct)).ToDictionary(b => b.Key, b => b.Value.OnHand.Value);
+
+    /// <summary>Per product the service whose stock counts for quotes, reservations and warranty.</summary>
+    internal async Task<IReadOnlyDictionary<Guid, BusinessArea>> PlacesAsync(Actor actor, IReadOnlyCollection<Guid> productIds, CancellationToken ct)
+    {
+        var active = Catalog.BusinessAreas.Active(await licences.ModulesAsync(foodSettings, actor.TenantId, ct));
+        return (await products.ListByIdsAsync(productIds.Distinct().ToList(), ct)).Where(p => p.TenantId == actor.TenantId)
+            .ToDictionary(p => p.Id, p => ServiceRules.Place(ServiceRules.OnSellTill(active, p.Areas), p.Areas, active));
+    }
 
     /// <summary>The cart that sells these lines at their agreed prices. Units already chosen come along.</summary>
     internal static IReadOnlyList<CartLineInput> CartLines(IReadOnlyList<AgreedLine> lines) =>

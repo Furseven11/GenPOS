@@ -43,6 +43,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.OpenSack, typeof(OpenSackPage));
         Routing.RegisterRoute(Routes.Transfers, typeof(TransfersPage));
         Routing.RegisterRoute(Routes.Transfer, typeof(TransferPage));
+        Routing.RegisterRoute(Routes.ServiceMove, typeof(ServiceMovePage));
         Routing.RegisterRoute(Routes.Serials, typeof(SerialsPage));
         Routing.RegisterRoute(Routes.Jobs, typeof(JobsPage));
         Routing.RegisterRoute(Routes.Job, typeof(JobPage));
@@ -106,6 +107,9 @@ public partial class AppShell : Shell
         ServiceTool.Reports => typeof(ReportsPage),
         _ when service.Area is null => typeof(ServiceWalletsPage),
         ServiceTool.Products => typeof(ProductsPage),
+        ServiceTool.Categories => typeof(CategoriesPage),
+        ServiceTool.Receive => typeof(StockDocumentPage),
+        ServiceTool.Sales => typeof(SalesPage),
         ServiceTool.Stock => typeof(StockPage),
         ServiceTool.Orders when service.Area == BusinessArea.FastFood => typeof(ReadyListPage),
         _ => typeof(ServiceToolPage),

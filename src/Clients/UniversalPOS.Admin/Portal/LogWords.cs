@@ -1,7 +1,9 @@
 using System.Globalization;
 using UniversalPOS.Application.Abstractions.Portal;
+using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Portal;
 using UniversalPOS.Application.Sync;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Identity;
 
 namespace UniversalPOS.Admin.Portal;
@@ -106,10 +108,12 @@ internal static class LogWords
             case "supplier.payment_voided": return ($"Voided a supplier payment of {f.Peso("amount")}", [name, Said(f["reason"])]);
 
             // Stock and suppliers
-            case "stock.delivery_posted": return ("Received a delivery", [f["supplier"], f["number"], Many(f["lines"], "item"), f.Peso("value")]);
+            case "stock.delivery_posted": return ("Received a delivery", [f["supplier"], f["number"], Service(f["service"]), Many(f["lines"], "item"), f.Peso("value")]);
             case "stock.opening_posted": return ("Entered opening stock", [f["number"], Many(f["lines"], "item")]);
             case "stock.adjustment_posted": return ("Corrected stock", [f["number"], Many(f["lines"], "item"), StockWords.Reason(f["reason"])]);
             case "stock.conversion_posted": return ("Repacked stock", [f["number"]]);
+            case "stock.servicetransfer_posted":
+                return ($"Moved stock from {Service(f["service"])} to {Service(f["toService"])}", [f["number"], Many(f["lines"], "movement")]);
             case "stock.count_posted": return ("Counted stock", [f["number"], Many(f["lines"], "difference")]);
             case "stock.document_reversed": return ($"Cancelled stock entry {f["original"]}", [f["reversal"]]);
             case "stock.reorder_level_set": return ("Set a low-stock level", [name, f.Change("reorderLevel", null) ?? f["reorderLevel"]]);
@@ -129,7 +133,7 @@ internal static class LogWords
 
             // Products and prices
             case "price.set":
-                return ($"Price of {name ?? f["sku"]}", [f.Was("amount") is { } was ? $"{Fmt.Peso(was)} to {f.Peso("amount")}" : f["amount"] is null ? "no price any more" : f.Peso("amount")]);
+                return ($"Price of {name ?? f["sku"]}{(Service(f["service"]) is { } at ? $" in {at}" : string.Empty)}", [f.Was("amount") is { } was ? $"{Fmt.Peso(was)} to {f.Peso("amount")}" : f["amount"] is null ? "no price any more" : f.Peso("amount")]);
             case "price_breaks.set": return ($"Quantity prices of {name ?? f["sku"]}", []);
             case "product.created": return ($"Added {name ?? f["sku"]}", [f["sku"]]);
             case "product.updated": return ($"Changed {name ?? f["sku"]}", [f.Change("name", "name")]);
@@ -247,6 +251,10 @@ internal static class LogWords
     private static string? Many(string? count, string word) => count is null ? null : $"{count} {word}{(count == "1" ? string.Empty : "s")}";
 
     /// <summary>CashIn is "Cash in".</summary>
+    /// <summary>The service an event is about; null when there is none (older apps).</summary>
+    private static string? Service(string? area) =>
+        Enum.TryParse<BusinessArea>(area, out var a) && a is not BusinessArea.None and not BusinessArea.All ? BusinessAreas.Title(a) : null;
+
     private static string Spaced(string word) =>
         string.Concat(word.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + char.ToLowerInvariant(c) : c.ToString()));
 

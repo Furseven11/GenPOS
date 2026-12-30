@@ -67,7 +67,7 @@ public sealed partial class DeviceToCloudTests
         // Sold on a till, seen on the portal.
         await SellOneItemAsync(b, id, box, 1m);
         await SyncAllAsync(b, a);
-        (await PortalAsync(ids.TenantId, (sp, actor) => sp.GetRequiredService<PortalStockHandler>().ItemAsync(actor, ids.BranchId, id)))
+        (await PortalAsync(ids.TenantId, (sp, actor) => sp.GetRequiredService<PortalStockHandler>().ItemAsync(actor, ids.BranchId, id, null)))
             .ShouldSatisfyAllConditions(v => v.Item.OnHand.ShouldBe(24m), v => v.History.Count.ShouldBe(2), v => v.History[0].Device.ShouldNotBeNull(),
                 v => v.History[1].Device.ShouldBeNull(), v => v.History[1].Number.ShouldBe("WEB-000001"));
     }
@@ -85,12 +85,12 @@ public sealed partial class DeviceToCloudTests
             var input = new PortalDelivery(delivery, branch, "Juan Trading", "DR 1001", null, [new PortalReceiveLine("700001", 10m, 16m)]);
             (await stock.ReceiveAsync(actor, input)).ShouldBe("WEB-000001");
             (await stock.ReceiveAsync(actor, input)).ShouldBe("WEB-000001");
-            (await stock.ItemAsync(actor, branch, item)).Item.ShouldSatisfyAllConditions(i => i.OnHand.ShouldBe(20m), i => i.AverageCost.ShouldBe(13m));
+            (await stock.ItemAsync(actor, branch, item, null)).Item.ShouldSatisfyAllConditions(i => i.OnHand.ShouldBe(20m), i => i.AverageCost.ShouldBe(13m));
 
             // Counted 18 while the page showed 20: two are missing, whatever is sold meanwhile.
             await stock.CorrectAsync(actor, new PortalCorrection(Guid.CreateVersion7(), branch, item, PortalCorrectionKind.Counted, unit, 18m, 20m, null, null));
             await stock.CorrectAsync(actor, new PortalCorrection(Guid.CreateVersion7(), branch, item, PortalCorrectionKind.TakeOut, unit, 1m, 18m, AdjustmentReason.Damage, null));
-            await stock.SetLevelAsync(actor, branch, item, 5m);
+            await stock.SetLevelAsync(actor, branch, item, null, 5m);
             (await Should.ThrowAsync<PortalCatalogException>(() => stock.CorrectAsync(actor,
                 new PortalCorrection(Guid.CreateVersion7(), branch, item, PortalCorrectionKind.TakeOut, unit, 18m, 17m, AdjustmentReason.Other, null)))).Message.ShouldContain("only 17 in stock");
             return true;
@@ -112,7 +112,7 @@ public sealed partial class DeviceToCloudTests
             var stock = sp.GetRequiredService<PortalStockHandler>();
             await stock.CancelAsync(actor, delivery);
             (await Should.ThrowAsync<PortalCatalogException>(() => stock.CancelAsync(actor, delivery))).Message.ShouldContain("already cancelled");
-            (await stock.DocumentsAsync(actor, branch)).Count.ShouldBe(4);
+            (await stock.DocumentsAsync(actor, branch, null)).Count.ShouldBe(4);
             return true;
         });
         await SyncAllAsync(a, b);
@@ -151,7 +151,7 @@ public sealed partial class DeviceToCloudTests
         (await HeardAsync(async (sp, actor) =>
         {
             var catalog = sp.GetRequiredService<PortalCatalogHandler>();
-            var p = await catalog.GetAsync(actor, item);
+            var p = await catalog.GetAsync(actor, item, null);
             await catalog.SaveAsync(actor, new PortalProductSave(item, p.RowVersion, "New name", null, null, true, new Dictionary<string, decimal?>()));
         }, stock: false)).ShouldBeTrue();
     }
@@ -166,7 +166,7 @@ public sealed partial class DeviceToCloudTests
         await PortalAsync(ids.TenantId, async (sp, actor) =>
         {
             var catalog = sp.GetRequiredService<PortalCatalogHandler>();
-            var p = await catalog.GetAsync(actor, item);
+            var p = await catalog.GetAsync(actor, item, null);
             var sack = p.Units.Single(u => u.Code == "SACK").Id;
             var allStores = p.Prices.First(c => c.StoreId is null).PriceListId;
             PortalProductSave Save(string sku, string barcode) => new(item, p.RowVersion, p.Name, p.ReceiptName, null, true,
@@ -174,14 +174,14 @@ public sealed partial class DeviceToCloudTests
                 new PortalProductDetails(sku, p.Details!.TaxCategoryId, false, [new PortalPack(sack, 50m)], [new PortalBarcode(barcode, sack)], p.Details!.BrandId));
             (await Should.ThrowAsync<PortalCatalogException>(() => catalog.SaveAsync(actor, Save("700002", "ABC123")))).Message.ShouldContain("already used by Item 700002");
             await catalog.SaveAsync(actor, Save("700009", "ABC123"));
-            var again = await catalog.GetAsync(actor, other);
+            var again = await catalog.GetAsync(actor, other, null);
             (await Should.ThrowAsync<PortalCatalogException>(() => catalog.SaveAsync(actor, new PortalProductSave(other, again.RowVersion, again.Name, null, null, true,
                 new Dictionary<string, decimal?>(), again.Details! with { Barcodes = [new PortalBarcode("ABC123", unit)] })))).Message.ShouldContain("Barcode ABC123 is already used");
 
             // The same form again changes nothing.
-            var saved = await catalog.GetAsync(actor, item);
+            var saved = await catalog.GetAsync(actor, item, null);
             await catalog.SaveAsync(actor, new PortalProductSave(item, saved.RowVersion, saved.Name, saved.ReceiptName, null, true, new Dictionary<string, decimal?>(), saved.Details));
-            (await catalog.GetAsync(actor, item)).RowVersion.ShouldBe(saved.RowVersion);
+            (await catalog.GetAsync(actor, item, null)).RowVersion.ShouldBe(saved.RowVersion);
             return true;
         });
         await SyncAllAsync(a);
@@ -307,8 +307,8 @@ public sealed partial class DeviceToCloudTests
         await PortalAsync(ids.TenantId, async (sp, actor) =>
         {
             var stock = sp.GetRequiredService<PortalStockHandler>();
-            (await stock.ItemAsync(actor, branch, item)).Item.OnHand.ShouldBe(3m);
-            (await stock.ItemAsync(actor, ids.BranchId, item)).Item.OnHand.ShouldBe(10m);
+            (await stock.ItemAsync(actor, branch, item, null)).Item.OnHand.ShouldBe(3m);
+            (await stock.ItemAsync(actor, ids.BranchId, item, null)).Item.OnHand.ShouldBe(10m);
             return true;
         });
 

@@ -399,6 +399,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<int>("Areas")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("areas");
+
                     b.Property<string>("CreatedAt")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -470,6 +474,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
+
+                    b.Property<int>("Area")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("area");
 
                     b.Property<Guid?>("BranchId")
                         .HasColumnType("TEXT")
@@ -3576,6 +3584,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<int>("Area")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("area");
+
                     b.Property<long>("AverageCost")
                         .HasColumnType("INTEGER")
                         .HasColumnName("average_cost");
@@ -3627,9 +3639,9 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_stock_balances_tenant_id");
 
-                    b.HasIndex("BranchId", "ProductId")
+                    b.HasIndex("BranchId", "ProductId", "Area")
                         .IsUnique()
-                        .HasDatabaseName("ix_stock_balances_branch_id_product_id");
+                        .HasDatabaseName("ix_stock_balances_branch_id_product_id_area");
 
                     b.ToTable("stock_balances", (string)null);
                 });
@@ -3643,6 +3655,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.Property<Guid?>("ApprovedBy")
                         .HasColumnType("TEXT")
                         .HasColumnName("approved_by");
+
+                    b.Property<int?>("Area")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("area");
 
                     b.Property<bool>("BlindCount")
                         .HasColumnType("INTEGER")
@@ -3729,6 +3745,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("tenant_id");
 
+                    b.Property<int?>("ToArea")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("to_area");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -3774,6 +3794,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.Property<Guid?>("ApprovedBy")
                         .HasColumnType("TEXT")
                         .HasColumnName("approved_by");
+
+                    b.Property<int>("Area")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("area");
 
                     b.Property<Guid>("BranchId")
                         .HasColumnType("TEXT")
@@ -3869,6 +3893,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.Property<Guid?>("ApprovedBy")
                         .HasColumnType("TEXT")
                         .HasColumnName("approved_by");
+
+                    b.Property<int?>("Area")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("area");
 
                     b.Property<string>("CreatedAt")
                         .IsRequired()

@@ -19,9 +19,10 @@ namespace UniversalPOS.Application.Inventory;
 /// <param name="Serials">Serial numbers of the units sent (Sprint 14); may be fewer than units.</param>
 public sealed record TransferLineInput(Guid ProductId, Guid UnitId, decimal Quantity, IReadOnlyList<string>? Serials = null);
 
+/// <param name="Area">The service it is sent from; it goes into the same service there (docs/SPRINT-39.md).</param>
 /// <summary>Creates the draft when <paramref name="TransferId"/> is null, replaces its contents, and sends it when <paramref name="Send"/> is set.</summary>
 public sealed record EditStockTransferCommand(Guid? TransferId, Guid ToBranchId, string? Notes, IReadOnlyList<TransferLineInput> Lines, bool Send,
-    Guid? ApprovalId = null);
+    Guid? ApprovalId = null, BusinessArea? Area = null);
 
 /// <param name="Number">Set when the transfer was sent.</param>
 public sealed record EditStockTransferResult(Guid TransferId, string? Number);
@@ -66,7 +67,8 @@ public sealed class StockTransferHandler(
     IAuditLog auditLog,
     IIdGenerator ids,
     IClock clock,
-    Gadgets.SerialLedger serials)
+    Gadgets.SerialLedger serials,
+    Catalog.BusinessAreas areas)
 {
     public const string NumberPrefix = "TRF";
 
@@ -82,7 +84,7 @@ public sealed class StockTransferHandler(
             ?? throw new ValidationException("Choose the branch to send to.");
         var transfer = existing ?? new StockTransfer(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, now, actor.UserId);
         var lines = await LinesAsync(actor, command.Lines, cancellationToken);
-        Rule(() => transfer.SetDraft(to.Id, from.Name, to.Name, command.Notes, lines, now));
+        Rule(() => transfer.SetDraft(to.Id, from.Name, to.Name, command.Notes, lines, now, command.Area));
         if (!command.Send)
         {
             await unitOfWork.ExecuteAsync(_ =>
@@ -110,11 +112,11 @@ public sealed class StockTransferHandler(
     /// <summary>In the transaction that writes it, so the stock can't change between the check and the save. The same goes for the steps below.</summary>
     private async Task SendAsync(Actor actor, StockTransfer transfer, bool isNew, string toName, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var work = new StockWork(actor, transfer.Id, now);
+        var work = await WorkAsync(actor, transfer, now, cancellationToken);
         var costs = new Dictionary<int, Money>();
         foreach (var line in transfer.Lines)
         {
-            var balance = await BalanceAsync(work, line.ProductId, cancellationToken);
+            var balance = await BalanceAsync(work, line.ProductId, comesIn: false, cancellationToken);
             var cost = Rule(() =>
             {
                 try
@@ -130,7 +132,7 @@ public sealed class StockTransferHandler(
             var units = line.Serials.Select(GadgetSales.Split).ToList();
             await serials.EnsureCanLeaveAsync(actor.BranchId, line.ProductId, line.ProductName, units, null, cancellationToken);
             work.Units.AddRange(Units(line, line.Serials, SerialEntryType.TransferOut, transfer, toName));
-            work.Movements.Add(Movement(work, line, StockMovementType.TransferOut, -line.QuantityInBase, cost));
+            work.Movements.Add(Movement(work, balance, line, StockMovementType.TransferOut, -line.QuantityInBase, cost));
         }
 
         var userName = await UserNameAsync(actor, cancellationToken);
@@ -206,7 +208,7 @@ public sealed class StockTransferHandler(
         var entry = Entry(entryId, StockTransferEntryType.Cancellation, actor, userName, now, []);
         await unitOfWork.ExecuteAsync(async ct =>
         {
-            var work = new StockWork(actor, transfer.Id, now);
+            var work = await WorkAsync(actor, transfer, now, ct);
             foreach (var line in transfer.Lines)
             {
                 await PutBackAsync(work, line, line.QuantityInBase, ct);
@@ -239,7 +241,7 @@ public sealed class StockTransferHandler(
         var userName = await UserNameAsync(actor, cancellationToken);
         var entry = Rule(() => new StockTransferEntry(ids.NewId(), StockTransferEntryType.Receipt, actor.BranchId, actor.DeviceId, actor.UserId, userName,
             actor.ApprovedBy, command.MoreComing, null, command.Note, now, counted));
-        var work = new StockWork(actor, transfer.Id, now);
+        var work = await WorkAsync(actor, transfer, now, cancellationToken);
         foreach (var got in entry.Lines)
         {
             var line = transfer.Lines.Single(l => l.LineNumber == got.LineNumber);
@@ -249,9 +251,9 @@ public sealed class StockTransferHandler(
                 throw new ValidationException($"{line.ProductName} is not on this device yet. Open Sync, tap Sync now, then receive again.");
             }
 
-            var balance = await BalanceAsync(work, line.ProductId, cancellationToken);
+            var balance = await BalanceAsync(work, line.ProductId, comesIn: true, cancellationToken);
             Rule(() => balance.ReceiveIn(got.QuantityInBase, line.UnitCost, now));
-            work.Movements.Add(Movement(work, line, StockMovementType.TransferIn, got.QuantityInBase, line.UnitCost));
+            work.Movements.Add(Movement(work, balance, line, StockMovementType.TransferIn, got.QuantityInBase, line.UnitCost));
             await serials.EnsureNotHereAsync(actor.BranchId, line.ProductId, line.ProductName, got.Serials.Select(GadgetSales.Split), cancellationToken);
             work.Units.AddRange(Units(line, got.Serials, SerialEntryType.TransferIn, transfer, transfer.FromStoreName));
         }
@@ -281,7 +283,7 @@ public sealed class StockTransferHandler(
         var userName = await UserNameAsync(actor, cancellationToken);
         var entry = Rule(() => new StockTransferEntry(ids.NewId(), command.PutBack ? StockTransferEntryType.PutBack : StockTransferEntryType.Loss,
             actor.BranchId, actor.DeviceId, actor.UserId, userName, actor.ApprovedBy, false, null, command.Note, now, missing));
-        var work = new StockWork(actor, transfer.Id, now);
+        var work = await WorkAsync(actor, transfer, now, cancellationToken);
         foreach (var l in entry.Lines)
         {
             work.Units.AddRange(Units(transfer.Lines.Single(x => x.LineNumber == l.LineNumber), l.Serials,
@@ -320,11 +322,11 @@ public sealed class StockTransferHandler(
         var userName = await UserNameAsync(actor, cancellationToken);
         var entry = Rule(() => new StockTransferEntry(ids.NewId(), StockTransferEntryType.ReceiptReversal, actor.BranchId, actor.DeviceId, actor.UserId,
             userName, actor.ApprovedBy, false, receipt.Id, null, now, receipt.Lines.Select(l => new StockTransferEntryLine(l.LineNumber, l.QuantityInBase, l.Serials))));
-        var work = new StockWork(actor, transfer.Id, now);
+        var work = await WorkAsync(actor, transfer, now, cancellationToken);
         foreach (var got in entry.Lines)
         {
             var line = transfer.Lines.Single(l => l.LineNumber == got.LineNumber);
-            var balance = await BalanceAsync(work, line.ProductId, cancellationToken);
+            var balance = await BalanceAsync(work, line.ProductId, comesIn: false, cancellationToken);
             Rule(() =>
             {
                 try
@@ -336,7 +338,7 @@ public sealed class StockTransferHandler(
                     throw new DomainException($"{line.ProductName}: {ex.Message}");
                 }
             });
-            work.Movements.Add(Movement(work, line, StockMovementType.TransferIn, -got.QuantityInBase, line.UnitCost));
+            work.Movements.Add(Movement(work, balance, line, StockMovementType.TransferIn, -got.QuantityInBase, line.UnitCost));
             work.Units.AddRange(Units(line, transfer.SerialsOnlyIn(receipt, line.LineNumber), SerialEntryType.Removed, transfer, transfer.FromStoreName, "Receipt taken back"));
         }
 
@@ -404,26 +406,36 @@ public sealed class StockTransferHandler(
 
     private async Task PutBackAsync(StockWork work, StockTransferLine line, Quantity quantity, CancellationToken ct)
     {
-        var balance = await BalanceAsync(work, line.ProductId, ct);
+        var balance = await BalanceAsync(work, line.ProductId, comesIn: true, ct);
         Rule(() => balance.ReceiveIn(quantity, line.UnitCost, work.Now));
-        work.Movements.Add(Movement(work, line, StockMovementType.TransferBack, quantity, line.UnitCost));
+        work.Movements.Add(Movement(work, balance, line, StockMovementType.TransferBack, quantity, line.UnitCost));
     }
 
-    private StockMovement Movement(StockWork work, StockTransferLine line, StockMovementType type, Quantity delta, Money unitCost) =>
-        new(ids.NewId(), work.Actor.TenantId, work.Actor.BranchId, work.Actor.DeviceId, work.Actor.UserId, line.ProductId, type, delta, line.UnitId,
+    private StockMovement Movement(StockWork work, StockBalance at, StockTransferLine line, StockMovementType type, Quantity delta, Money unitCost) =>
+        new(ids.NewId(), work.Actor.TenantId, work.Actor.BranchId, work.Actor.DeviceId, work.Actor.UserId, line.ProductId, at.Area, type, delta, line.UnitId,
             line.InUnit(new Quantity(Math.Abs(delta.Value))), unitCost, work.TransferId, null, null, work.Now, work.Actor.ApprovedBy);
 
-    private async Task<StockBalance> BalanceAsync(StockWork work, Guid productId, CancellationToken ct)
+    /// <summary>A receiving branch where the service is off takes the goods into each item's own service.</summary>
+    private async Task<StockWork> WorkAsync(Actor actor, StockTransfer transfer, DateTimeOffset now, CancellationToken ct)
+    {
+        var active = await areas.ActiveAsync(actor.TenantId, ct);
+        return new StockWork(actor, transfer.Id, now, transfer.Area is { } a && (a & active) != 0 ? a : null, active);
+    }
+
+    private async Task<StockBalance> BalanceAsync(StockWork work, Guid productId, bool comesIn, CancellationToken ct)
     {
         if (work.Balances.TryGetValue(productId, out var cached))
         {
             return cached;
         }
 
-        var balance = await stock.GetBalanceAsync(work.Actor.BranchId, productId, ct);
+        var place = comesIn
+            ? await products.ReceivesAsync(outbox, auditLog, work.Actor, productId, work.Service, work.Active, work.Now, ct)
+            : ServiceRules.Place(work.Service, (await products.GetAsync(productId, ct))?.Areas ?? BusinessArea.Store, work.Active);
+        var balance = await stock.GetBalanceAsync(work.Actor.BranchId, productId, place, ct);
         if (balance is null)
         {
-            balance = new StockBalance(ids.NewId(), work.Actor.TenantId, work.Actor.BranchId, productId, work.Now);
+            balance = new StockBalance(ids.NewId(), work.Actor.TenantId, work.Actor.BranchId, productId, place, work.Now);
             work.NewBalances.Add(balance);
         }
 
@@ -506,8 +518,12 @@ public sealed class StockTransferHandler(
     });
 
     /// <summary>The stock changes of one step, staged together.</summary>
-    private sealed class StockWork(Actor actor, Guid transferId, DateTimeOffset now)
+    private sealed class StockWork(Actor actor, Guid transferId, DateTimeOffset now, BusinessArea? service, BusinessArea active)
     {
+        public BusinessArea? Service { get; } = service;
+
+        public BusinessArea Active { get; } = active;
+
         public Actor Actor { get; } = actor;
 
         public Guid TransferId { get; } = transferId;

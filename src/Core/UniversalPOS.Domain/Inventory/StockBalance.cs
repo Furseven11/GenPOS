@@ -1,3 +1,4 @@
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 
 namespace UniversalPOS.Domain.Inventory;
@@ -10,17 +11,18 @@ public enum StockStatus
 }
 
 /// <summary>
-/// Stock of one product at one store: a projection of the ledger, changed only together with a new
+/// Stock of one product in one service of one branch (docs/SPRINT-39.md): a projection of the ledger, changed only together with a new
 /// <see cref="StockMovement"/>. Cost is the weighted average of what is on hand.
 /// </summary>
 public sealed class StockBalance : Entity, ITenantOwned
 {
-    public StockBalance(Guid id, Guid tenantId, Guid branchId, Guid productId, DateTimeOffset now)
+    public StockBalance(Guid id, Guid tenantId, Guid branchId, Guid productId, BusinessArea area, DateTimeOffset now)
         : base(id)
     {
         TenantId = Guard.NotEmpty(tenantId, nameof(tenantId));
         BranchId = Guard.NotEmpty(branchId, nameof(branchId));
         ProductId = Guard.NotEmpty(productId, nameof(productId));
+        Area = ServiceRules.IsOne(area) ? area : throw new DomainException("Stock belongs to one service.");
         UpdatedAt = Guard.Utc(now, nameof(now));
     }
 
@@ -31,6 +33,8 @@ public sealed class StockBalance : Entity, ITenantOwned
     public Guid BranchId { get; private set; }
 
     public Guid ProductId { get; private set; }
+
+    public BusinessArea Area { get; private set; }
 
     /// <summary>In base units. Only a sale may take it below zero.</summary>
     public Quantity OnHand { get; private set; }
@@ -143,9 +147,9 @@ public sealed class StockBalance : Entity, ITenantOwned
     public void ApplyRemote(StockMovement movement, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(movement);
-        if (movement.ProductId != ProductId || movement.BranchId != BranchId)
+        if (movement.ProductId != ProductId || movement.BranchId != BranchId || movement.Area != Area)
         {
-            throw new DomainException("The movement is for another product or branch.");
+            throw new DomainException("The movement is for another product, branch or service.");
         }
 
         var delta = movement.QuantityDelta.Value;
@@ -195,6 +199,13 @@ public sealed class StockBalance : Entity, ITenantOwned
         UpdatedAt = Guard.Utc(now, nameof(now));
         RowVersion++;
     }
+
+    /// <summary>
+    /// A known change turned out to be of another service (docs/SPRINT-39.md): it leaves this balance, or joins it, without a new movement.
+    /// The cost follows from the server.
+    /// </summary>
+    public void Shift(Quantity delta, bool joins, DateTimeOffset now) =>
+        Rebuild(joins ? OnHand + delta : OnHand - delta, MovementCount + (joins ? 1 : -1), now);
 
     private void Revalue() => Value = new Money(OnHand.Value * AverageCost.Amount);
 

@@ -19,6 +19,7 @@ public sealed class RecipeHandler(
     IAuthorizationService authorization,
     PermissionResolver permissionResolver,
     Licensing.LicenceGate licences,
+    IFoodSettingsRepository foodSettings,
     IRecipeRepository recipes,
     IProductRepository products,
     IUnitRepository units,
@@ -47,10 +48,10 @@ public sealed class RecipeHandler(
         var saved = (await recipes.ListAsync(actor.TenantId, ct)).ToDictionary(r => (r.ProductId, r.UnitId), r => r.Lines);
         var unitMap = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id);
         var ingredientIds = saved.Values.SelectMany(l => l).Select(l => l.ProductId).Distinct().ToList();
-        var costs = (await stock.ListBalancesAsync(actor.BranchId, ingredientIds, ct)).ToDictionary(b => b.ProductId, b => b.AverageCost.Amount);
+        var costs = await CostsNowAsync(actor, ingredientIds, ct);
+        var active = Catalog.BusinessAreas.Active(await licences.ModulesAsync(foodSettings, actor.TenantId, ct));
         var lists = await priceLists.ListAsync(actor.TenantId, ct);
-        var defaultList = lists.FirstOrDefault(l => l.IsDefault);
-        var storeList = lists.FirstOrDefault(l => l.BranchId == actor.BranchId);
+        var book = new PriceBook(lists, actor.BranchId);
         var priceRows = (await prices.ListForProductsAsync(menu.Select(p => p.Id).ToList(), ct)).ToLookup(p => (p.ProductId, p.UnitId));
         var now = clock.UtcNow;
         var rows = new List<RecipeRow>();
@@ -64,7 +65,7 @@ public sealed class RecipeHandler(
                 var own = saved.GetValueOrDefault((p.Id, unit)) ?? [];
                 var lines = own.Count > 0 ? own : general;
                 forItem.Add(new RecipeRow(p.Id, unit, p.Name, sizes.Count > 0 ? unitMap[unit].Name : null, own.Count > 0, lines.Count,
-                    defaultList is null ? null : PriceResolver.Resolve(priceRows[(p.Id, unit)], defaultList.Id, storeList?.Id, now)?.Amount.Amount,
+                    book.Resolve(priceRows[(p.Id, unit)], ServiceRules.Home(p.Areas, active), now)?.Amount.Amount,
                     withCost && lines.Count > 0 ? decimal.Round(lines.Sum(l => l.QuantityInBase * costs.GetValueOrDefault(l.ProductId)), 2) : null));
             }
 
@@ -148,6 +149,10 @@ public sealed class RecipeHandler(
         var now = clock.UtcNow;
         var recipe = await recipes.GetAsync(actor.TenantId, product.Id, command.UnitId, cancellationToken);
         var before = recipe?.Lines ?? [];
+
+        // The dish is cooked from the stock of its own service, so its ingredients are used there too (docs/SPRINT-39.md).
+        var cooks = product.Areas & FoodAreas & Catalog.BusinessAreas.Active(await licences.ModulesAsync(foodSettings, actor.TenantId, cancellationToken));
+        var joining = found.Values.Where(p => (p.Areas & cooks) != cooks).Select(p => p.Id).ToList();
         await unitOfWork.ExecuteAsync(async ct =>
         {
             if (recipe is null)
@@ -159,6 +164,14 @@ public sealed class RecipeHandler(
             {
                 var r = recipe;
                 Rule(() => r.SetLines(lines, actor.UserId, now));
+            }
+
+            foreach (var id in joining)
+            {
+                var p = (await products.GetAsync(id, ct))!;
+                Rule(() => p.SetAreas(p.Areas | cooks, now));
+                await outbox.EnqueueAsync(Catalog.CatalogEvents.ProductUpdated, "product", p.Id, Catalog.CatalogPayloads.Product(p), ct);
+                await auditLog.AppendAsync(Audit(actor, "product.areas_updated", "product", p.Id, new { Areas = p.Areas.ToString() }), ct);
             }
 
             await outbox.EnqueueAsync(RecipeSaved, "recipe", recipe.Id,
@@ -214,7 +227,15 @@ public sealed class RecipeHandler(
             return _ => null;
         }
 
-        var costs = (await stock.ListBalancesAsync(actor.BranchId, productIds.ToList(), ct)).ToDictionary(b => b.ProductId, b => b.AverageCost.Amount);
+        var costs = await CostsNowAsync(actor, productIds.ToList(), ct);
         return id => costs.GetValueOrDefault(id);
     }
+
+    /// <summary>What an ingredient costs in the food services; one that was never brought there yet shows what it costs elsewhere in the branch.</summary>
+    private async Task<Dictionary<Guid, decimal>> CostsNowAsync(Actor actor, IReadOnlyCollection<Guid> productIds, CancellationToken ct) =>
+        (await stock.ListBalancesAsync(actor.BranchId, productIds, ct)).GroupBy(b => b.ProductId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(b => b.AverageCost.Amount > 0).ThenByDescending(b => (b.Area & FoodAreas) != 0)
+                .ThenBy(b => b.Area).First().AverageCost.Amount);
+
+    private const BusinessArea FoodAreas = BusinessArea.Carinderia | BusinessArea.FastFood;
 }

@@ -14,8 +14,11 @@ using Permissions = UniversalPOS.Domain.Identity.Permissions;
 namespace UniversalPOS.App.ViewModels;
 
 /// <summary>One item of the stock list.</summary>
-public sealed record StockListRow(Guid Id, string Title, string Detail, string OnHand, string Flag, bool CanAdd)
+public sealed record StockListRow(Guid Id, string Title, string Detail, string OnHand, string Flag, bool CanAdd, string Others = "")
 {
+    /// <summary>"In other services: Store 36 PC".</summary>
+    public bool HasOthers => Others.Length > 0;
+
     public bool IsFlagged => Flag.Length > 0;
 }
 
@@ -41,7 +44,7 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
 
     /// <summary>The business this screen was opened for; null lists the whole branch.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Heading), nameof(ShowHeading), nameof(ShowOpenSack), nameof(ShowSerials))]
+    [NotifyPropertyChangedFor(nameof(Heading), nameof(ShowHeading), nameof(ShowOpenSack), nameof(ShowSerials), nameof(ShowReceive))]
     public partial BusinessArea? Area { get; set; }
 
     /// <summary>Inside a service the top bar and the tabs already say where this is.</summary>
@@ -72,7 +75,11 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
 
     public bool HasFreshText => FreshText.Length > 0;
 
+    /// <summary>Inside a service, Receive is a module of its own.</summary>
+    public bool ShowReceive => CanReceive && Area is null;
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowReceive))]
     public partial bool CanReceive { get; set; }
 
     [ObservableProperty]
@@ -86,12 +93,17 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
     [ObservableProperty]
     public partial bool CanTransfer { get; set; }
 
+    /// <summary>This branch has another service to move goods to (docs/SPRINT-39.md).</summary>
+    [ObservableProperty]
+    public partial bool CanMove { get; set; }
+
     public async Task LoadAsync()
     {
         var current = session.Current;
         CanReceive = current?.Has(Permissions.InventoryReceive) == true;
         CanAdjust = current?.Has(Permissions.InventoryAdjust) == true;
         CanCount = current?.Has(Permissions.InventoryCount) == true;
+        CanMove = Area is not null && AppChrome.Current?.Businesses.Count > 1 && current?.Has(Permissions.InventoryTransfer) == true;
         if (!_ready)
         {
             CanTransfer = await RunAsync(async (sp, _) => (await sp.GetRequiredService<StockTransferQueries>().OtherStoresAsync()).Count > 0);
@@ -133,7 +145,8 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
                 StockStatus.Low => "LOW",
                 _ => string.Empty,
             };
-            rows.Add(new StockListRow(r.ProductId, r.Name, r.Sku + (r.Value is { } v ? $" · {Numbers.Money(v)}" : string.Empty), r.OnHandText, flag, CanReceive));
+            rows.Add(new StockListRow(r.ProductId, r.Name, r.Sku + (r.Value is { } v ? $" · {Numbers.Money(v)}" : string.Empty), r.OnHandText, flag, CanReceive,
+                r.OtherServices is { } others ? $"In other services: {others}" : string.Empty));
         }
 
         Show(rows);
@@ -220,6 +233,9 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
 
     [RelayCommand]
     private Task SerialsAsync() => navigator.GoToAsync(Routes.Serials);
+
+    [RelayCommand]
+    private Task MoveAsync() => navigator.GoToAsync(Routes.ServiceMove, AreaQuery.With(Area));
 
     [RelayCommand]
     private Task TransfersAsync() => navigator.GoToAsync(Routes.Transfers, AreaQuery.With(Area));

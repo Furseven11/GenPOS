@@ -41,10 +41,10 @@ public sealed class PortalReportsTests(PortalFactory factory)
         var other = new CloudProductRecord { Id = Guid.CreateVersion7(), TenantId = t, Sku = "000002", Name = "Sugar", Type = "Stock", IsActive = true };
         db.AddRange(unit, product, other);
         db.StockMovements.AddRange(
-            new CloudStockMovementRecord { Id = Guid.CreateVersion7(), TenantId = t, BranchId = b, ProductId = product.Id, Type = "Receipt", QuantityDelta = 10, OccurredAt = now, Seq = 1 },
-            new CloudStockMovementRecord { Id = Guid.CreateVersion7(), TenantId = t, BranchId = b, ProductId = product.Id, Type = "Sale", QuantityDelta = -7, OccurredAt = now, Seq = 2 },
-            new CloudStockMovementRecord { Id = Guid.CreateVersion7(), TenantId = t, BranchId = b, ProductId = other.Id, Type = "Receipt", QuantityDelta = 50, OccurredAt = now, Seq = 3 });
-        db.StockLevels.Add(new CloudStockLevelRecord { TenantId = t, BranchId = b, ProductId = product.Id, ReorderLevel = 5 });
+            new CloudStockMovementRecord { Id = Guid.CreateVersion7(), TenantId = t, BranchId = b, Area = BusinessArea.Store, ProductId = product.Id, Type = "Receipt", QuantityDelta = 10, OccurredAt = now, Seq = 1 },
+            new CloudStockMovementRecord { Id = Guid.CreateVersion7(), TenantId = t, BranchId = b, Area = BusinessArea.Store, ProductId = product.Id, Type = "Sale", QuantityDelta = -7, OccurredAt = now, Seq = 2 },
+            new CloudStockMovementRecord { Id = Guid.CreateVersion7(), TenantId = t, BranchId = b, Area = BusinessArea.Store, ProductId = other.Id, Type = "Receipt", QuantityDelta = 50, OccurredAt = now, Seq = 3 });
+        db.StockLevels.Add(new CloudStockLevelRecord { TenantId = t, BranchId = b, Area = BusinessArea.Store, ProductId = product.Id, ReorderLevel = 5 });
 
         var sale = new CloudSaleRecord
         {
@@ -319,6 +319,11 @@ public sealed class PortalReportsTests(PortalFactory factory)
             var back = Guid.CreateVersion7();
             db.SaleReturns.Add(new CloudSaleReturnRecord { Id = back, TenantId = mine.TenantId, BranchId = mine.StoreId, DeviceId = mine.DeviceId, SaleId = goods, Number = "R-2", Total = 25, OccurredAt = now });
             db.SaleReturnLines.Add(new CloudSaleReturnLineRecord { TenantId = mine.TenantId, ReturnId = back, LineNumber = 1, ProductId = mine.ProductId, Sku = "X", Quantity = 1, Net = 25, Cost = 15 });
+            db.StockMovements.Add(new CloudStockMovementRecord // moved to the kitchen: only this counts there
+            {
+                Id = Guid.CreateVersion7(), TenantId = mine.TenantId, BranchId = mine.StoreId, ProductId = mine.ProductId, Area = BusinessArea.Carinderia,
+                Type = "TransferIn", QuantityDelta = 2, OccurredAt = now, Seq = 4,
+            });
             db.StoreModules.Add(new CloudStoreModuleRecord { TenantId = mine.TenantId, BranchId = gadgetShop, Module = "store", Enabled = false });
             await db.SaveChangesAsync();
         }
@@ -326,7 +331,7 @@ public sealed class PortalReportsTests(PortalFactory factory)
         var store = (await ViewAsync(mine, PortalReportTab.Store)).Business!;
         (store.Sales, store.Net, store.GrossProfit).ShouldBe((1, 25m, 10m)); // 50 less the return of 25; the phone is not here
         store.Products.Single().Quantity.ShouldBe(1m);
-        store.Stock.Select(s => s.Name).ShouldBe(["Rice", "Sugar"]);
+        store.Stock.Select(s => (s.Name, s.OnHand)).ShouldBe([("Rice", 3m), ("Sugar", 50m)]); // its own shelf
 
         var gadgets = (await ViewAsync(mine, PortalReportTab.Gadgets)).Business!;
         (gadgets.Sales, gadgets.Net).ShouldBe((2, 8070m)); // the phone, and everything the gadget shop sells
@@ -335,7 +340,7 @@ public sealed class PortalReportsTests(PortalFactory factory)
         var food = await ViewAsync(mine, PortalReportTab.Food);
         food.Food.Where(f => f.Group == "Order type").Select(f => (f.Label, f.Count)).ShouldBe([("Delivery", 1), ("DineIn", 1)]); // no fast food order
         (food.Business!.Sales, food.Business.Net, food.Business.Commission).ShouldBe((1, 120m, 50m));
-        food.Business.Stock.Select(s => s.Name).ShouldBe(["Rice"]);
+        food.Business.Stock.Select(s => (s.Name, s.OnHand)).ShouldBe([("Rice", 2m)]); // the kitchen's own
 
         var fast = await ViewAsync(mine, PortalReportTab.FastFood);
         fast.Food.Single().Label.ShouldBe("TakeOut");

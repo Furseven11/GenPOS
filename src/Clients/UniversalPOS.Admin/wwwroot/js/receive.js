@@ -289,7 +289,30 @@
         const known = lookUp(), typed = itemBox(row).value.trim(), label = known.codes.get(plain(typed)) || typed;
         const item = Array.from(document.getElementById('items').options).find(function (o) { return o.value.toLowerCase() === label.toLowerCase(); });
         place.textContent = item ? item.dataset.stock : typed ? 'Not on the list' : '';
+        showAfter(row, item);
     }
+
+    // To another service: what both have once the items are moved.
+    function showAfter(row, item) {
+        const place = row.querySelector('[data-stock-after]'), to = document.querySelector('[data-move-to]');
+        if (!place) { return; }
+        const moved = Number(row.querySelector('[name^="quantity."]').value.replace(/,/g, '')) * (item ? Number(item.dataset.factor) || 1 : 1);
+        place.classList.remove('stock-here--low');
+        place.textContent = '';
+        if (!item || !to || !(moved > 0)) { return; }
+        const has = new Map(item.dataset.has.split(' ').map(function (p) { const x = p.split(':'); return [x[0], Number(x[1])]; }));
+        const from = document.querySelector('form[method="get"] [name="service"]');
+        const left = Math.round((has.get(from.value) - moved) * 10000) / 10000, there = Math.round(((has.get(to.value) || 0) + moved) * 10000) / 10000;
+        place.classList.toggle('stock-here--low', left < 0);
+        place.textContent = left < 0 ? 'More than there is' : from.selectedOptions[0].textContent + ' ' + left + ', ' + to.selectedOptions[0].textContent + ' ' + there + ' ' + item.dataset.base;
+    }
+
+    ['input', 'change'].forEach(function (kind) {
+        document.addEventListener(kind, function (e) {
+            if (!(e.target instanceof Element) || !form() || !form().dataset.move) { return; }
+            if (e.target.matches('[data-move-to]')) { rows().forEach(showStock); } else if (e.target.closest('tbody[data-grow] > tr')) { showStock(e.target.closest('tr')); }
+        });
+    });
 
     // A line that is none of the products gets a button to add it.
     function check(row) {

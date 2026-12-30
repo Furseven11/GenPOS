@@ -1,3 +1,4 @@
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 
 namespace UniversalPOS.Domain.Inventory;
@@ -49,13 +50,13 @@ public enum AdjustmentReason
 }
 
 /// <summary>
-/// One line of the append-only stock ledger: a change of one product's stock at one store, in base units.
+/// One line of the append-only stock ledger: a change of one product's stock in one service of one branch, in base units.
 /// Never changed or deleted; a mistake is corrected by a new movement with the opposite quantity that points at the
 /// original through <see cref="ReversalOfId"/>.
 /// </summary>
 public sealed class StockMovement : Entity, ITenantOwned
 {
-    public StockMovement(Guid id, Guid tenantId, Guid branchId, Guid deviceId, Guid userId, Guid productId, StockMovementType type,
+    public StockMovement(Guid id, Guid tenantId, Guid branchId, Guid deviceId, Guid userId, Guid productId, BusinessArea area, StockMovementType type,
         Quantity quantityDelta, Guid unitId, Quantity quantityEntered, Money unitCost, Guid? documentId, AdjustmentReason? reason,
         Guid? reversalOfId, DateTimeOffset occurredAt, Guid? approvedBy = null)
         : base(id)
@@ -66,6 +67,7 @@ public sealed class StockMovement : Entity, ITenantOwned
         UserId = Guard.NotEmpty(userId, nameof(userId));
         ProductId = Guard.NotEmpty(productId, nameof(productId));
         UnitId = Guard.NotEmpty(unitId, nameof(unitId));
+        Area = ServiceRules.IsOne(area) ? area : throw new DomainException("Stock belongs to one service.");
         if (!Enum.IsDefined(type))
         {
             throw new DomainException("Unknown movement type.");
@@ -104,6 +106,9 @@ public sealed class StockMovement : Entity, ITenantOwned
     public Guid UserId { get; private set; }
 
     public Guid ProductId { get; private set; }
+
+    /// <summary>The service whose stock changed (docs/SPRINT-39.md): always one.</summary>
+    public BusinessArea Area { get; private set; }
 
     public StockMovementType Type { get; private set; }
 

@@ -3,6 +3,7 @@ using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Identity;
+using UniversalPOS.Application.Inventory;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Identity;
@@ -37,10 +38,11 @@ public sealed class TillService(
         return (await pricer.PriceAsync(actor, cart, cancellationToken)).Cart;
     }
 
-    public async Task<decimal> QuantityForAmountAsync(Guid productId, Guid unitId, decimal amount, CancellationToken cancellationToken = default)
+    public async Task<decimal> QuantityForAmountAsync(Guid productId, Guid unitId, decimal amount, CancellationToken cancellationToken = default,
+        BusinessArea? service = null)
     {
         var actor = await authorization.EnsureAsync(Permissions.SalesSell, null, cancellationToken);
-        return await pricer.QuantityForAmountAsync(actor, productId, unitId, amount, cancellationToken);
+        return await pricer.QuantityForAmountAsync(actor, productId, unitId, amount, service, cancellationToken);
     }
 
     /// <summary>The product and unit of a scanned barcode (a pack barcode gives the pack unit), or null.</summary>
@@ -126,10 +128,12 @@ public sealed class TillService(
     /// The add-on groups offered with a menu item (rice, sauces, set-meal choices), with each choice's price: the group's
     /// price, or the product's own price when the group gives none. Empty when food service is off.
     /// </summary>
-    public Task<IReadOnlyList<Food.AddOnGroupView>> AddOnsForAsync(Guid productId, CancellationToken cancellationToken = default) =>
-        AddOnsForAsync(authorization.RequireSignedIn(), productId, cancellationToken);
+    /// <param name="service">The food service that sells it: its prices count.</param>
+    public Task<IReadOnlyList<Food.AddOnGroupView>> AddOnsForAsync(Guid productId, CancellationToken cancellationToken = default,
+        BusinessArea service = BusinessArea.Carinderia) =>
+        AddOnsForAsync(authorization.RequireSignedIn(), productId, service, cancellationToken);
 
-    internal async Task<IReadOnlyList<Food.AddOnGroupView>> AddOnsForAsync(Actor actor, Guid productId, CancellationToken cancellationToken)
+    internal async Task<IReadOnlyList<Food.AddOnGroupView>> AddOnsForAsync(Actor actor, Guid productId, BusinessArea service, CancellationToken cancellationToken)
     {
         var food = await licences.FoodAsync(foodSettings, actor.TenantId, cancellationToken);
         var product = await products.GetAsync(productId, cancellationToken);
@@ -144,8 +148,8 @@ public sealed class TillService(
         var optionProducts = (await products.ListByIdsAsync(ids, cancellationToken)).Where(p => p.TenantId == actor.TenantId).ToDictionary(p => p.Id);
         var now = clock.UtcNow;
         var lists = await priceLists.ListAsync(actor.TenantId, cancellationToken);
-        var defaultList = lists.FirstOrDefault(l => l.IsDefault);
-        var storeList = lists.FirstOrDefault(l => l.BranchId == actor.BranchId);
+        var book = new PriceBook(lists, actor.BranchId);
+        var active = Catalog.BusinessAreas.Active(await pricer.ModulesAsync(actor.TenantId, cancellationToken));
         var priceRows = (await prices.ListForProductsAsync(ids, cancellationToken)).ToLookup(p => (p.ProductId, p.UnitId));
         var soldOut = await menuAvailability.ListSoldOutAsync(actor.BranchId, cancellationToken);
         return groups.Select(g => new Food.AddOnGroupView(g.Id, g.Name, g.MinChoices, g.MaxChoices, g.Options.Select(o =>
@@ -160,7 +164,7 @@ public sealed class TillService(
                     return new Food.AddOnChoiceView(o.Name, pid, null, o.Price ?? 0m, true);
                 }
 
-                var own = defaultList is null ? null : PriceResolver.Resolve(priceRows[(p.Id, p.BaseUnitId)], defaultList.Id, storeList?.Id, now);
+                var own = book.Resolve(priceRows[(p.Id, p.BaseUnitId)], ServiceRules.Place(service, p.Areas, active), now);
                 var price = o.Price ?? own?.Amount.Amount;
                 var unavailable = price is null || (p.Type == ProductType.Menu && soldOut.Contains(p.Id));
                 return new Food.AddOnChoiceView(o.Name, pid, p.BaseUnitId, price ?? 0m, unavailable);
@@ -229,7 +233,7 @@ public sealed class TillService(
             found = found.Where(p => !soldOut.Contains(p.Id) && !board.Contains(p.Id)).ToList();
         }
 
-        var tiles = await TilesAsync(actor, found, soldOut, cancellationToken);
+        var tiles = await TilesAsync(actor, found, soldOut, menuOnly ? BusinessArea.Carinderia : null, cancellationToken);
 
         // Raw supplies (rice, meat) have no selling price; drinks and the like do.
         return menuOnly ? tiles.Where(t => t.IsMenuItem || t.Price > 0).ToList() : tiles;
@@ -247,8 +251,9 @@ public sealed class TillService(
         new(actor.TenantId, text, categoryId, false, take, null, ProductType.Menu, CarinderiaGoods);
 
     /// <summary>The tiles of these products, in the same order. A product with sizes shows its lowest price.</summary>
+    /// <param name="service">The food service whose till it is; null = the Sell till, where the product tells the service.</param>
     internal async Task<IReadOnlyList<TillTile>> TilesAsync(Actor actor, IReadOnlyList<Product> found, IReadOnlySet<Guid> soldOut,
-        CancellationToken cancellationToken)
+        BusinessArea? service, CancellationToken cancellationToken)
     {
         if (found.Count == 0)
         {
@@ -264,17 +269,19 @@ public sealed class TillService(
         var productIds = found.Select(p => p.Id).ToList();
         var unitMap = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id);
         var lists = await priceLists.ListAsync(actor.TenantId, cancellationToken);
-        var defaultList = lists.FirstOrDefault(l => l.IsDefault);
-        var storeList = lists.FirstOrDefault(l => l.BranchId == actor.BranchId);
+        var book = new PriceBook(lists, actor.BranchId);
+        var defaultList = book.Default;
+        var on = Catalog.BusinessAreas.Active(await pricer.ModulesAsync(actor.TenantId, cancellationToken));
+        var places = found.DistinctBy(p => p.Id).ToDictionary(p => p.Id, p => ServiceRules.Place(service ?? ServiceRules.OnSellTill(on, p.Areas), p.Areas, on));
         var priceRows = (await prices.ListForProductsAsync(productIds, cancellationToken)).ToLookup(p => (p.ProductId, p.UnitId));
         var breakRows = (await priceBreaks.ListForProductsAsync(productIds, cancellationToken)).ToLookup(b => (b.ProductId, b.UnitId));
-        var balances = (await stock.ListBalancesAsync(actor.BranchId, productIds, cancellationToken)).ToDictionary(b => b.ProductId);
+        var balances = await stock.ListAtAsync(actor.BranchId, places, cancellationToken);
 
         return found.Select(p =>
             {
                 var unit = unitMap.GetValueOrDefault(p.BaseUnitId);
-                decimal? PriceOf(Guid unitId) => defaultList is null ? null
-                    : PriceResolver.Resolve(priceRows[(p.Id, unitId)], defaultList.Id, storeList?.Id, now)?.Amount.Amount;
+                ResolvedPrice? Resolved(Guid unitId) => book.Resolve(priceRows[(p.Id, unitId)], places[p.Id], now);
+                decimal? PriceOf(Guid unitId) => Resolved(unitId)?.Amount.Amount;
                 var sizes = p.SizeUnitIds.ToList();
                 var price = sizes.Count == 0 ? PriceOf(p.BaseUnitId) : sizes.Min(PriceOf);
 
@@ -284,6 +291,11 @@ public sealed class TillService(
                 {
                     foreach (var u in p.Units.OrderByDescending(u => u.QuantityInBase))
                     {
+                        if (!PriceBook.HasQuantityPrices(Resolved(u.UnitId), places[p.Id], ServiceRules.Home(p.Areas, on)))
+                        {
+                            continue;
+                        }
+
                         var active = PriceBreaks.InForce(breakRows[(p.Id, u.UnitId)].Where(b => b.PriceListId == defaultList.Id), now);
                         if (active.Count > 0 && PriceOf(u.UnitId) is { } normal)
                         {

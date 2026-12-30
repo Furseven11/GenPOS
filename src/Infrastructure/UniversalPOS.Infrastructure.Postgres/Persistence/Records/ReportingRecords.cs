@@ -1,3 +1,5 @@
+using UniversalPOS.Domain.Catalog;
+
 namespace UniversalPOS.Infrastructure.Postgres.Persistence.Records;
 
 // Sprint 10 Step 2 part B: the rest of the devices' records, filed for the owner portal (schema `reporting`).
@@ -83,14 +85,27 @@ public sealed class CloudStockMovementRecord
     public Guid? DocumentId { get; set; }
     public string? Reason { get; set; }
     public Guid? ReversalOfId { get; set; }
+
+    /// <summary>The service whose stock changed (docs/SPRINT-39.md).</summary>
+    public BusinessArea Area { get; set; }
 }
 
-/// <summary>Stock of a product in a store: all its movements added up, written together with each of them.</summary>
+/// <summary>The services a branch runs, as its counters last said (docs/SPRINT-39.md). No row = never asked, every service.</summary>
+public sealed class CloudStoreServicesRecord
+{
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public BusinessArea Areas { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>Stock of a product in one service of a store: all its movements added up, written together with each of them.</summary>
 public sealed class CloudStockBalanceRecord
 {
     public Guid TenantId { get; set; }
     public Guid BranchId { get; set; }
     public Guid ProductId { get; set; }
+    public BusinessArea Area { get; set; }
     public decimal OnHand { get; set; }
     public decimal AverageCost { get; set; }
     public long MovementCount { get; set; }
@@ -121,6 +136,12 @@ public sealed class CloudPortalStockDocumentRecord
 
     /// <summary>Remarks on a delivery's lines: movement id to text (docs/SPRINT-32.md).</summary>
     public string? LineRemarks { get; set; }
+
+    /// <summary>The service it was made in; null for one from before docs/SPRINT-39.md.</summary>
+    public BusinessArea? Area { get; set; }
+
+    /// <summary>The service the goods went to, for a transfer between two services of the branch.</summary>
+    public BusinessArea? ToArea { get; set; }
 }
 
 /// <summary>A delivery the owner has not finished (docs/SPRINT-32.md): what was typed, nothing more. Gone once received or thrown away.</summary>
@@ -148,6 +169,7 @@ public sealed class CloudStockHoldRecord
 
     /// <summary>The stock movement of a sold piece; empty for a piece in the cart. Counts only until that movement is filed.</summary>
     public Guid MovementId { get; set; }
+    public BusinessArea Area { get; set; }
     public decimal Quantity { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
 }
@@ -165,12 +187,13 @@ public sealed class CloudStockRulesRecord
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
-/// <summary>Reorder level of a product in a store.</summary>
+/// <summary>Reorder level of a product in one service of a store.</summary>
 public sealed class CloudStockLevelRecord
 {
     public Guid TenantId { get; set; }
     public Guid BranchId { get; set; }
     public Guid ProductId { get; set; }
+    public BusinessArea Area { get; set; }
     public decimal ReorderLevel { get; set; }
     public long RowVersion { get; set; }
     public long Seq { get; set; }

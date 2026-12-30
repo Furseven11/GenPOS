@@ -58,7 +58,7 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
             StockStatusFilter.LowOrOut => $"({isOut} OR {isLow})",
             _ => "1",
         };
-        var from = $"FROM products p LEFT JOIN stock_balances b ON b.product_id = p.id AND b.branch_id = $branch WHERE {where}";
+        var from = $"FROM products p {BalanceJoin(query.Area)} WHERE {where}";
 
         var connection = db.Database.GetDbConnection();
         await db.Database.OpenConnectionAsync(cancellationToken);
@@ -67,14 +67,14 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
             // One scan: window totals over everything matching text and category, then the page of rows passing the status filter.
             int matching = 0, low = 0, outCount = 0;
             decimal total = 0m;
-            var rows = new List<(Guid Id, string Sku, string Name, Guid BaseUnit, Guid? Category, long OnHand, long Avg, long Value, long Reorder)>();
+            var rows = new List<(Guid Id, string Sku, string Name, Guid BaseUnit, Guid? Category, long OnHand, long Avg, long Value, long Reorder, BusinessArea Areas)>();
             parameters.Add(new SqliteParameter("$take", Math.Max(query.Take, 0)));
             var inner =
                 "SELECT p.id, p.sku, p.name, p.base_unit_id, p.category_id, COALESCE(b.on_hand, 0) AS on_hand, " +
                 "COALESCE(b.average_cost, 0) AS average_cost, COALESCE(b.value, 0) AS value, COALESCE(b.reorder_level, 0) AS reorder_level, " +
                 $"CASE WHEN {status} THEN 1 ELSE 0 END AS m, SUM(CASE WHEN {status} THEN 1 ELSE 0 END) OVER () AS matching, " +
                 $"SUM(CASE WHEN {isLow} THEN 1 ELSE 0 END) OVER () AS low, SUM(CASE WHEN {isOut} THEN 1 ELSE 0 END) OVER () AS out_count, " +
-                $"SUM(COALESCE(b.value, 0)) OVER () AS total, CASE WHEN {isOut} THEN 0 WHEN {isLow} THEN 1 ELSE 2 END AS level {from}";
+                $"SUM(COALESCE(b.value, 0)) OVER () AS total, CASE WHEN {isOut} THEN 0 WHEN {isLow} THEN 1 ELSE 2 END AS level, p.areas {from}";
             await using (var cmd = Command(connection, parameters,
                 $"SELECT * FROM ({inner}) ORDER BY m DESC, {(query.LowFirst ? "level, " : string.Empty)}name COLLATE NOCASE LIMIT $take"))
             await using (var r = await cmd.ExecuteReaderAsync(cancellationToken))
@@ -92,7 +92,7 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
                     }
 
                     rows.Add((Guid.Parse(r.GetString(0)), r.GetString(1), r.GetString(2), Guid.Parse(r.GetString(3)),
-                        r.IsDBNull(4) ? null : Guid.Parse(r.GetString(4)), r.GetInt64(5), r.GetInt64(6), r.GetInt64(7), r.GetInt64(8)));
+                        r.IsDBNull(4) ? null : Guid.Parse(r.GetString(4)), r.GetInt64(5), r.GetInt64(6), r.GetInt64(7), r.GetInt64(8), (BusinessArea)r.GetInt32(15)));
                 }
             }
 
@@ -119,8 +119,8 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
             var result = rows
                 .Select(x => new StockQueryRow(
                     packs.TryGetValue(x.Id, out var pack)
-                        ? new StockItem(x.Id, x.Sku, x.Name, x.BaseUnit, x.Category, pack.Unit, pack.Size / 10_000m)
-                        : new StockItem(x.Id, x.Sku, x.Name, x.BaseUnit, x.Category, null, 0m),
+                        ? new StockItem(x.Id, x.Sku, x.Name, x.BaseUnit, x.Category, pack.Unit, pack.Size / 10_000m, x.Areas)
+                        : new StockItem(x.Id, x.Sku, x.Name, x.BaseUnit, x.Category, null, 0m, x.Areas),
                     x.OnHand / 10_000m, x.Avg / 10_000m, x.Value / 10_000m, x.Reorder / 10_000m))
                 .ToList();
             return new StockQueryResult(result, matching, low, outCount, total);
@@ -134,6 +134,30 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
     /// <summary>The products (alias p) a business lists; the flags are numbers, never user text.</summary>
     internal static string AreaSql(AreaFilter area) => string.Create(CultureInfo.InvariantCulture,
         $"((p.areas & {(int)area.Show}) <> 0 OR (p.areas & {(int)area.Active}) = 0)");
+
+    /// <summary>
+    /// The stock (alias b) that counts for a product (alias p): of the service looked at (<see cref="ServiceRules.Place"/>), or of all services of the
+    /// branch together.
+    /// </summary>
+    internal static string BalanceJoin(AreaFilter? area)
+    {
+        if (area is null || !ServiceRules.IsOne(area.Show))
+        {
+            return "LEFT JOIN (SELECT product_id, SUM(on_hand) AS on_hand, SUM(value) AS value, SUM(reorder_level) AS reorder_level, "
+                + "CASE WHEN SUM(on_hand) > 0 THEN CAST(ROUND(SUM(value) * 10000.0 / SUM(on_hand)) AS INTEGER) ELSE MAX(average_cost) END AS average_cost "
+                + "FROM stock_balances WHERE branch_id = $branch GROUP BY product_id) b ON b.product_id = p.id";
+        }
+
+        return $"LEFT JOIN stock_balances b ON b.product_id = p.id AND b.branch_id = $branch AND b.area = {PlaceSql(area)}";
+    }
+
+    /// <summary><see cref="ServiceRules.Place"/> in SQL.</summary>
+    internal static string PlaceSql(AreaFilter area)
+    {
+        var (show, active) = ((int)area.Show, (int)(area.Active & BusinessArea.All));
+        return string.Create(CultureInfo.InvariantCulture, $"(CASE WHEN (p.areas & {show}) <> 0 THEN {show} WHEN (p.areas & {active}) <> 0 "
+            + $"THEN (p.areas & {active}) & -(p.areas & {active}) WHEN (p.areas & 15) <> 0 THEN (p.areas & 15) & -(p.areas & 15) ELSE 1 END)");
+    }
 
     private static DbCommand Command(DbConnection connection, List<SqliteParameter> parameters, string sql)
     {
@@ -177,9 +201,9 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
             .ToList();
     }
 
-    public async Task<StockBalance?> GetBalanceAsync(Guid branchId, Guid productId, CancellationToken cancellationToken = default) =>
-        await FreshAsync(db.StockBalances.Local.FirstOrDefault(b => b.BranchId == branchId && b.ProductId == productId), cancellationToken)
-        ?? await db.StockBalances.FirstOrDefaultAsync(b => b.BranchId == branchId && b.ProductId == productId, cancellationToken);
+    public async Task<StockBalance?> GetBalanceAsync(Guid branchId, Guid productId, BusinessArea area, CancellationToken cancellationToken = default) =>
+        await FreshAsync(db.StockBalances.Local.FirstOrDefault(b => b.BranchId == branchId && b.ProductId == productId && b.Area == area), cancellationToken)
+        ?? await db.StockBalances.FirstOrDefaultAsync(b => b.BranchId == branchId && b.ProductId == productId && b.Area == area, cancellationToken);
 
     public async Task<IReadOnlyList<StockBalance>> ListBalancesAsync(Guid branchId, IReadOnlyCollection<Guid>? productIds,
         CancellationToken cancellationToken = default)
@@ -200,10 +224,10 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
         return Merge(await query.ToListAsync(cancellationToken), b => b.BranchId == branchId);
     }
 
-    public async Task<IReadOnlyList<StockMovement>> ListMovementsAsync(Guid branchId, Guid productId, int take,
+    public async Task<IReadOnlyList<StockMovement>> ListMovementsAsync(Guid branchId, Guid productId, BusinessArea? area, int take,
         CancellationToken cancellationToken = default) =>
         await db.StockMovements.AsNoTracking()
-            .Where(m => m.BranchId == branchId && m.ProductId == productId)
+            .Where(m => m.BranchId == branchId && m.ProductId == productId && (area == null || m.Area == area))
             .OrderByDescending(m => m.OccurredAt)
             .Take(take)
             .ToListAsync(cancellationToken);
@@ -258,8 +282,9 @@ internal sealed class StockDocumentRepository(LocalDbContext db) : IStockDocumen
 
         if (area is not null)
         {
-            query = query.Where(d => !d.Lines.Any() || d.Lines.Any(l => db.Products.Any(p => p.Id == l.ProductId
-                && ((p.Areas & area.Show) != 0 || (p.Areas & area.Active) == 0))));
+            // Its own documents and transfers into it; older ones without a service by their items.
+            query = query.Where(d => d.Area != null ? d.Area == area.Show || d.ToArea == area.Show
+                : !d.Lines.Any() || d.Lines.Any(l => db.Products.Any(p => p.Id == l.ProductId && ((p.Areas & area.Show) != 0 || (p.Areas & area.Active) == 0))));
         }
 
         return await query.OrderByDescending(d => d.UpdatedAt).Take(take).ToListAsync(cancellationToken);

@@ -2,6 +2,7 @@
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.ManagePage"
              x:DataType="vm:ManageViewModel"
@@ -10,22 +11,33 @@
         <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="900" BindableLayout.ItemsSource="{Binding Services}">
             <BindableLayout.ItemTemplate>
                 <DataTemplate x:DataType="vm:ServiceCard">
-                    <Border Style="{StaticResource Card}" Padding="14,12,6,4">
-                        <VerticalStackLayout Spacing="10">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <Border Style="{StaticResource Card}" Padding="14,10">
+                        <VerticalStackLayout>
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinimumHeightRequest="48" BackgroundColor="Transparent"
+                                  SemanticProperties.Description="{Binding Title}">
                                 <Grid.GestureRecognizers>
-                                    <TapGestureRecognizer CommandParameter="{Binding Route}"
-                                                          Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:ManageViewModel}}, x:DataType=vm:ManageViewModel}" />
+                                    <TapGestureRecognizer CommandParameter="{Binding .}"
+                                                          Command="{Binding ToggleCommand, Source={RelativeSource AncestorType={x:Type vm:ManageViewModel}}, x:DataType=vm:ManageViewModel}" />
                                 </Grid.GestureRecognizers>
                                 <controls:AppIcon Name="{Binding Icon}" Look="Tile" Size="40" />
-                                <Label Grid.Column="1" Text="{Binding Title}" FontFamily="InterBold" FontSize="18" TextColor="{StaticResource Heading}" VerticalOptions="Center" />
+                                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                    <Label Text="{Binding Title}" FontFamily="InterBold" FontSize="18" TextColor="{StaticResource Heading}" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" IsVisible="{Binding IsClosed}" />
+                                </VerticalStackLayout>
+                                <controls:AppIcon Grid.Column="2" Name="{x:Static icons:Symbols.ExpandMore}" Rotation="{Binding ArrowTurn}" Size="24" VerticalOptions="Center" />
                             </Grid>
-                            <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Tools}">
+                            <FlexLayout Wrap="Wrap" Margin="0,10,0,0" BindableLayout.ItemsSource="{Binding Tools}" IsVisible="{Binding IsOpen}">
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="vm:ToolButton">
-                                        <Button Text="{Binding Title}" Style="{StaticResource SecondaryButton}" FontSize="15" MinimumHeightRequest="48" Padding="14,4"
-                                                Margin="0,0,8,8" FlexLayout.Shrink="0" CommandParameter="{Binding Route}"
-                                                Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:ManageViewModel}}, x:DataType=vm:ManageViewModel}" />
+                                        <VerticalStackLayout Spacing="6" Padding="2,8" MinimumHeightRequest="84" FlexLayout.Basis="25%" FlexLayout.Shrink="0"
+                                                             BackgroundColor="Transparent" SemanticProperties.Description="{Binding Title}">
+                                            <VerticalStackLayout.GestureRecognizers>
+                                                <TapGestureRecognizer CommandParameter="{Binding Route}"
+                                                                      Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:ManageViewModel}}, x:DataType=vm:ManageViewModel}" />
+                                            </VerticalStackLayout.GestureRecognizers>
+                                            <controls:AppIcon Name="{Binding Icon}" Look="Tile" Size="44" HorizontalOptions="Center" />
+                                            <Label Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="13" HorizontalTextAlignment="Center" LineBreakMode="TailTruncation" MaxLines="1" />
+                                        </VerticalStackLayout>
                                     </DataTemplate>
                                 </BindableLayout.ItemTemplate>
                             </FlexLayout>

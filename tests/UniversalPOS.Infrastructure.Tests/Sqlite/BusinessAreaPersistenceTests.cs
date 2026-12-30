@@ -169,9 +169,13 @@ public sealed class BusinessAreaPersistenceTests : IAsyncLifetime
         (await StockAsync(BusinessArea.Carinderia)).ShouldBe(["COLA", "PORK", "SOAP"]);
         (await StockAsync(BusinessArea.Store)).ShouldBe(["COLA", "SOAP"]);
 
-        // The product screen saves the details and the businesses together.
-        await DoAsync(sp => sp.GetRequiredService<ProductManagementHandler>().UpdateAsync(
+        // The product screen saves the details and the businesses together; a service with stock keeps the item until it is transferred.
+        Task SaveAsync() => DoAsync(sp => sp.GetRequiredService<ProductManagementHandler>().UpdateAsync(
             new UpdateProductCommand(soap, "Soap bar", null, ProductType.Stock, _vat, null, null, false, Areas: BusinessArea.Carinderia)));
+        (await Should.ThrowAsync<UniversalPOS.Application.Common.ValidationException>(SaveAsync)).Message.ShouldStartWith("Store still has 5 of Soap bar.");
+        await DoAsync(sp => sp.GetRequiredService<InventoryHandler>().SaveAsync(new EditStockDocumentCommand(null, StockDocumentType.ServiceTransfer, null, null, null, null,
+            [new StockLineInput(soap, _piece, 5)], Post: true, Area: BusinessArea.Store, ToArea: BusinessArea.Carinderia)));
+        await SaveAsync();
         (await StockAsync(BusinessArea.Store)).ShouldBe(["COLA"]);
         (await StockAsync(BusinessArea.Carinderia)).ShouldBe(["COLA", "PORK", "SOAP"]);
     }

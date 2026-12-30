@@ -21,7 +21,9 @@ internal sealed class FakeSharedStock : ISharedStockStore
 
     public Task DoneAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task<IReadOnlyDictionary<Guid, StockTotalDto>> LedgerTotalsAsync(Guid branchId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task MoveAsync(Guid movementId, Domain.Catalog.BusinessArea area, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task<IReadOnlyDictionary<Guid, StockTotalDto>> BalanceTotalsAsync(Guid branchId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<IReadOnlyDictionary<(Guid ProductId, Domain.Catalog.BusinessArea Area), StockTotalDto>> LedgerTotalsAsync(Guid branchId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    public Task<IReadOnlyDictionary<(Guid ProductId, Domain.Catalog.BusinessArea Area), StockTotalDto>> BalanceTotalsAsync(Guid branchId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 }

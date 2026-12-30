@@ -5,13 +5,18 @@
 
 <PageTitle>@GroupWords.Title(Kind) · TindahanMate</PageTitle>
 
-<a class="back" href="products"><Icon Name="arrow_back" /> Products</a>
+@if (IsBrand) { <a class="back" href="@Here.To("categories")"><Icon Name="arrow_back" /> Categories</a> }
 <div class="page-head">
     <div>
+        <ServiceLine />
         <h1 class="page-title">@GroupWords.Title(Kind)</h1>
-        <p class="muted">@(IsBrand ? "Who makes the product." : "Groups of products, such as Drinks or Feeds.") Shared by all your branches.</p>
+        <p class="muted">@(Here.InOne ? (IsBrand ? $"Brands of what {Here.Name} sells or uses." : $"Groups of what {Here.Name} sells or uses. A new one shows here only.")
+            : (IsBrand ? "Who makes the product." : "Groups of products, such as Drinks or Feeds.") + " Shared by all your branches.")</p>
     </div>
-    <a class="btn btn-primary" href="@Base/new" data-popup-link><Icon Name="add" /> Add @One</a>
+    <div class="button-row">
+        @if (!IsBrand) { <a class="btn btn-secondary" href="@Here.To("brands")">Brands</a> }
+        <a class="btn btn-primary" href="@Here.To(Base + "/new")" data-popup-link><Icon Name="add" /> Add @One</a>
+    </div>
 </div>
 
 @if (Deleted is not null)
@@ -23,21 +28,32 @@
 {
     @if (v.WithoutCategory > 0)
     {
-        <p class="alert alert--info alert--line"><Icon Name="products" /> <span><a href="products?category=@PortalServices.NoCategory">@GroupWords.Products(v.WithoutCategory)</a> @(v.WithoutCategory == 1 ? "has" : "have") no category yet. Open a category to put @(v.WithoutCategory == 1 ? "it" : "them") in.</span></p>
+        <p class="alert alert--info alert--line"><Icon Name="products" /> <span><a href="@Here.To("products?category=" + PortalServices.NoCategory)">@GroupWords.Products(v.WithoutCategory)</a> @(v.WithoutCategory == 1 ? "has" : "have") no category yet. Open a category to put @(v.WithoutCategory == 1 ? "it" : "them") in.</span></p>
     }
     <section class="card card--table">
         <div class="toolbar">
             <form method="get" action="@Base" class="filters" role="search">
                 <label for="show" class="sr-only">Which @Base to show</label>
-                <select id="show" name="show" class="input">
-                    <option value="">All @Base</option>
-                    <option value="used" selected="@v.UsedOnly">Only with products</option>
-                </select>
+                @if (Here.InOne)
+                {
+                    <input type="hidden" name="service" value="@PortalServices.Key(Here.Service!.Value)" />
+                    <select id="show" name="show" class="input" data-submit>
+                        <option value="">Used here</option>
+                        <option value="all" selected="@(!v.UsedOnly)">Also names not used yet</option>
+                    </select>
+                }
+                else
+                {
+                    <select id="show" name="show" class="input">
+                        <option value="">All @Base</option>
+                        <option value="used" selected="@v.UsedOnly">Only with products</option>
+                    </select>
+                }
                 <label for="q" class="sr-only">Search @Base</label>
                 <input id="q" name="q" type="search" class="input" value="@v.Search" placeholder="Name" maxlength="60" />
                 <button type="submit" class="btn btn-secondary">Show</button>
             </form>
-            <p class="toolbar-note"><strong>@Fmt.Count(v.Total)</strong> @(v.Total == 1 ? One : Base) @if (v.Search is not null || v.UsedOnly) { <a href="@Base">Show all</a> }</p>
+            <p class="toolbar-note"><strong>@Fmt.Count(v.Total)</strong> @(v.Total == 1 ? One : Base) @if (v.Search is not null || (v.UsedOnly && !Here.InOne)) { <a href="@Here.To(Base)">Show all</a> }</p>
         </div>
         <div class="table-wrap">
             @if (v.Rows.Count > 0) { <RowHint /> }
@@ -52,7 +68,7 @@
                 <tbody>
                     @if (v.Rows.Count == 0)
                     {
-                        <tr><td colspan="3" class="empty">@(v.Search is null && !v.UsedOnly ? $"No {Base} yet. Add one here or on a counter." : "Nothing matches.")</td></tr>
+                        <tr><td colspan="3" class="empty">@(v.Search is null && (!v.UsedOnly || Here.InOne) ? $"No {Base} yet{(Here.InOne ? " in " + Here.Name : string.Empty)}. Add one here or on a counter." : "Nothing matches.")</td></tr>
                     }
                     @foreach (var g in v.Rows)
                     {
@@ -61,10 +77,10 @@
                         <tr data-row="@g.Id" data-under="@g.ParentId">
                             <td class="@(under ? g.Path.Count == 1 ? "step-1" : "step-2" : null)">
                                 @if (g.Path.Count > 0 && !under) { <span class="muted">@(string.Join(" › ", g.Path)) › </span> }
-                                <a class="row-link" href="@Base/@g.Id" data-popup-link>@g.Name</a>
+                                <a class="row-link" href="@Here.To($"{Base}/{g.Id}")" data-popup-link>@g.Name</a>
                                 @if (!g.IsActive) { <div class="narrow muted small">Hidden</div> }
                             </td>
-                            <td class="num">@if (g.Products > 0 && !IsBrand) { <a href="products?category=@g.Id">@Fmt.Count(g.Products)</a> } else { @(g.Products == 0 ? "—" : Fmt.Count(g.Products)) }</td>
+                            <td class="num">@if (g.Products > 0 && !IsBrand) { <a href="@Here.To("products?category=" + g.Id)">@Fmt.Count(g.Products)</a> } else { @(g.Products == 0 ? "—" : Fmt.Count(g.Products)) }</td>
                             <td class="wide"><Badge Kind="@(g.IsActive ? "success" : "neutral")" Text="@(g.IsActive ? "Active" : "Hidden")" /></td>
                         </tr>
                     }
@@ -86,6 +102,9 @@
 @code {
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
 
     [SupplyParameterFromQuery(Name = "q")]
     private string? Search { get; set; }
@@ -110,8 +129,9 @@
     private string One => GroupWords.One(Kind);
 
     protected override async Task OnParametersSetAsync() =>
-        View = await Handler.ListAsync((await Auth).User.Actor(), Kind, Address.Text(Search), Show == "used", Address.Page(PageNo));
+        View = await Handler.ListAsync((await Auth).User.Actor(), Kind, Address.Text(Search), Here.InOne ? Show != "all" : Show == "used",
+            Address.Page(PageNo), Here.Service);
 
-    private string PageLink(int page) => $"{Base}?page={page}" + (View!.UsedOnly ? "&show=used" : string.Empty)
-        + (View.Search is { } q ? "&q=" + Uri.EscapeDataString(q) : string.Empty);
+    private string PageLink(int page) => Here.To($"{Base}?page={page}" + (Here.InOne ? View!.UsedOnly ? string.Empty : "&show=all" : View!.UsedOnly ? "&show=used" : string.Empty)
+        + (View.Search is { } q ? "&q=" + Uri.EscapeDataString(q) : string.Empty));
 }

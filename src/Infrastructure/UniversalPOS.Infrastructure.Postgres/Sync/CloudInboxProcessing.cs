@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Sync;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 
 namespace UniversalPOS.Infrastructure.Postgres.Sync;
@@ -114,7 +115,8 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
         {
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 SELECT reporting.file_stock_movement({m.Id}, {tenantId}, {branchId}, {m.ProductId}, {Cut(m.Type, 30)}, {m.QuantityDelta}, {m.UnitCost},
-                    {m.OccurredAt}, {m.DeviceId}, {m.UserId}, {m.UnitId}, {m.QuantityEntered}, {m.DocumentId}, {Cut(m.Reason, 30)}, {m.ReversalOfId})
+                    {m.OccurredAt}, {m.DeviceId}, {m.UserId}, {m.UnitId}, {m.QuantityEntered}, {m.DocumentId}, {Cut(m.Reason, 30)}, {m.ReversalOfId},
+                    {(int?)m.Area}::int)
                 """, cancellationToken);
         }
 
@@ -162,10 +164,16 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
         }
     }
 
-    public Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, decimal level, long rowVersion, DateTimeOffset receivedAt,
+    public Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, BusinessArea? area, decimal level, long rowVersion, DateTimeOffset receivedAt,
         CancellationToken cancellationToken = default) =>
         db.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT reporting.file_stock_level({tenantId}, {branchId}, {productId}, {level}, {rowVersion}, {receivedAt})", cancellationToken);
+            $"SELECT reporting.file_stock_level({tenantId}, {branchId}, {productId}, {level}, {rowVersion}, {receivedAt}, {(int?)area}::int)", cancellationToken);
+
+    public Task SetServicesAsync(Guid tenantId, Guid branchId, BusinessArea areas, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO reporting.store_services AS s (tenant_id, branch_id, areas, updated_at) VALUES ({tenantId}, {branchId}, {(int)areas}, {at})
+            ON CONFLICT (tenant_id, branch_id) DO UPDATE SET areas = excluded.areas, updated_at = excluded.updated_at WHERE s.updated_at <= excluded.updated_at
+            """, cancellationToken);
 
     public Task UpsertMasterAsync(CloudMasterRow r, CancellationToken cancellationToken = default) => InTransactionAsync(async () =>
     {

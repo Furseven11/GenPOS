@@ -10,23 +10,24 @@
 @if (NotFound)
 {
     <h1 class="page-title">@(IsBrand ? "Brand" : "Category") not found</h1>
-    <p><a href="@Base">Back to @Base</a></p>
+    <p><a href="@Here.To(Base)">Back to @Base</a></p>
 }
 else
 {
-    <a class="back" href="@Base"><Icon Name="arrow_back" /> @GroupWords.Title(Kind)</a>
+    <a class="back" href="@Here.To(Base)"><Icon Name="arrow_back" /> @GroupWords.Title(Kind)</a>
     <div class="page-head">
         <div>
+            <ServiceLine />
             <h1 class="page-title">@Heading</h1>
             <p class="muted">@Note</p>
         </div>
-        @if (Edit is { Group.Products: > 0 } && !IsBrand) { <a class="btn btn-secondary" href="products?category=@Id"><Icon Name="products" /> See its products</a> }
+        @if (Edit is { Group.Products: > 0 } && !IsBrand) { <a class="btn btn-secondary" href="@Here.To("products?category=" + Id)"><Icon Name="products" /> See its products</a> }
     </div>
 
     <PopupHead Title="@(Edit is null ? Heading : "Edit " + GroupWords.One(Kind))" Size="@(IsBrand ? null : "mid")">@Note</PopupHead>
     @if (Saved || Added)
     {
-        <p class="alert alert--ok" role="status"><Icon Name="success" /> <span><span data-popup-done>@DoneText</span> <a href="@Base/new">Add another @GroupWords.One(Kind)</a></span></p>
+        <p class="alert alert--ok" role="status"><Icon Name="success" /> <span><span data-popup-done>@DoneText</span> <a href="@Here.To(Base + "/new")">Add another @GroupWords.One(Kind)</a></span></p>
     }
 
     @if (Error is not null)
@@ -34,7 +35,7 @@ else
         <p class="alert alert--error" role="alert" data-popup-part>@Error</p>
     }
 
-    <form method="post" @formname="group" @onsubmit="SaveAsync" class="form card card--narrow" data-popup-part data-group-form="@Self" data-new-ids="@(HasMore ? string.Join(' ', NewIds.Skip(1)) : null)"
+    <form method="post" @formname="group" @onsubmit="SaveAsync" class="form card card--narrow" data-popup-part data-group-form="@Self" data-find="/@Here.To("categories/new?find=")" data-new-ids="@(HasMore ? string.Join(' ', NewIds.Skip(1)) : null)"
           data-without="@Without.Total" data-more="@(Without.Total > Without.Rows.Count ? "1" : null)">
         <AntiforgeryToken />
         <input type="hidden" name="id" value="@FormId" />
@@ -70,7 +71,7 @@ else
                         <div class="line" data-sub="@c.Id" data-had="@c.Products">
                             <div><strong>@c.Name</strong><span class="muted" data-sub-count>@GroupWords.Products(c.Products)</span></div>
                             <button type="button" class="btn btn-quiet needs-script" data-pick>Add products</button>
-                            <a class="line-end" href="@Base/@c.Id" data-popup-link aria-label="@($"Open {c.Name}")"><Icon Name="chevron_right" /></a>
+                            <a class="line-end" href="@Here.To($"{Base}/{c.Id}")" data-popup-link aria-label="@($"Open {c.Name}")"><Icon Name="chevron_right" /></a>
                         </div>
                     }
                     @foreach (var c in TypedSubs)
@@ -122,17 +123,20 @@ else
             </label>
         }
         <div class="button-row form-foot">
-            @if (Edit is not null) { <a class="popup-only popup-delete" href="@Base/@Id/delete" data-popup-link>Delete…</a> }
-            <a class="btn btn-secondary" href="@Base" data-popup-cancel>Cancel</a>
+            @if (Edit is not null) { <a class="popup-only popup-delete" href="@Here.To($"{Base}/{Id}/delete")" data-popup-link>Delete…</a> }
+            <a class="btn btn-secondary" href="@Here.To(Base)" data-popup-cancel>Cancel</a>
             <button type="submit" class="btn btn-primary">@(Edit is null ? Heading : "Save")</button>
         </div>
     </form>
-    @if (Edit is not null) { <DeleteLink Href="@($"{Base}/{Id}/delete")" What="@GroupWords.One(Kind)" /> }
+    @if (Edit is not null) { <DeleteLink Href="@Here.To($"{Base}/{Id}/delete")" What="@GroupWords.One(Kind)" /> }
 }
 
 @code {
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
 
     [CascadingParameter]
     private HttpContext Http { get; set; } = null!;
@@ -176,7 +180,7 @@ else
 
     private bool HasMore => !IsBrand && Edit?.CanHaveChildren != false;
 
-    private string Note => Edit is not { } known ? "Used by all your branches."
+    private string Note => Edit is not { } known ? Here.InOne ? $"It shows in {Here.Name}. Other services see it once one of their products is in it." : "Used by all your branches."
         : known.Children.Sum(c => c.Products) is > 0 and var below
             ? $"{(known.Group.Products > 0 ? GroupWords.Products(known.Group.Products) + ", and " : string.Empty)}{GroupWords.Products(below)} in its sub-categories. Used by all your branches."
             : $"{GroupWords.Products(known.Group.Products)}. Used by all your branches.";
@@ -220,7 +224,7 @@ else
         var actor = (await Auth).User.Actor();
         if (!IsBrand)
         {
-            Without = await Handler.PickAsync(actor, Address.Text(Find));
+            Without = await Handler.PickAsync(actor, Address.Text(Find), service: Here.Service);
         }
 
         if (Id is not { } id)
@@ -275,7 +279,7 @@ else
             }
             else
             {
-                await Handler.AddAsync(actor, Kind, FormId, form["name"], parent, more);
+                await Handler.AddAsync(actor, Kind, FormId, form["name"], parent, more, Here.InOne ? Here.Service : null);
             }
         }
         catch (PortalCatalogException ex)
@@ -284,7 +288,7 @@ else
             return;
         }
 
-        Nav.NavigateTo($"{Base}/{Self}?{(Edit is null ? "added" : "saved")}=1" + (TypedSubs.Count > 0 ? $"&subs={TypedSubs.Count}" : string.Empty)
-            + (TypedPuts.Count > 0 ? $"&products={TypedPuts.Count}" : string.Empty));
+        Nav.NavigateTo(Here.To($"{Base}/{Self}?{(Edit is null ? "added" : "saved")}=1" + (TypedSubs.Count > 0 ? $"&subs={TypedSubs.Count}" : string.Empty)
+            + (TypedPuts.Count > 0 ? $"&products={TypedPuts.Count}" : string.Empty)));
     }
 }

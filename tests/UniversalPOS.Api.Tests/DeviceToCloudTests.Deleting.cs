@@ -83,7 +83,7 @@ public sealed partial class DeviceToCloudTests
         (await CountAsync("SELECT COUNT(*) FROM reporting.sale_lines WHERE product_id = @id", item)).ShouldBe(1);
         (await PortalAsync(ids.TenantId, (sp, actor) => sp.GetRequiredService<PortalCatalogHandler>().ListAsync(actor, new PortalItemFilter(), 1))).Rows
             .ShouldNotContain(r => r.Id == item);
-        await PortalAsync(ids.TenantId, (sp, actor) => Should.ThrowAsync<PortalNotFoundException>(() => sp.GetRequiredService<PortalCatalogHandler>().GetAsync(actor, item)));
+        await PortalAsync(ids.TenantId, (sp, actor) => Should.ThrowAsync<PortalNotFoundException>(() => sp.GetRequiredService<PortalCatalogHandler>().GetAsync(actor, item, null)));
     }
 
     [Fact]

@@ -115,12 +115,12 @@ internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQuer
     {
         var onHand = await db.StockMovements.AsNoTracking()
             .Where(m => m.TenantId == tenantId && (storeId == null || m.BranchId == storeId))
-            .GroupBy(m => new { m.BranchId, m.ProductId })
-            .Select(g => new { g.Key.BranchId, g.Key.ProductId, OnHand = g.Sum(m => m.QuantityDelta), Last = g.Max(m => (DateTimeOffset?)m.OccurredAt) })
+            .GroupBy(m => new { m.BranchId, m.ProductId, m.Area })
+            .Select(g => new { g.Key.BranchId, g.Key.ProductId, g.Key.Area, OnHand = g.Sum(m => m.QuantityDelta), Last = g.Max(m => (DateTimeOffset?)m.OccurredAt) })
             .ToListAsync(cancellationToken);
         var levels = await db.StockLevels.AsNoTracking()
             .Where(l => l.TenantId == tenantId && (storeId == null || l.BranchId == storeId) && l.ReorderLevel > 0)
-            .Select(l => new { l.BranchId, l.ProductId, l.ReorderLevel })
+            .Select(l => new { l.BranchId, l.ProductId, l.Area, l.ReorderLevel })
             .ToListAsync(cancellationToken);
         var products = await (from p in db.Products.AsNoTracking()
                               join u in db.Units.AsNoTracking() on p.BaseUnitId equals u.Id into us
@@ -132,21 +132,21 @@ internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQuer
             .Select(b => new { b.Id, b.Name }) // no other column: a support visit may not read them
             .ToDictionaryAsync(b => b.Id, b => b.Name, cancellationToken);
 
-        var keys = onHand.Select(o => (o.BranchId, o.ProductId)).Union(levels.Select(l => (l.BranchId, l.ProductId))).Distinct();
+        var keys = onHand.Select(o => (o.BranchId, o.ProductId, o.Area)).Union(levels.Select(l => (l.BranchId, l.ProductId, l.Area))).Distinct();
         var rows = new List<PortalStockRow>();
-        foreach (var (branch, product) in keys)
+        foreach (var (branch, product, area) in keys)
         {
             if (!stores.TryGetValue(branch, out var storeName) || !products.TryGetValue(product, out var p) || !p.IsActive)
             {
                 continue;
             }
 
-            var o = onHand.FirstOrDefault(x => x.BranchId == branch && x.ProductId == product);
-            var l = levels.FirstOrDefault(x => x.BranchId == branch && x.ProductId == product);
-            rows.Add(new PortalStockRow(branch, storeName, product, p.Sku, p.Name, p.Unit, o?.OnHand ?? 0, l?.ReorderLevel ?? 0, o?.Last));
+            var o = onHand.FirstOrDefault(x => x.BranchId == branch && x.ProductId == product && x.Area == area);
+            var l = levels.FirstOrDefault(x => x.BranchId == branch && x.ProductId == product && x.Area == area);
+            rows.Add(new PortalStockRow(branch, storeName, product, p.Sku, p.Name, p.Unit, o?.OnHand ?? 0, l?.ReorderLevel ?? 0, o?.Last) { Service = area });
         }
 
-        return rows.OrderBy(r => r.StoreName).ThenBy(r => r.Name).ToList();
+        return rows.OrderBy(r => r.StoreName).ThenBy(r => r.Name).ThenBy(r => r.Service).ToList();
     }
 
     public async Task<(IReadOnlyList<PortalParty> Parties, IReadOnlyList<PortalLedgerLine> Lines)> LedgerAsync(Guid tenantId, string kind,
@@ -316,7 +316,54 @@ internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQuer
                    x.bare_quantity, x.bare_net, CASE WHEN b.average_cost > 0 THEN b.average_cost END AS average_cost
             FROM sums x
             LEFT JOIN reporting.products p ON p.tenant_id = {tenantId} AND p.id = x.product_id
-            LEFT JOIN reporting.stock_balances b ON b.tenant_id = {tenantId} AND b.branch_id = x.branch_id AND b.product_id = x.product_id
+            LEFT JOIN LATERAL (
+                SELECT s.average_cost FROM reporting.stock_balances s
+                WHERE s.tenant_id = {tenantId} AND s.branch_id = x.branch_id AND s.product_id = x.product_id AND s.average_cost > 0
+                ORDER BY s.area = CASE x.kind WHEN 2 THEN 4 WHEN 1 THEN 2 ELSE 1 END DESC, s.area LIMIT 1) b ON true
+            """).ToListAsync(cancellationToken);
+    }
+
+    // The service of a sale line, as SoldBy and PortalBusinesses.One: food by the order on the sale, the Sell till's goods by the product.
+    public async Task<IReadOnlyList<PortalServiceSales>> ServiceTotalsAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc, PortalSoldBy by,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        var (from, to) = (fromUtc.ToUniversalTime(), toUtc.ToUniversalTime());
+        return await db.Database.SqlQuery<PortalServiceSales>($"""
+            SELECT CASE WHEN s.order_code IS NOT NULL THEN 4 WHEN s.order_type IS NOT NULL AND s.order_type <> 'None' THEN 2
+                        WHEN s.branch_id = ANY({by.GadgetsOnlyStores}) OR (s.branch_id = ANY({by.SplitStores}) AND l.product_id = ANY({by.GadgetProducts})) THEN 8
+                        ELSE 1 END AS service, count(DISTINCT s.id)::int AS sales, sum(l.net) AS amount
+            FROM reporting.sales s JOIN reporting.sale_lines l ON l.tenant_id = s.tenant_id AND l.sale_id = s.id
+            WHERE s.tenant_id = {tenantId} AND ({storeId}::uuid IS NULL OR s.branch_id = {storeId}) AND s.voided_at IS NULL
+              AND s.occurred_at >= {from} AND s.occurred_at < {to}
+            GROUP BY 1
+            """).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<PortalServiceSale>> ServiceSalesAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc, PortalSoldBy by, int max,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        var (from, to, service) = (fromUtc.ToUniversalTime(), toUtc.ToUniversalTime(), (int)by.Business);
+        return await db.Database.SqlQuery<PortalServiceSale>($"""
+            WITH parts AS (
+                SELECT s.id, CASE WHEN s.order_code IS NOT NULL THEN 4 WHEN s.order_type IS NOT NULL AND s.order_type <> 'None' THEN 2
+                                  WHEN s.branch_id = ANY({by.GadgetsOnlyStores}) OR (s.branch_id = ANY({by.SplitStores}) AND l.product_id = ANY({by.GadgetProducts})) THEN 8
+                                  ELSE 1 END AS service, l.net
+                FROM reporting.sales s LEFT JOIN reporting.sale_lines l ON l.tenant_id = s.tenant_id AND l.sale_id = s.id
+                WHERE s.tenant_id = {tenantId} AND ({storeId}::uuid IS NULL OR s.branch_id = {storeId}) AND s.occurred_at >= {from} AND s.occurred_at < {to}),
+            whole AS (
+                SELECT id, bit_or(service) AS services, sum(net) FILTER (WHERE service = {service}) AS net, count(*) FILTER (WHERE service = {service}) AS lines
+                FROM parts GROUP BY id HAVING {service} = 0 OR (bit_or(service) & {service}) <> 0)
+            SELECT s.id, s.number, s.series_number, s.occurred_at, b.name AS store_name, coalesce(d.device_name, '?') AS device_name,
+                   CASE WHEN {service} = 0 OR w.services = {service} THEN s.total ELSE w.net END AS amount,
+                   CASE WHEN {service} = 0 OR w.services = {service} THEN s.discounts ELSE 0 END AS discounts,
+                   CASE WHEN {service} = 0 OR w.services = {service} THEN s.line_count ELSE w.lines END::int AS lines,
+                   w.services, s.order_type, s.order_code, s.voided_at, s.void_number
+            FROM whole w JOIN reporting.sales s ON s.tenant_id = {tenantId} AND s.id = w.id
+            JOIN organization.branches b ON b.id = s.branch_id
+            LEFT JOIN identity.devices d ON d.id = s.device_id
+            ORDER BY s.occurred_at DESC, s.id DESC LIMIT {Math.Clamp(max, 1, 1000)}
             """).ToListAsync(cancellationToken);
     }
 

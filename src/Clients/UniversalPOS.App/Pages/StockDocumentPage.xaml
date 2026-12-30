@@ -9,6 +9,7 @@
     <ScrollView>
         <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="700">
             <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
+            <Label Text="{Binding PlaceText}" Style="{StaticResource Caption}" IsVisible="{Binding HasPlace}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
 
@@ -99,6 +100,7 @@
             </VerticalStackLayout>
             <Label Text="{Binding SlipText}" FontFamily="monospace" IsVisible="{Binding HasSlip}" />
             <Button Text="Print the cash slip again" Style="{StaticResource SecondaryButton}" Command="{Binding PrintSlipAgainCommand}" IsVisible="{Binding HasSlip}" />
+            <Button Text="Receive another delivery" Command="{Binding StartAnotherCommand}" IsVisible="{Binding CanStartAnother}" />
             <Button Text="Reverse this document" Style="{StaticResource SecondaryButton}" Command="{Binding ReverseCommand}" IsVisible="{Binding CanReverse}" />
         </VerticalStackLayout>
     </ScrollView>

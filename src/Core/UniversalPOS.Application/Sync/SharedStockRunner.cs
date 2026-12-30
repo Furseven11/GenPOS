@@ -5,6 +5,7 @@ using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Contracts.Sync;
+using UniversalPOS.Domain.Catalog;
 
 namespace UniversalPOS.Application.Sync;
 
@@ -46,8 +47,8 @@ internal static class SharedStockRunner
                 {
                     pulled += await WriteAsync(scopes, async (sp, t) =>
                     {
-                        var added = await sp.GetRequiredService<SharedStockApplier>().ApplyAsync(tenantId, branchId, steps.LastOrDefault() ?? [], response.Costs,
-                            response.Levels, t);
+                        var added = await sp.GetRequiredService<SharedStockApplier>().ApplyAsync(tenantId, branchId, steps.LastOrDefault() ?? [],
+                            response.ServiceCosts ?? response.Costs, response.ServiceLevels ?? response.Levels, t);
                         await sp.GetRequiredService<ISharedStockStore>().SetCursorAsync(Stream, response.Cursor, clock.UtcNow, t);
                         return added;
                     }, ct);
@@ -139,6 +140,11 @@ internal static class SharedStockRunner
             return false;
         }
 
+        if (server.ServiceTotals is null)
+        {
+            return false; // a server from before services: it can't be compared
+        }
+
         var differs = false;
         var compared = false;
         await sp.GetRequiredService<IUnitOfWork>().ExecuteLowAsync(async t =>
@@ -153,8 +159,9 @@ internal static class SharedStockRunner
             compared = true;
             await sp.GetRequiredService<SharedStockApplier>().RebuildAsync(branchId, t);
             var here = await store.LedgerTotalsAsync(branchId, t);
-            var there = server.Totals.Where(x => x.MovementCount > 0).ToDictionary(x => x.ProductId);
-            differs = here.Count != there.Count || here.Values.Any(h => !there.TryGetValue(h.ProductId, out var s) || s.OnHand != h.OnHand || s.MovementCount != h.MovementCount);
+            var there = server.ServiceTotals.Where(x => x.MovementCount > 0 && Enum.TryParse<BusinessArea>(x.Area, out _))
+                .ToDictionary(x => (x.ProductId, Enum.Parse<BusinessArea>(x.Area!)));
+            differs = here.Count != there.Count || here.Any(h => !there.TryGetValue(h.Key, out var s) || s.OnHand != h.Value.OnHand || s.MovementCount != h.Value.MovementCount);
             if (differs)
             {
                 await store.SetCursorAsync(Stream, 0, clock.UtcNow, t);
@@ -162,9 +169,9 @@ internal static class SharedStockRunner
             else
             {
                 var stock = sp.GetRequiredService<IStockRepository>();
-                foreach (var b in (await stock.ListBalancesAsync(branchId, null, t)).Where(b => there.TryGetValue(b.ProductId, out var s) && s.AverageCost != b.AverageCost.Amount))
+                foreach (var b in (await stock.ListBalancesAsync(branchId, null, t)).Where(b => there.TryGetValue((b.ProductId, b.Area), out var s) && s.AverageCost != b.AverageCost.Amount))
                 {
-                    (await stock.GetBalanceAsync(branchId, b.ProductId, t))?.AdoptCost(new Domain.Common.Money(there[b.ProductId].AverageCost), clock.UtcNow);
+                    (await stock.GetBalanceAsync(branchId, b.ProductId, b.Area, t))?.AdoptCost(new Domain.Common.Money(there[(b.ProductId, b.Area)].AverageCost), clock.UtcNow);
                 }
             }
 

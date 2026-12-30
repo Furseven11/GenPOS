@@ -76,7 +76,48 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     /// <summary>The businesses that are on; asked only when there are several (docs/SPRINT-15.md).</summary>
     public ObservableCollection<AreaChoice> Areas { get; } = [];
 
-    public bool AsksAreas => Areas.Count > 1;
+    public bool AsksAreas => AppChrome.Current?.Businesses.Count > 1;
+
+    /// <summary>A new product opened in a service is of that service; only the others are asked (docs/SPRINT-39.md).</summary>
+    private bool AsksOthers => IsNew && Area is not null;
+
+    public string AreasText => AsksOthers ? $"Also used in (it is in {BusinessAreas.Title(Area!.Value)}; tick the others that use it too)" : "Used in (every service that sells or uses it)";
+
+    public string AreasNote => "Each service has its own stock and can have its own price. A service you add starts with no stock: receive it there, or move some from another service.";
+
+    /// <summary>Whose price and stock the page shows: the service it was opened in, else the product's first one.</summary>
+    private BusinessArea? _service;
+
+    [ObservableProperty]
+    public partial string PriceTitle { get; set; } = "Price";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPriceNote))]
+    public partial string PriceNote { get; set; } = string.Empty;
+
+    public bool HasPriceNote => PriceNote.Length > 0;
+
+    [ObservableProperty]
+    public partial string StockTitle { get; set; } = "Stock at this branch";
+
+    /// <summary>"In other services: Store 36 PC".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStockOthers))]
+    public partial string StockOthers { get; set; } = string.Empty;
+
+    public bool HasStockOthers => StockOthers.Length > 0;
+
+    /// <summary>There is another service to move some to.</summary>
+    [ObservableProperty]
+    public partial bool CanMove { get; set; }
+
+    public string FirstPriceText => AsksAreas ? "Price for all branches (optional). The other services use it until you set theirs." : "Price for all branches (optional)";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBreaksNote))]
+    public partial string BreaksNote { get; set; } = string.Empty;
+
+    public bool HasBreaksNote => BreaksNote.Length > 0;
 
     /// <summary>The product's businesses as saved, or where a new product goes.</summary>
     private BusinessArea _areas;
@@ -233,7 +274,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
         var serials = AddSerials.IsOn ? AddSerials.Texts : null;
         var saved = await RunAsync((sp, approvalId) => sp.GetRequiredService<InventoryHandler>()
-            .AddStockAsync(new AddStockCommand(id, unit.Id, quantity, cost, serials, approvalId)));
+            .AddStockAsync(new AddStockCommand(id, unit.Id, quantity, cost, serials, approvalId, _service)));
         if (saved is null)
         {
             return;
@@ -248,7 +289,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
     [RelayCommand]
     private Task CorrectStockAsync() => ProductId is { } id
-        ? navigator.GoToAsync(Routes.StockDocument, AreaQuery.With(Area, (Routes.TypeParameter, UniversalPOS.Domain.Inventory.StockDocumentType.Adjustment),
+        ? navigator.GoToAsync(Routes.StockDocument, AreaQuery.With(_service, (Routes.TypeParameter, UniversalPOS.Domain.Inventory.StockDocumentType.Adjustment),
             (Routes.ProductParameter, id)))
         : Task.CompletedTask;
 
@@ -464,15 +505,8 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     public async Task LoadAsync(Guid? productId, string? barcode, BusinessArea? area = null, ProductType? type = null, bool addStock = false)
     {
         Area = area;
-        foreach (var hub in Areas.Count == 0 ? AppChrome.Current?.Businesses ?? [] : [])
-        {
-            var choice = new AreaChoice(hub);
-            choice.PropertyChanged += (_, _) => _areasFollowType &= _showingAreas;
-            Areas.Add(choice);
-        }
-
-        OnPropertyChanged(nameof(AsksAreas));
         ProductId = productId;
+        ListAreas();
         CanManage = session.Current?.Has(Permissions.CatalogManage) == true;
         CanSetPrices = session.Current?.Has(Permissions.PricesManage) == true || CanManage;
         CanReceive = session.Current?.Has(Permissions.InventoryReceive) == true;
@@ -485,7 +519,12 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
             var taxes = await setup.ListTaxCategoriesAsync();
             var categories = await setup.ListCategoriesAsync();
             var brands = await setup.ListBrandsAsync();
-            var details = productId is { } id ? await sp.GetRequiredService<ProductLookup>().GetDetailsAsync(id) : null;
+            var details = productId is { } id ? await sp.GetRequiredService<ProductLookup>().GetDetailsAsync(id, service: area) : null;
+
+            // The categories this service uses come first; the others can still be picked.
+            var here = AsksAreas && (area ?? details?.Service) is { } service
+                ? (await sp.GetRequiredService<ItemCategories>().OfServiceAsync(service)).Select(c => c.Id).ToHashSet() : [];
+            categories = [.. categories.OrderBy(c => !here.Contains(c.Id))];
             return (units, taxes, categories, brands, details);
         });
         if (data.units is null || data.taxes is null || data.categories is null || data.brands is null)
@@ -545,6 +584,16 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     {
         Sku = d.Sku;
         _areasFollowType = false;
+        _service = d.Service;
+        var several = AsksAreas;
+        PriceTitle = several ? $"Price in {BusinessAreas.Title(d.Service)}" : "Price";
+        PriceNote = several && d.OwnPrice ? "Changing it here changes it only here. The other services keep their price."
+            : several && BusinessAreas.Each(d.Areas).Skip(1).Any() ? "Every service that uses it starts with this price." : string.Empty;
+        StockTitle = several ? $"Stock in {BusinessAreas.Title(d.Service)}" : "Stock at this branch";
+        BreaksNote = several && ServiceRules.Home(d.Areas) is var home && home != d.Service
+            ? $"These belong to {BusinessAreas.Title(home)}. {BusinessAreas.Title(d.Service)} uses them only while it has no price of its own." : string.Empty;
+        CanMove = several && session.Current?.Has(Permissions.InventoryTransfer) == true;
+        ListAreas();
         ShowAreas(d.Areas);
         _receiptNameEdited = true;
         Name = d.Name;
@@ -604,6 +653,25 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         }
     }
 
+    private void ListAreas()
+    {
+        var hubs = (AppChrome.Current?.Businesses ?? []).Where(h => !AsksOthers || h.Area != Area).ToList();
+        if (!Areas.Select(a => a.Area).SequenceEqual(hubs.Select(h => h.Area)))
+        {
+            Areas.Clear();
+            foreach (var hub in hubs)
+            {
+                var choice = new AreaChoice(hub);
+                choice.PropertyChanged += (_, _) => _areasFollowType &= _showingAreas;
+                Areas.Add(choice);
+            }
+        }
+
+        OnPropertyChanged(nameof(AsksAreas));
+        OnPropertyChanged(nameof(AreasText));
+        OnPropertyChanged(nameof(FirstPriceText));
+    }
+
     private void ShowAreas(BusinessArea areas)
     {
         _areas = areas;
@@ -626,7 +694,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
         var shown = Areas.Aggregate(BusinessArea.None, (all, c) => all | c.Area);
         var chosen = Areas.Where(c => c.IsOn).Aggregate(BusinessArea.None, (all, c) => all | c.Area);
-        return chosen == BusinessArea.None ? BusinessArea.None : chosen | (_areas & ~shown);
+        return chosen == BusinessArea.None && !AsksOthers ? BusinessArea.None : chosen | (_areas & ~shown);
     }
 
     private static string PriceLine(ProductUnitDetails u)
@@ -646,7 +714,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
             return;
         }
 
-        var d = await RunAsync((sp, _) => sp.GetRequiredService<ProductLookup>().GetDetailsAsync(id));
+        var d = await RunAsync((sp, _) => sp.GetRequiredService<ProductLookup>().GetDetailsAsync(id, service: Area));
         if (d is not null)
         {
             Show(d);
@@ -665,9 +733,16 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
             return;
         }
 
-        var map = await RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Inventory.InventoryQueries>().OnHandAsync([id]));
-        if (map is not null && map.TryGetValue(id, out var onHand))
+        var (service, several) = (_service, AsksAreas);
+        var found = await RunAsync(async (sp, _) =>
         {
+            var queries = sp.GetRequiredService<UniversalPOS.Application.Inventory.InventoryQueries>();
+            var here = (await queries.OnHandAsync([id], area: service)).GetValueOrDefault(id);
+            return here is null ? null : new StockFound(here, several ? (await queries.GetProductStockAsync(id, 1, area: service)).OtherServices : null);
+        });
+        if (found?.Here is { } onHand)
+        {
+            StockOthers = found.Others is { } others ? $"In other services: {others}" : string.Empty;
             StockText = onHand.OnHandText;
             StockStatusText = onHand.Status switch
             {
@@ -684,6 +759,8 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         }
     }
 
+    private sealed record StockFound(UniversalPOS.Application.Inventory.OnHandSummary Here, string? Others);
+
     [ObservableProperty]
     public partial bool HasStock { get; set; }
 
@@ -698,7 +775,12 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
     [RelayCommand]
     private Task OpenStockAsync() => ProductId is { } id
-        ? navigator.GoToAsync(Routes.StockItem, new Dictionary<string, object> { [Routes.IdParameter] = id })
+        ? navigator.GoToAsync(Routes.StockItem, AreaQuery.With(_service, (Routes.IdParameter, id)))
+        : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task MoveStockAsync() => ProductId is { } id
+        ? navigator.GoToAsync(Routes.ServiceMove, AreaQuery.With(_service, (Routes.ProductParameter, id)))
         : Task.CompletedTask;
 
     private async Task LoadBreaksAsync()
@@ -1178,7 +1260,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
         var forStore = storeList ?? PriceForThisStore;
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<PriceManagementHandler>().SetPriceAsync(
-                new SetPriceCommand(id, unit.Id, amount, from, forStore, approvalId))) != Guid.Empty)
+                new SetPriceCommand(id, unit.Id, amount, from, forStore, approvalId, _service))) != Guid.Empty)
         {
             IsPricing = false;
             await ReloadAsync();

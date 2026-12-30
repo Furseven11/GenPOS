@@ -77,6 +77,10 @@ public sealed partial class DeviceToCloudTests
         (await sp.GetRequiredService<LocalDbContext>().StockBalances.AsNoTracking().ToListAsync())
             .ToDictionary(b => b.ProductId, b => (b.OnHand.Value, b.AverageCost.Amount, b.MovementCount)));
 
+    private static Task<Dictionary<(Guid, BusinessArea), (decimal OnHand, decimal Cost, long Count)>> StockByServiceAsync(ServiceProvider device) => In(device, async sp =>
+        (await sp.GetRequiredService<LocalDbContext>().StockBalances.AsNoTracking().ToListAsync())
+            .ToDictionary(b => (b.ProductId, b.Area), b => (b.OnHand.Value, b.AverageCost.Amount, b.MovementCount)));
+
     private async Task SyncAllAsync(params ServiceProvider[] devices)
     {
         // Up from every till, then down on every till.
@@ -95,13 +99,13 @@ public sealed partial class DeviceToCloudTests
     private async Task ShouldAgreeAsync(Guid branch, params ServiceProvider[] devices)
     {
         await using var all = new Infrastructure.Postgres.Persistence.CloudDbContext(UniversalPOS.TestSupport.CloudTestDatabase.CloudOptions(factory.ConnectionString));
-        var server = await all.StockBalances.AsNoTracking().Where(b => b.BranchId == branch).ToDictionaryAsync(b => b.ProductId, b => (b.OnHand, b.AverageCost, b.MovementCount));
-        var sums = await all.StockMovements.AsNoTracking().Where(m => m.BranchId == branch).GroupBy(m => m.ProductId)
-            .Select(g => new { g.Key, Sum = g.Sum(m => m.QuantityDelta) }).ToDictionaryAsync(g => g.Key, g => g.Sum);
+        var server = await all.StockBalances.AsNoTracking().Where(b => b.BranchId == branch).ToDictionaryAsync(b => (b.ProductId, b.Area), b => (b.OnHand, b.AverageCost, b.MovementCount));
+        var sums = await all.StockMovements.AsNoTracking().Where(m => m.BranchId == branch).GroupBy(m => new { m.ProductId, m.Area })
+            .Select(g => new { g.Key, Sum = g.Sum(m => m.QuantityDelta) }).ToDictionaryAsync(g => (g.Key.ProductId, g.Key.Area), g => g.Sum);
         server.ToDictionary(x => x.Key, x => x.Value.OnHand).ShouldBe(sums, ignoreOrder: true);
         foreach (var device in devices)
         {
-            (await StockOfAsync(device)).ShouldBe(server, ignoreOrder: true);
+            (await StockByServiceAsync(device)).ShouldBe(server, ignoreOrder: true);
             var ledger = await In(device, sp => sp.GetRequiredService<ISharedStockStore>().LedgerTotalsAsync(branch));
             ledger.ToDictionary(x => x.Key, x => x.Value.OnHand).ShouldBe(sums, ignoreOrder: true);
         }
@@ -142,6 +146,69 @@ public sealed partial class DeviceToCloudTests
         (await CountAsync("SELECT COUNT(*) FROM reporting.stock_movements WHERE tenant_id = @id AND (device_id IS NULL OR user_id IS NULL OR unit_id IS NULL OR document_id IS NULL)",
             ids.TenantId)).ShouldBe(0);
         (await In(laptop, sp => sp.GetRequiredService<StockFreshnessHandler>().GetAsync())).UpdatedAt.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task Stock_and_prices_of_each_service_are_the_same_on_every_till_and_on_the_portal()
+    {
+        var (a, code, ids) = await LinkedBusinessAsync("SV");
+        var (item, pc) = await NewStockItemAsync(a, "500009");
+        await SyncAllAsync(a);
+        var b = await JoinTillAsync(code, "MAIN", "sel");
+        foreach (var till in new[] { a, b })
+        {
+            await In(till, sp => sp.GetRequiredService<Application.Licensing.StoreModulesHandler>()
+                .SaveAsync(new Application.Licensing.SaveStoreModulesCommand(new Domain.Licensing.StoreModuleChoice(true, true, false, false, false))));
+        }
+
+        // One till gives it to the Carinderia, with a price of its own; the other one sells it there.
+        await StockAsync(a, StockDocumentType.Delivery, item, pc, 24m, 30m);
+        await In(a, sp => sp.GetRequiredService<ProductManagementHandler>().AddToAreaAsync(new AddToAreaCommand([item], BusinessArea.Carinderia)));
+        await In(a, sp => sp.GetRequiredService<PriceManagementHandler>().SetPriceAsync(new SetPriceCommand(item, pc, 60m, Service: BusinessArea.Carinderia)));
+        await In(a, sp => sp.GetRequiredService<InventoryHandler>().SaveAsync(new EditStockDocumentCommand(null, StockDocumentType.ServiceTransfer, null, null, null, null,
+            [new StockLineInput(item, pc, 10m)], true, Area: BusinessArea.Store, ToArea: BusinessArea.Carinderia)));
+        await SyncAllAsync(a, b);
+        var dineIn = await In(b, async sp =>
+        {
+            await sp.GetRequiredService<ShiftHandler>().OpenAsync(new OpenShiftCommand(1000m));
+            var sale = await sp.GetRequiredService<CheckoutHandler>().CompleteAsync(new CompleteSaleCommand(
+                new CartInput(PriceMode.Auto, [new CartLineInput(item, pc, 2m)], OrderType: OrderType.DineIn), [new TenderInput("CASH", 120m)]));
+            return sale.SaleId;
+        });
+        await SellOneItemAsync(b, item, pc, 1m);
+        var wrong = await In(b, async sp => (await sp.GetRequiredService<CheckoutHandler>().CompleteAsync(new CompleteSaleCommand(
+            new CartInput(PriceMode.Auto, [new CartLineInput(item, pc, 1m)], OrderType: OrderType.TakeOut), [new TenderInput("CASH", 60m)]))).SaleId);
+        await In(b, sp => sp.GetRequiredService<CheckoutHandler>().VoidAsync(new VoidSaleCommand(wrong, "Wrong item")));
+        await SyncAllAsync(a, b);
+        await In(b, sp => sp.GetRequiredService<ReturnHandler>().ReturnAsync(new ReturnSaleCommand(dineIn, [new ReturnLineInput(1, 1m)], "CASH", "Not opened")));
+        await SyncAllAsync(a, b);
+        await ShouldAgreeAsync(ids.BranchId, a, b);
+        (await StockByServiceAsync(a))[(item, BusinessArea.Store)].OnHand.ShouldBe(13m);
+        (await StockByServiceAsync(a))[(item, BusinessArea.Carinderia)].OnHand.ShouldBe(9m);
+
+        // The owner sends some back on the portal and changes the Store's price only.
+        await PortalAsync(ids.TenantId, async (sp, actor) =>
+        {
+            var stock = sp.GetRequiredService<Application.Portal.PortalStockHandler>();
+            (await stock.ItemAsync(actor, ids.BranchId, item, BusinessArea.Carinderia)).Item.OnHand.ShouldBe(9m);
+            var line = (await stock.ItemAsync(actor, ids.BranchId, item, BusinessArea.Carinderia)).Item;
+            await stock.MoveAsync(actor, new Application.Portal.PortalServiceMove(Guid.CreateVersion7(), ids.BranchId, BusinessArea.Carinderia, BusinessArea.Store, null,
+                [new Application.Portal.PortalTransferLine($"{line.Sku}", 3m)]));
+            var catalog = sp.GetRequiredService<Application.Portal.PortalCatalogHandler>();
+            var p = await catalog.GetAsync(actor, item, BusinessArea.Store);
+            await catalog.SaveAsync(actor, new Application.Portal.PortalProductSave(item, p.RowVersion, p.Name, p.ReceiptName, p.CategoryId, p.IsActive,
+                p.Prices.ToDictionary(c => $"{c.PriceListId}:{c.UnitId}", c => c.StoreId is null ? 52m : c.Amount), Service: BusinessArea.Store));
+            return true;
+        });
+        await SyncAllAsync(a, b);
+        await ShouldAgreeAsync(ids.BranchId, a, b);
+        foreach (var till in new[] { a, b })
+        {
+            (await StockByServiceAsync(till))[(item, BusinessArea.Store)].OnHand.ShouldBe(16m);
+            async Task<decimal?> PriceIn(BusinessArea service) =>
+                (await In(till, sp => sp.GetRequiredService<ProductLookup>().GetDetailsAsync(item, service: service))).Units.Single().Price;
+            (await PriceIn(BusinessArea.Store), await PriceIn(BusinessArea.Carinderia)).ShouldBe((52m, 60m));
+        }
     }
 
     [Theory]

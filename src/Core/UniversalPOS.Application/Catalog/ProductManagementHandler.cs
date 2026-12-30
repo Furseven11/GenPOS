@@ -75,6 +75,7 @@ public sealed class ProductManagementHandler(
     ITaxRepository taxes,
     IPriceListRepository priceLists,
     IPriceRepository prices,
+    IStockRepository stock,
     IUnitOfWork unitOfWork,
     IOutboxWriter outbox,
     IAuditLog auditLog,
@@ -144,7 +145,7 @@ public sealed class ProductManagementHandler(
             {
                 priceLists.Add(newDefaultList);
                 await outbox.EnqueueAsync(CatalogEvents.PriceListCreated, "price_list", newDefaultList.Id,
-                    new { newDefaultList.Id, newDefaultList.TenantId, newDefaultList.Code, newDefaultList.Name, newDefaultList.BranchId }, ct);
+                    CatalogPayloads.PriceList(newDefaultList), ct);
             }
 
             if (price is not null)
@@ -175,11 +176,17 @@ public sealed class ProductManagementHandler(
         var product = await LoadAsync(actor, command.ProductId, cancellationToken);
         await CheckReferencesAsync(actor.TenantId, command.TaxCategoryId, command.CategoryId, command.BrandId, cancellationToken);
         var old = Snapshot(product);
+        var before = product.Areas;
         Rule(() => product.Update(command.Name, command.ReceiptName, command.Type, command.TaxCategoryId, command.CategoryId,
             command.BrandId, command.AllowPriceOverride, clock.UtcNow));
         if (command.Areas is { } areas && areas != product.Areas)
         {
+            await EnsureNoStockAsync(actor, product, before & ~areas, cancellationToken);
             Rule(() => product.SetAreas(areas, clock.UtcNow));
+        }
+        else
+        {
+            await StayWhereStockIsAsync(actor, product, before, cancellationToken);
         }
 
         await SaveAsync(actor, product, "product.updated", Snapshot(product), old, cancellationToken);
@@ -224,7 +231,9 @@ public sealed class ProductManagementHandler(
         }
 
         var old = new { Serials = product.SerialTracking.ToString(), product.Specs, product.WarrantyReplaceDays, product.WarrantyMonths };
+        var before = product.Areas;
         Rule(() => product.SetGadgetDetails(command.Serials, specs, warranty, clock.UtcNow));
+        await StayWhereStockIsAsync(actor, product, before, cancellationToken);
         await SaveAsync(actor, product, "product.gadget_updated", new { Serials = command.Serials.ToString(), specs, command.WarrantyReplaceDays,
             command.WarrantyMonths, By = command.WarrantyBy?.ToString() }, old, cancellationToken);
     }
@@ -240,6 +249,7 @@ public sealed class ProductManagementHandler(
         }
 
         var old = new { Areas = product.Areas.ToString() };
+        await EnsureNoStockAsync(actor, product, product.Areas & ~command.Areas, cancellationToken);
         Rule(() => product.SetAreas(command.Areas, clock.UtcNow));
         await SaveAsync(actor, product, "product.areas_updated", new { Areas = command.Areas.ToString() }, old, cancellationToken);
     }
@@ -373,6 +383,29 @@ public sealed class ProductManagementHandler(
             throw new ValidationException($"Barcode {code} already belongs to {owner.Sku} {owner.Name}.");
         }
     }
+
+    /// <summary>A service lets go of a product only without stock (docs/SPRINT-39.md); otherwise the stock would be on no screen.</summary>
+    private async Task EnsureNoStockAsync(Actor actor, Product product, BusinessArea removed, CancellationToken ct)
+    {
+        if ((await WithStockAsync(actor, product, removed, ct)).FirstOrDefault() is { } left)
+        {
+            throw new ValidationException($"{BusinessAreas.Title(left.Area)} still has {left.OnHand.Value:0.###} of {product.Name}. Transfer it to another service or adjust it to zero first.");
+        }
+    }
+
+    /// <summary>A product whose place follows its type or serial numbers keeps the service that has its stock.</summary>
+    private async Task StayWhereStockIsAsync(Actor actor, Product product, BusinessArea before, CancellationToken ct)
+    {
+        var keep = (await WithStockAsync(actor, product, before & ~product.Areas, ct)).Aggregate(BusinessArea.None, (all, b) => all | b.Area);
+        if (keep != BusinessArea.None)
+        {
+            Rule(() => product.SetAreas(product.Areas | keep, clock.UtcNow));
+        }
+    }
+
+    private async Task<IReadOnlyList<Domain.Inventory.StockBalance>> WithStockAsync(Actor actor, Product product, BusinessArea services, CancellationToken ct) =>
+        services == BusinessArea.None ? []
+            : (await stock.ListBalancesAsync(actor.BranchId, [product.Id], ct)).Where(b => (b.Area & services) != 0 && b.OnHand != Quantity.Zero).ToList();
 
     private async Task<Actor> EnsurePricesAsync(Actor actor, Guid? approvalId, CancellationToken ct)
     {

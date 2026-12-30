@@ -11,11 +11,11 @@
 @if (Preview is not { } p)
 {
     <h1 class="page-title">@(char.ToUpperInvariant(One[0]) + One[1..]) not found</h1>
-    <p>It may be deleted already. <a href="@Base">Back to @Base</a></p>
+    <p>It may be deleted already. <a href="@Here.To(Base)">Back to @Base</a></p>
 }
 else
 {
-    <a class="back" href="@Base/@p.Id"><Icon Name="arrow_back" /> @p.Name</a>
+    <a class="back" href="@Here.To($"{Base}/{p.Id}")"><Icon Name="arrow_back" /> @p.Name</a>
     @if (Error is not null)
     {
         <p class="alert alert--error" role="alert" data-popup-part>@Error</p>
@@ -42,6 +42,7 @@ else
                 <li>@(Kind == PortalDeleteKind.Product ? "No counter can sell it any more." : $"No counter can choose this {One} any more.") You can't undo this.</li>
                 <li>Past sales, reports and profit stay as they are. BIR rules don't allow erasing them.</li>
                 @if (Kind == PortalDeleteKind.Product) { <li>Its barcodes can be used again on another product.</li> }
+                @if (Kind == PortalDeleteKind.Product && Here.Many) { <li>It goes from every service. To take it out of one service only, untick that service in the product.</li> }
                 @if (p.OnHand != 0) { <li><strong>@p.OnHand.ToString("#,0.####", CultureInfo.InvariantCulture) still on hand.</strong> It leaves your stock list and reports. If it is really gone, correct the stock first.</li> }
                 @if (p.Balance > 0) { <li><strong>@(Kind == PortalDeleteKind.Customer ? $"Still owes you {Fmt.Peso(p.Balance)}." : $"You still owe {Fmt.Peso(p.Balance)}.")</strong> This stays in the @(Kind == PortalDeleteKind.Customer ? "Utang" : "Payables") report. Settle it on the counter first if you can.</li> }
                 @if (p.Balance < 0) { <li><strong>There is an advance of @Fmt.Peso(-p.Balance).</strong> This stays in the @(Kind == PortalDeleteKind.Customer ? "Utang" : "Payables") report.</li> }
@@ -53,7 +54,7 @@ else
             <input type="hidden" name="version" value="@p.RowVersion" />
             <input type="hidden" name="completely" value="@(p.Completely ? "true" : "false")" />
             <div class="button-row form-foot">
-                <a class="btn btn-secondary" href="@Base/@p.Id" data-popup-cancel>Cancel</a>
+                <a class="btn btn-secondary" href="@Here.To($"{Base}/{p.Id}")" data-popup-cancel>Cancel</a>
                 <button type="submit" class="btn btn-danger">@(p.Completely ? "Delete completely" : "Remove from every list")</button>
             </div>
         </form>
@@ -66,6 +67,9 @@ else
 
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
 
     [CascadingParameter]
     private HttpContext Http { get; set; } = null!;
@@ -124,6 +128,6 @@ else
             return;
         }
 
-        Nav.NavigateTo(Base + "?deleted=1");
+        Nav.NavigateTo(Here.To(Base + "?deleted=1"));
     }
 }

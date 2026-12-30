@@ -162,7 +162,7 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
                 $"WITH last AS ({last}) " +
                 "SELECT p.id, p.sku, p.name, c.name, u.code, COALESCE(b.on_hand,0), COALESCE(b.average_cost,0), COALESCE(b.value,0), " +
                 "COALESCE(b.reorder_level,0), last.at FROM products p JOIN units u ON u.id = p.base_unit_id " +
-                "LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN stock_balances b ON b.product_id = p.id AND b.branch_id = $branch " +
+                "LEFT JOIN categories c ON c.id = p.category_id " + StockRepository.BalanceJoin(area) + " " +
                 "LEFT JOIN last ON last.product_id = p.id WHERE p.tenant_id = $tenant AND p.is_active = 1 AND p.type = 'Stock'" +
                 (area is null ? string.Empty : $" AND {StockRepository.AreaSql(area)}"));
             await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
@@ -185,7 +185,7 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
                 "SELECT m.product_id, MAX(p.sku), MAX(p.name), m.type, m.reason, SUM(m.quantity_delta), SUM(m.cost_amount), COUNT(*) " +
                 "FROM stock_movements m JOIN products p ON p.id = m.product_id " +
                 "WHERE m.branch_id = $branch AND m.occurred_at >= $from AND m.occurred_at < $to" +
-                (area is null ? string.Empty : $" AND {StockRepository.AreaSql(area)}") + " GROUP BY m.product_id, m.type, m.reason");
+                (area is null ? string.Empty : $" AND m.area = {StockRepository.PlaceSql(area)} AND {StockRepository.AreaSql(area)}") + " GROUP BY m.product_id, m.type, m.reason");
             await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
             while (await r.ReadAsync(cancellationToken))
             {
@@ -389,7 +389,7 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
         BusinessArea.Store when (area.Active & BusinessArea.Gadgets) != 0 =>
             $" AND {sale}.order_type = 'None' AND l.product_id NOT IN (SELECT id FROM products WHERE (areas & 9) = 8)",
         BusinessArea.Gadgets when (area.Active & BusinessArea.Store) != 0 =>
-            $" AND {sale}.order_type = 'None' AND l.product_id IN (SELECT id FROM products WHERE (areas & 8) <> 0)",
+            $" AND {sale}.order_type = 'None' AND l.product_id IN (SELECT id FROM products WHERE (areas & 9) = 8)",
         _ => $" AND {sale}.order_type = 'None'",
     };
 

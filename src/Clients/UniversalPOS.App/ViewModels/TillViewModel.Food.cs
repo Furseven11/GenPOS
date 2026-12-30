@@ -201,7 +201,7 @@ public sealed partial class TillViewModel
     // ---- Add-on panel ----
     private async Task OpenAddOnsAsync(TillTile tile)
     {
-        var groups = await RunAsync((sp, _) => sp.GetRequiredService<TillService>().AddOnsForAsync(tile.ProductId));
+        var groups = await RunAsync((sp, _) => sp.GetRequiredService<TillService>().AddOnsForAsync(tile.ProductId, service: SellingService ?? UniversalPOS.Domain.Catalog.BusinessArea.Carinderia));
         if (groups is null)
         {
             return;

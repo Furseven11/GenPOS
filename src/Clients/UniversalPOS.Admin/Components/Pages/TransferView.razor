@@ -4,7 +4,7 @@
 
 <PageTitle>Transfer · TindahanMate</PageTitle>
 
-<a class="back" href="transfers"><Icon Name="arrow_back" /> Transfers</a>
+<a class="back" href="@Here.To("transfers")"><Icon Name="arrow_back" /> Transfers</a>
 @if (NotFound)
 {
     <h1 class="page-title">Transfer not found</h1>
@@ -14,6 +14,7 @@ else if (View is { } v)
     var t = v.Transfer;
     <div class="page-head">
         <div>
+            <ServiceLine />
             <h1 class="page-title">@t.FromStoreName to @t.ToStoreName</h1>
             <p class="muted">@t.Number, sent @Fmt.When(t.SentAt!.Value, Zone)@(t.SentByName is { } by ? $" by {by}" : string.Empty)</p>
         </div>
@@ -172,6 +173,9 @@ else if (View is { } v)
 
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
 
     [CascadingParameter]
     private HttpContext Http { get; set; } = null!;

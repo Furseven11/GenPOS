@@ -1,3 +1,4 @@
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Sales;
 
 namespace UniversalPOS.Application.Abstractions.Portal;
@@ -6,14 +7,22 @@ namespace UniversalPOS.Application.Abstractions.Portal;
 // (sync.master_records), which every device of the business downloads. Always scoped to one business.
 
 public sealed record PortalProductRow(Guid Id, string Sku, string Name, string? CategoryName, string? Unit, bool IsActive, decimal? Price,
-    IReadOnlyList<PortalQuantityPrice> QuantityPrices);
+    IReadOnlyList<PortalQuantityPrice> QuantityPrices)
+{
+    /// <summary>The price is the service's own, not the first one.</summary>
+    public bool OwnPrice { get; init; }
+
+    /// <summary>The services that use it, without those the business doesn't have.</summary>
+    public BusinessArea Areas { get; init; }
+}
 
 /// <summary>From this quantity of the unit up, each costs this much.</summary>
 public sealed record PortalQuantityPrice(string Unit, decimal From, decimal Price);
 
 public sealed record PortalNamed(Guid Id, string Name);
 
-public sealed record PortalPriceList(Guid Id, string Name, Guid? StoreId);
+/// <param name="Service">The prices of one service (docs/SPRINT-39.md); null = the first prices.</param>
+public sealed record PortalPriceList(Guid Id, string Name, Guid? StoreId, BusinessArea? Service = null);
 
 /// <summary>A price as the server holds it (append-only: a new price is a new record).</summary>
 public sealed record PortalPrice(Guid Id, Guid PriceListId, Guid UnitId, decimal? Amount, DateTimeOffset EffectiveFrom, DateTimeOffset CreatedAt);
@@ -44,7 +53,10 @@ public sealed record PortalStoreBalance(string Store, decimal Balance);
 
 /// <summary>Which products an item list shows.</summary>
 /// <param name="Only">These products alone; null = all.</param>
-public sealed record PortalItemQuery(string? Search, Guid? CategoryId, bool NoCategory, IReadOnlyCollection<Guid>? Only);
+/// <param name="Service">The service whose stock and price count (docs/SPRINT-39.md); null = all services of the branch together.</param>
+/// <param name="Elsewhere">Products listed there although another service keeps them, by that service.</param>
+public sealed record PortalItemQuery(string? Search, Guid? CategoryId, bool NoCategory, IReadOnlyCollection<Guid>? Only, BusinessArea? Service = null,
+    IReadOnlyDictionary<BusinessArea, Guid[]>? Elsewhere = null);
 
 public interface IPortalCatalogStore
 {

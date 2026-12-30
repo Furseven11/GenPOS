@@ -1,4 +1,5 @@
 using UniversalPOS.Application.Sync;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Inventory;
 
 namespace UniversalPOS.Application.Abstractions.Portal;
@@ -13,7 +14,7 @@ public sealed record PortalOnHand(decimal OnHand, decimal AverageCost);
 /// <param name="Waiting">A counter uploaded something about this transfer that is not filed yet.</param>
 /// <param name="SentHere">Transfers of the business that were sent from the portal, for the next number.</param>
 /// <param name="Stock">Stock now, at the branch whose stock this step changes.</param>
-public sealed record PortalTransferState(IReadOnlyList<PortalTransferEvent> Log, bool Waiting, int SentHere, IReadOnlyDictionary<Guid, PortalOnHand> Stock);
+public sealed record PortalTransferState(IReadOnlyList<PortalTransferEvent> Log, bool Waiting, int SentHere, IReadOnlyDictionary<(Guid ProductId, BusinessArea Service), PortalOnHand> Stock);
 
 /// <param name="Movements">Stock changes of one branch; empty when only the transfer itself changes (a loss).</param>
 /// <param name="Units">What happens to the units with serial numbers at that branch.</param>
@@ -24,8 +25,8 @@ public interface IPortalTransferStore
     /// <summary>One transfer's log, oldest first; empty when it is not of this business.</summary>
     Task<IReadOnlyList<PortalTransferEvent>> LogAsync(Guid tenantId, Guid transferId, CancellationToken cancellationToken = default);
 
-    /// <summary>What a branch has in stock now, by product.</summary>
-    Task<IReadOnlyDictionary<Guid, PortalOnHand>> OnHandAsync(Guid tenantId, Guid storeId, CancellationToken cancellationToken = default);
+    /// <summary>What a branch has in stock now, by product and service.</summary>
+    Task<IReadOnlyDictionary<(Guid ProductId, BusinessArea Service), PortalOnHand>> OnHandAsync(Guid tenantId, Guid storeId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Saves one step with its stock changes, all or nothing. <paramref name="decide"/> runs under the business's locks, so what it

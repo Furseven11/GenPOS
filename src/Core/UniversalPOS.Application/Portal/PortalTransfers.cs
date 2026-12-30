@@ -1,6 +1,7 @@
 using System.Text.Json;
 using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Inventory;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Inventory;
 
 namespace UniversalPOS.Application.Portal;
@@ -11,6 +12,9 @@ public sealed record PortalTransferRow(Guid Id, string Number, string FromStore,
     StockTransferStatus Status, StockTransferProblem Problem, bool Late, string Items, string Missing, decimal ValueSent, decimal ValueOpen,
     decimal ValueLost, DateTimeOffset? LastActivity)
 {
+    /// <summary>The service it left (docs/SPRINT-39.md); null when it was sent as a whole branch, each item from its own service.</summary>
+    public BusinessArea? Service { get; init; }
+
     /// <summary>Somebody still has to do something: receive, settle, or take a receipt back.</summary>
     public bool IsOpen => Problem != StockTransferProblem.None || Status is not (StockTransferStatus.Completed or StockTransferStatus.Cancelled);
 }
@@ -42,7 +46,7 @@ public static class PortalTransfers
                 t.Status == StockTransferStatus.Difference
                     ? string.Join(", ", t.Lines.Where(l => l.Open.Value > 0).Select(l => Text(l, l.Open.Value)))
                     : string.Empty,
-                t.ValueSent.Amount, t.ValueOpen.Amount, t.ValueLost.Amount, t.Entries.Count == 0 ? null : t.Entries.Max(e => e.OccurredAt)));
+                t.ValueSent.Amount, t.ValueOpen.Amount, t.ValueLost.Amount, t.Entries.Count == 0 ? null : t.Entries.Max(e => e.OccurredAt)) { Service = t.Area });
         }
 
         return rows.OrderByDescending(r => r.Problem != StockTransferProblem.None || r.Late || r.Status == StockTransferStatus.Difference)

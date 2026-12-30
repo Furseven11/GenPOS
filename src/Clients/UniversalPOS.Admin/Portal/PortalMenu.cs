@@ -21,8 +21,11 @@ public static class PortalMenu
     /// <summary>Units with a serial number (docs/SPRINT-38.md), under Computers and gadgets.</summary>
     public const string Serials = "serials";
 
-    /// <summary>Only in the menu of a business with two or more branches.</summary>
+    /// <summary>Only in the menu of a business with two or more branches or services.</summary>
     public const string Transfers = "transfers";
+
+    /// <summary>Every service has its own; under "Whole business" all of them together.</summary>
+    public const string Sales = "sales";
 
     /// <summary>E-wallet and bills has no products or stock of its own: its wallets and fees (docs/SPRINT-31.md), and its report.</summary>
     public static readonly IReadOnlyList<PortalMenuItem> EWallet =
@@ -48,15 +51,15 @@ public static class PortalMenu
         new("Overview", "Home", "", "home", Words: "dashboard totals today"),
         new("Overview", "Profit", "profit", "cash_drawer", Words: "tubo kita earnings income cost margin branch counter business"),
         new(Manage, "Products", "products", "products", true, "prices items presyo"),
+        new(Manage, "Categories", "categories", "discount", true, "groups kinds of products delete"),
+        new(Manage, "Brands", "brands", "discount", true, "makers tatak delete"),
+        new(Manage, "Receive delivery", "stock/receive", "suppliers", true, "supplier purchase incoming stock in"),
         new(Manage, "Stock", "stock", "stock", true, "inventory on hand low count correct"),
+        new(Manage, "Transfers", Transfers, "sync", true, "send stock between branches services move goods receive missing padala lipat"),
         new(Manage, "Wallets & fees", EWalletSetup, "ewallet", true, "e-wallet gcash maya load bills biller commission cash-in cash-out setup"),
-        new("Whole business", "Categories", "categories", "discount", true, "groups kinds of products delete"),
-        new("Whole business", "Brands", "brands", "discount", true, "makers tatak delete"),
-        new("Whole business", "Sales", "sales", "receipt", Words: "receipts voids benta"),
+        new("Whole business", "All sales", Sales, "receipt", Words: "receipts voids benta"),
         new("Whole business", "Customers & utang", "customers", "customers", true, "credit limit terms suki phone"),
         new("Whole business", "Suppliers", "suppliers", "bills", true, "vendors contact terms"),
-        new("Whole business", "Receive delivery", "stock/receive", "suppliers", true, "supplier purchase incoming stock in"),
-        new("Whole business", "Transfers", Transfers, "sync", true, "send stock between branches move goods receive missing padala"),
         new("Whole business", "Staff", "staff", "staff", true, "cashiers users roles pin password"),
         new("Whole business", "All reports", "reports", "reports", Words: "profit"),
         new("Branches", "My branches", "stores", "home", Words: "stores overview devices tills counters"),
@@ -92,7 +95,7 @@ public static class PortalMenu
         new("Do", "Add a category", "categories/new", "add", true, "group new"),
         new("Do", "Add a brand", "brands/new", "add", true, "maker new"),
         new("Do", "Stock changes made here", "stock/changes", "readings", true, "deliveries corrections cancel"),
-        new("Do", "Send stock to another branch", "transfers/new", "add", true, "transfer new move goods"),
+        new("Do", "Transfer stock", "transfers/new", "add", true, "send another branch service new move goods lipat"),
         new("Do", "Add a customer", "customers/new", "add", true, "utang credit new"),
         new("Do", "Add a supplier", "suppliers/new", "add", true, "vendor new"),
         new("Do", "Add a person", "staff/new", "add", true, "cashier staff new"),
@@ -103,19 +106,23 @@ public static class PortalMenu
         new("Do", "See lost edits", "changes", "readings", true, "conflicts"),
     ];
 
-    /// <summary>The same tools in the same order under every service (docs/SPRINT-23.md).</summary>
+    /// <summary>The same tools in the same order under every service, each with only what belongs to it (docs/SPRINT-39.md).</summary>
     public static IReadOnlyList<PortalMenuItem> Tools(BusinessArea service)
     {
         var (name, key) = (BusinessAreas.Title(service), PortalServices.Key(service));
         List<PortalMenuItem> tools =
         [
             new(name, "Products", "products?service=" + key, "products", true, "prices items"),
+            new(name, "Categories", "categories?service=" + key, "discount", true, "groups kinds"),
+            new(name, "Receive delivery", "stock/receive?service=" + key, "suppliers", true, "supplier purchase incoming stock in"),
             new(name, "Stock", "stock?service=" + key, "stock", true, "on hand low"),
+            new(name, "Transfers", Transfers + "?service=" + key, "sync", true, "move send goods lipat"),
+            new(name, "Sales", Sales + "?service=" + key, "receipt", Words: "receipts voids benta"),
             new(name, "Reports", "reports?tab=" + key, "reports", Words: "sold profit"),
         ];
         if (service == BusinessArea.Gadgets)
         {
-            tools.Insert(2, new(name, "Serial numbers", Serials, "scan", true, "serial imei sn unit find history warranty"));
+            tools.Insert(4, new(name, "Serial numbers", Serials, "scan", true, "serial imei sn unit find history warranty"));
         }
 
         return tools;
@@ -128,11 +135,27 @@ public static class PortalMenu
         var query = QueryHelpers.ParseQuery(parts.ElementAtOrDefault(1));
         return parts[0].Split('/')[0].ToLowerInvariant() switch
         {
-            "products" or "stock" => PortalServices.Read(query.GetValueOrDefault("service")),
+            "products" or "categories" or "brands" or "stock" or Transfers or Sales => PortalServices.Read(query.GetValueOrDefault("service")),
             "reports" => PortalServices.Read(query.GetValueOrDefault("tab")),
             Serials => BusinessArea.Gadgets,
             _ => null,
         };
+    }
+
+    /// <summary>Pages that a service has for itself. A business with one service is always in it there.</summary>
+    public static bool IsOfService(string relativePath)
+    {
+        ArgumentNullException.ThrowIfNull(relativePath);
+        return relativePath.Split('?', '#')[0].Split('/')[0].ToLowerInvariant() is "products" or "categories" or "brands" or "stock" or Transfers or Sales or Serials;
+    }
+
+    /// <summary>Whether a tool of a service is the one an address is about; brands stand under Categories.</summary>
+    public static bool IsAt(PortalMenuItem tool, string relativePath)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        ArgumentNullException.ThrowIfNull(relativePath);
+        var at = For(relativePath)?.Href ?? relativePath.Split('/', '?', '#')[0];
+        return tool.Href.Split('?')[0] == (at == "brands" ? "categories" : at);
     }
 
     /// <summary>The menu entry a page belongs to: the longest address that the path starts with.</summary>

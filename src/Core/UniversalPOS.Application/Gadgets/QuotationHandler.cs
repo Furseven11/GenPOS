@@ -53,7 +53,7 @@ public sealed class QuotationHandler(
         var place = await support.PlaceAsync(actor, cancellationToken);
         var wanted = q.Lines.Where(l => l.TracksStock).GroupBy(l => l.ProductId).ToList();
         var held = await support.HeldAsync(actor.BranchId, null, cancellationToken);
-        var onHand = await support.OnHandAsync(actor.BranchId, wanted.Select(g => g.Key).ToList(), cancellationToken);
+        var onHand = await support.OnHandAsync(actor, wanted.Select(g => g.Key).ToList(), cancellationToken);
         var missing = wanted.Select(g => (g.First().Name, Free: onHand.GetValueOrDefault(g.Key) - held.GetValueOrDefault(g.Key), Need: g.Sum(l => l.QuantityInBase)))
             .Where(x => x.Free < x.Need).Select(x => $"{x.Name}: {Math.Max(0, x.Free):0.###} of {x.Need:0.###} in stock").ToList();
         return new QuotationView(Row(q, place), q.CustomerId, q.Phone, q.ValidUntil, q.Notes, q.PreparedBy, q.SaleNumber, q.Lines, missing,

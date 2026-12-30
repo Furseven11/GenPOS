@@ -3,23 +3,28 @@ namespace UniversalPOS.Contracts.Sync;
 /// <summary>One stock change of the store, from any of its devices (docs/SPRINT-20.md). Never changes once filed.</summary>
 /// <param name="Sequence">Server-issued order; the device's cursor.</param>
 /// <param name="UnitId">Unit the quantity was entered in; null when the upload did not say.</param>
+/// <param name="Area">The service whose stock changed (docs/SPRINT-39.md); null from a server before it.</param>
 public sealed record StockMovementDto(long Sequence, Guid Id, Guid ProductId, Guid DeviceId, Guid UserId, string Type, decimal QuantityDelta,
-    Guid? UnitId, decimal? QuantityEntered, decimal UnitCost, Guid? DocumentId, string? Reason, Guid? ReversalOfId, DateTimeOffset OccurredAt);
+    Guid? UnitId, decimal? QuantityEntered, decimal UnitCost, Guid? DocumentId, string? Reason, Guid? ReversalOfId, DateTimeOffset OccurredAt,
+    string? Area = null);
 
 /// <summary>The store's average cost of a product, worked out by the server from all devices' changes.</summary>
-public sealed record StockCostDto(Guid ProductId, decimal AverageCost);
+public sealed record StockCostDto(Guid ProductId, decimal AverageCost, string? Area = null);
 
-public sealed record StockLevelDto(Guid ProductId, decimal ReorderLevel);
+public sealed record StockLevelDto(Guid ProductId, decimal ReorderLevel, string? Area = null);
 
 /// <summary>Answer to <c>GET /api/sync/pull/stock</c>. <paramref name="Costs"/> covers the products in <paramref name="Movements"/>.</summary>
+/// <param name="Costs">Per product, all services together: for apps before 0.42.0.</param>
+/// <param name="ServiceCosts">Per product and service; null from a server before docs/SPRINT-39.md.</param>
 /// <param name="Rules">The store's last-piece check; null from a server that does not have it.</param>
 public sealed record StockPullResponse(long Cursor, bool HasMore, IReadOnlyList<StockMovementDto> Movements, IReadOnlyList<StockCostDto> Costs,
-    IReadOnlyList<StockLevelDto> Levels, LastPieceRules? Rules = null);
+    IReadOnlyList<StockLevelDto> Levels, LastPieceRules? Rules = null,
+    IReadOnlyList<StockCostDto>? ServiceCosts = null, IReadOnlyList<StockLevelDto>? ServiceLevels = null);
 
-public sealed record StockTotalDto(Guid ProductId, decimal OnHand, long MovementCount, decimal AverageCost = 0m);
+public sealed record StockTotalDto(Guid ProductId, decimal OnHand, long MovementCount, decimal AverageCost = 0m, string? Area = null);
 
 /// <summary>The store's stock as the server adds it up at <paramref name="Cursor"/>; a device at the same cursor must agree.</summary>
-public sealed record StockTotalsResponse(long Cursor, IReadOnlyList<StockTotalDto> Totals);
+public sealed record StockTotalsResponse(long Cursor, IReadOnlyList<StockTotalDto> Totals, IReadOnlyList<StockTotalDto>? ServiceTotals = null);
 
 /// <summary>Another till of the store, for the check before a stock count.</summary>
 public sealed record StoreTillDto(Guid DeviceId, string Name, string? AppVersion, DateTimeOffset? LastSeenAt);

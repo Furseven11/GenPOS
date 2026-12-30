@@ -25,10 +25,17 @@ public sealed record PortalUnitChoice(Guid UnitId, string Code, decimal Factor);
 public sealed record PortalStockItemView(PortalStore Store, PortalStockItem Item, SerialTracking Serials, IReadOnlyList<PortalUnitChoice> Units,
     IReadOnlyList<PortalStockEntry> History, IReadOnlyList<string> CountWarnings, IReadOnlyList<PortalSerialUnit> Here)
 {
+    /// <summary>The service whose stock this is.</summary>
+    public BusinessArea Service { get; init; } = BusinessArea.Store;
+
+    /// <summary>The business has several services, so the page says which one.</summary>
+    public bool ShowService { get; init; }
+
     public bool HasSerials => Serials != SerialTracking.None;
 
-    /// <summary>In stock without a serial number on the list; below zero when more are listed than there are.</summary>
-    public decimal Unlisted => HasSerials ? Item.OnHand - Here.Count : 0;
+    /// <summary>In stock without a serial number on the list; below zero when more are listed than there are. Serial numbers
+    /// are kept per branch, so what its other services have counts too.</summary>
+    public decimal Unlisted => HasSerials ? Item.OnHand + Item.Others.Sum(o => o.OnHand) - Here.Count : 0;
 }
 
 /// <summary>What can be picked on a delivery line: one product in one of its units.</summary>
@@ -66,8 +73,9 @@ public enum PortalDeliveryPaid
 
 /// <param name="PaidAmount">With <see cref="PortalDeliveryPaid.Partly"/>.</param>
 /// <param name="DueDate">Empty: the supplier's days to pay, if any.</param>
+/// <param name="Service">The service whose stock it goes into (docs/SPRINT-39.md); null = each item's own.</param>
 public sealed record PortalDelivery(Guid Id, Guid StoreId, string? Supplier, string? Reference, string? Notes, IReadOnlyList<PortalReceiveLine> Lines,
-    PortalDeliveryPaid Paid = PortalDeliveryPaid.InFull, decimal? PaidAmount = null, DateOnly? DueDate = null);
+    PortalDeliveryPaid Paid = PortalDeliveryPaid.InFull, decimal? PaidAmount = null, DateOnly? DueDate = null, BusinessArea? Service = null);
 
 public enum PortalCorrectionKind
 {
@@ -82,9 +90,13 @@ public enum PortalCorrectionKind
 /// <param name="Shown">The stock the page showed when the owner counted.</param>
 /// <param name="Serials">Which units are added or taken out, one per row.</param>
 public sealed record PortalCorrection(Guid Id, Guid StoreId, Guid ProductId, PortalCorrectionKind Kind, Guid UnitId, decimal? Quantity, decimal Shown,
-    AdjustmentReason? Reason, string? Notes, string? Serials = null);
+    AdjustmentReason? Reason, string? Notes, string? Serials = null, BusinessArea? Service = null);
 
 public sealed record PortalOpening(Guid StoreId, decimal Quantity, decimal UnitCost);
+
+/// <summary>Goods that go from one service of a branch to another, at once (docs/SPRINT-39.md).</summary>
+/// <param name="Id">Made with the form: sending the same form twice moves them once.</param>
+public sealed record PortalServiceMove(Guid Id, Guid StoreId, BusinessArea From, BusinessArea To, string? Notes, IReadOnlyList<PortalTransferLine> Lines);
 
 /// <summary>
 /// The owner receives deliveries and corrects stock on the portal, for the store they pick (docs/SPRINT-23.md). The rules are the
@@ -120,16 +132,21 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         return new PortalStockView(stores, store, rows, total, page, PageSize, choices, lowOnly);
     }
 
-    public async Task<PortalStockItemView> ItemAsync(PortalActor actor, Guid storeId, Guid productId, CancellationToken ct = default)
+    public async Task<PortalStockItemView> ItemAsync(PortalActor actor, Guid storeId, Guid productId, BusinessArea? service, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
         var store = await StoreAsync(actor, storeId, ct);
-        var item = await stock.ItemAsync(actor.TenantId, storeId, productId, ct) ?? throw new PortalNotFoundException("This stock item is not in your business.");
+        var places = await filters.PlacesAsync(actor, ct);
+        var place = places.Of(productId, service);
+        var item = await stock.ItemAsync(actor.TenantId, storeId, productId, place, ct) ?? throw new PortalNotFoundException("This stock item is not in your business.");
         var product = await ProductAsync(actor, productId, ct);
         var codes = await catalog.UnitsAsync(actor.TenantId, ct);
         return new PortalStockItemView(store, item, Tracking(product), Units(product).Select(u => new PortalUnitChoice(u.UnitId, codes.GetValueOrDefault(u.UnitId, "?"), u.Factor)).ToList(),
-            await stock.HistoryAsync(actor.TenantId, storeId, productId, HistoryShown, ct), await CountWarningsAsync(actor, storeId, ct),
-            Tracking(product) == SerialTracking.None ? [] : await InStockAsync(actor, store, productId, ct));
+            await stock.HistoryAsync(actor.TenantId, storeId, productId, place, HistoryShown, ct), await CountWarningsAsync(actor, storeId, ct),
+            Tracking(product) == SerialTracking.None ? [] : await InStockAsync(actor, store, productId, ct))
+        {
+            Service = place, ShowService = !ServiceRules.IsOne(places.Active),
+        };
     }
 
     /// <summary>Units with a serial number that are in stock at a branch, also the ones set aside for a customer; newest first.</summary>
@@ -145,7 +162,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
     private async Task EnsureNamedAsync(PortalActor actor, PortalStore store, Guid productId, string name, decimal quantity, int named, CancellationToken ct)
     {
         var listed = (await InStockAsync(actor, store, productId, ct)).Count;
-        var onHand = (await stock.ItemAsync(actor.TenantId, store.Id, productId, ct))?.OnHand ?? 0;
+        var onHand = (await stock.ItemAsync(actor.TenantId, store.Id, productId, null, ct))?.OnHand ?? 0;
         var unlisted = Math.Max(0, onHand - listed);
         if (quantity <= onHand && quantity - named > unlisted) // more than there is gets its own message
         {
@@ -199,6 +216,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
 
         var products = await StockProductsAsync(actor, ct);
         var units = await UnitInfoAsync(actor, ct);
+        var places = await filters.PlacesAsync(actor, ct);
         var choices = Choices(products, units.ToDictionary(u => u.Key, u => u.Value.Code), BusinessArea.All);
         var lines = new List<PortalStockLinePost>();
         var named = new List<PortalSerialChange>();
@@ -215,14 +233,82 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             counted.Add(line with { Quantity = quantity });
             named.AddRange(received.Select(u => new PortalSerialChange(product.Id, product.Product.Sku, product.Product.Name, u, SerialEntryType.Received,
                 PortalSerialNeeds.NotInStock, supplier)));
-            lines.Add(new PortalStockLinePost(Guid.CreateVersion7(), product.Id, product.Product.Name, nameof(StockMovementType.Receipt), delta, unit, quantity,
+            lines.Add(new PortalStockLinePost(Guid.CreateVersion7(), product.Id, product.Product.Name, places.Receives(product.Id, input.Service), nameof(StockMovementType.Receipt), delta, unit, quantity,
                 new Money(line.UnitCost / factor).Amount, Remark: Clean(line.Remark, MaxRemark, "remark")));
         }
 
         PortalSerials.CheckTotal(named.Count);
+        var owed = await payables.OwedAsync(actor, store, input with { Lines = counted }, ct);
+        await UseInAsync(actor, places, lines.Select(l => (l.ProductId, l.Service)), ct);
         return await PostAsync(actor, store, new PortalStockPost(input.Id, actor.TenantId, store.Id, actor.UserId, nameof(StockDocumentType.Delivery),
             supplier, Clean(input.Reference, 60, "reference"), null, Clean(input.Notes, 300, "note"), lines,
-            Owed: await payables.OwedAsync(actor, store, input with { Lines = counted }, ct), Units: named), "stock.received", ct);
+            Owed: owed, Units: named, Service: places.Checked(input.Service)), "stock.received", ct);
+    }
+
+    /// <summary>
+    /// A service that gets goods of an item it did not use yet uses it from now on, as on a counter. Saved first: should the stock then not be saved, the
+    /// item is only listed there with nothing in stock.
+    /// </summary>
+    internal async Task UseInAsync(PortalActor actor, PortalPlaces places, IEnumerable<(Guid ProductId, BusinessArea Service)> arriving, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        var writes = new List<PortalMasterWrite>();
+        foreach (var item in arriving.Distinct().Where(a => (places.AreasOf(a.ProductId) & a.Service) == 0).GroupBy(a => a.ProductId, a => a.Service))
+        {
+            if (await catalog.ProductAsync(actor.TenantId, item.Key, ct) is not { } found)
+            {
+                continue; // deleted meanwhile: only its stock changes
+            }
+
+            writes.Add(PortalCatalogHandler.WithAreas(item.Key, found, item.Aggregate(places.AreasOf(item.Key), (all, s) => all | s), now));
+        }
+
+        if (writes.Count > 0 && !await catalog.SaveAsync(actor.TenantId, actor.UserId, writes, now, ct))
+        {
+            throw new PortalCatalogException("One of the items was changed at the same moment on a counter. Try again.");
+        }
+    }
+
+    /// <summary>Moves goods to another service of the same branch: nothing is on the way, so both stocks change together.</summary>
+    public async Task<string> MoveAsync(PortalActor actor, PortalServiceMove input, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(input);
+        await PortalPlan.EnsureCentralAsync(accounts, actor, ct);
+        var store = await StoreAsync(actor, input.StoreId, ct);
+        var places = await filters.PlacesAsync(actor, ct);
+        if (places.Checked(input.From) != input.From || places.Checked(input.To) != input.To || input.From == input.To)
+        {
+            throw new PortalCatalogException("Choose another service to send to.");
+        }
+
+        if (input.Lines.Count is 0 or > MaxLines)
+        {
+            throw new PortalCatalogException(input.Lines.Count == 0 ? "Add at least one item." : $"A transfer can have at most {MaxLines} lines. Split it in two.");
+        }
+
+        var products = await StockProductsAsync(actor, ct);
+        var units = await UnitInfoAsync(actor, ct);
+        var choices = Choices(products, units.ToDictionary(u => u.Key, u => u.Value.Code), BusinessArea.All);
+        var lines = new List<PortalStockLinePost>();
+        foreach (var line in input.Lines)
+        {
+            var (product, unit) = Find(line.Item, products, choices);
+            var p = product.Product;
+            if (places.Of(product.Id, input.From) != input.From)
+            {
+                throw new PortalCatalogException($"{p.Name} is not used in {BusinessAreas.Title(input.From)}, so there is none to send.");
+            }
+
+            var quantity = line.Quantity ?? throw new PortalCatalogException($"Type the quantity of {p.Name}.");
+            var moved = InBase(p.Name, quantity, unit, Units(p).First(u => u.UnitId == unit).Factor, units);
+            lines.Add(new PortalStockLinePost(Guid.CreateVersion7(), product.Id, p.Name, input.From, nameof(StockMovementType.TransferOut), -moved, unit, quantity, null));
+            lines.Add(new PortalStockLinePost(Guid.CreateVersion7(), product.Id, p.Name, input.To, nameof(StockMovementType.TransferIn), moved, unit, quantity, null));
+        }
+
+        await UseInAsync(actor, places, lines.Where(l => l.Delta > 0).Select(l => (l.ProductId, l.Service)), ct);
+        return await PostAsync(actor, store, new PortalStockPost(input.Id, actor.TenantId, store.Id, actor.UserId, nameof(StockDocumentType.ServiceTransfer), null, null, null,
+            Clean(input.Notes, 300, "note"), lines, Service: input.From, ToService: input.To), "stock.service_transfer", ct);
     }
 
     public async Task<string> CorrectAsync(PortalActor actor, PortalCorrection input, CancellationToken ct = default)
@@ -274,21 +360,29 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             await EnsureNamedAsync(actor, store, input.ProductId, product.Name, amount, named.Count, ct);
         }
 
+        var places = await filters.PlacesAsync(actor, ct);
+        var place = places.Of(input.ProductId, input.Service);
         var type = counted ? StockMovementType.CountVariance : delta > 0 ? StockMovementType.AdjustmentIn : StockMovementType.AdjustmentOut;
         var why = counted ? null : input.Reason.ToString();
-        var line = new PortalStockLinePost(Guid.CreateVersion7(), input.ProductId, product.Name, type.ToString(), delta, counted ? product.BaseUnitId : input.UnitId,
+        var line = new PortalStockLinePost(Guid.CreateVersion7(), input.ProductId, product.Name, place, type.ToString(), delta, counted ? product.BaseUnitId : input.UnitId,
             counted ? Math.Abs(delta) : input.Quantity.Value, null, why);
         return await PostAsync(actor, store, new PortalStockPost(input.Id, actor.TenantId, store.Id, actor.UserId,
             counted ? nameof(StockDocumentType.Count) : nameof(StockDocumentType.Adjustment), null, null, why, Clean(input.Notes, 300, "note"), [line],
             Units: named.Select(u => delta > 0
                 ? new PortalSerialChange(input.ProductId, product.Sku, product.Name, u, SerialEntryType.Registered, PortalSerialNeeds.NotInStock, Note: InventoryHandler.ReasonText(input.Reason!.Value))
                 : new PortalSerialChange(input.ProductId, product.Sku, product.Name, u, SerialEntryType.Removed, PortalSerialNeeds.InStockHere, Note: InventoryHandler.ReasonText(input.Reason!.Value)))
-                .ToList()), "stock.corrected", ct);
+                .ToList(), Service: place), "stock.corrected", ct);
     }
 
     /// <summary>The first stock of a product just added on the portal, per store.</summary>
-    internal async Task OpenAsync(PortalActor actor, Guid productId, IReadOnlyList<PortalOpening> openings, CancellationToken ct)
+    internal async Task OpenAsync(PortalActor actor, Guid productId, BusinessArea? service, IReadOnlyList<PortalOpening> openings, CancellationToken ct)
     {
+        if (openings.Count == 0)
+        {
+            return;
+        }
+
+        var place = (await filters.PlacesAsync(actor, ct)).Of(productId, service);
         var product = await ProductAsync(actor, productId, ct);
         foreach (var o in openings)
         {
@@ -296,8 +390,8 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             // The same form sent twice gives the same document id, so it counts once.
             var id = SeedIds.For(actor.TenantId, $"portal-opening:{productId:N}:{o.StoreId:N}");
             await PostAsync(actor, store, new PortalStockPost(id, actor.TenantId, store.Id, actor.UserId, nameof(StockDocumentType.Opening), null, null, null, null,
-                [new PortalStockLinePost(Guid.CreateVersion7(), productId, product.Name, nameof(StockMovementType.Opening), o.Quantity, product.BaseUnitId, o.Quantity,
-                    new Money(o.UnitCost).Amount)], OnlyWithoutHistory: true), "stock.opened", ct);
+                [new PortalStockLinePost(Guid.CreateVersion7(), productId, product.Name, place, nameof(StockMovementType.Opening), o.Quantity, product.BaseUnitId, o.Quantity,
+                    new Money(o.UnitCost).Amount)], OnlyWithoutHistory: true, Service: place), "stock.opened", ct);
         }
     }
 
@@ -312,12 +406,13 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         }
     }
 
-    public async Task SetLevelAsync(PortalActor actor, Guid storeId, Guid productId, decimal level, CancellationToken ct = default)
+    public async Task SetLevelAsync(PortalActor actor, Guid storeId, Guid productId, BusinessArea? service, decimal level, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
         await PortalPlan.EnsureCentralAsync(accounts, actor, ct);
         var store = await StoreAsync(actor, storeId, ct);
-        var item = await stock.ItemAsync(actor.TenantId, storeId, productId, ct) ?? throw new PortalNotFoundException("This stock item is not in your business.");
+        var place = (await filters.PlacesAsync(actor, ct)).Of(productId, service);
+        var item = await stock.ItemAsync(actor.TenantId, storeId, productId, place, ct) ?? throw new PortalNotFoundException("This stock item is not in your business.");
         if (level is < 0 or > MaxQuantity || decimal.Round(level, 4) != level)
         {
             throw new PortalCatalogException("Type a low-stock level of zero or more.");
@@ -328,12 +423,12 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             return;
         }
 
-        await stock.SetLevelAsync(actor.TenantId, storeId, productId, level, clock.UtcNow, ct);
+        await stock.SetLevelAsync(actor.TenantId, storeId, productId, place, level, clock.UtcNow, ct);
         await audit.WriteAsync(actor.TenantId, actor.UserId, "stock.level_set", $"{store.Code}: {item.Sku} {item.Name}: {Num(item.ReorderLevel)} to {Num(level)}", ct);
     }
 
-    public Task<IReadOnlyList<PortalStockDocument>> DocumentsAsync(PortalActor actor, Guid? storeId, CancellationToken ct = default) =>
-        stock.DocumentsAsync(actor.TenantId, storeId, DocumentsShown, ct);
+    public Task<IReadOnlyList<PortalStockDocument>> DocumentsAsync(PortalActor actor, Guid? storeId, BusinessArea? service, CancellationToken ct = default) =>
+        stock.DocumentsAsync(actor.TenantId, storeId, service, DocumentsShown, ct);
 
     public async Task<(PortalStockDocument Document, PortalStore Store, IReadOnlyList<PortalStockDocumentLine> Lines)> DocumentAsync(PortalActor actor, Guid id,
         CancellationToken ct = default)
@@ -358,6 +453,11 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             throw new PortalCatalogException("A cancellation can't be cancelled. Enter it again instead.");
         }
 
+        if (doc.ToService is { } went)
+        {
+            throw new PortalCatalogException($"Goods can't be un-sent. Make a transfer from {BusinessAreas.Title(went)} back to {BusinessAreas.Title(doc.Service!.Value)}.");
+        }
+
         if (doc.ReversedBy is not null)
         {
             throw new PortalCatalogException($"{doc.Number} was already cancelled by {doc.ReversedBy}.");
@@ -369,9 +469,9 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             ? new PortalSerialChange(e.ProductId, e.Sku, e.ProductName, Unit(e), SerialEntryType.BackInStock, PortalSerialNeeds.Away, Note: note)
             : new PortalSerialChange(e.ProductId, e.Sku, e.ProductName, Unit(e), SerialEntryType.Removed, PortalSerialNeeds.InStockHere, Note: note)).ToList();
         return await PostAsync(actor, store, new PortalStockPost(Guid.CreateVersion7(), actor.TenantId, store.Id, actor.UserId, doc.Type, doc.Supplier, doc.Reference,
-            doc.Reason, note, lines.Select(l => new PortalStockLinePost(Guid.CreateVersion7(), l.ProductId, l.Name, l.Type, -l.Delta,
+            doc.Reason, note, lines.Select(l => new PortalStockLinePost(Guid.CreateVersion7(), l.ProductId, l.Name, l.Service, l.Type, -l.Delta,
                 l.UnitId ?? Guid.Empty, l.QuantityEntered ?? Math.Abs(l.Delta), l.UnitCost, doc.Reason, l.MovementId)).ToList(), doc.Id,
-            Owed: await payables.TakenBackAsync(actor, doc, ct), Units: units), "stock.cancelled", ct);
+            Owed: await payables.TakenBackAsync(actor, doc, ct), Units: units, Service: doc.Service), "stock.cancelled", ct);
     }
 
     private async Task<string> PostAsync(PortalActor actor, PortalStore store, PortalStockPost post, string action, CancellationToken ct)
@@ -390,7 +490,8 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         if (!posted.AlreadyPosted)
         {
             await audit.WriteAsync(actor.TenantId, actor.UserId, action, Cut($"{store.Code} {posted.Number}: " + string.Join("; ",
-                post.Lines.Select(l => $"{l.ProductName} {(l.Delta > 0 ? "+" : string.Empty)}{Num(l.Delta)}")
+                (post.ToService is null ? post.Lines : post.Lines.Where(l => l.Delta > 0)).Select(l => $"{l.ProductName} {(l.Delta > 0 ? "+" : string.Empty)}{Num(l.Delta)}")
+                    .Prepend(post.ToService is { } to ? $"{BusinessAreas.Title(post.Service!.Value)} to {BusinessAreas.Title(to)}" : null).OfType<string>()
                     .Prepend(post.Owed is { Count: > 0 } owed ? $"owed to the supplier {Num(owed.Sum(o => o.Amount))}" : null).OfType<string>()), 900), ct);
         }
 

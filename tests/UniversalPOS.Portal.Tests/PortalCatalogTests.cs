@@ -79,7 +79,7 @@ public sealed class PortalCatalogTests(PortalFactory factory)
 
         var list = await handler.ListAsync(actor, new PortalItemFilter("coke"), 1);
         list.Rows.Single().Price.ShouldBe(65m);
-        var edit = await handler.GetAsync(actor, shop.ProductId);
+        var edit = await handler.GetAsync(actor, shop.ProductId, null);
         edit.Prices.Count.ShouldBe(2); // all stores + Main store, for the one unit
         var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
         var seqBefore = await db.MasterRecords.Where(m => m.TenantId == shop.TenantId && m.Id == shop.ProductId).Select(m => m.Seq).SingleAsync();
@@ -105,7 +105,7 @@ public sealed class PortalCatalogTests(PortalFactory factory)
         (await db.MasterRecords.CountAsync(m => m.TenantId == shop.TenantId && m.Kind == "price" && m.ParentId == shop.ProductId)).ShouldBe(3);
         (await db.MasterRecords.AnyAsync(m => m.TenantId == shop.TenantId && m.Kind == "price_list" && m.Id == storeList)).ShouldBeTrue();
         (await db.Products.AsNoTracking().SingleAsync(p => p.Id == shop.ProductId)).Name.ShouldBe("Coca-Cola 1L");
-        var after = await handler.GetAsync(actor, shop.ProductId);
+        var after = await handler.GetAsync(actor, shop.ProductId, null);
         after.Prices.Single(p => p.PriceListId == storeList).Amount.ShouldBe(72.50m);
         var audit = scope.ServiceProvider.GetRequiredService<PortalIdentityDbContext>();
         (await audit.Audit.AnyAsync(a => a.TenantId == shop.TenantId && a.Action == "product.edited")).ShouldBeTrue();
@@ -113,7 +113,7 @@ public sealed class PortalCatalogTests(PortalFactory factory)
         // An old form (version 3) is refused, and another business's product can't be opened or saved.
         await Should.ThrowAsync<PortalCatalogException>(() => handler.SaveAsync(actor,
             new PortalProductSave(shop.ProductId, 3, "Stale", null, null, true, new Dictionary<string, decimal?>())));
-        await Should.ThrowAsync<PortalNotFoundException>(() => handler.GetAsync(actor, other.ProductId));
+        await Should.ThrowAsync<PortalNotFoundException>(() => handler.GetAsync(actor, other.ProductId, null));
         await Should.ThrowAsync<PortalNotFoundException>(() => handler.SaveAsync(actor,
             new PortalProductSave(other.ProductId, 3, "Hijack", null, null, true, new Dictionary<string, decimal?>())));
         await Should.ThrowAsync<PortalCatalogException>(() => handler.SaveAsync(actor,

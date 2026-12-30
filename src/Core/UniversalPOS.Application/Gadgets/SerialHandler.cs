@@ -93,7 +93,7 @@ public sealed class SerialHandler(
     {
         var counts = await serials.CountInStockAsync(actor.BranchId, ct);
         var tracked = (await products.ListAllAsync(actor.TenantId, ct)).Where(p => p.SerialTracking != SerialTracking.None).ToList();
-        var balances = (await stock.ListBalancesAsync(actor.BranchId, null, ct)).ToDictionary(b => b.ProductId, b => b.OnHand.Value);
+        var balances = (await stock.ListBalancesAsync(actor.BranchId, null, ct)).GroupBy(b => b.ProductId).ToDictionary(g => g.Key, g => g.Sum(b => b.OnHand.Value));
         return tracked.Select(p => new SerialGap(p.Id, p.Sku, p.Name, balances.GetValueOrDefault(p.Id), counts.GetValueOrDefault(p.Id)))
             .Where(g => g.OnHand != g.WithSerial).OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }

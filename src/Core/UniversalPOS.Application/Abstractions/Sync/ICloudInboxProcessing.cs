@@ -1,3 +1,5 @@
+using UniversalPOS.Domain.Catalog;
+
 namespace UniversalPOS.Application.Abstractions.Sync;
 
 /// <summary>Server side: an inbox row waiting to be turned into cloud tables (Sprint 10).</summary>
@@ -55,7 +57,8 @@ public sealed record CloudReturnRow(Guid Id, Guid TenantId, Guid BranchId, Guid 
     decimal Total, decimal Vat, decimal CostTotal, DateTimeOffset OccurredAt, IReadOnlyList<CloudSaleLineRow> Lines);
 
 public sealed record CloudMovementRow(Guid Id, Guid ProductId, string Type, decimal QuantityDelta, decimal UnitCost, DateTimeOffset OccurredAt,
-    Guid DeviceId, Guid? UserId, Guid? UnitId, decimal? QuantityEntered, Guid? DocumentId, string? Reason, Guid? ReversalOfId);
+    Guid DeviceId, Guid? UserId, Guid? UnitId, decimal? QuantityEntered, Guid? DocumentId, string? Reason, Guid? ReversalOfId,
+    BusinessArea? Area = null);
 
 /// <summary>Master data the portal shows by name. Kept at the highest row_version seen (several devices may send it).</summary>
 public sealed record CloudMasterRow(string Kind, Guid Id, Guid TenantId, long RowVersion, string Code, string Name, string? Extra1, string? Extra2,
@@ -142,8 +145,11 @@ public interface ICloudInboxProcessing
     Task AddMovementsAsync(Guid tenantId, Guid branchId, IReadOnlyList<CloudMovementRow> movements, CancellationToken cancellationToken = default);
 
     /// <summary>The level received last counts; an older upload filed again changes nothing.</summary>
-    Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, decimal level, long rowVersion, DateTimeOffset receivedAt,
+    Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, BusinessArea? area, decimal level, long rowVersion, DateTimeOffset receivedAt,
         CancellationToken cancellationToken = default);
+
+    /// <summary>The services a counter chose for its branch (docs/SPRINT-39.md); the newest choice counts.</summary>
+    Task SetServicesAsync(Guid tenantId, Guid branchId, BusinessArea areas, DateTimeOffset at, CancellationToken cancellationToken = default);
 
     /// <summary>Kind: product, unit, category, customer, supplier.</summary>
     Task UpsertMasterAsync(CloudMasterRow row, CancellationToken cancellationToken = default);

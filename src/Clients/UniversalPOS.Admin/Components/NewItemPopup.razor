@@ -39,7 +39,7 @@
                     <span class="field-label">Category</span>
                     <select name="new.category" class="input">
                         <option value="">No category</option>
-                        @foreach (var c in Form.Categories) { <option value="@c.Id" selected="@Chosen("new.category", c.Id)">@c.Name</option> }
+                        <CategoryOptions Categories="Form.Categories" Here="UsedHere" Title="@Here.Name" Chosen="@(Guid.TryParse(Typed("new.category"), out var picked) ? picked : null)" />
                     </select>
                 </label>
                 <label class="field">
@@ -64,7 +64,11 @@
                     </select>
                 </label>
             </div>
-            @if (Form.Areas.Count > 1)
+            @if (Here.InOne)
+            {
+                <p class="muted small">It is added to @Here.Name. Tick other services in the product later, if they use it too.</p>
+            }
+            else if (Form.Areas.Count > 1)
             {
                 <fieldset class="field field--set">
                     <legend class="field-label">Show it under (none ticked: the usual place)</legend>
@@ -117,6 +121,13 @@
     [Parameter, EditorRequired]
     public PortalProductForm Form { get; set; } = null!;
 
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
+
+    /// <summary>The categories the service uses, offered first.</summary>
+    [Parameter]
+    public IReadOnlySet<Guid>? UsedHere { get; set; }
+
     [Parameter]
     public bool Open { get; set; }
 
@@ -135,7 +146,7 @@
 
     /// <summary>Reads the boxes of a sent pop-up.</summary>
     /// <exception cref="PortalCatalogException">A number is not a number.</exception>
-    internal static PortalProductNew Read(IFormCollection form)
+    internal static PortalProductNew Read(IFormCollection form, BusinessArea? service = null)
     {
         string? Text(string key) => form[key].ToString() is { Length: > 0 } v ? v : null;
         Guid? One(string key) => Guid.TryParse(form[key], out var v) ? v : null;
@@ -144,7 +155,7 @@
                 FormNumbers.Money(Text("new.packprice"), "a price"), Text("new.packcode"))]
             : Text("new.packholds") is null && Text("new.packprice") is null && Text("new.packcode") is null ? []
             : throw new PortalCatalogException("Choose a unit for the pack.");
-        var areas = form["new.area"].Aggregate(BusinessArea.None, (all, a) => Enum.TryParse<BusinessArea>(a, out var area) ? all | area : all);
+        var areas = form["new.area"].Aggregate(BusinessArea.None, (all, a) => Enum.TryParse<BusinessArea>(a, out var area) ? all | area : all) | (service ?? BusinessArea.None);
         return new PortalProductNew(One("new.id") ?? Guid.Empty, form["new.sku"].ToString(), Text("new.name") ?? throw new PortalCatalogException("Type the name."), null,
             ProductType.Stock, One("new.unit") ?? Guid.Empty, One("new.tax") ?? Guid.Empty, One("new.category"), Text("new.newcategory"),
             areas == BusinessArea.None ? null : areas, false, Text("new.barcode"), FormNumbers.Money(Text("new.price"), "the price"), new Dictionary<Guid, decimal>(),

@@ -5,10 +5,11 @@
 
 <div class="page-head">
     <div>
+        <ServiceLine />
         <h1 class="page-title">Serial numbers</h1>
         <p class="muted">Every unit with a serial number or IMEI, in all branches. New ones are scanned when a delivery is received.</p>
     </div>
-    <a class="btn btn-primary" href="stock/receive"><Icon Name="suppliers" /> Receive delivery</a>
+    <a class="btn btn-primary" href="@Here.To("stock/receive")"><Icon Name="suppliers" /> Receive delivery</a>
 </div>
 
 @if (View is { } v)
@@ -64,6 +65,9 @@
 @code {
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
 
     [SupplyParameterFromQuery(Name = "store")]
     private string? StoreText { get; set; }
