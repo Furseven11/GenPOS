@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using UniversalPOS.App.ViewModels;
 using Native = Microsoft.UI.Xaml.Controls;
+using NativeBrush = Microsoft.UI.Xaml.Media.SolidColorBrush;
 using NativeColor = Windows.UI.Color;
 
 namespace UniversalPOS.App.Platforms;
@@ -33,7 +34,7 @@ internal static class StartCover
         }
 
         s_used = true;
-        var white = new SolidColorBrush(NativeColor.FromArgb(255, 255, 255, 255));
+        var white = new NativeBrush(NativeColor.FromArgb(255, 255, 255, 255));
         var working = new Native.StackPanel
         {
             Spacing = 12,
@@ -53,7 +54,7 @@ internal static class StartCover
 
         s_cover = new Native.Grid
         {
-            Background = new SolidColorBrush(NativeColor.FromArgb(255, 0x15, 0x5E, 0xEF)),
+            Background = new NativeBrush(NativeColor.FromArgb(255, 0x15, 0x5E, 0xEF)),
             Margin = new Microsoft.UI.Xaml.Thickness(0, TitleStrip, 0, 0),
         };
         s_cover.Children.Add(new Native.Image
