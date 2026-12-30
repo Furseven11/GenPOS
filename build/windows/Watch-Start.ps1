@@ -16,6 +16,8 @@ param(
     [Parameter(Mandatory)] [string] $Out,
     [int] $Seconds = 25,
     [int] $LongestWhiteMs = 400,
+    # Beta app only: also fills it with the sample store and signs in (Drive-Beta.ps1).
+    [switch] $SampleStore,
     [switch] $ReportOnly
 )
 
@@ -77,11 +79,23 @@ $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 
 $log = New-Object System.Collections.Generic.List[string]
 $watch = [Diagnostics.Stopwatch]::StartNew()
+$started = [DateTime]::UtcNow
 $app = Start-Process -FilePath (Resolve-Path $Exe).Path -PassThru
-$last = ''; $since = 0; $white = 0; $longest = 0; $shown = $false; $kept = 0; $lastKept = -10000
+$marks = Join-Path (Resolve-Path $Out).Path 'marks.txt'
+Set-Content $marks ''
+if ($SampleStore) {
+    $Seconds = 1200
+    $driver = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'Drive-Beta.ps1'), '-ProcessId', $app.Id, '-Marks', $marks
+}
+$last = ''; $since = 0; $white = 0; $longest = 0; $shown = $false; $kept = 0; $lastKept = -100000; $size = -1; $busyUntil = 20000
 while ($watch.Elapsed.TotalSeconds -lt $Seconds -and -not $app.HasExited) {
     $window = [System.Drawing.Rectangle]::Intersect([Eye]::Find($app.Id), $bounds)
     $now = [int]$watch.ElapsedMilliseconds
+    if ($SampleStore) {
+        if ($driver.HasExited) { break }
+        $written = (Get-Item $marks).Length
+        if ($written -ne $size) { $size = $written; $busyUntil = $now + 20000 }
+    }
     if ($window.Width -lt 100 -or $window.Height -lt 100) { $what = 'no window' }
     else {
         $picture = New-Object System.Drawing.Bitmap $window.Width, $window.Height
@@ -89,7 +103,7 @@ while ($watch.Elapsed.TotalSeconds -lt $Seconds -and -not $app.HasExited) {
         $graphics.CopyFromScreen($window.Location, [System.Drawing.Point]::Empty, $window.Size)
         $graphics.Dispose()
         $what = [Eye]::Look($picture)
-        if ($kept -lt 60 -and ($what -ne $last -or $now - $lastKept -ge 500)) {
+        if ($kept -lt 200 -and ($what -ne $last -or $now - $lastKept -ge $(if ($now -lt $busyUntil) { 500 } else { 15000 }))) {
             $picture.Save((Join-Path (Resolve-Path $Out).Path ('{0:00000}-{1}.png' -f $now, $what)))
             $kept++; $lastKept = $now
         }
@@ -105,6 +119,11 @@ while ($watch.Elapsed.TotalSeconds -lt $Seconds -and -not $app.HasExited) {
 }
 $log.Add(('{0,6} ms  {1} until the end' -f $since, $last))
 $log.Add("Longest plain white: $longest ms. Closed by itself: $($app.HasExited)")
+foreach ($mark in Get-Content $marks | Where-Object { $_ }) {
+    $at, $text = $mark -split '\|', 2
+    $ms = ([DateTime]::Parse($at, $null, 'RoundtripKind') - $started).TotalMilliseconds
+    $log.Add(('{0,6:0} ms  >> {1}' -f $ms, $text))
+}
 $log | Tee-Object -FilePath (Join-Path $Out 'watch.txt')
 if (-not $app.HasExited) { $app.Kill(); $app.WaitForExit() }
 
