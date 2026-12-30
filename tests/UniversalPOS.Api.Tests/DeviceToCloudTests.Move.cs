@@ -28,7 +28,7 @@ public sealed partial class DeviceToCloudTests
         var town = Guid.CreateVersion7();
         await PortalAsync(ids.TenantId, async (sp, actor) =>
         {
-            await sp.GetRequiredService<PortalBranchHandler>().AddAsync(actor, town, "B2", "Town branch", null);
+            await sp.GetRequiredService<PortalBranchHandler>().AddAsync(actor, town, "B2", "Town branch", null, new HashSet<string> { "store" });
             await sp.GetRequiredService<PortalStockHandler>().ReceiveAsync(actor, new PortalDelivery(Guid.CreateVersion7(), town, null, null, null, [new PortalReceiveLine("700001", 4m, 6m)]));
             return true;
         });

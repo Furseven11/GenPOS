@@ -813,3 +813,12 @@ form[data-picking] > :not([data-picker]), .popup:has(form[data-picking]) .popup-
   .picture-card { gap: var(--tm-space-4); align-items: flex-start; }
   .picture-frame { width: 96px; height: 96px; }
 }
+
+/* What a new branch sells (docs/SPRINT-43.md) */
+.service-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--tm-space-2); margin: var(--tm-space-2) 0; }
+.service { display: flex; align-items: center; gap: var(--tm-space-2); min-height: 56px; padding: var(--tm-space-2) var(--tm-space-3); border: 1px solid var(--tm-border); border-radius: var(--tm-radius-sm); background: var(--tm-surface); font-size: var(--tm-text-sm); font-weight: 500; cursor: pointer; }
+.service > span:not(.tile) { flex: 1; min-width: 0; }
+.service input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--tm-primary); }
+.service:has(:checked) { border-color: var(--tm-primary); background: var(--tm-surface-soft); }
+@media (max-width: 480px) { .service-pick { grid-template-columns: minmax(0, 1fr); } }
+.field--set:has(.service-pick) > legend { padding: 0; }

@@ -38,7 +38,7 @@
                 @foreach (var m in v.Modules)
                 {
                     <label class="switch-row @(m.Bought && !m.Stopped ? null : "switch-row--off")">
-                        <span class="tile" aria-hidden="true"><Icon Name="@ModuleIcon(m.Module)" Look="tile" /></span>
+                        <span class="tile" aria-hidden="true"><Icon Name="@ModuleIcon.Of(m.Module)" Look="tile" /></span>
                         <input type="checkbox" class="switch" name="module" value="@m.Module" checked="@(m.Bought && !s.Off.Contains(m.Module))" disabled="@(!m.Bought || m.Stopped)" />
                         <span>@m.Name
                             @if (!m.Bought)
@@ -70,19 +70,6 @@
 }
 
 @code {
-    private static string ModuleIcon(string module) => module switch
-    {
-        PlanFeatures.Store => "sell",
-        PlanFeatures.Food => "carinderia",
-        PlanFeatures.FastFood => "drinks",
-        PlanFeatures.Gadgets => "computer",
-        PlanFeatures.EServices => "ewallet",
-        PlanFeatures.Credit => "utang",
-        PlanFeatures.Suppliers => "suppliers",
-        PlanFeatures.Recipes => "carinderia",
-        _ => "check",
-    };
-
     [CascadingParameter]
     private Task<AuthenticationState> Auth { get; set; } = null!;
 
