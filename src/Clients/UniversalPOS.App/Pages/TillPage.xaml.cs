@@ -42,9 +42,13 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
 
     private const string SmallTilesKey = "till.smalltiles";
 
+    private const string ListViewKey = "till.listview";
+
     public static readonly BindableProperty TileWidthProperty = BindableProperty.Create(nameof(TileWidth), typeof(double), typeof(TillPage), 168.0);
 
     public static readonly BindableProperty TileHeightProperty = BindableProperty.Create(nameof(TileHeight), typeof(double), typeof(TillPage), 150.0);
+
+    public static readonly BindableProperty InitialsSizeProperty = BindableProperty.Create(nameof(InitialsSize), typeof(double), typeof(TillPage), 26.0);
 
     private readonly TillViewModel _viewModel;
 
@@ -52,6 +56,7 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
     private readonly Stack<Action> _undo = new();
     private ScreenKind _kind;
     private bool _smallTiles = Preferences.Default.Get(SmallTilesKey, true);
+    private bool _listView = Preferences.Default.Get(ListViewKey, false);
     private bool _cartOpen;
     private bool _hadLines;
     private Size _tileArea;
@@ -68,6 +73,13 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
     {
         get => (double)GetValue(TileHeightProperty);
         private set => SetValue(TileHeightProperty, value);
+    }
+
+    /// <summary>Initials of a product without a photo: smaller on low cards, where they stand under the stock.</summary>
+    public double InitialsSize
+    {
+        get => (double)GetValue(InitialsSizeProperty);
+        private set => SetValue(InitialsSizeProperty, value);
     }
 
     public TillPage(TillViewModel viewModel)
@@ -240,12 +252,13 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
         Set(CategoryRow, Grid.RowProperty, 0);
         Set(ScanRow, Grid.RowProperty, 1);
         Set(ScanBox, FlexLayout.BasisProperty, new Microsoft.Maui.Layouts.FlexBasis(120));
-        Set(TileList, BindableLayout.ItemTemplateProperty, Resources["GridTile"]);
+        Set(TileList, BindableLayout.ItemTemplateProperty, Resources[_listView ? "ListTile" : "GridTile"]);
+        MarkView();
         Set(TileScroll, View.MarginProperty, new Thickness(0, 0, -8, 0));
 
-        // The size of the cards, Drawer, Held carts, Sales and the others share one sideways-scrolling row that More opens.
-        var tools = new List<View> { TileSizeButton, DrawerButton };
-        tools.AddRange(ScanRow.Children.OfType<View>().Where(v => v != ScanBox && v != OrdersButton && v != TileSizeButton && v != MoreButton));
+        // Drawer, Held carts, Sales and the others share one sideways-scrolling row that More opens, under the choice of view.
+        var tools = new List<View> { DrawerButton };
+        tools.AddRange(ScanRow.Children.OfType<View>().Where(v => v != ScanBox && v != OrdersButton && v != MoreButton));
         foreach (var tool in tools)
         {
             Move(tool, PhoneTools);
@@ -313,7 +326,6 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
         var cart = narrow && _cartOpen && _viewModel.ShowTiles;
         CategoryRow.IsVisible = !cart;
         TileScroll.IsVisible = !cart;
-        TileSizeButton.IsVisible = narrow;
         MoreButton.IsVisible = narrow && !cart;
         CartPane.IsVisible = !narrow || cart;
 
@@ -356,13 +368,48 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
         KeepScanning();
     }
 
-    private void OnTileSizeClicked(object? sender, EventArgs e)
+    private void OnViewClicked(object? sender, EventArgs e)
     {
-        _smallTiles = !_smallTiles;
-        Preferences.Default.Set(SmallTilesKey, _smallTiles);
+        var list = sender == ListButton;
+        if (!list)
+        {
+            _smallTiles = sender == SmallCardsButton; // a list keeps the last size of the cards
+            Preferences.Default.Set(SmallTilesKey, _smallTiles);
+        }
+
+        Preferences.Default.Set(ListViewKey, list);
+        var changed = list != _listView;
+        _listView = list;
         _tileArea = default;
         SizeTiles();
+        if (changed)
+        {
+            BindableLayout.SetItemTemplate(TileList, (DataTemplate)Resources[list ? "ListTile" : "GridTile"]);
+        }
+
+        MarkView();
+        ToolsRow.IsVisible = false; // chosen: the products get the space back
         KeepScanning();
+    }
+
+    private void MarkView()
+    {
+        var chosen = _listView ? ListButton : _smallTiles ? SmallCardsButton : LargeCardsButton;
+        foreach (var button in new[] { LargeCardsButton, SmallCardsButton, ListButton })
+        {
+            if (button == chosen)
+            {
+                button.SetDynamicResource(BackgroundColorProperty, "Teal");
+                button.SetDynamicResource(Button.BorderColorProperty, "Teal");
+                button.TextColor = Colors.White;
+            }
+            else
+            {
+                button.ClearValue(BackgroundColorProperty);
+                button.ClearValue(Button.BorderColorProperty);
+                button.ClearValue(Button.TextColorProperty);
+            }
+        }
     }
 
     /// <summary>On a PC a scanner types where the cursor is: after a button it goes back to the scan box. On phones that would open the keyboard.</summary>
@@ -430,7 +477,7 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
     }
 
     /// <summary>
-    /// Narrow screens: 2 × 2 or 2 × 3 cards fill the space for products; the larger Z108 and tablets get more of them instead of huge ones.
+    /// Narrow screens: a list line is as wide as the screen, and 2 × 2 or 2 × 3 cards fill the space for products; the larger Z108 and tablets get more of them instead of huge ones.
     /// The keyboard or a message takes height for a moment only, so the cards keep their size then and the list scrolls.
     /// </summary>
     private void SizeTiles()
@@ -448,15 +495,27 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
         }
 
         _tileArea = new Size(SidePane.Width, TileScroll.Height);
-        var (rows, lowest, highest) = _smallTiles ? (3, 136.0, 230.0) : (2, 190.0, 320.0);
-        while ((_tileArea.Height + Gap) / rows > highest)
+        var columns = Math.Max(2, Math.Floor(SidePane.Width / MinTileWidth));
+        var large = Rows(2, 320);
+        var small = Rows(3, 230);
+        LargeCardsButton.Text = $"Grid {columns} × {large}";
+        SmallCardsButton.Text = $"Grid {columns} × {small}";
+        TileWidth = _listView ? SidePane.Width + Gap : Math.Floor((SidePane.Width + Gap) / columns);
+        TileHeight = _listView
+            ? Math.Ceiling(18 + (57 * TextScale())) // two lines of a name and the stock; FlexLayout gives a line without a height none at all
+            : Math.Max(_smallTiles ? 136 : 190, Math.Floor((_tileArea.Height + Gap) / (_smallTiles ? small : large)));
+        InitialsSize = TileHeight < 150 ? 20 : 26;
+
+        // "Font size" in the settings of the device.
+        static double TextScale()
         {
-            rows++;
+#if ANDROID
+            return Math.Max(1, Platform.AppContext.Resources?.Configuration?.FontScale ?? 1);
+#else
+            return 1;
+#endif
         }
 
-        var columns = Math.Max(2, Math.Floor(SidePane.Width / MinTileWidth));
-        TileWidth = Math.Floor((SidePane.Width + Gap) / columns);
-        TileHeight = Math.Max(lowest, Math.Floor((_tileArea.Height + Gap) / rows));
-        TileSizeButton.Text = $"View {columns} × {rows}";
+        int Rows(int fewest, double highest) => Math.Max(fewest, (int)Math.Ceiling((_tileArea.Height + Gap) / highest));
     }
 }
