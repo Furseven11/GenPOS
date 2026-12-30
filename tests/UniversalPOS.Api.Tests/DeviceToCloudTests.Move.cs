@@ -41,9 +41,9 @@ public sealed partial class DeviceToCloudTests
         var old = await In(b, sp => sp.GetRequiredService<DeviceContextReader>().GetRequiredAsync(default));
 
         var moveCode = (await PortalAsync(ids.TenantId, (sp, actor) => sp.GetRequiredService<PortalDevicesHandler>().CreateMoveCodeAsync(actor, old.DeviceId, town))).Code;
-        var command = new MoveToBranchCommand(moveCode, "tablet-password-1");
-        Task<MoveToBranchPlan> CheckAsync(MoveToBranchCommand c) => In(b, sp => sp.GetRequiredService<MoveToBranchHandler>().CheckAsync(c));
-        async Task RefusedAsync(string why, MoveToBranchCommand? c = null) => (await Should.ThrowAsync<Exception>(() => CheckAsync(c ?? command))).Message.ShouldContain(why);
+        var command = new LeaveDeviceCommand(moveCode, "tablet-password-1");
+        Task<LeaveDevicePlan> CheckAsync(LeaveDeviceCommand c) => In(b, sp => sp.GetRequiredService<LeaveDeviceHandler>().CheckAsync(c));
+        async Task RefusedAsync(string why, LeaveDeviceCommand? c = null) => (await Should.ThrowAsync<Exception>(() => CheckAsync(c ?? command))).Message.ShouldContain(why);
 
         // Nothing that is only on the device may be left behind.
         await RefusedAsync("password is wrong", command with { OwnerPassword = "guess-guess" });
@@ -66,7 +66,7 @@ public sealed partial class DeviceToCloudTests
         (await CheckAsync(command)).ShouldSatisfyAllConditions(p => p.FromBranch.ShouldBe("Main Store"), p => p.ToBranch.ShouldBe("Town branch"), p => p.Refused.ShouldBe(0));
         (await PortalAsync(ids.TenantId, (sp, actor) => sp.GetRequiredService<PortalDevicesHandler>().ListAsync(actor))).ShouldAllBe(d => !d.IsBlocked);
 
-        await In(b, sp => sp.GetRequiredService<MoveToBranchHandler>().LeaveAsync(command));
+        await In(b, sp => sp.GetRequiredService<LeaveDeviceHandler>().LeaveAsync(command));
         await In(b, sp => sp.GetRequiredService<SignInHandler>().SignOutAsync());
         await b.GetRequiredService<DatabaseInitializer>().InitializeAsync();
         (await In(b, sp => sp.GetRequiredService<FirstUserHandler>().GetStartupStateAsync())).ShouldBe(StartupState.NotSetUp);
@@ -97,15 +97,5 @@ public sealed partial class DeviceToCloudTests
         await In(device, sp => sp.GetRequiredService<DeviceCloudLinkHandler>().JoinAccountAsync(new JoinAccountCommand(code, "Till ben", DevicePlatform.Android, "0.37.0")));
         await SetOwnerAsync(device, (await LoadOwnersAsync(device)).Single().UserId);
         await In(device, sp => sp.GetRequiredService<SignInHandler>().SignInWithPinAsync("owner", "246801"));
-    }
-
-    [Fact]
-    public async Task Another_business_cannot_use_a_move_code()
-    {
-        var (a, _, _) = await LinkedBusinessAsync("MX");
-        var (_, otherCode, _) = await LinkedBusinessAsync("MY");
-        var foreign = await TestDevice.CreateCodeAsync(factory, ActivationCodeKind.JoinBranch, otherCode, "MAIN");
-        (await Should.ThrowAsync<CloudRequestException>(() => In(a, sp => sp.GetRequiredService<MoveToBranchHandler>()
-            .CheckAsync(new MoveToBranchCommand(foreign, "owner-password-1"))))).Message.ShouldContain("not valid");
     }
 }

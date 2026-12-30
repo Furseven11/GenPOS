@@ -367,6 +367,10 @@ internal sealed class FakeCloud : UniversalPOS.Application.Abstractions.Devices.
         : Plan is not null ? Task.FromResult(Sign(Plan))
         : throw new UniversalPOS.Application.Devices.CloudRequestException(string.Empty, 404, "no plans");
 
+    public Task<UniversalPOS.Contracts.Devices.CheckDeviceCodeResponse> CheckCodeAsync(UniversalPOS.Contracts.Devices.CheckDeviceCodeRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    public Task LeaveAsync(string accessToken, UniversalPOS.Contracts.Devices.LeaveDeviceRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     public Task<UniversalPOS.Contracts.Devices.MoveDeviceResponse> MoveAsync(string accessToken, UniversalPOS.Contracts.Devices.MoveDeviceRequest request,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 

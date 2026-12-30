@@ -505,6 +505,7 @@ public sealed partial class AppChrome : ObservableObject
         [Routes.Business] = Routes.Settings,
         [Routes.Backup] = Routes.Settings,
         [Routes.CloudAccount] = Routes.Settings,
+        [Routes.DeviceTransfer] = Routes.Settings,
         [Routes.Sync] = Routes.Settings,
         [Routes.ReadyList] = "fastfood-orders",
         [Routes.FastSetup] = "fastfood-settings",

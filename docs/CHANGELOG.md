@@ -3,6 +3,15 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.46.0 and server: transfer or reset a device (unreleased) — minor
+
+- *App settings > Transfer or reset this device*, for the owner only (docs/SPRINT-45.md). Transfer takes the device to another branch or to another
+  account, also a device that was set up offline. Reset makes it leave its business and start as new.
+- Old sales and stock stay with the old place; the old database is kept on the device. A fresh backup file is asked for first.
+- A device registered with the BIR can't be reset or go to another account, so its numbers and totals never start again.
+- The owner portal shows *Moved* or *Reset* for a device that left. The old account isn't told which account it went to.
+- Moving to another branch was under *Cloud account* before. No migration, no new package. Install the server first.
+
 ## App 0.45.0 and server: what a new branch sells (unreleased) — minor
 
 - *Add a branch* on the owner portal asks what it sells: store, carinderia, fast food and café, computers and gadgets, one or more (docs/SPRINT-43.md).

@@ -241,7 +241,7 @@ public sealed partial class EnrolDeviceHandler(
         if (request.Business is not null)
         {
             throw new CloudRequestException(DeviceProblemTypes.CodeInvalid, 400,
-                "This code adds a device to an existing store. Use it on a new device, from \"Link to account\" at first run.");
+                "This code adds a counter to a business that is already in the cloud. This device has its own business: in App settings, open Transfer or reset this device and type the code there.");
         }
 
         tenantScope.Enter(code.TenantId!.Value);

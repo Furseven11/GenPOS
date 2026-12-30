@@ -212,6 +212,8 @@ device/token revocation tools.
 - **Sprint 16**: provider portal without access to clients' records; support visits the client's owner allows, 1 hour, logged per page.
 - **Sprint 30**: moving a device to another branch needs a one-time code from the portal and the owner password on the device. The old credential is revoked,
   the new branch gives a new one. The old encrypted database stays on the device as `*.kept`.
+- **Sprint 45**: only an owner transfers a device to another account or resets it, with the owner password. The old credential is revoked, no record goes along,
+  and the old account is not told where the device went. `POST /api/devices/code` tells the holder of a valid code its business and branch; same rate limit as enrolment.
 - **Phase 6–7**: signed sync, RLS, rate limiting, revocation.
 - **Phase 8**: portal MFA, security headers. **Phase 10**: signed releases, accredited channel.
 - **Before any real business use**: run the MASVS/ASVS checklists, a dependency audit, a restore test,

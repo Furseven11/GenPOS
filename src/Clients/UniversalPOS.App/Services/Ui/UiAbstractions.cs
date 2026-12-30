@@ -124,6 +124,7 @@ public static class Routes
     public const string LastPiece = "lastpiece";
     public const string AuditLog = "auditlog";
     public const string CloudAccount = "cloudaccount";
+    public const string DeviceTransfer = "devicetransfer";
 
     public const string Sync = "sync";
     public const string ChangeCredentials = "changecredentials";

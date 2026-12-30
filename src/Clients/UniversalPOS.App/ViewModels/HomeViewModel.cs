@@ -112,6 +112,9 @@ public sealed partial class HomeViewModel : PageViewModel
     public partial bool CanLinkAccount { get; set; }
 
     [ObservableProperty]
+    public partial bool IsOwner { get; set; }
+
+    [ObservableProperty]
     public partial bool CanBackup { get; set; }
 
     [ObservableProperty]
@@ -231,6 +234,7 @@ public sealed partial class HomeViewModel : PageViewModel
         CanManageBusiness = current?.Has(Permissions.BusinessEdit) == true || current?.Has(Permissions.BranchesManage) == true;
         CanEditSettings = current?.Has(Permissions.SettingsEdit) == true;
         CanViewAudit = current?.Has(Permissions.AuditView) == true;
+        IsOwner = current?.IsOwner == true;
         CanLinkAccount = current?.Has(Permissions.BusinessLink) == true;
         CanBackup = current?.Has(Permissions.BackupExport) == true || current?.Has(Permissions.BackupRestore) == true;
         CanManageCatalog = current?.Has(Permissions.CatalogManage) == true;
@@ -498,6 +502,7 @@ public sealed partial class HomeViewModel : PageViewModel
             CanManageBusiness ? new Tile(Icons.Home, "Business and branches", "Names and addresses.", Routes.Business) : null,
             CanBackup ? new Tile(Icons.Backup, "Backup, restore and move", "Save a copy, or move to another device.", Routes.Backup) : null,
             CanLinkAccount ? new Tile(Icons.Online, "Cloud account", "Link this branch to your account.", Routes.CloudAccount) : null,
+            IsOwner ? new Tile(Icons.Refund, "Transfer or reset this device", "Use it in another branch or account, or start as new.", Routes.DeviceTransfer) : null,
             new Tile(Icons.Sync, "Sync with the cloud", "What is waiting to upload, and the last sync.", Routes.Sync),
             CanEditSettings ? new Tile(Icons.Stock, "Last-piece check", "Stop two counters from selling the same last piece.", Routes.LastPiece) : null,
         ]));

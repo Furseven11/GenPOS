@@ -256,10 +256,11 @@ public sealed class DeviceCloudLinkHandler(
         session.ApplyPlan(await licences.NotInPlanAsync(cancellationToken));
     }
 
-    internal async Task<Actor> EnsureOwnerAsync(string? ownerPassword, CancellationToken ct)
+    /// <param name="allowMoved">Also on a device whose data went to another device: such a device can only be transferred or reset.</param>
+    internal async Task<Actor> EnsureOwnerAsync(string? ownerPassword, CancellationToken ct, bool allowMoved = false)
     {
         var actor = await authorization.EnsureAsync(Permissions.BusinessLink, null, ct);
-        if (await accessState.GetMovedAtAsync(ct) is not null)
+        if (!allowMoved && await accessState.GetMovedAtAsync(ct) is not null)
         {
             throw new ValidationException("This device's data was moved to another device, so it can't be linked again.");
         }

@@ -39,6 +39,9 @@ public sealed record PortalDevice(
     /// <summary>The device went to another branch and is a new counter there (docs/SPRINT-30.md).</summary>
     public bool IsMoved => IsBlocked && BlockedReason?.StartsWith(UniversalPOS.Application.Devices.MoveDeviceHandler.MovedReason, StringComparison.Ordinal) == true;
 
+    /// <summary>The owner reset the device: it left the business and started as new (docs/SPRINT-45.md).</summary>
+    public bool IsReset => IsBlocked && BlockedReason == UniversalPOS.Application.Devices.LeaveAccountHandler.ResetReason;
+
     /// <summary>The last complete sync, also when there was nothing new to send. Null until the first upload.</summary>
     public DateTimeOffset? LastSyncAt => LastUploadAt is { } up && LastSeenAt is { } seen && seen > up ? seen : LastUploadAt;
 }

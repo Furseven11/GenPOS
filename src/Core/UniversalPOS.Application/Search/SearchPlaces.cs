@@ -134,6 +134,8 @@ public static class SearchPlaces
         Setting("Backup, restore and move to another device", "backup back up restore move transfer copy usb file another device new phone recover import",
             "backup", [Permissions.BackupExport, Permissions.BackupRestore]),
         Setting("Cloud account", "cloud account link sync online backup", "cloudaccount", [Permissions.BusinessLink]),
+        Setting("Transfer or reset this device", "transfer move this device terminal counter to another branch account owner reset factory start fresh new wipe",
+            "devicetransfer", [Permissions.BusinessLink]),
         Setting("Sync with the cloud", "sync upload cloud server online waiting not synced records", "sync", Everyone),
         Setting("App updates", "app update updates new version upgrade install download check for updates", "settings", Everyone),
         Setting("PIN, password and fingerprint", "change my pin or password finger print fingerprint unlock account credentials", "changecredentials", Everyone),

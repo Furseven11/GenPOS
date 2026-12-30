@@ -40,7 +40,7 @@ else
             <p class="code-big">@to.Code.Code</p>
             <ol class="small">
                 <li>On @d.Name: close the shift, then save a backup file (Settings, Backup).</li>
-                <li>Open Settings, <strong>Cloud account</strong>, <strong>Move this device to another branch</strong>. Type this code and the owner password.</li>
+                <li>Open App settings, <strong>Transfer or reset this device</strong>. Type this code and the owner password. (Before version 0.46.0: Settings, Cloud account.)</li>
                 <li>The device uploads everything, leaves @d.StoreName and joins @to.Store. You set your PIN again. Product pictures stay on devices only, so add them again there.</li>
             </ol>
             <p class="small">Single use, valid until @Fmt.When(to.Code.ExpiresAt, Zone). It is not stored in readable form, so write it down now. Nothing changes until it is used.</p>
@@ -67,6 +67,10 @@ else
     @if (d.IsMoved)
     {
         <p class="alert" role="status">This device @d.BlockedReason on @Fmt.When(d.BlockedAt, Zone). Its old sales stay here with @d.StoreName. It is a new counter there.</p>
+    }
+    @if (d.IsReset)
+    {
+        <p class="alert" role="status">This device was @d.BlockedReason on @Fmt.When(d.BlockedAt, Zone). Its old sales stay here with @d.StoreName. To use it again, make a code for a new device.</p>
     }
     <div class="halves halves--top">
     @if (!d.IsBlocked && Others.Count > 0)

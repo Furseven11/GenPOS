@@ -135,7 +135,7 @@ public static class DependencyInjection
         services.TryAddSingleton<IHardwareIdentity, NoHardwareIdentity>();
         services.TryAddSingleton<DeviceTokenProvider>();
         services.AddScoped<DeviceCloudLinkHandler>();
-        services.AddScoped<MoveToBranchHandler>();
+        services.AddScoped<LeaveDeviceHandler>();
 
         // Upload to the cloud (Sprint 10). The host registers ICloudSyncApi; the outbox side is in the SQLite layer.
         services.AddScoped<StockTransferApplier>();
@@ -178,6 +178,8 @@ public static class DependencyInjection
         services.AddScoped<DeviceTokenIssuer>();
         services.AddScoped<RefreshDeviceTokenHandler>();
         services.AddScoped<MoveDeviceHandler>();
+        services.AddScoped<CheckDeviceCodeHandler>();
+        services.AddScoped<LeaveAccountHandler>();
         services.AddScoped<RevokeDeviceHandler>();
         services.AddScoped<RecordDeviceVersionHandler>();
         return services;
