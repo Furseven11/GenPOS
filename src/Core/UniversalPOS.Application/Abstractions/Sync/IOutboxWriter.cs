@@ -38,4 +38,7 @@ public static class SyncEventTypes
 
     /// <summary>The device's numbering and accumulated totals (Sprint 10 Step 3c), sent when they changed.</summary>
     public const string TerminalState = "compliance.terminal_state";
+
+    /// <summary>The settings of the counter that sends it (docs/SPRINT-40.md), when they changed.</summary>
+    public const string CounterSettings = "device.counter_settings";
 }

@@ -397,6 +397,12 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
 
                 return null;
 
+            case SyncEventTypes.CounterSettings:
+                // A counter speaks for itself only: the id comes from the device that sent it, not from the payload.
+                await store.FileMasterAsync(new CloudMasterIn(e.Id, tenantId, Devices.CounterSettingsSync.Kind, e.SourceDeviceId, null, Long(root, "rowVersion"),
+                    root.GetRawText(), e.SourceDeviceId, clock.UtcNow), ct);
+                return null;
+
             case ExpenseEvents.Recorded:
                 await store.AddExpenseAsync(new CloudExpenseRow(Guid(root, "id") ?? e.AggregateId, tenantId, branchId,
                     Guid(root, "deviceId") ?? e.SourceDeviceId, Text(root, "number") ?? string.Empty,

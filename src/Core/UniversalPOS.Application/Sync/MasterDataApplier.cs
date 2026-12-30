@@ -37,6 +37,7 @@ public sealed class MasterDataApplier(
     IPriceBreakRepository priceBreaks,
     IUnusedRecords unused,
     IServiceSettingsRepository serviceSettings,
+    Devices.CounterSettingsSync counterSettings,
     Inventory.StockTransferApplier transfers,
     Gadgets.GadgetApplier gadgets)
 {
@@ -87,6 +88,7 @@ public sealed class MasterDataApplier(
             "role" => await RoleAsync(tenantId, change, p, at, ct),
             "user" => await UserAsync(tenantId, change, p, at, ct),
             ServiceSetupSync.Kind => await ServiceSetupAsync(tenantId, change, p, ct),
+            Devices.CounterSettingsSync.Kind => await counterSettings.ApplyAsync(tenantId, change, ct),
             Inventory.StockTransferApplier.SentKind or Inventory.StockTransferApplier.EntryKind => await transfers.ApplyAsync(change, ct),
             _ => null, // a kind this app version doesn't know yet: skip it
         };

@@ -233,6 +233,7 @@ public sealed class SyncPushService(
         await RecordAsync(sp, AppSettingKeys.SyncLastAttemptAt, Now(), ct);
         await RenewLicenceAsync(sp, credential.DeviceId, ct);
         await TerminalState.EnqueueIfChangedAsync(sp, credential.DeviceId, ct);
+        await sp.GetRequiredService<CounterSettingsSync>().EnqueueIfChangedAsync(credential.DeviceId, ct);
         var (result, stopped) = await UploadAsync(sp, credential.DeviceId, retryNow: false, ct);
         var (pushed, rejected) = (result.Pushed, result.Rejected);
         if (stopped)
