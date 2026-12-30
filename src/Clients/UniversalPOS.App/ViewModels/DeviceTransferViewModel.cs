@@ -85,6 +85,7 @@ public sealed partial class DeviceTransferViewModel(CommandRunner runner, INavig
             return;
         }
 
+        startup.Show($"Joining {to}");
         var joined = await RunAsync((sp, _) => sp.GetRequiredService<DeviceCloudLinkHandler>().JoinAccountAsync(
             new JoinAccountCommand(code, plan.DeviceName, environment.Platform, environment.AppVersion)));
         if (joined)
@@ -129,7 +130,10 @@ public sealed partial class DeviceTransferViewModel(CommandRunner runner, INavig
     private Task<LeaveDevicePlan?> CheckAsync(LeaveDeviceCommand command) =>
         RunAsync((sp, _) => sp.GetRequiredService<LeaveDeviceHandler>().CheckAsync(command));
 
-    /// <summary>True when the device has left and its new, empty database is open.</summary>
+    /// <summary>
+    /// True when the device has left and its new, empty database is open. From then on the loading screen is on show; it also says so when the
+    /// new database can't be opened (the next start of the app tries again).
+    /// </summary>
     private async Task<bool> LeaveAsync(LeaveDeviceCommand command)
     {
         if (!await RunAsync((sp, _) => sp.GetRequiredService<LeaveDeviceHandler>().LeaveAsync(command)))
@@ -138,17 +142,7 @@ public sealed partial class DeviceTransferViewModel(CommandRunner runner, INavig
         }
 
         ActivationCode = TransferPassword = ResetPassword = string.Empty;
-        await Runner.RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().SignOutAsync());
-        using (BeginBusy())
-        {
-            if (await startup.InitializeAsync() is null)
-            {
-                ErrorMessage = startup.Status; // the next start of the app tries again
-                return false;
-            }
-        }
-
-        return true;
+        return await startup.ReopenAsync(navigator, Runner) is not null;
     }
 
     /// <summary>What stays behind and can't be found in the cloud.</summary>

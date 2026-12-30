@@ -15,6 +15,9 @@ public partial class StartupPage : ContentPage
     private const double FinishedLogoSize = 357;
     private const uint GrowMs = 300;
 
+    /// <summary>A start without anything to update is over by then; a longer one says what it is doing.</summary>
+    private static readonly TimeSpan SayAfter = TimeSpan.FromMilliseconds(600);
+
     private readonly bool _afterSplash;
     private bool _started;
     private bool _introFailed;
@@ -25,6 +28,11 @@ public partial class StartupPage : ContentPage
         Resources.Add("InvertedBoolConverter", new CommunityToolkit.Maui.Converters.InvertedBoolConverter());
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
+        if (_introFailed)
+        {
+            ShowPlainLogo();
+        }
+
         VersionLabel.Text = $"Version {AppInfo.Current.VersionString}"; // for the support call
 
 #if ANDROID
@@ -55,6 +63,16 @@ public partial class StartupPage : ContentPage
         }
 
         _started = true;
+        if (!_afterSplash)
+        {
+            Dispatcher.DispatchDelayed(_viewModel.IsReopening ? TimeSpan.Zero : SayAfter, () => _ = FadeInAsync(Working));
+        }
+
+        if (_viewModel.IsReopening)
+        {
+            return; // Transfer, Reset or Restore opens the data and goes on; this page only shows it
+        }
+
         try
         {
             var route = await _viewModel.InitializeAsync();
@@ -110,7 +128,7 @@ public partial class StartupPage : ContentPage
             StartLogo.IsVisible = false;
         }
 
-        await FadeInAsync(Blocks);
+        await FadeInAsync(Working);
     }
 
     private static async Task FadeInAsync(VisualElement view)
@@ -133,18 +151,17 @@ public partial class StartupPage : ContentPage
         }
     }
 
-    // Still opening after the logo has finished: show that the app is working.
-    private void OnIntroCompleted(object? sender, EventArgs e)
-    {
-        if (!_afterSplash)
-        {
-            _ = FadeInAsync(Blocks);
-        }
-    }
-
     private void OnIntroFailed(object? sender, SKLottieAnimationFailedEventArgs e)
     {
         _introFailed = true;
+        if (StartLogo is not null) // it can fail while the page is still being made
+        {
+            ShowPlainLogo();
+        }
+    }
+
+    private void ShowPlainLogo()
+    {
         Intro.IsVisible = false;
         StartLogo.IsVisible = true;
     }

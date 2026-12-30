@@ -24,12 +24,16 @@ public sealed partial class DatabaseInitializer(
     private readonly SemaphoreSlim _once = new(1, 1);
 
     /// <summary>One at a time: Android can start the loading screen again while the first one still works.</summary>
-    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    public Task InitializeAsync(CancellationToken cancellationToken = default) => InitializeAsync(null, cancellationToken);
+
+    /// <param name="progress">Told what is being done, for the loading screen.</param>
+    /// <param name="cancellationToken">Stops waiting.</param>
+    public async Task InitializeAsync(IProgress<OpeningStep>? progress, CancellationToken cancellationToken = default)
     {
         await _once.WaitAsync(cancellationToken);
         try
         {
-            await OpenAsync(cancellationToken);
+            await OpenAsync(progress, cancellationToken);
         }
         finally
         {
@@ -37,7 +41,7 @@ public sealed partial class DatabaseInitializer(
         }
     }
 
-    private async Task OpenAsync(CancellationToken cancellationToken)
+    private async Task OpenAsync(IProgress<OpeningStep>? progress, CancellationToken cancellationToken)
     {
         var path = options.DatabasePath;
         var directory = Path.GetDirectoryName(path);
@@ -50,6 +54,11 @@ public sealed partial class DatabaseInitializer(
         var key = await keyProvider.GetOrCreateAsync(exists, cancellationToken);
         connectionStrings.Set(path, key);
 
+        if (File.Exists(options.FreshStartMarkerPath))
+        {
+            progress?.Report(new OpeningStep(OpeningWork.PuttingAside));
+        }
+
         // The device moves to another branch (docs/SPRINT-30.md): it starts as new and its old database stays beside the new one.
         if (await Backup.FreshStart.ApplyAsync(options, connectionStrings.ConnectionString, clock.UtcNow, cancellationToken))
         {
@@ -59,6 +68,11 @@ public sealed partial class DatabaseInitializer(
 
         // A restore chosen on the Backup screen (docs/SPRINT-09.md) is applied before anything opens the database.
         Backup.RestoreFiles.CleanWorkFolder(options);
+        if (Backup.RestoreFiles.IsPending(options))
+        {
+            progress?.Report(new OpeningStep(OpeningWork.Restoring));
+        }
+
         if (await Backup.RestoreFiles.ApplyAsync(options, connectionStrings.ConnectionString, keyStore, clock.UtcNow, cancellationToken))
         {
             LogRestoreApplied(logger);
@@ -80,13 +94,19 @@ public sealed partial class DatabaseInitializer(
             {
                 if (exists)
                 {
+                    progress?.Report(new OpeningStep(OpeningWork.SavingCopy));
                     await BackupAsync(db, cancellationToken);
                 }
 
                 LogMigrating(logger, pending.Count);
-                await db.Database.MigrateAsync(cancellationToken);
+                for (var i = 0; i < pending.Count; i++)
+                {
+                    progress?.Report(new OpeningStep(OpeningWork.Updating, i, pending.Count));
+                    await db.Database.MigrateAsync(pending[i], cancellationToken); // one by one, so the loading screen can count them
+                }
             }
 
+            progress?.Report(new OpeningStep(OpeningWork.Checking));
             var check = await db.Database.SqlQueryRaw<string>("PRAGMA quick_check").ToListAsync(cancellationToken);
             if (check is not ["ok"])
             {

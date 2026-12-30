@@ -48,9 +48,6 @@ public sealed partial class SignInViewModel : PageViewModel
 
     public PinEntry Pin { get; } = new();
 
-    /// <summary>Plays the screen's exit animation before Home opens (set by the page; layout only).</summary>
-    public Func<Task>? LeaveAnimation { get; set; }
-
     /// <summary>"Signs in when you stop typing" under the PIN box, when auto sign-in is on.</summary>
     [ObservableProperty]
     public partial string AutoHint { get; set; } = string.Empty;
@@ -283,17 +280,13 @@ public sealed partial class SignInViewModel : PageViewModel
         Pin.Clear();
         Password = string.Empty;
 
-        // Signed in: load the store, user and menu rights first, then fade into Home (no half-filled frame).
+        // Signed in: load the store, user and menu rights first, so Home opens with a filled frame. "Signing in…" stays on the button until
+        // Home stands: hiding either screen in between left a plain window for as long as Home was loading (docs/SPRINT-46.md).
         IsBusy = true;
         try
         {
             await _chrome.RefreshAsync();
-            _chrome.PlayEntrance = true;
-            if (LeaveAnimation is { } leave)
-            {
-                await leave();
-            }
-
+            _chrome.IsFresh = true;
             await _navigator.GoToAsync(Routes.Home);
         }
         finally

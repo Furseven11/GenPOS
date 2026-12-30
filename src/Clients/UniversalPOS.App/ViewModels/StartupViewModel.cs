@@ -26,11 +26,28 @@ public sealed partial class StartupViewModel(
     [ObservableProperty]
     public partial bool HasError { get; set; }
 
+    /// <summary>What the app is doing now, under the bar of the loading screen.</summary>
+    [ObservableProperty]
+    public partial string Step { get; set; } = Opening;
+
+    /// <summary>How far it is, 0 to 1; null when the work can't say so, and the bar then only moves.</summary>
+    [ObservableProperty]
+    public partial double? Done { get; set; }
+
+    private const string Opening = "Opening your store";
+
+    /// <summary>Shows a step on the loading screen that is not about opening the data.</summary>
+    public void Show(string step) => (Step, Done) = (step, null);
+
     public async Task<string?> InitializeAsync()
     {
+        HasError = false;
+        Show(Opening);
+        var progress = new Progress<OpeningStep>(Show); // made on the UI thread, so its reports come back to it
+
         // Off the UI thread: SQLite does its work synchronously even through async calls, and opening the encrypted database
         // there would freeze the loading screen.
-        var (route, error) = await Task.Run(OpenAsync);
+        var (route, error) = await Task.Run(() => OpenAsync(progress));
         if (error is not null)
         {
             Status = error;
@@ -40,11 +57,52 @@ public sealed partial class StartupViewModel(
         return route;
     }
 
-    private async Task<(string? Route, string? Error)> OpenAsync()
+    /// <summary>
+    /// Opens the data again after Transfer, Reset or Restore, on the loading screen. Returns where to go next; null when it could not be opened,
+    /// which the loading screen then says. The loading screen comes first and the sign-out second: a sign-out on any other screen opens Sign in,
+    /// which then read the data while it was being replaced and could be left as an empty window.
+    /// </summary>
+    public async Task<string?> ReopenAsync(INavigator navigator, CommandRunner runner)
+    {
+        ArgumentNullException.ThrowIfNull(navigator);
+        ArgumentNullException.ThrowIfNull(runner);
+        HasError = false;
+        Show(Opening);
+        IsReopening = true;
+        try
+        {
+            await navigator.GoToAsync(Routes.Startup);
+            await runner.RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().SignOutAsync());
+            return await InitializeAsync();
+        }
+        finally
+        {
+            IsReopening = false;
+        }
+    }
+
+    /// <summary>The loading screen is only shown; <see cref="ReopenAsync"/> does the work.</summary>
+    public bool IsReopening { get; private set; }
+
+    private void Show(OpeningStep step)
+    {
+        Step = step.Work switch
+        {
+            OpeningWork.PuttingAside => "Putting the old data aside",
+            OpeningWork.Restoring => "Restoring your data",
+            OpeningWork.SavingCopy => "Saving a copy of your data first",
+            OpeningWork.Updating when step.Of > 1 => $"Updating your data, step {step.Done + 1} of {step.Of}",
+            OpeningWork.Updating => "Updating your data",
+            _ => "Checking your data",
+        };
+        Done = step.Of > 1 ? (double)step.Done / step.Of : null;
+    }
+
+    private async Task<(string? Route, string? Error)> OpenAsync(IProgress<OpeningStep> progress)
     {
         try
         {
-            await initializer.InitializeAsync();
+            await initializer.InitializeAsync(progress);
 
             await using var scope = scopes.CreateAsyncScope();
 
@@ -77,7 +135,7 @@ public sealed partial class StartupViewModel(
         catch (Exception ex) when (ex is InvalidOperationException or IOException or Microsoft.Data.Sqlite.SqliteException)
         {
             logger.LogCritical(ex, "Local database could not be opened");
-            return (null, "The local database could not be opened. Nothing was deleted. Please contact support.");
+            return (null, "The data on this device could not be opened. Nothing was deleted. Close the app and open it again. If it says the same, contact support.");
         }
     }
 }

@@ -9,6 +9,8 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - On the portal a sub-category shows with the category above it, "Animal feeds › Hog feeds".
 - On Android the keyboard closes when a list opens.
 - *App settings* starts with one short line, without its own *Sign out*: that is in the menu of the profile circle, on every screen and device.
+- Fixed: the app could stand plain white after sign-in, for as long as Home was reading its numbers. Home now shows at once.
+- The loading screen has a bar and says what the app is doing. It also shows during Transfer, Reset and Restore.
 - No migration, no new package. No change to receipts, totals or tax. The app and the server can be updated in any order.
 
 ## App 0.46.0 and server: transfer or reset a device (unreleased) — minor

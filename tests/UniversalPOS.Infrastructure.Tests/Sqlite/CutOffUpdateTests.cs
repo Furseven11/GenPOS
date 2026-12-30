@@ -70,4 +70,46 @@ public sealed class CutOffUpdateTests
             }
         }
     }
+
+    /// <summary>The loading screen (docs/SPRINT-46.md): every update is counted, and an ordinary start only checks.</summary>
+    [Fact]
+    public async Task The_loading_screen_is_told_what_the_start_is_doing()
+    {
+        var first = await LocalDatabase.CreateAsync();
+        try
+        {
+            await first.CreateBusinessAsync();
+            var (before, all) = await first.WithDbAsync(async db =>
+            {
+                var old = db.Database.GetMigrations().TakeWhile(m => !m.EndsWith("_S39_ServiceStock", StringComparison.Ordinal)).ToList();
+                await db.GetService<IMigrator>().MigrateAsync(old[^1]);
+                return (old.Count, db.Database.GetMigrations().Count());
+            });
+
+            var told = new Told();
+            await first.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync(told);
+            var updates = all - before;
+            told.Steps.ShouldBe([
+                new OpeningStep(OpeningWork.SavingCopy),
+                .. Enumerable.Range(0, updates).Select(i => new OpeningStep(OpeningWork.Updating, i, updates)),
+                new OpeningStep(OpeningWork.Checking)]);
+            (await first.WithDbAsync(async db => (await db.Database.GetPendingMigrationsAsync()).Count())).ShouldBe(0);
+
+            told.Steps.Clear();
+            await first.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync(told);
+            told.Steps.ShouldBe([new OpeningStep(OpeningWork.Checking)]);
+        }
+        finally
+        {
+            await first.DisposeAsync();
+            LocalDatabase.DeleteDirectory(first.Directory);
+        }
+    }
+
+    private sealed class Told : IProgress<OpeningStep>
+    {
+        public List<OpeningStep> Steps { get; } = [];
+
+        public void Report(OpeningStep value) => Steps.Add(value);
+    }
 }

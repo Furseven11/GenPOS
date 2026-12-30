@@ -148,7 +148,8 @@ public static class MauiProgram
 
         // Screens
         services.AddSingleton<AppShell>();
-        AddScreen<StartupPage, StartupViewModel>(services);
+        services.AddTransient<StartupPage>();
+        services.AddSingleton<StartupViewModel>(); // one: the loading screen shows what Transfer, Reset and Restore are doing too
         AddScreen<FirstRunPage, FirstRunViewModel>(services);
 #if BETA
         services.AddTransient<UniversalPOS.App.Beta.SampleStoreViewModel>();

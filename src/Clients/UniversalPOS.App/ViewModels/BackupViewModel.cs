@@ -351,26 +351,10 @@ public sealed partial class BackupViewModel(
         }
 
         await CloseOpenedAsync();
-        if (IsSignedIn)
-        {
-            await Runner.RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().SignOutAsync());
-        }
 
-        // Re-open the database: the start-up applies the restore, keeps a safety copy and finishes it.
-        IsBusy = true;
-        string? route;
-        try
+        // The start-up applies the restore, keeps a safety copy and finishes it, with its loading screen on show.
+        if (await startup.ReopenAsync(navigator, Runner) is not { } route)
         {
-            route = await startup.InitializeAsync();
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-
-        if (route is null)
-        {
-            ErrorMessage = startup.Status;
             return;
         }
 
