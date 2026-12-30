@@ -27,6 +27,23 @@ public sealed partial class PortalManagementPagesTests
     }
 
     [Fact]
+    public async Task Categories_and_brands_are_chosen_from_a_list_with_a_search_box()
+    {
+        var b = await SignedInAsync();
+        var feeds = await AddGroupAsync(b, "categories", "Animal feeds");
+        var hogs = await AddGroupAsync(b, "categories", "Hog feeds", feeds);
+        var page = Text(await b.Client.GetStringAsync("/products/new?service=store"));
+        page.ShouldContain("data-group-open=\"pick-category\"");
+        page.ShouldContain("data-group-open=\"pick-brand\"");
+        page.ShouldContain("<span class=\"pick-now pick-none\">Select category</span>");
+        page.ShouldContain(">Animal feeds › Hog feeds</option>"); // the pop-up makes the groups from these paths
+
+        var id = await AddProductAsync(b, "HOG-1", "Hog starter", new() { ["category"] = hogs.ToString() });
+        Text(await b.Client.GetStringAsync($"/products/{id}")).ShouldContain("<span class=\"pick-now\">Animal feeds › Hog feeds</span>");
+        Text(await b.Client.GetStringAsync($"/categories/{hogs}")).ShouldContain("<span class=\"pick-now\">Animal feeds</span>");
+    }
+
+    [Fact]
     public async Task Every_form_of_a_service_offers_only_what_belongs_to_it()
     {
         var b = await SignedInAsync();

@@ -13,7 +13,7 @@
                 <VerticalStackLayout Spacing="8">
                     <Label Text="{Binding FormTitle}" FontFamily="InterBold" FontSize="18" TextColor="{StaticResource Heading}" />
                     <Entry Text="{Binding Name}" Placeholder="Name" MaxLength="100" ReturnCommand="{Binding SaveCommand}" />
-                    <Picker Title="Inside another category" ItemsSource="{Binding Parents}" SelectedItem="{Binding Parent, Mode=TwoWay}" />
+                    <controls:ChoiceField Title="Inside another category" SearchHint="Search categories" Choices="{Binding Parents}" Chosen="{Binding Parent, Mode=TwoWay}" />
                     <Label Text="{Binding SharedText}" Style="{StaticResource Caption}" IsVisible="{Binding IsShared}" />
                     <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">

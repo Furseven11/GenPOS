@@ -723,6 +723,35 @@ html[data-busy]::before {
   .popup .scan-into { width: 48px; }
 }
 
+/* Choosing from a long list (js/group-pick.js): a box that opens a pop-up with a search box */
+@media not (scripting: none) { .pick-list { display: none; } }
+.pick-open { display: flex; align-items: center; justify-content: space-between; gap: var(--tm-space-2); text-align: left; cursor: pointer; }
+.pick-now { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-none { color: var(--tm-text-2); }
+.popup--pick { width: min(440px, calc(100vw - 32px)); height: min(600px, calc(100dvh - 48px)); }
+.popup--pick[open] { display: flex; flex-direction: column; }
+.popup.popup--pick .popup-head { align-items: center; }
+.popup--pick .popup-title:focus { outline: none; }
+.popup--pick .popup-close { font-size: 26px; line-height: 1; }
+.popup.popup--pick .pick-search { flex: none; width: calc(100% - 2 * var(--tm-space-5)); margin: 0 var(--tm-space-5) var(--tm-space-3); }
+.pick-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--tm-border); padding: var(--tm-space-1) 0; }
+.pick-row { display: flex; align-items: center; justify-content: space-between; gap: var(--tm-space-3); width: 100%; min-height: 44px; padding: 6px var(--tm-space-5); border: 0; background: none; font: inherit; color: var(--tm-text); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.pick-row:hover { background: var(--tm-surface-soft); }
+.pick-row:focus-visible { outline: 2px solid var(--tm-primary); outline-offset: -2px; }
+.pick-row[data-depth="1"] { padding-left: 44px; }
+.pick-row[data-depth="2"] { padding-left: 68px; }
+.pick-row--group { font-weight: 600; color: var(--tm-heading); }
+.pick-row--group::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px; border: solid var(--tm-text-2); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.pick-row--group[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+.pick-row--on { background: var(--tm-primary-soft); font-weight: 600; }
+.pick-row--on::after { content: ""; flex: none; width: 7px; height: 13px; margin: 0 5px; border: solid var(--tm-primary); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.pick-empty { margin: 0; padding: var(--tm-space-5); text-align: center; color: var(--tm-text-2); font-size: var(--tm-text-sm); }
+@media (max-width: 720px) {
+  .popup.popup--pick { width: 100vw; height: 100dvh; max-height: none; margin: 0; border-radius: 0; } /* the search box stays above the keyboard */
+  .popup--pick .popup-head::before { display: none; }
+  .pick-row { min-height: 48px; }
+}
+
 /* List rows that open as a whole */
 [data-row] { cursor: pointer; touch-action: manipulation; }
 [data-row] .row-link { -webkit-touch-callout: none; }

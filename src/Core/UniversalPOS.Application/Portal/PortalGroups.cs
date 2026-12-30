@@ -378,6 +378,21 @@ public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditL
         }
     }
 
+    /// <summary>The categories to choose from on a product, each with those above it, so a list can open and close them (docs/SPRINT-46.md).</summary>
+    internal static async Task<IReadOnlyList<PortalNamed>> CategoriesAsync(IPortalCatalogStore store, Guid tenantId, CancellationToken ct)
+    {
+        var parents = (await store.MasterAsync(tenantId, "category", ct)).ToDictionary(r => r.Id, r =>
+        {
+            using var doc = JsonDocument.Parse(r.PayloadJson);
+            return Id(doc.RootElement, "parentId");
+        });
+        var list = await store.CategoriesAsync(tenantId, ct);
+        var names = list.ToDictionary(c => c.Id, c => c.Name);
+        string PathOf(Guid id, int depth) => depth < Domain.Catalog.Category.MaxDepth && parents.GetValueOrDefault(id) is { } above && names.ContainsKey(above)
+            ? PathOf(above, depth + 1) + ChoiceTree.Separator + names[id] : names[id];
+        return list.Select(c => c with { Path = PathOf(c.Id, 1) }).OrderBy(c => c.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
     /// <summary>The brands to choose from on a product.</summary>
     internal static async Task<IReadOnlyList<PortalNamed>> BrandsAsync(IPortalCatalogStore store, Guid tenantId, CancellationToken ct) =>
         (await store.MasterAsync(tenantId, "brand", ct)).Select(r =>

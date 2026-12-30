@@ -3,6 +3,14 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.47.0 and owner portal: search box for category and brand (unreleased) — minor
+
+- Choosing a category or a brand has a search box, and a category with sub-categories opens and closes (docs/SPRINT-46.md). The same in the app and on the portal.
+- On the portal a sub-category shows with the category above it, "Animal feeds › Hog feeds".
+- On Android the keyboard closes when a list opens.
+- *App settings* starts with one short line, without its own *Sign out*: that is in the menu of the profile circle, on every screen and device.
+- No migration, no new package. No change to receipts, totals or tax. The app and the server can be updated in any order.
+
 ## App 0.46.0 and server: transfer or reset a device (unreleased) — minor
 
 - *App settings > Transfer or reset this device*, for the owner only (docs/SPRINT-45.md). Transfer takes the device to another branch or to another

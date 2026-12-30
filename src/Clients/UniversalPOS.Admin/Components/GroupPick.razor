@@ -1,13 +1,10 @@
 @* A category or a brand to choose from, only what the open service offers. The button beside it opens a small pop-up for a new one (js/group-pick.js);
    the form stays open and the new name is chosen. It is saved together with the product. Without scripts there is a box to type it in. *@
 <div class="field">
-    <label class="field-label" for="@BoxId">@Label</label>
+    <span class="field-label">@Label</span>
     <span class="with-scan">
-        <select id="@BoxId" name="@Name" class="input">
-            <option value="">@Empty</option>
-            @foreach (var o in Options) { <option value="@o.Id" selected="@(Typed is null && o.Id == Chosen)">@o.Name</option> }
-            @if (Typed is not null) { <option value="new" selected>@Typed</option> }
-        </select>
+        <PickList Id="@BoxId" Name="@Name" Title="@(Kind == "brand" ? "Brand" : "Category")" Search="@(Kind == "brand" ? "Search brands" : "Search categories")"
+                  Options="Options" Empty="@Empty" None="@("No " + Kind)" Chosen="Chosen" Typed="@Typed" />
         <button type="button" class="scan-into needs-script" data-group-new="@BoxId" data-kind="@Kind" data-note="@Note" title="New @Kind" aria-label="New @Kind"><Icon Name="add" /></button>
     </span>
     <input name="@NewName" class="input group-typed" value="@Typed" maxlength="100" autocomplete="off" placeholder="Or type a new @Kind" aria-label="New @Kind" />

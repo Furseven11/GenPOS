@@ -172,6 +172,7 @@
         dialog.querySelectorAll('select').forEach(function (x) {
             const usual = Array.from(x.options).findIndex(function (o) { return o.defaultSelected; });
             x.selectedIndex = Math.max(0, usual);
+            if (x.matches('.pick-list')) { x.dispatchEvent(new Event('change', { bubbles: true })); }
         });
     }
 

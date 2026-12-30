@@ -121,6 +121,7 @@ page, and works there without script. To make a form a pop-up:
 - Buttons in `.form-foot`: Cancel (`data-popup-cancel`), then Save; *Delete…* is `.popup-only .popup-delete`. The words after saving are `data-popup-done`.
 - A form with steps: `data-step` sections and `js/steps.js` (Add product, docs/SPRINT-44.md). 560 px wide; with many boxes 980 px and three columns. One
   column on a phone. Without script it is one page.
+- A long list to choose from: `<PickList>`, a box that opens a pop-up with a search box and groups (docs/SPRINT-46.md). Give it paths, "Animal feeds › Hog feeds".
 - A list with a new name: `<GroupPick>`, a select with a **+** that asks the name in a small pop-up (`js/group-pick.js`).
 - `.popup-only` and `.page-only` show something in one of the two. On a phone the pop-up is a sheet from the bottom with 48 px buttons.
 

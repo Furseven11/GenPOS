@@ -46,16 +46,11 @@ else
         </label>
         @if (Edit is not null && Parents.Count > 0)
         {
-            <label class="field">
+            <div class="field">
                 <span class="field-label">Inside another category (optional)</span>
-                <select name="parent" class="input">
-                    <option value="">No, it stands by itself</option>
-                    @foreach (var p in Parents)
-                    {
-                        <option value="@p.Id" selected="@(Value("parent", Edit.Group.ParentId?.ToString()) == p.Id.ToString())">@p.Name</option>
-                    }
-                </select>
-            </label>
+                <PickList Id="pick-parent" Name="parent" Title="Inside another category" Options="Parents" Empty="No, it stands by itself" None="No, it stands by itself"
+                          Chosen="@(Guid.TryParse(Value("parent", Edit.Group.ParentId?.ToString()), out var under) ? under : null)" />
+            </div>
         }
         else if (Edit is { } parent)
         {

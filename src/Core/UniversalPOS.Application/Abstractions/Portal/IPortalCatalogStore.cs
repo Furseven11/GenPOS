@@ -22,7 +22,11 @@ public sealed record PortalProductRow(Guid Id, string Sku, string Name, string? 
 /// <summary>From this quantity of the unit up, each costs this much.</summary>
 public sealed record PortalQuantityPrice(string Unit, decimal From, decimal Price);
 
-public sealed record PortalNamed(Guid Id, string Name);
+public sealed record PortalNamed(Guid Id, string Name)
+{
+    /// <summary>A category with the ones above it, "Animal feeds › Hog feeds"; null where only the name counts.</summary>
+    public string? Path { get; init; }
+}
 
 /// <param name="Service">The prices of one service (docs/SPRINT-39.md); null = the first prices.</param>
 public sealed record PortalPriceList(Guid Id, string Name, Guid? StoreId, BusinessArea? Service = null);

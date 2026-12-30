@@ -156,7 +156,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
             && ((await accounts.ForTenantAsync(actor.TenantId, cancellationToken))?.Bought(PlanFeatures.Gadgets, now) ?? true));
         return new PortalProductEdit(productId, found.RowVersion, Str(p, "sku") ?? string.Empty, Str(p, "name") ?? string.Empty, Str(p, "receiptName"),
             Id(p, "categoryId"), p["isActive"]?.GetValue<bool>() ?? true, Str(p, "type") ?? string.Empty, Id(p, "baseUnitId"),
-            await store.CategoriesAsync(actor.TenantId, cancellationToken), cells, details, PortalNewProductHandler.Taxes(actor.TenantId),
+            await PortalGroupsHandler.CategoriesAsync(store, actor.TenantId, cancellationToken), cells, details, PortalNewProductHandler.Taxes(actor.TenantId),
             (await PortalUnit.ListAsync(store, actor.TenantId, cancellationToken)).Where(u => u.IsActive || UnitIds(p).Contains(u.Id)).ToList(),
             await PortalGroupsHandler.BrandsAsync(store, actor.TenantId, cancellationToken), breaks, PortalQuantityPrices.Notes(cells, breaks))
         {

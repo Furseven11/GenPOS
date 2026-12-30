@@ -90,7 +90,7 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
             .DefaultIfEmpty(0).Max();
         return new PortalProductForm((highest + 1).ToString(new string('0', ProductManagementHandler.SkuDigits), CultureInfo.InvariantCulture),
             (await PortalUnit.ListAsync(store, actor.TenantId, ct)).Where(u => u.IsActive).ToList(), Taxes(actor.TenantId),
-            await store.CategoriesAsync(actor.TenantId, ct), await PortalGroupsHandler.BrandsAsync(store, actor.TenantId, ct),
+            await PortalGroupsHandler.CategoriesAsync(store, actor.TenantId, ct), await PortalGroupsHandler.BrandsAsync(store, actor.TenantId, ct),
             BusinessAreas.Each(areas).Select(a => new PortalAreaChoice(a, BusinessAreas.Title(a))).ToList(),
             await queries.StoresAsync(actor.TenantId, ct));
     }

@@ -160,13 +160,15 @@
                     <Picker Title="Tax" ItemsSource="{Binding TaxCategories}" SelectedItem="{Binding SelectedTax, Mode=TwoWay}" />
                     <Label Text="Category (optional)" Style="{StaticResource Caption}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <Picker Title="Category" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" />
+                        <controls:ChoiceField Title="Category" NoneText="No category" SearchHint="Search categories" EmptyHint="No category like that. Go back and tap + to add it."
+                                              Choices="{Binding Categories}" Chosen="{Binding SelectedCategory, Mode=TwoWay}" />
                         <Button Grid.Column="1" Text="+" FontSize="22" Padding="0" WidthRequest="48" Style="{StaticResource SecondaryButton}" Command="{Binding NewCategoryCommand}"
                                 IsVisible="{Binding CanManage}" SemanticProperties.Description="New category" />
                     </Grid>
                     <Label Text="Brand (optional)" Style="{StaticResource Caption}" IsVisible="{Binding AsksBrand}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding AsksBrand}">
-                        <Picker Title="Brand" ItemsSource="{Binding Brands}" SelectedItem="{Binding SelectedBrand, Mode=TwoWay}" />
+                        <controls:ChoiceField Title="Brand" NoneText="No brand" SearchHint="Search brands" EmptyHint="No brand like that. Go back and tap + to add it."
+                                              Choices="{Binding Brands}" Chosen="{Binding SelectedBrand, Mode=TwoWay}" />
                         <Button Grid.Column="1" Text="+" FontSize="22" Padding="0" WidthRequest="48" Style="{StaticResource SecondaryButton}" Command="{Binding NewBrandCommand}"
                                 IsVisible="{Binding CanManage}" SemanticProperties.Description="New brand" />
                     </Grid>
