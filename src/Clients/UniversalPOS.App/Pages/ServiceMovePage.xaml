@@ -14,10 +14,10 @@
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="10">
                         <Label Text="{Binding FromText}" FontFamily="InterSemiBold" TextColor="{StaticResource Heading}" />
-                        <FlexLayout Wrap="Wrap" Margin="0,0,-8,-8" BindableLayout.ItemsSource="{Binding Targets}">
+                        <controls:EvenGrid MinColumnWidth="200" BindableLayout.ItemsSource="{Binding Targets}">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:AreaChoice">
-                                    <Border Padding="10,8,14,8" Margin="0,0,8,8" MinimumHeightRequest="48" Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 8"
+                                    <Border Padding="10,8" MinimumHeightRequest="48" Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 8"
                                             BackgroundColor="{StaticResource CardBackground}" SemanticProperties.Description="{Binding Title}">
                                         <Border.Triggers>
                                             <DataTrigger TargetType="Border" Binding="{Binding IsOn}" Value="True">
@@ -36,7 +36,7 @@
                                     </Border>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
-                        </FlexLayout>
+                        </controls:EvenGrid>
                     </VerticalStackLayout>
                 </Border>
 

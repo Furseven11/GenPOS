@@ -69,7 +69,7 @@ public sealed partial class AppChrome : ObservableObject
             home,
             sell,
             new NavItem(Icons.Products, ManageGroup, Routes.Manage, _ => true),
-            new NavItem(Icons.Reports, WholeGroup, Routes.Whole, _ => true),
+            new NavItem(Icons.Reports, WholeGroup, Routes.Whole, _ => true) { ShortTitle = "Business" },
         ];
         Items =
         [
@@ -732,8 +732,11 @@ public sealed partial class NavItem(string icon, string title, string route, Fun
 
     public bool IsTool => Tool is not null;
 
-    /// <summary>The words on the tab of a narrow screen.</summary>
-    public string TabText => Tool?.Short ?? Title;
+    /// <summary>Fewer words for the bar of a narrow screen.</summary>
+    public string? ShortTitle { get; init; }
+
+    /// <summary>The words on the tab or the bottom bar of a narrow screen.</summary>
+    public string TabText => ShortTitle ?? Tool?.Short ?? Title;
 
     public bool IsService => Service is not null && Tool is null;
 

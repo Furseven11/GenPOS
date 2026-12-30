@@ -22,12 +22,12 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <VerticalStackLayout Spacing="2">
                             <Label Text="{Binding PriceTitle}" Style="{StaticResource Caption}" />
-                            <Label Text="{Binding PriceText}" FontFamily="InterBold" FontSize="24" TextColor="{StaticResource Heading}" />
+                            <Label Text="{Binding PriceText}" FontFamily="InterBold" FontSize="{OnIdiom Phone=18, Default=24}" TextColor="{StaticResource Heading}" />
                             <Label Text="{Binding OtherPrices}" IsVisible="{Binding HasOtherPrices}" />
-                            <Label Text="{Binding PriceNote}" Style="{StaticResource Caption}" IsVisible="{Binding HasPriceNote}" />
                         </VerticalStackLayout>
                         <Button Grid.Column="1" Text="Change price" VerticalOptions="Center" Command="{Binding ChangePriceCommand}" IsVisible="{Binding CanSetPrices}" />
                     </Grid>
+                    <Label Text="{Binding PriceNote}" Style="{StaticResource Caption}" IsVisible="{Binding HasPriceNote}" />
                     <VerticalStackLayout Spacing="10" IsVisible="{Binding IsPricing}">
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                             <VerticalStackLayout>
@@ -61,7 +61,7 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <VerticalStackLayout Spacing="2">
                             <Label Text="{Binding StockTitle}" Style="{StaticResource Caption}" />
-                            <Label Text="{Binding StockText}" FontFamily="InterBold" FontSize="24" TextColor="{StaticResource Heading}" />
+                            <Label Text="{Binding StockText}" FontFamily="InterBold" FontSize="{OnIdiom Phone=18, Default=24}" TextColor="{StaticResource Heading}" />
                             <Label Text="{Binding StockStatusText}" TextColor="{StaticResource Success}">
                                 <Label.Triggers>
                                     <DataTrigger TargetType="Label" Binding="{Binding StockIsLow}" Value="True">
@@ -139,7 +139,7 @@
                     <Picker Title="Type" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType, Mode=TwoWay}" />
                     <VerticalStackLayout Spacing="4" IsVisible="{Binding AsksAreas}">
                         <Label Text="{Binding AreasText}" Style="{StaticResource Caption}" />
-                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Areas}">
+                        <controls:EvenGrid MinColumnWidth="200" Gap="0" FillLastRow="False" BindableLayout.ItemsSource="{Binding Areas}">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:AreaChoice">
                                     <HorizontalStackLayout Spacing="8" Margin="0,0,18,0" MinimumHeightRequest="48">
@@ -149,7 +149,7 @@
                                     </HorizontalStackLayout>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
-                        </FlexLayout>
+                        </controls:EvenGrid>
                         <Label Text="{Binding AreasNote}" Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
                     <Picker Title="Base unit (how it is counted)" ItemsSource="{Binding AllUnits}" SelectedItem="{Binding SelectedBaseUnit, Mode=TwoWay}"

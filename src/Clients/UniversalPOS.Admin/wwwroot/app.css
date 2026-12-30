@@ -456,6 +456,7 @@ input[type="checkbox"]:not(.switch, .nav-toggle) { width: 18px; height: 18px; ma
   .auth-brand { display: flex; margin-bottom: var(--tm-space-4); }
   .auth-main { place-items: start center; padding-top: var(--tm-space-10); }
 }
+@media (max-width: 400px) { .account > .icon { display: none; } }
 @media (max-width: 720px) {
   .board, .halves, .board:not(.board--even) > .board-side { grid-template-columns: minmax(0, 1fr); gap: var(--tm-space-4); }
   .board-side { gap: var(--tm-space-4); }
@@ -490,7 +491,8 @@ input[type="checkbox"]:not(.switch, .nav-toggle) { width: 18px; height: 18px; ma
   .table--breaks tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--tm-space-2); align-items: center; padding: var(--tm-space-2) 0; }
   .table--breaks th { padding: 0; border: 0; }
   .table--breaks tr td[data-label]::before { content: none; }
-  .filters .input { flex: 1 1 140px; max-width: none; }
+  .filters .input { flex: 1 1 130px; min-width: 0; max-width: none; padding-left: var(--tm-space-2); padding-right: var(--tm-space-2); }
+  .kpis--row > .kpi:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
   .facts { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
   .device-action { grid-column: 1 / -1; justify-self: start; }
 }

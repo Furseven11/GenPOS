@@ -33,7 +33,7 @@ public sealed class ChromeLayout : Grid
     private readonly Grid _main;
     private readonly View _sidebar;
     private readonly Grid _places;
-    private readonly ScrollView _tabs;
+    private readonly EvenGrid _tabs;
     private readonly Border _sellSwitch;
     private readonly Label _backButton;
     private readonly Label _title;
@@ -76,12 +76,15 @@ public sealed class ChromeLayout : Grid
 
         _sidebar = BuildSidebar(chrome);
         _places = BuildPlaces(chrome);
-        _tabs = new ScrollView
+        // Every tool in view: two rows on a phone, one row where they fit. Nothing to slide, so nothing is missed.
+        _tabs = new EvenGrid
         {
-            Orientation = ScrollOrientation.Horizontal,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
+            MinColumnWidth = 82,
+            MaxColumns = 8,
+            Gap = 0,
+            FillLastRow = false,
+            Padding = new Thickness(4, 0),
             BackgroundColor = Colors.White,
-            HeightRequest = 44,
             IsVisible = false,
         };
         _sellSwitch = BuildSellSwitch(chrome);
@@ -239,11 +242,8 @@ public sealed class ChromeLayout : Grid
         var tabs = AppChrome.Current?.TabsOf(_route) ?? [];
         if (tabs.Count > 0)
         {
-            var row = new HorizontalStackLayout { Spacing = 0, Padding = new Thickness(4, 0) };
-            BindableLayout.SetItemTemplate(row, new DataTemplate(() => TabButton(AppChrome.Current!)));
-            BindableLayout.SetItemsSource(row, tabs);
-            row.SizeChanged += (_, _) => ShowActiveTab(row);
-            _tabs.Content = row;
+            BindableLayout.SetItemTemplate(_tabs, new DataTemplate(() => TabButton(AppChrome.Current!)));
+            BindableLayout.SetItemsSource(_tabs, tabs);
         }
 
         var switches = AppChrome.IsSell(_route) && depth <= 2 && AppChrome.Current is { SellTitle.Length: > 0, SellChoices.Count: > 1 };
@@ -257,16 +257,6 @@ public sealed class ChromeLayout : Grid
         ShowBars();
     }
 
-    /// <summary>Slides the tabs so that the tool on show is in view (narrow screens, long tool names).</summary>
-    private void ShowActiveTab(Layout row)
-    {
-        if (row.Children.OfType<View>().FirstOrDefault(v => v.BindingContext is NavItem { IsActive: true }) is { } tab
-            && _tabs.Width > 0 && tab.X + tab.Width > _tabs.Width)
-        {
-            _ = _tabs.ScrollToAsync(tab, ScrollToPosition.End, false);
-        }
-    }
-
     private void ShowBars()
     {
         var wide = _wide == true;
@@ -274,7 +264,7 @@ public sealed class ChromeLayout : Grid
         var fullScreen = !wide && AppChrome.IsFullScreen(_route ?? AppChrome.Current?.OpeningRoute);
         _places.IsVisible = !wide && room && !fullScreen;
         _backButton.IsVisible = _onTopOfMenuScreen || fullScreen;
-        _tabs.IsVisible = !wide && room && _tabs.Content is not null;
+        _tabs.IsVisible = !wide && room && _tabs.Count > 0;
         if (AppChrome.TitleOf(_route, wide) is { } title)
         {
             _title.Text = title;
@@ -824,7 +814,7 @@ public sealed class ChromeLayout : Grid
         {
             bar.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
             var icon = new AppIcon { Name = place.Icon, Size = 24 };
-            var text = new Label { Text = place.Title, FontFamily = "InterMedium", FontSize = 11, TextColor = Res("Muted"),
+            var text = new Label { Text = place.TabText, FontFamily = "InterMedium", FontSize = 11, TextColor = Res("Muted"),
                                    HorizontalTextAlignment = TextAlignment.Center, LineBreakMode = LineBreakMode.TailTruncation };
             text.Triggers.Add(When(typeof(Label), IsActive(), Label.TextColorProperty, Res("Primary")));
             text.Triggers.Add(When(typeof(Label), IsActive(), Label.FontFamilyProperty, "InterBold"));
@@ -851,13 +841,13 @@ public sealed class ChromeLayout : Grid
     /// <summary>One tool of the service, above its screens on phones and the Z108.</summary>
     private static View TabButton(AppChrome chrome)
     {
-        var text = new Label { FontFamily = "InterSemiBold", FontSize = 14, TextColor = Res("Muted"), Padding = new Thickness(9, 0),
+        var text = new Label { FontFamily = "InterSemiBold", FontSize = 14, TextColor = Res("Muted"), LineBreakMode = LineBreakMode.TailTruncation,
                                VerticalTextAlignment = TextAlignment.Center, HorizontalTextAlignment = TextAlignment.Center };
         text.SetBinding(Label.TextProperty, static (NavItem i) => i.TabText);
         text.Triggers.Add(When(typeof(Label), IsActive(), Label.TextColorProperty, Res("Primary")));
-        var mark = new BoxView { HeightRequest = 3, Color = Colors.Transparent, VerticalOptions = LayoutOptions.End, Margin = new Thickness(7, 0) };
+        var mark = new BoxView { HeightRequest = 3, Color = Colors.Transparent, VerticalOptions = LayoutOptions.End, Margin = new Thickness(8, 0) };
         mark.Triggers.Add(When(typeof(BoxView), IsActive(), BoxView.ColorProperty, Res("Primary")));
-        var tab = new Grid { HeightRequest = 44, BackgroundColor = Colors.Transparent, Children = { text, mark } };
+        var tab = new Grid { HeightRequest = 40, BackgroundColor = Colors.Transparent, Children = { text, mark } };
         tab.SetBinding(IsVisibleProperty, static (NavItem i) => i.IsAllowed);
         var tap = new TapGestureRecognizer { Command = chrome.GoCommand };
         tap.SetBinding(TapGestureRecognizer.CommandParameterProperty, static (NavItem i) => i);

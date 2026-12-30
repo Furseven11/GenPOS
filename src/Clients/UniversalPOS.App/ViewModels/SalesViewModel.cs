@@ -12,7 +12,11 @@ namespace UniversalPOS.App.ViewModels;
 
 public sealed record SaleRow(SaleListRow Sale)
 {
-    public string Title => $"{Sale.Number} · {Numbers.Money(Sale.Total)}{(Sale.IsVoided ? " · VOIDED" : string.Empty)}";
+    public string Number => Sale.Number;
+
+    public string Total => Numbers.Money(Sale.Total);
+
+    public bool IsVoided => Sale.IsVoided;
 
     public string Detail => string.Join(" · ", new[]
     {
@@ -72,6 +76,9 @@ public sealed partial class SalesViewModel(CommandRunner runner, INavigator navi
     public partial string DayText { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial string TotalText { get; set; } = string.Empty;
+
+    [ObservableProperty]
     public partial string Summary { get; set; } = string.Empty;
 
     public async Task LoadAsync()
@@ -84,8 +91,9 @@ public sealed partial class SalesViewModel(CommandRunner runner, INavigator navi
         }
 
         _day = result.Day;
-        DayText = result.Day.ToString("dddd, MMM d, yyyy", System.Globalization.CultureInfo.CurrentCulture);
-        Summary = $"{(result.Count == 1 ? "1 sale" : $"{result.Count} sales")} · {Numbers.Money(result.Total)}"
+        DayText = result.Day.ToString("ddd, MMM d, yyyy", System.Globalization.CultureInfo.CurrentCulture);
+        TotalText = Numbers.Money(result.Total);
+        Summary = (result.Count == 1 ? "1 sale" : $"{result.Count} sales")
                   + (result.Voided > 0 ? $" · voided {Numbers.Money(result.Voided)}" : string.Empty)
                   + (result.AllUsers ? " · all cashiers" : " · your sales");
         Methods.Clear();
