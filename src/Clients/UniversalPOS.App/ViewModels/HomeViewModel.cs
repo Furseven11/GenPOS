@@ -550,7 +550,7 @@ public sealed partial class HomeViewModel : PageViewModel
 
     /// <summary>The session screens show the lock screen when the session locks.</summary>
     [RelayCommand]
-    private Task LockAsync() => RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().LockAsync());
+    private Task LockAsync() => Runner.RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().LockAsync());
 }
 
 /// <summary>One row of Home's "Top products today".</summary>
