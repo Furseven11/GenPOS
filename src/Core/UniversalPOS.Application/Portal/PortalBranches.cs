@@ -5,6 +5,7 @@ using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Identity;
 using UniversalPOS.Domain.Common;
+using UniversalPOS.Domain.Licensing;
 using UniversalPOS.Domain.Organization;
 
 namespace UniversalPOS.Application.Portal;
@@ -17,9 +18,25 @@ public sealed record PortalBranchEdit(Guid Id, long RowVersion, string Code, str
 /// </summary>
 public sealed class PortalBranchHandler(IPortalCatalogStore store, IPortalQueries queries, IPortalAuditLog audit, IClock clock, IAccountStore accounts)
 {
-    /// <param name="id">Made with the page, so a form sent twice adds one branch.</param>
-    public async Task AddAsync(PortalActor actor, Guid id, string? code, string? name, string? address, CancellationToken cancellationToken = default)
+    /// <summary>The kinds of selling the business has, to choose from for a new branch.</summary>
+    public async Task<IReadOnlyList<string>> ServicesAsync(PortalActor actor, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(actor);
+        return Services(await accounts.ForTenantAsync(actor.TenantId, cancellationToken));
+    }
+
+    private List<string> Services(AccountInfo? account)
+    {
+        var now = clock.UtcNow;
+        return PlanFeatures.SellingModules.Where(m => account?.Bought(m, now) ?? true).ToList();
+    }
+
+    /// <param name="id">Made with the page, so a form sent twice adds one branch.</param>
+    /// <param name="services">What the branch sells (docs/SPRINT-43.md). Not asked when the business has one kind of selling.</param>
+    public async Task AddAsync(PortalActor actor, Guid id, string? code, string? name, string? address, IReadOnlySet<string> services,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(actor);
         var all = await queries.StoresAsync(actor.TenantId, cancellationToken);
         if (all.Any(b => b.Id == id))
@@ -40,19 +57,29 @@ public sealed class PortalBranchHandler(IPortalCatalogStore store, IPortalQuerie
             throw new PortalCatalogException($"The code {branch.Code} is already used by {taken.Name}.");
         }
 
-        if ((await accounts.ForTenantAsync(actor.TenantId, cancellationToken))?.Plan is { MaxStores: { } max } plan
+        var account = await accounts.ForTenantAsync(actor.TenantId, cancellationToken);
+        var offered = Services(account);
+        var chosen = offered.Count == 1 ? offered : offered.Where(services.Contains).ToList();
+        if (chosen.Count == 0)
+        {
+            throw new PortalCatalogException("Tick what this branch sells, at least one.");
+        }
+
+        if (account?.Plan is { MaxStores: { } max } plan
             && await store.ActiveBranchesAsync(actor.TenantId, cancellationToken) >= max)
         {
             throw new PortalCatalogException($"The {plan.Name} plan is for {max} {(max == 1 ? "branch" : "branches")}. Ask your provider for a bigger plan.");
         }
 
         var payload = JsonSerializer.Serialize(BusinessAdministrationHandler.BranchPayload(branch), JsonSerializerOptions.Web);
-        if (!await store.SaveAsync(actor.TenantId, actor.UserId, [new PortalMasterWrite("branch", id, null, 0, branch.RowVersion, payload)], now, cancellationToken))
+        // A kind the business doesn't have is off too, so buying it later doesn't bring it into this branch by itself.
+        if (!await store.AddBranchAsync(actor.TenantId, actor.UserId, new PortalMasterWrite("branch", id, null, 0, branch.RowVersion, payload),
+                PlanFeatures.SellingModules.ToDictionary(m => m, chosen.Contains), now, cancellationToken))
         {
             throw new PortalCatalogException("The branch could not be added. Try again.");
         }
 
-        await audit.WriteAsync(actor.TenantId, actor.UserId, "branch.added", $"{branch.Code} {branch.Name}", cancellationToken);
+        await audit.WriteAsync(actor.TenantId, actor.UserId, "branch.added", $"{branch.Code} {branch.Name}: {string.Join(", ", chosen)}", cancellationToken);
     }
 
     public async Task<PortalBranchEdit> GetAsync(PortalActor actor, Guid id, CancellationToken cancellationToken = default)

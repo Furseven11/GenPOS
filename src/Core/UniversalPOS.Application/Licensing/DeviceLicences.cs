@@ -128,9 +128,11 @@ public sealed class LicenceGate(IAppSettingsRepository settings, IDeviceSignatur
     public async Task<ActiveModules> ModulesAsync(IFoodSettingsRepository foodSettings, Guid tenantId, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(foodSettings);
-        var chosen = await ChosenModulesAsync(tenantId, cancellationToken)
-                     ?? new StoreModuleChoice(true, (await foodSettings.GetAsync(tenantId, cancellationToken)).Enabled, false, true);
         var licence = await GetAsync(cancellationToken);
+        bool OnPortal(string module) => licence?.StoreOn?.Contains(module) == true; // so a new counter of a computer shop sells computers at once
+        var chosen = await ChosenModulesAsync(tenantId, cancellationToken)
+                     ?? new StoreModuleChoice(true, (await foodSettings.GetAsync(tenantId, cancellationToken)).Enabled || OnPortal(PlanFeatures.Food),
+                         OnPortal(PlanFeatures.FastFood), true, OnPortal(PlanFeatures.Gadgets));
         bool Allowed(string module) => licence?.Includes(module) ?? true;
         var food = chosen.Food && Allowed(PlanFeatures.Food);
         var fast = chosen.FastFood && Allowed(PlanFeatures.FastFood);
@@ -197,7 +199,7 @@ public sealed class LicenceGate(IAppSettingsRepository settings, IDeviceSignatur
             }
 
             return new DeviceLicence(p.DeviceId, p.TenantId, p.PlanCode, p.PlanName, p.Features ?? [], p.MaxStores, p.MaxDevices, p.Suspended,
-                p.EndsAt, p.GraceDays, p.IssuedAt, p.Off, p.StoreOff, p.ModuleEnds);
+                p.EndsAt, p.GraceDays, p.IssuedAt, p.Off, p.StoreOff, p.ModuleEnds, p.StoreOn);
         }
         catch (JsonException)
         {

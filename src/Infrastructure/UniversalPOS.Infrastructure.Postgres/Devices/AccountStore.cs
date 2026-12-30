@@ -45,6 +45,10 @@ internal sealed class AccountStore(CloudDbContext db) : IAccountStore
         await db.StoreModules.AsNoTracking().Where(m => m.TenantId == tenantId && !m.Enabled).OrderBy(m => m.Module)
             .Select(m => new StoreModuleOff(m.BranchId, m.Module)).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<string>> StoreModulesOnAsync(Guid tenantId, Guid branchId, CancellationToken cancellationToken = default) =>
+        await db.StoreModules.AsNoTracking().Where(m => m.TenantId == tenantId && m.BranchId == branchId && m.Enabled).OrderBy(m => m.Module)
+            .Select(m => m.Module).ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyDictionary<Guid, BusinessArea>> StoreServicesAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
         await db.StoreServices.AsNoTracking().Where(s => s.TenantId == tenantId).ToDictionaryAsync(s => s.BranchId, s => s.Areas, cancellationToken);
 

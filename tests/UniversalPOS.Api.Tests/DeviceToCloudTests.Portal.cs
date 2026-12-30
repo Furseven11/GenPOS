@@ -282,10 +282,11 @@ public sealed partial class DeviceToCloudTests
         await PortalAsync(ids.TenantId, async (sp, actor) =>
         {
             var branches = sp.GetRequiredService<PortalBranchHandler>();
-            await branches.AddAsync(actor, branch, "b2", "Town branch", "Rizal St.");
-            await branches.AddAsync(actor, branch, "b2", "Town branch", "Rizal St."); // the same form sent twice
-            (await Should.ThrowAsync<PortalCatalogException>(() => branches.AddAsync(actor, Guid.CreateVersion7(), "B2", "Other", null))).Message.ShouldContain("already used by Town branch");
-            (await Should.ThrowAsync<PortalCatalogException>(() => branches.AddAsync(actor, Guid.CreateVersion7(), "B 3", "Other", null))).Message.ShouldContain("Branch code may contain");
+            var sells = new HashSet<string> { "store", "gadgets" };
+            await branches.AddAsync(actor, branch, "b2", "Town branch", "Rizal St.", sells);
+            await branches.AddAsync(actor, branch, "b2", "Town branch", "Rizal St.", sells); // the same form sent twice
+            (await Should.ThrowAsync<PortalCatalogException>(() => branches.AddAsync(actor, Guid.CreateVersion7(), "B2", "Other", null, sells))).Message.ShouldContain("already used by Town branch");
+            (await Should.ThrowAsync<PortalCatalogException>(() => branches.AddAsync(actor, Guid.CreateVersion7(), "B 3", "Other", null, sells))).Message.ShouldContain("Branch code may contain");
             var saved = await branches.GetAsync(actor, branch);
             await branches.SaveAsync(actor, branch, saved.RowVersion, "Town branch 2", saved.Address);
             (await Should.ThrowAsync<PortalCatalogException>(() => branches.SaveAsync(actor, branch, saved.RowVersion, "Late", null))).Message.ShouldContain("while you were editing");
@@ -297,6 +298,8 @@ public sealed partial class DeviceToCloudTests
         (await In(a, sp => sp.GetRequiredService<LocalDbContext>().Branches.AsNoTracking().SingleAsync(b => b.Id == branch)))
             .ShouldSatisfyAllConditions(b => b.Code.ShouldBe("B2"), b => b.Name.ShouldBe("Town branch 2"), b => b.Address.ShouldBe("Rizal St."));
         var town = await JoinTillAsync(code, "B2", "tina");
+        (await In(town, sp => sp.GetRequiredService<Application.Licensing.StoreModulesHandler>().ActiveAsync())) // what the owner ticked, nobody asked on the counter
+            .ShouldSatisfyAllConditions(m => m.Store.ShouldBeTrue(), m => m.Gadgets.ShouldBeTrue(), m => m.AnyFood.ShouldBeFalse());
         await PortalAsync(ids.TenantId, (sp, actor) => sp.GetRequiredService<PortalStockHandler>().ReceiveAsync(actor,
             new PortalDelivery(Guid.CreateVersion7(), branch, null, null, null, [new PortalReceiveLine("700001", 4m, 6m)])));
         await SyncAllAsync(a, town);

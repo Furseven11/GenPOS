@@ -122,4 +122,9 @@ public interface IPortalCatalogStore
     /// <summary>Writes all records in one transaction (and the product's portal list row). False when a version check failed.</summary>
     Task<bool> SaveAsync(Guid tenantId, Guid userId, IReadOnlyList<PortalMasterWrite> writes, DateTimeOffset at,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Adds a branch together with its services, in one transaction. False when the branch is there already.</summary>
+    /// <param name="services">Every kind of selling, on or off (<c>platform.store_modules</c>).</param>
+    Task<bool> AddBranchAsync(Guid tenantId, Guid userId, PortalMasterWrite branch, IReadOnlyDictionary<string, bool> services, DateTimeOffset at,
+        CancellationToken cancellationToken = default);
 }
