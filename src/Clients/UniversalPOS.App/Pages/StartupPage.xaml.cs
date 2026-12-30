@@ -12,19 +12,24 @@ public partial class StartupPage : ContentPage
 {
     private readonly StartupViewModel _viewModel;
     /// <summary>The size at which StartLogo's logo is as large as the one in the 280-wide finished animation.</summary>
-    private const double FinishedLogoSize = 357;
+    internal const double FinishedLogoSize = 357;
+
+    /// <summary>The bar and the step stand this far under the middle.</summary>
+    internal const double WorkingBelowMiddle = 213;
+
     private const uint GrowMs = 300;
 
-    /// <summary>A start without anything to update is over by then; a longer one says what it is doing.</summary>
-    private static readonly TimeSpan SayAfter = TimeSpan.FromMilliseconds(600);
+    /// <summary>Time for this page to be drawn before the start cover over it goes (Windows).</summary>
+    private static readonly TimeSpan CoverStays = TimeSpan.FromMilliseconds(200);
 
-    private readonly bool _afterSplash;
     private bool _started;
+#if WINDOWS
+    private bool _introLoaded;
+#endif
     private bool _introFailed;
 
     public StartupPage(StartupViewModel viewModel)
     {
-        _afterSplash = OperatingSystem.IsAndroid(); // before the XAML: the animation may load at once
         Resources.Add("InvertedBoolConverter", new CommunityToolkit.Maui.Converters.InvertedBoolConverter());
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
@@ -33,6 +38,7 @@ public partial class StartupPage : ContentPage
             ShowPlainLogo();
         }
 
+        Working.TranslationY = WorkingBelowMiddle;
         VersionLabel.Text = $"Version {AppInfo.Current.VersionString}"; // for the support call
 
 #if ANDROID
@@ -40,6 +46,11 @@ public partial class StartupPage : ContentPage
         StartLogo.IsVisible = true;
         Intro.Opacity = 0;
         StartupScreen.TakeOver(Opening, StartLogo, OnSplashGone);
+#elif WINDOWS
+        // The start cover shows the bar already, so this page starts with it.
+        Working.Opacity = 1;
+        StartLogo.WidthRequest = StartLogo.HeightRequest = FinishedLogoSize;
+        StartLogo.IsVisible = !_introLoaded;
 #endif
 
         // Not OnAppearing: on Windows it fires while Shell is still building its first navigation stack,
@@ -63,11 +74,9 @@ public partial class StartupPage : ContentPage
         }
 
         _started = true;
-        if (!_afterSplash)
-        {
-            Dispatcher.DispatchDelayed(_viewModel.IsReopening ? TimeSpan.Zero : SayAfter, () => _ = FadeInAsync(Working));
-        }
-
+#if WINDOWS
+        Dispatcher.DispatchDelayed(CoverStays, UniversalPOS.App.Platforms.StartCover.TakeAway);
+#endif
         if (_viewModel.IsReopening)
         {
             return; // Transfer, Reset or Restore opens the data and goes on; this page only shows it
@@ -141,14 +150,18 @@ public partial class StartupPage : ContentPage
         view.Opacity = 1;
     }
 
-    // After the splash screen, or with animations turned off on the device: only the finished logo, without building it again.
+    // Only the finished logo with the name: the splash screen or the start cover has shown the logo already, so it is not built again.
     private void OnIntroLoaded(object? sender, SKLottieAnimationLoadedEventArgs e)
     {
-        if (_afterSplash || !Motion.Enabled)
+        Intro.IsAnimationEnabled = false;
+        Intro.Progress = Intro.Duration;
+#if WINDOWS
+        _introLoaded = true;
+        if (StartLogo is not null)
         {
-            Intro.IsAnimationEnabled = false;
-            Intro.Progress = Intro.Duration;
+            StartLogo.IsVisible = false;
         }
+#endif
     }
 
     private void OnIntroFailed(object? sender, SKLottieAnimationFailedEventArgs e)

@@ -13,7 +13,7 @@
     <!-- The loading screen: the same blue as the splash screen before it, the owner's logo, and a bar with what the app is
          doing. Also shown while Transfer, Reset and Restore open the data again. Nothing waits for the animation: the app moves on as soon as the data is open.
          On Android the logo stands exactly where the system's splash screen shows it, so the two look like one screen; it then
-         grows and the name appears. Windows has no splash screen, so there the owner's animation builds the logo.
+         grows and the name appears. On Windows StartCover shows the same picture from the window's first moment.
          Everything is placed from the middle of the window: the TranslationY values put the animation's logo on StartLogo. -->
     <Grid SafeAreaEdges="None">
         <Grid x:Name="Opening" SafeAreaEdges="None"
@@ -22,11 +22,10 @@
             <skia:SKLottieView x:Name="Intro" Source="tm_splash_intro_dark.json" RepeatCount="0" WidthRequest="280" HeightRequest="280"
                                HorizontalOptions="Center" VerticalOptions="Center" TranslationY="35"
                                AnimationLoaded="OnIntroLoaded" AnimationFailed="OnIntroFailed" />
-            <!-- Android: takes over from the splash screen. Windows: only if the animation cannot be played. -->
+            <!-- Takes over from the splash screen (Android) or the start cover (Windows), until the finished picture is loaded. -->
             <Image x:Name="StartLogo" Source="startup_logo.png" WidthRequest="192" HeightRequest="192"
                    HorizontalOptions="Center" VerticalOptions="Center" IsVisible="False" />
-            <VerticalStackLayout x:Name="Working" Spacing="12" WidthRequest="320" HorizontalOptions="Center" VerticalOptions="Center"
-                                 TranslationY="213" Opacity="0">
+            <VerticalStackLayout x:Name="Working" Spacing="12" WidthRequest="320" HorizontalOptions="Center" VerticalOptions="Center" Opacity="0">
                 <controls:LoadingBar Done="{Binding Done}" />
                 <Label Text="{Binding Step}" TextColor="White" FontFamily="InterMedium" FontSize="15" HorizontalTextAlignment="Center" />
             </VerticalStackLayout>

@@ -55,6 +55,34 @@ public static class Eye
         return best;
     }
 
+    /// <summary>The colour that fills most of the window, and how much of it, e.g. "#F8FAFC 97%".</summary>
+    public static string MainColour(Bitmap picture)
+    {
+        var seen = new System.Collections.Generic.Dictionary<int, int>();
+        int all = 0, best = 0, colour = 0;
+        for (int y = 48; y < picture.Height - 12; y += 9)
+            for (int x = 12; x < picture.Width - 12; x += 9)
+            {
+                int c = picture.GetPixel(x, y).ToArgb(), n;
+                seen.TryGetValue(c, out n);
+                seen[c] = ++n; all++;
+                if (n > best) { best = n; colour = c; }
+            }
+        return "#" + (colour & 0xFFFFFF).ToString("X6") + " " + (100 * best / Math.Max(all, 1)) + "%";
+    }
+
+    /// <summary>A small picture as text, so it can be looked at in the log of the run.</summary>
+    public static string Small(Bitmap picture)
+    {
+        int width = 480;
+        using (var small = new Bitmap(picture, width, Math.Max(1, picture.Height * width / picture.Width)))
+        using (var to = new System.IO.MemoryStream())
+        {
+            small.Save(to, System.Drawing.Imaging.ImageFormat.Jpeg);
+            return Convert.ToBase64String(to.ToArray());
+        }
+    }
+
     /// <summary>"white" when everything under the title bar is one light colour, "plain" for one other colour, otherwise "screen".</summary>
     public static string Look(Bitmap picture)
     {
@@ -87,6 +115,7 @@ if ($SampleStore) {
     $Seconds = 1200
     $driver = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'Drive-Beta.ps1'), '-ProcessId', $app.Id, '-Marks', $marks
 }
+$small = New-Object System.Collections.Generic.List[string]
 $last = ''; $since = 0; $white = 0; $longest = 0; $shown = $false; $kept = 0; $lastKept = -100000; $size = -1; $busyUntil = 20000
 while ($watch.Elapsed.TotalSeconds -lt $Seconds -and -not $app.HasExited) {
     $window = [System.Drawing.Rectangle]::Intersect([Eye]::Find($app.Id), $bounds)
@@ -106,6 +135,7 @@ while ($watch.Elapsed.TotalSeconds -lt $Seconds -and -not $app.HasExited) {
         if ($kept -lt 200 -and ($what -ne $last -or $now - $lastKept -ge $(if ($now -lt $busyUntil) { 500 } else { 15000 }))) {
             $picture.Save((Join-Path (Resolve-Path $Out).Path ('{0:00000}-{1}.png' -f $now, $what)))
             $kept++; $lastKept = $now
+            $small.Add(('PIC {0:00000} {1} {2} {3}' -f $now, $what, ([Eye]::MainColour($picture)), ([Eye]::Small($picture))))
         }
         $picture.Dispose()
     }
@@ -125,6 +155,7 @@ foreach ($mark in Get-Content $marks | Where-Object { $_ }) {
     $log.Add(('{0,6:0} ms  >> {1}' -f $ms, $text))
 }
 $log | Tee-Object -FilePath (Join-Path $Out 'watch.txt')
+$small | Select-Object -First 70
 if (-not $app.HasExited) { $app.Kill(); $app.WaitForExit() }
 
 if ($longest -gt $LongestWhiteMs -or -not $shown) {

@@ -23,19 +23,20 @@ of the profile circle (top right), which every screen with the top bar has, on p
 
 ## Also: never a plain white window
 
-Owner's rule: **the system always shows a loading screen while someone waits.** On Dec 30 the Windows app stood plain white for a while. Found:
+Owner's rule: **the system always shows a loading screen while someone waits.** On Dec 30 the Windows app stood plain white for a while. Which of these it was can't be told from the picture; all are fixed:
 
 | Cause | Now |
 |---|---|
+| Windows shows the window before the app has made its first page. Measured on GitHub's PC before the change: 2.0 to 2.6 seconds plain white at a first start, 0.2 at the next. A slow PC, or one that checks new files after an update, takes longer | `StartCover` puts the logo and a moving bar in the window before it is shown; the loading page looks the same and takes over |
 | After sign-in, Home was made invisible, to fade in when ready. It read all its numbers on the screen's own thread, so the fade could not start until everything was read. In a store with data that is seconds of white | Home shows at once, with the menu, and the moving line under the top bar while its numbers are read. Reading goes off the screen's thread (`CommandRunner.ReadAsync`) |
 | Only one frame got that fade. A second frame made at that moment stayed invisible: a white window until the app was closed | Nothing starts invisible any more |
 | Transfer, Reset and Restore signed out, which opened *Sign in* while the database was being replaced under it, and then went to another screen at the same moment | The loading screen comes first and stays until the next screen (`StartupViewModel.ReopenAsync`) |
 
 The **loading screen** has the logo, a bar and what the app is doing: saving a copy of the data, updating the data (step 3 of 7), restoring, putting the old data aside,
-joining a branch. Only the update can be counted, so only then the bar fills up; otherwise a piece of it moves. An ordinary start is over before the bar appears.
+joining a branch. Only the update can be counted, so only then the bar fills up; otherwise a piece of it moves.
 
 On GitHub the real Windows app is opened and its window watched (`build/windows/Watch-Start.ps1`): as a new device, a second time, and the Beta app filled with the
-sample store up to Home. The pictures are kept with the run.
+sample store up to Home. The pictures are kept with the run, and small ones are in its log.
 
 ## How it works
 

@@ -254,6 +254,7 @@ public static class MauiProgram
     private static void ConfigureInactivityHooks(ILifecycleBuilder events)
     {
 #if WINDOWS
+        events.AddWindows(windows => windows.OnWindowCreated(UniversalPOS.App.Platforms.StartCover.Put));
         events.AddWindows(windows => windows.OnActivated((window, _) =>
         {
             if (window.Content is not Microsoft.UI.Xaml.FrameworkElement root || root.Tag is "upos-input-hooked")

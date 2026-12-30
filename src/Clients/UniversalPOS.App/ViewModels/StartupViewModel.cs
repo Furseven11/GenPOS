@@ -34,7 +34,7 @@ public sealed partial class StartupViewModel(
     [ObservableProperty]
     public partial double? Done { get; set; }
 
-    private const string Opening = "Opening your store";
+    internal const string Opening = "Opening your store";
 
     /// <summary>Shows a step on the loading screen that is not about opening the data.</summary>
     public void Show(string step) => (Step, Done) = (step, null);
