@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Gadgets;
@@ -195,13 +196,17 @@ internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQuer
             .Select(x => new PortalExpenseTotal(x.Key, x.Count, x.Amount))
             .ToListAsync(cancellationToken);
 
-    private sealed record ProductAreaRow(Guid Id, string? Areas, string? Type, string? SerialTracking);
+    private sealed record ProductAreaRow(Guid Id, string? Areas, string? Type, string? SerialTracking, string? SoldAt);
 
     public async Task<IReadOnlyList<PortalProductArea>> ProductAreasAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
         (await db.Database.SqlQuery<ProductAreaRow>($"""
-            SELECT id, payload->>'areas' AS areas, payload->>'type' AS type, payload->>'serialTracking' AS serial_tracking
+            SELECT id, payload->>'areas' AS areas, payload->>'type' AS type, payload->>'serialTracking' AS serial_tracking,
+                payload->>'soldAt' AS sold_at
             FROM sync.master_records WHERE tenant_id = {tenantId} AND kind = 'product'
-            """).ToListAsync(cancellationToken)).Select(r => new PortalProductArea(r.Id, r.Areas, r.Type, r.SerialTracking)).ToList();
+            """).ToListAsync(cancellationToken)).Select(r => new PortalProductArea(r.Id, r.Areas, r.Type, r.SerialTracking)
+        {
+            SoldAt = r.SoldAt is null ? [] : JsonSerializer.Deserialize<Guid[]>(r.SoldAt) ?? [],
+        }).ToList();
 
     public async Task<(int Sales, IReadOnlyList<PortalSoldProduct> Products)> SoldAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc,
         DateTimeOffset toUtc, PortalSoldBy by, CancellationToken cancellationToken = default)

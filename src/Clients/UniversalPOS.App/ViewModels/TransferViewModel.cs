@@ -477,7 +477,7 @@ public sealed partial class TransferViewModel(
         var hit = await RunAsync(async (sp, _) =>
         {
             var lookup = sp.GetRequiredService<ProductLookup>();
-            return await lookup.FindByBarcodeAsync(code) is { } found
+            return await lookup.FindByBarcodeAsync(code, anywhere: true) is { } found
                 && (await lookup.GetDetailsAsync(found.ProductId))?.Units.FirstOrDefault(u => u.UnitId == found.UnitId) is { } unit
                     ? new Scanned(found.ProductId, unit.QuantityInBase, found.Name)
                     : null;

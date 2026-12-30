@@ -501,7 +501,7 @@
     }
 
     // The camera
-    let stream = null, looking = 0, sound = null;
+    let stream = null, looking = 0, sound = null, into = null; // into: the one box of another form that the next barcode is for
     async function openCamera() {
         const dialog = document.getElementById('scan-camera'), video = dialog.querySelector('[data-scan-video]');
         dialog.querySelector('[data-scan-last]').replaceChildren();
@@ -593,6 +593,13 @@
                 if (code && times === 2 && code !== done) {
                     done = code;
                     latest = '';
+                    if (into) {
+                        into.value = code;
+                        into.dispatchEvent(new Event('input', { bubbles: true }));
+                        beep(true);
+                        dialog.close();
+                        return;
+                    }
                     seen(scan(code), dialog);
                 }
             }
@@ -624,6 +631,7 @@
     document.addEventListener('close', function (e) {
         if (e.target.id !== 'scan-camera') { return; }
         closeCamera();
+        if (into) { into.focus({ preventScroll: true }); into = null; return; }
         // Ready for a scanner; on a phone this would only bring up the keyboard.
         if (matchMedia('(pointer: fine)').matches) { document.querySelector('[data-scan-box]').focus({ preventScroll: true }); }
     }, true);
@@ -650,6 +658,23 @@
         if (!adding || !adding.open) { goOn(); }
     }
 
+    // The camera for one barcode box of another form, such as Add product (data-scan-into="the box's id").
+    function offer() {
+        const can = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+        document.querySelectorAll('[data-scan-into]').forEach(function (b) { b.hidden = !can; });
+    }
+
+    document.addEventListener('click', function (e) {
+        const button = e.target.closest && e.target.closest('[data-scan-into]');
+        if (!button) { return; }
+        const box = (button.closest('dialog') || document).querySelector('#' + button.dataset.scanInto);
+        document.getElementById('scan-camera').showModal();
+        into = box;
+        openCamera();
+    });
+    document.addEventListener('tm:popup', offer);
+    offer();
+
     start();
-    if (window.Blazor && window.Blazor.addEventListener) { window.Blazor.addEventListener('enhancedload', start); }
+    if (window.Blazor && window.Blazor.addEventListener) { window.Blazor.addEventListener('enhancedload', function () { start(); offer(); }); }
 })();

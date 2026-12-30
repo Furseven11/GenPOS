@@ -16,10 +16,10 @@ public sealed partial class PortalManagementPagesTests
 
         // Adding: in the Store they wait for the tick at Computers and gadgets; in that service they are always there.
         var store = await b.Client.GetStringAsync("/products/new?service=store");
-        store.ShouldContain(whenTicked);
+        store.ShouldContain("class=\"part for-gadgets\"");
         store.ShouldContain("name=\"area\" value=\"Gadgets\"");
         var gadgets = await b.Client.GetStringAsync("/products/new?service=gadgets");
-        gadgets.ShouldContain(card);
+        gadgets.ShouldContain("name=\"serials\"");
         gadgets.ShouldNotContain("for-gadgets");
         (await b.Client.GetStringAsync("/stock/receive?service=store")).ShouldNotContain("name=\"new.serials\"");
         (await b.Client.GetStringAsync("/stock/receive?service=gadgets")).ShouldContain("name=\"new.serials\"");

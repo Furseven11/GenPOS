@@ -94,7 +94,7 @@ public sealed class ItemCategories(IAuthorizationService authorization, ICategor
         var used = await products.ListCategoryIdsAsync(actor.TenantId,
             stockOnly ? ProductType.Stock : kind == ProductKind.MenuItems ? ProductType.Menu : null,
             kind == ProductKind.Goods ? ProductType.Menu : null,
-            await areas.FilterAsync(actor.TenantId, area, cancellationToken), cancellationToken);
+            await areas.FilterAsync(actor.TenantId, area, cancellationToken), cancellationToken, actor.BranchId);
         var list = CategoryTree.TopLevel(await categories.ListAsync(actor.TenantId, cancellationToken), used)
             .Select(c => new ItemCategory(c.Id, c.Name)).ToList();
         if (list.Count > 0 && used.Contains(CategoryTree.NoCategory))

@@ -23,7 +23,7 @@ else if (Product is { } p)
 
     @if (Saved || Added)
     {
-        <p class="alert alert--ok" role="status"><Icon Name="success" /> @(Added ? "Product added." : "Saved.") Online counters have it within moments.</p>
+        <p class="alert alert--ok" role="status" data-popup-done><Icon Name="success" /> @(Added ? "Product added." : "Saved.") Online counters have it within moments.</p>
     }
 
     @if (Error is not null)
@@ -101,6 +101,14 @@ else if (Product is { } p)
                         <label class="check"><input type="checkbox" name="area" value="@a.Area" checked="@(Error is null ? (p.Areas & a.Area) != 0 : Http.Request.Form["area"].Contains(a.Area.ToString()))" /> <span>@a.Name</span></label>
                     }
                     <p class="muted small">Each has its own stock and may have its own price. A service that still has stock of it can't be unticked: transfer the stock first.</p>
+                </fieldset>
+            }
+            @if (p.Stores.Count > 1)
+            {
+                <fieldset class="field field--set">
+                    <legend class="field-label">Branches that sell it</legend>
+                    <BranchPick Stores="p.Stores" SoldAt="p.SoldAt" Again="Error is null ? null : Http.Request.Form" />
+                    <p class="muted small">A branch that still has stock of it can't be unticked: transfer the stock first.</p>
                 </fieldset>
             }
             <label class="check">
@@ -308,6 +316,7 @@ else if (Product is { } p)
         }
 
         var form = Http.Request.Form;
+        var (allBranches, soldAt) = BranchPick.Read(form);
         try
         {
             var prices = new Dictionary<string, decimal?>();
@@ -322,7 +331,8 @@ else if (Product is { } p)
                 form["active"].ToString() == "true", prices, Details(p, form, prices),
                 Typed(form["newCategory"]), Typed(form["newBrand"]),
                 form.ContainsKey(BreakLines.ShownName) && p.BaseUnitId is { } unit ? new PortalBreaksSave(BreakLines.Read(form, unit), BreakLines.ReadShown(form)) : null,
-                Here.Service, form.ContainsKey("areas") ? form["area"].Aggregate(BusinessArea.None, (all, a) => Enum.TryParse<BusinessArea>(a, out var one) ? all | one : all) : null));
+                Here.Service, form.ContainsKey("areas") ? form["area"].Aggregate(BusinessArea.None, (all, a) => Enum.TryParse<BusinessArea>(a, out var one) ? all | one : all) : null,
+                soldAt, allBranches));
             Saved = true;
         }
         catch (PortalCatalogException ex)

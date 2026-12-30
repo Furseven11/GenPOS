@@ -142,7 +142,7 @@ public sealed class PortalTransferHandler(IPortalTransferStore store, IPortalRep
             throw new PortalCatalogException("Add at least one item.");
         }
 
-        var lines = await stock.TransferLinesAsync(actor, from, input.Lines, ct);
+        var lines = await stock.TransferLinesAsync(actor, from, to, input.Lines, ct);
         var places = await filters.PlacesAsync(actor, ct);
         var service = places.Checked(input.Service);
         BusinessArea At(Guid product) => places.Of(product, service);

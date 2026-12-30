@@ -128,6 +128,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             return new PortalStockView(stores, null, [], 0, page, PageSize, choices, lowOnly);
         }
 
+        query = query with { NotSoldHere = (await filters.PlacesAsync(actor, ct)).NotSoldAt(store.Id) };
         var (rows, total) = await stock.ItemsAsync(actor.TenantId, store.Id, query, lowOnly, (page - 1) * PageSize, PageSize, ct);
         return new PortalStockView(stores, store, rows, total, page, PageSize, choices, lowOnly);
     }
@@ -225,6 +226,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         foreach (var line in input.Lines)
         {
             var (product, unit) = Find(line.Item, products, choices);
+            EnsureSoldAt(product.Product, store);
             CheckCost(line.UnitCost, product.Product.Name);
             var factor = Units(product.Product).First(u => u.UnitId == unit).Factor;
             var (quantity, received) = Counted(product.Product, line.Quantity, factor, line.Serials);
@@ -499,7 +501,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
     }
 
     /// <summary>What was typed or scanned on the lines of a transfer, as items in their units.</summary>
-    internal async Task<IReadOnlyList<StockTransferLine>> TransferLinesAsync(PortalActor actor, PortalStore from, IReadOnlyList<PortalTransferLine> lines, CancellationToken ct)
+    internal async Task<IReadOnlyList<StockTransferLine>> TransferLinesAsync(PortalActor actor, PortalStore from, PortalStore to, IReadOnlyList<PortalTransferLine> lines, CancellationToken ct)
     {
         var products = await StockProductsAsync(actor, ct);
         var units = await UnitInfoAsync(actor, ct);
@@ -508,6 +510,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         {
             var (product, unit) = Find(line.Item, products, choices);
             var p = product.Product;
+            EnsureSoldAt(p, to);
             var factor = Units(p).First(u => u.UnitId == unit).Factor;
             var (typed, named) = Counted(p, line.Quantity, factor, line.Serials);
             var quantity = InBase(p.Name, typed, unit, factor, units);
@@ -540,6 +543,15 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         var found = await catalog.ProductAsync(actor.TenantId, id, ct) ?? throw new PortalNotFoundException("This product is not in your business.");
         using var doc = JsonDocument.Parse(found.PayloadJson);
         return ProductPayload.Read(doc.RootElement) ?? throw new PortalCatalogException("This product's record is incomplete. Save it once on a counter.");
+    }
+
+    /// <summary>Goods don't go to a branch that would not show them.</summary>
+    internal static void EnsureSoldAt(RemoteProduct p, PortalStore store)
+    {
+        if (p.SoldAt is { Count: > 0 } branches && !branches.Contains(store.Id))
+        {
+            throw new PortalCatalogException($"{p.Name} is not sold at {store.Name}. Tick {store.Name} in the product first (Branches that sell it).");
+        }
     }
 
     private sealed record StockProduct(Guid Id, RemoteProduct Product, BusinessArea Areas);

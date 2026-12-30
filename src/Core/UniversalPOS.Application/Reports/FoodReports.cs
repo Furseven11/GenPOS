@@ -119,7 +119,7 @@ public sealed class FoodReports(
                     .Where(r => Guid.TryParse(r.Key, out var id) && !skip.Contains(id))
                     .ToList();
                 var soldIds = sold.Select(r => Guid.Parse(r.Key)).ToHashSet();
-                var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, null, null, false, FoodHandler.MaxMenuItems, ProductType.Menu, Area: area), ct);
+                var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, null, null, false, FoodHandler.MaxMenuItems, ProductType.Menu, Area: area, Branch: actor.BranchId), ct);
                 var unsold = menu.Where(p => p.IsActive && !soldIds.Contains(p.Id) && !skip.Contains(p.Id)).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase);
                 var rank = 0;
                 var rows = sold.OrderByDescending(r => r.Quantity).ThenByDescending(r => r.Net)

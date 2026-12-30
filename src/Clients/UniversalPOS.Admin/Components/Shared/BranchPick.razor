@@ -1,0 +1,45 @@
+@* Which branches sell a product (docs/SPRINT-44.md): all of them, or only the ticked ones. Read with Read(form). *@
+<div class="branch-pick">
+    <label class="pick-card">
+        <input type="radio" name="branches" value="all" checked="@(!Some)" />
+        <span><strong>All branches</strong><span class="muted small">Also the branches you add later</span></span>
+    </label>
+    <label class="pick-card">
+        <input type="radio" name="branches" value="some" checked="@Some" />
+        <span><strong>Only chosen branches</strong><span class="muted small">The other branches will not see it</span></span>
+    </label>
+    <div class="branch-pick-list">
+        @foreach (var s in Stores)
+        {
+            <label class="check"><input type="checkbox" name="soldAt" value="@s.Id" checked="@Ticked.Contains(s.Id)" /> <span>@s.Name</span></label>
+        }
+    </div>
+</div>
+<p class="muted small">All counters of a branch have the same products and stock.</p>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PortalStore> Stores { get; set; } = [];
+
+    /// <summary>The branches that sell it now; empty = all of them.</summary>
+    [Parameter]
+    public IReadOnlyList<Guid> SoldAt { get; set; } = [];
+
+    /// <summary>What was sent, after an error; wins over <see cref="SoldAt"/>.</summary>
+    [Parameter]
+    public IFormCollection? Again { get; set; }
+
+    private bool Some => Again is { } form ? form["branches"] == "some" : SoldAt.Count > 0;
+
+    private IReadOnlyCollection<Guid> Ticked => Again is { } form ? Typed(form) : SoldAt;
+
+    private static List<Guid> Typed(IFormCollection form) => form["soldAt"].Select(v => Guid.TryParse(v, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).ToList();
+
+    /// <returns>All: every branch. Chosen: the ticked ones, which may be none. Both empty when the form had no such question: nothing changes then.</returns>
+    internal static (bool All, IReadOnlyCollection<Guid>? Chosen) Read(IFormCollection form) => form["branches"].ToString() switch
+    {
+        "all" => (true, null),
+        "some" => (false, Typed(form)),
+        _ => (false, null),
+    };
+}

@@ -135,6 +135,8 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         // Flags as a number, so one query finds the products of a business (docs/SPRINT-15.md).
         b.Property(x => x.Areas).HasConversion<int>();
+        b.Property(x => x.SoldAtKey).HasColumnName("sold_at");
+        b.Ignore(x => x.SoldAt);
         b.Property(x => x.RowVersion).IsConcurrencyToken();
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(x => x.BaseUnitId).OnDelete(DeleteBehavior.Restrict);

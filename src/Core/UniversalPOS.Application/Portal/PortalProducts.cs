@@ -51,11 +51,13 @@ public sealed record PortalNewPack(Guid UnitId, decimal Quantity, decimal? Price
 /// <param name="NewCategory">Typed name; wins over <paramref name="CategoryId"/> and is made when it doesn't exist.</param>
 /// <param name="NewBrand">As <paramref name="NewCategory"/>.</param>
 /// <param name="Service">The service it is added in: its opening stock goes there (docs/SPRINT-39.md).</param>
+/// <param name="SoldAt">The branches that sell it (docs/SPRINT-44.md); null = all of them, also those added later.</param>
 /// <param name="StorePrices">Base-unit price of a store that differs from the all-stores price.</param>
 public sealed record PortalProductNew(Guid Id, string Sku, string Name, string? ReceiptName, ProductType Type, Guid BaseUnitId, Guid TaxCategoryId, Guid? CategoryId,
     string? NewCategory, BusinessArea? Areas, bool AllowPriceOverride, string? Barcode, decimal? Price, IReadOnlyDictionary<Guid, decimal> StorePrices,
     IReadOnlyList<PortalNewPack> Packs, IReadOnlyList<PortalOpening> Openings, Guid? BrandId = null, string? NewBrand = null,
-    IReadOnlyList<PortalBreak>? QuantityPrices = null, PortalGadget? Gadget = null, BusinessArea? Service = null);
+    IReadOnlyList<PortalBreak>? QuantityPrices = null, PortalGadget? Gadget = null, BusinessArea? Service = null,
+    IReadOnlyCollection<Guid>? SoldAt = null);
 
 /// <summary>Serial numbers and warranty (docs/SPRINT-38.md). No days, no months and nobody chosen: the category's terms apply; 0 days and 0 months: no warranty.</summary>
 public sealed record PortalGadget(SerialTracking Serials, string? Specs, int? ReplaceDays, int? Months, WarrantyBy? By)
@@ -139,6 +141,11 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
                 p.SetGadgetDetails(gadget.Serials, gadget.Specs, gadget.Warranty, now); // before the areas: it moves the usual one
             }
 
+            if (input.SoldAt is not null)
+            {
+                p.SetSoldAt(SoldAt(input.SoldAt, form.Stores), now);
+            }
+
             if (input.Areas is { } areas && form.Areas.Count > 1)
             {
                 p.SetAreas(areas, now);
@@ -169,6 +176,12 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
         if (input.Openings.Count > 0 && product.Type != ProductType.Stock)
         {
             throw new PortalCatalogException("Only stock items have an opening stock.");
+        }
+
+        if (input.Openings.Select(o => o.StoreId).Concat(input.StorePrices.Keys).Where(s => !product.IsSoldAt(s)).Select(s => form.Stores.FirstOrDefault(x => x.Id == s)?.Name)
+            .FirstOrDefault(n => n is not null) is { } not)
+        {
+            throw new PortalCatalogException($"You typed a price or opening stock for {not}, which doesn't sell this product. Tick {not}, or empty those boxes.");
         }
 
         foreach (var o in input.Openings)
@@ -206,6 +219,22 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
 
         await audit.WriteAsync(actor.TenantId, actor.UserId, "product.added",
             string.Create(CultureInfo.InvariantCulture, $"{product.Sku} {product.Name}, {price:0.00} per {baseUnit.Code}"), ct);
+    }
+
+    /// <summary>The ticked branches, checked. All of a business with one branch is that branch and those added later.</summary>
+    internal static IReadOnlyCollection<Guid> SoldAt(IReadOnlyCollection<Guid> ticked, IReadOnlyList<PortalStore> stores)
+    {
+        if (stores.Count < 2)
+        {
+            return [];
+        }
+
+        if (ticked.Any(t => stores.All(s => s.Id != t)))
+        {
+            throw new PortalCatalogException("That branch is not in your business.");
+        }
+
+        return ticked.Count > 0 ? ticked : throw new PortalCatalogException("Tick at least one branch that sells this product.");
     }
 
     /// <summary>A device refuses a product whose SKU or barcode it already has on another one, so the portal must not make it.</summary>

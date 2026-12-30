@@ -57,7 +57,11 @@ public sealed record PortalStoreEvent(string StoreName, string Kind, Guid Aggreg
 public sealed record PortalSalespersonTotal(Guid UserId, string Name, int Sales, decimal Quantity, decimal Amount);
 
 /// <summary>What the newest copy of a product says about its business. <paramref name="Areas"/> is null from an app before 0.27.0.</summary>
-public sealed record PortalProductArea(Guid Id, string? Areas, string? Type, string? SerialTracking);
+public sealed record PortalProductArea(Guid Id, string? Areas, string? Type, string? SerialTracking)
+{
+    /// <summary>The branches that sell it (docs/SPRINT-44.md); empty = all of them.</summary>
+    public IReadOnlyList<Guid> SoldAt { get; init; } = [];
+}
 
 /// <summary>Which sale lines one business sold. The last three only matter for Store and for Computers and gadgets.</summary>
 /// <param name="GadgetsOnlyStores">Stores that sell gadgets and no other goods: everything on their Sell till is gadgets.</param>

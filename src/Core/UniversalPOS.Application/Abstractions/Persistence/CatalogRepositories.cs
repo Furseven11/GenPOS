@@ -63,9 +63,11 @@ public interface IPriceRepository
 /// <summary>Product search. <paramref name="ExceptType"/> leaves one type out (the Sell till leaves menu items to the Carinderia till).</summary>
 /// <param name="Area">Only the products one business lists; null = all.</param>
 /// <param name="CategoryIds">Only products of these categories; <see cref="Guid.Empty"/> in it stands for products without a category.</param>
+/// <param name="Branch">Only the products this branch sells; null = also those of other branches.</param>
 /// <param name="ExceptArea">Leaves out products that already belong to this business.</param>
 public sealed record ProductSearch(Guid TenantId, string? Text, Guid? CategoryId, bool IncludeInactive, int Take = 50, ProductType? Type = null,
-    ProductType? ExceptType = null, AreaFilter? Area = null, BusinessArea ExceptArea = BusinessArea.None, IReadOnlyCollection<Guid>? CategoryIds = null);
+    ProductType? ExceptType = null, AreaFilter? Area = null, BusinessArea ExceptArea = BusinessArea.None, IReadOnlyCollection<Guid>? CategoryIds = null,
+    Guid? Branch = null);
 
 public interface IProductRepository
 {
@@ -76,7 +78,7 @@ public interface IProductRepository
     /// <summary>Categories that hold at least one active product of <paramref name="type"/> (any type when null), leaving out <paramref name="exceptType"/>, listed by <paramref name="area"/>.
     /// <see cref="Guid.Empty"/> is in the list when such a product has no category.</summary>
     Task<IReadOnlyList<Guid>> ListCategoryIdsAsync(Guid tenantId, ProductType? type, ProductType? exceptType, AreaFilter? area = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, Guid? branch = null);
 
     /// <summary>The product that owns <paramref name="barcode"/> (exact, normalised code), if any.</summary>
     Task<Product?> FindByBarcodeAsync(Guid tenantId, string barcode, CancellationToken cancellationToken = default);

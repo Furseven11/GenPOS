@@ -80,6 +80,48 @@ public sealed class BusinessAreaPersistenceTests : IAsyncLifetime
         (await AsksAsync(fan)).ShouldBeTrue();
     }
 
+    [Fact]
+    public async Task What_other_branches_sell_is_not_listed_or_scanned_here_but_stock_that_is_left_stays_in_view()
+    {
+        await SellsAsync();
+        var drinks = await CategoryAsync("Drinks");
+        var here = await ItemAsync("HERE", null, BusinessArea.Store);
+        var other = await ItemAsync("OTHER", drinks, BusinessArea.Store);
+        var left = await ItemAsync("LEFT", null, BusinessArea.Store);
+        var dish = await ItemAsync("DISH", null, BusinessArea.Carinderia, ProductType.Menu);
+        await ReceiveAsync(left, 3, 10);
+        var branch = await _db.WithDbAsync(db => db.Branches.Select(b => b.Id).SingleAsync());
+        await _db.WithDbAsync(async db =>
+        {
+            foreach (var p in await db.Products.ToListAsync())
+            {
+                p.TakeSoldAt(p.Id == here ? [Guid.CreateVersion7(), branch] : [Guid.CreateVersion7()]);
+                if (p.Id == other)
+                {
+                    p.AddBarcode("4800016641503", _piece, DateTimeOffset.UtcNow);
+                }
+            }
+
+            return await db.SaveChangesAsync();
+        });
+
+        (await ListAsync(null)).ShouldBe(["HERE"]);
+        (await StockAsync(null)).ShouldBe(["HERE", "LEFT"]);
+        (await InScopeAsync(sp => sp.GetRequiredService<TillService>().ListTilesAsync(null, null))).Select(t => t.ProductId).ShouldBe([here]);
+        (await InScopeAsync(sp => sp.GetRequiredService<FoodHandler>().ListMenuAsync())).ShouldBeEmpty();
+        (await InScopeAsync(sp => sp.GetRequiredService<ItemCategories>().ListAsync())).ShouldBeEmpty();
+        (await InScopeAsync(sp => sp.GetRequiredService<InventoryQueries>().ListOpeningCandidatesAsync())).Select(c => c.Sku).ShouldBe(["HERE"]);
+        foreach (var code in new[] { "4800016641503", "OTHER" })
+        {
+            (await Should.ThrowAsync<Application.Common.ValidationException>(() => InScopeAsync(sp => sp.GetRequiredService<TillService>().ScanAsync(code))))
+                .Message.ShouldContain("OTHER is not sold at this branch");
+        }
+
+        // Goods that arrive or are counted are still found; the record itself is here for old sales.
+        (await InScopeAsync(sp => sp.GetRequiredService<ProductLookup>().FindByBarcodeAsync("4800016641503", anywhere: true)))!.ProductId.ShouldBe(other);
+        (await InScopeAsync(sp => sp.GetRequiredService<ProductLookup>().GetDetailsAsync(dish))).Name.ShouldBe("DISH");
+    }
+
     private async Task<string[]> StockAsync(BusinessArea? area) =>
         (await InScopeAsync(sp => sp.GetRequiredService<InventoryQueries>().ListStockAsync(null, area: area))).Rows.Select(r => r.Sku).Order().ToArray();
 

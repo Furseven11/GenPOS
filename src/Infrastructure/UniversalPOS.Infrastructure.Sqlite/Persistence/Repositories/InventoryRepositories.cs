@@ -23,7 +23,7 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
             new("$branch", Key(query.BranchId)),
             new("$stock", nameof(ProductType.Stock)),
         };
-        var where = new StringBuilder("p.tenant_id = $tenant AND p.is_active = 1 AND p.type = $stock");
+        var where = new StringBuilder($"p.tenant_id = $tenant AND p.is_active = 1 AND p.type = $stock AND {HereSql}");
         var words = CatalogText.SearchKey(query.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         for (var i = 0; i < words.Length; i++)
         {
@@ -151,6 +151,9 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
         return $"LEFT JOIN stock_balances b ON b.product_id = p.id AND b.branch_id = $branch AND b.area = {PlaceSql(area)}";
     }
 
+    /// <summary>What the branch sells, and what it still has of an item it no longer sells; after <see cref="BalanceJoin"/>.</summary>
+    internal const string HereSql = "(p.sold_at IS NULL OR instr(p.sold_at, $branch) > 0 OR COALESCE(b.on_hand, 0) <> 0)";
+
     /// <summary><see cref="ServiceRules.Place"/> in SQL.</summary>
     internal static string PlaceSql(AreaFilter area)
     {
@@ -175,10 +178,17 @@ internal sealed class StockRepository(LocalDbContext db) : IStockRepository
     private static string Key(Guid id) => id.ToString("D").ToUpperInvariant();
 
     public async Task<IReadOnlyList<StockItem>> ListStockItemsAsync(Guid tenantId, IReadOnlyCollection<Guid>? productIds,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, Guid? branch = null)
     {
         var products = db.Products.AsNoTracking().IgnoreAutoIncludes()
             .Where(p => p.TenantId == tenantId && p.IsActive && p.Type == ProductType.Stock);
+        if (branch is { } at)
+        {
+            var key = Product.BranchKey(at);
+            products = products.Where(p => p.SoldAtKey == null || p.SoldAtKey.Contains(key)
+                || db.StockBalances.Any(b => b.BranchId == at && b.ProductId == p.Id && b.OnHand != Quantity.Zero));
+        }
+
         var rows = new List<(Guid Id, string Sku, string Name, Guid BaseUnitId, Guid? CategoryId, BusinessArea Areas)>();
         var packs = new List<(Guid ProductId, Guid UnitId, Quantity Size, Guid BaseUnitId)>();
         foreach (var chunk in productIds is null ? [null] : productIds.Distinct().Chunk(500).Select(c => (Guid[]?)c))

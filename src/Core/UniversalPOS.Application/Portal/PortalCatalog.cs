@@ -52,6 +52,11 @@ public sealed record PortalProductEdit(
     /// <summary>The services that use it.</summary>
     public BusinessArea Areas { get; init; }
 
+    public IReadOnlyList<PortalStore> Stores { get; init; } = [];
+
+    /// <summary>The branches that sell it (docs/SPRINT-44.md); empty = all of them.</summary>
+    public IReadOnlyList<Guid> SoldAt { get; init; } = [];
+
     /// <summary>The prices shown are the service's own to set; other services keep theirs.</summary>
     public bool OwnPrices { get; init; }
 
@@ -65,9 +70,12 @@ public sealed record PortalProductEdit(
 /// <summary>What the owner typed. Price keys are "listId:unitId"; an empty price for a store means "use the all-stores price".</summary>
 /// <param name="Service">The service the product was open in.</param>
 /// <param name="Areas">The ticked services; null leaves them as they are.</param>
+/// <param name="SoldAt">The ticked branches; null leaves them as they are.</param>
+/// <param name="AllBranches">Every branch sells it, also those added later; wins over <paramref name="SoldAt"/>.</param>
 public sealed record PortalProductSave(Guid Id, long RowVersion, string Name, string? ReceiptName, Guid? CategoryId, bool IsActive,
     IReadOnlyDictionary<string, decimal?> Prices, PortalProductDetails? Details = null, string? NewCategory = null, string? NewBrand = null,
-    PortalBreaksSave? QuantityPrices = null, BusinessArea? Service = null, BusinessArea? Areas = null);
+    PortalBreaksSave? QuantityPrices = null, BusinessArea? Service = null, BusinessArea? Areas = null,
+    IReadOnlyCollection<Guid>? SoldAt = null, bool AllBranches = false);
 
 public class PortalCatalogException(string message) : Exception(message);
 
@@ -106,7 +114,12 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         var (choices, query) = await filters.ResolveAsync(actor, filter, cancellationToken);
         var (rows, total) = await store.ProductsAsync(actor.TenantId, query, (page - 1) * PageSize, PageSize, cancellationToken);
         var places = await filters.PlacesAsync(actor, cancellationToken);
-        rows = rows.Select(r => r with { Areas = places.AreasOf(r.Id) & places.Active }).ToList();
+        var names = places.Branches.Count == 0 ? [] : (await queries.StoresAsync(actor.TenantId, cancellationToken)).ToDictionary(s => s.Id, s => s.Name);
+        rows = rows.Select(r => r with
+        {
+            Areas = places.AreasOf(r.Id) & places.Active,
+            OnlyIn = places.Branches.GetValueOrDefault(r.Id)?.Where(names.ContainsKey).Select(s => names[s]).Order(StringComparer.CurrentCultureIgnoreCase).ToList() ?? [],
+        }).ToList();
         if (query.Service is { } service)
         {
             // Quantity prices belong to the product's first service; the others have them only while they use the first price.
@@ -149,6 +162,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         {
             ShowGadget = showGadget, GadgetWhenTicked = showGadget && !hasGadget && gadgetTick,
             Service = places.Checked(service) is null ? null : places.Of(productId, service),
+            Stores = await queries.StoresAsync(actor.TenantId, cancellationToken), SoldAt = places.Branches.GetValueOrDefault(productId) ?? [],
             Services = services, Areas = areas, OwnPrices = sheet.Service is not null,
             UsesFirstPrice = sheet.Service is not null && UnitIds(p).All(u => !sheet.HasOwn(u)),
             QuantityPricesIn = sheet.Service is { } own && own != first ? first : null,
@@ -215,6 +229,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         }
 
         var used = await SetAreasAsync(actor, input, p, places, name, cancellationToken);
+        var soldAt = await SetSoldAtAsync(actor, input, p, places, name, cancellationToken);
         var units = UnitIds(p).ToHashSet();
         var prices = await store.PricesAsync(actor.TenantId, input.Id, cancellationToken);
         var newPrices = new PortalPriceWrites(actor.TenantId, input.Id, (await store.PriceListsAsync(actor.TenantId, cancellationToken)).Select(l => l.Id), now);
@@ -224,6 +239,11 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         if (used is not null)
         {
             changes.Add(used);
+        }
+
+        if (soldAt is not null)
+        {
+            changes.Add(soldAt);
         }
 
         var oldName = Str(p, "name");
@@ -388,6 +408,36 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
 
         p["areas"] = areas.ToString();
         return "used in " + string.Join(", ", BusinessAreas.Each(areas).Select(BusinessAreas.Title));
+    }
+
+    /// <summary>Puts the ticked branches into the record. One with stock keeps it, like a service.</summary>
+    /// <returns>What changed, for the activity list.</returns>
+    private async Task<string?> SetSoldAtAsync(PortalActor actor, PortalProductSave input, JsonObject p, PortalPlaces places, string name, CancellationToken ct)
+    {
+        if (input is { SoldAt: null, AllBranches: false })
+        {
+            return null;
+        }
+
+        var stores = await queries.StoresAsync(actor.TenantId, ct);
+        var old = places.Branches.GetValueOrDefault(input.Id) ?? [];
+        var now = input.AllBranches ? [] : PortalNewProductHandler.SoldAt(input.SoldAt!, stores);
+        if (old.ToHashSet().SetEquals(now))
+        {
+            return null;
+        }
+
+        foreach (var s in stores.Where(s => now.Count > 0 && !now.Contains(s.Id)))
+        {
+            if ((await stock.ServicesAsync(actor.TenantId, s.Id, input.Id, ct)).FirstOrDefault(x => x.OnHand != 0) is { } left)
+            {
+                throw new PortalCatalogException(string.Create(CultureInfo.InvariantCulture,
+                    $"{s.Name} still has {left.OnHand:#,0.####} of {name}. Transfer it to another branch or correct it to zero first, then untick it."));
+            }
+        }
+
+        p["soldAt"] = new JsonArray([.. now.Select(id => (JsonNode)id.ToString())]);
+        return "sold at " + (now.Count == 0 ? "all branches" : string.Join(", ", stores.Where(s => now.Contains(s.Id)).Select(s => s.Name)));
     }
 
     /// <summary>

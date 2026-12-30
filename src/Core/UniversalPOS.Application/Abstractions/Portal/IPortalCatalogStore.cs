@@ -14,6 +14,9 @@ public sealed record PortalProductRow(Guid Id, string Sku, string Name, string? 
 
     /// <summary>The services that use it, without those the business doesn't have.</summary>
     public BusinessArea Areas { get; init; }
+
+    /// <summary>The names of the branches that sell it; empty = all of them.</summary>
+    public IReadOnlyList<string> OnlyIn { get; init; } = [];
 }
 
 /// <summary>From this quantity of the unit up, each costs this much.</summary>
@@ -56,7 +59,11 @@ public sealed record PortalStoreBalance(string Store, decimal Balance);
 /// <param name="Service">The service whose stock and price count (docs/SPRINT-39.md); null = all services of the branch together.</param>
 /// <param name="Elsewhere">Products listed there although another service keeps them, by that service.</param>
 public sealed record PortalItemQuery(string? Search, Guid? CategoryId, bool NoCategory, IReadOnlyCollection<Guid>? Only, BusinessArea? Service = null,
-    IReadOnlyDictionary<BusinessArea, Guid[]>? Elsewhere = null);
+    IReadOnlyDictionary<BusinessArea, Guid[]>? Elsewhere = null)
+{
+    /// <summary>For the stock of one branch: what it doesn't sell, listed only while something is left.</summary>
+    public IReadOnlyCollection<Guid> NotSoldHere { get; init; } = [];
+}
 
 public interface IPortalCatalogStore
 {

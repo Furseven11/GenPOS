@@ -58,6 +58,7 @@ internal static class CatalogPayloads
         p.Bnpc,
         p.Returnable,
         Areas = p.Areas.ToString(),
+        SoldAt = p.SoldAtKey is null ? null : p.SoldAt, // set on the portal only; the server keeps its own (docs/SPRINT-44.md)
         p.ImageFile,
         SerialTracking = p.SerialTracking.ToString(),
         p.Specs,

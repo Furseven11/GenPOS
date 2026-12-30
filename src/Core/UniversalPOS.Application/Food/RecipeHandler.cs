@@ -44,7 +44,7 @@ public sealed class RecipeHandler(
     internal async Task<IReadOnlyList<RecipeRow>> RowsAsync(Actor actor, string? text, bool withCost, CancellationToken ct)
     {
         var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, string.IsNullOrWhiteSpace(text) ? null : text.Trim(), null, false,
-            FoodHandler.MaxMenuItems, ProductType.Menu), ct);
+            FoodHandler.MaxMenuItems, ProductType.Menu, Branch: actor.BranchId), ct);
         var saved = (await recipes.ListAsync(actor.TenantId, ct)).ToDictionary(r => (r.ProductId, r.UnitId), r => r.Lines);
         var unitMap = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id);
         var ingredientIds = saved.Values.SelectMany(l => l).Select(l => l.ProductId).Distinct().ToList();
@@ -113,7 +113,7 @@ public sealed class RecipeHandler(
         }
 
         var found = await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, categoryIds is null ? 20 : 100, ProductType.Stock,
-            CategoryIds: categoryIds), cancellationToken);
+            CategoryIds: categoryIds, Branch: actor.BranchId), cancellationToken);
         var unitList = await units.ListAsync(actor.TenantId, cancellationToken);
         var costs = await CostsAsync(actor, found.Select(p => p.Id).ToList(), cancellationToken);
         return found.Select(p =>

@@ -25,8 +25,14 @@ internal static class ProductPayload
             Id(p, "categoryId"), Id(p, "brandId"), Bool(p, "allowPriceOverride") ?? false, Bool(p, "scPwdQualified") ?? false, Bool(p, "bnpc") ?? false,
             Bool(p, "returnable") ?? true, Bool(p, "isActive") ?? true, packs, codes,
             Enum.TryParse<SerialTracking>(Text(p, "serialTracking"), out var serials) ? new RemoteGadget(serials, Text(p, "specs"), Warranty(p)) : null,
-            Enum.TryParse<BusinessArea>(Text(p, "areas"), out var areas) ? areas : null);
+            Enum.TryParse<BusinessArea>(Text(p, "areas"), out var areas) ? areas : null,
+            SoldAt(p));
     }
+
+    /// <summary>null when the record doesn't say; empty = every branch.</summary>
+    public static IReadOnlyList<Guid>? SoldAt(JsonElement p) => p.TryGetProperty("soldAt", out var v) && v.ValueKind == JsonValueKind.Array
+        ? v.EnumerateArray().Where(b => b.ValueKind == JsonValueKind.String).Select(b => b.TryGetGuid(out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).ToList()
+        : null;
 
     private static WarrantyTerms? Warranty(JsonElement p) => WarrantyTerms.From((int?)Number(p, "warrantyReplaceDays"), (int?)Number(p, "warrantyMonths"),
         Enum.TryParse<WarrantyBy>(Text(p, "warrantyBy"), out var by) ? by : null);

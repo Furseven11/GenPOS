@@ -164,9 +164,14 @@ public sealed class FoodHandler(
         var code = text.Trim();
         var p = await products.GetBySkuAsync(actor.TenantId, code.ToUpperInvariant(), cancellationToken)
                 ?? await products.FindByBarcodeAsync(actor.TenantId, code.ToUpperInvariant(), cancellationToken);
+        if (p?.IsSoldAt(actor.BranchId) == false)
+        {
+            return null;
+        }
+
         if (p is null)
         {
-            var hits = await products.SearchAsync(new ProductSearch(actor.TenantId, code, null, false, 5), cancellationToken);
+            var hits = await products.SearchAsync(new ProductSearch(actor.TenantId, code, null, false, 5, Branch: actor.BranchId), cancellationToken);
             p = hits.FirstOrDefault(h => string.Equals(h.Name, code, StringComparison.OrdinalIgnoreCase)) ?? (hits.Count == 1 ? hits[0] : null);
         }
 
@@ -179,7 +184,7 @@ public sealed class FoodHandler(
     {
         var actor = authorization.RequireSignedIn();
         var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, false, MaxMenuItems, ProductType.Menu,
-            Area: await areas.FilterAsync(actor.TenantId, area, cancellationToken)), cancellationToken);
+            Area: await areas.FilterAsync(actor.TenantId, area, cancellationToken), Branch: actor.BranchId), cancellationToken);
         if (menu.Count == 0)
         {
             return [];

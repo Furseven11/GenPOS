@@ -524,6 +524,12 @@ public sealed class MasterDataApplier(
         var local = await products.GetAsync(c.Id, ct);
         if (local is not null && local.RowVersion >= c.RowVersion)
         {
+            // Only the portal chooses the branches (docs/SPRINT-44.md). An older version of the app read this same record without them.
+            if (Catalog.ProductPayload.SoldAt(p) is { } branches)
+            {
+                local.TakeSoldAt(branches);
+            }
+
             return null;
         }
 

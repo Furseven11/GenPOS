@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Domain.Catalog;
@@ -434,6 +435,7 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
             return MasterFileResult.Unchanged;
         }
 
+        r = r with { PayloadJson = await KeepBranchesAsync(r, ct) };
         var inserted = r.ContentOnly ? 0 : await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO sync.master_records (tenant_id, kind, id, parent_id, row_version, payload, updated_at, origin, origin_device_id)
             VALUES ({r.TenantId}, {r.Kind}, {r.Id}, {r.ParentId}, {r.RowVersion}, {r.PayloadJson}::jsonb, {r.At}, 'device', {r.DeviceId})
@@ -482,6 +484,35 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
             WHERE tenant_id = {r.TenantId} AND kind = {r.Kind} AND id = {r.Id}
             """, ct);
         return MasterFileResult.Conflict;
+    }
+
+    /// <summary>
+    /// Which branches sell a product is chosen on the portal only (docs/SPRINT-44.md). A counter sends a product without it, or with what it knew
+    /// before, so the server's own stays.
+    /// </summary>
+    private async Task<string> KeepBranchesAsync(CloudMasterIn r, CancellationToken ct)
+    {
+        if (r.Kind != "product")
+        {
+            return r.PayloadJson;
+        }
+
+        var kept = await db.Database.SqlQuery<string>($"""
+            SELECT CASE WHEN jsonb_exists(payload, 'soldAt') THEN jsonb_build_object('soldAt', payload->'soldAt') ELSE jsonb_build_object() END::text AS "Value" FROM sync.master_records
+            WHERE tenant_id = {r.TenantId} AND kind = 'product' AND id = {r.Id} FOR UPDATE
+            """).ToListAsync(ct);
+        if (kept.Count == 0 || JsonNode.Parse(r.PayloadJson) is not JsonObject payload)
+        {
+            return r.PayloadJson;
+        }
+
+        payload.Remove("soldAt");
+        foreach (var (name, value) in JsonNode.Parse(kept[0])!.AsObject())
+        {
+            payload[name] = value?.DeepClone();
+        }
+
+        return payload.ToJsonString();
     }
 
     private static string? Cut(string? text, int max) => text is null || text.Length <= max ? text : text[..max];

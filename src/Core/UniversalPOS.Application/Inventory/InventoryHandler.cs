@@ -318,7 +318,7 @@ public sealed class InventoryHandler(
         var now = clock.UtcNow;
         var categoryIds = command.CategoryId is { } c ? await WithDescendantsAsync(actor.TenantId, c, cancellationToken) : null;
         var area = await areas.FilterAsync(actor.TenantId, command.Area, cancellationToken);
-        var toCount = (await stock.ListStockItemsAsync(actor.TenantId, null, cancellationToken))
+        var toCount = (await stock.ListStockItemsAsync(actor.TenantId, null, cancellationToken, actor.BranchId))
             .Where(p => area is null || area.Includes(p.Areas))
             .Where(p => categoryIds is null || categoryIds.Contains(p.CategoryId ?? CategoryTree.NoCategory))
             .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)

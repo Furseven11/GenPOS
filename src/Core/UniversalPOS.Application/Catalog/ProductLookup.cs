@@ -96,8 +96,9 @@ public sealed class ProductLookup(
     ICategoryRepository categories,
     IClock clock)
 {
+    /// <param name="anywhere">Also a product that this branch doesn't sell (goods that arrive or are counted); otherwise that is said.</param>
     public async Task<PriceCheckResult?> FindByBarcodeAsync(string barcode, CancellationToken cancellationToken = default,
-        BusinessArea? service = null)
+        BusinessArea? service = null, bool anywhere = false)
     {
         var actor = authorization.RequireSignedIn();
         if (string.IsNullOrWhiteSpace(barcode))
@@ -112,6 +113,11 @@ public sealed class ProductLookup(
             return null;
         }
 
+        if (!anywhere)
+        {
+            EnsureSoldHere(actor, product);
+        }
+
         var unitId = product.Barcodes.First(b => b.Code == code).UnitId;
         var unitList = await units.ListAsync(actor.TenantId, cancellationToken);
         var (book, active) = await BookAsync(actor, cancellationToken);
@@ -122,6 +128,15 @@ public sealed class ProductLookup(
         return new PriceCheckResult(product.Id, product.Sku, product.Name, product.ReceiptName, unitId,
             unitList.FirstOrDefault(u => u.Id == unitId)?.Code ?? "?", product.QuantityInBase(unitId).Value,
             resolved?.Amount.Amount, resolved?.Source, kind, rate, product.IsActive);
+    }
+
+    /// <summary>The owner chooses on the portal which branches sell a product (docs/SPRINT-44.md).</summary>
+    internal static void EnsureSoldHere(Actor actor, Product product)
+    {
+        if (!product.IsSoldAt(actor.BranchId))
+        {
+            throw new ValidationException($"{product.Name} is not sold at this branch. The owner can add this branch to it on the portal.");
+        }
     }
 
     /// <param name="categoryId">The category with its subcategories; <see cref="CategoryTree.NoCategory"/> = products without one.</param>
@@ -138,7 +153,7 @@ public sealed class ProductLookup(
             ? CategoryTree.WithDescendants(await categories.ListAsync(actor.TenantId, cancellationToken), category) : null;
         var found = await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, includeInactive, Math.Clamp(take, 1, 500),
                 stockOnly ? ProductType.Stock : kind == ProductKind.MenuItems ? ProductType.Menu : null, kind == ProductKind.Goods ? ProductType.Menu : null,
-                await areas.FilterAsync(actor.TenantId, area, cancellationToken), exceptArea, categoryIds),
+                await areas.FilterAsync(actor.TenantId, area, cancellationToken), exceptArea, categoryIds, actor.BranchId),
             cancellationToken);
         if (found.Count == 0)
         {

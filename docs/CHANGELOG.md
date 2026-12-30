@@ -15,6 +15,11 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
   *Details* has its name above it. On a phone the barcode and the texts beside the switches are no longer cut off.
 - Serial numbers, specs and warranty show only for Computers & gadgets items, in the app and on the owner portal (also in a delivery's *New product*).
   On the portal they appear once that service is ticked. An item that already has a serial kind, specs or a warranty keeps showing them.
+- *Add product* on the owner portal is a pop-up with three short steps: which service, about the product, which branches (docs/SPRINT-44.md). Only the boxes
+  of the chosen service show, the rest is under *More details*. With one service or one branch that step is left out.
+- A product can be sold in all branches or only in chosen ones; change it later on the product's page. A counter of another branch doesn't show or sell it.
+- Migration `S44_SoldAt` on the counters (one column; the products are downloaded once more). None on the server. Install the server first. A counter with an
+  older app goes on showing every product until it is updated.
 
 ## App 0.44.0: grid or list on Sell (unreleased) — minor
 

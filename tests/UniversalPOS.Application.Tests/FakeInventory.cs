@@ -15,7 +15,7 @@ internal sealed partial class FakeStore : IStockRepository, IStockDocumentReposi
     public async Task<StockQueryResult> QueryStockAsync(StockQuery query, CancellationToken cancellationToken = default)
     {
         var words = Domain.Catalog.CatalogText.SearchKey(query.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var items = (await ListStockItemsAsync(query.TenantId, null, cancellationToken))
+        var items = (await ListStockItemsAsync(query.TenantId, null, cancellationToken, query.BranchId))
             .Where(i => query.CategoryIds is null || query.CategoryIds.Contains(i.CategoryId ?? Guid.Empty))
             .Where(i => query.Area?.Includes(i.Areas) != false)
             .Where(i => words.All(w => Products.Single(p => p.Id == i.ProductId).SearchKey.Contains(w, StringComparison.Ordinal)))
@@ -42,10 +42,11 @@ internal sealed partial class FakeStore : IStockRepository, IStockDocumentReposi
     }
 
     public Task<IReadOnlyList<StockItem>> ListStockItemsAsync(Guid tenantId, IReadOnlyCollection<Guid>? productIds,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default, Guid? branch = null) =>
         Task.FromResult<IReadOnlyList<StockItem>>(Products
             .Where(p => p.TenantId == tenantId && p.IsActive && p.Type == Domain.Catalog.ProductType.Stock)
             .Where(p => productIds is null || productIds.Contains(p.Id))
+            .Where(p => branch is null || p.IsSoldAt(branch.Value) || Balances.Any(b => b.BranchId == branch && b.ProductId == p.Id && b.OnHand.Value != 0))
             .OrderBy(p => p.Name, StringComparer.Ordinal)
             .Select(p =>
             {

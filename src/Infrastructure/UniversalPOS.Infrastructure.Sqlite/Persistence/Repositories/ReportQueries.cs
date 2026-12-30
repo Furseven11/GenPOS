@@ -163,7 +163,7 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
                 "SELECT p.id, p.sku, p.name, c.name, u.code, COALESCE(b.on_hand,0), COALESCE(b.average_cost,0), COALESCE(b.value,0), " +
                 "COALESCE(b.reorder_level,0), last.at FROM products p JOIN units u ON u.id = p.base_unit_id " +
                 "LEFT JOIN categories c ON c.id = p.category_id " + StockRepository.BalanceJoin(area) + " " +
-                "LEFT JOIN last ON last.product_id = p.id WHERE p.tenant_id = $tenant AND p.is_active = 1 AND p.type = 'Stock'" +
+                "LEFT JOIN last ON last.product_id = p.id WHERE p.tenant_id = $tenant AND p.is_active = 1 AND p.type = 'Stock' AND " + StockRepository.HereSql +
                 (area is null ? string.Empty : $" AND {StockRepository.AreaSql(area)}"));
             await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
             while (await r.ReadAsync(cancellationToken))

@@ -33,7 +33,7 @@ public sealed class PortalItemFilters(IPortalCatalogStore store, IPortalReportQu
 
     /// <summary>Which service keeps the stock and the price of each product (docs/SPRINT-39.md).</summary>
     internal async Task<PortalPlaces> PlacesAsync(PortalActor actor, CancellationToken ct) =>
-        new(await ActiveAsync(actor, ct), (await reports.ProductAreasAsync(actor.TenantId, ct)).ToDictionary(p => p.Id, PortalBusinesses.AreasOf));
+        PortalPlaces.Of(await ActiveAsync(actor, ct), await reports.ProductAreasAsync(actor.TenantId, ct));
 
     public static IReadOnlyList<PortalAreaChoice> Services(BusinessArea active) =>
         BusinessAreas.Each(active).ToList() is { Count: > 1 } each ? each.ConvertAll(a => new PortalAreaChoice(a, BusinessAreas.Title(a))) : [];
@@ -67,6 +67,17 @@ public sealed class PortalItemFilters(IPortalCatalogStore store, IPortalReportQu
 internal sealed class PortalPlaces(BusinessArea active, IReadOnlyDictionary<Guid, BusinessArea> products)
 {
     public BusinessArea Active { get; } = active;
+
+    /// <summary>The branches of each product that only some of them sell (docs/SPRINT-44.md).</summary>
+    public IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> Branches { get; init; } = new Dictionary<Guid, IReadOnlyList<Guid>>();
+
+    public static PortalPlaces Of(BusinessArea active, IReadOnlyList<PortalProductArea> products) => new(active, products.ToDictionary(p => p.Id, PortalBusinesses.AreasOf))
+    {
+        Branches = products.Where(p => p.SoldAt.Count > 0).ToDictionary(p => p.Id, p => p.SoldAt),
+    };
+
+    /// <summary>What this branch doesn't sell.</summary>
+    public IReadOnlyCollection<Guid> NotSoldAt(Guid storeId) => Branches.Where(p => !p.Value.Contains(storeId)).Select(p => p.Key).ToList();
 
     public IReadOnlyDictionary<Guid, BusinessArea> Products { get; } = products;
 

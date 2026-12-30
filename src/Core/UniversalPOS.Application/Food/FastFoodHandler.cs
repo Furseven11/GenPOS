@@ -107,7 +107,7 @@ public sealed class FastFoodHandler(
         var soldOut = await availability.ListSoldOutAsync(actor.BranchId, cancellationToken);
         if (!s.IsArranged)
         {
-            var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, null, null, false, FoodHandler.MaxMenuItems, ProductType.Menu), cancellationToken);
+            var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, null, null, false, FoodHandler.MaxMenuItems, ProductType.Menu, Branch: actor.BranchId), cancellationToken);
             var names = (await categories.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(c => c.Id, c => c.Name);
             var all = (await till.TilesAsync(actor, menu, soldOut, BusinessArea.FastFood, cancellationToken)).ToDictionary(t => t.ProductId);
             return new FastBoardView(false, menu
@@ -119,7 +119,7 @@ public sealed class FastFoodHandler(
         }
 
         var onBoard = s.BoardList.SelectMany(c => c.ProductIds).Distinct().ToList();
-        var active = (await products.ListByIdsAsync(onBoard, cancellationToken)).Where(p => p.TenantId == actor.TenantId && p.IsActive).ToList();
+        var active = (await products.ListByIdsAsync(onBoard, cancellationToken)).Where(p => p.TenantId == actor.TenantId && p.IsActive && p.IsSoldAt(actor.BranchId)).ToList();
         var tiles = (await till.TilesAsync(actor, active, soldOut, BusinessArea.FastFood, cancellationToken)).ToDictionary(t => t.ProductId);
         return new FastBoardView(true, s.BoardList
             .Select(c => new BoardCategoryView(c.Id, c.Name, c.ProductIds.Where(tiles.ContainsKey).Select(id => tiles[id]).ToList()))
@@ -132,8 +132,8 @@ public sealed class FastFoodHandler(
     {
         var actor = authorization.RequireSignedIn();
         var clean = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-        var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, 100, ProductType.Menu, CategoryIds: categoryIds), cancellationToken);
-        var other = clean is null && categoryIds is null ? [] : await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, 30, null, ProductType.Menu, CategoryIds: categoryIds), cancellationToken);
+        var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, 100, ProductType.Menu, CategoryIds: categoryIds, Branch: actor.BranchId), cancellationToken);
+        var other = clean is null && categoryIds is null ? [] : await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, 30, null, ProductType.Menu, CategoryIds: categoryIds, Branch: actor.BranchId), cancellationToken);
         return menu.Concat(other).Select(p => new FoodProductRef(p.Id, p.Sku, p.Name)).ToList();
     }
 

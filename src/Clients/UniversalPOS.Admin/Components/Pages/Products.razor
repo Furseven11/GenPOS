@@ -10,7 +10,7 @@
         <p class="muted">@(Here.InOne ? $"Only what {Here.Name} sells or uses. " : string.Empty)A change made here reaches every counter within moments while it is online, or on its next sync.</p>
     </div>
     <div class="button-row">
-        <a class="btn btn-primary" href="@Here.To("products/new")"><Icon Name="add" /> Add product</a>
+        <a class="btn btn-primary" href="@Here.To("products/new")" data-popup-link><Icon Name="add" /> Add product</a>
     </div>
 </div>
 
@@ -51,7 +51,7 @@
                     @foreach (var p in v.Rows)
                     {
                         <tr data-row="@p.Id">
-                            <td><a class="row-link" href="@EditLink(p.Id)">@p.Name</a>@if (Here.Many && Here.Also(p.Areas) is { Length: > 0 } also) { <div class="muted small">@(Here.InOne ? "Also in " : "In ")@also</div> }<div class="narrow muted small">@p.Sku@(p.IsActive ? string.Empty : ", hidden")</div></td>
+                            <td><a class="row-link" href="@EditLink(p.Id)">@p.Name</a>@if (Here.Many && Here.Also(p.Areas) is { Length: > 0 } also) { <div class="muted small">@(Here.InOne ? "Also in " : "In ")@also</div> }@if (p.OnlyIn.Count > 0) { <div class="muted small">Only at @string.Join(", ", p.OnlyIn)</div> }<div class="narrow muted small">@p.Sku@(p.IsActive ? string.Empty : ", hidden")</div></td>
                             <td class="muted wide">@p.Sku</td>
                             <td class="wide">@(p.CategoryName ?? "—")</td>
                             <td class="num">@(p.Price is { } price ? Fmt.Peso(price) + (p.Unit is null ? string.Empty : " / " + p.Unit) : "—")
