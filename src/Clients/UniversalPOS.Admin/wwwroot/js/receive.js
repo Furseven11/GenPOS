@@ -20,17 +20,28 @@
         const list = document.getElementById('items');
         if (book && bookOf === list) { return book; }
         bookOf = list;
-        book = { codes: new Map(), labels: new Map(), names: new Set(), units: new Map() };
+        book = { codes: new Map(), labels: new Map(), names: new Set(), units: new Map(), elsewhere: new Map() };
         Array.from(list.options).forEach(function (o) {
             book.labels.set(o.value.toLowerCase(), o);
             book.names.add(o.value.split(' · ')[0].toLowerCase());
             o.dataset.codes.split('\n').filter(Boolean).forEach(function (c) { book.codes.set(plain(c), o.value); });
+        });
+        const others = document.getElementById('elsewhere'); // items of other services, by barcode and by name
+        Array.from(others ? others.options : []).forEach(function (o) {
+            const at = { name: o.value, in: o.dataset.in };
+            o.dataset.codes.split('\n').filter(Boolean).concat(o.value).forEach(function (c) { book.elsewhere.set(plain(c), at); });
         });
         const units = document.getElementById('units'); // a transfer: what the branch has, so a unit's serial finds its item
         Array.from(units ? units.options : []).forEach(function (o) {
             o.value.split(' / ').forEach(function (c) { book.units.set(c, { text: o.value, product: o.dataset.product }); });
         });
         return book;
+    }
+
+    /** An item that another service uses, not this one. */
+    function notHere(other) {
+        const here = form().dataset.here;
+        return other.name + ' is in ' + other.in + ', not in ' + here + '. Receive it there, or open the product and tick ' + here + ' under Used in.';
     }
 
     /** @param {Element} [undo] A button after the words; in the camera's pop-up its copy presses it. */
@@ -64,6 +75,8 @@
         if (!code) { return 'no'; }
         const known = lookUp(), label = known.codes.get(plain(code)) || (known.labels.has(code.toLowerCase()) ? code : null);
         if (taking && !taking.isConnected) { taking = null; }
+        const other = label ? null : known.elsewhere.get(plain(code));
+        if (other) { say(notHere(other), 'warn'); return 'no'; }
         if (!label && taking) { return addSerial(taking, code); }
         const unit = label ? null : known.units.get(clean(code));
         if (unit) { return addUnit(unit, code); }
@@ -325,7 +338,10 @@
             if (note) { note.remove(); }
             return;
         }
-        if (note || !document.getElementById('new-item')) { return; }
+        const other = known.elsewhere.get(plain(typed));
+        if (note && !!note.querySelector('button') === !other) { return; }
+        if (note) { note.remove(); }
+        if (!other && !document.getElementById('new-item')) { return; }
         const p = document.createElement('p'), b = document.createElement('button');
         p.className = 'line-new';
         p.dataset.lineNew = '';
@@ -333,7 +349,7 @@
         b.className = 'btn btn-secondary btn-small';
         b.dataset.popup = 'new-item';
         b.textContent = 'Add product';
-        p.append('Not in your products yet.', b);
+        if (other) { p.append(notHere(other)); } else { p.append('Not in your products yet.', b); }
         itemBox(row).closest('td').append(p);
     }
 

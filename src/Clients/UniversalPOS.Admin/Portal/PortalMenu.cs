@@ -96,7 +96,6 @@ public static class PortalMenu
     /// <summary>Things to do, for the quick search only.</summary>
     public static readonly IReadOnlyList<PortalMenuItem> Actions =
     [
-        new("Do", "Add a product", "products/new", "add", true, "item new"),
         new("Do", "Add a category", "categories/new", "add", true, "group new"),
         new("Do", "Add a brand", "brands/new", "add", true, "maker new"),
         new("Do", "Stock changes made here", "stock/changes", "readings", true, "deliveries corrections cancel"),
@@ -110,6 +109,16 @@ public static class PortalMenu
         new("Do", "Remembered devices", "remembered-devices", "lock", Words: "authenticator code sign in out everywhere browser trust security"),
         new("Do", "See lost edits", "changes", "readings", true, "conflicts"),
     ];
+
+    /// <summary>"Add a product to Store": every service has its own (docs/SPRINT-44.md).</summary>
+    public static IEnumerable<PortalMenuItem> AddProduct(IReadOnlyList<BusinessArea> services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        const string words = "add item new product";
+        return services.Count > 1
+            ? services.Select(s => new PortalMenuItem("Do", "Add a product to " + BusinessAreas.Title(s), ServiceHere.In("products/new", s), "add", true, words))
+            : [new("Do", "Add a product", "products/new", "add", true, words)];
+    }
 
     /// <summary>The same tools in the same order under every service, each with only what belongs to it (docs/SPRINT-39.md).</summary>
     public static IReadOnlyList<PortalMenuItem> Tools(BusinessArea service)

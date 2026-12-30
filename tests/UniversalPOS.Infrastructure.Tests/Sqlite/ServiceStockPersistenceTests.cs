@@ -214,4 +214,42 @@ public sealed class ServiceStockPersistenceTests : IAsyncLifetime
         (seen.Id, seen.Others, seen.Items).ShouldBe((drinks, BusinessArea.Store, 0));
         (await OfAsync(BusinessArea.Store)).Count(c => c.Name.StartsWith("Zz", StringComparison.Ordinal)).ShouldBe(2);
     }
+
+    [Fact]
+    public async Task The_forms_of_a_service_offer_only_its_own_categories_brands_and_items()
+    {
+        await SellsAsync();
+        await InScopeAsync(sp => sp.GetRequiredService<CatalogSetupHandler>().SaveBrandAsync(new SaveBrandCommand(null, "Zz Works")));
+        var kopiko = await InScopeAsync(async sp => (await sp.GetRequiredService<CatalogSetupHandler>().ListBrandsAsync()).Single(b => b.Name == "Kopiko").Id);
+        async Task<List<string>> BrandsAsync(BusinessArea area) => await InScopeAsync(async sp =>
+        {
+            var offered = await sp.GetRequiredService<ItemCategories>().BrandsOfAsync(area);
+            return (await sp.GetRequiredService<CatalogSetupHandler>().ListBrandsAsync()).Where(b => offered.Contains(b.Id)).Select(b => b.Name).ToList();
+        });
+        Task<IReadOnlyList<ServiceCategory>> AllAsync(BusinessArea area) => InScopeAsync(sp => sp.GetRequiredService<ItemCategories>().OfServiceAsync(area, all: true));
+
+        // The usual names of a store stay in the Store; one the owner added belongs to nobody yet, so every service offers it.
+        (await BrandsAsync(BusinessArea.Store)).ShouldSatisfyAllConditions(x => x.ShouldContain("Kopiko"), x => x.ShouldContain("Zz Works"));
+        (await BrandsAsync(BusinessArea.Gadgets)).ShouldBe(["Zz Works"]);
+        (await AllAsync(BusinessArea.Store)).ShouldContain(c => c.Name == "Canned goods");
+        (await AllAsync(BusinessArea.Gadgets)).ShouldNotContain(c => c.Name == "Canned goods");
+
+        // A gadget with a usual brand brings the brand along.
+        var gadget = await ProductAsync("PHONE", areas: BusinessArea.Gadgets, price: 5000);
+        await InScopeAsync(async sp =>
+        {
+            var d = await sp.GetRequiredService<ProductLookup>().GetDetailsAsync(gadget);
+            await sp.GetRequiredService<ProductManagementHandler>().UpdateAsync(new UpdateProductCommand(d.Id, d.Name, d.ReceiptName, d.Type, d.TaxCategoryId, d.CategoryId, kopiko,
+                d.AllowPriceOverride));
+            return 0;
+        });
+        (await BrandsAsync(BusinessArea.Gadgets)).ShouldBe(["Kopiko", "Zz Works"], ignoreOrder: true);
+
+        // A scanned item of another service says where it is; without a service every item is fine.
+        var soap = await ProductAsync("SOAP", areas: BusinessArea.Store, price: 10);
+        Task<string?> WhereAsync(BusinessArea? area) => InScopeAsync(sp => sp.GetRequiredService<ProductLookup>().NotHereAsync(soap, area));
+        (await WhereAsync(BusinessArea.Store)).ShouldBeNull();
+        (await WhereAsync(null)).ShouldBeNull();
+        (await WhereAsync(BusinessArea.Carinderia)).ShouldNotBeNull().ShouldContain("is in Store, not in Carinderia.");
+    }
 }

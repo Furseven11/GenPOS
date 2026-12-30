@@ -87,6 +87,12 @@ public static class BuiltInCatalog
         "Yara", "Atlas Fertilizer", "Bayer CropScience", "Syngenta", "BASF",
     ];
 
+    private static readonly HashSet<string> BrandNames = new(Brands, StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> CategoryNames = new(Categories.SelectMany(c => c.Children.Prepend(c.Name)), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The names above: what a store sells, so other services don't offer the ones nobody uses.</summary>
+    public static IReadOnlySet<string> NamesOf(bool brands) => brands ? BrandNames : CategoryNames;
+
     /// <summary>Units added on top of <see cref="DefaultUnits"/>.</summary>
     public static IReadOnlyList<(string Code, string Name, int DecimalPlaces)> ExtraUnits { get; } =
     [

@@ -252,7 +252,12 @@ public sealed partial class FoodSettingsViewModel(CommandRunner runner, INavigat
                 .Distinct().ToList();
             var refs = (await food.ProductsAsync(ids)).ToDictionary(p => p.Id);
             var till = sp.GetRequiredService<TillService>();
-            var categories = await till.ListCategoriesAsync();
+            var categories = (await till.ListCategoriesAsync()).ToList();
+
+            // The food services' own categories, and what was ticked before.
+            var own = (await till.ListCategoriesAsync(TillProducts.MenuOnly)).Select(c => c.Id)
+                .Concat(settings.AddOnGroups.SelectMany(g => g.CategoryIds)).Concat(settings.StationList.SelectMany(s => s.CategoryIds)).ToHashSet();
+            categories.RemoveAll(c => !own.Contains(c.Id));
             var methods = await till.ListPaymentMethodsAsync();
             return (settings, refs, categories, methods);
         });

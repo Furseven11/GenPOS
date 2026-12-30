@@ -130,6 +130,21 @@ public sealed class ProductLookup(
             resolved?.Amount.Amount, resolved?.Source, kind, rate, product.IsActive);
     }
 
+    /// <summary>Every service works with its own items (docs/SPRINT-44.md): why this one can't be used on a screen of <paramref name="service"/>; null = it can.</summary>
+    public async Task<string?> NotHereAsync(Guid productId, BusinessArea? service, CancellationToken cancellationToken = default)
+    {
+        var actor = authorization.RequireSignedIn();
+        if (await areas.FilterAsync(actor.TenantId, service, cancellationToken) is not { } here
+            || await products.GetAsync(productId, cancellationToken) is not { } product || product.TenantId != actor.TenantId || here.Includes(product.Areas))
+        {
+            return null;
+        }
+
+        var there = string.Join(" and ", BusinessAreas.Each(product.Areas & here.Active).Select(BusinessAreas.Title));
+        var title = BusinessAreas.Title(service!.Value);
+        return $"{product.Name} is in {there}, not in {title}. If {title} uses it too, add it there first with \"Use an item from another service\".";
+    }
+
     /// <summary>The owner chooses on the portal which branches sell a product (docs/SPRINT-44.md).</summary>
     internal static void EnsureSoldHere(Actor actor, Product product)
     {

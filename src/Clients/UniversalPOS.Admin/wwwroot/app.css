@@ -642,6 +642,7 @@ html[data-busy]::before {
 .popup .popup-only { display: inline-flex; }
 .popup .page-only { display: none; }
 @media (scripting: none) { .needs-script { display: none !important; } }
+@media not (scripting: none) { .group-typed { display: none; } } /* a new name comes from the pop-up (js/group-pick.js) */
 .popup--mid { width: min(560px, calc(100vw - 32px)); }
 .popup--ask { width: min(400px, calc(100vw - 32px)); }
 .popup[data-page] .popup-head { align-items: flex-start; }
@@ -650,6 +651,7 @@ html[data-busy]::before {
 .popup-title { font-size: var(--tm-text-lg); line-height: var(--tm-leading-lg); font-weight: 600; overflow-wrap: anywhere; }
 .popup-head p { margin: 0; font-size: var(--tm-text-sm); line-height: var(--tm-leading-sm); color: var(--tm-text-2); }
 .popup[data-page] .popup-body { padding-bottom: 0; grid-template-columns: minmax(0, 1fr); }
+.popup--ask[data-page] .popup-body { padding-bottom: var(--tm-space-5); }
 .popup-body .card { display: flex; flex-direction: column; gap: var(--tm-space-4); max-width: none; padding: 0; border: 0; border-radius: 0; }
 .popup-body .card > * { margin: 0; }
 .popup-body .segments { display: flex; }
@@ -671,8 +673,8 @@ html[data-busy]::before {
 .popup-body .stock-card .card-title { margin: 0; font-size: var(--tm-text-sm); font-weight: 400; }
 .popup-body .stock-card .stock-now { font-size: var(--tm-text-lg); line-height: var(--tm-leading-lg); }
 
-/* Add product (docs/SPRINT-44.md): steps in the pop-up (js/steps.js), one page without it. Every box is there from the start; what shows follows the
-   chosen service (.is-food when it isn't asked) and "More details". Without :has() everything shows. */
+/* Add product (docs/SPRINT-44.md): steps in the pop-up (js/steps.js), one page without it. Every box is there from the start; what shows
+   follows "More details" (.is-food has the barcode there too). Without :has() everything shows. */
 .steps-form [data-step][hidden] { display: none; }
 .step-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: var(--tm-space-4) var(--tm-space-5); align-items: start; }
 .step-grid .field, .step-grid .check { margin: 0; min-width: 0; }
@@ -683,13 +685,7 @@ html[data-busy]::before {
 .checks { display: flex; flex-wrap: wrap; gap: var(--tm-space-2) var(--tm-space-5); }
 .popup .checks .check + .check { margin-top: 0; }
 .steps-form:not(:has(input[name="more"]:checked)) .more { display: none; }
-.steps-form:not(:has(input[name="more"]:checked)):is(.is-food, :has(input[name="forService"]:is([value="Carinderia"], [value="FastFood"]):checked)) .more-food { display: none; }
-.steps-form:is(.is-food, :has(input[name="forService"]:is([value="Carinderia"], [value="FastFood"]):checked)) .not-food { display: none; }
-.steps-form:not(.is-food, :has(input[name="forService"]:is([value="Carinderia"], [value="FastFood"]):checked)) .only-food { display: none; }
-.steps-form:has(input[name="forService"][value="Store"]:checked) .also-store,
-.steps-form:has(input[name="forService"][value="Carinderia"]:checked) .also-carinderia,
-.steps-form:has(input[name="forService"][value="FastFood"]:checked) .also-fastfood,
-.steps-form:has(input[name="forService"][value="Gadgets"]:checked) .also-gadgets { display: none; }
+.steps-form:not(:has(input[name="more"]:checked)).is-food .more-food { display: none; }
 .more-toggle { display: flex; align-items: center; justify-content: space-between; margin: var(--tm-space-4) 0 0; padding: var(--tm-space-3) 0; border-top: 1px solid var(--tm-border); font-weight: 600; color: var(--tm-primary); cursor: pointer; }
 .more-toggle:has(input:focus-visible) { box-shadow: var(--tm-focus-ring); border-radius: var(--tm-radius-sm); }
 .more-toggle:has(input:checked) .icon { transform: rotate(180deg); }
@@ -697,7 +693,7 @@ html[data-busy]::before {
 .with-scan .input { flex: 1; min-width: 0; }
 .scan-into { display: grid; place-items: center; flex: none; width: 44px; border: 1px solid var(--tm-border); border-radius: var(--tm-radius-sm); background: var(--tm-surface); cursor: pointer; }
 .scan-into[hidden], .steps-form .form-foot [hidden] { display: none; }
-.service-pick, .branch-pick { display: grid; gap: var(--tm-space-3); }
+.branch-pick { display: grid; gap: var(--tm-space-3); }
 .pick-card { display: flex; align-items: center; gap: var(--tm-space-4); min-height: 64px; padding: var(--tm-space-3) var(--tm-space-4); border: 1px solid var(--tm-border); border-radius: var(--tm-radius-md); cursor: pointer; }
 .pick-card:hover { background: var(--tm-surface-soft); }
 .pick-card:has(input:checked) { border-color: var(--tm-primary); box-shadow: 0 0 0 1px var(--tm-primary); background: var(--tm-primary-soft); }
@@ -718,9 +714,9 @@ html[data-busy]::before {
   .steps-form .step-grid .wide-2 { grid-column: span 2; }
   /* Many boxes: wider, in three columns. */
   .popup--steps:has(.step-main:not([hidden]) input[name="more"]:checked),
-  .popup--steps:has(.step-main:not([hidden])):has(.is-gadgets, input[name="forService"][value="Gadgets"]:checked) { width: min(980px, calc(100vw - 32px)); }
+  .popup--steps:has(.step-main:not([hidden])):has(.is-gadgets) { width: min(980px, calc(100vw - 32px)); }
   .popup--steps:has(input[name="more"]:checked) .step-grid,
-  .popup--steps:has(.is-gadgets, input[name="forService"][value="Gadgets"]:checked) .step-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .popup--steps:has(.is-gadgets) .step-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
   .popup.popup--steps { width: 100vw; }

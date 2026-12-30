@@ -23,37 +23,21 @@
         return;
     }
 
-    @* Asked in steps in the pop-up (js/steps.js), all on one page without it. Which boxes show for which service is css only (.steps-form in app.css). *@
+    @* Asked in steps in the pop-up (js/steps.js), all on one page without it. Every service has its own Add product, so it is never asked here. *@
     <PopupHead Title="@(Here.InOne ? $"Add product to {Here.Name}" : "Add product")" Size="steps">Every counter that sells it has it within moments while online, or on its next sync.</PopupHead>
-    <form method="post" @formname="newproduct" @onsubmit="AddAsync" class="form form--page steps-form pick-service @Fixed(f)" data-popup-part data-steps data-steps-title="Add product to" data-step-on="@StepOn">
+    <form method="post" @formname="newproduct" @onsubmit="AddAsync" class="form form--page steps-form pick-service @Fixed(f)" data-popup-part data-steps data-step-on="@StepOn">
         <AntiforgeryToken />
         <input type="hidden" name="id" value="@ProductId" />
         @if (Error is not null)
         {
             <p class="alert alert--error" role="alert">@Error</p>
         }
-        @if (AskService(f))
-        {
-            <section class="card" data-step="Where will you sell it?">
-                <h2 class="card-title page-only">Where will you sell it?</h2>
-                <div class="service-pick">
-                    @foreach (var a in f.Areas)
-                    {
-                        <label class="pick-card">
-                            <input type="radio" name="forService" value="@a.Area" checked="@Chosen("forService", a.Area.ToString())" required class="sr-only" data-step-name="@a.Name" />
-                            <Icon Name="@PortalServices.Icon(a.Area)" />
-                            <span><strong>@a.Name</strong><span class="muted small">@About(a.Area)</span></span>
-                        </label>
-                    }
-                </div>
-            </section>
-        }
         <section class="card step-main" data-step="About the product">
             <h2 class="card-title page-only">About the product</h2>
             <div class="step-grid">
                 <label class="field wide-2">
                     <span class="field-label">Name</span>
-                    <input name="name" class="input" value="@Typed("name")" maxlength="120" required autocomplete="off" />
+                    <input name="name" class="input" value="@Typed("name")" maxlength="120" required autocomplete="off" data-name />
                 </label>
                 <div class="field more-food">
                     <label class="field-label" for="new-barcode">Barcode (optional)</label>
@@ -62,26 +46,11 @@
                         <button type="button" class="scan-into" data-scan-into="new-barcode" aria-label="Scan with the camera" hidden><Icon Name="scan" /></button>
                     </span>
                 </div>
-                <label class="field">
-                    <span class="field-label">Category (optional)</span>
-                    <select name="category" class="input">
-                        <option value="">Select category</option>
-                        <CategoryOptions Categories="f.Categories" Here="UsedHere" Title="@Here.Name" Chosen="@(Guid.TryParse(Typed("category"), out var picked) ? picked : null)" />
-                    </select>
-                </label>
-                <label class="field not-food">
-                    <span class="field-label">Brand (optional)</span>
-                    <select name="brand" class="input">
-                        <option value="">Select brand</option>
-                        @foreach (var b in f.Brands)
-                        {
-                            <option value="@b.Id" selected="@Chosen("brand", b.Id.ToString())">@b.Name</option>
-                        }
-                    </select>
-                </label>
-                @if (!OnlyFood(f))
+                <GroupPick Kind="category" Label="Category (optional)" Name="category" NewName="newCategory" Empty="Select category" Options="Categories" Chosen="@Picked("category")" Typed="@Typed("newCategory")" />
+                @if (!Food(f))
                 {
-                    <label class="field not-food">
+                    <GroupPick Kind="brand" Label="Brand (optional)" Name="brand" NewName="newBrand" Empty="Select brand" Options="Brands" Chosen="@Picked("brand")" Typed="@Typed("newBrand")" />
+                    <label class="field">
                         <span class="field-label">Counted and sold by</span>
                         <select name="unit" class="input">
                             @foreach (var u in f.Units)
@@ -109,24 +78,16 @@
             </label>
             <div class="step-grid more">
                 <label class="field">
-                    <span class="field-label">Or a new category</span>
-                    <input name="newCategory" class="input" value="@Typed("newCategory")" maxlength="100" autocomplete="off" />
-                </label>
-                <label class="field not-food">
-                    <span class="field-label">Or a new brand</span>
-                    <input name="newBrand" class="input" value="@Typed("newBrand")" maxlength="100" autocomplete="off" />
-                </label>
-                <label class="field">
                     <span class="field-label">Name on the receipt</span>
-                    <input name="receiptName" class="input" value="@Typed("receiptName")" maxlength="32" autocomplete="off" placeholder="Up to 32 characters" />
+                    <input name="receiptName" class="input" value="@Typed("receiptName")" maxlength="32" autocomplete="off" placeholder="Same as the name" data-receipt-name />
                 </label>
                 <label class="field">
                     <span class="field-label">SKU</span>
                     <input name="sku" class="input" value="@(Typed("sku") ?? f.Sku)" maxlength="40" required autocomplete="off" />
                 </label>
-                @if (!OnlyFood(f))
+                @if (!Food(f))
                 {
-                    <label class="field not-food">
+                    <label class="field">
                         <span class="field-label">Kind</span>
                         <select name="type" class="input">
                             <option value="Stock" selected="@Chosen("type", "Stock")">Stock item (counted)</option>
@@ -135,22 +96,22 @@
                         </select>
                     </label>
                 }
-                @if (f.Areas.Any(a => IsFood(a.Area)) && (!Here.InOne || IsFood(Here.Service)))
+                else
                 {
-                    <label class="field only-food">
+                    <label class="field">
                         <span class="field-label">Kind</span>
-                        <select name="typeFood" class="input">
-                            <option value="Menu" selected="@Chosen("typeFood", "Menu")">Menu item (dish or drink)</option>
-                            <option value="Stock" selected="@Chosen("typeFood", "Stock")">Ingredient or stock item (counted)</option>
-                            <option value="NonStock" selected="@Chosen("typeFood", "NonStock")">Sold but not counted</option>
+                        <select name="type" class="input">
+                            <option value="Menu" selected="@Chosen("type", "Menu")">Menu item (dish or drink)</option>
+                            <option value="Stock" selected="@Chosen("type", "Stock")">Ingredient or stock item (counted)</option>
+                            <option value="NonStock" selected="@Chosen("type", "NonStock")">Sold but not counted</option>
                         </select>
                     </label>
-                    <label class="field only-food">
+                    <label class="field">
                         <span class="field-label">Counted and sold by</span>
-                        <select name="unitFood" class="input">
+                        <select name="unit" class="input">
                             @foreach (var u in f.Units)
                             {
-                                <option value="@u.Id" selected="@Chosen("unitFood", u.Id.ToString(), u.Id == ServingUnit(f))">@u.Name (@u.Code)</option>
+                                <option value="@u.Id" selected="@Chosen("unit", u.Id.ToString(), u.Id == ServingUnit(f))">@u.Name (@u.Code)</option>
                             }
                         </select>
                     </label>
@@ -168,14 +129,14 @@
                     <input type="checkbox" name="override" value="true" checked="@IsTicked("override", "true")" />
                     <span>Cashiers may change its price on the counter</span>
                 </label>
-                @if (Here.InOne || AskService(f))
+                @if (Here.InOne)
                 {
                     <fieldset class="field field--set wide-all">
                         <legend class="field-label">Also used in (optional)</legend>
                         <div class="checks">
-                            @foreach (var a in f.Areas.Where(a => a.Area != Here.Service || !Here.InOne))
+                            @foreach (var a in f.Areas.Where(a => a.Area != Here.Service))
                             {
-                                <label class="check also-@a.Area.ToString().ToLowerInvariant()"><input type="checkbox" name="area" value="@a.Area" checked="@IsTicked("area", a.Area.ToString())" /> <span>@a.Name</span></label>
+                                <label class="check"><input type="checkbox" name="area" value="@a.Area" checked="@IsTicked("area", a.Area.ToString())" /> <span>@a.Name</span></label>
                             }
                         </div>
                         <p class="muted small">It shows there with 0 stock until you transfer or receive some, at the same price until you set another one there.</p>
@@ -201,14 +162,17 @@
                         </table>
                     </div>
                 </div>
-                <div class="wide-all not-food">
-                    <h3 class="field-label">Quantity prices (optional)</h3>
-                    <p class="muted small">Cheaper when a customer buys more, in all branches. For a pack, add the pack below too.</p>
-                    <QuantityPriceLines Units="BreakUnits(f)" Lines="Again ? BreakLines.Typed(Http.Request.Form) : []" />
-                </div>
+                @if (!Food(f))
+                {
+                    <div class="wide-all">
+                        <h3 class="field-label">Quantity prices (optional)</h3>
+                        <p class="muted small">Cheaper when a customer buys more, in all branches. For a pack, add the pack below too.</p>
+                        <QuantityPriceLines Units="BreakUnits(f)" Lines="Again ? BreakLines.Typed(Http.Request.Form) : []" />
+                    </div>
+                }
                 <div class="wide-all">
                     <h3 class="field-label">Packs (optional)</h3>
-                    <p class="muted small">Other sizes sold from the same stock, such as 1 box of 24 or 1 sack of 50 kilos.</p>
+                    <p class="muted small">Other sizes sold from the same stock, such as @ServiceWords.Packs(Service(f)).</p>
                     <div class="table-wrap">
                         <table class="table table--form">
                             <thead><tr><th scope="col">Pack</th><th scope="col" class="num">Holds</th><th scope="col" class="num">Price (₱)</th><th scope="col">Barcode</th></tr></thead>
@@ -272,38 +236,35 @@
 
     private string? Error { get; set; }
 
-    /// <summary>The categories the service uses, offered first.</summary>
-    private IReadOnlySet<Guid>? UsedHere { get; set; }
+    /// <summary>Only what the open service offers.</summary>
+    private IReadOnlyList<PortalNamed> Categories { get; set; } = [];
 
-    /// <summary>The step to open after an error: the first one when no service was chosen, the branches when none was ticked.</summary>
+    private IReadOnlyList<PortalNamed> Brands { get; set; } = [];
+
+    /// <summary>The step to open after an error: the branches when none was ticked.</summary>
     private string? StepOn { get; set; }
 
-    private static bool IsFood(BusinessArea? service) => service is BusinessArea.Carinderia or BusinessArea.FastFood;
+    /// <summary>The service it is added in: the one that is open, or the only one of the business.</summary>
+    private BusinessArea? Service(PortalProductForm f) => Here.InOne ? Here.Service : f.Areas.Count == 1 ? f.Areas[0].Area : null;
 
-    /// <summary>With one service, or inside one, there is nothing to ask.</summary>
-    private bool AskService(PortalProductForm f) => !Here.InOne && f.Areas.Count > 1;
+    private bool Food(PortalProductForm f) => Service(f) is BusinessArea.Carinderia or BusinessArea.FastFood;
 
-    /// <summary>The service it is added in, when it isn't asked.</summary>
-    private BusinessArea? Known(PortalProductForm f) => Here.InOne ? Here.Service : f.Areas.Count == 1 ? f.Areas[0].Area : null;
-
-    private bool OnlyFood(PortalProductForm f) => IsFood(Known(f));
-
-    private string? Fixed(PortalProductForm f) => OnlyFood(f) ? "is-food" : Known(f) == BusinessArea.Gadgets ? "is-gadgets" : null;
+    private string? Fixed(PortalProductForm f) => Food(f) ? "is-food" : Service(f) == BusinessArea.Gadgets ? "is-gadgets" : null;
 
     private static Guid? ServingUnit(PortalProductForm f) => (f.Units.FirstOrDefault(u => u.Code == "ORDER") ?? f.Units.FirstOrDefault(u => u.Code == "PC"))?.Id;
 
-    private static string About(BusinessArea service) => service switch
-    {
-        BusinessArea.Carinderia => "Dishes, drinks and ingredients",
-        BusinessArea.FastFood => "Meals, coffee and add-ons",
-        BusinessArea.Gadgets => "Laptops, phones, parts and accessories",
-        _ => "Groceries, rice, feeds and other goods",
-    };
-
     protected override async Task OnInitializedAsync()
     {
+        if (Here.Many && Here.Service is null) // an old address: a product is added inside its service
+        {
+            Nav.NavigateTo("products");
+            return;
+        }
+
         var actor = (await Auth).User.Actor();
-        (Form, UsedHere) = (await Handler.FormAsync(actor), await Groups.IdsAsync(actor, Here.Service));
+        Form = await Handler.FormAsync(actor);
+        var offer = await Groups.OfferAsync(actor, Here.Service);
+        (Categories, Brands) = (offer.Of(PortalGroupKind.Category, Form.Categories), offer.Of(PortalGroupKind.Brand, Form.Brands));
     }
 
     private static List<(string, string)> BreakUnits(PortalProductForm f) =>
@@ -312,11 +273,13 @@
     private static bool HasGadgets(PortalProductForm f) => f.Areas.Any(a => a.Area == BusinessArea.Gadgets);
 
     /// <summary>Serial numbers and warranty are for Computers and gadgets: elsewhere they show only once that service is ticked too.</summary>
-    private string? ForGadgets(PortalProductForm f) => Known(f) == BusinessArea.Gadgets ? null : "for-gadgets";
+    private string? ForGadgets(PortalProductForm f) => Service(f) == BusinessArea.Gadgets ? null : "for-gadgets";
 
     private bool Again => HttpMethods.IsPost(Http.Request.Method);
 
     private string? Typed(string key) => Again && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
+
+    private Guid? Picked(string key) => Guid.TryParse(Typed(key), out var id) ? id : null;
 
     private bool Chosen(string key, string value, bool usual = false) => Typed(key) is { } typed ? typed == value : usual && !Again;
 
@@ -326,12 +289,7 @@
     {
         var form = Http.Request.Form;
         ProductId = Guid.TryParse(form["id"], out var id) ? id : ProductId;
-        BusinessArea? service = Here.InOne ? Here.Service : Enum.TryParse<BusinessArea>(form["forService"], out var asked) && Form!.Areas.Any(a => a.Area == asked) ? asked : null;
-
-        // What another service's boxes held is not on the page any more, so it doesn't count (someone may have gone back and changed the service).
-        var food = IsFood(service ?? Known(Form!));
-        var unitName = food && form.ContainsKey("unitFood") ? "unitFood" : "unit";
-        var typeName = food && form.ContainsKey("typeFood") ? "typeFood" : "type";
+        var (service, food) = (Here.InOne ? Here.Service : null, Food(Form!));
         try
         {
             var stores = Form!.Stores;
@@ -374,7 +332,7 @@
             }
 
             await Handler.CreateAsync((await Auth).User.Actor(), new PortalProductNew(ProductId, form["sku"].ToString(), form["name"].ToString(), Typed("receiptName"),
-                Enum.TryParse<ProductType>(form[typeName], out var type) && Enum.IsDefined(type) ? type : ProductType.Stock, Read(unitName), Read("tax"),
+                Enum.TryParse<ProductType>(form["type"], out var type) && Enum.IsDefined(type) ? type : ProductType.Stock, Read("unit"), Read("tax"),
                 Guid.TryParse(form["category"], out var category) ? category : null, Typed("newCategory"), areas == BusinessArea.None ? null : areas,
                 form["override"].ToString() == "true", Typed("barcode"), FormNumbers.Money(form["price"], "the price"), prices, packs, openings,
                 !food && Guid.TryParse(form["brand"], out var brand) ? brand : null, food ? null : Typed("newBrand"),

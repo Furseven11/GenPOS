@@ -6,7 +6,7 @@ using UniversalPOS.Domain.Organization;
 
 namespace UniversalPOS.Portal.Tests;
 
-/// <summary>Adding a product in three steps, and the branches that sell it, through the real pages (docs/SPRINT-44.md).</summary>
+/// <summary>Adding a product in steps, and the branches that sell it, through the real pages (docs/SPRINT-44.md).</summary>
 public sealed partial class PortalManagementPagesTests
 {
     private async Task<JsonObject> ProductRecordAsync(Guid id)
@@ -20,20 +20,28 @@ public sealed partial class PortalManagementPagesTests
     {
         var b = await SignedInAsync();
 
-        // Several services and two branches: all three steps, and the list opens them in a pop-up.
-        Text(await b.Client.GetStringAsync("/products")).ShouldContain("href=\"products/new\" data-popup-link");
-        var page = await b.Client.GetStringAsync("/products/new");
-        page.ShouldContain("name=\"forService\" value=\"Store\"");
-        page.ShouldContain("data-step=\"Which branches sell it?\"");
+        // Every service has its own Add product; the list of all services and an old address have none.
+        var all = Text(await b.Client.GetStringAsync("/products"));
+        all.ShouldNotContain("data-popup-link><svg"); // no Add product button, only the quick search
+        all.ShouldNotContain("href=\"products/new\"");
+        all.ShouldContain("open its service in the menu");
+        all.ShouldContain("Add a product to Computers & gadgets"); // the quick search
+        Text(await b.Client.GetStringAsync("/products?service=gadgets")).ShouldContain("href=\"products/new?service=gadgets\" data-popup-link");
+        using (var old = await b.Client.GetAsync("/products/new"))
+        {
+            old.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+            old.Headers.Location!.ToString().ShouldEndWith("products");
+        }
 
-        // Inside a service that is known already, and only its own boxes come.
+        // Only the boxes of the service come, then the branches.
         var food = await b.Client.GetStringAsync("/products/new?service=food");
-        food.ShouldNotContain("name=\"forService\"");
         food.ShouldContain("pick-service is-food");
-        food.ShouldNotContain("name=\"unit\"");
-        food.ShouldContain("name=\"unitFood\"");
+        food.ShouldNotContain("name=\"brand\"");
+        food.ShouldContain("value=\"Menu\"");
+        food.ShouldContain("data-step=\"Which branches sell it?\"");
+        await AddGroupAsync(b, "brands", "Kopiko");
         var store = await b.Client.GetStringAsync("/products/new?service=store");
-        store.ShouldNotContain("name=\"typeFood\"");
+        store.ShouldNotContain("value=\"Menu\"");
         store.ShouldNotContain("is-food");
         store.ShouldContain(">Select brand</option>");
 
@@ -43,10 +51,9 @@ public sealed partial class PortalManagementPagesTests
             await db.Branches.Where(x => x.Id == b.Branch2).ExecuteDeleteAsync();
         }
 
-        page = await b.Client.GetStringAsync("/products/new");
-        page.ShouldNotContain("Which branches sell it?");
-        page.ShouldNotContain("name=\"branches\"");
         var one = await b.Client.GetStringAsync("/products/new?service=store");
+        one.ShouldNotContain("Which branches sell it?");
+        one.ShouldNotContain("name=\"branches\"");
         System.Text.RegularExpressions.Regex.Count(one, "data-step=\"").ShouldBe(1);
     }
 
@@ -54,22 +61,21 @@ public sealed partial class PortalManagementPagesTests
     public async Task A_dish_takes_only_the_boxes_of_its_service_and_only_the_ticked_branch()
     {
         var b = await SignedInAsync();
-        var page = await b.Client.GetStringAsync("/products/new");
+        var page = await b.Client.GetStringAsync("/products/new?service=food");
         var id = Guid.Parse(FormId().Match(page).Groups[1].Value);
         var fields = new Dictionary<string, string>
         {
-            ["_handler"] = "newproduct", ["id"] = id.ToString(), ["forService"] = "Carinderia", ["sku"] = "ADOBO", ["name"] = "Pork adobo", ["price"] = "75",
-            ["tax"] = SeedIds.For(b.Tenant, "tax:VAT").ToString(), ["typeFood"] = "Menu", ["unitFood"] = SeedIds.For(b.Tenant, "unit:PC").ToString(),
-            // Left over from another service that was chosen first.
-            ["type"] = "Stock", ["unit"] = SeedIds.For(b.Tenant, "unit:KG").ToString(), ["newBrand"] = "Kopiko", ["serials"] = "Serial", ["wmonths"] = "12",
+            ["_handler"] = "newproduct", ["id"] = id.ToString(), ["sku"] = "ADOBO", ["name"] = "Pork adobo", ["price"] = "75",
+            ["tax"] = SeedIds.For(b.Tenant, "tax:VAT").ToString(), ["type"] = "Menu", ["unit"] = SeedIds.For(b.Tenant, "unit:PC").ToString(),
+            // Not on this form.
+            ["newBrand"] = "Kopiko", ["serials"] = "Serial", ["wmonths"] = "12",
             ["branches"] = "some",
         };
-        async Task<string> Refused() => Text(await (await PostAsync(b.Client, "/products/new", page, fields)).Content.ReadAsStringAsync());
+        async Task<string> Refused() => Text(await (await PostAsync(b.Client, "/products/new?service=food", page, fields)).Content.ReadAsStringAsync());
         var none = await Refused();
         none.ShouldContain("Tick at least one branch");
         none.ShouldContain("data-step-on=\"Which branches sell it?\"");
         none.ShouldContain("value=\"Pork adobo\"");
-        none.ShouldContain("value=\"Carinderia\" checked");
 
         fields["soldAt"] = b.Main.ToString();
         fields[$"price.{b.Branch2}"] = "80";
@@ -83,7 +89,7 @@ public sealed partial class PortalManagementPagesTests
         }
 
         fields["soldAt"] = b.Main.ToString();
-        (await PostAsync(b.Client, "/products/new", page, fields)).StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        (await PostAsync(b.Client, "/products/new?service=food", page, fields)).StatusCode.ShouldBe(HttpStatusCode.Redirect);
         var saved = await ProductRecordAsync(id);
         saved["type"]!.GetValue<string>().ShouldBe("Menu");
         saved["areas"]!.GetValue<string>().ShouldBe("Carinderia");

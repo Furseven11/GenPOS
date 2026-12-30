@@ -35,28 +35,11 @@
                     <span class="field-label">Selling price, all branches (₱, VAT included)</span>
                     <input name="new.price" class="input" inputmode="decimal" value="@Typed("new.price")" placeholder="0.00" autocomplete="off" />
                 </label>
-                <label class="field">
-                    <span class="field-label">Category</span>
-                    <select name="new.category" class="input">
-                        <option value="">No category</option>
-                        <CategoryOptions Categories="Form.Categories" Here="UsedHere" Title="@Here.Name" Chosen="@(Guid.TryParse(Typed("new.category"), out var picked) ? picked : null)" />
-                    </select>
-                </label>
-                <label class="field">
-                    <span class="field-label">Or a new category</span>
-                    <input name="new.newcategory" class="input" value="@Typed("new.newcategory")" maxlength="100" autocomplete="off" />
-                </label>
-                <label class="field">
-                    <span class="field-label">Brand</span>
-                    <select name="new.brand" class="input">
-                        <option value="">No brand</option>
-                        @foreach (var b in Form.Brands) { <option value="@b.Id" selected="@Chosen("new.brand", b.Id)">@b.Name</option> }
-                    </select>
-                </label>
-                <label class="field">
-                    <span class="field-label">Or a new brand</span>
-                    <input name="new.newbrand" class="input" value="@Typed("new.newbrand")" maxlength="100" autocomplete="off" />
-                </label>
+                <GroupPick Kind="category" Label="Category (optional)" Name="new.category" NewName="new.newcategory" Empty="Select category" Options="Categories" Chosen="@Picked("new.category")" Typed="@Typed("new.newcategory")" />
+                @if (!ServiceWords.IsFood(Here.Only))
+                {
+                    <GroupPick Kind="brand" Label="Brand (optional)" Name="new.brand" NewName="new.newbrand" Empty="Select brand" Options="Brands" Chosen="@Picked("new.brand")" Typed="@Typed("new.newbrand")" />
+                }
                 <label class="field">
                     <span class="field-label">Tax</span>
                     <select name="new.tax" class="input">
@@ -85,7 +68,7 @@
                     <GadgetFields Prefix="new." Again="Open && HttpMethods.IsPost(Http.Request.Method) ? Http.Request.Form : null" />
                 </div>
             }
-            <h3 class="field-label">Delivered in a bigger pack, such as a box or sack? (optional)</h3>
+            <h3 class="field-label">Delivered in a bigger pack, such as @ServiceWords.Pack(Here.Only)? (optional)</h3>
             <div class="halves">
                 <label class="field">
                     <span class="field-label">Pack</span>
@@ -126,9 +109,15 @@
     [CascadingParameter]
     private ServiceHere Here { get; set; } = ServiceHere.Whole;
 
-    /// <summary>The categories the service uses, offered first.</summary>
+    /// <summary>Only the categories and brands of the open service.</summary>
     [Parameter]
-    public IReadOnlySet<Guid>? UsedHere { get; set; }
+    public PortalGroupOffer Offer { get; set; } = PortalGroupOffer.All;
+
+    private IReadOnlyList<PortalNamed> Categories => Offer.Of(PortalGroupKind.Category, Form.Categories);
+
+    private IReadOnlyList<PortalNamed> Brands => Offer.Of(PortalGroupKind.Brand, Form.Brands);
+
+    private Guid? Picked(string key) => Guid.TryParse(Typed(key), out var id) ? id : null;
 
     [Parameter]
     public bool Open { get; set; }
@@ -166,6 +155,6 @@
         return new PortalProductNew(One("new.id") ?? Guid.Empty, form["new.sku"].ToString(), Text("new.name") ?? throw new PortalCatalogException("Type the name."), null,
             ProductType.Stock, One("new.unit") ?? Guid.Empty, One("new.tax") ?? Guid.Empty, One("new.category"), Text("new.newcategory"),
             areas == BusinessArea.None ? null : areas, false, Text("new.barcode"), FormNumbers.Money(Text("new.price"), "the price"), new Dictionary<Guid, decimal>(),
-            packs, [], One("new.brand"), Text("new.newbrand"), Gadget: GadgetFields.Read(form, "new."));
+            packs, [], One("new.brand"), Text("new.newbrand"), Gadget: GadgetFields.Read(form, "new."), Service: service);
     }
 }

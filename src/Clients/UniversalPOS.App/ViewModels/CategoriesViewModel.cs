@@ -18,7 +18,7 @@ public sealed record CategoryRow(ServiceCategory Category, string Detail)
 
 /// <summary>
 /// The Categories module of a service (docs/SPRINT-39.md): only the ones it uses. A category made here shows here; a name another
-/// service already has becomes one category for both. Brands and units stay on their own screen, shared by all.
+/// service already has becomes one category for both. Brands and units are on their own screen.
 /// </summary>
 public sealed partial class CategoriesViewModel(CommandRunner runner, INavigator navigator) : PageViewModel(runner)
 {
@@ -146,5 +146,5 @@ public sealed partial class CategoriesViewModel(CommandRunner runner, INavigator
     }
 
     [RelayCommand]
-    private Task BrandsAsync() => navigator.GoToAsync(Routes.CatalogSetup);
+    private Task BrandsAsync() => navigator.GoToAsync(Routes.CatalogSetup, AreaQuery.With(Area));
 }

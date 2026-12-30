@@ -83,7 +83,8 @@ public static class CategoryTree
 /// The category buttons above every list of items (docs/SPRINT-25.md): only the categories that the service really uses,
 /// so Computers &amp; gadgets never offers Noodles. Any signed-in user.
 /// </summary>
-public sealed class ItemCategories(IAuthorizationService authorization, ICategoryRepository categories, IProductRepository products, BusinessAreas areas)
+public sealed class ItemCategories(IAuthorizationService authorization, ICategoryRepository categories, IProductRepository products, BusinessAreas areas,
+    IBrandRepository brands)
 {
     /// <param name="area">The service the list belongs to; null = every service.</param>
     /// <param name="stockOnly">Only counted items (stock, deliveries, counts).</param>
@@ -105,6 +106,23 @@ public sealed class ItemCategories(IAuthorizationService authorization, ICategor
         return list;
     }
 
+    /// <summary>
+    /// The brands a form of this service offers (docs/SPRINT-44.md): those of its products, and names no product has yet. The usual names that every
+    /// business starts with are a store's goods, so the other services leave out the ones nobody uses.
+    /// </summary>
+    public async Task<IReadOnlySet<Guid>> BrandsOfAsync(BusinessArea area, CancellationToken cancellationToken = default)
+    {
+        var actor = authorization.RequireSignedIn();
+        var filter = (await areas.FilterAsync(actor.TenantId, area, cancellationToken))!;
+        var items = (await products.SearchAsync(new ProductSearch(actor.TenantId, null, null, true, int.MaxValue), cancellationToken)).Where(p => p.BrandId is not null).ToList();
+        var here = items.Where(p => filter.Includes(p.Areas)).Select(p => p.BrandId!.Value).ToHashSet();
+        var anywhere = items.Select(p => p.BrandId!.Value).ToHashSet();
+        return (await brands.ListAsync(actor.TenantId, cancellationToken))
+            .Where(b => here.Contains(b.Id) || (!anywhere.Contains(b.Id) && IsOffered(area, b.Name, brands: true))).Select(b => b.Id).ToHashSet();
+    }
+
+    private static bool IsOffered(BusinessArea area, string name, bool brands) => area == BusinessArea.Store || !BuiltInCatalog.NamesOf(brands).Contains(name);
+
     /// <summary>The categories a service manages (docs/SPRINT-39.md): those made in it, those its products use, and everything above them.</summary>
     /// <param name="all">Also the names no service uses yet, so one of them can be taken instead of made again.</param>
     public async Task<IReadOnlyList<ServiceCategory>> OfServiceAsync(BusinessArea area, bool all = false, CancellationToken cancellationToken = default)
@@ -118,7 +136,7 @@ public sealed class ItemCategories(IAuthorizationService authorization, ICategor
         var anywhere = items.Select(p => p.CategoryId!.Value).ToHashSet();
         var byId = list.ToDictionary(c => c.Id);
         string PathOf(Category c) => c.ParentId is { } p && byId.TryGetValue(p, out var parent) ? $"{PathOf(parent)} › {c.Name}" : c.Name;
-        return list.Where(c => here.Contains(c.Id) || (all && c.Areas == BusinessArea.None && !anywhere.Overlaps(CategoryTree.WithDescendants(list, c.Id))))
+        return list.Where(c => here.Contains(c.Id) || (all && c.Areas == BusinessArea.None && IsOffered(area, c.Name, brands: false) && !anywhere.Overlaps(CategoryTree.WithDescendants(list, c.Id))))
             .Select(c =>
             {
                 var under = CategoryTree.WithDescendants(list, c.Id);

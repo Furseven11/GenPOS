@@ -303,6 +303,16 @@
     document.addEventListener('focusout', function (e) {
         if (e.target.matches('input[type=date][data-submit][data-typed]')) { openDate(e.target); }
     });
+    // The name on the receipt follows the name while it is typed, as on a counter, until it gets its own words (Product.ReceiptNameMaxLength).
+    const short = function (name, most) { return name.trim().slice(0, most).trimEnd(); };
+    document.addEventListener('input', function (e) {
+        const name = e.target, receipt = name.matches('[data-name]') && name.form.querySelector('[data-receipt-name]');
+        if (!receipt) { return; }
+        const before = 'last' in name.dataset ? name.dataset.last : name.defaultValue;
+        if (receipt.value === short(before, receipt.maxLength)) { receipt.value = short(name.value, receipt.maxLength); }
+        name.dataset.last = name.value;
+    });
+
     // A filter box that goes to its choice at once.
     document.addEventListener('change', function (e) {
         if (e.target.matches('select[data-submit]')) { e.target.form.requestSubmit(); }

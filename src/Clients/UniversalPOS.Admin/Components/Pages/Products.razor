@@ -7,11 +7,14 @@
     <div>
         <ServiceLine />
         <h1 class="page-title">Products</h1>
-        <p class="muted">@(Here.InOne ? $"Only what {Here.Name} sells or uses. " : string.Empty)A change made here reaches every counter within moments while it is online, or on its next sync.</p>
+        <p class="muted">@(Here.InOne ? $"Only what {Here.Name} sells or uses. " : Here.Many ? "All services together. To add a product, open its service in the menu. " : string.Empty)A change made here reaches every counter within moments while it is online, or on its next sync.</p>
     </div>
-    <div class="button-row">
-        <a class="btn btn-primary" href="@Here.To("products/new")" data-popup-link><Icon Name="add" /> Add product</a>
-    </div>
+    @if (Here.InOne || !Here.Many)
+    {
+        <div class="button-row">
+            <a class="btn btn-primary" href="@Here.To("products/new")" data-popup-link><Icon Name="add" /> Add product</a>
+        </div>
+    }
 </div>
 
 @if (Deleted is not null)
@@ -46,7 +49,7 @@
                 <tbody>
                     @if (v.Rows.Count == 0)
                     {
-                        <tr><td colspan="5" class="empty">@(!(v.Filter.Chosen with { Service = null }).IsEmpty ? "No product matches." : Here.InOne ? $"{Here.Name} has no products yet. Add one here, or tick {Here.Name} in a product of another service." : "No products yet. Add one here or on a counter.")</td></tr>
+                        <tr><td colspan="5" class="empty">@(!(v.Filter.Chosen with { Service = null }).IsEmpty ? "No product matches." : Here.InOne ? $"{Here.Name} has no products yet. Add one here, or tick {Here.Name} in a product of another service." : Here.Many ? "No products yet. Open a service in the menu to add one, or add it on a counter." : "No products yet. Add one here or on a counter.")</td></tr>
                     }
                     @foreach (var p in v.Rows)
                     {

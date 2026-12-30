@@ -159,9 +159,17 @@
                     <Label Text="Tax" Style="{StaticResource Caption}" />
                     <Picker Title="Tax" ItemsSource="{Binding TaxCategories}" SelectedItem="{Binding SelectedTax, Mode=TwoWay}" />
                     <Label Text="Category (optional)" Style="{StaticResource Caption}" />
-                    <Picker Title="Category" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" />
-                    <Label Text="Brand (optional)" Style="{StaticResource Caption}" />
-                    <Picker Title="Brand" ItemsSource="{Binding Brands}" SelectedItem="{Binding SelectedBrand, Mode=TwoWay}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Picker Title="Category" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" />
+                        <Button Grid.Column="1" Text="+" FontSize="22" Padding="0" WidthRequest="48" Style="{StaticResource SecondaryButton}" Command="{Binding NewCategoryCommand}"
+                                IsVisible="{Binding CanManage}" SemanticProperties.Description="New category" />
+                    </Grid>
+                    <Label Text="Brand (optional)" Style="{StaticResource Caption}" IsVisible="{Binding AsksBrand}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding AsksBrand}">
+                        <Picker Title="Brand" ItemsSource="{Binding Brands}" SelectedItem="{Binding SelectedBrand, Mode=TwoWay}" />
+                        <Button Grid.Column="1" Text="+" FontSize="22" Padding="0" WidthRequest="48" Style="{StaticResource SecondaryButton}" Command="{Binding NewBrandCommand}"
+                                IsVisible="{Binding CanManage}" SemanticProperties.Description="New brand" />
+                    </Grid>
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <Switch IsToggled="{Binding AllowPriceOverride}" VerticalOptions="Center" />
                         <Label Grid.Column="1" Text="Cashier may change the price at the till" VerticalOptions="Center" />
@@ -219,7 +227,7 @@
             </controls:FoldSection>
 
             <!-- Wholesale price breaks -->
-            <controls:FoldSection Title="Wholesale prices" Detail="A lower price from a number of units" IsVisible="{Binding IsExisting}">
+            <controls:FoldSection Title="Wholesale prices" Detail="A lower price from a number of units" IsVisible="{Binding AsksWholesale}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="From this quantity of the unit, the till uses this price (e.g. 10 SACK and up at 1,150). Leave rows empty to remove."
                            Style="{StaticResource Caption}" />

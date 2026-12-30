@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Catalog;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Gadgets;
 
 namespace UniversalPOS.App.ViewModels;
@@ -20,6 +21,9 @@ public sealed partial class CatalogSetupViewModel(CommandRunner runner, INavigat
         new(new Guid("00000000-0000-0000-0000-000000000003"), "Brands"),
         new(new Guid("00000000-0000-0000-0000-000000000001"), "Units of measure"),
     ];
+
+    /// <summary>The service it was opened from: only its categories and brands are listed. Units are the same everywhere.</summary>
+    public BusinessArea? Area { get; set; }
 
     public ObservableCollection<CatalogItemRow> Items { get; } = [];
 
@@ -103,7 +107,7 @@ public sealed partial class CatalogSetupViewModel(CommandRunner runner, INavigat
 
     private async Task RefreshAsync()
     {
-        var kind = Kind;
+        var (kind, area) = (Kind, Area is { } a && AppChrome.Current?.Businesses.Count > 1 ? a : (BusinessArea?)null);
         var rows = await RunAsync<IReadOnlyList<CatalogItemRow>>(async (sp, _) =>
         {
             var setup = sp.GetRequiredService<CatalogSetupHandler>();
@@ -114,11 +118,13 @@ public sealed partial class CatalogSetupViewModel(CommandRunner runner, INavigat
                         (u.DecimalPlaces == 0 ? "whole numbers" : $"{u.DecimalPlaces} decimal places") + State(u.IsActive), u.IsActive, null,
                         u.Code, u.DecimalPlaces, u.Name)).ToList();
                 case CatalogItemKind.Brand:
-                    return (await setup.ListBrandsAsync()).Select(b => new CatalogItemRow(b.Id, b.Name, State(b.IsActive).TrimStart(' ', '·'),
+                    var brands = area is { } b ? await sp.GetRequiredService<ItemCategories>().BrandsOfAsync(b) : null;
+                    return (await setup.ListBrandsAsync()).Where(x => brands?.Contains(x.Id) != false).Select(b => new CatalogItemRow(b.Id, b.Name, State(b.IsActive).TrimStart(' ', '·'),
                         b.IsActive, null, null, 0, b.Name)).ToList();
                 default:
                     var categories = await setup.ListCategoriesAsync();
-                    return categories.Select(c => new CatalogItemRow(c.Id, c.Path, $"level {c.Depth}{State(c.IsActive)}", c.IsActive, c.ParentId,
+                    var here = area is { } s ? (await sp.GetRequiredService<ItemCategories>().OfServiceAsync(s, all: true)).Select(x => x.Id).ToHashSet() : null;
+                    return categories.Where(c => here?.Contains(c.Id) != false).Select(c => new CatalogItemRow(c.Id, c.Path, $"level {c.Depth}{State(c.IsActive)}", c.IsActive, c.ParentId,
                         null, 0, c.Name, c.Depth, c.Warranty)).ToList();
             }
         });
@@ -183,7 +189,7 @@ public sealed partial class CatalogSetupViewModel(CommandRunner runner, INavigat
                     await setup.SaveBrandAsync(new SaveBrandCommand(id, name, approvalId));
                     break;
                 default:
-                    await setup.SaveCategoryAsync(new SaveCategoryCommand(id, name, parent, approvalId));
+                    await setup.SaveCategoryAsync(new SaveCategoryCommand(id, name, parent, approvalId, Area));
                     if (warranty && id is { } category)
                     {
                         await setup.SetCategoryWarrantyAsync(new SetCategoryWarrantyCommand(category, days, months, by, approvalId));

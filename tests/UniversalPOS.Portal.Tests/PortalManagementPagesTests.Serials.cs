@@ -53,7 +53,7 @@ public sealed partial class PortalManagementPagesTests
             Text(await (await PostAsync(b.Client, path, page, fields)).Content.ReadAsStringAsync());
 
         // The product, with its serial kind and warranty; what was typed stays after a mistake.
-        var page = await b.Client.GetStringAsync("/products/new");
+        var page = await b.Client.GetStringAsync("/products/new?service=gadgets");
         var product = Guid.Parse(FormId().Match(page).Groups[1].Value);
         var fields = new Dictionary<string, string>
         {
@@ -61,11 +61,11 @@ public sealed partial class PortalManagementPagesTests
             ["tax"] = SeedIds.For(b.Tenant, "tax:VAT").ToString(), ["price"] = "20000", ["serials"] = "Serial", ["specs"] = "8 GB", ["wdays"] = "a week", ["wmonths"] = "12",
             ["wby"] = "Supplier",
         };
-        var refused = await SendAsync("/products/new", page, fields);
+        var refused = await SendAsync("/products/new?service=gadgets", page, fields);
         refused.ShouldContain("Type the warranty days and months as whole numbers");
         refused.ShouldContain("<option value=\"Serial\" selected");
         fields["wdays"] = "7";
-        (await PostAsync(b.Client, "/products/new", page, fields)).StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        (await PostAsync(b.Client, "/products/new?service=gadgets", page, fields)).StatusCode.ShouldBe(HttpStatusCode.Redirect);
         var edit = await b.Client.GetStringAsync($"/products/{product}");
         Text(edit).ShouldContain("name=\"wdays\" class=\"input\" inputmode=\"numeric\" value=\"7\"");
 

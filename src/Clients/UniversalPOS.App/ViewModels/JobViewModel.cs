@@ -329,7 +329,7 @@ public sealed partial class JobViewModel(
             return null;
         }
 
-        var found = (await RunAsync((sp, _) => sp.GetRequiredService<ProductLookup>().SearchAsync(text.Trim(), null, false, 30)))?.Where(p => p.IsActive).ToList();
+        var found = (await RunAsync((sp, _) => sp.GetRequiredService<ProductLookup>().SearchAsync(text.Trim(), null, false, 30, area: BusinessArea.Gadgets)))?.Where(p => p.IsActive).ToList();
         if (found is not { Count: > 0 })
         {
             ErrorMessage ??= "No product matches.";

@@ -53,7 +53,11 @@ public sealed record IngredientView(Guid ProductId, string Name, Guid UnitId, de
 
 public sealed record IngredientUnit(Guid UnitId, string Code, decimal InBase);
 
-public sealed record RecipeView(Guid ProductId, Guid UnitId, string Title, IReadOnlyList<IngredientView> Ingredients, string? FallbackNote);
+public sealed record RecipeView(Guid ProductId, Guid UnitId, string Title, IReadOnlyList<IngredientView> Ingredients, string? FallbackNote)
+{
+    /// <summary>The food services that sell the item.</summary>
+    public Domain.Catalog.BusinessArea Areas { get; init; }
+}
 
 public sealed record RecipeLineInput(Guid ProductId, Guid UnitId, decimal Quantity);
 

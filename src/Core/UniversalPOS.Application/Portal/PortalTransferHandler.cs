@@ -95,7 +95,7 @@ public sealed class PortalTransferHandler(IPortalTransferStore store, IPortalRep
     /// <param name="fromId">Null: the page first asks which branch sends.</param>
     public async Task<PortalTransferForm> FormAsync(PortalActor actor, Guid? fromId, BusinessArea? service, CancellationToken ct = default)
     {
-        var items = await stock.ReceiveFormAsync(actor, ct);
+        var items = await stock.ReceiveFormAsync(actor, ct: ct);
         var from = items.Stores.FirstOrDefault(s => s.Id == fromId) ?? (items.Stores.Count == 1 ? items.Stores[0] : null);
         if (from is null)
         {

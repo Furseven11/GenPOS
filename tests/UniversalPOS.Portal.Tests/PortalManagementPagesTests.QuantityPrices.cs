@@ -18,7 +18,7 @@ public sealed partial class PortalManagementPagesTests
     {
         var b = await SignedInAsync();
         var (kg, sack) = (SeedIds.For(b.Tenant, "unit:KG"), SeedIds.For(b.Tenant, "unit:SACK"));
-        var page = await b.Client.GetStringAsync("/products/new");
+        var page = await b.Client.GetStringAsync("/products/new?service=store");
         var product = Guid.Parse(FormId().Match(page).Groups[1].Value);
         var fields = new Dictionary<string, string>
         {
@@ -28,11 +28,11 @@ public sealed partial class PortalManagementPagesTests
             ["break.unit.0"] = "", ["break.from.0"] = "10", ["break.price.0"] = "", ["break.unit.1"] = sack.ToString(), ["break.from.1"] = "5", ["break.price.1"] = "2,100",
             ["break.unit.2"] = "", ["break.from.2"] = "", ["break.price.2"] = "",
         };
-        var refused = Text(await (await PostAsync(b.Client, "/products/new", page, fields)).Content.ReadAsStringAsync());
+        var refused = Text(await (await PostAsync(b.Client, "/products/new?service=store", page, fields)).Content.ReadAsStringAsync());
         refused.ShouldContain("Type both the quantity and the price");
         refused.ShouldContain("name=\"break.price.1\" class=\"input input--num\" inputmode=\"decimal\" value=\"2,100\""); // nothing typed is lost
         fields["break.price.0"] = "45";
-        (await PostAsync(b.Client, "/products/new", page, fields)).StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        (await PostAsync(b.Client, "/products/new?service=store", page, fields)).StatusCode.ShouldBe(HttpStatusCode.Redirect);
 
         var path = $"/products/{product}";
         page = Text(await b.Client.GetStringAsync(path));

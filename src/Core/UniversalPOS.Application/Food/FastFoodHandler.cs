@@ -132,8 +132,9 @@ public sealed class FastFoodHandler(
     {
         var actor = authorization.RequireSignedIn();
         var clean = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-        var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, 100, ProductType.Menu, CategoryIds: categoryIds, Branch: actor.BranchId), cancellationToken);
-        var other = clean is null && categoryIds is null ? [] : await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, 30, null, ProductType.Menu, CategoryIds: categoryIds, Branch: actor.BranchId), cancellationToken);
+        var here = new AreaFilter(BusinessArea.FastFood, Catalog.BusinessAreas.Active(await pricer.ModulesAsync(actor.TenantId, cancellationToken)));
+        var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, 100, ProductType.Menu, null, here, CategoryIds: categoryIds, Branch: actor.BranchId), cancellationToken);
+        var other = clean is null && categoryIds is null ? [] : await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, 30, null, ProductType.Menu, here, CategoryIds: categoryIds, Branch: actor.BranchId), cancellationToken);
         return menu.Concat(other).Select(p => new FoodProductRef(p.Id, p.Sku, p.Name)).ToList();
     }
 

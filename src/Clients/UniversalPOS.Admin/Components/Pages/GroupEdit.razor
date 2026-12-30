@@ -234,7 +234,7 @@ else
 
         try
         {
-            Edit = await Handler.GetAsync(actor, Kind, id);
+            Edit = await Handler.GetAsync(actor, Kind, id, Here.InOne ? Here.Service : null);
             Parents = Edit.Parents;
             Version = Edit.Group.RowVersion;
         }

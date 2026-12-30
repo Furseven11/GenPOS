@@ -11,9 +11,9 @@ public sealed partial class PortalManagementPagesTests
     {
         var b = await SignedInAsync();
         var (kg, sack) = (SeedIds.For(b.Tenant, "unit:KG"), SeedIds.For(b.Tenant, "unit:SACK"));
-        var page = await b.Client.GetStringAsync("/products/new");
+        var page = await b.Client.GetStringAsync("/products/new?service=store");
         var product = Guid.Parse(FormId().Match(page).Groups[1].Value);
-        (await PostAsync(b.Client, "/products/new", page, new()
+        (await PostAsync(b.Client, "/products/new?service=store", page, new()
         {
             ["_handler"] = "newproduct", ["id"] = product.ToString(), ["sku"] = "000001", ["name"] = "Hog grower feed", ["type"] = "Stock", ["unit"] = kg.ToString(),
             ["tax"] = SeedIds.For(b.Tenant, "tax:VAT-EXEMPT").ToString(), ["price"] = "46", [$"open.{b.Main}"] = "200", [$"cost.{b.Main}"] = "36",
