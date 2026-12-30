@@ -300,7 +300,12 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
     {
         ArgumentNullException.ThrowIfNull(actor);
         return (await store.ConflictsAsync(actor.TenantId, ConflictsShown, cancellationToken))
-            .Select(c => new PortalConflictRow(c.At, KindName(c.Kind), c.RecordName ?? (c.Kind == EServices.ServiceSetupSync.Kind ? "Wallets & fees" : "(removed)"), c.DeviceName ?? "a counter", c.DeviceVersion, c.ServerVersion))
+            .Select(c => new PortalConflictRow(c.At, KindName(c.Kind), c.RecordName ?? c.Kind switch
+            {
+                EServices.ServiceSetupSync.Kind => "Wallets & fees",
+                Devices.CounterSettingsSync.Kind => c.DeviceName ?? "a counter",
+                _ => "(removed)",
+            }, c.DeviceName ?? "a counter", c.DeviceVersion, c.ServerVersion))
             .ToList();
     }
 
@@ -317,6 +322,7 @@ public sealed class PortalPeopleHandler(IPortalCatalogStore store, IPortalQuerie
         "role" => "Role",
         "user" => "User",
         EServices.ServiceSetupSync.Kind => "E-wallet setup",
+        Devices.CounterSettingsSync.Kind => "Counter settings",
         _ => kind,
     };
 

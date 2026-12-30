@@ -133,6 +133,7 @@ public static class MauiProgram
         services.AddSingleton<INavigator, ShellNavigator>();
         services.AddSingleton<INotifier, Notifier>();
         services.AddSingleton<UniversalPOS.App.ViewModels.IAutoSignInSettings, UniversalPOS.App.ViewModels.PreferencesAutoSignInSettings>();
+        services.AddSingleton<ICounterHardwareSettings, CounterHardwareSettings>();
         services.AddSingleton<IUiDispatcher, MainThreadDispatcher>();
         services.AddSingleton<IAppEnvironment, MauiAppEnvironment>();
         services.AddSingleton<IApprovalPrompt, ApprovalPrompt>();

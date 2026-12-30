@@ -14,11 +14,11 @@ public sealed partial class PortalManagementPagesTests
     private static partial Regex SelectTag();
 
     /// <summary>What a browser sends when the pop-up is saved as it is.</summary>
-    private static Dictionary<string, string> Fields(string page)
+    private static Dictionary<string, string> Fields(string page, string handler = "setup")
     {
         static string? Attribute(string tag, string name) => Regex.Match(tag, $" {name}=\"([^\"]*)\"") is { Success: true } m ? WebUtility.HtmlDecode(m.Groups[1].Value) : null;
         var form = page[page.IndexOf("name=\"version\"", StringComparison.Ordinal)..page.IndexOf("popup-foot", StringComparison.Ordinal)];
-        var fields = new Dictionary<string, string> { ["_handler"] = "setup", ["version"] = Regex.Match(page, "name=\"version\" value=\"(\\d+)\"").Groups[1].Value };
+        var fields = new Dictionary<string, string> { ["_handler"] = handler, ["version"] = Regex.Match(page, "name=\"version\" value=\"(\\d+)\"").Groups[1].Value };
         foreach (var tag in InputTag().Matches(form).Select(m => m.Value))
         {
             if (Attribute(tag, "name") is { } name && (Attribute(tag, "type") is not ("checkbox" or "radio") || Regex.IsMatch(tag, " checked[ />]")))

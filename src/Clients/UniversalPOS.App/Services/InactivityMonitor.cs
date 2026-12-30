@@ -17,7 +17,6 @@ public sealed class InactivityMonitor(
     ILogger<InactivityMonitor> logger)
 {
     private long _lastActivityUtcTicks = DateTimeOffset.UtcNow.UtcTicks;
-    private int _autoLockMinutes = 5;
     private IDispatcherTimer? _timer;
     private int _checking;
 
@@ -48,9 +47,16 @@ public sealed class InactivityMonitor(
         try
         {
             var idle = clock.UtcNow - new DateTimeOffset(Interlocked.Read(ref _lastActivityUtcTicks), TimeSpan.Zero);
-            if (idle >= TimeSpan.FromMinutes(_autoLockMinutes))
+            if (idle < TimeSpan.FromMinutes(1))
             {
-                await using var scope = scopes.CreateAsyncScope();
+                return; // the shortest setting; nothing to look up while someone is working
+            }
+
+            // Read each time: the owner can change it on the portal while somebody is signed in (docs/SPRINT-40.md).
+            await using var scope = scopes.CreateAsyncScope();
+            var settings = await scope.ServiceProvider.GetRequiredService<SecuritySettingsHandler>().GetAsync();
+            if (idle >= TimeSpan.FromMinutes(settings.AutoLockMinutes))
+            {
                 await scope.ServiceProvider.GetRequiredService<SignInHandler>().LockAsync();
             }
         }
@@ -65,23 +71,11 @@ public sealed class InactivityMonitor(
         }
     }
 
-    private async void OnSessionChanged(object? sender, EventArgs e)
+    private void OnSessionChanged(object? sender, EventArgs e)
     {
-        if (session.Current is null || session.IsLocked)
+        if (session.Current is not null && !session.IsLocked)
         {
-            return;
-        }
-
-        Touch();
-        try
-        {
-            await using var scope = scopes.CreateAsyncScope();
-            var settings = await scope.ServiceProvider.GetRequiredService<SecuritySettingsHandler>().GetAsync();
-            _autoLockMinutes = settings.AutoLockMinutes;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            logger.LogError(ex, "Could not read the auto-lock setting; keeping {Minutes} minutes", _autoLockMinutes);
+            Touch();
         }
     }
 }

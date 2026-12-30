@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.WebUtilities;
 using UniversalPOS.Application.Catalog;
+using UniversalPOS.Application.Portal;
 using UniversalPOS.Domain.Catalog;
 
 namespace UniversalPOS.Admin.Portal;
@@ -23,6 +24,9 @@ public static class PortalMenu
 
     /// <summary>Only in the menu of a business with two or more branches or services.</summary>
     public const string Transfers = "transfers";
+
+    /// <summary>The settings of each counter (docs/SPRINT-40.md); a service with settings of its own has them under it too.</summary>
+    public const string Settings = "settings";
 
     /// <summary>Every service has its own; under "Whole business" all of them together.</summary>
     public const string Sales = "sales";
@@ -65,6 +69,7 @@ public static class PortalMenu
         new("Branches", "My branches", "stores", "home", Words: "stores overview devices tills counters"),
         new("Branches", "Branches and modules", "modules", "settings", Words: "carinderia fast food computers gadgets switch on off"),
         new("Branches", "Counters", "devices", "point_of_sale", Words: "devices tills phones plan code block"),
+        new("Branches", "Counter settings", Settings, "settings", true, "printer receipt lock pin sign-in shift drawer discount footer kitchen ticket device till setup"),
         new("Branches", "Logs", "logs", "search", Words: "activity history audit trail who did what sign-in void sync error counter device"),
         new("Branches", "Install the app", "install", "download", Words: "installer download setup apk android windows exe phone pc update"),
         new("Branches", "Support access", "support-access", "approve", Words: "provider help allow privacy records"),
@@ -125,6 +130,11 @@ public static class PortalMenu
             tools.Insert(4, new(name, "Serial numbers", Serials, "scan", true, "serial imei sn unit find history warranty"));
         }
 
+        if (CounterSettingWords.PartOf(service) is not null)
+        {
+            tools.Add(new(name, "Settings", Settings + "?service=" + key, "settings", true, "counter setup"));
+        }
+
         return tools;
     }
 
@@ -135,7 +145,7 @@ public static class PortalMenu
         var query = QueryHelpers.ParseQuery(parts.ElementAtOrDefault(1));
         return parts[0].Split('/')[0].ToLowerInvariant() switch
         {
-            "products" or "categories" or "brands" or "stock" or Transfers or Sales => PortalServices.Read(query.GetValueOrDefault("service")),
+            "products" or "categories" or "brands" or "stock" or Transfers or Sales or Settings => PortalServices.Read(query.GetValueOrDefault("service")),
             "reports" => PortalServices.Read(query.GetValueOrDefault("tab")),
             Serials => BusinessArea.Gadgets,
             _ => null,

@@ -154,7 +154,7 @@ public sealed class SyncController(
 
         // Every sync ends here, also with nothing to upload: the portal sees that the device is connected.
         await versions.HandleAsync(device.Value.DeviceId, Request.Headers[DeviceSigning.AppVersionHeader].ToString(), cancellationToken);
-        return Ok(await pullHandler.HandleAsync(device.Value.TenantId, after, max, cancellationToken));
+        return Ok(await pullHandler.HandleAsync(device.Value.TenantId, device.Value.DeviceId, after, max, cancellationToken));
     }
 
     /// <summary>Sprint 13: what happened to the stock transfers this device's store sends or receives, oldest first.</summary>

@@ -140,6 +140,7 @@ public static class DependencyInjection
         // Upload to the cloud (Sprint 10). The host registers ICloudSyncApi; the outbox side is in the SQLite layer.
         services.AddScoped<StockTransferApplier>();
         services.AddScoped<MasterDataApplier>();
+        services.AddScoped<Devices.CounterSettingsSync>();
         services.AddScoped<SharedStockApplier>();
         services.TryAddSingleton<StockSyncState>();
         services.TryAddSingleton<OutboxSignal>();
@@ -208,6 +209,7 @@ public static class DependencyInjection
         services.AddScoped<Portal.PortalSerialHandler>();
         services.AddScoped<Portal.PortalDraftHandler>();
         services.AddScoped<Portal.PortalServiceSetupHandler>();
+        services.AddScoped<Portal.PortalCounterSettingsHandler>();
         services.AddScoped<Portal.PortalPeopleHandler>();
         return services;
     }

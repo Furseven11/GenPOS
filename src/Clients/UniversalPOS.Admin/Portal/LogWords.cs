@@ -163,6 +163,7 @@ internal static class LogWords
             case "role.updated": return ($"Changed what the role {name} may do", []);
             case "role.permissions_upgraded": return ("New rights came with an app update", []);
             case "settings.security_updated": return ("Changed the sign-in and security settings", []);
+            case "settings.counter_updated": return ("Took over the settings you saved on the portal", []);
             case "settings.cash_updated": return ("Changed the cash settings", []);
             case "settings.discounts_updated": return ("Changed the discount settings", []);
             case "settings.expenses_updated": return ("Changed the expense settings", []);

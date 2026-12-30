@@ -122,6 +122,9 @@ public static class AppSettingKeys
     /// <summary>The server's version of the shared e-wallet setup this device last had (docs/SPRINT-31.md); absent while each counter has its own.</summary>
     public const string ServiceSetupVersion = "sync.service_setup_version";
 
+    /// <summary>JSON: this counter's settings as it and the server both had them last, with their version (docs/SPRINT-40.md).</summary>
+    public const string CounterSettingsShared = "sync.counter_settings";
+
     /// <summary>JSON map: the cloud's id of a system role → this device's own role of the same code (Sprint 10 Step 3b).</summary>
     public const string SyncRoleAliases = "sync.role_aliases";
 

@@ -3,6 +3,14 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.43.0 and server: settings of each counter on the owner portal (unreleased) — minor
+
+- New *Counter settings* under Branches: printer, sign-in and lock, shift and cash drawer, discount limit and last receipt line of every counter
+  (docs/SPRINT-40.md). Carinderia, Fast food & café and Computers & gadgets have their own *Settings* in their menu.
+- Works both ways: a change on the counter shows on the portal, a change on the portal reaches the counter within moments, or when it is online again.
+- App: the automatic lock follows a changed time at once, without signing in again.
+- No migration, no new package, no new database right. No change to receipt numbers, totals or tax.
+
 ## App 0.42.0 and server: own modules, stock and prices for every service (unreleased) — minor
 
 - Every service has its own Products, Categories, Receive, Stock, Sales and Reports, on the owner portal and in the app (docs/SPRINT-39.md).

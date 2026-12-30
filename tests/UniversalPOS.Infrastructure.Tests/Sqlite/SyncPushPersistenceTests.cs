@@ -58,6 +58,7 @@ public sealed class SyncPushPersistenceTests : IAsyncLifetime
         _cloud.Batches.Count.ShouldBe(1); // still waiting
         var waiting = await StatusAsync();
         waiting.LastError.ShouldNotBeNull();
+        total++; // the counter's own settings, put in line by the first upload (docs/SPRINT-40.md)
         waiting.Pending.ShouldBe(total);
 
         // Back up after the wait: everything goes, oldest first, each batch signed by the device key.
