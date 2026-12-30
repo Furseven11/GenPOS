@@ -642,6 +642,7 @@ html[data-busy]::before {
 .popup .popup-only { display: inline-flex; }
 .popup .page-only { display: none; }
 @media (scripting: none) { .needs-script { display: none !important; } }
+@media not (scripting: none) { .group-typed { display: none; } } /* a new name comes from the pop-up (js/group-pick.js) */
 .popup--mid { width: min(560px, calc(100vw - 32px)); }
 .popup--ask { width: min(400px, calc(100vw - 32px)); }
 .popup[data-page] .popup-head { align-items: flex-start; }
@@ -650,6 +651,7 @@ html[data-busy]::before {
 .popup-title { font-size: var(--tm-text-lg); line-height: var(--tm-leading-lg); font-weight: 600; overflow-wrap: anywhere; }
 .popup-head p { margin: 0; font-size: var(--tm-text-sm); line-height: var(--tm-leading-sm); color: var(--tm-text-2); }
 .popup[data-page] .popup-body { padding-bottom: 0; grid-template-columns: minmax(0, 1fr); }
+.popup--ask[data-page] .popup-body { padding-bottom: var(--tm-space-5); }
 .popup-body .card { display: flex; flex-direction: column; gap: var(--tm-space-4); max-width: none; padding: 0; border: 0; border-radius: 0; }
 .popup-body .card > * { margin: 0; }
 .popup-body .segments { display: flex; }
@@ -663,10 +665,92 @@ html[data-busy]::before {
 .field-hint { font-size: var(--tm-text-xs); line-height: var(--tm-leading-xs); color: var(--tm-text-2); }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--tm-space-3); }
 .pair .field { min-width: 0; }
+.part { display: contents; }
+/* Serial numbers and warranty: only while Computers & gadgets is ticked; without :has() they always show. */
+.pick-service:not(:has(input[value="Gadgets"]:checked)) .for-gadgets { display: none; }
 .form:has(select[name="kind"] option[value="Counted"]:checked) .field--reason { display: none; }
 .popup-body .stock-card { flex-direction: row; align-items: baseline; justify-content: space-between; padding: var(--tm-space-3) var(--tm-space-4); border-radius: var(--tm-radius-sm); background: var(--tm-surface-soft); }
 .popup-body .stock-card .card-title { margin: 0; font-size: var(--tm-text-sm); font-weight: 400; }
 .popup-body .stock-card .stock-now { font-size: var(--tm-text-lg); line-height: var(--tm-leading-lg); }
+
+/* Add product (docs/SPRINT-44.md): steps in the pop-up (js/steps.js), one page without it. Every box is there from the start; what shows
+   follows "More details" (.is-food has the barcode there too). Without :has() everything shows. */
+.steps-form [data-step][hidden] { display: none; }
+.step-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: var(--tm-space-4) var(--tm-space-5); align-items: start; }
+.step-grid .field, .step-grid .check { margin: 0; min-width: 0; }
+.step-grid > .check { min-height: 44px; }
+.step-grid .wide-all, .step-grid .step-line-title, .step-grid .part > .muted { grid-column: 1 / -1; margin: 0; min-width: 0; }
+.step-grid .part .pair { gap: var(--tm-space-3); }
+.step-grid .wide-all > * { margin: 0 0 var(--tm-space-2); }
+.checks { display: flex; flex-wrap: wrap; gap: var(--tm-space-2) var(--tm-space-5); }
+.popup .checks .check + .check { margin-top: 0; }
+.steps-form:not(:has(input[name="more"]:checked)) .more { display: none; }
+.steps-form:not(:has(input[name="more"]:checked)).is-food .more-food { display: none; }
+.more-toggle { display: flex; align-items: center; justify-content: space-between; margin: var(--tm-space-4) 0 0; padding: var(--tm-space-3) 0; border-top: 1px solid var(--tm-border); font-weight: 600; color: var(--tm-primary); cursor: pointer; }
+.more-toggle:has(input:focus-visible) { box-shadow: var(--tm-focus-ring); border-radius: var(--tm-radius-sm); }
+.more-toggle:has(input:checked) .icon { transform: rotate(180deg); }
+.with-scan { display: flex; gap: var(--tm-space-2); }
+.with-scan .input { flex: 1; min-width: 0; }
+.scan-into { display: grid; place-items: center; flex: none; width: 44px; border: 1px solid var(--tm-border); border-radius: var(--tm-radius-sm); background: var(--tm-surface); cursor: pointer; }
+.scan-into[hidden], .steps-form .form-foot [hidden] { display: none; }
+.branch-pick { display: grid; gap: var(--tm-space-3); }
+.pick-card { display: flex; align-items: center; gap: var(--tm-space-4); min-height: 64px; padding: var(--tm-space-3) var(--tm-space-4); border: 1px solid var(--tm-border); border-radius: var(--tm-radius-md); cursor: pointer; }
+.pick-card:hover { background: var(--tm-surface-soft); }
+.pick-card:has(input:checked) { border-color: var(--tm-primary); box-shadow: 0 0 0 1px var(--tm-primary); background: var(--tm-primary-soft); }
+.pick-card:has(input:focus-visible) { box-shadow: var(--tm-focus-ring); }
+.pick-card strong, .pick-card .muted { display: block; }
+.pick-card strong { font-weight: 600; color: var(--tm-heading); }
+.pick-card .icon { flex: none; width: 28px; height: 28px; font-size: 28px; color: var(--tm-heading); }
+.pick-card input[type="radio"]:not(.sr-only) { flex: none; width: 20px; height: 20px; }
+.branch-pick-list { display: grid; gap: var(--tm-space-2); padding: 0 0 0 52px; }
+.popup .branch-pick-list .check + .check { margin-top: 0; }
+.branch-pick:not(:has(input[value="some"]:checked)) .branch-pick-list { display: none; }
+.step-bar { display: flex; gap: 6px; margin: 0 var(--tm-space-5) var(--tm-space-3); }
+.step-bar i { flex: 1; height: 4px; border-radius: 2px; background: var(--tm-border); }
+.step-bar i.on { background: var(--tm-primary); }
+.popup--steps { width: min(560px, calc(100vw - 32px)); }
+@media (min-width: 900px) {
+  .popup--steps .step-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .steps-form .step-grid .wide-2 { grid-column: span 2; }
+  /* Many boxes: wider, in three columns. */
+  .popup--steps:has(.step-main:not([hidden]) input[name="more"]:checked),
+  .popup--steps:has(.step-main:not([hidden])):has(.is-gadgets) { width: min(980px, calc(100vw - 32px)); }
+  .popup--steps:has(input[name="more"]:checked) .step-grid,
+  .popup--steps:has(.is-gadgets) .step-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .popup.popup--steps { width: 100vw; }
+  .popup .scan-into { width: 48px; }
+}
+
+/* Choosing from a long list (js/group-pick.js): a box that opens a pop-up with a search box */
+@media not (scripting: none) { .pick-list { display: none; } }
+.pick-open { display: flex; align-items: center; justify-content: space-between; gap: var(--tm-space-2); text-align: left; cursor: pointer; }
+.pick-now { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-none { color: var(--tm-text-2); }
+.popup--pick { width: min(440px, calc(100vw - 32px)); height: min(600px, calc(100dvh - 48px)); }
+.popup--pick[open] { display: flex; flex-direction: column; }
+.popup.popup--pick .popup-head { align-items: center; }
+.popup--pick .popup-title:focus { outline: none; }
+.popup--pick .popup-close { font-size: 26px; line-height: 1; }
+.popup.popup--pick .pick-search { flex: none; width: calc(100% - 2 * var(--tm-space-5)); margin: 0 var(--tm-space-5) var(--tm-space-3); }
+.pick-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--tm-border); padding: var(--tm-space-1) 0; }
+.pick-row { display: flex; align-items: center; justify-content: space-between; gap: var(--tm-space-3); width: 100%; min-height: 44px; padding: 6px var(--tm-space-5); border: 0; background: none; font: inherit; color: var(--tm-text); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.pick-row:hover { background: var(--tm-surface-soft); }
+.pick-row:focus-visible { outline: 2px solid var(--tm-primary); outline-offset: -2px; }
+.pick-row[data-depth="1"] { padding-left: 44px; }
+.pick-row[data-depth="2"] { padding-left: 68px; }
+.pick-row--group { font-weight: 600; color: var(--tm-heading); }
+.pick-row--group::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px; border: solid var(--tm-text-2); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.pick-row--group[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+.pick-row--on { background: var(--tm-primary-soft); font-weight: 600; }
+.pick-row--on::after { content: ""; flex: none; width: 7px; height: 13px; margin: 0 5px; border: solid var(--tm-primary); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.pick-empty { margin: 0; padding: var(--tm-space-5); text-align: center; color: var(--tm-text-2); font-size: var(--tm-text-sm); }
+@media (max-width: 720px) {
+  .popup.popup--pick { width: 100vw; height: 100dvh; max-height: none; margin: 0; border-radius: 0; } /* the search box stays above the keyboard */
+  .popup--pick .popup-head::before { display: none; }
+  .pick-row { min-height: 48px; }
+}
 
 /* List rows that open as a whole */
 [data-row] { cursor: pointer; touch-action: manipulation; }
@@ -813,3 +897,12 @@ form[data-picking] > :not([data-picker]), .popup:has(form[data-picking]) .popup-
   .picture-card { gap: var(--tm-space-4); align-items: flex-start; }
   .picture-frame { width: 96px; height: 96px; }
 }
+
+/* What a new branch sells (docs/SPRINT-43.md) */
+.service-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--tm-space-2); margin: var(--tm-space-2) 0; }
+.service { display: flex; align-items: center; gap: var(--tm-space-2); min-height: 56px; padding: var(--tm-space-2) var(--tm-space-3); border: 1px solid var(--tm-border); border-radius: var(--tm-radius-sm); background: var(--tm-surface); font-size: var(--tm-text-sm); font-weight: 500; cursor: pointer; }
+.service > span:not(.tile) { flex: 1; min-width: 0; }
+.service input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--tm-primary); }
+.service:has(:checked) { border-color: var(--tm-primary); background: var(--tm-surface-soft); }
+@media (max-width: 480px) { .service-pick { grid-template-columns: minmax(0, 1fr); } }
+.field--set:has(.service-pick) > legend { padding: 0; }

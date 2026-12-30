@@ -78,15 +78,13 @@ public sealed partial class StockProductPicker : ObservableObject
     /// <summary>Unit code by unit id for the chosen product.</summary>
     public string UnitCode(Guid unitId) => Product?.Units.FirstOrDefault(u => u.UnitId == unitId)?.UnitCode ?? "?";
 
-    /// <param name="area">Items of other businesses are marked, because receiving one brings it into this business.</param>
-    public void ShowResults(IReadOnlyList<ProductListItem> list, BusinessArea? area = null)
+    public void ShowResults(IReadOnlyList<ProductListItem> list)
     {
         HasMore = false;
         Results.Clear();
         foreach (var p in list.Where(p => p.IsActive))
         {
-            Results.Add(new ListRow(p.Id, p.Name, $"{p.Sku} · {p.UnitCode}"
-                + (area is { } a && (p.Areas & a) == 0 ? $" · from {string.Join(", ", BusinessAreas.Each(p.Areas).Select(BusinessAreas.Title))}" : string.Empty)));
+            Results.Add(new ListRow(p.Id, p.Name, $"{p.Sku} · {p.UnitCode}"));
         }
 
         OnPropertyChanged(nameof(HasResults));
@@ -129,35 +127,23 @@ public sealed partial class StockProductPicker : ObservableObject
 /// <summary>Screens that pick stock items: runs the picker's search, barcode lookup and choice.</summary>
 public abstract partial class StockPickerViewModel(CommandRunner runner) : PageViewModel(runner)
 {
-    /// <summary>The business the screen was opened for: its items come first in every search.</summary>
+    /// <summary>The business the screen was opened for: every search shows only its items.</summary>
     [ObservableProperty]
     public partial BusinessArea? Area { get; set; }
 
-    /// <summary>Whose items and categories are offered first. Screens of one service answer with that service.</summary>
+    /// <summary>Whose items and categories are offered. Screens of one service answer with that service.</summary>
     protected virtual BusinessArea? ItemsOf => Area;
 
-    private async Task<List<ProductListItem>> SearchAsync(ProductLookup lookup, string text, int take, Guid? category)
-    {
-        var (area, stockOnly) = (ItemsOf, StockOnly);
-        var list = (await lookup.SearchAsync(text, category, false, take, area: area, stockOnly: stockOnly)).ToList();
-
-        // Typed text also finds items of the other services, after its own; a category holds only this service's items.
-        if (area is { } a && category is null && text.Length > 0 && list.Count < take)
-        {
-            var known = list.Select(p => p.Id).ToHashSet();
-            list.AddRange((await lookup.SearchAsync(text, null, false, take, exceptArea: a, stockOnly: stockOnly))
-                .Where(p => !known.Contains(p.Id)).Take(take - list.Count));
-        }
-
-        return list;
-    }
+    /// <summary>Only the items of this service; the others are on their own screens.</summary>
+    private async Task<IReadOnlyList<ProductListItem>> SearchAsync(ProductLookup lookup, string text, int take, Guid? category) =>
+        await lookup.SearchAsync(text, category, false, take, area: ItemsOf, stockOnly: StockOnly);
 
     internal Task LoadCategoriesAsync(StockProductPicker picker) => picker.Filter.LoadAsync(Runner, ItemsOf, stockOnly: StockOnly);
 
     /// <summary>The items of the chosen category (or all), with the typed text when there is any.</summary>
     internal async Task BrowseAsync(StockProductPicker picker, int take)
     {
-        var (text, category, area) = (picker.SearchText.Trim(), picker.Filter.SelectedId, ItemsOf);
+        var (text, category) = (picker.SearchText.Trim(), picker.Filter.SelectedId);
         picker.Take = take;
         var list = await RunAsync((sp, _) => SearchAsync(sp.GetRequiredService<ProductLookup>(), text, take + 1, category));
         if (list is null)
@@ -165,7 +151,7 @@ public abstract partial class StockPickerViewModel(CommandRunner runner) : PageV
             return;
         }
 
-        picker.ShowResults([.. list.Take(take)], area);
+        picker.ShowResults([.. list.Take(take)]);
         picker.HasMore = list.Count > take;
         picker.SuggestionNote = list.Count == 0 ? "No item here." : string.Empty;
     }
@@ -187,6 +173,7 @@ public abstract partial class StockPickerViewModel(CommandRunner runner) : PageV
             var hit = text.Length >= 6 && !text.Contains(' ', StringComparison.Ordinal) ? await lookup.FindByBarcodeAsync(text) : null;
             return hit is null
                 ? new Found(null, null, await SearchAsync(lookup, text, 50, category))
+                : await lookup.NotHereAsync(hit.ProductId, area) is { } other ? new Found(null, null, [], other)
                 : new Found(await lookup.GetDetailsAsync(hit.ProductId, service: area), hit.UnitId, []);
         });
         if (found is null)
@@ -200,10 +187,10 @@ public abstract partial class StockPickerViewModel(CommandRunner runner) : PageV
             return;
         }
 
-        picker.ShowResults(found.List, area);
+        picker.ShowResults(found.List);
         if (found.List.Count == 0)
         {
-            ErrorMessage = "No item matches.";
+            ErrorMessage = found.Other ?? "No item matches.";
         }
     }
 
@@ -231,9 +218,10 @@ public abstract partial class StockPickerViewModel(CommandRunner runner) : PageV
         var (list, error) = await Runner.RunAsync(async (sp, _) =>
         {
             var lookup = sp.GetRequiredService<ProductLookup>();
-            var results = await SearchAsync(lookup, text, StockProductPicker.Page, category);
+            var results = (await SearchAsync(lookup, text, StockProductPicker.Page, category)).ToList();
             if (text.Length >= 6 && !text.Contains(' ', StringComparison.Ordinal)
-                && await lookup.FindByBarcodeAsync(text) is { } hit && results.All(r => r.Id != hit.ProductId))
+                && await lookup.FindByBarcodeAsync(text) is { } hit && results.All(r => r.Id != hit.ProductId)
+                && await lookup.NotHereAsync(hit.ProductId, area) is null)
             {
                 // Name/SKU search does not look at barcodes; put the exact barcode match first.
                 results.Insert(0, new ProductListItem(hit.ProductId, hit.Sku, hit.Name, hit.UnitCode, hit.Price, hit.IsActive, area ?? BusinessArea.All));
@@ -252,7 +240,7 @@ public abstract partial class StockPickerViewModel(CommandRunner runner) : PageV
             return;
         }
 
-        picker.ShowResults(list ?? [], area);
+        picker.ShowResults(list ?? []);
         picker.SuggestionNote = picker.HasResults ? string.Empty : "No item matches. Check the spelling, or press Enter to search again.";
     }
 
@@ -288,5 +276,5 @@ public abstract partial class StockPickerViewModel(CommandRunner runner) : PageV
     {
     }
 
-    private sealed record Found(ProductDetails? Details, Guid? UnitId, IReadOnlyList<ProductListItem> List);
+    private sealed record Found(ProductDetails? Details, Guid? UnitId, IReadOnlyList<ProductListItem> List, string? Other = null);
 }

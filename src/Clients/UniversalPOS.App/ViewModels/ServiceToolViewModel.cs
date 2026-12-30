@@ -134,7 +134,7 @@ public sealed partial class ServiceToolViewModel(CommandRunner runner, INavigato
         return
         [
             .. own,
-            manage ? new Tile(Icons.Products, "Brands and units", "The lists used when adding a product. Shared by every service.", Routes.CatalogSetup) : null,
+            manage ? new Tile(Icons.Products, "Brands and units", "The lists used when adding a product.", Routes.CatalogSetup, AreaQuery.With(Area)) : null,
             manage && AppChrome.Current?.Businesses.Count > 1
                 ? new Tile(Icons.Add, "Use an item from another service", $"Show it in {Title} too, with its own stock and price.", Routes.Products,
                     AreaQuery.With(Area, (Routes.ModeParameter, Routes.PickMode))) : null,

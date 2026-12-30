@@ -17,6 +17,8 @@ public sealed class DevicesController(
     EnrolDeviceHandler enrol,
     RefreshDeviceTokenHandler refresh,
     MoveDeviceHandler move,
+    CheckDeviceCodeHandler codes,
+    LeaveAccountHandler leave,
     DeviceLicenceIssuer licences,
     IServerErrorLog problems,
     ReceiveDeviceLogHandler logs,
@@ -167,6 +169,55 @@ public sealed class DevicesController(
         try
         {
             return Ok(await move.HandleAsync(device.DeviceId, device.TenantId, device.BranchId, request, cancellationToken));
+        }
+        catch (CloudRequestException ex)
+        {
+            return ProblemResults.From(this, ex);
+        }
+    }
+
+    /// <summary>Which business and branch a counter code is for (docs/SPRINT-45.md). Guessing is held back like enrolment is.</summary>
+    [HttpPost("code")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Enrol)]
+    [RequestSizeLimit(4 * 1024)]
+    [ProducesResponseType<CheckDeviceCodeResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CheckDeviceCodeResponse>> Code([FromBody] CheckDeviceCodeRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request?.ActivationCode))
+        {
+            return Problem(detail: "The counter code is required.", statusCode: StatusCodes.Status400BadRequest, type: DeviceProblemTypes.CodeInvalid);
+        }
+
+        try
+        {
+            return Ok(await codes.HandleAsync(request, cancellationToken));
+        }
+        catch (CloudRequestException ex)
+        {
+            return ProblemResults.From(this, ex);
+        }
+    }
+
+    /// <summary>The signed-in device ends its own place in its account (docs/SPRINT-45.md). Which device comes from its token only.</summary>
+    [HttpPost("leave")]
+    [Authorize(Policy = DeviceAuthorization.DevicePolicy)]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [RequestSizeLimit(4 * 1024)]
+    [ProducesResponseType<LeaveDeviceResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<LeaveDeviceResponse>> Leave([FromBody] LeaveDeviceRequest request, CancellationToken cancellationToken)
+    {
+        if (DeviceClaims.Read(User) is not { } device)
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            await leave.HandleAsync(device.DeviceId, request?.Reset == true, cancellationToken);
+            return Ok(new LeaveDeviceResponse(true));
         }
         catch (CloudRequestException ex)
         {

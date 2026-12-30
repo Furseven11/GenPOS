@@ -8,16 +8,17 @@
              Title="App settings">
     <ScrollView>
         <VerticalStackLayout Spacing="16" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="900">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <VerticalStackLayout>
-                    <Label Text="{Binding BusinessName}" Style="{StaticResource Title}" />
-                    <Label Text="{Binding BranchName, StringFormat='Branch: {0}'}" Style="{StaticResource Caption}" />
-                    <Label Text="{Binding UserName, StringFormat='Signed in: {0}'}" Style="{StaticResource Caption}" />
-                    <Label Text="{Binding VersionText}" Style="{StaticResource Caption}" />
-                </VerticalStackLayout>
-                <Button Grid.Column="1" Text="Sign out" Style="{StaticResource SecondaryButton}"
-                        Command="{Binding SignOutCommand}" VerticalOptions="Start" />
-            </Grid>
+            <VerticalStackLayout Spacing="2">
+                <Label Text="{Binding BusinessName}" Style="{StaticResource Title}" />
+                <Label Style="{StaticResource Caption}">
+                    <Label.Text>
+                        <MultiBinding StringFormat="{}{0} · {1}">
+                            <Binding Path="BranchName" />
+                            <Binding Path="VersionText" />
+                        </MultiBinding>
+                    </Label.Text>
+                </Label>
+            </VerticalStackLayout>
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <controls:TileSections Sections="{Binding Settings}" OpenCommand="{Binding OpenTileCommand}" />
 

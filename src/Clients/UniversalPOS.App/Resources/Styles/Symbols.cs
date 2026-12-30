@@ -16,6 +16,7 @@ public static class Symbols
     public const string ChevronRight = "\uE5CC";
     public const string ExpandMore = "\uE5CF";
     public const string Close = "\uE5CD";
+    public const string Check = "\uE5CA";
     public const string MoreVert = "\uE5D4";
     public const string Logout = "\uE9BA";
 

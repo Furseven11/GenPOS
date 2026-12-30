@@ -50,6 +50,12 @@ public sealed partial class PortalManagementPagesTests
         Text(await b.Client.GetStringAsync("/categories")).ShouldNotContain(">Drinks</a>");
 
         fields[$"sub.{juices}"] = "Juice";
+        long before;
+        await using (var db = factory.OpenAll())
+        {
+            before = (await db.MasterRecords.SingleAsync(m => m.TenantId == b.Tenant && m.Kind == "product" && m.Id == coke)).RowVersion;
+        }
+
         var added = await PostAsync(b.Client, "/categories/new", page, fields);
         added.Headers.Location!.ToString().ShouldEndWith($"categories/{drinks}?added=1&subs=2&products=3");
         Text(await b.Client.GetStringAsync(added.Headers.Location!)).ShouldContain("Drinks is added, with 2 sub-categories and 3 products.");
@@ -59,7 +65,7 @@ public sealed partial class PortalManagementPagesTests
             (await db.Products.Where(p => p.TenantId == b.Tenant).ToDictionaryAsync(p => p.Id, p => p.CategoryId)).ShouldSatisfyAllConditions(
                 x => x[coke].ShouldBe(soft), x => x[juice].ShouldBe(juices), x => x[ice].ShouldBe(drinks), x => x[taken].ShouldNotBeNull());
             var sent = await db.MasterRecords.SingleAsync(m => m.TenantId == b.Tenant && m.Kind == "product" && m.Id == coke);
-            sent.RowVersion.ShouldBe(2); // the counters download it
+            sent.RowVersion.ShouldBe(before + 1); // the counters download it
             sent.Payload.ShouldContain(soft.ToString());
             (await db.MasterRecords.CountAsync(m => m.TenantId == b.Tenant && m.Kind == "category")).ShouldBe(4);
         }

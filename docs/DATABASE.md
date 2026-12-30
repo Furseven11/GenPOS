@@ -414,3 +414,6 @@ row-level security per account. On the device the place reached is one app setti
 `stock_movements`, `stock_balances` (unique per branch, product and area; it also holds the low-stock level), `stock_documents` with `to_area` for a move between
 services, `stock_transfers`, `price_lists` (a list of one service), and `areas` on `categories`. PostgreSQL: `reporting.stock_movements`, `stock_balances`, `stock_levels`,
 `stock_holds` (area is in the keys), `portal_stock_documents` with `to_area`, and `store_services` (what the counters of a branch have switched on). The migration gives existing rows the product's first service (docs/SPRINT-39.md).
+
+**Sprint 44 (SQLite, migration `S44_SoldAt`)** — `products.sold_at`: the branches that sell the product, as `,ID,ID,` in capitals; null = every branch. In the cloud it is
+`soldAt` in the product's record (an array; empty = every branch), so no PostgreSQL migration. The migration forgets the sync place once, so products are read again.

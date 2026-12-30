@@ -81,7 +81,7 @@ public sealed partial class PortalManagementPagesTests(PortalFactory factory)
         var (kg, sack) = (SeedIds.For(b.Tenant, "unit:KG"), SeedIds.For(b.Tenant, "unit:SACK"));
 
         // Add a product with a pack, a store price and opening stock.
-        var page = await b.Client.GetStringAsync("/products/new");
+        var page = await b.Client.GetStringAsync("/products/new?service=store");
         page.ShouldContain("Town branch");
         var product = Guid.Parse(FormId().Match(page).Groups[1].Value);
         var fields = new Dictionary<string, string>
@@ -91,15 +91,15 @@ public sealed partial class PortalManagementPagesTests(PortalFactory factory)
             [$"open.{b.Main}"] = "100", [$"cost.{b.Main}"] = "36", ["pack.unit.0"] = sack.ToString(), ["pack.holds.0"] = "50", ["pack.price.0"] = "2,150",
             ["pack.code.0"] = "SACK-HG-1",
         };
-        var refused = await PostAsync(b.Client, "/products/new", page, fields);
+        var refused = await PostAsync(b.Client, "/products/new?service=store", page, fields);
         var again = Text(await refused.Content.ReadAsStringAsync());
         again.ShouldContain("\"not a price\" is not a number");
         again.ShouldContain("value=\"Hog grower feed\""); // nothing typed is lost
         again.ShouldContain($"name=\"id\" value=\"{product}\"");
         fields["price"] = "46.50";
-        var added = await PostAsync(b.Client, "/products/new", page, fields);
+        var added = await PostAsync(b.Client, "/products/new?service=store", page, fields);
         added.StatusCode.ShouldBe(HttpStatusCode.Redirect);
-        added.Headers.Location!.ToString().ShouldEndWith($"products/{product}?added=1");
+        added.Headers.Location!.ToString().ShouldEndWith($"products/{product}?added=1&service=store");
         var edit = Text(await b.Client.GetStringAsync($"/products/{product}?added=1"));
         edit.ShouldContain("Product added.");
         edit.ShouldContain("SACK-HG-1");
@@ -255,11 +255,25 @@ public sealed partial class PortalManagementPagesTests(PortalFactory factory)
         refused.ShouldContain("value=\"Market branch\"");
         await SaveAsync("branch-new", refused);
         fields["code"] = "B3";
+
+        // What it sells is asked, and what was ticked stays ticked after another mistake.
+        page.ShouldContain("What does this branch sell?");
+        Text(await (await PostAsync(b.Client, "/stores/new", page, fields)).Content.ReadAsStringAsync()).ShouldContain("Tick what this branch sells, at least one.");
+        fields["service"] = "gadgets";
+        fields["code"] = "TOWN";
+        (await (await PostAsync(b.Client, "/stores/new", page, fields)).Content.ReadAsStringAsync()).ShouldMatch("value=\"gadgets\"[^>]*checked");
+        fields["code"] = "B3";
         var added = await PostAsync(b.Client, "/stores/new", page, fields);
         added.Headers.Location!.ToString().ShouldEndWith($"stores?added={id}");
         var list = Text(await b.Client.GetStringAsync($"/stores?added={id}"));
         list.ShouldContain("Market branch is added.");
         list.ShouldContain($"devices?store={id}#add");
+        await using (var db = factory.OpenAll())
+        {
+            (await db.StoreModules.Where(m => m.TenantId == b.Tenant && m.BranchId == Guid.Parse(id)).ToDictionaryAsync(m => m.Module, m => m.Enabled))
+                .ShouldBe(new Dictionary<string, bool> { ["store"] = false, ["food"] = false, ["fastfood"] = false, ["gadgets"] = true }, ignoreOrder: true);
+        }
+
         await SaveAsync("branches", list);
         await SaveAsync("counters", await b.Client.GetStringAsync($"/devices?store={id}"));
         (await PostAsync(b.Client, $"/stores/{id}", await b.Client.GetStringAsync($"/stores/{id}"), new() { ["_handler"] = "branch", ["version"] = "1", ["name"] = "Market 2" }))
@@ -276,6 +290,7 @@ public sealed partial class PortalManagementPagesTests(PortalFactory factory)
         }
 
         page = await b.Client.GetStringAsync("/stores/new");
+        page.ShouldNotContain("What does this branch sell?"); // one kind of selling: nothing to choose
         Text(await (await PostAsync(b.Client, "/stores/new", page, new() { ["_handler"] = "branch", ["id"] = Guid.CreateVersion7().ToString(), ["name"] = "Fourth", ["code"] = "B4" }))
             .Content.ReadAsStringAsync()).ShouldContain("Three plan is for 3 branches");
         var other = await SignedInAsync();
@@ -328,7 +343,8 @@ public sealed partial class PortalManagementPagesTests(PortalFactory factory)
 
         async Task AddAsync(string name, string category, BusinessArea areas)
         {
-            var form = await b.Client.GetStringAsync("/products/new");
+            var path = "/products/new?service=" + PortalServices.Key(BusinessAreas.Each(areas).First());
+            var form = await b.Client.GetStringAsync(path);
             var fields = new List<KeyValuePair<string, string>>
             {
                 new("__RequestVerificationToken", Token().Match(form).Groups[1].Value), new("_handler", "newproduct"), new("id", FormId().Match(form).Groups[1].Value),
@@ -338,7 +354,7 @@ public sealed partial class PortalManagementPagesTests(PortalFactory factory)
             fields.AddRange(Enum.GetValues<BusinessArea>().Where(a => a is not BusinessArea.None and not BusinessArea.All && (areas & a) != 0)
                 .Select(a => new KeyValuePair<string, string>("area", a.ToString())));
             using var content = new FormUrlEncodedContent(fields);
-            (await b.Client.PostAsync("/products/new", content)).StatusCode.ShouldBe(HttpStatusCode.Redirect);
+            (await b.Client.PostAsync(path, content)).StatusCode.ShouldBe(HttpStatusCode.Redirect);
         }
 
         static List<string> Listed(string html) => Regex.Matches(html, "class=\"row-link\"[^>]*>([^<]+)<").Select(m => m.Groups[1].Value).ToList();

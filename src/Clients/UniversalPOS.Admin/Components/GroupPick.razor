@@ -1,0 +1,47 @@
+@* A category or a brand to choose from, only what the open service offers. The button beside it opens a small pop-up for a new one (js/group-pick.js);
+   the form stays open and the new name is chosen. It is saved together with the product. Without scripts there is a box to type it in. *@
+<div class="field">
+    <span class="field-label">@Label</span>
+    <span class="with-scan">
+        <PickList Id="@BoxId" Name="@Name" Title="@(Kind == "brand" ? "Brand" : "Category")" Search="@(Kind == "brand" ? "Search brands" : "Search categories")"
+                  Options="Options" Empty="@Empty" None="@("No " + Kind)" Chosen="Chosen" Typed="@Typed" />
+        <button type="button" class="scan-into needs-script" data-group-new="@BoxId" data-kind="@Kind" data-note="@Note" title="New @Kind" aria-label="New @Kind"><Icon Name="add" /></button>
+    </span>
+    <input name="@NewName" class="input group-typed" value="@Typed" maxlength="100" autocomplete="off" placeholder="Or type a new @Kind" aria-label="New @Kind" />
+</div>
+
+@code {
+    /// <summary>"category" or "brand".</summary>
+    [Parameter, EditorRequired]
+    public string Kind { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PortalNamed> Options { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The box that sends a new name.</summary>
+    [Parameter, EditorRequired]
+    public string NewName { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Empty { get; set; } = string.Empty;
+
+    [Parameter]
+    public Guid? Chosen { get; set; }
+
+    /// <summary>The new name, when the form comes back with a message.</summary>
+    [Parameter]
+    public string? Typed { get; set; }
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
+
+    private string BoxId => "pick-" + Name.Replace('.', '-');
+
+    private string Note => (Here.InOne ? $"For {Here.Name}. " : string.Empty) + "It is saved together with the product.";
+}

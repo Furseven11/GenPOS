@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Food;
+using UniversalPOS.Domain.Catalog;
 
 namespace UniversalPOS.App.ViewModels;
 
@@ -78,6 +79,9 @@ public sealed partial class RecipeEditViewModel(CommandRunner runner, INavigator
     [ObservableProperty]
     public partial bool NoIngredients { get; set; } = true;
 
+    /// <summary>The food services that sell the item: ingredients come from their items.</summary>
+    private BusinessArea? _services;
+
     public void Open(Guid productId, Guid unitId)
     {
         _productId = productId;
@@ -98,7 +102,8 @@ public sealed partial class RecipeEditViewModel(CommandRunner runner, INavigator
             return;
         }
 
-        await Filter.LoadAsync(Runner, null, stockOnly: true);
+        _services = view.Areas == BusinessArea.None ? null : view.Areas;
+        await Filter.LoadAsync(Runner, _services, stockOnly: true);
         Heading = view.Title;
         NoteText = view.FallbackNote;
         foreach (var i in view.Ingredients)
@@ -131,10 +136,10 @@ public sealed partial class RecipeEditViewModel(CommandRunner runner, INavigator
     [RelayCommand]
     private async Task FindAsync()
     {
-        var (text, category) = (SearchText, Filter.SelectedId);
+        var (text, category, services) = (SearchText, Filter.SelectedId, _services);
         var found = await RunAsync(async (sp, _) =>
             await sp.GetRequiredService<RecipeHandler>().FindIngredientsAsync(text,
-                categoryIds: category is { } id ? await sp.GetRequiredService<ItemCategories>().WithSubcategoriesAsync(id) : null));
+                categoryIds: category is { } id ? await sp.GetRequiredService<ItemCategories>().WithSubcategoriesAsync(id) : null, area: services));
         Found.Clear();
         foreach (var f in found ?? [])
         {
@@ -143,7 +148,7 @@ public sealed partial class RecipeEditViewModel(CommandRunner runner, INavigator
 
         if (found is { Count: 0 } && !string.IsNullOrWhiteSpace(text))
         {
-            ErrorMessage = $"No stock product found for \"{text.Trim()}\". Ingredients are products of the type Stock: add them in Products.";
+            ErrorMessage = $"No stock product found for \"{text.Trim()}\". Ingredients are stock items of this service: add them in its Products, or use an item from another service.";
         }
     }
 

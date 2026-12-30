@@ -44,12 +44,6 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
 
     public ObservableCollection<ProductRow> Products { get; } = [];
 
-    /// <summary>What the search also found in the other services, so nobody has to know where an item was put.</summary>
-    public ObservableCollection<ListRow> Elsewhere { get; } = [];
-
-    [ObservableProperty]
-    public partial bool HasElsewhere { get; set; }
-
     /// <summary>The categories this service uses.</summary>
     public CategoryFilter Categories => field ??= new(SearchAsync);
 
@@ -175,15 +169,20 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
             var stock = showStock && list.Count > 0
                 ? await sp.GetRequiredService<UniversalPOS.Application.Inventory.InventoryQueries>().OnHandAsync(list.Select(p => p.Id).ToList(), area: picking ? null : area)
                 : new Dictionary<Guid, UniversalPOS.Application.Inventory.OnHandSummary>();
-            var elsewhere = byBarcode is null && area is { } own && !picking && text.Length > 0
-                ? await lookup.SearchAsync(text, null, false, 20, exceptArea: own) : [];
+            var other = byBarcode is { } scanned && !picking ? await lookup.NotHereAsync(scanned.ProductId, area) : null;
             var menu = dishes && list.Count > 0
                 ? (await sp.GetRequiredService<FoodHandler>().ListMenuAsync(area: area)).ToDictionary(m => m.ProductId, m => m.Available) : [];
-            return (byBarcode, list, stock, elsewhere, menu);
+            return (byBarcode, list, stock, other, menu);
         });
         if (result.byBarcode is { } hit)
         {
             SearchText = string.Empty;
+            if (result.other is { } where)
+            {
+                ErrorMessage = where;
+                return;
+            }
+
             await OpenOrUseAsync(hit.ProductId, hit.Name);
             return;
         }
@@ -214,17 +213,9 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
         }
 
         SoldOutCount = Products.Count(p => !p.Available);
-        Elsewhere.Clear();
-        foreach (var p in result.elsewhere)
-        {
-            Elsewhere.Add(new ListRow(p.Id, p.Name, $"{string.Join(", ", BusinessAreas.Each(p.Areas).Select(BusinessAreas.Title))} · {p.Sku} · {Numbers.Money(p.Price)}"));
-        }
-
-        HasElsewhere = Elsewhere.Count > 0;
-
         ResultInfo = result.list.Count switch
         {
-            0 when text.Length > 0 => HasElsewhere ? "Not in this service. See below." : "No product matches.",
+            0 when text.Length > 0 => "No product matches.",
             0 when category is not null => "Nothing in this category.",
             0 when picking => "Every product is already here.",
             0 => "Nothing here yet.",
@@ -243,9 +234,6 @@ public sealed partial class ProductsViewModel(CommandRunner runner, INavigator n
             await OpenOrUseAsync(row.Id, row.Title);
         }
     }
-
-    [RelayCommand]
-    private Task OpenElsewhereAsync(ListRow row) => navigator.GoToAsync(Routes.ProductEdit, new Dictionary<string, object> { [Routes.IdParameter] = row.Id });
 
     private async void OnRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {

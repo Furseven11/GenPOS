@@ -67,7 +67,7 @@
         return;
     }
 
-    <form method="post" @formname="receive" @onsubmit="SaveAsync" class="form form--page" data-receive data-keep="@DeliveryKeep.Path">
+    <form method="post" @formname="receive" @onsubmit="SaveAsync" class="form form--page" data-receive data-keep="@DeliveryKeep.Path" data-here="@(Here.InOne ? Here.Name : null)">
         <AntiforgeryToken />
         @* Enter in a box presses the first button of a form: that has to be this one, not New product. *@
         <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Receive into stock</button>
@@ -129,17 +129,17 @@
                 <input class="input" data-scan-box autocomplete="off" maxlength="48" placeholder="Scan or type a barcode" enterkeyhint="done" aria-label="Scan or type a barcode" />
                 <p class="scan-said" data-scan-said role="status"></p>
             </div>
-            <p class="muted small">Quantity and cost can wait: the list is kept as you go. Cost is for one of the unit shown, such as one sack.@(f.Choices.Any(c => c.Serials != SerialTracking.None) ? " After an item with serial numbers, scan the serial number of each unit." : string.Empty)</p>
-            @if (f.Services.Count > 0 || f.Categories.Count > 0)
+            <p class="muted small">Quantity and cost can wait: the list is kept as you go. Cost is for one of the unit shown, such as @ServiceWords.One(Here.Only).@(f.Choices.Any(c => c.Serials != SerialTracking.None) ? " After an item with serial numbers, scan the serial number of each unit." : string.Empty)</p>
+            @if ((f.Services.Count > 0 && !Here.InOne) || f.Categories.Count > 0)
             {
                 @* Only shortens the list of suggestions; needs scripts, so it stays hidden without them. *@
                 <div class="filters after" data-narrow="items" hidden>
                     <span class="muted small wide">Show in the list:</span>
-                    @if (f.Services.Count > 0)
+                    @if (f.Services.Count > 0 && !Here.InOne)
                     {
                         <select class="input" data-narrow-service aria-label="Service">
-                            <option value="">@(Here.InOne ? "All products" : "All services")</option>
-                            @foreach (var s in f.Services.Where(s => !Here.InOne || s.Area == Here.Service)) { <option value="@PortalServices.Key(s.Area)" selected="@(s.Area == Here.Service)">@(Here.InOne ? $"{s.Name} items" : s.Name)</option> }
+                            <option value="">All services</option>
+                            @foreach (var s in f.Services) { <option value="@PortalServices.Key(s.Area)">@s.Name</option> }
                         </select>
                     }
                     @if (f.Categories.Count > 0)
@@ -175,6 +175,13 @@
             <datalist id="items">
                 @foreach (var c in f.Choices) { <option value="@c.Label" data-category="@(c.CategoryId?.ToString() ?? PortalServices.NoCategory)" data-services="@PortalServices.KeyList(c.Services)" data-codes="@string.Join('\n', c.Codes)" data-product="@c.ProductId" data-serials="@(c.Serials == SerialTracking.None ? null : c.Serials)" data-factor="@c.Factor.ToString(CultureInfo.InvariantCulture)"></option> }
             </datalist>
+            @if (f.Elsewhere.Count > 0)
+            {
+                @* Never offered here; only to say where a scanned one belongs (js/receive.js). *@
+                <datalist id="elsewhere">
+                    @foreach (var c in f.Elsewhere.Where(c => c.Codes.Count > 0)) { <option value="@c.Label.Split(" · ")[0]" data-in="@string.Join(" and ", BusinessAreas.Each(c.Services).Select(BusinessAreas.Title))" data-codes="@string.Join('\n', c.Codes)"></option> }
+                </datalist>
+            }
         </section>
         <section class="card pay-card">
             <h2 class="card-title">Payment to the supplier</h2>
@@ -223,7 +230,7 @@
             </dialog>
         }
         <ScanCamera />
-        @if (New is { } product) { <NewItemPopup Form="product" Open="PopupOpen" Error="@PopupError" UsedHere="UsedHere" /> }
+        @if (New is { } product) { <NewItemPopup Form="product" Open="PopupOpen" Error="@PopupError" Offer="Offer" /> }
     </form>
 }
 
@@ -246,8 +253,8 @@
     [SupplyParameterFromQuery(Name = "later")]
     private string? LaterText { get; set; }
 
-    /// <summary>The categories the service uses, offered first for a new product.</summary>
-    private IReadOnlySet<Guid>? UsedHere { get; set; }
+    /// <summary>Only the categories and brands of the open service, for a new product.</summary>
+    private PortalGroupOffer Offer { get; set; } = PortalGroupOffer.All;
 
     private IReadOnlyList<PortalDeliveryDraft> Unfinished { get; set; } = [];
 
@@ -331,8 +338,8 @@
     private async Task LoadAsync()
     {
         var actor = (await Auth).User.Actor();
-        Form = await Handler.ReceiveFormAsync(actor);
-        UsedHere = await Groups.IdsAsync(actor, Here.Service);
+        Form = await Handler.ReceiveFormAsync(actor, Here.InOne ? Here.Service : null);
+        Offer = await Groups.OfferAsync(actor, Here.Service);
         New = await Products.FormAsync(actor) is { Units.Count: > 0 } form ? form : null;
     }
 

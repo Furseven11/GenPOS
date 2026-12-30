@@ -58,12 +58,19 @@ public sealed class TillService(
         var product = await products.FindByBarcodeAsync(actor.TenantId, code, cancellationToken);
         if (product is not null)
         {
+            ProductLookup.EnsureSoldHere(actor, product);
             return (product.Id, product.Barcodes.First(b => b.Code == code).UnitId);
         }
 
         // A typed SKU works like a barcode for the base unit.
         var bySku = await products.GetBySkuAsync(actor.TenantId, code, cancellationToken);
-        return bySku is { IsActive: true } ? (bySku.Id, bySku.BaseUnitId) : null;
+        if (bySku is not { IsActive: true })
+        {
+            return null;
+        }
+
+        ProductLookup.EnsureSoldHere(actor, bySku);
+        return (bySku.Id, bySku.BaseUnitId);
     }
 
     /// <summary>
@@ -90,6 +97,11 @@ public sealed class TillService(
         }
 
         var product = await products.GetAsync(unit.ProductId, cancellationToken);
+        if (product is { IsActive: true })
+        {
+            ProductLookup.EnsureSoldHere(actor, product);
+        }
+
         return product is { IsActive: true } ? (product.Id, product.BaseUnitId, unit.UnitSerial.Text) : null;
     }
 
@@ -111,10 +123,10 @@ public sealed class TillService(
 
         var modules = await pricer.ModulesAsync(actor.TenantId, cancellationToken);
         IEnumerable<Guid> used = which == TillProducts.MenuOnly
-            ? [.. await products.ListCategoryIdsAsync(actor.TenantId, ProductType.Menu, null, Lists(BusinessArea.Carinderia, modules), cancellationToken),
-                .. await products.ListCategoryIdsAsync(actor.TenantId, null, ProductType.Menu, CarinderiaGoods, cancellationToken)]
+            ? [.. await products.ListCategoryIdsAsync(actor.TenantId, ProductType.Menu, null, Lists(BusinessArea.Carinderia, modules), cancellationToken, actor.BranchId),
+                .. await products.ListCategoryIdsAsync(actor.TenantId, null, ProductType.Menu, CarinderiaGoods, cancellationToken, actor.BranchId)]
             : await products.ListCategoryIdsAsync(actor.TenantId, null, which == TillProducts.ExceptMenu ? ProductType.Menu : null,
-                Lists(area ?? SellTill, modules), cancellationToken);
+                Lists(area ?? SellTill, modules), cancellationToken, actor.BranchId);
         return [.. CategoryTree.TopLevel(all, used).Select(c => new TillCategory(c.Id, c.Name))];
     }
 
@@ -159,7 +171,7 @@ public sealed class TillService(
                     return new Food.AddOnChoiceView(o.Name, null, null, 0m, false);
                 }
 
-                if (!optionProducts.TryGetValue(pid, out var p) || !p.IsActive)
+                if (!optionProducts.TryGetValue(pid, out var p) || !p.IsActive || !p.IsSoldAt(actor.BranchId))
                 {
                     return new Food.AddOnChoiceView(o.Name, pid, null, o.Price ?? 0m, true);
                 }
@@ -204,7 +216,7 @@ public sealed class TillService(
             var list = new List<Product>();
             foreach (var id in ids)
             {
-                list.AddRange(await products.SearchAsync(new ProductSearch(actor.TenantId, text, id, false, take, type, except, area), cancellationToken));
+                list.AddRange(await products.SearchAsync(new ProductSearch(actor.TenantId, text, id, false, take, type, except, area, Branch: actor.BranchId), cancellationToken));
                 if (menuOnly)
                 {
                     list.AddRange(await products.SearchAsync(Goods(actor, text, id, take), cancellationToken));
@@ -215,7 +227,7 @@ public sealed class TillService(
         }
         else
         {
-            found = await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, false, take, type, except, area), cancellationToken);
+            found = await products.SearchAsync(new ProductSearch(actor.TenantId, text, null, false, take, type, except, area, Branch: actor.BranchId), cancellationToken);
             if (menuOnly)
             {
                 found = found.Concat(await products.SearchAsync(Goods(actor, text, null, take), cancellationToken))
@@ -248,7 +260,7 @@ public sealed class TillService(
     private static AreaFilter Lists(BusinessArea show, Domain.Licensing.ActiveModules modules) => new(show, Catalog.BusinessAreas.Active(modules));
 
     private static ProductSearch Goods(Actor actor, string? text, Guid? categoryId, int take) =>
-        new(actor.TenantId, text, categoryId, false, take, null, ProductType.Menu, CarinderiaGoods);
+        new(actor.TenantId, text, categoryId, false, take, null, ProductType.Menu, CarinderiaGoods, Branch: actor.BranchId);
 
     /// <summary>The tiles of these products, in the same order. A product with sizes shows its lowest price.</summary>
     /// <param name="service">The food service whose till it is; null = the Sell till, where the product tells the service.</param>

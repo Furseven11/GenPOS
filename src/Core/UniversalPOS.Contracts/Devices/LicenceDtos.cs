@@ -6,6 +6,7 @@ namespace UniversalPOS.Contracts.Devices;
 /// <param name="Off">Sprint 12: modules taken out of the account. Older apps ignore this and the next two.</param>
 /// <param name="StoreOff">Modules switched off for the device's store on the portal.</param>
 /// <param name="ModuleEnds">Modules in <paramref name="Features"/> that the account has only until a date.</param>
+/// <param name="StoreOn">Sprint 43: modules the owner chose for the device's store on the portal. Older apps ignore this.</param>
 public sealed record LicencePayload(
     Guid DeviceId,
     Guid TenantId,
@@ -20,7 +21,8 @@ public sealed record LicencePayload(
     DateTimeOffset IssuedAt,
     IReadOnlyList<string>? Off = null,
     IReadOnlyList<string>? StoreOff = null,
-    IReadOnlyDictionary<string, DateTimeOffset>? ModuleEnds = null);
+    IReadOnlyDictionary<string, DateTimeOffset>? ModuleEnds = null,
+    IReadOnlyList<string>? StoreOn = null);
 
 /// <param name="Payload">JSON of <see cref="LicencePayload"/>, exactly as signed.</param>
 /// <param name="Signature">Base64 DER ECDSA-SHA256 over <see cref="LicenceSigning.Bytes"/>.</param>

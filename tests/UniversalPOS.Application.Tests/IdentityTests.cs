@@ -407,9 +407,13 @@ public sealed class IdentityTests : IDisposable
         Store.Outbox.Count(o => o.EventType == SyncEventTypes.UserCreated).ShouldBe(3);
         var json = System.Text.Json.JsonSerializer.Serialize(Store.Outbox.Select(o => o.Payload).ToList());
         json.ShouldNotContain("fake$");
-        json.ShouldNotContain(CashierPin);
-        Store.Audit.ShouldNotContain(a => (a.NewValues ?? "").Contains(CashierPin) || (a.NewValues ?? "").Contains("fake$"));
+        WithoutIdsAndTimes(json).ShouldNotContain(CashierPin);
+        Store.Audit.ShouldNotContain(a => WithoutIdsAndTimes(a.NewValues ?? "").Contains(CashierPin) || (a.NewValues ?? "").Contains("fake$"));
     }
+
+    // The digits of an id or of a time can be the PIN by chance.
+    private static string WithoutIdsAndTimes(string text) => System.Text.RegularExpressions.Regex.Replace(text,
+        @"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?", "");
 
     [Fact]
     public async Task Change_own_pin_requires_the_current_pin()

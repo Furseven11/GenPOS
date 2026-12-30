@@ -16,9 +16,6 @@ public partial class SignInPage : ContentPage
         PasswordBox.ReturnCommand = viewModel.SignInCommand;
         UsernameBox.ReturnCommand = new Command(() => PinBox.Focus());
         viewModel.PropertyChanged += OnViewModelChanged;
-
-        // Layout only: fade the screen out once sign-in has succeeded and Home is ready.
-        viewModel.LeaveAnimation = () => Motion.LeaveAsync(SignInLayout);
     }
 
     protected override async void OnAppearing()

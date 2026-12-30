@@ -54,6 +54,7 @@ public sealed class SessionScreens(ICurrentSession session, IServiceProvider ser
         if (session.Current is null)
         {
             await CloseLockAsync(shell);
+            await ChoicePage.CloseOpenAsync(shell);
             var location = shell.CurrentState?.Location?.OriginalString ?? string.Empty;
             if (!PublicRoutes.Any(r => location.Contains(r, StringComparison.OrdinalIgnoreCase)))
             {

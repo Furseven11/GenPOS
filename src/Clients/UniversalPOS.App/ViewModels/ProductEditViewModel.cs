@@ -88,6 +88,15 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     /// <summary>Whose price and stock the page shows: the service it was opened in, else the product's first one.</summary>
     private BusinessArea? _service;
 
+    /// <summary>The service whose form this is: the open one, or the only one of the business. Null = all of them.</summary>
+    private BusinessArea? Only => Area ?? (AppChrome.Current?.Businesses is [var one] ? one.Area : null);
+
+    [ObservableProperty]
+    public partial bool AsksBrand { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool AsksWholesale { get; set; }
+
     [ObservableProperty]
     public partial string PriceTitle { get; set; } = "Price";
 
@@ -521,10 +530,16 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
             var brands = await setup.ListBrandsAsync();
             var details = productId is { } id ? await sp.GetRequiredService<ProductLookup>().GetDetailsAsync(id, service: area) : null;
 
-            // The categories this service uses come first; the others can still be picked.
-            var here = AsksAreas && (area ?? details?.Service) is { } service
-                ? (await sp.GetRequiredService<ItemCategories>().OfServiceAsync(service)).Select(c => c.Id).ToHashSet() : [];
-            categories = [.. categories.OrderBy(c => !here.Contains(c.Id))];
+            // A form of one service offers its own categories and brands; what the product already has stays.
+            if (AsksAreas && area is { } service)
+            {
+                var lists = sp.GetRequiredService<ItemCategories>();
+                var here = (await lists.OfServiceAsync(service, all: true)).Select(c => c.Id).ToHashSet();
+                var used = await lists.BrandsOfAsync(service);
+                categories = [.. categories.Where(c => here.Contains(c.Id) || c.Id == details?.CategoryId)];
+                brands = [.. brands.Where(b => used.Contains(b.Id) || b.Id == details?.BrandId)];
+            }
+
             return (units, taxes, categories, brands, details);
         });
         if (data.units is null || data.taxes is null || data.categories is null || data.brands is null)
@@ -536,15 +551,21 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         Replace(AllUnits, data.units.Where(u => u.IsActive || d?.Units.Any(x => x.UnitId == u.Id) == true)
             .Select(u => new Option(u.Id, $"{u.Code} — {u.Name}")));
         Replace(TaxCategories, data.taxes.Select(t => new Option(t.Id, t.CurrentRate > 0 ? $"{t.Name} ({t.CurrentRate:P0})" : t.Name)));
-        Replace(Categories, [Option.None(), .. data.categories.Where(c => c.IsActive || c.Id == d?.CategoryId).Select(c => new Option(c.Id, c.Path))]);
-        Replace(Brands, [Option.None(), .. data.brands.Where(b => b.IsActive || b.Id == d?.BrandId).Select(b => new Option(b.Id, b.Name))]);
+        Replace(Categories, [Option.None("Select category"), .. data.categories.Where(c => c.IsActive || c.Id == d?.CategoryId).Select(c => new Option(c.Id, c.Path))]);
+        Replace(Brands, [Option.None("Select brand"), .. data.brands.Where(b => b.IsActive || b.Id == d?.BrandId).Select(b => new Option(b.Id, b.Name))]);
+
+        // Dishes are for the food services: no brand and no wholesale prices there, and no menu items elsewhere.
+        var food = Only is BusinessArea.Carinderia or BusinessArea.FastFood;
+        AsksBrand = !food || d?.BrandId is not null;
+        AsksWholesale = !IsNew && (!food || d?.Type != ProductType.Menu);
+        Replace(Types, TypeOptions.Where(t => food || Only is null || TypeOf(t) != ProductType.Menu || d?.Type == ProductType.Menu || type == ProductType.Menu));
 
         if (d is null)
         {
             var newType = type ?? ProductType.Stock;
             _areasFollowType = area is null;
             ShowAreas(area ?? Product.DefaultAreas(newType, SerialTracking.None));
-            SelectedType = Types[(int)newType - 1];
+            SelectedType = TypeOptions[(int)newType - 1];
             SelectedBaseUnit = (newType == ProductType.Menu ? AllUnits.FirstOrDefault(u => u.Title.StartsWith("ORDER ", StringComparison.Ordinal)) : null)
                                ?? AllUnits.FirstOrDefault(u => u.Title.StartsWith("PC ", StringComparison.Ordinal)) ?? AllUnits.FirstOrDefault();
             SelectedTax = TaxCategories.FirstOrDefault();
@@ -580,6 +601,58 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         }
     }
 
+    /// <summary>A new category without leaving the form. A name that another service has already becomes one category for both.</summary>
+    [RelayCommand]
+    private async Task NewCategoryAsync()
+    {
+        if ((await navigator.PromptAsync("New category", "Type the name of the category.", "Add", 100))?.Trim() is not { Length: > 0 } name)
+        {
+            return;
+        }
+
+        var area = Area;
+        var id = await RunAsync(async (sp, approvalId) =>
+        {
+            var setup = sp.GetRequiredService<CatalogSetupHandler>();
+            var known = (await setup.ListCategoriesAsync()).FirstOrDefault(c => c.IsActive && c.ParentId is null && string.Equals(c.Name, name, StringComparison.CurrentCultureIgnoreCase));
+            return known?.Id ?? await setup.SaveCategoryAsync(new SaveCategoryCommand(null, name, null, approvalId, area));
+        });
+        if (id != Guid.Empty)
+        {
+            SelectedCategory = Offer(Categories, id, name);
+        }
+    }
+
+    [RelayCommand]
+    private async Task NewBrandAsync()
+    {
+        if ((await navigator.PromptAsync("New brand", "Type the name of the brand.", "Add", 100))?.Trim() is not { Length: > 0 } name)
+        {
+            return;
+        }
+
+        var id = await RunAsync(async (sp, approvalId) =>
+        {
+            var setup = sp.GetRequiredService<CatalogSetupHandler>();
+            var known = (await setup.ListBrandsAsync()).FirstOrDefault(b => b.IsActive && string.Equals(b.Name, name, StringComparison.CurrentCultureIgnoreCase));
+            return known?.Id ?? await setup.SaveBrandAsync(new SaveBrandCommand(null, name, approvalId));
+        });
+        if (id != Guid.Empty)
+        {
+            SelectedBrand = Offer(Brands, id, name);
+        }
+    }
+
+    private static Option Offer(ObservableCollection<Option> list, Guid id, string name)
+    {
+        if (list.FirstOrDefault(o => o.Id == id) is not { } option)
+        {
+            list.Add(option = new Option(id, name));
+        }
+
+        return option;
+    }
+
     private void Show(ProductDetails d)
     {
         Sku = d.Sku;
@@ -600,7 +673,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         ReceiptName = d.ReceiptName;
         _receiptNameEdited = !string.Equals(d.ReceiptName, ShortName(d.Name), StringComparison.Ordinal);
         ShowLabel(ProductLabels.From(d));
-        SelectedType = Types[(int)d.Type - 1];
+        SelectedType = TypeOptions[(int)d.Type - 1];
         SelectedBaseUnit = AllUnits.FirstOrDefault(u => u.Id == d.BaseUnitId);
         SelectedTax = TaxCategories.FirstOrDefault(t => t.Id == d.TaxCategoryId);
         SelectedCategory = Categories.FirstOrDefault(c => c.Id == (d.CategoryId ?? Guid.Empty)) ?? Categories[0];
@@ -612,7 +685,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         SerialKindIndex = (int)d.SerialTracking;
         Specs = d.Specs ?? string.Empty;
         Warranty.Show(d.Warranty);
-        ShowGadget = AppChrome.Current?.Modules.Gadgets == true;
+        ShowGadget = AppChrome.Current?.Modules.Gadgets == true && d.AsksGadgetDetails;
         IsActive = d.IsActive;
         PhotoPath = photos.PathFor(d.ImageFile);
 

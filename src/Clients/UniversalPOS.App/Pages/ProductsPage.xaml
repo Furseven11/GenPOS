@@ -72,25 +72,6 @@
                     </Grid>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
-            <CollectionView.Footer>
-                <VerticalStackLayout Spacing="0" Padding="0,14,0,0" IsVisible="{Binding HasElsewhere}">
-                    <Label Text="In your other services" Style="{StaticResource SectionTitle}" />
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Elsewhere}">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ListRow">
-                                <VerticalStackLayout Padding="8,10">
-                                    <VerticalStackLayout.GestureRecognizers>
-                                        <TapGestureRecognizer CommandParameter="{Binding .}"
-                                                              Command="{Binding OpenElsewhereCommand, Source={RelativeSource AncestorType={x:Type vm:ProductsViewModel}}, x:DataType=vm:ProductsViewModel}" />
-                                    </VerticalStackLayout.GestureRecognizers>
-                                    <Label Text="{Binding Title}" FontFamily="InterSemiBold" />
-                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
-                                </VerticalStackLayout>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
-                </VerticalStackLayout>
-            </CollectionView.Footer>
         </CollectionView>
         <controls:SkeletonList Grid.Row="4" BackgroundColor="{StaticResource PageBackground}" VerticalOptions="Start"
                                IsLoading="{Binding IsBusy}" ItemCount="{Binding Products.Count}" />

@@ -32,6 +32,7 @@ public static class MauiProgram
             .UseMauiCommunityToolkit()
             .UseBarcodeReader()
             .UseSkiaSharp()
+            .ConfigureMauiHandlers(_ => SoftKeyboard.CloseForPickers())
             .ConfigureFonts(fonts =>
             {
                 // Bundled so the look is identical offline on every device (licences in Resources/Fonts/LICENSES.md).
@@ -147,7 +148,8 @@ public static class MauiProgram
 
         // Screens
         services.AddSingleton<AppShell>();
-        AddScreen<StartupPage, StartupViewModel>(services);
+        services.AddTransient<StartupPage>();
+        services.AddSingleton<StartupViewModel>(); // one: the loading screen shows what Transfer, Reset and Restore are doing too
         AddScreen<FirstRunPage, FirstRunViewModel>(services);
 #if BETA
         services.AddTransient<UniversalPOS.App.Beta.SampleStoreViewModel>();
@@ -172,6 +174,7 @@ public static class MauiProgram
         AddScreen<LastPiecePage, LastPieceViewModel>(services);
         AddScreen<AuditLogPage, AuditLogViewModel>(services);
         AddScreen<CloudAccountPage, CloudAccountViewModel>(services);
+        AddScreen<DeviceTransferPage, DeviceTransferViewModel>(services);
         AddScreen<SyncPage, SyncViewModel>(services);
         AddScreen<ChangeCredentialsPage, ChangeCredentialsViewModel>(services);
         AddScreen<ProductsPage, ProductsViewModel>(services);
@@ -251,29 +254,36 @@ public static class MauiProgram
     private static void ConfigureInactivityHooks(ILifecycleBuilder events)
     {
 #if WINDOWS
-        events.AddWindows(windows => windows.OnActivated((window, _) =>
-        {
-            if (window.Content is not Microsoft.UI.Xaml.FrameworkElement root || root.Tag is "upos-input-hooked")
-            {
-                return;
-            }
-
-            root.Tag = "upos-input-hooked";
-            var monitor = IPlatformApplication.Current?.Services.GetService<InactivityMonitor>();
-            if (monitor is null)
-            {
-                return;
-            }
-
-            root.AddHandler(Microsoft.UI.Xaml.UIElement.PointerPressedEvent,
-                new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => monitor.Touch()), handledEventsToo: true);
-            root.AddHandler(Microsoft.UI.Xaml.UIElement.KeyDownEvent,
-                new Microsoft.UI.Xaml.Input.KeyEventHandler((_, _) => monitor.Touch()), handledEventsToo: true);
-        }));
+        events.AddWindows(windows => windows
+            .OnWindowCreated(window => UniversalPOS.App.Platforms.StartCover.Put(window, () => HookInput(window)))
+            .OnActivated((window, _) => HookInput(window)));
 #else
         _ = events;
 #endif
     }
+
+#if WINDOWS
+    private static void HookInput(Microsoft.UI.Xaml.Window window)
+    {
+        if (UniversalPOS.App.Platforms.StartCover.IsAlone
+            || window.Content is not Microsoft.UI.Xaml.FrameworkElement root || root.Tag is "upos-input-hooked")
+        {
+            return;
+        }
+
+        root.Tag = "upos-input-hooked";
+        var monitor = IPlatformApplication.Current?.Services.GetService<InactivityMonitor>();
+        if (monitor is null)
+        {
+            return;
+        }
+
+        root.AddHandler(Microsoft.UI.Xaml.UIElement.PointerPressedEvent,
+            new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => monitor.Touch()), handledEventsToo: true);
+        root.AddHandler(Microsoft.UI.Xaml.UIElement.KeyDownEvent,
+            new Microsoft.UI.Xaml.Input.KeyEventHandler((_, _) => monitor.Touch()), handledEventsToo: true);
+    }
+#endif
 
     private static void LoadConfiguration(ConfigurationManager configuration)
     {

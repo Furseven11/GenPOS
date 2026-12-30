@@ -201,9 +201,9 @@ public sealed partial class AppChrome : ObservableObject
     public partial string ClockTime { get; set; } = string.Empty;
 
     /// <summary>
-    /// Set by the sign-in screen once Home is ready to show; the frame of the first screen fades in once, then clears it.
+    /// Set by the sign-in screen, which has already read the user, store and rights: the frame of the first screen need not read them again.
     /// </summary>
-    public bool PlayEntrance { get; set; }
+    public bool IsFresh { get; set; }
 
     /// <summary>
     /// Starts the one header clock for the whole app (later calls do nothing, so switching screens never adds timers).
@@ -289,19 +289,19 @@ public sealed partial class AppChrome : ObservableObject
             return;
         }
 
-        var (modules, _) = await _runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Licensing.StoreModulesHandler>().ActiveAsync());
+        var (modules, _) = await _runner.ReadAsync(sp => sp.GetRequiredService<UniversalPOS.Application.Licensing.StoreModulesHandler>().ActiveAsync());
         _modules = modules ?? _modules;
         _openOrdersLeft = false;
         if (!_modules.Food && current.Has(Permissions.FoodOrders))
         {
-            var (orders, _) = await _runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Food.OpenOrderHandler>().ListAsync());
+            var (orders, _) = await _runner.ReadAsync(sp => sp.GetRequiredService<UniversalPOS.Application.Food.OpenOrderHandler>().ListAsync());
             _openOrdersLeft = orders is { Count: > 0 };
         }
 
         _gadgetsLeft = false;
         if (!_modules.Gadgets && current.Has(Permissions.SalesSell))
         {
-            var (left, _) = await _runner.RunAsync<object>(async (sp, _) =>
+            var (left, _) = await _runner.ReadAsync<object>(async sp =>
                 (await sp.GetRequiredService<UniversalPOS.Application.Gadgets.JobHandler>().ListAsync(take: 1)).Count > 0
                 || (await sp.GetRequiredService<UniversalPOS.Application.Gadgets.ReservationHandler>().ListAsync(take: 1)).Count > 0);
             _gadgetsLeft = left is true;
@@ -342,7 +342,7 @@ public sealed partial class AppChrome : ObservableObject
             return;
         }
 
-        var (loaded, _) = await _runner.RunAsync(async (sp, _) =>
+        var (loaded, _) = await _runner.ReadAsync(async sp =>
             (await sp.GetRequiredService<GetCurrentBusinessHandler>().HandleAsync(),
              await sp.GetRequiredService<CurrentUserProfileHandler>().GetAsync()));
         await RefreshModulesAsync();
@@ -505,6 +505,7 @@ public sealed partial class AppChrome : ObservableObject
         [Routes.Business] = Routes.Settings,
         [Routes.Backup] = Routes.Settings,
         [Routes.CloudAccount] = Routes.Settings,
+        [Routes.DeviceTransfer] = Routes.Settings,
         [Routes.Sync] = Routes.Settings,
         [Routes.ReadyList] = "fastfood-orders",
         [Routes.FastSetup] = "fastfood-settings",

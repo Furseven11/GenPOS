@@ -3,6 +3,32 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.47.0 and owner portal: search box for category and brand (unreleased) — minor
+
+- Choosing a category or a brand has a search box, and a category with sub-categories opens and closes (docs/SPRINT-46.md). The same in the app and on the portal.
+- On the portal a sub-category shows with the category above it, "Animal feeds › Hog feeds".
+- On Android the keyboard closes when a list opens.
+- *App settings* starts with one short line, without its own *Sign out*: that is in the menu of the profile circle, on every screen and device.
+- Fixed: the Windows app stood plain white while it started, and could after sign-in while Home was reading its numbers. The loading screen is now there from
+  the window's first moment, and Home shows at once.
+- The loading screen has a bar and says what the app is doing. It also shows during Transfer, Reset and Restore.
+- No migration, no new package. No change to receipts, totals or tax. The app and the server can be updated in any order.
+
+## App 0.46.0 and server: transfer or reset a device (unreleased) — minor
+
+- *App settings > Transfer or reset this device*, for the owner only (docs/SPRINT-45.md). Transfer takes the device to another branch or to another
+  account, also a device that was set up offline. Reset makes it leave its business and start as new.
+- Old sales and stock stay with the old place; the old database is kept on the device. A fresh backup file is asked for first.
+- A device registered with the BIR can't be reset or go to another account, so its numbers and totals never start again.
+- The owner portal shows *Moved* or *Reset* for a device that left. The old account isn't told which account it went to.
+- Moving to another branch was under *Cloud account* before. No migration, no new package. Install the server first.
+
+## App 0.45.0 and server: what a new branch sells (unreleased) — minor
+
+- *Add a branch* on the owner portal asks what it sells: store, carinderia, fast food and café, computers and gadgets, one or more (docs/SPRINT-43.md).
+- A new counter in that branch starts with those services. Before, it started as a store only.
+- No migration, no new package, no new database right. No change to receipts, totals or tax.
+
 ## App 0.45.0 and server: product pictures from the owner portal (unreleased) — minor
 
 - A product's page on the owner portal has a *Picture*: choose one and every counter gets it (docs/SPRINT-42.md). The portal shows how many counters have it.
@@ -11,6 +37,22 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - A photo taken on a counter still stays on that counter.
 - Migration `S42_ProductPictures` on the server (one small table: who has which picture). No migration on the counters, no new package, no new database right.
   No change to receipts, totals or tax. Install the server first; older apps go on working without the pictures.
+- Product form in the app: an empty category or brand says *Select category* or *Select brand* instead of "(none)" and may stay empty. Every choice in
+  *Details* has its name above it. On a phone the barcode and the texts beside the switches are no longer cut off.
+- Serial numbers, specs and warranty show only for Computers & gadgets items, in the app and on the owner portal (also in a delivery's *New product*).
+  On the portal they appear once that service is ticked. An item that already has a serial kind, specs or a warranty keeps showing them.
+- *Add product* on the owner portal is a pop-up with two short steps: about the product, and which branches (docs/SPRINT-44.md). Every service has its own
+  one, with only its own boxes; the rest is under *More details*. With one branch the second step is left out.
+- Every form of a service offers only what belongs to it, on the portal and in the app: its own categories, brands and items in Add product, deliveries, stock,
+  transfers, counts, orders, categories and recipes. A scanned item of another service is not taken; it says in which service it is. To use an item in one more
+  service, tick that service on the product (*Used in*), or in the app choose *Use an item from another service*.
+- A new category or brand has a **+** beside the list, which asks its name in a small pop-up over the form. The extra "Or a new ..." boxes are gone.
+- On the portal the name on the receipt fills itself from the name while it is typed, as in the app, until it gets its own words.
+- A product can be sold in all branches or only in chosen ones; change it later on the product's page. A counter of another branch doesn't show or sell it.
+- Migration `S44_SoldAt` on the counters (one column; the products are downloaded once more). None on the server. Install the server first. A counter with an
+  older app goes on showing every product until it is updated.
+- A counter that loses power or is closed in the middle of an update of its database finishes the update at the next start. Before, it could stay on the
+  loading screen. App only: no migration, no change to the records.
 
 ## App 0.44.0: grid or list on Sell (unreleased) — minor
 

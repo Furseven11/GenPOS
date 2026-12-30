@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Catalog;
 
 namespace UniversalPOS.Portal.Tests;
@@ -6,6 +7,43 @@ namespace UniversalPOS.Portal.Tests;
 /// <summary>Items with serial numbers through the real pages (docs/SPRINT-38.md).</summary>
 public sealed partial class PortalManagementPagesTests
 {
+    [Fact]
+    public async Task Serial_numbers_and_warranty_are_asked_for_computers_and_gadgets_only()
+    {
+        const string card = "<h2 class=\"card-title\">Serial numbers and warranty</h2>";
+        const string whenTicked = "class=\"card for-gadgets\"";
+        var b = await SignedInAsync();
+
+        // Adding: in the Store they wait for the tick at Computers and gadgets; in that service they are always there.
+        var store = await b.Client.GetStringAsync("/products/new?service=store");
+        store.ShouldContain("class=\"part for-gadgets\"");
+        store.ShouldContain("name=\"area\" value=\"Gadgets\"");
+        var gadgets = await b.Client.GetStringAsync("/products/new?service=gadgets");
+        gadgets.ShouldContain("name=\"serials\"");
+        gadgets.ShouldNotContain("for-gadgets");
+        (await b.Client.GetStringAsync("/stock/receive?service=store")).ShouldNotContain("name=\"new.serials\"");
+        (await b.Client.GetStringAsync("/stock/receive?service=gadgets")).ShouldContain("name=\"new.serials\"");
+
+        // Editing: the same for a plain item; one that has a warranty keeps showing it, wherever it is used.
+        var coke = await AddCokeAsync(b);
+        var path = $"/products/{coke}?service=store";
+        var page = await b.Client.GetStringAsync(path);
+        page.ShouldContain(whenTicked);
+        await using (var db = factory.OpenAll())
+        {
+            var row = await db.MasterRecords.SingleAsync(x => x.Id == coke);
+            var payload = System.Text.Json.Nodes.JsonNode.Parse(row.Payload)!.AsObject();
+            payload["warrantyMonths"] = 6;
+            payload["warrantyBy"] = "Store";
+            row.Payload = payload.ToJsonString();
+            await db.SaveChangesAsync();
+        }
+
+        page = await b.Client.GetStringAsync(path);
+        page.ShouldContain(card);
+        page.ShouldNotContain("for-gadgets");
+    }
+
     [Fact]
     public async Task Owner_receives_corrects_sends_and_finds_units_with_serial_numbers()
     {
@@ -15,7 +53,7 @@ public sealed partial class PortalManagementPagesTests
             Text(await (await PostAsync(b.Client, path, page, fields)).Content.ReadAsStringAsync());
 
         // The product, with its serial kind and warranty; what was typed stays after a mistake.
-        var page = await b.Client.GetStringAsync("/products/new");
+        var page = await b.Client.GetStringAsync("/products/new?service=gadgets");
         var product = Guid.Parse(FormId().Match(page).Groups[1].Value);
         var fields = new Dictionary<string, string>
         {
@@ -23,11 +61,11 @@ public sealed partial class PortalManagementPagesTests
             ["tax"] = SeedIds.For(b.Tenant, "tax:VAT").ToString(), ["price"] = "20000", ["serials"] = "Serial", ["specs"] = "8 GB", ["wdays"] = "a week", ["wmonths"] = "12",
             ["wby"] = "Supplier",
         };
-        var refused = await SendAsync("/products/new", page, fields);
+        var refused = await SendAsync("/products/new?service=gadgets", page, fields);
         refused.ShouldContain("Type the warranty days and months as whole numbers");
         refused.ShouldContain("<option value=\"Serial\" selected");
         fields["wdays"] = "7";
-        (await PostAsync(b.Client, "/products/new", page, fields)).StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        (await PostAsync(b.Client, "/products/new?service=gadgets", page, fields)).StatusCode.ShouldBe(HttpStatusCode.Redirect);
         var edit = await b.Client.GetStringAsync($"/products/{product}");
         Text(edit).ShouldContain("name=\"wdays\" class=\"input\" inputmode=\"numeric\" value=\"7\"");
 

@@ -95,7 +95,7 @@ public sealed class PortalTransferHandler(IPortalTransferStore store, IPortalRep
     /// <param name="fromId">Null: the page first asks which branch sends.</param>
     public async Task<PortalTransferForm> FormAsync(PortalActor actor, Guid? fromId, BusinessArea? service, CancellationToken ct = default)
     {
-        var items = await stock.ReceiveFormAsync(actor, ct);
+        var items = await stock.ReceiveFormAsync(actor, ct: ct);
         var from = items.Stores.FirstOrDefault(s => s.Id == fromId) ?? (items.Stores.Count == 1 ? items.Stores[0] : null);
         if (from is null)
         {
@@ -142,7 +142,7 @@ public sealed class PortalTransferHandler(IPortalTransferStore store, IPortalRep
             throw new PortalCatalogException("Add at least one item.");
         }
 
-        var lines = await stock.TransferLinesAsync(actor, from, input.Lines, ct);
+        var lines = await stock.TransferLinesAsync(actor, from, to, input.Lines, ct);
         var places = await filters.PlacesAsync(actor, ct);
         var service = places.Checked(input.Service);
         BusinessArea At(Guid product) => places.Of(product, service);

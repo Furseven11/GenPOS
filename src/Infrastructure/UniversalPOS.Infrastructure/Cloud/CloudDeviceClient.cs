@@ -28,6 +28,12 @@ public sealed class CloudDeviceClient(HttpClient http) : ICloudDeviceApi
     public Task<MoveDeviceResponse> MoveAsync(string accessToken, MoveDeviceRequest request, CancellationToken cancellationToken = default) =>
         PostAsync<MoveDeviceResponse>("api/devices/move", request, cancellationToken, accessToken);
 
+    public Task<CheckDeviceCodeResponse> CheckCodeAsync(CheckDeviceCodeRequest request, CancellationToken cancellationToken = default) =>
+        PostAsync<CheckDeviceCodeResponse>("api/devices/code", request, cancellationToken);
+
+    public Task LeaveAsync(string accessToken, LeaveDeviceRequest request, CancellationToken cancellationToken = default) =>
+        PostAsync<LeaveDeviceResponse>("api/devices/leave", request, cancellationToken, accessToken);
+
     public Task ReportProblemsAsync(string accessToken, ReportAppProblemsRequest request, CancellationToken cancellationToken = default) =>
         PostAsync<ReportAppProblemsRequest>("api/devices/problems", request, cancellationToken, accessToken); // the server says back what it wrote down
 

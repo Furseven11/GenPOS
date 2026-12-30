@@ -623,6 +623,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("sku");
 
+                    b.Property<string>("SoldAtKey")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sold_at");
+
                     b.Property<string>("Specs")
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT")

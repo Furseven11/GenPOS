@@ -104,7 +104,7 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
         ?? await db.Products.FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Barcodes.Any(b => b.Code == barcode), cancellationToken);
 
     public async Task<IReadOnlyList<Guid>> ListCategoryIdsAsync(Guid tenantId, ProductType? type, ProductType? exceptType, AreaFilter? area = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, Guid? branch = null)
     {
         var q = db.Products.AsNoTracking().Where(p => p.TenantId == tenantId && p.IsActive);
         if (type is { } t)
@@ -120,6 +120,12 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
         if (area is not null)
         {
             q = q.Where(p => (p.Areas & area.Show) != 0 || (p.Areas & area.Active) == 0);
+        }
+
+        if (branch is { } branchId)
+        {
+            var key = Product.BranchKey(branchId);
+            q = q.Where(p => p.SoldAtKey == null || p.SoldAtKey.Contains(key));
         }
 
         return await q.Select(p => p.CategoryId ?? Guid.Empty).Distinct().ToListAsync(cancellationToken);
@@ -163,6 +169,12 @@ internal sealed class ProductRepository(LocalDbContext db) : IProductRepository
         if (search.ExceptArea is not BusinessArea.None and var notIn)
         {
             q = q.Where(p => (p.Areas & notIn) == 0);
+        }
+
+        if (search.Branch is { } branch)
+        {
+            var key = Product.BranchKey(branch);
+            q = q.Where(p => p.SoldAtKey == null || p.SoldAtKey.Contains(key));
         }
 
         var text = CatalogText.SearchKey(search.Text);

@@ -1,0 +1,47 @@
+@* A long list to choose from, such as categories (docs/SPRINT-46.md). The button opens a pop-up with a search box, where what is inside another shows
+   once that one is opened (js/group-pick.js). The list itself is hidden and keeps the choice; without scripts it is used as it is. *@
+<button type="button" class="input pick-open needs-script" data-group-open="@Id" data-title="@Title" data-search="@Search" data-none="@None" aria-haspopup="dialog">
+    <span class="sr-only">@Title: </span><span class="pick-now@(Now is null ? " pick-none" : null)">@(Now ?? Empty)</span><Icon Name="expand_more" />
+</button>
+<select id="@Id" name="@Name" class="input pick-list" aria-label="@Title">
+    <option value="">@Empty</option>
+    @foreach (var o in Options) { <option value="@o.Id" selected="@(Typed is null && o.Id == Chosen)">@(o.Path ?? o.Name)</option> }
+    @if (Typed is not null) { <option value="new" selected>@Typed</option> }
+</select>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>On top of the pop-up.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>In the empty search box.</summary>
+    [Parameter]
+    public string Search { get; set; } = "Search categories";
+
+    /// <summary>Names with everything above them: "Animal feeds › Hog feeds".</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PortalNamed> Options { get; set; } = [];
+
+    /// <summary>What the box says while nothing is chosen.</summary>
+    [Parameter]
+    public string Empty { get; set; } = string.Empty;
+
+    /// <summary>The first line of the pop-up, to choose nothing.</summary>
+    [Parameter]
+    public string None { get; set; } = string.Empty;
+
+    [Parameter]
+    public Guid? Chosen { get; set; }
+
+    /// <summary>A new name that is not saved yet; it is the chosen one.</summary>
+    [Parameter]
+    public string? Typed { get; set; }
+
+    private string? Now => Typed ?? (Options.FirstOrDefault(o => o.Id == Chosen) is { } one ? one.Path ?? one.Name : null);
+}

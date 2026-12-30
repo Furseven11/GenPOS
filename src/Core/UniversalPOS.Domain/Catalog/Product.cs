@@ -119,6 +119,38 @@ public sealed class Product : AuditableEntity, ITenantOwned
         }
     }
 
+    /// <summary>The branches that sell it (docs/SPRINT-44.md), as ",ID,ID," so a list can be filtered by it; null = all of them, also those added later.</summary>
+    public string? SoldAtKey { get; private set; }
+
+    /// <summary>Empty = every branch.</summary>
+    public IReadOnlyList<Guid> SoldAt => SoldAtKey is null ? [] : SoldAtKey.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Guid.Parse).ToList();
+
+    public bool IsSoldAt(Guid branchId) => SoldAtKey is null || SoldAtKey.Contains(BranchKey(branchId), StringComparison.Ordinal);
+
+    /// <param name="branches">Empty: every branch, also those added later.</param>
+    public void SetSoldAt(IReadOnlyCollection<Guid> branches, DateTimeOffset now)
+    {
+        SoldAtKey = KeyOf(branches);
+        Touch(now);
+    }
+
+    /// <summary>Sync download: the server's choice, for a product that is otherwise up to date here. The version stays, so nothing is uploaded.</summary>
+    public void TakeSoldAt(IReadOnlyCollection<Guid> branches) => SoldAtKey = KeyOf(branches);
+
+    /// <summary>A branch as it stands in <see cref="SoldAtKey"/>: upper case, as SQLite keeps ids.</summary>
+    public static string BranchKey(Guid branchId) => branchId.ToString("D").ToUpperInvariant();
+
+    private static string? KeyOf(IReadOnlyCollection<Guid> branches)
+    {
+        ArgumentNullException.ThrowIfNull(branches);
+        if (branches.Contains(Guid.Empty))
+        {
+            throw new DomainException("Choose the branches that sell this product.");
+        }
+
+        return branches.Count == 0 ? null : $",{string.Join(',', branches.Distinct().Order().Select(BranchKey))},";
+    }
+
     /// <summary>Whether each unit is known by its own serial or IMEI (Sprint 14).</summary>
     public SerialTracking SerialTracking { get; private set; }
 
@@ -325,6 +357,7 @@ public sealed class Product : AuditableEntity, ITenantOwned
             CheckAreas(remoteAreas);
         }
 
+        var soldAt = remote.SoldAt is { } branches ? KeyOf(branches) : SoldAtKey;
         Sku = sku;
         SetDetails(remote.Name, remote.ReceiptName, remote.Type, remote.TaxCategoryId, remote.CategoryId, remote.BrandId, remote.AllowPriceOverride);
         ScPwdQualified = remote.ScPwdQualified;
@@ -336,6 +369,7 @@ public sealed class Product : AuditableEntity, ITenantOwned
         }
 
         Areas = remote.Areas ?? Areas;
+        SoldAtKey = soldAt;
         IsActive = remote.IsActive;
         _units.RemoveAll(u => u.UnitId != BaseUnitId);
         _units.AddRange(units.Select(u => new ProductUnit(u.UnitId, u.QuantityInBase)));
@@ -413,6 +447,7 @@ public sealed class ProductBarcode
 
 /// <summary>The server's copy of a product, as the sync download hands it to <see cref="Product.ApplyRemote"/>.</summary>
 /// <param name="Areas">Null in a copy written by an app from before Sprint 15, which changes nothing.</param>
+/// <param name="SoldAt">The branches that sell it; empty = all of them, null changes nothing.</param>
 public sealed record RemoteProduct(
     string Sku,
     string Name,
@@ -430,7 +465,8 @@ public sealed record RemoteProduct(
     IReadOnlyList<(Guid UnitId, Quantity QuantityInBase)> Units,
     IReadOnlyList<(string Code, Guid UnitId)> Barcodes,
     RemoteGadget? Gadget = null,
-    BusinessArea? Areas = null);
+    BusinessArea? Areas = null,
+    IReadOnlyList<Guid>? SoldAt = null);
 
 /// <summary>Serials, specs and warranty from the server; a copy written by an app from before Sprint 14 has none and changes nothing.</summary>
 public sealed record RemoteGadget(SerialTracking Serials, string? Specs, WarrantyTerms? Warranty);

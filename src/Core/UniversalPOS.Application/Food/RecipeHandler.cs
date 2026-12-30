@@ -44,7 +44,7 @@ public sealed class RecipeHandler(
     internal async Task<IReadOnlyList<RecipeRow>> RowsAsync(Actor actor, string? text, bool withCost, CancellationToken ct)
     {
         var menu = await products.SearchAsync(new ProductSearch(actor.TenantId, string.IsNullOrWhiteSpace(text) ? null : text.Trim(), null, false,
-            FoodHandler.MaxMenuItems, ProductType.Menu), ct);
+            FoodHandler.MaxMenuItems, ProductType.Menu, Branch: actor.BranchId), ct);
         var saved = (await recipes.ListAsync(actor.TenantId, ct)).ToDictionary(r => (r.ProductId, r.UnitId), r => r.Lines);
         var unitMap = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id);
         var ingredientIds = saved.Values.SelectMany(l => l).Select(l => l.ProductId).Distinct().ToList();
@@ -98,12 +98,16 @@ public sealed class RecipeHandler(
                 .ToList(),
             isSize && lines.Count == 0 && saved.GetValueOrDefault(product.BaseUnitId) is { Count: > 0 }
                 ? "This size has no recipe of its own, so it uses the recipe for all sizes. Add ingredients here to give it its own."
-                : null);
+                : null)
+        {
+            Areas = product.Areas & (BusinessArea.Carinderia | BusinessArea.FastFood),
+        };
     }
 
     /// <summary>Stock products to pick as an ingredient.</summary>
+    /// <param name="area">Only what these services use; null = every stock product.</param>
     public async Task<IReadOnlyList<IngredientView>> FindIngredientsAsync(string? text, CancellationToken cancellationToken = default,
-        IReadOnlyCollection<Guid>? categoryIds = null)
+        IReadOnlyCollection<Guid>? categoryIds = null, BusinessArea? area = null)
     {
         var actor = await authorization.EnsureAsync(Permissions.CatalogManage, null, cancellationToken);
         var clean = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
@@ -113,7 +117,8 @@ public sealed class RecipeHandler(
         }
 
         var found = await products.SearchAsync(new ProductSearch(actor.TenantId, clean, null, false, categoryIds is null ? 20 : 100, ProductType.Stock,
-            CategoryIds: categoryIds), cancellationToken);
+            Area: area is { } show ? new AreaFilter(show, Catalog.BusinessAreas.Active(await licences.ModulesAsync(foodSettings, actor.TenantId, cancellationToken))) : null,
+            CategoryIds: categoryIds, Branch: actor.BranchId), cancellationToken);
         var unitList = await units.ListAsync(actor.TenantId, cancellationToken);
         var costs = await CostsAsync(actor, found.Select(p => p.Id).ToList(), cancellationToken);
         return found.Select(p =>

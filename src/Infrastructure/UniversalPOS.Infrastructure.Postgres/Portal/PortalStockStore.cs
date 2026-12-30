@@ -87,6 +87,7 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
         {
             ProductId = g.Key, Services = g.Count(), OnHand = g.Sum(b => b.OnHand), Value = g.Sum(b => b.OnHand * b.AverageCost), HighestCost = g.Max(b => b.AverageCost),
         });
+        var notSold = query.NotSoldHere.ToArray();
         var levels = set.GroupBy(l => l.ProductId).Select(g => new { ProductId = g.Key, ReorderLevel = g.Sum(l => l.ReorderLevel) });
         return
         from p in PortalCatalogStore.Matching(db.Products.AsNoTracking().Where(p => p.TenantId == tenantId && p.Type == "Stock"), query)
@@ -96,7 +97,7 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
         from l in ls.DefaultIfEmpty()
         join u in db.Units.AsNoTracking() on p.BaseUnitId equals u.Id into us
         from u in us.DefaultIfEmpty()
-        where p.IsActive || ((decimal?)b.OnHand ?? 0) != 0 // a missing group is NULL; comparing the group itself has no SQL
+        where (p.IsActive && !notSold.Contains(p.Id)) || ((decimal?)b.OnHand ?? 0) != 0 // a missing group is NULL; comparing the group itself has no SQL
         select new Row
         {
             Id = p.Id, Sku = p.Sku, Name = p.Name, Unit = u == null ? null : u.Code, IsActive = p.IsActive, OnHand = (decimal?)b.OnHand ?? 0,

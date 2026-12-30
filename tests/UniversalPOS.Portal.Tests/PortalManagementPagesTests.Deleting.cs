@@ -26,14 +26,14 @@ public sealed partial class PortalManagementPagesTests
 
     private static async Task<Guid> AddProductAsync(Business b, string sku, string name, Dictionary<string, string>? more = null)
     {
-        var page = await b.Client.GetStringAsync("/products/new");
+        var page = await b.Client.GetStringAsync("/products/new?service=store");
         var id = Guid.Parse(FormId().Match(page).Groups[1].Value);
         var fields = new Dictionary<string, string>(more ?? [])
         {
             ["_handler"] = "newproduct", ["id"] = id.ToString(), ["sku"] = sku, ["name"] = name, ["type"] = "Stock", ["unit"] = SeedIds.For(b.Tenant, "unit:PC").ToString(),
             ["tax"] = SeedIds.For(b.Tenant, "tax:VAT").ToString(), ["price"] = "25",
         };
-        var added = await PostAsync(b.Client, "/products/new", page, fields);
+        var added = await PostAsync(b.Client, "/products/new?service=store", page, fields);
         added.StatusCode.ShouldBe(HttpStatusCode.Redirect, Regex.Match(await added.Content.ReadAsStringAsync(), "role=\"alert\">([^<]*)").Groups[1].Value);
         return id;
     }
@@ -67,7 +67,7 @@ public sealed partial class PortalManagementPagesTests
         var edit = Text(await b.Client.GetStringAsync($"/products/{item}"));
         edit.ShouldMatch("selected[^>]*>Coca-Cola<|<option[^>]*selected[^>]*>Coca-Cola");
         await SaveAsync("product-edit-delete", edit);
-        await SaveAsync("product-new-brand", await b.Client.GetStringAsync("/products/new"));
+        await SaveAsync("product-new-brand", await b.Client.GetStringAsync("/products/new?service=store"));
 
         var list = Text(await b.Client.GetStringAsync("/categories"));
         list.ShouldMatch($"data-under=\"{drinks}\">\\s*<td class=\"step-1\">\\s*<a class=\"row-link\"[^>]*>Cola");

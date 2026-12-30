@@ -15,11 +15,6 @@
     </div>
 </div>
 
-@if (Error is not null)
-{
-    <p class="alert alert--error" role="alert">@Error</p>
-}
-
 @if (Form is { } f)
 {
     @if (f.Units.Count == 0)
@@ -28,184 +23,199 @@
         return;
     }
 
-    <form method="post" @formname="newproduct" @onsubmit="AddAsync" class="form form--page form--split">
+    @* Asked in steps in the pop-up (js/steps.js), all on one page without it. Every service has its own Add product, so it is never asked here. *@
+    <PopupHead Title="@(Here.InOne ? $"Add product to {Here.Name}" : "Add product")" Size="steps">Every counter that sells it has it within moments while online, or on its next sync.</PopupHead>
+    <form method="post" @formname="newproduct" @onsubmit="AddAsync" class="form form--page steps-form pick-service @Fixed(f)" data-popup-part data-steps data-step-on="@StepOn">
         <AntiforgeryToken />
         <input type="hidden" name="id" value="@ProductId" />
-        <section class="card">
-            <h2 class="card-title">Details</h2>
-            <label class="field">
-                <span class="field-label">Name</span>
-                <input name="name" class="input" value="@Typed("name")" maxlength="120" required autocomplete="off" />
-            </label>
-            <label class="field">
-                <span class="field-label">Name on the receipt (optional, up to 32 characters)</span>
-                <input name="receiptName" class="input" value="@Typed("receiptName")" maxlength="32" autocomplete="off" />
-            </label>
-            <label class="field">
-                <span class="field-label">SKU</span>
-                <input name="sku" class="input" value="@(Typed("sku") ?? f.Sku)" maxlength="40" required autocomplete="off" />
-            </label>
-            <label class="field">
-                <span class="field-label">Kind</span>
-                <select name="type" class="input">
-                    <option value="Stock" selected="@Chosen("type", "Stock", !InFood)">Stock item (counted)</option>
-                    <option value="NonStock" selected="@Chosen("type", "NonStock")">Sold but not counted</option>
-                    <option value="Service" selected="@Chosen("type", "Service")">Service</option>
-                    @if (f.Areas.Any(a => a.Area is BusinessArea.Carinderia or BusinessArea.FastFood) && (!Here.InOne || InFood))
-                    {
-                        <option value="Menu" selected="@Chosen("type", "Menu", InFood)">Menu item (dish or drink)</option>
-                    }
-                </select>
-            </label>
-            <label class="field">
-                <span class="field-label">Category</span>
-                <select name="category" class="input">
-                    <option value="">No category</option>
-                    <CategoryOptions Categories="f.Categories" Here="UsedHere" Title="@Here.Name" Chosen="@(Guid.TryParse(Typed("category"), out var picked) ? picked : null)" />
-                </select>
-            </label>
-            <label class="field">
-                <span class="field-label">Or a new category</span>
-                <input name="newCategory" class="input" value="@Typed("newCategory")" maxlength="100" autocomplete="off" />
-            </label>
-            <label class="field">
-                <span class="field-label">Brand</span>
-                <select name="brand" class="input">
-                    <option value="">No brand</option>
-                    @foreach (var b in f.Brands)
-                    {
-                        <option value="@b.Id" selected="@Chosen("brand", b.Id.ToString())">@b.Name</option>
-                    }
-                </select>
-            </label>
-            <label class="field">
-                <span class="field-label">Or a new brand</span>
-                <input name="newBrand" class="input" value="@Typed("newBrand")" maxlength="100" autocomplete="off" />
-            </label>
-            <label class="field">
-                <span class="field-label">Tax</span>
-                <select name="tax" class="input">
-                    @foreach (var t in f.Taxes)
-                    {
-                        <option value="@t.Id" selected="@Chosen("tax", t.Id.ToString(), t.Code == DefaultTaxCategories.Vat)">@t.Name</option>
-                    }
-                </select>
-            </label>
-            @if (Here.InOne)
-            {
-                <fieldset class="field field--set">
-                    <legend class="field-label">Also used in</legend>
-                    @foreach (var a in f.Areas.Where(a => a.Area != Here.Service))
-                    {
-                        <label class="check"><input type="checkbox" name="area" value="@a.Area" checked="@IsTicked("area", a.Area.ToString())" /> <span>@a.Name</span></label>
-                    }
-                    <p class="muted small">It shows there with 0 stock until you transfer or receive some, at the same price until you set another one there.</p>
-                </fieldset>
-            }
-            else if (f.Areas.Count > 1)
-            {
-                <fieldset class="field field--set">
-                    <legend class="field-label">Show it under (none ticked: the usual place for its kind)</legend>
-                    @foreach (var a in f.Areas)
-                    {
-                        <label class="check"><input type="checkbox" name="area" value="@a.Area" checked="@IsTicked("area", a.Area.ToString())" /> <span>@a.Name</span></label>
-                    }
-                </fieldset>
-            }
-            <label class="check">
-                <input type="checkbox" name="override" value="true" checked="@IsTicked("override", "true")" />
-                <span>Cashiers may change its price on the counter</span>
-            </label>
-        </section>
-
-        <div class="form-column">
-        @if (f.Areas.Any(a => a.Area == BusinessArea.Gadgets) && !InFood)
+        @if (Error is not null)
         {
-            <section class="card">
-                <h2 class="card-title">Serial numbers and warranty</h2>
-                <GadgetFields Again="Again ? Http.Request.Form : null" />
+            <p class="alert alert--error" role="alert">@Error</p>
+        }
+        <section class="card step-main" data-step="About the product">
+            <h2 class="card-title page-only">About the product</h2>
+            <div class="step-grid">
+                <label class="field wide-2">
+                    <span class="field-label">Name</span>
+                    <input name="name" class="input" value="@Typed("name")" maxlength="120" required autocomplete="off" data-name />
+                </label>
+                <div class="field more-food">
+                    <label class="field-label" for="new-barcode">Barcode (optional)</label>
+                    <span class="with-scan">
+                        <input id="new-barcode" name="barcode" class="input" value="@Typed("barcode")" maxlength="48" autocomplete="off" placeholder="Scan or type" data-next />
+                        <button type="button" class="scan-into" data-scan-into="new-barcode" aria-label="Scan with the camera" hidden><Icon Name="scan" /></button>
+                    </span>
+                </div>
+                <GroupPick Kind="category" Label="Category (optional)" Name="category" NewName="newCategory" Empty="Select category" Options="Categories" Chosen="@Picked("category")" Typed="@Typed("newCategory")" />
+                @if (!Food(f))
+                {
+                    <GroupPick Kind="brand" Label="Brand (optional)" Name="brand" NewName="newBrand" Empty="Select brand" Options="Brands" Chosen="@Picked("brand")" Typed="@Typed("newBrand")" />
+                    <label class="field">
+                        <span class="field-label">Counted and sold by</span>
+                        <select name="unit" class="input">
+                            @foreach (var u in f.Units)
+                            {
+                                <option value="@u.Id" selected="@Chosen("unit", u.Id.ToString(), u.Code == "PC")">@u.Name (@u.Code)</option>
+                            }
+                        </select>
+                    </label>
+                }
+                <label class="field">
+                    <span class="field-label">Price (₱, VAT included)</span>
+                    <input name="price" class="input" inputmode="decimal" value="@Typed("price")" placeholder="0.00" required autocomplete="off" />
+                </label>
+                @if (HasGadgets(f))
+                {
+                    <div class="part @ForGadgets(f)">
+                        <h3 class="field-label step-line-title">Serial numbers and warranty</h3>
+                        <GadgetFields Again="Again ? Http.Request.Form : null" />
+                    </div>
+                }
+            </div>
+            <label class="more-toggle">
+                <input type="checkbox" name="more" value="1" class="sr-only" checked="@IsTicked("more", "1")" />
+                <span>More details</span><Icon Name="expand_more" />
+            </label>
+            <div class="step-grid more">
+                <label class="field">
+                    <span class="field-label">Name on the receipt</span>
+                    <input name="receiptName" class="input" value="@Typed("receiptName")" maxlength="32" autocomplete="off" placeholder="Same as the name" data-receipt-name />
+                </label>
+                <label class="field">
+                    <span class="field-label">SKU</span>
+                    <input name="sku" class="input" value="@(Typed("sku") ?? f.Sku)" maxlength="40" required autocomplete="off" />
+                </label>
+                @if (!Food(f))
+                {
+                    <label class="field">
+                        <span class="field-label">Kind</span>
+                        <select name="type" class="input">
+                            <option value="Stock" selected="@Chosen("type", "Stock")">Stock item (counted)</option>
+                            <option value="NonStock" selected="@Chosen("type", "NonStock")">Sold but not counted</option>
+                            <option value="Service" selected="@Chosen("type", "Service")">Service</option>
+                        </select>
+                    </label>
+                }
+                else
+                {
+                    <label class="field">
+                        <span class="field-label">Kind</span>
+                        <select name="type" class="input">
+                            <option value="Menu" selected="@Chosen("type", "Menu")">Menu item (dish or drink)</option>
+                            <option value="Stock" selected="@Chosen("type", "Stock")">Ingredient or stock item (counted)</option>
+                            <option value="NonStock" selected="@Chosen("type", "NonStock")">Sold but not counted</option>
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span class="field-label">Counted and sold by</span>
+                        <select name="unit" class="input">
+                            @foreach (var u in f.Units)
+                            {
+                                <option value="@u.Id" selected="@Chosen("unit", u.Id.ToString(), u.Id == ServingUnit(f))">@u.Name (@u.Code)</option>
+                            }
+                        </select>
+                    </label>
+                }
+                <label class="field">
+                    <span class="field-label">Tax</span>
+                    <select name="tax" class="input">
+                        @foreach (var t in f.Taxes)
+                        {
+                            <option value="@t.Id" selected="@Chosen("tax", t.Id.ToString(), t.Code == DefaultTaxCategories.Vat)">@t.Name</option>
+                        }
+                    </select>
+                </label>
+                <label class="check">
+                    <input type="checkbox" name="override" value="true" checked="@IsTicked("override", "true")" />
+                    <span>Cashiers may change its price on the counter</span>
+                </label>
+                @if (Here.InOne)
+                {
+                    <fieldset class="field field--set wide-all">
+                        <legend class="field-label">Also used in (optional)</legend>
+                        <div class="checks">
+                            @foreach (var a in f.Areas.Where(a => a.Area != Here.Service))
+                            {
+                                <label class="check"><input type="checkbox" name="area" value="@a.Area" checked="@IsTicked("area", a.Area.ToString())" /> <span>@a.Name</span></label>
+                            }
+                        </div>
+                        <p class="muted small">It shows there with 0 stock until you transfer or receive some, at the same price until you set another one there.</p>
+                    </fieldset>
+                }
+                <div class="wide-all">
+                    <h3 class="field-label">Opening stock@(f.Stores.Count > 1 ? " and own price of a branch" : string.Empty) (optional)</h3>
+                    <p class="muted small">Opening stock is what is on the shelf now, for stock items.@(f.Stores.Count > 1 ? " Leave a price empty to use the price above." : string.Empty)@if (HasGadgets(f)) { <span class="@ForGadgets(f)"> Its serial numbers are added after this, on the item's stock page.</span> }</p>
+                    <div class="table-wrap">
+                        <table class="table table--form">
+                            <thead><tr><th scope="col">Branch</th>@if (f.Stores.Count > 1) { <th scope="col" class="num">Own price (₱)</th> }<th scope="col" class="num">Opening stock</th><th scope="col" class="num">Cost of one (₱)</th></tr></thead>
+                            <tbody>
+                                @foreach (var s in f.Stores)
+                                {
+                                    <tr>
+                                        <td>@s.Name</td>
+                                        @if (f.Stores.Count > 1) { <td data-label="Own price (₱)" class="num"><input name="@($"price.{s.Id}")" class="input input--num" inputmode="decimal" value="@Typed($"price.{s.Id}")" aria-label="@($"Price at {s.Name}")" /></td> }
+                                        <td data-label="Opening stock" class="num"><input name="@($"open.{s.Id}")" class="input input--num" inputmode="decimal" value="@Typed($"open.{s.Id}")" aria-label="@($"Opening stock at {s.Name}")" /></td>
+                                        <td data-label="Cost of one (₱)" class="num"><input name="@($"cost.{s.Id}")" class="input input--num" inputmode="decimal" value="@Typed($"cost.{s.Id}")" aria-label="@($"Cost at {s.Name}")" /></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                @if (!Food(f))
+                {
+                    <div class="wide-all">
+                        <h3 class="field-label">Quantity prices (optional)</h3>
+                        <p class="muted small">Cheaper when a customer buys more, in all branches. For a pack, add the pack below too.</p>
+                        <QuantityPriceLines Units="BreakUnits(f)" Lines="Again ? BreakLines.Typed(Http.Request.Form) : []" />
+                    </div>
+                }
+                <div class="wide-all">
+                    <h3 class="field-label">Packs (optional)</h3>
+                    <p class="muted small">Other sizes sold from the same stock, such as @ServiceWords.Packs(Service(f)).</p>
+                    <div class="table-wrap">
+                        <table class="table table--form">
+                            <thead><tr><th scope="col">Pack</th><th scope="col" class="num">Holds</th><th scope="col" class="num">Price (₱)</th><th scope="col">Barcode</th></tr></thead>
+                            <tbody>
+                                @for (var i = 0; i < PackRows; i++)
+                                {
+                                    var n = i;
+                                    <tr>
+                                        <td>
+                                            <select name="@($"pack.unit.{n}")" class="input" aria-label="Pack">
+                                                <option value="">None</option>
+                                                @foreach (var u in f.Units)
+                                                {
+                                                    <option value="@u.Id" selected="@Chosen($"pack.unit.{n}", u.Id.ToString())">@u.Name (@u.Code)</option>
+                                                }
+                                            </select>
+                                        </td>
+                                        <td data-label="Holds" class="num"><input name="@($"pack.holds.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"pack.holds.{n}")" placeholder="e.g. 24" aria-label="How many it holds" /></td>
+                                        <td data-label="Price (₱)" class="num"><input name="@($"pack.price.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"pack.price.{n}")" placeholder="0.00" aria-label="Price of the pack" /></td>
+                                        <td data-label="Barcode"><input name="@($"pack.code.{n}")" class="input" value="@Typed($"pack.code.{n}")" maxlength="48" autocomplete="off" data-next aria-label="Barcode of the pack" /></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+        @if (f.Stores.Count > 1)
+        {
+            <section class="card" data-step="Which branches sell it?">
+                <h2 class="card-title page-only">Which branches sell it?</h2>
+                <BranchPick Stores="f.Stores" Again="Again ? Http.Request.Form : null" />
             </section>
         }
-        <section class="card">
-            <h2 class="card-title">Unit and price</h2>
-            <label class="field">
-                <span class="field-label">Counted and sold by</span>
-                <select name="unit" class="input">
-                    @foreach (var u in f.Units)
-                    {
-                        <option value="@u.Id" selected="@Chosen("unit", u.Id.ToString(), u.Code == "PC")">@u.Name (@u.Code)</option>
-                    }
-                </select>
-            </label>
-            <label class="field">
-                <span class="field-label">Price, all branches (₱, VAT included)</span>
-                <input name="price" class="input" inputmode="decimal" value="@Typed("price")" placeholder="0.00" required autocomplete="off" />
-            </label>
-            <label class="field">
-                <span class="field-label">Barcode (optional)</span>
-                <input name="barcode" class="input" value="@Typed("barcode")" maxlength="48" autocomplete="off" data-next />
-            </label>
-            <h3 class="field-label">By branch</h3>
-            <p class="muted small">Leave a price empty to use the all-branches price. Opening stock is what is on the shelf now@(Here.InOne ? " in " + Here.Name : string.Empty), for stock items.@(f.Areas.Any(a => a.Area == BusinessArea.Gadgets) ? " Its serial numbers are added after this, on the item's stock page." : string.Empty)</p>
-            <div class="table-wrap">
-                <table class="table table--form">
-                    <thead><tr><th scope="col">Branch</th><th scope="col" class="num">Own price (₱)</th><th scope="col" class="num">Opening stock</th><th scope="col" class="num">Cost of one (₱)</th></tr></thead>
-                    <tbody>
-                        @foreach (var s in f.Stores)
-                        {
-                            <tr>
-                                <td>@s.Name</td>
-                                <td data-label="Own price (₱)" class="num"><input name="@($"price.{s.Id}")" class="input input--num" inputmode="decimal" value="@Typed($"price.{s.Id}")" aria-label="@($"Price at {s.Name}")" /></td>
-                                <td data-label="Opening stock" class="num"><input name="@($"open.{s.Id}")" class="input input--num" inputmode="decimal" value="@Typed($"open.{s.Id}")" aria-label="@($"Opening stock at {s.Name}")" /></td>
-                                <td data-label="Cost of one (₱)" class="num"><input name="@($"cost.{s.Id}")" class="input input--num" inputmode="decimal" value="@Typed($"cost.{s.Id}")" aria-label="@($"Cost at {s.Name}")" /></td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-        <section class="card">
-            <h2 class="card-title">Quantity prices (optional)</h2>
-            <p class="muted small">Cheaper when a customer buys more, in all branches. For a pack, add the pack below too.</p>
-            <QuantityPriceLines Units="BreakUnits(f)" Lines="Again ? BreakLines.Typed(Http.Request.Form) : []" />
-        </section>
-        </div>
-
-        <section class="card span-all">
-            <h2 class="card-title">Packs (optional)</h2>
-            <p class="muted small">Other sizes sold from the same stock, such as 1 box of 24 or 1 sack of 50 kilos.</p>
-            <div class="table-wrap">
-                <table class="table table--form">
-                    <thead><tr><th scope="col">Pack</th><th scope="col" class="num">Holds</th><th scope="col" class="num">Price (₱)</th><th scope="col">Barcode</th></tr></thead>
-                    <tbody>
-                        @for (var i = 0; i < PackRows; i++)
-                        {
-                            var n = i;
-                            <tr>
-                                <td>
-                                    <select name="@($"pack.unit.{n}")" class="input" aria-label="Pack">
-                                        <option value="">None</option>
-                                        @foreach (var u in f.Units)
-                                        {
-                                            <option value="@u.Id" selected="@Chosen($"pack.unit.{n}", u.Id.ToString())">@u.Name (@u.Code)</option>
-                                        }
-                                    </select>
-                                </td>
-                                <td data-label="Holds" class="num"><input name="@($"pack.holds.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"pack.holds.{n}")" placeholder="e.g. 24" aria-label="How many it holds" /></td>
-                                <td data-label="Price (₱)" class="num"><input name="@($"pack.price.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"pack.price.{n}")" placeholder="0.00" aria-label="Price of the pack" /></td>
-                                <td data-label="Barcode"><input name="@($"pack.code.{n}")" class="input" value="@Typed($"pack.code.{n}")" maxlength="48" autocomplete="off" data-next aria-label="Barcode of the pack" /></td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </section>
-        <div class="button-row savebar">
-            <button type="submit" class="btn btn-primary">Add product</button>
-            <a class="btn btn-secondary" href="@Here.To("products")">Cancel</a>
+        <div class="button-row form-foot">
+            <button type="button" class="btn btn-secondary" data-step-back hidden>Back</button>
+            <a class="btn btn-secondary" href="@Here.To("products")" data-popup-cancel>Cancel</a>
+            <button type="button" class="btn btn-primary" data-step-next hidden>Next</button>
+            <button type="submit" class="btn btn-primary" data-step-send>Add product</button>
         </div>
     </form>
+    <ScanCamera />
 }
 
 @code {
@@ -226,24 +236,50 @@
 
     private string? Error { get; set; }
 
-    /// <summary>The categories the service uses, offered first.</summary>
-    private IReadOnlySet<Guid>? UsedHere { get; set; }
+    /// <summary>Only what the open service offers.</summary>
+    private IReadOnlyList<PortalNamed> Categories { get; set; } = [];
 
-    /// <summary>In a food service a new product is usually a dish or a drink.</summary>
-    private bool InFood => Here.InOne && Here.Service is BusinessArea.Carinderia or BusinessArea.FastFood;
+    private IReadOnlyList<PortalNamed> Brands { get; set; } = [];
+
+    /// <summary>The step to open after an error: the branches when none was ticked.</summary>
+    private string? StepOn { get; set; }
+
+    /// <summary>The service it is added in: the one that is open, or the only one of the business.</summary>
+    private BusinessArea? Service(PortalProductForm f) => Here.InOne ? Here.Service : f.Areas.Count == 1 ? f.Areas[0].Area : null;
+
+    private bool Food(PortalProductForm f) => Service(f) is BusinessArea.Carinderia or BusinessArea.FastFood;
+
+    private string? Fixed(PortalProductForm f) => Food(f) ? "is-food" : Service(f) == BusinessArea.Gadgets ? "is-gadgets" : null;
+
+    private static Guid? ServingUnit(PortalProductForm f) => (f.Units.FirstOrDefault(u => u.Code == "ORDER") ?? f.Units.FirstOrDefault(u => u.Code == "PC"))?.Id;
 
     protected override async Task OnInitializedAsync()
     {
+        if (Here.Many && Here.Service is null) // an old address: a product is added inside its service
+        {
+            Nav.NavigateTo("products");
+            return;
+        }
+
         var actor = (await Auth).User.Actor();
-        (Form, UsedHere) = (await Handler.FormAsync(actor), await Groups.IdsAsync(actor, Here.Service));
+        Form = await Handler.FormAsync(actor);
+        var offer = await Groups.OfferAsync(actor, Here.Service);
+        (Categories, Brands) = (offer.Of(PortalGroupKind.Category, Form.Categories), offer.Of(PortalGroupKind.Brand, Form.Brands));
     }
 
     private static List<(string, string)> BreakUnits(PortalProductForm f) =>
         [(string.Empty, "The unit above"), .. f.Units.Select(u => (u.Id.ToString(), $"{u.Name} ({u.Code})"))];
 
+    private static bool HasGadgets(PortalProductForm f) => f.Areas.Any(a => a.Area == BusinessArea.Gadgets);
+
+    /// <summary>Serial numbers and warranty are for Computers and gadgets: elsewhere they show only once that service is ticked too.</summary>
+    private string? ForGadgets(PortalProductForm f) => Service(f) == BusinessArea.Gadgets ? null : "for-gadgets";
+
     private bool Again => HttpMethods.IsPost(Http.Request.Method);
 
     private string? Typed(string key) => Again && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
+
+    private Guid? Picked(string key) => Guid.TryParse(Typed(key), out var id) ? id : null;
 
     private bool Chosen(string key, string value, bool usual = false) => Typed(key) is { } typed ? typed == value : usual && !Again;
 
@@ -253,6 +289,7 @@
     {
         var form = Http.Request.Form;
         ProductId = Guid.TryParse(form["id"], out var id) ? id : ProductId;
+        var (service, food) = (Here.InOne ? Here.Service : null, Food(Form!));
         try
         {
             var stores = Form!.Stores;
@@ -286,17 +323,25 @@
             }
 
             var areas = form["area"].Aggregate(BusinessArea.None, (all, a) => Enum.TryParse<BusinessArea>(a, out var one) ? all | one : all);
-            areas = Here.InOne ? areas | Here.Service!.Value : areas;
+            areas |= service ?? BusinessArea.None;
+            var gadget = areas == BusinessArea.None || areas.HasFlag(BusinessArea.Gadgets) ? GadgetFields.Read(form) : null;
+            var (all, chosen) = BranchPick.Read(form);
+            if (chosen is { Count: 0 })
+            {
+                StepOn = "Which branches sell it?";
+            }
+
             await Handler.CreateAsync((await Auth).User.Actor(), new PortalProductNew(ProductId, form["sku"].ToString(), form["name"].ToString(), Typed("receiptName"),
                 Enum.TryParse<ProductType>(form["type"], out var type) && Enum.IsDefined(type) ? type : ProductType.Stock, Read("unit"), Read("tax"),
                 Guid.TryParse(form["category"], out var category) ? category : null, Typed("newCategory"), areas == BusinessArea.None ? null : areas,
                 form["override"].ToString() == "true", Typed("barcode"), FormNumbers.Money(form["price"], "the price"), prices, packs, openings,
-                Guid.TryParse(form["brand"], out var brand) ? brand : null, Typed("newBrand"),
-                BreakLines.Read(form, Read("unit")), GadgetFields.Read(form), Here.Service));
+                !food && Guid.TryParse(form["brand"], out var brand) ? brand : null, food ? null : Typed("newBrand"),
+                food ? [] : BreakLines.Read(form, Read("unit")), gadget, service, all ? null : chosen));
         }
         catch (PortalCatalogException ex)
         {
             Error = ex.Message;
+            StepOn ??= "About the product";
             return;
         }
 

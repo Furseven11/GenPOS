@@ -43,8 +43,9 @@ public interface IStockRepository
     Task<StockQueryResult> QueryStockAsync(StockQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>Active stock-type products of the business, ordered by name; only <paramref name="productIds"/> when given.</summary>
+    /// <param name="branch">Only what this branch sells or still has in stock; null = every branch's.</param>
     Task<IReadOnlyList<StockItem>> ListStockItemsAsync(Guid tenantId, IReadOnlyCollection<Guid>? productIds,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, Guid? branch = null);
 
     /// <summary>Includes a balance staged in the current unit of work.</summary>
     Task<StockBalance?> GetBalanceAsync(Guid branchId, Guid productId, BusinessArea area, CancellationToken cancellationToken = default);

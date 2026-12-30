@@ -187,12 +187,6 @@ public sealed class ChromeLayout : Grid
             ApplyLayout(lastWide);
         }
 
-        // First screen after sign-in: start hidden and fade in once it is loaded (no flash of an empty frame).
-        if (chrome.PlayEntrance)
-        {
-            Opacity = 0;
-        }
-
         var startWidth = Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Width ?? 0;
         ApplySearchLayout(startWidth <= 0 || startWidth >= InlineSearchWidth);
 
@@ -219,11 +213,9 @@ public sealed class ChromeLayout : Grid
         AppChrome.Current?.StartClock(Dispatcher);
         if (AppChrome.Current is { } chrome)
         {
-            if (chrome.PlayEntrance)
+            if (chrome.IsFresh)
             {
-                // Sign-in already loaded the user, store and rights; just show the screen.
-                chrome.PlayEntrance = false;
-                await Motion.EnterAsync(this);
+                chrome.IsFresh = false;
                 return;
             }
 

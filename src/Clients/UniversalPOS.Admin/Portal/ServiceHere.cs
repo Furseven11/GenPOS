@@ -16,6 +16,9 @@ public sealed record ServiceHere(BusinessArea? Service, IReadOnlyList<BusinessAr
     /// <summary>In one of several services, so the page says which.</summary>
     public bool InOne => Many && Service is not null;
 
+    /// <summary>The service whose forms are shown: the open one, or the only one of the business.</summary>
+    public BusinessArea? Only => Service ?? (Services.Count == 1 ? Services[0] : null);
+
     public string Name => Service is { } s ? BusinessAreas.Title(s) : string.Empty;
 
     public IEnumerable<BusinessArea> Others => Services.Where(s => s != Service);

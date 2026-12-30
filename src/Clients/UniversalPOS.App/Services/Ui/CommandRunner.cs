@@ -50,6 +50,13 @@ public sealed class CommandRunner(
         }
     }
 
+    /// <summary>
+    /// Like <see cref="RunAsync{T}"/>, away from the screen's thread. SQLite does its work synchronously even through async calls, so a screen that
+    /// reads a lot would otherwise stand still, or not even be drawn, until everything is read. Not for commands that touch the screen.
+    /// </summary>
+    public Task<(T? Value, string? Error)> ReadAsync<T>(Func<IServiceProvider, Task<T>> command) =>
+        RunAsync((sp, _) => Task.Run(() => command(sp)));
+
     /// <summary>Runs a command that returns a value. On failure, Value is default and Error says why.</summary>
     public async Task<(T? Value, string? Error)> RunAsync<T>(Func<IServiceProvider, Guid?, Task<T>> command)
     {

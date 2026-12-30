@@ -81,9 +81,9 @@ internal sealed partial class FakeStore : IUnitRepository, ICategoryRepository, 
         Task.FromResult(Products.FirstOrDefault(p => p.TenantId == tenantId && p.Barcodes.Any(b => b.Code == barcode)));
 
     public Task<IReadOnlyList<Guid>> ListCategoryIdsAsync(Guid tenantId, ProductType? type, ProductType? exceptType, AreaFilter? area = null,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default, Guid? branch = null) =>
         Task.FromResult<IReadOnlyList<Guid>>(Products
-            .Where(p => p.TenantId == tenantId && p.IsActive)
+            .Where(p => p.TenantId == tenantId && p.IsActive && (branch is null || p.IsSoldAt(branch.Value)))
             .Where(p => (type is null || p.Type == type) && (exceptType is null || p.Type != exceptType) && area?.Includes(p.Areas) != false)
             .Select(p => p.CategoryId ?? Guid.Empty).Distinct().ToList());
 
@@ -97,6 +97,7 @@ internal sealed partial class FakeStore : IUnitRepository, ICategoryRepository, 
             .Where(p => search.Type is null || p.Type == search.Type)
             .Where(p => search.ExceptType is null || p.Type != search.ExceptType)
             .Where(p => search.Area?.Includes(p.Areas) != false && (p.Areas & search.ExceptArea) == 0)
+            .Where(p => search.Branch is null || p.IsSoldAt(search.Branch.Value))
             .Where(p => string.IsNullOrEmpty(text) || p.SearchKey.Contains(text, StringComparison.Ordinal))
             .OrderBy(p => p.Name, StringComparer.Ordinal)
             .Take(search.Take)

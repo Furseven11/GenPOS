@@ -159,7 +159,7 @@ public sealed partial class StockCountViewModel(CommandRunner runner, INavigator
             return;
         }
 
-        var hit = await RunAsync((sp, _) => sp.GetRequiredService<ProductLookup>().FindByBarcodeAsync(text));
+        var hit = await RunAsync((sp, _) => sp.GetRequiredService<ProductLookup>().FindByBarcodeAsync(text, anywhere: true));
         if (hit is not null && _all.FirstOrDefault(l => l.ProductId == hit.ProductId) is { } line)
         {
             Filter = line.Name;

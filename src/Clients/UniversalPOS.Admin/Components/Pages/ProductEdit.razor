@@ -23,7 +23,7 @@ else if (Product is { } p)
 
     @if (Saved || Added)
     {
-        <p class="alert alert--ok" role="status"><Icon Name="success" /> @(Added ? "Product added." : "Saved.") Online counters have it within moments.</p>
+        <p class="alert alert--ok" role="status" data-popup-done><Icon Name="success" /> @(Added ? "Product added." : "Saved.") Online counters have it within moments.</p>
     }
 
     @if (Error is not null)
@@ -33,18 +33,18 @@ else if (Product is { } p)
 
     <ProductPictureCard ProductId="p.Id" Name="@p.Name" />
 
-    <form method="post" @formname="product" @onsubmit="SaveAsync" class="form form--page form--split">
+    <form method="post" @formname="product" @onsubmit="SaveAsync" class="form form--page form--split pick-service">
         <AntiforgeryToken />
         <input type="hidden" name="version" value="@p.RowVersion" />
         <section class="card card--narrow">
             <h2 class="card-title">Details</h2>
             <label class="field">
                 <span class="field-label">Name</span>
-                <input name="name" class="input" value="@p.Name" maxlength="120" required />
+                <input name="name" class="input" value="@p.Name" maxlength="120" required data-name />
             </label>
             <label class="field">
                 <span class="field-label">Name on the receipt (up to 32 characters)</span>
-                <input name="receiptName" class="input" value="@p.ReceiptName" maxlength="32" />
+                <input name="receiptName" class="input" value="@p.ReceiptName" maxlength="32" data-receipt-name />
             </label>
             @if (p.Details is { } d)
             {
@@ -63,33 +63,12 @@ else if (Product is { } p)
                     </select>
                 </label>
             }
-            <label class="field">
-                <span class="field-label">Category</span>
-                <select name="category" class="input">
-                    <option value="">No category</option>
-                    <CategoryOptions Categories="p.Categories" Here="UsedHere" Title="@Here.Name" Chosen="p.CategoryId" />
-                </select>
-            </label>
-            <label class="field">
-                <span class="field-label">Or a new category</span>
-                <input name="newCategory" class="input" maxlength="100" autocomplete="off" />
-            </label>
-            @if (p.Details is { } made)
+            @{ var categories = Offer.Of(PortalGroupKind.Category, p.Categories, p.CategoryId); }
+            <GroupPick Kind="category" Label="Category" Name="category" NewName="newCategory" Empty="No category" Options="categories" Chosen="p.CategoryId" Typed="@Again("newCategory")" />
+            @if (p.Details is { } made && (!Food || made.BrandId is not null))
             {
-                <label class="field">
-                    <span class="field-label">Brand</span>
-                    <select name="brand" class="input">
-                        <option value="">No brand</option>
-                        @foreach (var b in p.Brands)
-                        {
-                            <option value="@b.Id" selected="@(b.Id == made.BrandId)">@b.Name</option>
-                        }
-                    </select>
-                </label>
-                <label class="field">
-                    <span class="field-label">Or a new brand</span>
-                    <input name="newBrand" class="input" maxlength="100" autocomplete="off" />
-                </label>
+                var brands = Offer.Of(PortalGroupKind.Brand, p.Brands, made.BrandId);
+                <GroupPick Kind="brand" Label="Brand" Name="brand" NewName="newBrand" Empty="No brand" Options="brands" Chosen="made.BrandId" Typed="@Again("newBrand")" />
             }
             @if (p.Services.Count > 1)
             {
@@ -101,6 +80,14 @@ else if (Product is { } p)
                         <label class="check"><input type="checkbox" name="area" value="@a.Area" checked="@(Error is null ? (p.Areas & a.Area) != 0 : Http.Request.Form["area"].Contains(a.Area.ToString()))" /> <span>@a.Name</span></label>
                     }
                     <p class="muted small">Each has its own stock and may have its own price. A service that still has stock of it can't be unticked: transfer the stock first.</p>
+                </fieldset>
+            }
+            @if (p.Stores.Count > 1)
+            {
+                <fieldset class="field field--set">
+                    <legend class="field-label">Branches that sell it</legend>
+                    <BranchPick Stores="p.Stores" SoldAt="p.SoldAt" Again="Error is null ? null : Http.Request.Form" />
+                    <p class="muted small">A branch that still has stock of it can't be unticked: transfer the stock first.</p>
                 </fieldset>
             }
             <label class="check">
@@ -119,7 +106,7 @@ else if (Product is { } p)
         <div class="form-column">
         @if (p.ShowGadget && p.Details is { } details)
         {
-            <section class="card">
+            <section class="card @(p.GadgetWhenTicked ? "for-gadgets" : null)">
                 <h2 class="card-title">Serial numbers and warranty</h2>
                 <GadgetFields Value="details.Gadget" Again="Error is null ? null : Http.Request.Form" />
             </section>
@@ -157,6 +144,8 @@ else if (Product is { } p)
                 </table>
             </div>
         </section>
+        @if (!Food || p.QuantityPrices.Count > 0 || p.QuantityPricesIn is not null || p.QuantityNotes.Count > 0 || Lines is not null)
+        {
         <section class="card">
             <h2 class="card-title">Quantity prices</h2>
             @if (p.QuantityPricesIn is { } keeper)
@@ -174,6 +163,7 @@ else if (Product is { } p)
                 <p class="muted small card-note">@note</p>
             }
         </section>
+        }
         </div>
         @if (p.Details is { } packs)
         {
@@ -259,8 +249,11 @@ else if (Product is { } p)
 
     private bool NotFound { get; set; }
 
-    /// <summary>The categories the service uses, offered first.</summary>
-    private IReadOnlySet<Guid>? UsedHere { get; set; }
+    /// <summary>Only the categories and brands of the open service.</summary>
+    private PortalGroupOffer Offer { get; set; } = PortalGroupOffer.All;
+
+    /// <summary>A dish or an ingredient: brand and quantity prices show only where it has them.</summary>
+    private bool Food => ServiceWords.IsFood(Here.Only);
 
     [SupplyParameterFromQuery(Name = "added")]
     private string? AddedText { get; set; }
@@ -281,7 +274,7 @@ else if (Product is { } p)
         try
         {
             var actor = (await Auth).User.Actor();
-            (Product, UsedHere) = (await Handler.GetAsync(actor, Id, Here.Service), await Groups.IdsAsync(actor, Here.Service));
+            (Product, Offer) = (await Handler.GetAsync(actor, Id, Here.Service), await Groups.OfferAsync(actor, Here.Service));
         }
         catch (PortalNotFoundException)
         {
@@ -308,6 +301,7 @@ else if (Product is { } p)
         }
 
         var form = Http.Request.Form;
+        var (allBranches, soldAt) = BranchPick.Read(form);
         try
         {
             var prices = new Dictionary<string, decimal?>();
@@ -322,7 +316,8 @@ else if (Product is { } p)
                 form["active"].ToString() == "true", prices, Details(p, form, prices),
                 Typed(form["newCategory"]), Typed(form["newBrand"]),
                 form.ContainsKey(BreakLines.ShownName) && p.BaseUnitId is { } unit ? new PortalBreaksSave(BreakLines.Read(form, unit), BreakLines.ReadShown(form)) : null,
-                Here.Service, form.ContainsKey("areas") ? form["area"].Aggregate(BusinessArea.None, (all, a) => Enum.TryParse<BusinessArea>(a, out var one) ? all | one : all) : null));
+                Here.Service, form.ContainsKey("areas") ? form["area"].Aggregate(BusinessArea.None, (all, a) => Enum.TryParse<BusinessArea>(a, out var one) ? all | one : all) : null,
+                soldAt, allBranches));
             Saved = true;
         }
         catch (PortalCatalogException ex)
@@ -369,6 +364,9 @@ else if (Product is { } p)
         return new PortalProductDetails(form["sku"].ToString(), Guid.TryParse(form["tax"], out var tax) ? tax : Guid.Empty, form["override"].ToString() == "true", packs, codes,
             form.ContainsKey("brand") ? Guid.TryParse(form["brand"], out var brand) ? brand : null : p.Details.BrandId, GadgetFields.Read(form));
     }
+
+    /// <summary>What was typed, after an error.</summary>
+    private string? Again(string key) => Error is null ? null : Typed(Http.Request.Form[key]);
 
     private static string? Typed(string? text) => string.IsNullOrWhiteSpace(text) ? null : text;
 }

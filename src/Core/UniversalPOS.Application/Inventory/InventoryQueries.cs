@@ -321,7 +321,7 @@ public sealed class InventoryQueries(
         var lists = await areas.FilterAsync(actor.TenantId, area, cancellationToken);
         var moved = (await stock.ListBalancesAsync(actor.BranchId, null, cancellationToken)).Where(b => b.MovementCount > 0).Select(b => (b.ProductId, b.Area)).ToHashSet();
         var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
-        return (await stock.ListStockItemsAsync(actor.TenantId, null, cancellationToken))
+        return (await stock.ListStockItemsAsync(actor.TenantId, null, cancellationToken, actor.BranchId))
             .Where(p => lists is null || lists.Includes(p.Areas))
             .Where(p => !moved.Contains((p.ProductId, ServiceRules.Place(area, p.Areas, active))))
             .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)

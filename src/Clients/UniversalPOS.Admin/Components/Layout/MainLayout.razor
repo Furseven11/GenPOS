@@ -149,7 +149,7 @@
         <kbd>Esc</kbd>
     </div>
     <div class="quick-list" data-quick-list>
-        @foreach (var group in PortalMenu.Pages.Select(p => p.Group == PortalMenu.Manage && Services.Count > 1 ? p with { Group = "All services together" } : p).Concat(PortalMenu.Actions).Concat(Services.SelectMany(PortalMenu.Tools).Where(t => Services.Count > 1 || t.Href == PortalMenu.Serials)).Concat(PortalMenu.Reports.Select(r => r with { Group = "Reports" })).Where(Shown).GroupBy(p => p.Group))
+        @foreach (var group in PortalMenu.Pages.Select(p => p.Group == PortalMenu.Manage && Services.Count > 1 ? p with { Group = "All services together" } : p).Concat(PortalMenu.AddProduct(Services)).Concat(PortalMenu.Actions).Concat(Services.SelectMany(PortalMenu.Tools).Where(t => Services.Count > 1 || t.Href == PortalMenu.Serials)).Concat(PortalMenu.Reports.Select(r => r with { Group = "Reports" })).Where(Shown).GroupBy(p => p.Group))
         {
             <div class="quick-group" data-quick-group>
                 <div class="quick-heading">@group.Key</div>

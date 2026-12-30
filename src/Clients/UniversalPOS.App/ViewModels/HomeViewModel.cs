@@ -112,6 +112,9 @@ public sealed partial class HomeViewModel : PageViewModel
     public partial bool CanLinkAccount { get; set; }
 
     [ObservableProperty]
+    public partial bool IsOwner { get; set; }
+
+    [ObservableProperty]
     public partial bool CanBackup { get; set; }
 
     [ObservableProperty]
@@ -231,6 +234,7 @@ public sealed partial class HomeViewModel : PageViewModel
         CanManageBusiness = current?.Has(Permissions.BusinessEdit) == true || current?.Has(Permissions.BranchesManage) == true;
         CanEditSettings = current?.Has(Permissions.SettingsEdit) == true;
         CanViewAudit = current?.Has(Permissions.AuditView) == true;
+        IsOwner = current?.IsOwner == true;
         CanLinkAccount = current?.Has(Permissions.BusinessLink) == true;
         CanBackup = current?.Has(Permissions.BackupExport) == true || current?.Has(Permissions.BackupRestore) == true;
         CanManageCatalog = current?.Has(Permissions.CatalogManage) == true;
@@ -251,12 +255,15 @@ public sealed partial class HomeViewModel : PageViewModel
         var showUtang = current?.Has(Permissions.CustomersManage) == true;
         CanReceive = current?.Has(Permissions.InventoryReceive) == true;
 
-        var loaded = await RunAsync(async (sp, _) =>
+        // The screen stands already; the moving line under the top bar shows that its numbers are being read.
+        var busy = BeginBusy();
+        var (loaded, error) = await Runner.ReadAsync(async sp =>
         {
             var summary = await sp.GetRequiredService<GetCurrentBusinessHandler>().HandleAsync();
             var link = await sp.GetRequiredService<DeviceCloudLinkHandler>().GetStatusAsync();
             return (summary, link);
         });
+        ErrorMessage = error;
         if (loaded.summary is not null)
         {
             BusinessName = loaded.summary.BusinessName;
@@ -264,7 +271,7 @@ public sealed partial class HomeViewModel : PageViewModel
             PendingOutboxCount = loaded.summary.PendingOutboxCount;
         }
 
-        var (plan, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Licensing.LicenceStatusHandler>().GetAsync());
+        var (plan, _) = await Runner.ReadAsync(sp => sp.GetRequiredService<UniversalPOS.Application.Licensing.LicenceStatusHandler>().GetAsync());
         PlanNotice = plan?.Notice ?? string.Empty;
         PlanNoticeTitle = plan?.NoticeTitle;
 
@@ -272,7 +279,7 @@ public sealed partial class HomeViewModel : PageViewModel
         MissedZ = null;
         if (CanSell)
         {
-            var (shift, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Cash.ShiftHandler>().GetStatusAsync());
+            var (shift, _) = await Runner.ReadAsync(sp => sp.GetRequiredService<UniversalPOS.Application.Cash.ShiftHandler>().GetStatusAsync());
             if (shift is not null)
             {
                 ShiftSummary = shift.Open is { } open
@@ -285,7 +292,7 @@ public sealed partial class HomeViewModel : PageViewModel
         UtangSummary = null;
         if (showUtang)
         {
-            var (utang, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Customers.CustomerHandler>().SummaryAsync(3));
+            var (utang, _) = await Runner.ReadAsync(sp => sp.GetRequiredService<UniversalPOS.Application.Customers.CustomerHandler>().SummaryAsync(3));
             if (utang is { CustomersOwing: > 0 })
             {
                 UtangSummary = $"Utang: {Numbers.Money(utang.TotalOwed)} from {utang.CustomersOwing} customers"
@@ -302,7 +309,7 @@ public sealed partial class HomeViewModel : PageViewModel
         UniversalPOS.Application.Reports.DashboardView? today = null;
         if (CanViewReports)
         {
-            (today, _) = await Runner.RunAsync(async (sp, _) =>
+            (today, _) = await Runner.ReadAsync(async sp =>
             {
                 var reports = sp.GetRequiredService<UniversalPOS.Application.Reports.ReportsHandler>();
                 var (from, to) = await reports.ResolveAsync(UniversalPOS.Application.Reports.ReportPeriod.Today);
@@ -335,6 +342,7 @@ public sealed partial class HomeViewModel : PageViewModel
         }
 
         HasTopProducts = TopProducts.Count > 0;
+        busy.Dispose(); // the check of the internet below may take long without internet; nobody waits for it
 
         CloudWarning = loaded.link switch
         {
@@ -353,19 +361,19 @@ public sealed partial class HomeViewModel : PageViewModel
             _ => "Offline — working locally",
         };
 
-        var (wallets, _) = await Runner.RunAsync(async (sp, _) =>
+        var (wallets, _) = await Runner.ReadAsync(async sp =>
             await sp.GetRequiredService<UniversalPOS.Application.EServices.ServiceHandler>().ListWalletsAsync());
         var lowWallets = wallets?.Where(w => w.IsLow).ToList() ?? [];
 
         // The daily automatic backup runs in the background when it is due (docs/SPRINT-09.md).
         _ = _autoBackup.RunIfDueAsync();
-        var (backup, _) = await Runner.RunAsync((sp, _) => sp.GetRequiredService<UniversalPOS.Application.Backup.BackupHandler>().GetStatusAsync());
+        var (backup, _) = await Runner.ReadAsync(sp => sp.GetRequiredService<UniversalPOS.Application.Backup.BackupHandler>().GetStatusAsync());
 
         var incoming = 0;
         CanTransfer = false;
         if (CanViewStock)
         {
-            (var transfers, _) = await Runner.RunAsync(async (sp, _) =>
+            (var transfers, _) = await Runner.ReadAsync(async sp =>
             {
                 var queries = sp.GetRequiredService<UniversalPOS.Application.Inventory.StockTransferQueries>();
                 return new TransferNotice((await queries.OtherStoresAsync()).Count > 0, await queries.ToReceiveAsync());
@@ -498,6 +506,7 @@ public sealed partial class HomeViewModel : PageViewModel
             CanManageBusiness ? new Tile(Icons.Home, "Business and branches", "Names and addresses.", Routes.Business) : null,
             CanBackup ? new Tile(Icons.Backup, "Backup, restore and move", "Save a copy, or move to another device.", Routes.Backup) : null,
             CanLinkAccount ? new Tile(Icons.Online, "Cloud account", "Link this branch to your account.", Routes.CloudAccount) : null,
+            IsOwner ? new Tile(Icons.Refund, "Transfer or reset this device", "Use it in another branch or account, or start as new.", Routes.DeviceTransfer) : null,
             new Tile(Icons.Sync, "Sync with the cloud", "What is waiting to upload, and the last sync.", Routes.Sync),
             CanEditSettings ? new Tile(Icons.Stock, "Last-piece check", "Stop two counters from selling the same last piece.", Routes.LastPiece) : null,
         ]));
@@ -541,16 +550,7 @@ public sealed partial class HomeViewModel : PageViewModel
 
     /// <summary>The session screens show the lock screen when the session locks.</summary>
     [RelayCommand]
-    private Task LockAsync() => RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().LockAsync());
-
-    [RelayCommand]
-    private async Task SignOutAsync()
-    {
-        if (await _navigator.ConfirmAsync("Sign out", "Sign out of this device?"))
-        {
-            await RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().SignOutAsync());
-        }
-    }
+    private Task LockAsync() => Runner.RunAsync((sp, _) => sp.GetRequiredService<SignInHandler>().LockAsync());
 }
 
 /// <summary>One row of Home's "Top products today".</summary>

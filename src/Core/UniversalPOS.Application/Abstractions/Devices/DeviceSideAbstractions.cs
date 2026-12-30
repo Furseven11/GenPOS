@@ -42,6 +42,12 @@ public interface ICloudDeviceApi
     /// <summary>Which branch a device code is for and, with <c>Leave</c>, gives up this device's place in its present branch.</summary>
     Task<MoveDeviceResponse> MoveAsync(string accessToken, MoveDeviceRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>Which business and branch a counter code is for. Works for a device of any account, or of none.</summary>
+    Task<CheckDeviceCodeResponse> CheckCodeAsync(CheckDeviceCodeRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Ends this device's place in its account.</summary>
+    Task LeaveAsync(string accessToken, LeaveDeviceRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>The plan of this device's business, signed (Sprint 11).</summary>
     Task<SignedLicence> GetLicenceAsync(string accessToken, CancellationToken cancellationToken = default);
 

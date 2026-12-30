@@ -27,6 +27,19 @@ public sealed record PortalGroupRow(Guid Id, long RowVersion, string Name, Guid?
     public BusinessArea Areas { get; init; }
 }
 
+/// <summary>The categories and brands that a form offers; null = all of them.</summary>
+public sealed record PortalGroupOffer(IReadOnlySet<Guid>? Categories, IReadOnlySet<Guid>? Brands)
+{
+    public static readonly PortalGroupOffer All = new(null, null);
+
+    /// <param name="chosen">What the product has already stays on the list.</param>
+    public IReadOnlyList<PortalNamed> Of(PortalGroupKind kind, IReadOnlyList<PortalNamed> all, Guid? chosen = null)
+    {
+        ArgumentNullException.ThrowIfNull(all);
+        return (kind == PortalGroupKind.Brand ? Brands : Categories) is { } here ? all.Where(n => here.Contains(n.Id) || n.Id == chosen).ToList() : all;
+    }
+}
+
 /// <param name="WithoutCategory">How many products have no category yet; 0 on the list of brands.</param>
 public sealed record PortalGroupsView(IReadOnlyList<PortalGroupRow> Rows, int Total, int Page, int PageSize, string? Search, bool UsedOnly, int WithoutCategory = 0);
 
@@ -82,18 +95,27 @@ public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditL
         return new PortalGroupsView(rows.Skip((page - 1) * PageSize).Take(PageSize).ToList(), rows.Count, page, PageSize, text, usedOnly, without);
     }
 
-    /// <summary>The categories of one service, to put them first where one is chosen; empty without a service.</summary>
-    public async Task<IReadOnlySet<Guid>> IdsAsync(PortalActor actor, BusinessArea? service, CancellationToken ct = default)
+    /// <summary>What the forms of one service offer: its own categories and brands, and names nobody uses yet. Without a service, all of them.</summary>
+    public async Task<PortalGroupOffer> OfferAsync(PortalActor actor, BusinessArea? service, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        return (await filters.PlacesAsync(actor, ct)).Checked(service) is null ? new HashSet<Guid>()
-            : (await HereAsync(actor, PortalGroupKind.Category, service!.Value, true, ct)).Select(g => g.Id).ToHashSet();
+        var places = await filters.PlacesAsync(actor, ct);
+        if (ServiceRules.IsOne(places.Active) || places.Checked(service) is not { } show)
+        {
+            return PortalGroupOffer.All;
+        }
+
+        async Task<IReadOnlySet<Guid>> Of(PortalGroupKind kind) => (await HereAsync(actor, kind, show, false, ct)).Select(g => g.Id).ToHashSet();
+        return new PortalGroupOffer(await Of(PortalGroupKind.Category), await Of(PortalGroupKind.Brand));
     }
 
     private async Task<IReadOnlyList<PortalGroupRow>> HereAsync(PortalActor actor, PortalGroupKind kind, BusinessArea service, bool usedOnly, CancellationToken ct)
     {
-        // Names nobody uses yet belong to no service; they show with "all" ticked, so they can be used here.
-        var unused = usedOnly ? [] : (await RowsAsync(store, actor.TenantId, kind, ct)).Where(g => g.Products == 0 && g.Areas == BusinessArea.None).Select(g => g.Id).ToHashSet();
+        // Names nobody uses yet belong to no service; they show with "all" ticked, so they can be used here. The usual names that every business
+        // starts with are a store's goods, so the other services leave them out.
+        IReadOnlySet<string> usual = service == BusinessArea.Store ? new HashSet<string>() : BuiltInCatalog.NamesOf(kind == PortalGroupKind.Brand);
+        var unused = usedOnly ? [] : (await RowsAsync(store, actor.TenantId, kind, ct))
+            .Where(g => g.Products == 0 && g.Areas == BusinessArea.None && !usual.Contains(g.Name)).Select(g => g.Id).ToHashSet();
         var here = (await RowsAsync(store, actor.TenantId, kind, ct, (await ListedAsync(actor, service, ct)).Contains)).ToList();
         bool Mine(PortalGroupRow g) => g.Products > 0 || (g.Areas & service) != 0;
         return here.Where(g => Mine(g) || here.Any(c => Mine(c) && IsUnder(here, c, g.Id)) || unused.Contains(g.Id)).ToList();
@@ -116,20 +138,24 @@ public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditL
         return places.Products.Where(p => lists.Includes(p.Value)).Select(p => p.Key).ToHashSet();
     }
 
-    public async Task<PortalGroupEdit> GetAsync(PortalActor actor, PortalGroupKind kind, Guid id, CancellationToken ct = default)
+    /// <param name="service">Counts and offers only what belongs to this service.</param>
+    public async Task<PortalGroupEdit> GetAsync(PortalActor actor, PortalGroupKind kind, Guid id, BusinessArea? service = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
         var all = await RowsAsync(store, actor.TenantId, kind, ct);
         var group = all.FirstOrDefault(g => g.Id == id) ?? throw NotFound(kind);
         var children = all.Where(g => g.ParentId == id).ToList();
-        return new PortalGroupEdit(group, children, children.Count > 0 ? [] : Parents(all, kind, id));
-    }
+        var places = await filters.PlacesAsync(actor, ct);
+        if (ServiceRules.IsOne(places.Active) || places.Checked(service) is not { } show)
+        {
+            return new PortalGroupEdit(group, children, children.Count > 0 ? [] : Parents(all, kind, id));
+        }
 
-    /// <summary>What a new category can be put under.</summary>
-    public async Task<IReadOnlyList<PortalNamed>> ParentsAsync(PortalActor actor, PortalGroupKind kind, CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(actor);
-        return kind == PortalGroupKind.Brand ? [] : Parents(await RowsAsync(store, actor.TenantId, kind, ct), kind, null);
+        var counts = (await RowsAsync(store, actor.TenantId, kind, ct, (await ListedAsync(actor, show, ct)).Contains)).ToDictionary(g => g.Id, g => g.Products);
+        var here = (await HereAsync(actor, kind, show, false, ct)).Select(g => g.Id).ToHashSet();
+        return new PortalGroupEdit(group with { Products = counts.GetValueOrDefault(id) },
+            children.Where(c => here.Contains(c.Id)).Select(c => c with { Products = counts.GetValueOrDefault(c.Id) }).ToList(),
+            children.Count > 0 ? [] : Parents(all.Where(g => here.Contains(g.Id) || g.Id == group.ParentId).ToList(), kind, id));
     }
 
     private static List<PortalNamed> Parents(IReadOnlyList<PortalGroupRow> all, PortalGroupKind kind, Guid? self) => kind == PortalGroupKind.Brand
@@ -350,6 +376,21 @@ public sealed class PortalGroupsHandler(IPortalCatalogStore store, IPortalAuditL
                 Add(r.Id, [.. path, r.Name]);
             }
         }
+    }
+
+    /// <summary>The categories to choose from on a product, each with those above it, so a list can open and close them (docs/SPRINT-46.md).</summary>
+    internal static async Task<IReadOnlyList<PortalNamed>> CategoriesAsync(IPortalCatalogStore store, Guid tenantId, CancellationToken ct)
+    {
+        var parents = (await store.MasterAsync(tenantId, "category", ct)).ToDictionary(r => r.Id, r =>
+        {
+            using var doc = JsonDocument.Parse(r.PayloadJson);
+            return Id(doc.RootElement, "parentId");
+        });
+        var list = await store.CategoriesAsync(tenantId, ct);
+        var names = list.ToDictionary(c => c.Id, c => c.Name);
+        string PathOf(Guid id, int depth) => depth < Domain.Catalog.Category.MaxDepth && parents.GetValueOrDefault(id) is { } above && names.ContainsKey(above)
+            ? PathOf(above, depth + 1) + ChoiceTree.Separator + names[id] : names[id];
+        return list.Select(c => c with { Path = PathOf(c.Id, 1) }).OrderBy(c => c.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     /// <summary>The brands to choose from on a product.</summary>

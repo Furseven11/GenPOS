@@ -89,6 +89,17 @@ public sealed record MoveDeviceRequest(string ActivationCode, bool Leave);
 
 public sealed record MoveDeviceResponse(string BranchCode, string BranchName);
 
+/// <summary>Asks which business and branch a counter code is for, without using it up (docs/SPRINT-45.md).</summary>
+public sealed record CheckDeviceCodeRequest(string ActivationCode);
+
+/// <param name="NoRoom">Why the business can't take one more device now; null when it can.</param>
+public sealed record CheckDeviceCodeResponse(Guid TenantId, string BusinessName, Guid BranchId, string BranchName, string? NoRoom);
+
+/// <summary>A device that leaves its account: to go to another one, or (<paramref name="Reset"/>) to start as new.</summary>
+public sealed record LeaveDeviceRequest(bool Reset);
+
+public sealed record LeaveDeviceResponse(bool Left);
+
 public sealed record DeviceStatusResponse(Guid DeviceId, Guid TenantId, Guid BranchId, string Status, DateTimeOffset ServerTime);
 
 /// <summary>

@@ -14,12 +14,19 @@ public sealed record PortalProductRow(Guid Id, string Sku, string Name, string? 
 
     /// <summary>The services that use it, without those the business doesn't have.</summary>
     public BusinessArea Areas { get; init; }
+
+    /// <summary>The names of the branches that sell it; empty = all of them.</summary>
+    public IReadOnlyList<string> OnlyIn { get; init; } = [];
 }
 
 /// <summary>From this quantity of the unit up, each costs this much.</summary>
 public sealed record PortalQuantityPrice(string Unit, decimal From, decimal Price);
 
-public sealed record PortalNamed(Guid Id, string Name);
+public sealed record PortalNamed(Guid Id, string Name)
+{
+    /// <summary>A category with the ones above it, "Animal feeds › Hog feeds"; null where only the name counts.</summary>
+    public string? Path { get; init; }
+}
 
 /// <param name="Service">The prices of one service (docs/SPRINT-39.md); null = the first prices.</param>
 public sealed record PortalPriceList(Guid Id, string Name, Guid? StoreId, BusinessArea? Service = null);
@@ -56,7 +63,11 @@ public sealed record PortalStoreBalance(string Store, decimal Balance);
 /// <param name="Service">The service whose stock and price count (docs/SPRINT-39.md); null = all services of the branch together.</param>
 /// <param name="Elsewhere">Products listed there although another service keeps them, by that service.</param>
 public sealed record PortalItemQuery(string? Search, Guid? CategoryId, bool NoCategory, IReadOnlyCollection<Guid>? Only, BusinessArea? Service = null,
-    IReadOnlyDictionary<BusinessArea, Guid[]>? Elsewhere = null);
+    IReadOnlyDictionary<BusinessArea, Guid[]>? Elsewhere = null)
+{
+    /// <summary>For the stock of one branch: what it doesn't sell, listed only while something is left.</summary>
+    public IReadOnlyCollection<Guid> NotSoldHere { get; init; } = [];
+}
 
 public interface IPortalCatalogStore
 {
@@ -114,5 +125,10 @@ public interface IPortalCatalogStore
 
     /// <summary>Writes all records in one transaction (and the product's portal list row). False when a version check failed.</summary>
     Task<bool> SaveAsync(Guid tenantId, Guid userId, IReadOnlyList<PortalMasterWrite> writes, DateTimeOffset at,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Adds a branch together with its services, in one transaction. False when the branch is there already.</summary>
+    /// <param name="services">Every kind of selling, on or off (<c>platform.store_modules</c>).</param>
+    Task<bool> AddBranchAsync(Guid tenantId, Guid userId, PortalMasterWrite branch, IReadOnlyDictionary<string, bool> services, DateTimeOffset at,
         CancellationToken cancellationToken = default);
 }

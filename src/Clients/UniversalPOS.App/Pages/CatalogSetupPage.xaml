@@ -32,7 +32,7 @@
                     <Label Text="{Binding DecimalPlaces, StringFormat='Decimal places: {0}'}" VerticalOptions="Center" />
                     <Stepper Minimum="0" Maximum="3" Increment="1" Value="{Binding DecimalPlaces}" />
                 </HorizontalStackLayout>
-                <Picker Title="Parent category" ItemsSource="{Binding Parents}" SelectedItem="{Binding SelectedParent, Mode=TwoWay}" IsVisible="{Binding IsCategories}" />
+                <controls:ChoiceField Title="Parent category" SearchHint="Search categories" Choices="{Binding Parents}" Chosen="{Binding SelectedParent, Mode=TwoWay}" IsVisible="{Binding IsCategories}" />
                 <VerticalStackLayout IsVisible="{Binding ShowWarranty}">
                     <controls:WarrantyEntryView BindingContext="{Binding Warranty}" />
                 </VerticalStackLayout>
