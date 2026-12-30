@@ -4,6 +4,7 @@ using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Devices;
 using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Application.Devices;
+using UniversalPOS.Application.Sync;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Devices;
 using UniversalPOS.Domain.Identity;
@@ -27,11 +28,10 @@ public enum CounterPart
 /// <param name="Settings">Null: its app has not sent them yet (older app, or not synced since the update).</param>
 /// <param name="PortalAt">When they were last saved here; null = as the counter sent them.</param>
 /// <param name="Services">What its branch sells.</param>
-public sealed record PortalCounter(PortalDevice Device, CounterSettings? Settings, long RowVersion, DateTimeOffset? PortalAt, BusinessArea Services)
+/// <param name="CounterVersion">The counter's last upload that is in them.</param>
+/// <param name="IsWaiting">Saved here while the counter is offline: it has not been in contact since.</param>
+public sealed record PortalCounter(PortalDevice Device, CounterSettings? Settings, long RowVersion, DateTimeOffset? PortalAt, BusinessArea Services, long CounterVersion, bool IsWaiting)
 {
-    /// <summary>Saved here, and the counter was not in contact since.</summary>
-    public bool IsWaiting => PortalAt is { } at && !(Device.LastSyncAt >= at);
-
     /// <summary>Its app is too old to send its settings.</summary>
     public bool NeedsUpdate => !(Version.TryParse(Device.AppVersion, out var app) && app >= PortalCounterSettingsHandler.FirstApp);
 
@@ -63,7 +63,8 @@ public sealed class PortalCounterSettingsHandler(IPortalCatalogStore store, IPor
     public async Task<IReadOnlyList<PortalCounter>> ListAsync(PortalActor actor, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        var services = await PortalBusinesses.ActiveAsync(accounts, actor.TenantId, await queries.StoresAsync(actor.TenantId, cancellationToken), clock.UtcNow, cancellationToken);
+        var now = clock.UtcNow;
+        var services = await PortalBusinesses.ActiveAsync(accounts, actor.TenantId, await queries.StoresAsync(actor.TenantId, cancellationToken), now, cancellationToken);
         var records = (await store.MasterAsync(actor.TenantId, CounterSettingsSync.Kind, cancellationToken)).ToDictionary(r => r.Id);
         return (await queries.DevicesAsync(actor.TenantId, cancellationToken)).Where(d => !d.IsBlocked)
             .OrderBy(d => d.StoreName, StringComparer.CurrentCultureIgnoreCase).ThenBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -71,7 +72,8 @@ public sealed class PortalCounterSettingsHandler(IPortalCatalogStore store, IPor
             {
                 var record = records.GetValueOrDefault(d.Id);
                 var sent = record is null ? null : Read(record.PayloadJson);
-                return new PortalCounter(d, sent?.Settings, sent is null ? 0 : record!.RowVersion, sent?.PortalAt, services.GetValueOrDefault(d.StoreId));
+                return new PortalCounter(d, sent?.Settings, sent is null ? 0 : record!.RowVersion, sent?.PortalAt, services.GetValueOrDefault(d.StoreId), sent?.CounterVersion ?? 0,
+                    sent?.PortalAt is { } at && !(d.LastSyncAt >= at) && !(now - d.LastSyncAt <= StockFreshnessHandler.TillSilent));
             }).ToList();
     }
 
@@ -120,7 +122,7 @@ public sealed class PortalCounterSettingsHandler(IPortalCatalogStore store, IPor
                 continue;
             }
 
-            var payload = JsonSerializer.Serialize(new CounterSettingsPayload(c.Device.Id, actor.TenantId, after, c.RowVersion + 1, now), CounterSettingsSync.Json);
+            var payload = JsonSerializer.Serialize(new CounterSettingsPayload(c.Device.Id, actor.TenantId, after, c.RowVersion + 1, c.CounterVersion, now), CounterSettingsSync.Json);
             writes.Add(new PortalMasterWrite(CounterSettingsSync.Kind, c.Device.Id, null, c.RowVersion, c.RowVersion + 1, payload));
             var before = CounterSettingWords.Rows(c.Settings, part).ToDictionary(r => r.Key, r => r.Value);
             done.Add($"{c.Device.Name} ({c.Device.StoreName}): "
@@ -218,7 +220,7 @@ public static class CounterSettingWords
             [
                 new("shift", "Open a shift before selling", c.ShiftRequired ? "Needed" : "Not needed"),
                 new("shared", "Cash drawer", c.SharedDrawer ? "Shared by all cashiers" : "Only the cashier who opened the shift"),
-                new("blind", "Count at closing", c.BlindCount ? "Without seeing the expected cash" : "Expected cash is shown"),
+                new("blind", "Count at closing", c.BlindCount ? "Expected cash is hidden" : "Expected cash is shown"),
                 new("fund", "Usual starting cash", Peso(c.StartingFund)),
                 new("variance", "Short or over needs a manager", c.VarianceThreshold == 0 ? "Always" : "Above " + Peso(c.VarianceThreshold)),
             ],

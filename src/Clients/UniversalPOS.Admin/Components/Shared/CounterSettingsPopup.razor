@@ -57,10 +57,10 @@
                         }
                     </select></label>
                 <div class="popup-cols">
-                    @Box("lock", "Lock when not used for (minutes)", Whole(s.AutoLockMinutes))
-                    @Box("wrong", "Wrong PINs before it locks", Whole(s.MaxFailedAttempts))
-                    @Box("pin", "Digits of a new PIN, at least", Whole(s.MinPinLength))
-                    @Box("approval", "Manager's approval lasts (seconds)", Whole(s.ApprovalValidSeconds))
+                    @Box("lock", "Lock after (minutes)", Whole(s.AutoLockMinutes))
+                    @Box("wrong", "Wrong PINs allowed", Whole(s.MaxFailedAttempts))
+                    @Box("pin", "New PIN, digits at least", Whole(s.MinPinLength))
+                    @Box("approval", "Approval lasts (seconds)", Whole(s.ApprovalValidSeconds))
                 </div>
                 break;
             case CounterPart.Cash:
@@ -70,7 +70,7 @@
                 @Switch("blind", "Hide the expected cash when closing", c.BlindCount)
                 <div class="popup-cols">
                     @Box("fund", "Usual starting cash (₱)", FormNumbers.Text(c.StartingFund))
-                    @Box("variance", "Short or over needs a manager above (₱)", FormNumbers.Text(c.VarianceThreshold))
+                    @Box("variance", "Short or over limit (₱)", FormNumbers.Text(c.VarianceThreshold))
                 </div>
                 break;
             case CounterPart.Selling:

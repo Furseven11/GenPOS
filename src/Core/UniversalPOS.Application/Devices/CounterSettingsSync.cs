@@ -13,8 +13,9 @@ namespace UniversalPOS.Application.Devices;
 
 /// <summary>A counter's settings as they travel between it and the portal.</summary>
 /// <param name="Id">The counter.</param>
+/// <param name="CounterVersion">The counter's last upload that is in them, so the counter knows whether an upload of its own arrived before the owner saved.</param>
 /// <param name="PortalAt">When the owner saved them on the portal; null = as the counter sent them.</param>
-public sealed record CounterSettingsPayload(Guid Id, Guid TenantId, CounterSettings Settings, long RowVersion, DateTimeOffset? PortalAt = null);
+public sealed record CounterSettingsPayload(Guid Id, Guid TenantId, CounterSettings Settings, long RowVersion, long CounterVersion, DateTimeOffset? PortalAt = null);
 
 /// <summary>
 /// The settings of this counter and the owner's portal, two-way (docs/SPRINT-40.md). Every counter has one master record, whose id is the counter's. The
@@ -38,8 +39,31 @@ public sealed class CounterSettingsSync(
 
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    /// <summary>What the server and this counter both had last.</summary>
-    private sealed record Shared(Guid DeviceId, long Version, CounterSettings Settings);
+    /// <summary>Uploads kept to compare with; the server answers long before there are more.</summary>
+    private const int MaxSent = 10;
+
+    private sealed record Snapshot(long Version, CounterSettings Settings);
+
+    /// <param name="Received">The last that came from the portal.</param>
+    /// <param name="Sent">What this counter sent after that. An upload may still wait, or lose against the owner's change.</param>
+    /// <param name="Next">The version of the next upload.</param>
+    private sealed record Shared(Guid DeviceId, Snapshot? Received, IReadOnlyList<Snapshot> Sent, long Next)
+    {
+        public Snapshot? Last => Sent.Count > 0 ? Sent[^1] : Received;
+
+        /// <summary>What the owner had on the screen when they saved: without an upload that came too late.</summary>
+        public CounterSettings? Known(long counterVersion) => (Sent.LastOrDefault(s => s.Version <= counterVersion) ?? Received)?.Settings;
+
+        public Shared Send(Snapshot upload) => this with { Sent = [.. Sent.TakeLast(MaxSent - 1), upload], Next = upload.Version + 1 };
+
+        /// <summary>
+        /// An upload that is not in what came, though its version is not newer, has lost. The server then lifts, or will lift, its version above that upload's;
+        /// the next upload has to be above that again, else it loses too and the two chase each other.
+        /// </summary>
+        public Shared Receive(Snapshot came, long counterVersion) => Sent.Any(s => s.Version > counterVersion && s.Version <= came.Version)
+            ? this with { Received = came, Sent = [], Next = Math.Max(came.Version, Sent[^1].Version + 1) + 1 }
+            : this with { Received = came, Sent = Sent.Where(s => s.Version > came.Version).ToList(), Next = Math.Max(Next, came.Version + 1) };
+    }
 
     /// <summary>The record in a payload, or null when it can't be read.</summary>
     internal static CounterSettingsPayload? Read(JsonElement payload)
@@ -64,16 +88,17 @@ public sealed class CounterSettingsSync(
 
         var shared = await SharedAsync(deviceId, cancellationToken);
         var now = await CurrentAsync(context.TenantId, cancellationToken);
-        if (now == shared?.Settings)
+        if (now == shared?.Last?.Settings)
         {
             return;
         }
 
-        var version = (shared?.Version ?? 0) + 1;
+        shared ??= new Shared(deviceId, null, [], 1);
+        var version = shared.Next;
         await unitOfWork.ExecuteAsync(async ct =>
         {
-            await outbox.EnqueueAsync(SyncEventTypes.CounterSettings, Kind, deviceId, new CounterSettingsPayload(deviceId, context.TenantId, now, version), ct);
-            await KeepAsync(new Shared(deviceId, version, now), ct);
+            await outbox.EnqueueAsync(SyncEventTypes.CounterSettings, Kind, deviceId, new CounterSettingsPayload(deviceId, context.TenantId, now, version, version), ct);
+            await KeepAsync(shared.Send(new Snapshot(version, now)), ct);
         }, cancellationToken);
     }
 
@@ -86,20 +111,20 @@ public sealed class CounterSettingsSync(
         }
 
         var shared = await SharedAsync(change.Id, ct);
-        if (shared?.Version >= change.RowVersion)
+        if (shared?.Received?.Version >= change.RowVersion)
         {
             return null;
         }
 
-        if (Read(change.Payload)?.Settings is not { } incoming)
+        if (Read(change.Payload) is not { } read)
         {
             return "The settings from the portal can't be read by this version of the app. Update the app.";
         }
 
         var before = await CurrentAsync(tenantId, ct);
-        var after = before.Take(incoming, shared?.Settings);
+        var after = before.Take(read.Settings, shared?.Known(read.CounterVersion));
         await SaveAsync(tenantId, before, after, ct);
-        await KeepAsync(new Shared(change.Id, change.RowVersion, incoming), ct);
+        await KeepAsync((shared ?? new Shared(change.Id, null, [], 1)).Receive(new Snapshot(change.RowVersion, read.Settings), read.CounterVersion), ct);
         if (before != after)
         {
             await auditLog.AppendAsync(new AuditEntry("settings.counter_updated", Kind, change.Id, tenantId, context.BranchId, change.Id,
@@ -185,7 +210,7 @@ public sealed class CounterSettingsSync(
         try
         {
             return await appSettings.GetAsync(AppSettingKeys.CounterSettingsShared, ct) is { Length: > 0 } json
-                   && JsonSerializer.Deserialize<Shared>(json, Json) is { Settings: not null } shared && shared.DeviceId == deviceId ? shared : null;
+                   && JsonSerializer.Deserialize<Shared>(json, Json) is { Sent: not null } shared && shared.DeviceId == deviceId ? shared : null;
         }
         catch (JsonException)
         {

@@ -60,6 +60,7 @@ public sealed partial class DeviceToCloudTests(ApiFactory factory) : IAsyncLifet
         services.AddSingleton<ICloudDeviceApi>(new CloudDeviceClient(factory.CreateClient()));
         services.AddSingleton<IAppProblemLog>(new AppProblemFile(Path.Combine(dir, "problems.json"), "0.29.0+abc"));
         services.AddSingleton<IDeviceKeyStore, SoftwareDeviceKeyStore>();
+        services.AddSingleton<UniversalPOS.Application.Abstractions.Hardware.ICounterHardwareSettings, CounterHardware>();
         services.AddSingleton<IDeviceCredentialVault, InMemoryDeviceCredentialVault>();
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudSyncApi>(sp =>
             new CloudSyncClient(factory.CreateDefaultClient(new OfflineSwitch(sp.GetRequiredService<OfflineSwitch.State>()), new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
