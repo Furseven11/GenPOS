@@ -132,7 +132,7 @@ public sealed class SyncController(
     }
 
     /// <summary>
-    /// Sprint 41: which product pictures the owner changed, which of them are here now, and which this device should lend to the others.
+    /// Sprint 42: which product pictures the owner changed, which of them are here now, and which this device should lend to the others.
     /// Signed like an upload.
     /// </summary>
     [HttpPost("pictures")]
@@ -177,7 +177,7 @@ public sealed class SyncController(
         return Ok(answer);
     }
 
-    /// <summary>Sprint 41: one picture, while it is here. A device only reaches its own business's.</summary>
+    /// <summary>Sprint 42: one picture, while it is here. A device only reaches its own business's.</summary>
     [HttpGet("pictures/{productId:guid}/{hash:length(64)}")]
     [EnableRateLimiting(RateLimitPolicies.Till)]
     public async Task<IActionResult> Picture(Guid productId, string hash, CancellationToken cancellationToken)
@@ -190,7 +190,7 @@ public sealed class SyncController(
         return await pictures.ReadAsync(device.TenantId, new PictureKey(productId, hash), cancellationToken) is { } content ? File(content, "image/jpeg") : NotFound();
     }
 
-    /// <summary>Sprint 41: a device lends a picture to the others. Only one that is waited for, and only the very picture the owner chose.</summary>
+    /// <summary>Sprint 42: a device lends a picture to the others. Only one that is waited for, and only the very picture the owner chose.</summary>
     [HttpPut("pictures/{productId:guid}/{hash:length(64)}")]
     [EnableRateLimiting(RateLimitPolicies.Till)]
     [RequestSizeLimit(ProductPictures.MaxBytes)]

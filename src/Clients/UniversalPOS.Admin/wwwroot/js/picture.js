@@ -1,4 +1,4 @@
-// The picture of a product (docs/SPRINT-41.md). A photo is made small here, in the browser, before it is sent. Only the card is
+// The picture of a product (docs/SPRINT-42.md). A photo is made small here, in the browser, before it is sent. Only the card is
 // loaded again afterwards, so what is typed in the product's own form stays.
 (function () {
     'use strict';

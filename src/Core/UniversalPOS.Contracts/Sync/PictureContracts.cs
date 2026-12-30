@@ -1,6 +1,6 @@
 namespace UniversalPOS.Contracts.Sync;
 
-// Sprint 41: product pictures the owner chose on the portal. The server only passes them on; the devices keep them.
+// Sprint 42: product pictures the owner chose on the portal. The server only passes them on; the devices keep them.
 
 /// <summary>One picture of one product. The hash is the SHA-256 of the file, so a picture can't be swapped for another on the way.</summary>
 public sealed record PictureKey(Guid ProductId, string Hash);

@@ -14,14 +14,14 @@ namespace UniversalPOS.Application.Portal;
 public sealed record PortalPicture(string? Hash, long RowVersion, int Counters, IReadOnlyList<string> Missing);
 
 /// <summary>
-/// Product pictures chosen on the owner's portal (docs/SPRINT-41.md). They go to every counter. The server hands them on and keeps none:
+/// Product pictures chosen on the owner's portal (docs/SPRINT-42.md). They go to every counter. The server hands them on and keeps none:
 /// its database only knows which picture a product has and who has it. To show one later the portal asks a counter that is online.
 /// </summary>
 public sealed class PortalPictureHandler(IPortalCatalogStore store, ICloudPictureStore pictures, IPictureShelf shelf, IPortalQueries queries, IPortalAuditLog audit,
     IClock clock, IAccountStore accounts)
 {
     /// <summary>The first app that takes pictures.</summary>
-    public static readonly Version FirstApp = new(0, 44, 0);
+    public static readonly Version FirstApp = new(0, 45, 0);
 
     /// <summary>At most this many wait on the server for one business: 2,000 are about 60 MB.</summary>
     public const int MaxWaiting = 2000;

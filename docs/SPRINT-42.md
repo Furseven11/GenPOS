@@ -1,4 +1,4 @@
-# Sprint 41 — Product pictures from the owner portal (app 0.44.0)
+# Sprint 42 — Product pictures from the owner portal (app 0.45.0)
 
 The owner chooses a product's picture on the portal and every counter shows it. **Owner's rule: pictures are not kept in the server's database or its backup.**
 

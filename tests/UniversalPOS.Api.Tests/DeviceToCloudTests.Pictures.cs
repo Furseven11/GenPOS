@@ -12,7 +12,7 @@ using UniversalPOS.Infrastructure.Sqlite.Persistence;
 
 namespace UniversalPOS.Api.Tests;
 
-/// <summary>Product pictures from the owner's portal to real devices (docs/SPRINT-41.md): the server only hands them on.</summary>
+/// <summary>Product pictures from the owner's portal to real devices (docs/SPRINT-42.md): the server only hands them on.</summary>
 public sealed partial class DeviceToCloudTests
 {
     /// <summary>Bytes that start like a JPEG; the server looks no further, the browser made it.</summary>

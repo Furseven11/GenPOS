@@ -7,7 +7,7 @@ using UniversalPOS.Contracts.Sync;
 
 namespace UniversalPOS.Infrastructure.Cloud;
 
-/// <summary>Device side: <c>/api/sync/pictures</c> (docs/SPRINT-41.md). Token from <see cref="DeviceAuthHandler"/>.</summary>
+/// <summary>Device side: <c>/api/sync/pictures</c> (docs/SPRINT-42.md). Token from <see cref="DeviceAuthHandler"/>.</summary>
 public sealed class CloudPictureClient(HttpClient http) : ICloudPictureApi
 {
     public Task<PictureSyncResponse> AskAsync(byte[] body, string signatureBase64, CancellationToken cancellationToken = default) =>

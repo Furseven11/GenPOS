@@ -11,7 +11,7 @@ using UniversalPOS.Domain.Catalog;
 
 namespace UniversalPOS.Application.Sync;
 
-/// <summary>Device side of the pictures (docs/SPRINT-41.md). Failures throw <see cref="CloudRequestException"/>; 404 on the question is a server from before.</summary>
+/// <summary>Device side of the pictures (docs/SPRINT-42.md). Failures throw <see cref="CloudRequestException"/>; 404 on the question is a server from before.</summary>
 public interface ICloudPictureApi
 {
     /// <param name="body">The exact JSON bytes of the <see cref="PictureSyncRequest"/> (the signature covers them).</param>

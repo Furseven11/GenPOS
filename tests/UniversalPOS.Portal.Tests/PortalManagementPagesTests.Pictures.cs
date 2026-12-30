@@ -6,7 +6,7 @@ using UniversalPOS.Infrastructure.Postgres.Persistence;
 
 namespace UniversalPOS.Portal.Tests;
 
-/// <summary>The picture on a product's page (docs/SPRINT-41.md); js/picture.js sends these forms.</summary>
+/// <summary>The picture on a product's page (docs/SPRINT-42.md); js/picture.js sends these forms.</summary>
 public sealed partial class PortalManagementPagesTests
 {
     private static async Task<HttpResponseMessage> SendPictureAsync(HttpClient client, Guid product, byte[]? picture, string? page = null, string action = "", bool token = true)
@@ -43,7 +43,7 @@ public sealed partial class PortalManagementPagesTests
         (await SendPictureAsync(b.Client, product, picture)).StatusCode.ShouldBe(HttpStatusCode.OK);
         var page = Text(await b.Client.GetStringAsync(address));
         page.ShouldContain("On 0 of 1 counters.");
-        page.ShouldContain("Not yet on: Counter 1 (needs app 0.44.0)");
+        page.ShouldContain("Not yet on: Counter 1 (needs app 0.45.0)");
         var shown = await b.Client.GetAsync(Regex.Match(page, "<img src=\"([^\"]+)\"[^>]*data-picture-shown").Groups[1].Value);
         shown.Content.Headers.ContentType!.MediaType.ShouldBe("image/jpeg");
         shown.Headers.CacheControl!.Private.ShouldBeTrue();

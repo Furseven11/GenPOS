@@ -280,7 +280,7 @@ volumes:
     name: tm-portal-keys
   tm-provider-keys:
     name: tm-provider-keys
-  # Product pictures wait here until the counters have them (docs/SPRINT-41.md). In no backup, on purpose: the counters keep them.
+  # Product pictures wait here until the counters have them (docs/SPRINT-42.md). In no backup, on purpose: the counters keep them.
   tm-pictures:
     name: tm-pictures
   # Searchable logs (tm-logs.sh). One each: the website on the internet can't read the provider portal's.

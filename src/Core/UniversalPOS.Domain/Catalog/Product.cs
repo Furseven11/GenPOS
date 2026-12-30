@@ -183,7 +183,7 @@ public sealed class Product : AuditableEntity, ITenantOwned
     }
 
     /// <summary>
-    /// The same for a picture from the owner's portal (docs/SPRINT-41.md). The product keeps its version: which picture a device shows is
+    /// The same for a picture from the owner's portal (docs/SPRINT-42.md). The product keeps its version: which picture a device shows is
     /// not part of the shared record, so nothing is uploaded.
     /// </summary>
     public void ShowPicture(string? fileName)
@@ -287,7 +287,7 @@ public sealed class Product : AuditableEntity, ITenantOwned
 
     /// <summary>
     /// Sync download (server wins): takes the server's copy of the product, its pack sizes and barcodes. The photo stays as
-    /// it is on this device (pictures come on their own way, docs/SPRINT-41.md). The base unit can't change: the stock ledger counts in it.
+    /// it is on this device (pictures come on their own way, docs/SPRINT-42.md). The base unit can't change: the stock ledger counts in it.
     /// </summary>
     public void ApplyRemote(RemoteProduct remote, long rowVersion, DateTimeOffset updatedAt)
     {

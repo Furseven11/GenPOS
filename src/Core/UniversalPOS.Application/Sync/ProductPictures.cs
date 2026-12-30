@@ -3,7 +3,7 @@ using UniversalPOS.Contracts.Sync;
 
 namespace UniversalPOS.Application.Sync;
 
-/// <summary>What the portal, the server and the devices agree on about a product's picture (docs/SPRINT-41.md).</summary>
+/// <summary>What the portal, the server and the devices agree on about a product's picture (docs/SPRINT-42.md).</summary>
 public static class ProductPictures
 {
     /// <summary>The kind of the master record: which picture a product has, never the picture itself. Its id is the product's.</summary>
@@ -32,7 +32,7 @@ public static class ProductPictures
 
 /// <summary>
 /// The server's short-stay place for pictures: files outside the database, in no backup. A picture stays until the counters have it;
-/// a counter that comes later gets it from one that has it, through here (docs/SPRINT-41.md).
+/// a counter that comes later gets it from one that has it, through here (docs/SPRINT-42.md).
 /// </summary>
 public interface IPictureShelf
 {

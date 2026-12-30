@@ -7,7 +7,7 @@ using UniversalPOS.Application.Sync;
 
 namespace UniversalPOS.Admin.Portal;
 
-/// <summary>Product pictures (docs/SPRINT-41.md): js/picture.js makes the chosen photo small and sends it here, apart from the product's form.</summary>
+/// <summary>Product pictures (docs/SPRINT-42.md): js/picture.js makes the chosen photo small and sends it here, apart from the product's form.</summary>
 public static class PictureFiles
 {
     public static string Path(Guid productId) => $"/products/{productId}/picture";

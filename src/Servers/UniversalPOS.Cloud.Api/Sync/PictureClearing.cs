@@ -3,7 +3,7 @@ using UniversalPOS.Application.Sync;
 
 namespace UniversalPOS.Cloud.Api.Sync;
 
-/// <summary>Takes product pictures off the server once the counters have them (docs/SPRINT-41.md).</summary>
+/// <summary>Takes product pictures off the server once the counters have them (docs/SPRINT-42.md).</summary>
 internal sealed class PictureClearing(IServiceScopeFactory scopes, IPictureShelf shelf, ILogger<PictureClearing> logger) : BackgroundService
 {
     private static readonly TimeSpan Every = TimeSpan.FromMinutes(15);

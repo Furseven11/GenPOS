@@ -375,7 +375,7 @@ public sealed class CloudZReadingRecord
     public DateTimeOffset OccurredAt { get; set; }
 }
 
-/// <summary>A counter that has a product's picture (docs/SPRINT-41.md). The picture itself is never in the database.</summary>
+/// <summary>A counter that has a product's picture (docs/SPRINT-42.md). The picture itself is never in the database.</summary>
 public sealed class PictureHolderRecord
 {
     public Guid TenantId { get; init; }

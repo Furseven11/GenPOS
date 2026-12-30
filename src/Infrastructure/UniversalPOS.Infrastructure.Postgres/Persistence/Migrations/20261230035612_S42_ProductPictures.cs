@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class S41_ProductPictures : Migration
+    public partial class S42_ProductPictures : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -27,7 +27,7 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                     table.PrimaryKey("pk_picture_holders", x => new { x.tenant_id, x.product_id, x.device_id });
                 });
 
-            // Which counters have which picture (docs/SPRINT-41.md); never the pictures. Each business sees only its own.
+            // Which counters have which picture (docs/SPRINT-42.md); never the pictures. Each business sees only its own.
             migrationBuilder.Sql("""
                 ALTER TABLE sync.picture_holders ENABLE ROW LEVEL SECURITY;
                 ALTER TABLE sync.picture_holders FORCE ROW LEVEL SECURITY;

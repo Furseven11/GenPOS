@@ -12,8 +12,8 @@ using UniversalPOS.Infrastructure.Postgres.Persistence;
 namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
 {
     [DbContext(typeof(CloudDbContext))]
-    [Migration("20261230035612_S41_ProductPictures")]
-    partial class S41_ProductPictures
+    [Migration("20261230035612_S42_ProductPictures")]
+    partial class S42_ProductPictures
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
