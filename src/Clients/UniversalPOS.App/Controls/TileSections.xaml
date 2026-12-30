@@ -12,10 +12,10 @@
             <DataTemplate x:DataType="vm:TileSection">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="{Binding Title}" Style="{StaticResource SectionTitle}" />
-                    <FlexLayout Wrap="Wrap" Margin="0,0,-10,0" BindableLayout.ItemsSource="{Binding Tiles}">
+                    <controls:EvenGrid MinColumnWidth="330" MaxColumns="2" Gap="10" BindableLayout.ItemsSource="{Binding Tiles}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:Tile">
-                                <Border FlexLayout.Basis="{OnIdiom Phone=100%, Default=48%}" FlexLayout.Grow="1" Margin="0,0,10,10" Padding="14,12"
+                                <Border Padding="14,12"
                                         MinimumHeightRequest="66" Style="{StaticResource Card}" SemanticProperties.Description="{Binding Title}">
                                     <Border.Triggers>
                                         <DataTrigger TargetType="Border" Binding="{Binding IsMain}" Value="True">
@@ -38,7 +38,7 @@
                                 </Border>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
-                    </FlexLayout>
+                    </controls:EvenGrid>
                 </VerticalStackLayout>
             </DataTemplate>
         </BindableLayout.ItemTemplate>

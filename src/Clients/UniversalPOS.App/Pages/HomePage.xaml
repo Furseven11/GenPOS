@@ -9,11 +9,6 @@
              x:DataType="vm:HomeViewModel"
              Title="Home">
     <ContentPage.Resources>
-        <Style x:Key="KpiCard" TargetType="Border" BasedOn="{StaticResource Card}">
-            <Setter Property="FlexLayout.Grow" Value="1" />
-            <Setter Property="FlexLayout.Basis" Value="220" />
-            <Setter Property="Margin" Value="0,0,12,12" />
-        </Style>
         <Style x:Key="IconTile" TargetType="Border">
             <Setter Property="StrokeThickness" Value="0" />
             <Setter Property="StrokeShape" Value="RoundRectangle 6" />
@@ -21,11 +16,6 @@
             <Setter Property="HeightRequest" Value="40" />
             <Setter Property="HorizontalOptions" Value="Start" />
             <Setter Property="VerticalOptions" Value="Start" />
-        </Style>
-        <Style x:Key="Quick" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-            <Setter Property="Margin" Value="0,0,10,10" />
-            <Setter Property="FlexLayout.Grow" Value="1" />
-            <Setter Property="FlexLayout.Basis" Value="180" />
         </Style>
     </ContentPage.Resources>
 
@@ -89,10 +79,10 @@
             <!-- One card per service when the branch runs several (docs/SPRINT-15.md): open it, or sell in it straight away. -->
             <VerticalStackLayout Spacing="10" IsVisible="{Binding HasBusinesses}">
                 <Label Text="Your services" Style="{StaticResource SectionTitle}" />
-                <FlexLayout Wrap="Wrap" Margin="0,0,-12,-12" BindableLayout.ItemsSource="{Binding Businesses}">
+                <controls:EvenGrid MinColumnWidth="280" MaxColumns="4" Gap="12" BindableLayout.ItemsSource="{Binding Businesses}">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="ui:BusinessHub">
-                            <Border Style="{StaticResource KpiCard}" FlexLayout.Basis="{OnIdiom Phone=100%, Default=300}">
+                            <Border Style="{StaticResource Card}">
                                 <VerticalStackLayout Spacing="12">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                                         <controls:AppIcon Name="{Binding Icon}" Look="Tile" Size="40" HorizontalOptions="Start" />
@@ -110,66 +100,66 @@
                             </Border>
                         </DataTemplate>
                     </BindableLayout.ItemTemplate>
-                </FlexLayout>
+                </controls:EvenGrid>
             </VerticalStackLayout>
 
             <!-- Today's numbers (reports.view; profit only for reports.profit). -->
-            <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Stretch" Margin="0,0,-12,-12" IsVisible="{Binding HasKpis}">
-                <Border Style="{StaticResource KpiCard}">
+            <controls:EvenGrid MinColumnWidth="150" MaxColumns="4" Gap="12" IsVisible="{Binding HasKpis}">
+                <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="6">
                         <controls:AppIcon Name="{x:Static icons:Icons.Sell}" Look="Tile" Size="40" HorizontalOptions="Start" />
                         <Label Text="Sales today" Style="{StaticResource Caption}" />
-                        <Label Text="{Binding KpiSales}" Style="{StaticResource BigNumber}" />
+                        <Label Text="{Binding KpiSales}" Style="{StaticResource BigNumber}" FontSize="{OnIdiom Phone=18, Default=28}" />
                         <Label Text="{Binding KpiSalesNote}" Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
                 </Border>
-                <Border Style="{StaticResource KpiCard}" IsVisible="{Binding CanSeeProfit}">
+                <Border Style="{StaticResource Card}" IsVisible="{Binding CanSeeProfit}">
                     <VerticalStackLayout Spacing="6">
                         <controls:AppIcon Name="{x:Static icons:Icons.Reports}" Look="Tile" Size="40" HorizontalOptions="Start" />
                         <Label Text="Gross profit" Style="{StaticResource Caption}" />
-                        <Label Text="{Binding KpiProfit}" Style="{StaticResource BigNumber}" />
+                        <Label Text="{Binding KpiProfit}" Style="{StaticResource BigNumber}" FontSize="{OnIdiom Phone=18, Default=28}" />
                         <Label Text="{Binding KpiProfitNote}" Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
                 </Border>
-                <Border Style="{StaticResource KpiCard}" IsVisible="{Binding CanViewCustomers}">
+                <Border Style="{StaticResource Card}" IsVisible="{Binding CanViewCustomers}">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Command="{Binding GoCommand}" CommandParameter="customers" />
                     </Border.GestureRecognizers>
                     <VerticalStackLayout Spacing="6">
                         <controls:AppIcon Name="{x:Static icons:Icons.Utang}" Look="Tile" Size="40" HorizontalOptions="Start" />
                         <Label Text="Utang" Style="{StaticResource Caption}" />
-                        <Label Text="{Binding KpiUtang}" Style="{StaticResource BigNumber}" />
+                        <Label Text="{Binding KpiUtang}" Style="{StaticResource BigNumber}" FontSize="{OnIdiom Phone=18, Default=28}" />
                         <Label Text="{Binding KpiUtangNote}" Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
                 </Border>
-                <Border Style="{StaticResource KpiCard}" IsVisible="{Binding CanViewStock}">
+                <Border Style="{StaticResource Card}" IsVisible="{Binding CanViewStock}">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Command="{Binding GoCommand}" CommandParameter="stock" />
                     </Border.GestureRecognizers>
                     <VerticalStackLayout Spacing="6">
                         <controls:AppIcon Name="{x:Static icons:Icons.Stock}" Look="Tile" Size="40" HorizontalOptions="Start" />
                         <Label Text="Stock alerts" Style="{StaticResource Caption}" />
-                        <Label Text="{Binding KpiStock}" Style="{StaticResource BigNumber}" />
+                        <Label Text="{Binding KpiStock}" Style="{StaticResource BigNumber}" FontSize="{OnIdiom Phone=18, Default=28}" />
                         <Label Text="{Binding KpiStockNote}" Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
                 </Border>
-            </FlexLayout>
+            </controls:EvenGrid>
 
             <!-- Quick actions. Orange only for adding a product (attention colour). -->
             <VerticalStackLayout Spacing="10">
                 <Label Text="Quick actions" Style="{StaticResource SectionTitle}" />
-                <FlexLayout Wrap="Wrap" Direction="Row" Margin="0,0,-10,-10">
-                    <Button Style="{StaticResource Quick}" Text="Price check" Command="{Binding GoCommand}" CommandParameter="pricecheck" />
-                    <Button Style="{StaticResource Quick}" BackgroundColor="{StaticResource Accent}" TextColor="White" BorderWidth="0"
+                <controls:EvenGrid MinColumnWidth="150" MaxColumns="5">
+                    <Button Style="{StaticResource SecondaryButton}" Padding="8,4" Text="Price check" Command="{Binding GoCommand}" CommandParameter="pricecheck" />
+                    <Button Style="{StaticResource SecondaryButton}" Padding="8,4" BackgroundColor="{StaticResource Accent}" TextColor="White" BorderWidth="0"
                             Text="+ Add product" Command="{Binding GoCommand}" CommandParameter="productedit"
                             IsVisible="{Binding CanManageCatalog}" />
-                    <Button Style="{StaticResource Quick}" Text="Receive delivery" Command="{Binding ReceiveCommand}"
+                    <Button Style="{StaticResource SecondaryButton}" Padding="8,4" Text="Receive delivery" Command="{Binding ReceiveCommand}"
                             IsVisible="{Binding CanReceive}" />
-                    <Button Style="{StaticResource Quick}" Text="Today's sales" Command="{Binding GoCommand}" CommandParameter="sales"
+                    <Button Style="{StaticResource SecondaryButton}" Padding="8,4" Text="Today's sales" Command="{Binding GoCommand}" CommandParameter="sales"
                             IsVisible="{Binding CanSell}" />
-                    <Button Style="{StaticResource Quick}" Text="X- and Z-readings" Command="{Binding GoCommand}" CommandParameter="readings"
+                    <Button Style="{StaticResource SecondaryButton}" Padding="8,4" Text="X- and Z-readings" Command="{Binding GoCommand}" CommandParameter="readings"
                             IsVisible="{Binding CanSell}" />
-                </FlexLayout>
+                </controls:EvenGrid>
             </VerticalStackLayout>
 
             <!-- A Grid, not a FlexLayout: FlexLayout lets a long line set the card's width, which cut off its right side. -->

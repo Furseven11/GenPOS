@@ -56,6 +56,12 @@ service that is on when the Store is off. Totals and history stay the same; the 
    stock per service and stops at stock changes it does not know ("Update the app").
 3. The app backs its database up before the migration, as always, and downloads the stock of the other counters once more.
 
+## On phones (owner's review, Dec 30, 2026)
+
+The owner approved the screens and asked for improvement on phones. The tools of a service are in two rows of four instead of a strip that slid off the screen.
+Cards, tiles and buttons that wrap use `EvenGrid` (columns of the same width that reach both edges); don't use a `FlexLayout` with a negative margin for that,
+it leaves the right side short. Stock actions are `ActionTile`s. Amounts stand apart from numbers and counts, so they never break in two.
+
 ## Test after the update
 
 1. Stock of the Store: the numbers are the ones from before.

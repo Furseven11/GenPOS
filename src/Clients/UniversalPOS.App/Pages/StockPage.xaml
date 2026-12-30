@@ -2,19 +2,11 @@
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.StockPage"
              x:DataType="vm:StockViewModel"
              Title="Stock">
-    <ContentPage.Resources>
-        <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-            <Setter Property="MinimumHeightRequest" Value="46" />
-            <Setter Property="Padding" Value="14,4" />
-            <Setter Property="Margin" Value="0,0,8,8" />
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="FlexLayout.Shrink" Value="0" />
-        </Style>
-    </ContentPage.Resources>
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="{OnIdiom Phone='12,10', Default=24}" RowSpacing="8" MaximumWidthRequest="900">
         <Label Text="{Binding Heading}" Style="{StaticResource Title}" IsVisible="{Binding ShowHeading}" />
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -31,35 +23,35 @@
                         SelectedItem="{Binding SelectedItem, Mode=TwoWay}" SelectionChangedCommand="{Binding OpenSelectedCommand}">
             <CollectionView.Header>
                 <!-- What can be done with stock; it slides away with the list, so a small screen keeps its rows. -->
-                <FlexLayout Wrap="Wrap" Margin="0,0,-8,0">
-                    <Button Text="Receive delivery" Style="{StaticResource Action}" BackgroundColor="{StaticResource Primary}" TextColor="White" Command="{Binding ReceiveCommand}" IsVisible="{Binding ShowReceive}" />
-                    <Button Text="Move to another service" Style="{StaticResource Action}" Command="{Binding MoveCommand}" IsVisible="{Binding CanMove}" />
-                    <Button Text="Correct stock" Style="{StaticResource Action}" Command="{Binding CorrectCommand}" IsVisible="{Binding CanAdjust}" />
-                    <Button Text="Count stock" Style="{StaticResource Action}" Command="{Binding CountCommand}" IsVisible="{Binding CanCount}" />
-                    <Button Text="Open sack" Style="{StaticResource Action}" Command="{Binding OpenSackCommand}" IsVisible="{Binding ShowOpenSack}" />
-                    <Button Text="Serial numbers" Style="{StaticResource Action}" Command="{Binding SerialsCommand}" IsVisible="{Binding ShowSerials}" />
-                    <Button Text="Move to another branch" Style="{StaticResource Action}" Command="{Binding TransfersCommand}" IsVisible="{Binding CanTransfer}" />
-                    <Button Text="Stock history" Style="{StaticResource Action}" Command="{Binding HistoryCommand}" />
-                </FlexLayout>
+                <controls:EvenGrid MinColumnWidth="62" MaxColumns="8" Gap="2" FillLastRow="False" Padding="0,2,0,8">
+                    <controls:ActionTile Text="Receive" Says="Receive delivery" Icon="{x:Static icons:Icons.Suppliers}" Command="{Binding ReceiveCommand}" IsVisible="{Binding ShowReceive}" />
+                    <controls:ActionTile Text="To service" Says="Move to another service" Icon="{x:Static icons:Icons.Sync}" Command="{Binding MoveCommand}" IsVisible="{Binding CanMove}" />
+                    <controls:ActionTile Text="To branch" Says="Move to another branch" Icon="{x:Static icons:Icons.Suppliers}" Command="{Binding TransfersCommand}" IsVisible="{Binding CanTransfer}" />
+                    <controls:ActionTile Text="Correct" Says="Correct stock" Icon="{x:Static icons:Icons.Edit}" Command="{Binding CorrectCommand}" IsVisible="{Binding CanAdjust}" />
+                    <controls:ActionTile Text="Count" Says="Count stock" Icon="{x:Static icons:Icons.Approve}" Command="{Binding CountCommand}" IsVisible="{Binding CanCount}" />
+                    <controls:ActionTile Text="Open sack" Says="Open sack" Icon="{x:Static icons:Icons.Products}" Command="{Binding OpenSackCommand}" IsVisible="{Binding ShowOpenSack}" />
+                    <controls:ActionTile Text="Serials" Says="Serial numbers" Icon="{x:Static icons:Icons.Scan}" Command="{Binding SerialsCommand}" IsVisible="{Binding ShowSerials}" />
+                    <controls:ActionTile Text="History" Says="Stock history" Icon="{x:Static icons:Icons.Readings}" Command="{Binding HistoryCommand}" />
+                </controls:EvenGrid>
             </CollectionView.Header>
             <CollectionView.EmptyView>
                 <Label Text="No counted items here. Counted items are products of the type 'Stock item'." Style="{StaticResource Caption}" Padding="8" />
             </CollectionView.EmptyView>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="vm:StockListRow">
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Padding="8,8">
+                    <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" Padding="8,8">
                         <VerticalStackLayout VerticalOptions="Center">
                             <Label Text="{Binding Title}" FontFamily="InterSemiBold" />
                             <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
-                            <Label Text="{Binding Others}" Style="{StaticResource Caption}" TextColor="{StaticResource Primary}" IsVisible="{Binding HasOthers}" />
                         </VerticalStackLayout>
                         <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
-                            <Label Text="{Binding OnHand}" FontFamily="InterBold" TextColor="{StaticResource Heading}" HorizontalTextAlignment="End" MaximumWidthRequest="150" />
+                            <Label Text="{Binding OnHand}" FontFamily="InterBold" TextColor="{StaticResource Heading}" HorizontalTextAlignment="End" MaximumWidthRequest="{OnIdiom Phone=150, Default=260}" />
                             <Label Text="{Binding Flag}" FontFamily="InterBold" FontSize="13" TextColor="{StaticResource Danger}" HorizontalTextAlignment="End" IsVisible="{Binding IsFlagged}" />
                         </VerticalStackLayout>
                         <Button Grid.Column="2" Text="Add" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="44" Padding="14,4" FontSize="15" VerticalOptions="Center"
                                 IsVisible="{Binding CanAdd}" CommandParameter="{Binding .}" SemanticProperties.Description="{Binding Title, StringFormat='Add stock of {0}'}"
                                 Command="{Binding AddCommand, Source={RelativeSource AncestorType={x:Type vm:StockViewModel}}, x:DataType=vm:StockViewModel}" />
+                        <Label Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding Others}" Style="{StaticResource Caption}" TextColor="{StaticResource Primary}" IsVisible="{Binding HasOthers}" />
                     </Grid>
                 </DataTemplate>
             </CollectionView.ItemTemplate>

@@ -9,6 +9,8 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Stock is kept per service. *Move to another service* takes goods from one to the other. A sale takes from the service that sells.
 - A product can be used in several services ("Also used in"), each with its own price. The first price counts until a service sets its own.
 - The app's *Sales* under Whole business is now *All sales*, with a total per service.
+- Phones: all tools of a service are in view (two rows, nothing to slide), cards reach both edges, no cut-off names, stock actions are small tiles, and the last
+  place of the bottom bar is called *Business*. The portal's lists start higher on a phone.
 - Migration `S39_ServiceStock` in both databases and new database rights (`db-roles.sql`). No new package. No change to receipts, totals or tax. Install the
   server first, then every counter of a branch on the same day.
 
