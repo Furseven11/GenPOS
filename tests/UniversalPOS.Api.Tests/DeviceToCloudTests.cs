@@ -78,6 +78,9 @@ public sealed partial class DeviceToCloudTests(ApiFactory factory) : IAsyncLifet
                 new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
         services.AddSingleton<UniversalPOS.Application.Abstractions.Sync.ICloudDeviceLogApi>(sp =>
             new CloudDeviceLogClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
+        services.AddSingleton<UniversalPOS.Application.Sync.ICloudPictureApi>(sp =>
+            new CloudPictureClient(factory.CreateDefaultClient(new OfflineSwitch(sp.GetRequiredService<OfflineSwitch.State>()),
+                new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
         services.AddSingleton<OfflineSwitch.State>();
         services.AddUniversalPosSelfOrdering(new UniversalPOS.Infrastructure.SelfOrdering.SelfOrderServerOptions(0, Path.Combine(dir, "photos")));
         services.AddSingleton(sp => new CloudPhoneMenuClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));

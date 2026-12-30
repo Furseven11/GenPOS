@@ -24,7 +24,8 @@ public sealed class SyncPushService(
     IDeviceKeyStore keys,
     IDeviceCredentialVault vault,
     StockSyncState stockState,
-    IClock clock) : ISyncService
+    IClock clock,
+    PictureSync? pictures = null) : ISyncService
 {
     public const int BatchSize = 100;
 
@@ -59,7 +60,13 @@ public sealed class SyncPushService(
         _fullRun = true;
         try
         {
-            return await RunAsync(cancellationToken);
+            var result = await RunAsync(cancellationToken);
+            if (result.Error is null)
+            {
+                pictures?.Start(); // beside the sync: nothing waits for them
+            }
+
+            return result;
         }
         finally
         {
@@ -106,6 +113,7 @@ public sealed class SyncPushService(
     /// <returns>Why it stopped, or null when done.</returns>
     public async Task<string?> PullChangesAsync(bool stock, bool other, CancellationToken cancellationToken = default)
     {
+        var pictureNews = other;
         while (stock || other)
         {
             await _gate.WaitAsync(cancellationToken);
@@ -131,6 +139,11 @@ public sealed class SyncPushService(
             {
                 _gate.Release(); // a waiting upload goes first
             }
+        }
+
+        if (pictureNews)
+        {
+            pictures?.Start();
         }
 
         return null;

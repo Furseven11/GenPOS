@@ -40,6 +40,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     private ServiceProvider? _portal;
 
+    /// <summary>The folder with product pictures that the API and the portal share.</summary>
+    public string Pictures { get; } = Path.Combine(Path.GetTempPath(), "upos-pictures", Guid.NewGuid().ToString("N"));
+
     /// <summary>The owner portal's handlers for one signed-in owner: same registrations and login (tm_portal) as the portal itself.</summary>
     public AsyncServiceScope PortalScope(Guid tenantId)
     {
@@ -48,6 +51,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddUniversalPosPortalApplication();
+            services.AddSingleton<UniversalPOS.Application.Sync.IPictureShelf>(new UniversalPOS.Infrastructure.Postgres.Sync.PictureShelf(Pictures));
             services.AddUniversalPosPortalData(_database.As("tm_portal"));
             services.AddUniversalPosSecurity();
             services.AddSingleton(new DeviceTokenOptions());
@@ -67,6 +71,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Cloud", _database.As("tm_api"));
         builder.UseSetting("Sync:ProcessInbox", "false"); // tests run the inbox processor themselves
+        builder.UseSetting("Pictures:Path", Pictures);
         builder.UseSetting("Auth:DeviceTokens:SigningKeyPem", SigningKeyPem);
         builder.UseSetting("RateLimits:EnrolPerMinute", "1000");
         builder.UseSetting("RateLimits:TokenPerMinute", "1000");
@@ -88,6 +93,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
 
         await _database.DisposeAsync();
+        if (Directory.Exists(Pictures))
+        {
+            Directory.Delete(Pictures, true);
+        }
     }
 }
 

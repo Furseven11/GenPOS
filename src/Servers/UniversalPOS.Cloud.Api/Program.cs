@@ -67,6 +67,7 @@ try
             sp.GetRequiredService<UniversalPOS.Application.Sync.StoreChangeSignal>(),
             sp.GetRequiredService<ILogger<UniversalPOS.Infrastructure.Postgres.Portal.PortalChangeListener>>()));
         builder.Services.AddHostedService<UniversalPOS.Cloud.Api.Sync.PortalChangeService>();
+        builder.Services.AddHostedService<UniversalPOS.Cloud.Api.Sync.PictureClearing>();
     }
 
     builder.Services.AddSingleton<UniversalPOS.Cloud.Api.SelfOrdering.PhoneRelay>();

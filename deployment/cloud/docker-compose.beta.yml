@@ -81,6 +81,8 @@ volumes:
     name: tm-beta-portal-keys
   tm-provider-keys:
     name: tm-beta-provider-keys
+  tm-pictures:
+    name: tm-beta-pictures
   tm-api-logs:
     name: tm-beta-api-logs
   tm-portal-logs:

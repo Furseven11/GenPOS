@@ -145,6 +145,7 @@ public static class DependencyInjection
         services.TryAddSingleton<StockSyncState>();
         services.TryAddSingleton<OutboxSignal>();
         services.TryAddSingleton<LiveSync>();
+        services.TryAddSingleton<PictureSync>();
         services.AddScoped<StockFreshnessHandler>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<Sales.LastPieceDesk>();
@@ -164,6 +165,7 @@ public static class DependencyInjection
         services.TryAddSingleton<IIdGenerator, GuidV7Generator>();
         services.AddScoped<ReceivePushBatchHandler>();
         services.AddScoped<ReceiveDeviceLogHandler>();
+        services.AddScoped<PictureSyncHandler>();
         services.TryAddSingleton<StoreChangeSignal>();
         services.AddScoped<SyncInboxProcessor>();
         services.AddScoped<PullMasterHandler>();
@@ -198,6 +200,7 @@ public static class DependencyInjection
         services.AddScoped<Portal.PortalItemFilters>();
         services.AddScoped<Portal.PortalCatalogHandler>();
         services.AddScoped<Portal.PortalNewProductHandler>();
+        services.AddScoped<Portal.PortalPictureHandler>();
         services.AddScoped<Portal.PortalContactsHandler>();
         services.AddScoped<Portal.PortalGroupsHandler>();
         services.AddScoped<Portal.PortalDeletionHandler>();

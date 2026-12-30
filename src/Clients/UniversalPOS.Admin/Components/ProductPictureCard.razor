@@ -1,0 +1,73 @@
+@* The product's picture for every counter (docs/SPRINT-41.md). Its own small form: js/picture.js sends it, so what is typed in the product's form stays. *@
+@inject PortalPictureHandler Pictures
+
+@if (Now is { } now)
+{
+    <form class="card picture-card" method="post" enctype="multipart/form-data" action="@PictureFiles.Path(ProductId)" data-picture>
+        <AntiforgeryToken />
+        <input type="hidden" name="pictureversion" value="@now.RowVersion" />
+        <div class="picture-frame">
+            @if (now.Hash is { } hash)
+            {
+                <span class="picture-wait" data-picture-wait>Getting it from a counter…</span>
+                <img src="@($"{PictureFiles.Path(ProductId)}/{hash}")" alt="@($"Picture of {Name}")" data-picture-shown />
+            }
+            else
+            {
+                <Icon Name="products" />
+            }
+        </div>
+        <div class="picture-text">
+            <h2 class="card-title">Picture</h2>
+            @if (now.Hash is null)
+            {
+                <p class="muted small">Choose one here and every counter gets it. A picture taken on a counter shows on that counter only.</p>
+            }
+            else
+            {
+                <p class="small" data-picture-counters>@Counters(now)</p>
+                @if (now.Missing.Count > 0)
+                {
+                    <p class="muted small">Not yet on: @string.Join(", ", now.Missing.Take(5))@(now.Missing.Count > 5 ? $" and {now.Missing.Count - 5} more" : ""). It arrives when the counter is online.</p>
+                }
+                <p class="muted small" data-picture-away hidden>It can't be shown right now, because no counter that has it is online. The counters still show it.</p>
+            }
+            <p class="small error-text" role="alert" data-picture-said></p>
+            <div class="button-row">
+                <label class="btn btn-secondary btn-small picture-choose">
+                    <span data-picture-choose>@(now.Hash is null ? "Choose a picture" : "Change")</span>
+                    <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp" data-picture-file />
+                </label>
+                @if (now.Hash is not null)
+                {
+                    <button type="button" class="btn btn-quiet" data-picture-remove>Remove</button>
+                }
+            </div>
+            <noscript><p class="muted small">Choosing a picture needs JavaScript in this browser.</p></noscript>
+        </div>
+    </form>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid ProductId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    private PortalPicture? Now { get; set; }
+
+    protected override async Task OnInitializedAsync() => Now = await Pictures.GetAsync((await Auth).User.Actor(), ProductId);
+
+    private static string Counters(PortalPicture p) => (p.Counters, p.Missing.Count) switch
+    {
+        (0, _) => "No counter is in use yet. The first one gets it.",
+        (1, 0) => "On your counter.",
+        (2, 0) => "On both counters.",
+        (_, 0) => $"On all {p.Counters} counters.",
+        _ => $"On {p.Counters - p.Missing.Count} of {p.Counters} counters.",
+    };
+}

@@ -402,6 +402,10 @@ filled only on lines written on the portal.
 **Sprint 32 (PostgreSQL, migration `S32_DeliveryDrafts`)** — `reporting.delivery_drafts` (tenant and id, page that kept it last, number of items, typed
 content as jsonb, when and by whom): unfinished deliveries, deleted once received. `line_remarks` (jsonb) on `reporting.portal_stock_documents`.
 
+**Sprint 41 (PostgreSQL, migration `S41_ProductPictures`)** — `sync.picture_holders` (tenant, product, device, the picture's SHA-256, when; row-level security): which
+counter has which picture. The choice itself is a master record of the kind `product_picture` (product id and hash). **The pictures are never in the database**
+(owner's rule): docs/SPRINT-41.md.
+
 **Sprint 35 (PostgreSQL, migration `S35_DeviceLog`)** — `reporting.device_log` (tenant and id, branch, device, place in the device's audit trail, when, who,
 action, kind, `needs_look`, `facts` and `before` as jsonb): a cut-down copy of each device's audit trail for the owner's Logs page. Insert only for the API;
 row-level security per account. On the device the place reached is one app setting, no migration.

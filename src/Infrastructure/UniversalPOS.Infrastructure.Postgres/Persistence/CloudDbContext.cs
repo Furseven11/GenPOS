@@ -38,6 +38,8 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
 
     public DbSet<CloudDeviceLogRecord> DeviceLog => Set<CloudDeviceLogRecord>();
 
+    public DbSet<PictureHolderRecord> PictureHolders => Set<PictureHolderRecord>();
+
     public DbSet<CloudStockHoldRecord> StockHolds => Set<CloudStockHoldRecord>();
 
     public DbSet<CloudStockRulesRecord> StockRules => Set<CloudStockRulesRecord>();

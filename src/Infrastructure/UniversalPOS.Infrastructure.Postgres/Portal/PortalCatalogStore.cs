@@ -333,6 +333,7 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
                 case "product":
                     await db.MasterRecords.Where(m => m.TenantId == tenantId && (m.Kind == "price" || m.Kind == "price_breaks" || m.Kind == MasterDataApplier.ServicePrice) && m.ParentId == id)
                         .ExecuteDeleteAsync(cancellationToken);
+                    await db.MasterRecords.Where(m => m.TenantId == tenantId && m.Kind == ProductPictures.Kind && m.Id == id).ExecuteDeleteAsync(cancellationToken);
                     await db.StockLevels.Where(l => l.TenantId == tenantId && l.ProductId == id).ExecuteDeleteAsync(cancellationToken);
                     await db.Products.Where(x => x.TenantId == tenantId && x.Id == id).ExecuteDeleteAsync(cancellationToken);
                     break;
