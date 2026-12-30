@@ -20,6 +20,8 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - A product can be sold in all branches or only in chosen ones; change it later on the product's page. A counter of another branch doesn't show or sell it.
 - Migration `S44_SoldAt` on the counters (one column; the products are downloaded once more). None on the server. Install the server first. A counter with an
   older app goes on showing every product until it is updated.
+- A counter that loses power or is closed in the middle of an update of its database finishes the update at the next start. Before, it could stay on the
+  loading screen. App only: no migration, no change to the records.
 
 ## App 0.44.0: grid or list on Sell (unreleased) — minor
 
