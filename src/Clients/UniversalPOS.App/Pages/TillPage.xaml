@@ -46,25 +46,27 @@
                                               CommandParameter="{Binding .}" />
                     </Border.GestureRecognizers>
                     <Grid RowDefinitions="*,Auto">
-                        <Grid BackgroundColor="{StaticResource SoftBackground}">
-                            <Image Source="{Binding ImagePath}" Aspect="AspectFill" IsVisible="{Binding HasImage}" />
-                            <Label Text="{Binding Initials}" TextColor="{StaticResource Primary}" FontSize="26" FontFamily="InterExtraBold"
+                        <!-- Stock on top and the initials under it: beside each other they meet on a card this narrow. A photo fills both rows. -->
+                        <Grid RowDefinitions="Auto,*" BackgroundColor="{StaticResource SoftBackground}">
+                            <Image Grid.RowSpan="2" Source="{Binding ImagePath}" Aspect="AspectFill" IsVisible="{Binding HasImage}" />
+                            <Label Grid.Row="1" Text="{Binding Initials}" TextColor="{StaticResource Primary}" FontFamily="InterExtraBold"
+                                   FontSize="{Binding InitialsSize, Source={RelativeSource AncestorType={x:Type pages:TillPage}}, x:DataType=pages:TillPage}"
                                    HorizontalOptions="Center" VerticalOptions="Center"
                                    IsVisible="{Binding HasImage, Converter={StaticResource InvertedBoolConverter}}" />
                             <!-- Stock badge: colour always with words. -->
-                            <Border Style="{StaticResource Badge}" Margin="5" Padding="6,2" BackgroundColor="{StaticResource SuccessSoft}" IsVisible="{Binding IsOk}">
+                            <Border Style="{StaticResource Badge}" Margin="5,5,5,0" Padding="6,2" HorizontalOptions="Start" BackgroundColor="{StaticResource SuccessSoft}" IsVisible="{Binding IsOk}">
                                 <Label Text="{Binding Tile.OnHandText}" Style="{StaticResource BadgeText}" TextColor="{StaticResource SuccessText}"
                                        MaxLines="1" LineBreakMode="TailTruncation" />
                             </Border>
-                            <Border Style="{StaticResource Badge}" Margin="5" Padding="6,2" BackgroundColor="{StaticResource WarningSoft}" IsVisible="{Binding IsLow}">
+                            <Border Style="{StaticResource Badge}" Margin="5,5,5,0" Padding="6,2" HorizontalOptions="Start" BackgroundColor="{StaticResource WarningSoft}" IsVisible="{Binding IsLow}">
                                 <Label Text="{Binding Tile.OnHandText, StringFormat='Low · {0}'}" Style="{StaticResource BadgeText}"
                                        TextColor="{StaticResource WarningText}" MaxLines="1" LineBreakMode="TailTruncation" />
                             </Border>
-                            <Border Style="{StaticResource Badge}" Margin="5" Padding="6,2" BackgroundColor="{StaticResource Danger}" IsVisible="{Binding SoldOut}">
+                            <Border Style="{StaticResource Badge}" Margin="5,5,5,0" Padding="6,2" HorizontalOptions="Start" BackgroundColor="{StaticResource Danger}" IsVisible="{Binding SoldOut}">
                                 <Label Text="SOLD OUT" Style="{StaticResource BadgeText}" TextColor="White" />
                             </Border>
                             <!-- Add mark: the whole card adds to the sale. -->
-                            <controls:AppIcon Name="{x:Static icons:Icons.Add}" Size="26" Margin="0,0,5,5" HorizontalOptions="End" VerticalOptions="End" />
+                            <controls:AppIcon Grid.RowSpan="2" Name="{x:Static icons:Icons.Add}" Size="26" Margin="0,0,5,5" HorizontalOptions="End" VerticalOptions="End" />
                         </Grid>
                         <VerticalStackLayout Grid.Row="1" Padding="8,5,8,6">
                             <Label Text="{Binding Tile.Name}" FontSize="14" FontFamily="InterSemiBold" MaxLines="2" LineBreakMode="TailTruncation" />
@@ -73,6 +75,46 @@
                             <Label Text="{Binding Tile.BreakHint}" FontSize="12" TextColor="{StaticResource Teal}" MaxLines="1" LineBreakMode="TailTruncation"
                                    IsVisible="{Binding HasHint}" />
                         </VerticalStackLayout>
+                    </Grid>
+                </Border>
+            </Grid>
+        </DataTemplate>
+
+        <!-- The same product as one line of a list (docs/SPRINT-41.md): the name has the whole width, stock and price are under it. -->
+        <DataTemplate x:Key="ListTile" x:DataType="vm:TileRow">
+            <Grid Padding="0,0,8,6" FlexLayout.Shrink="0"
+                  WidthRequest="{Binding TileWidth, Source={RelativeSource AncestorType={x:Type pages:TillPage}}, x:DataType=pages:TillPage}"
+                  HeightRequest="{Binding TileHeight, Source={RelativeSource AncestorType={x:Type pages:TillPage}}, x:DataType=pages:TillPage}">
+                <Border Style="{StaticResource Card}" Padding="8,4" Opacity="{Binding TileOpacity}">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding AddTileCommand, Source={RelativeSource AncestorType={x:Type vm:TillViewModel}}, x:DataType=vm:TillViewModel}"
+                                              CommandParameter="{Binding .}" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="10">
+                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 6" BackgroundColor="{StaticResource SoftBackground}" HeightRequest="44" VerticalOptions="Center">
+                            <Grid>
+                                <Image Source="{Binding ImagePath}" Aspect="AspectFill" IsVisible="{Binding HasImage}" />
+                                <Label Text="{Binding Initials}" TextColor="{StaticResource Primary}" FontSize="16" FontFamily="InterExtraBold"
+                                       HorizontalOptions="Center" VerticalOptions="Center"
+                                       IsVisible="{Binding HasImage, Converter={StaticResource InvertedBoolConverter}}" />
+                            </Grid>
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                            <Label Text="{Binding Tile.Name}" FontSize="15" FontFamily="InterSemiBold" MaxLines="2" LineBreakMode="TailTruncation" />
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <Label Text="{Binding Tile.OnHandText}" FontSize="13" FontFamily="InterMedium" VerticalOptions="Center" TextColor="{StaticResource SuccessText}" MaxLines="1"
+                                       LineBreakMode="TailTruncation" IsVisible="{Binding IsOk}" />
+                                <Label Text="{Binding Tile.OnHandText, StringFormat='Low · {0}'}" FontSize="13" FontFamily="InterMedium" VerticalOptions="Center"
+                                       TextColor="{StaticResource WarningText}" MaxLines="1" LineBreakMode="TailTruncation" IsVisible="{Binding IsLow}" />
+                                <Label Text="SOLD OUT" FontSize="13" FontFamily="InterBold" VerticalOptions="Center" TextColor="{StaticResource Danger}" IsVisible="{Binding SoldOut}" />
+                                <Label Grid.Column="1" Text="{Binding Tile.BreakHint}" FontSize="13" VerticalOptions="Center" TextColor="{StaticResource Teal}" MaxLines="1" LineBreakMode="TailTruncation"
+                                       IsVisible="{Binding HasHint}" />
+                                <Label Grid.Column="2" Text="{Binding PriceText}" FontSize="15" FontFamily="InterBold" TextColor="{StaticResource Heading}"
+                                       LineBreakMode="NoWrap" />
+                            </Grid>
+                        </VerticalStackLayout>
+                        <!-- Add mark: the whole line adds to the sale. -->
+                        <controls:AppIcon Grid.Column="2" Name="{x:Static icons:Icons.Add}" Size="28" VerticalOptions="Center" />
                     </Grid>
                 </Border>
             </Grid>
@@ -443,12 +485,10 @@
                             Command="{Binding OpenServicesCommand}" IsVisible="{Binding ShowServices}" />
                     <Button FlexLayout.Grow="1" Margin="0,0,8,8" Text="Today's menu" Style="{StaticResource Small}" LineBreakMode="NoWrap"
                             Command="{Binding OpenTodaysMenuCommand}" IsVisible="{Binding FoodEnabled}" />
-                    <!-- Phones, the Z108 and narrow windows only: More opens the row with the size of the cards, Drawer, Held carts, Sales and the others. -->
-                    <Button x:Name="TileSizeButton" Margin="0,0,8,8" Text="View 2 × 3" Style="{StaticResource Small}" LineBreakMode="NoWrap"
-                            Clicked="OnTileSizeClicked" IsVisible="False"
-                            SemanticProperties.Description="Size of the product cards" SemanticProperties.Hint="Switches between large and small cards" />
-                    <Button x:Name="MoreButton" Margin="0,0,8,8" Text="More" Style="{StaticResource Small}" LineBreakMode="NoWrap"
-                            Clicked="OnMoreClicked" IsVisible="False" />
+                    <!-- Phones, the Z108 and narrow windows only: More opens the choice of view and the row with Drawer, Held carts, Sales and the others. -->
+                    <Button x:Name="MoreButton" Margin="0,0,8,8" Text="{x:Static icons:Symbols.MoreVert}" FontFamily="{x:Static icons:Symbols.FontFamily}" FontSize="26"
+                            Style="{StaticResource Small}" Padding="0" WidthRequest="48" Clicked="OnMoreClicked" IsVisible="False" AutomationId="More"
+                            SemanticProperties.Description="More" SemanticProperties.Hint="Grid or list, Drawer, Held carts, Sales and other buttons" />
                 </FlexLayout>
                 <ScrollView x:Name="CategoryRow" Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Categories}" Spacing="6">
@@ -471,9 +511,20 @@
                 </ScrollView>
                 <ScrollView x:Name="TileScroll" Grid.Row="2">
                     <VerticalStackLayout>
-                        <ScrollView x:Name="ToolsRow" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" IsVisible="False">
-                            <HorizontalStackLayout x:Name="PhoneTools" />
-                        </ScrollView>
+                        <VerticalStackLayout x:Name="ToolsRow" IsVisible="False">
+                            <!-- How the products show: large cards, small cards or a list. The device remembers it. -->
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6" Margin="0,0,8,8">
+                                <Button x:Name="LargeCardsButton" Text="Grid 2 × 2" Style="{StaticResource Small}" Padding="4" LineBreakMode="NoWrap" Clicked="OnViewClicked"
+                                        SemanticProperties.Description="Show the products as large cards" />
+                                <Button x:Name="SmallCardsButton" Grid.Column="1" Text="Grid 2 × 3" Style="{StaticResource Small}" Padding="4" LineBreakMode="NoWrap"
+                                        Clicked="OnViewClicked" SemanticProperties.Description="Show the products as small cards" />
+                                <Button x:Name="ListButton" Grid.Column="2" Text="List" Style="{StaticResource Small}" Padding="4" LineBreakMode="NoWrap" Clicked="OnViewClicked"
+                                        SemanticProperties.Description="Show the products as a list" />
+                            </Grid>
+                            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                                <HorizontalStackLayout x:Name="PhoneTools" />
+                            </ScrollView>
+                        </VerticalStackLayout>
                         <FlexLayout x:Name="TileList" BindableLayout.ItemsSource="{Binding Tiles}" Wrap="Wrap" JustifyContent="Start" AlignContent="Start">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:TileRow">

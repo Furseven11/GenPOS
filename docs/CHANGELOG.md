@@ -12,6 +12,12 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Migration `S42_ProductPictures` on the server (one small table: who has which picture). No migration on the counters, no new package, no new database right.
   No change to receipts, totals or tax. Install the server first; older apps go on working without the pictures.
 
+## App 0.44.0: grid or list on Sell (unreleased) — minor
+
+- Phones, the Z108 and narrow windows: *More* is an icon with three dots, and offers Grid 2 × 2, Grid 2 × 3 or List (docs/SPRINT-41.md).
+- The stock label no longer covers the initials of a product without a photo.
+- No migration, no server update, no new package. No change to receipts, totals or tax.
+
 ## App 0.43.0 and server: settings of each counter on the owner portal (unreleased) — minor
 
 - New *Counter settings* under Branches: printer, sign-in and lock, shift and cash drawer, discount limit and last receipt line of every counter

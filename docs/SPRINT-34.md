@@ -3,6 +3,8 @@
 Asked for by the owner on Dec 29, 2026, with a picture of the old screen and the new one: on a phone-size screen the sale took half of Sell and left room
 for two products. App only (0.39.0): no migration, no server update, no new package. Change class: **minor** (no receipt, total, tax or numbering changes).
 
+> The view choices under *More* were changed in docs/SPRINT-41.md.
+
 ## The screen (page narrower than 900 units: phones, the Z108, small windows on a PC)
 
 1. **Categories**, sideways scrolling.
