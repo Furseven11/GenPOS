@@ -663,6 +663,9 @@ html[data-busy]::before {
 .field-hint { font-size: var(--tm-text-xs); line-height: var(--tm-leading-xs); color: var(--tm-text-2); }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--tm-space-3); }
 .pair .field { min-width: 0; }
+.part { display: contents; }
+/* Serial numbers and warranty: only while Computers & gadgets is ticked; without :has() they always show. */
+.pick-service:not(:has(input[type="checkbox"][value="Gadgets"]:checked)) .for-gadgets { display: none; }
 .form:has(select[name="kind"] option[value="Counted"]:checked) .field--reason { display: none; }
 .popup-body .stock-card { flex-direction: row; align-items: baseline; justify-content: space-between; padding: var(--tm-space-3) var(--tm-space-4); border-radius: var(--tm-radius-sm); background: var(--tm-surface-soft); }
 .popup-body .stock-card .card-title { margin: 0; font-size: var(--tm-text-sm); font-weight: 400; }

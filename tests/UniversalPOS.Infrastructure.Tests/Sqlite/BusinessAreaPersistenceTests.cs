@@ -64,6 +64,22 @@ public sealed class BusinessAreaPersistenceTests : IAsyncLifetime
     private async Task<string[]> ListAsync(BusinessArea? area, ProductKind kind = ProductKind.Any) =>
         (await InScopeAsync(sp => sp.GetRequiredService<ProductLookup>().SearchAsync(null, area: area, kind: kind))).Select(p => p.Sku).Order().ToArray();
 
+    [Fact]
+    public async Task Serial_numbers_and_warranty_are_asked_for_gadgets_or_where_an_item_has_them()
+    {
+        await SellsAsync(gadgets: true);
+        var coffee = await ProductAsync("COFFEE", areas: BusinessArea.Store);
+        var laptop = await ProductAsync("LAPTOP", areas: BusinessArea.Gadgets);
+        var fan = await ProductAsync("FAN", areas: BusinessArea.Store);
+        await DoAsync(sp => sp.GetRequiredService<ProductManagementHandler>().SetGadgetAsync(
+            new SetProductGadgetCommand(fan, UniversalPOS.Domain.Gadgets.SerialTracking.None, null, null, 6, UniversalPOS.Domain.Gadgets.WarrantyBy.Store)));
+
+        async Task<bool> AsksAsync(Guid id) => (await InScopeAsync(sp => sp.GetRequiredService<ProductLookup>().GetDetailsAsync(id)))!.AsksGadgetDetails;
+        (await AsksAsync(coffee)).ShouldBeFalse();
+        (await AsksAsync(laptop)).ShouldBeTrue();
+        (await AsksAsync(fan)).ShouldBeTrue();
+    }
+
     private async Task<string[]> StockAsync(BusinessArea? area) =>
         (await InScopeAsync(sp => sp.GetRequiredService<InventoryQueries>().ListStockAsync(null, area: area))).Rows.Select(r => r.Sku).Order().ToArray();
 

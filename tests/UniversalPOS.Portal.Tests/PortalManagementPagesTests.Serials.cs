@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Catalog;
 
 namespace UniversalPOS.Portal.Tests;
@@ -6,6 +7,43 @@ namespace UniversalPOS.Portal.Tests;
 /// <summary>Items with serial numbers through the real pages (docs/SPRINT-38.md).</summary>
 public sealed partial class PortalManagementPagesTests
 {
+    [Fact]
+    public async Task Serial_numbers_and_warranty_are_asked_for_computers_and_gadgets_only()
+    {
+        const string card = "<h2 class=\"card-title\">Serial numbers and warranty</h2>";
+        const string whenTicked = "class=\"card for-gadgets\"";
+        var b = await SignedInAsync();
+
+        // Adding: in the Store they wait for the tick at Computers and gadgets; in that service they are always there.
+        var store = await b.Client.GetStringAsync("/products/new?service=store");
+        store.ShouldContain(whenTicked);
+        store.ShouldContain("name=\"area\" value=\"Gadgets\"");
+        var gadgets = await b.Client.GetStringAsync("/products/new?service=gadgets");
+        gadgets.ShouldContain(card);
+        gadgets.ShouldNotContain("for-gadgets");
+        (await b.Client.GetStringAsync("/stock/receive?service=store")).ShouldNotContain("name=\"new.serials\"");
+        (await b.Client.GetStringAsync("/stock/receive?service=gadgets")).ShouldContain("name=\"new.serials\"");
+
+        // Editing: the same for a plain item; one that has a warranty keeps showing it, wherever it is used.
+        var coke = await AddCokeAsync(b);
+        var path = $"/products/{coke}?service=store";
+        var page = await b.Client.GetStringAsync(path);
+        page.ShouldContain(whenTicked);
+        await using (var db = factory.OpenAll())
+        {
+            var row = await db.MasterRecords.SingleAsync(x => x.Id == coke);
+            var payload = System.Text.Json.Nodes.JsonNode.Parse(row.Payload)!.AsObject();
+            payload["warrantyMonths"] = 6;
+            payload["warrantyBy"] = "Store";
+            row.Payload = payload.ToJsonString();
+            await db.SaveChangesAsync();
+        }
+
+        page = await b.Client.GetStringAsync(path);
+        page.ShouldContain(card);
+        page.ShouldNotContain("for-gadgets");
+    }
+
     [Fact]
     public async Task Owner_receives_corrects_sends_and_finds_units_with_serial_numbers()
     {

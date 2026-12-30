@@ -37,8 +37,11 @@ public sealed record PortalProductEdit(
     IReadOnlyList<PortalBreak> QuantityPrices,
     IReadOnlyList<string> QuantityNotes)
 {
-    /// <summary>The business has Computers and gadgets, or this product already has a serial, specs or a warranty.</summary>
+    /// <summary>Serial numbers, specs and warranty are on the page: it is a Computers and gadgets item, already has such details, or can be ticked as one.</summary>
     public bool ShowGadget { get; init; }
+
+    /// <summary>They show only while Computers and gadgets is ticked in "Used in".</summary>
+    public bool GadgetWhenTicked { get; init; }
 
     /// <summary>The service it is open in (docs/SPRINT-39.md): <see cref="Prices"/> are that service's. Null when none was chosen.</summary>
     public BusinessArea? Service { get; init; }
@@ -133,16 +136,20 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         var first = places.Of(productId, null);
 
         var details = Details(found.PayloadJson);
+        var (areas, services) = (places.AreasOf(productId), PortalItemFilters.Services(places.Active));
+        var hasGadget = details?.Gadget is { } g && g != new PortalGadget(SerialTracking.None, null, null, null, null);
+        var gadgetTick = services.Any(s => s.Area == BusinessArea.Gadgets);
+        var showGadget = hasGadget || (details is not null && (gadgetTick || areas.HasFlag(BusinessArea.Gadgets))
+            && ((await accounts.ForTenantAsync(actor.TenantId, cancellationToken))?.Bought(PlanFeatures.Gadgets, now) ?? true));
         return new PortalProductEdit(productId, found.RowVersion, Str(p, "sku") ?? string.Empty, Str(p, "name") ?? string.Empty, Str(p, "receiptName"),
             Id(p, "categoryId"), p["isActive"]?.GetValue<bool>() ?? true, Str(p, "type") ?? string.Empty, Id(p, "baseUnitId"),
             await store.CategoriesAsync(actor.TenantId, cancellationToken), cells, details, PortalNewProductHandler.Taxes(actor.TenantId),
             (await PortalUnit.ListAsync(store, actor.TenantId, cancellationToken)).Where(u => u.IsActive || UnitIds(p).Contains(u.Id)).ToList(),
             await PortalGroupsHandler.BrandsAsync(store, actor.TenantId, cancellationToken), breaks, PortalQuantityPrices.Notes(cells, breaks))
         {
-            ShowGadget = details?.Gadget is { } g && (g != new PortalGadget(SerialTracking.None, null, null, null, null)
-                || ((await accounts.ForTenantAsync(actor.TenantId, cancellationToken))?.Bought(PlanFeatures.Gadgets, now) ?? true)),
+            ShowGadget = showGadget, GadgetWhenTicked = showGadget && !hasGadget && gadgetTick,
             Service = places.Checked(service) is null ? null : places.Of(productId, service),
-            Services = PortalItemFilters.Services(places.Active), Areas = places.AreasOf(productId), OwnPrices = sheet.Service is not null,
+            Services = services, Areas = areas, OwnPrices = sheet.Service is not null,
             UsesFirstPrice = sheet.Service is not null && UnitIds(p).All(u => !sheet.HasOwn(u)),
             QuantityPricesIn = sheet.Service is { } own && own != first ? first : null,
         };

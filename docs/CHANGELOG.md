@@ -13,6 +13,8 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
   No change to receipts, totals or tax. Install the server first; older apps go on working without the pictures.
 - Product form in the app: an empty category or brand says *Select category* or *Select brand* instead of "(none)" and may stay empty. Every choice in
   *Details* has its name above it. On a phone the barcode and the texts beside the switches are no longer cut off.
+- Serial numbers, specs and warranty show only for Computers & gadgets items, in the app and on the owner portal (also in a delivery's *New product*).
+  On the portal they appear once that service is ticked. An item that already has a serial kind, specs or a warranty keeps showing them.
 
 ## App 0.44.0: grid or list on Sell (unreleased) — minor
 

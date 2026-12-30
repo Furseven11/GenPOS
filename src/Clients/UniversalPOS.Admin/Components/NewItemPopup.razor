@@ -3,7 +3,7 @@
 @using UniversalPOS.Domain.Catalog
 
 <dialog id="new-item" class="popup popup--wide" aria-labelledby="new-item-title" open="@Open">
-    <fieldset class="popup-frame" disabled="@(!Open)">
+    <fieldset class="popup-frame pick-service" disabled="@(!Open)">
         <div class="popup-head">
             <h2 id="new-item-title" class="card-title">New product</h2>
             <button type="button" class="popup-close" data-popup-close aria-label="Close"><Icon Name="close" /></button>
@@ -78,10 +78,12 @@
                     }
                 </fieldset>
             }
-            @if (Form.Areas.Any(a => a.Area == BusinessArea.Gadgets))
+            @if (Gadgets)
             {
-                <h3 class="field-label">Serial numbers and warranty (optional)</h3>
-                <GadgetFields Prefix="new." Again="Open && HttpMethods.IsPost(Http.Request.Method) ? Http.Request.Form : null" />
+                <div class="part @ForGadgets">
+                    <h3 class="field-label">Serial numbers and warranty (optional)</h3>
+                    <GadgetFields Prefix="new." Again="Open && HttpMethods.IsPost(Http.Request.Method) ? Http.Request.Form : null" />
+                </div>
             }
             <h3 class="field-label">Delivered in a bigger pack, such as a box or sack? (optional)</h3>
             <div class="halves">
@@ -105,7 +107,7 @@
                     <input name="new.packcode" class="input" value="@Typed("new.packcode")" maxlength="48" autocomplete="off" data-next />
                 </label>
             </div>
-            <p class="muted small">Quantity and cost are typed on the delivery, and serial numbers are scanned there.</p>
+            <p class="muted small">Quantity and cost are typed on the delivery@if (Gadgets) { <span class="@ForGadgets">, and serial numbers are scanned there</span> }.</p>
         </div>
         <div class="popup-foot">
             <button type="button" class="btn btn-secondary" data-popup-close>Cancel</button>
@@ -133,6 +135,11 @@
 
     [Parameter]
     public string? Error { get; set; }
+
+    /// <summary>Serial numbers and warranty are for Computers and gadgets only: in that service, or once it is ticked.</summary>
+    private bool Gadgets => Here.InOne ? Here.Service == BusinessArea.Gadgets : Form.Areas.Any(a => a.Area == BusinessArea.Gadgets);
+
+    private string? ForGadgets => Here.InOne || Form.Areas.Count == 1 ? null : "for-gadgets";
 
     /// <summary>Kept when the pop-up comes back with a message, so sending it again adds one product.</summary>
     private Guid Id => Guid.TryParse(Typed("new.id"), out var id) ? id : Guid.CreateVersion7();

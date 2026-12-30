@@ -612,7 +612,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         SerialKindIndex = (int)d.SerialTracking;
         Specs = d.Specs ?? string.Empty;
         Warranty.Show(d.Warranty);
-        ShowGadget = AppChrome.Current?.Modules.Gadgets == true;
+        ShowGadget = AppChrome.Current?.Modules.Gadgets == true && d.AsksGadgetDetails;
         IsActive = d.IsActive;
         PhotoPath = photos.PathFor(d.ImageFile);
 

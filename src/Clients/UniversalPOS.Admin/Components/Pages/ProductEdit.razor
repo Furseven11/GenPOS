@@ -33,7 +33,7 @@ else if (Product is { } p)
 
     <ProductPictureCard ProductId="p.Id" Name="@p.Name" />
 
-    <form method="post" @formname="product" @onsubmit="SaveAsync" class="form form--page form--split">
+    <form method="post" @formname="product" @onsubmit="SaveAsync" class="form form--page form--split pick-service">
         <AntiforgeryToken />
         <input type="hidden" name="version" value="@p.RowVersion" />
         <section class="card card--narrow">
@@ -119,7 +119,7 @@ else if (Product is { } p)
         <div class="form-column">
         @if (p.ShowGadget && p.Details is { } details)
         {
-            <section class="card">
+            <section class="card @(p.GadgetWhenTicked ? "for-gadgets" : null)">
                 <h2 class="card-title">Serial numbers and warranty</h2>
                 <GadgetFields Value="details.Gadget" Again="Error is null ? null : Http.Request.Form" />
             </section>

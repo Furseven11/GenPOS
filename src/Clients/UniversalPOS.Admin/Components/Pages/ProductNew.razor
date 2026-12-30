@@ -28,7 +28,7 @@
         return;
     }
 
-    <form method="post" @formname="newproduct" @onsubmit="AddAsync" class="form form--page form--split">
+    <form method="post" @formname="newproduct" @onsubmit="AddAsync" class="form form--page form--split pick-service">
         <AntiforgeryToken />
         <input type="hidden" name="id" value="@ProductId" />
         <section class="card">
@@ -119,9 +119,9 @@
         </section>
 
         <div class="form-column">
-        @if (f.Areas.Any(a => a.Area == BusinessArea.Gadgets) && !InFood)
+        @if (HasGadgets(f))
         {
-            <section class="card">
+            <section class="card @ForGadgets(f)">
                 <h2 class="card-title">Serial numbers and warranty</h2>
                 <GadgetFields Again="Again ? Http.Request.Form : null" />
             </section>
@@ -146,7 +146,7 @@
                 <input name="barcode" class="input" value="@Typed("barcode")" maxlength="48" autocomplete="off" data-next />
             </label>
             <h3 class="field-label">By branch</h3>
-            <p class="muted small">Leave a price empty to use the all-branches price. Opening stock is what is on the shelf now@(Here.InOne ? " in " + Here.Name : string.Empty), for stock items.@(f.Areas.Any(a => a.Area == BusinessArea.Gadgets) ? " Its serial numbers are added after this, on the item's stock page." : string.Empty)</p>
+            <p class="muted small">Leave a price empty to use the all-branches price. Opening stock is what is on the shelf now@(Here.InOne ? " in " + Here.Name : string.Empty), for stock items.@if (HasGadgets(f)) { <span class="@ForGadgets(f)"> Its serial numbers are added after this, on the item's stock page.</span> }</p>
             <div class="table-wrap">
                 <table class="table table--form">
                     <thead><tr><th scope="col">Branch</th><th scope="col" class="num">Own price (₱)</th><th scope="col" class="num">Opening stock</th><th scope="col" class="num">Cost of one (₱)</th></tr></thead>
@@ -240,6 +240,11 @@
 
     private static List<(string, string)> BreakUnits(PortalProductForm f) =>
         [(string.Empty, "The unit above"), .. f.Units.Select(u => (u.Id.ToString(), $"{u.Name} ({u.Code})"))];
+
+    private static bool HasGadgets(PortalProductForm f) => f.Areas.Any(a => a.Area == BusinessArea.Gadgets);
+
+    /// <summary>Serial numbers and warranty are for Computers and gadgets: elsewhere they show only once that service is ticked too.</summary>
+    private string? ForGadgets(PortalProductForm f) => (Here.InOne ? Here.Service == BusinessArea.Gadgets : f.Areas.Count == 1) ? null : "for-gadgets";
 
     private bool Again => HttpMethods.IsPost(Http.Request.Method);
 

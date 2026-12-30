@@ -69,7 +69,12 @@ public sealed record ProductDetails(
     Domain.Gadgets.WarrantyTerms? Warranty = null,
     BusinessArea Areas = BusinessArea.Store,
     BusinessArea Service = BusinessArea.Store,
-    bool OwnPrice = false);
+    bool OwnPrice = false)
+{
+    /// <summary>Serial numbers, specs and warranty are asked for Computers and gadgets items only, or where an item already has them.</summary>
+    public bool AsksGadgetDetails => Areas.HasFlag(BusinessArea.Gadgets) || SerialTracking != Domain.Gadgets.SerialTracking.None
+        || !string.IsNullOrEmpty(Specs) || Warranty is not null;
+}
 
 /// <summary>Menu items apart from the goods and supplies a store counts.</summary>
 public enum ProductKind
