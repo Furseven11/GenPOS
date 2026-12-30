@@ -11,6 +11,8 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - A photo taken on a counter still stays on that counter.
 - Migration `S42_ProductPictures` on the server (one small table: who has which picture). No migration on the counters, no new package, no new database right.
   No change to receipts, totals or tax. Install the server first; older apps go on working without the pictures.
+- Product form in the app: an empty category or brand says *Select category* or *Select brand* instead of "(none)" and may stay empty. Every choice in
+  *Details* has its name above it. On a phone the barcode and the texts beside the switches are no longer cut off.
 
 ## App 0.44.0: grid or list on Sell (unreleased) — minor
 

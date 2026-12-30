@@ -41,7 +41,7 @@ Standing rule: no paid tools or subscriptions.
 
 1. `git pull`, then rebuild and run the Windows app (see `docs/DEVELOPMENT.md`). Startup upgrades the database
    (a `.bak` copy is made first) and seeds units, tax categories and the price list.
-2. Home → **Products and prices** → **Add product**: SKU, name, base unit, tax, optional barcode (or **Make one**)
+2. Home → **Products and prices** → **Add product**: SKU, name, base unit, tax, optional barcode (or **Make a new barcode**)
    and price. Save, then add a BOX pack size, a BOX barcode and a BOX price on the same screen.
 3. Add one product with base unit **KG** (sold by weight).
 4. Set a price with **Start on a later date** and check it shows under the unit as scheduled.

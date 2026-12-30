@@ -136,7 +136,8 @@
                     <Entry Text="{Binding Name}" Placeholder="{Binding NameExample}" />
                     <Label Text="Name on receipt (copied from the name; max 32 letters, you can change it)" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding ReceiptName}" MaxLength="32" />
-                    <Picker Title="Type" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType, Mode=TwoWay}" />
+                    <Label Text="Kind of item" Style="{StaticResource Caption}" />
+                    <Picker Title="Kind of item" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType, Mode=TwoWay}" />
                     <VerticalStackLayout Spacing="4" IsVisible="{Binding AsksAreas}">
                         <Label Text="{Binding AreasText}" Style="{StaticResource Caption}" />
                         <controls:EvenGrid MinColumnWidth="200" Gap="0" FillLastRow="False" BindableLayout.ItemsSource="{Binding Areas}">
@@ -152,27 +153,31 @@
                         </controls:EvenGrid>
                         <Label Text="{Binding AreasNote}" Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
+                    <Label Text="Base unit (how it is counted)" Style="{StaticResource Caption}" />
                     <Picker Title="Base unit (how it is counted)" ItemsSource="{Binding AllUnits}" SelectedItem="{Binding SelectedBaseUnit, Mode=TwoWay}"
                             IsEnabled="{Binding IsNew}" />
+                    <Label Text="Tax" Style="{StaticResource Caption}" />
                     <Picker Title="Tax" ItemsSource="{Binding TaxCategories}" SelectedItem="{Binding SelectedTax, Mode=TwoWay}" />
+                    <Label Text="Category (optional)" Style="{StaticResource Caption}" />
                     <Picker Title="Category" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" />
+                    <Label Text="Brand (optional)" Style="{StaticResource Caption}" />
                     <Picker Title="Brand" ItemsSource="{Binding Brands}" SelectedItem="{Binding SelectedBrand, Mode=TwoWay}" />
-                    <HorizontalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <Switch IsToggled="{Binding AllowPriceOverride}" VerticalOptions="Center" />
-                        <Label Text="Cashier may change the price at the till" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
+                        <Label Grid.Column="1" Text="Cashier may change the price at the till" VerticalOptions="Center" />
+                    </Grid>
 
                     <VerticalStackLayout Spacing="8" IsVisible="{Binding IsNew}">
                         <Label Text="Barcode (a barcode of your own is filled in; scan the maker's barcode to replace it, or clear it for none)" Style="{StaticResource Caption}" />
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <Entry Text="{Binding FirstBarcode}" Placeholder="Scan or type" />
-                            <Grid Grid.Column="2">
+                            <Grid Grid.Column="1">
                                 <Button Style="{StaticResource SecondaryButton}" WidthRequest="56"
                                         Command="{Binding CameraScanBarcodeCommand}" SemanticProperties.Description="Scan a barcode" SemanticProperties.Hint="Opens the camera scanner on phones and tablets" />
                                 <controls:AppIcon Name="{x:Static icons:Icons.Scan}" Size="24" />
                             </Grid>
-                            <Button Grid.Column="1" Text="Make one" Style="{StaticResource SecondaryButton}" Command="{Binding GenerateBarcodeCommand}" />
                         </Grid>
+                        <Button Text="Make a new barcode" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Command="{Binding GenerateBarcodeCommand}" />
                         <Label Text="{Binding FirstPriceText}" Style="{StaticResource Caption}" />
                         <Entry Text="{Binding FirstPrice}" Placeholder="e.g. 25.00" Keyboard="Numeric" />
                     </VerticalStackLayout>
@@ -257,15 +262,17 @@
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <Entry Text="{Binding NewBarcode}" Placeholder="Scan or type a barcode" />
-                        <Grid Grid.Column="3">
+                        <Grid Grid.Column="1">
                             <Button Style="{StaticResource SecondaryButton}" WidthRequest="56"
                                     Command="{Binding CameraScanBarcodeCommand}" SemanticProperties.Description="Scan a barcode" SemanticProperties.Hint="Opens the camera scanner on phones and tablets" />
                             <controls:AppIcon Name="{x:Static icons:Icons.Scan}" Size="24" />
                         </Grid>
-                        <Picker Grid.Column="1" Title="Unit" ItemsSource="{Binding ProductUnits}" SelectedItem="{Binding BarcodeUnit, Mode=TwoWay}" />
-                        <Button Grid.Column="2" Text="Make one" Style="{StaticResource SecondaryButton}" Command="{Binding GenerateBarcodeCommand}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Picker Title="Unit" ItemsSource="{Binding ProductUnits}" SelectedItem="{Binding BarcodeUnit, Mode=TwoWay}" />
+                        <Button Grid.Column="1" Text="Make one" Style="{StaticResource SecondaryButton}" Command="{Binding GenerateBarcodeCommand}" />
                     </Grid>
                     <Button Text="Add barcode" Command="{Binding AddBarcodeCommand}" />
                 </VerticalStackLayout>
@@ -328,18 +335,18 @@
             <!-- SC/PWD and returns -->
             <controls:FoldSection Title="SC/PWD discount and returns" Detail="Which discount it gets, and if it can come back" IsVisible="{Binding IsExisting}">
                 <VerticalStackLayout Spacing="8">
-                    <HorizontalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <Switch IsToggled="{Binding ScPwdQualified}" VerticalOptions="Center" />
-                        <Label Text="SC/PWD 20% item (medicine, meals): 20% off and no VAT" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <HorizontalStackLayout Spacing="8">
+                        <Label Grid.Column="1" Text="SC/PWD 20% item (medicine, meals): 20% off and no VAT" VerticalOptions="Center" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <Switch IsToggled="{Binding Bnpc}" VerticalOptions="Center" />
-                        <Label Text="Basic necessity (rice, oil, etc.): SC/PWD 5% up to the weekly cap" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <HorizontalStackLayout Spacing="8">
+                        <Label Grid.Column="1" Text="Basic necessity (rice, oil, etc.): SC/PWD 5% up to the weekly cap" VerticalOptions="Center" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <Switch IsToggled="{Binding Returnable}" VerticalOptions="Center" />
-                        <Label Text="Can be returned" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
+                        <Label Grid.Column="1" Text="Can be returned" VerticalOptions="Center" />
+                    </Grid>
                     <Button Text="Save these settings" Command="{Binding SaveComplianceFlagsCommand}" IsVisible="{Binding CanManage}" />
                 </VerticalStackLayout>
             </controls:FoldSection>

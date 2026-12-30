@@ -536,8 +536,8 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         Replace(AllUnits, data.units.Where(u => u.IsActive || d?.Units.Any(x => x.UnitId == u.Id) == true)
             .Select(u => new Option(u.Id, $"{u.Code} — {u.Name}")));
         Replace(TaxCategories, data.taxes.Select(t => new Option(t.Id, t.CurrentRate > 0 ? $"{t.Name} ({t.CurrentRate:P0})" : t.Name)));
-        Replace(Categories, [Option.None(), .. data.categories.Where(c => c.IsActive || c.Id == d?.CategoryId).Select(c => new Option(c.Id, c.Path))]);
-        Replace(Brands, [Option.None(), .. data.brands.Where(b => b.IsActive || b.Id == d?.BrandId).Select(b => new Option(b.Id, b.Name))]);
+        Replace(Categories, [Option.None("Select category"), .. data.categories.Where(c => c.IsActive || c.Id == d?.CategoryId).Select(c => new Option(c.Id, c.Path))]);
+        Replace(Brands, [Option.None("Select brand"), .. data.brands.Where(b => b.IsActive || b.Id == d?.BrandId).Select(b => new Option(b.Id, b.Name))]);
 
         if (d is null)
         {
