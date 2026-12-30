@@ -36,6 +36,7 @@ public static class Eye
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Rect rect);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
 
     /// <summary>The largest window on show of a program, or an empty rectangle.</summary>
     public static Rectangle Find(int processId)
@@ -43,9 +44,10 @@ public static class Eye
         var best = Rectangle.Empty;
         EnumWindows((window, _) =>
         {
-            uint owner; Rect r;
+            uint owner; Rect r; int hidden;
             GetWindowThreadProcessId(window, out owner);
-            if (owner == processId && IsWindowVisible(window) && GetWindowRect(window, out r))
+            if (owner == processId && IsWindowVisible(window) && GetWindowRect(window, out r)
+                && !(DwmGetWindowAttribute(window, 14, out hidden, 4) == 0 && hidden != 0))
             {
                 var found = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
                 if (found.Width > 200 && found.Height > 150 && found.Width * found.Height > best.Width * best.Height) best = found;
@@ -155,7 +157,7 @@ foreach ($mark in Get-Content $marks | Where-Object { $_ }) {
     $log.Add(('{0,6:0} ms  >> {1}' -f $ms, $text))
 }
 $log | Tee-Object -FilePath (Join-Path $Out 'watch.txt')
-$small | Select-Object -First 70
+$small | Select-Object -First $(if ($SampleStore) { 70 } else { 16 })
 if (-not $app.HasExited) { $app.Kill(); $app.WaitForExit() }
 
 if ($longest -gt $LongestWhiteMs -or -not $shown) {

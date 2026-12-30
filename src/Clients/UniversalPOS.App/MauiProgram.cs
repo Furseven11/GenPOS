@@ -254,30 +254,36 @@ public static class MauiProgram
     private static void ConfigureInactivityHooks(ILifecycleBuilder events)
     {
 #if WINDOWS
-        events.AddWindows(windows => windows.OnWindowCreated(UniversalPOS.App.Platforms.StartCover.Put));
-        events.AddWindows(windows => windows.OnActivated((window, _) =>
-        {
-            if (window.Content is not Microsoft.UI.Xaml.FrameworkElement root || root.Tag is "upos-input-hooked")
-            {
-                return;
-            }
-
-            root.Tag = "upos-input-hooked";
-            var monitor = IPlatformApplication.Current?.Services.GetService<InactivityMonitor>();
-            if (monitor is null)
-            {
-                return;
-            }
-
-            root.AddHandler(Microsoft.UI.Xaml.UIElement.PointerPressedEvent,
-                new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => monitor.Touch()), handledEventsToo: true);
-            root.AddHandler(Microsoft.UI.Xaml.UIElement.KeyDownEvent,
-                new Microsoft.UI.Xaml.Input.KeyEventHandler((_, _) => monitor.Touch()), handledEventsToo: true);
-        }));
+        events.AddWindows(windows => windows
+            .OnWindowCreated(window => UniversalPOS.App.Platforms.StartCover.Put(window, () => HookInput(window)))
+            .OnActivated((window, _) => HookInput(window)));
 #else
         _ = events;
 #endif
     }
+
+#if WINDOWS
+    private static void HookInput(Microsoft.UI.Xaml.Window window)
+    {
+        if (UniversalPOS.App.Platforms.StartCover.IsAlone
+            || window.Content is not Microsoft.UI.Xaml.FrameworkElement root || root.Tag is "upos-input-hooked")
+        {
+            return;
+        }
+
+        root.Tag = "upos-input-hooked";
+        var monitor = IPlatformApplication.Current?.Services.GetService<InactivityMonitor>();
+        if (monitor is null)
+        {
+            return;
+        }
+
+        root.AddHandler(Microsoft.UI.Xaml.UIElement.PointerPressedEvent,
+            new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => monitor.Touch()), handledEventsToo: true);
+        root.AddHandler(Microsoft.UI.Xaml.UIElement.KeyDownEvent,
+            new Microsoft.UI.Xaml.Input.KeyEventHandler((_, _) => monitor.Touch()), handledEventsToo: true);
+    }
+#endif
 
     private static void LoadConfiguration(ConfigurationManager configuration)
     {
