@@ -37,7 +37,7 @@ public sealed class ActionTile : VerticalStackLayout
 
     public string Icon
     {
-        get => _icon.Name;
+        get => _icon.Name ?? string.Empty;
         set => _icon.Name = value;
     }
 
@@ -50,7 +50,7 @@ public sealed class ActionTile : VerticalStackLayout
     /// <summary>The whole action in words, for the screen reader.</summary>
     public string Says
     {
-        get => SemanticProperties.GetDescription(this) ?? string.Empty;
+        get => SemanticProperties.GetDescription(this);
         set => SemanticProperties.SetDescription(this, value);
     }
 
