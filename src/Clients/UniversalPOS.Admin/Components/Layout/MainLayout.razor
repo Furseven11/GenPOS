@@ -223,7 +223,7 @@
     private BusinessArea? Service => PortalMenu.ServiceOf(Path) is { } s && Services.Contains(s) ? s
         : Services.Count == 1 && PortalMenu.IsOfService(Path) ? Services[0] : null;
 
-    private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "stock" or "customers" or "suppliers" or "staff" or "changes" or PortalMenu.Serials or PortalMenu.EWalletSetup;
+    private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "stock" or "customers" or "suppliers" or "staff" or "changes" or PortalMenu.Settings or PortalMenu.Serials or PortalMenu.EWalletSetup;
 
     /// <summary>E-wallet and bills is in the plan.</summary>
     private bool EWallet { get; set; } = true;

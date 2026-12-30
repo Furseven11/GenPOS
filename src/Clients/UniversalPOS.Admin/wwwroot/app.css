@@ -735,6 +735,15 @@ form[data-picking] > :not([data-picker]), .popup:has(form[data-picking]) .popup-
   .setup-services .setup { table-layout: fixed; }
   .setup-services th:nth-child(1) { width: 45%; } .setup-services th:nth-child(2) { width: 38%; }
 }
+
+/* Settings of a counter (docs/SPRINT-40.md): what it is on the left, how it is set on the right */
+@media (min-width: 721px) { .setup--pairs { table-layout: fixed; } .setup--pairs th { width: 50%; } }
+.table.setup--pairs th { text-align: left; font-size: var(--tm-text-sm); line-height: var(--tm-leading-sm); font-weight: 400; text-transform: none; letter-spacing: 0; background: none; vertical-align: middle; }
+.setup--pairs .row-link { font-weight: 400; }
+.setup.setup--pairs td { font-weight: 600; color: var(--tm-heading); white-space: normal; overflow-wrap: anywhere; }
+.clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.popup-body:has(select[name="connection"]):not(:has(option[value="Network"]:checked)) .only-network { display: none; }
+.also { max-height: 168px; overflow-y: auto; }
 .popup-head p, .hint { margin: 0; font-size: var(--tm-text-sm); line-height: var(--tm-leading-sm); color: var(--tm-text-2); }
 .popup-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--tm-space-4); align-items: end; }
 .popup .field { min-width: 0; }

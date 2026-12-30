@@ -54,6 +54,7 @@
                 <div class="device-action">
                     @if (!d.IsBlocked)
                     {
+                        <a class="btn btn-secondary btn-small" href="@($"settings/{d.Id}")">Settings</a>
                         <a class="btn btn-secondary btn-small" href="@($"devices/{d.Id}/block")">Block</a>
                     }
                 </div>

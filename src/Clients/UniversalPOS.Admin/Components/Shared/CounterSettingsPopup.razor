@@ -1,0 +1,234 @@
+@* One part of a counter's settings in a pop-up (docs/SPRINT-40.md), on the counter's own page and on the settings page of a service. *@
+@using UniversalPOS.Domain.Devices
+@using UniversalPOS.Domain.Identity
+@using UniversalPOS.Domain.Sales
+@inject PortalCounterSettingsHandler Handler
+@inject NavigationManager Nav
+
+<dialog class="popup" open data-popup-page="@Back" aria-labelledby="popup-title">
+<form method="post" @formname="counter-settings" @onsubmit="SaveAsync">
+    <fieldset class="popup-frame">
+    <AntiforgeryToken />
+    <input type="hidden" name="version" value="@(Typed("version") ?? Counter.RowVersion.ToString(CultureInfo.InvariantCulture))" />
+    <div class="popup-head">
+        <div>
+            <h2 class="card-title" id="popup-title">@CounterSettingWords.Title(Part)</h2>
+            <p>@Counter.Device.Name, @Counter.Device.StoreName</p>
+        </div>
+        <button type="button" class="popup-close" data-popup-close aria-label="Close"><Icon Name="close" /></button>
+    </div>
+    <div class="popup-body">
+        @if (Error is not null) { <p class="alert alert--error" role="alert">@Error</p> }
+        @switch (Part)
+        {
+            case CounterPart.Printer:
+                var p = Now.Printer!;
+                <label class="field"><span class="field-label">Printer</span>
+                    <select name="connection" class="input" data-popup-first="@First("connection")">
+                        @if (p.IsChosenOnCounter) { @Choice("connection", p.Connection.ToString(), p.Connection.ToString(), CounterSettingWords.Printer(p)) }
+                        @Choice("connection", nameof(CounterPrinterConnection.Network), p.Connection.ToString(), "Network printer (Wi-Fi or cable)")
+                        @Choice("connection", nameof(CounterPrinterConnection.ScreenOnly), p.Connection.ToString(), "None, show receipts on the screen")
+                    </select></label>
+                <div class="popup-cols only-network">
+                    <label class="field"><span class="field-label">Printer address</span>
+                        <input name="host" class="input" maxlength="100" value="@Value("host", p.Host)" placeholder="192.168.1.50" autocomplete="off" /></label>
+                    @Box("port", "Port", p.Port.ToString(CultureInfo.InvariantCulture))
+                </div>
+                <label class="field"><span class="field-label">Paper width</span>
+                    <select name="paper" class="input" data-popup-first="@First("paper")">
+                        @Choice("paper", "58", p.Paper.ToString(CultureInfo.InvariantCulture), "58 mm")
+                        @Choice("paper", "80", p.Paper.ToString(CultureInfo.InvariantCulture), "80 mm")
+                    </select></label>
+                @Switch("drawer", "Open the drawer on a cash sale", p.OpenDrawer)
+                <p class="hint">A Bluetooth or USB printer is connected on the counter itself, under Settings, Printer.</p>
+                break;
+            case CounterPart.SignIn:
+                var s = Now.SignIn!;
+                <label class="field"><span class="field-label">Sign-in screen</span>
+                    <select name="style" class="input" data-popup-first="@First("style")">
+                        @Choice("style", nameof(SignInStyle.UserTiles), s.Style.ToString(), "Buttons with names")
+                        @Choice("style", nameof(SignInStyle.Username), s.Style.ToString(), "Type the username")
+                    </select></label>
+                <label class="field"><span class="field-label">Sign in by itself after the last digit</span>
+                    <select name="pause" class="input" data-popup-first="@First("pause")">
+                        @foreach (var ms in CounterSignIn.AutoSignInChoices)
+                        {
+                            @Choice("pause", ms.ToString(CultureInfo.InvariantCulture), s.AutoSignInMilliseconds.ToString(CultureInfo.InvariantCulture), CounterSettingWords.Pause(ms))
+                        }
+                    </select></label>
+                <div class="popup-cols">
+                    @Box("lock", "Lock when not used for (minutes)", Whole(s.AutoLockMinutes))
+                    @Box("wrong", "Wrong PINs before it locks", Whole(s.MaxFailedAttempts))
+                    @Box("pin", "Digits of a new PIN, at least", Whole(s.MinPinLength))
+                    @Box("approval", "Manager's approval lasts (seconds)", Whole(s.ApprovalValidSeconds))
+                </div>
+                break;
+            case CounterPart.Cash:
+                var c = Now.Cash!;
+                @Switch("shift", "Open a shift before selling", c.ShiftRequired)
+                @Switch("shared", "All cashiers share one drawer", c.SharedDrawer)
+                @Switch("blind", "Hide the expected cash when closing", c.BlindCount)
+                <div class="popup-cols">
+                    @Box("fund", "Usual starting cash (₱)", FormNumbers.Text(c.StartingFund))
+                    @Box("variance", "Short or over needs a manager above (₱)", FormNumbers.Text(c.VarianceThreshold))
+                </div>
+                break;
+            case CounterPart.Selling:
+                var d = Now.Selling!;
+                @Box("discount", "Largest discount without a manager (%)", FormNumbers.Text(d.DiscountLimitPercent))
+                <label class="field"><span class="field-label">Last line of the receipt</span>
+                    <textarea name="footer" class="input" rows="3" maxlength="@CounterSelling.FooterMaxLength" data-popup-first="@First("footer")" placeholder="Such as Thank you, come again!">@Value("footer", d.ReceiptFooter)</textarea></label>
+                break;
+            case CounterPart.Food:
+                var f = Now.Food!;
+                <label class="field"><span class="field-label">New orders start as</span>
+                    <select name="order" class="input" data-popup-first="@First("order")">
+                        @Choice("order", nameof(OrderType.DineIn), f.DefaultOrderType.ToString(), "Dine-in")
+                        @Choice("order", nameof(OrderType.TakeOut), f.DefaultOrderType.ToString(), "Take-out")
+                    </select></label>
+                @Switch("tickets", "Kitchen tickets", f.KitchenTickets)
+                @Switch("tips", "Tips at payment", f.Tips)
+                break;
+            case CounterPart.FastFood:
+                var q = Now.FastFood!;
+                @Box("late", "An order is late after (minutes)", Whole(q.LateMinutes))
+                @Switch("print", "Print the kitchen ticket by itself", q.PrintKitchenTickets)
+                break;
+            case CounterPart.Gadgets:
+                var g = Now.Gadgets!;
+                <div class="popup-cols">
+                    @Box("quote", "A quotation is good for (days)", Whole(g.QuotationDays))
+                    @Box("reserve", "A reservation is kept for (days)", Whole(g.ReservationDays))
+                </div>
+                @Switch("seller", "Ask who sold it before payment", g.AskSalesperson)
+                <label class="field"><span class="field-label">Rule about deposits, printed on the paper</span>
+                    <textarea name="deposit" class="input" rows="4" maxlength="@CounterGadgets.DepositRuleMaxLength" data-popup-first="@First("deposit")">@Value("deposit", g.DepositRule)</textarea></label>
+                break;
+        }
+        @if (Others.Count > 0)
+        {
+            <fieldset class="field field--set">
+                <legend class="field-label">Same for these counters</legend>
+                <div class="also">
+                    @foreach (var o in Others)
+                    {
+                        <label class="check"><input type="checkbox" name="also" value="@o.Device.Id" checked="@(Posted && Http.Request.Form["also"].Contains(o.Device.Id.ToString()))" />
+                            <span>@o.Device.Name <span class="muted">@o.Device.StoreName</span></span></label>
+                    }
+                </div>
+            </fieldset>
+        }
+    </div>
+    <div class="popup-foot">
+        <button type="button" class="btn btn-secondary" data-popup-close>Cancel</button>
+        <button type="submit" class="btn btn-primary" data-popup-enter>Save</button>
+    </div>
+    </fieldset>
+</form>
+</dialog>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public PortalCounter Counter { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public CounterPart Part { get; set; }
+
+    /// <summary>All counters shown to the owner; those with this part can get the same.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PortalCounter> All { get; set; } = [];
+
+    /// <summary>The setting that was opened: its box is ready to type in.</summary>
+    [Parameter]
+    public string? Focus { get; set; }
+
+    /// <summary>The page under the pop-up.</summary>
+    [Parameter, EditorRequired]
+    public string Back { get; set; } = null!;
+
+    private string? Error { get; set; }
+
+    private CounterSettings Now => Counter.Settings!;
+
+    /// <summary>A printer belongs to one counter.</summary>
+    private IReadOnlyList<PortalCounter> Others => Part == CounterPart.Printer ? [] : All.Where(c => c.Device.Id != Counter.Device.Id && c.Has(Part)).ToList();
+
+    private bool Posted => HttpMethods.IsPost(Http.Request.Method);
+
+    private bool First(string key) => key == Focus;
+
+    private string? Typed(string key) => Posted && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
+
+    private string? Value(string key, string? saved) => Posted && Http.Request.Form.ContainsKey(key) ? Http.Request.Form[key].ToString() : saved;
+
+    private static string Whole(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private RenderFragment Choice(string key, string value, string saved, string words) => @<option value="@value" selected="@(Value(key, saved) == value)">@words</option>;
+
+    private RenderFragment Box(string key, string label, string saved) => @<label class="field"><span class="field-label">@label</span>
+        <input name="@key" class="input" inputmode="decimal" data-popup-first="@First(key)" value="@Value(key, saved)" autocomplete="off" /></label>;
+
+    private RenderFragment Switch(string key, string label, bool saved) => @<label class="switch-row"><input type="checkbox" class="switch" name="@key" value="true" data-popup-first="@First(key)" checked="@(Posted ? Http.Request.Form.ContainsKey(key) : saved)" />
+        <span>@label</span></label>;
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            var form = Http.Request.Form;
+            var also = form["also"].Select(id => Guid.TryParse(id, out var found) ? found : Guid.Empty).ToList();
+            await Handler.SaveAsync((await Auth).User.Actor(), Counter.Device.Id,
+                long.TryParse(form["version"], NumberStyles.None, CultureInfo.InvariantCulture, out var version) ? version : -1, Read(), also);
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+            return;
+        }
+
+        Nav.NavigateTo($"{Back}{(Back.Contains('?', StringComparison.Ordinal) ? "&" : "?")}saved={Part}.{Counter.Device.Id}");
+    }
+
+    private CounterSettings Read()
+    {
+        var made = new CounterSettings(null, null, null, null, null, null, null);
+        return Part switch
+        {
+            CounterPart.Printer => made with
+            {
+                Printer = Pick<CounterPrinterConnection>("connection") is var to
+                    ? new CounterPrinter(to, Words("host"), Number("port", "the port"), to == Now.Printer!.Connection ? Now.Printer.Name : null, Number("paper", "the paper width"), On("drawer"))
+                    : null,
+            },
+            CounterPart.SignIn => made with
+            {
+                SignIn = new CounterSignIn(Pick<SignInStyle>("style"), Number("lock", "the minutes"), Number("wrong", "how many wrong PINs"), Number("pin", "how many digits"),
+                    Number("approval", "the seconds"), Number("pause", "the pause")),
+            },
+            CounterPart.Cash => made with { Cash = new CounterCash(On("shift"), On("shared"), On("blind"), Money("fund", "the starting cash"), Money("variance", "the amount")) },
+            CounterPart.Selling => made with { Selling = new CounterSelling(Money("discount", "the discount"), Words("footer")) },
+            CounterPart.Food => made with { Food = new CounterFood(Pick<OrderType>("order"), On("tickets"), On("tips")) },
+            CounterPart.FastFood => made with { FastFood = new CounterFastFood(Number("late", "the minutes"), On("print")) },
+            _ => made with { Gadgets = new CounterGadgets(Number("quote", "the days"), Number("reserve", "the days"), Words("deposit") ?? string.Empty, On("seller")) },
+        };
+    }
+
+    private bool On(string key) => Http.Request.Form.ContainsKey(key);
+
+    private string? Words(string key) => Http.Request.Form[key].ToString().Replace("\r\n", "\n", StringComparison.Ordinal).Trim() is { Length: > 0 } v ? v : null;
+
+    private T Pick<T>(string key)
+        where T : struct, Enum => Enum.TryParse<T>(Http.Request.Form[key], out var picked) && Enum.IsDefined(picked) ? picked : throw new PortalCatalogException("Choose one from the list.");
+
+    private decimal Money(string key, string what) => FormNumbers.Money(Http.Request.Form[key], what) ?? 0;
+
+    private int Number(string key, string what) =>
+        int.TryParse(Http.Request.Form[key].ToString().Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number
+            : throw new PortalCatalogException($"Type {what} as a whole number.");
+}

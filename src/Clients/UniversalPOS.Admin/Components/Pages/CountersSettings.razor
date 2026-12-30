@@ -1,0 +1,128 @@
+@page "/settings"
+@inject PortalCounterSettingsHandler Handler
+
+<PageTitle>@(Part is null ? "Counter settings" : "Settings") · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <ServiceLine />
+        <h1 class="page-title">@(Part is null ? "Counter settings" : "Settings")</h1>
+        <p class="muted">@(Part is null ? "Every counter has its own settings. They can be changed here or on the counter." : $"How each counter works in {BusinessAreas.Title(Service!.Value)}.")</p>
+    </div>
+    @if (Part is not null) { <a class="btn btn-secondary" href="settings">All counter settings</a> }
+</div>
+
+@if (Shown.Count == 0)
+{
+    <section class="card"><p class="empty">No counter yet. <a href="devices#add">Add a counter</a></p></section>
+    return;
+}
+
+@if (Shown.Where(c => c.Settings is null && c.NeedsUpdate).Select(c => c.Device.Name).ToList() is { Count: > 0 } old)
+{
+    <p class="alert alert--info">@string.Join(", ", old): update the app to @PortalCounterSettingsHandler.FirstApp or later to see and change the settings here.</p>
+}
+
+<RowHint What="a counter" Do="@(Part is null ? "open its settings" : "change it")" />
+
+<section class="card">
+    <div class="table-wrap">
+    <table class="table setup">
+        <thead><tr><th scope="col">Counter</th>
+            @if (Branches > 1) { <th scope="col" class="wide">Branch</th> }
+            @foreach (var h in Heads) { <th scope="col" class="wide">@h</th> }
+        </tr></thead>
+        <tbody>
+            @foreach (var c in Shown)
+            {
+                var cells = Cells(c);
+                <tr data-row="@c.Device.Id" class="@(Item is null && Saved == $"{Part}.{c.Device.Id}" ? "fresh" : null)">
+                    <td><a href="@Open(c)" class="row-link" data-keep-place="@(Part is not null)">@c.Device.Name</a>
+                        @if (c.IsWaiting) { <Badge Kind="warning" Text="Waiting for the counter" /> }
+                        @if (Branches > 1) { <div class="narrow muted small">@c.Device.StoreName</div> }
+                        <div class="narrow muted small">@(cells.Count == 0 ? Missing(c) : string.Join(" · ", cells.Select((v, i) => $"{Heads[i]}: {v}")))</div></td>
+                    @if (Branches > 1) { <td class="wide">@c.Device.StoreName</td> }
+                    @if (cells.Count == 0) { <td class="wide muted" colspan="@Heads.Count">@Missing(c)</td> }
+                    @foreach (var v in cells) { <td class="wide">@v</td> }
+                </tr>
+            }
+        </tbody>
+    </table>
+    </div>
+</section>
+
+@if (Saved is not null && Item is null)
+{
+    <p class="toast" role="status"><Icon Name="success" /> Saved. Online counters have it within moments.</p>
+}
+
+@if (Item is { } item)
+{
+    <CounterSettingsPopup Counter="item" Part="Part!.Value" All="Shown" Back="@Here" />
+}
+
+@code {
+    private static readonly string[] Summary = ["Printer", "Lock", "Shift", "Discount without a manager"];
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "service")]
+    private string? ServiceKey { get; set; }
+
+    [SupplyParameterFromQuery(Name = "edit")]
+    private string? Edit { get; set; }
+
+    [SupplyParameterFromQuery(Name = "saved")]
+    private string? Saved { get; set; }
+
+    private IReadOnlyList<PortalCounter> Shown { get; set; } = [];
+
+    /// <summary>Settings of one service; null = the overview of all counters. The store has none of its own.</summary>
+    private CounterPart? Part { get; set; }
+
+    private BusinessArea? Service => PortalServices.Read(ServiceKey);
+
+    private PortalCounter? Item => Part is { } p ? Shown.FirstOrDefault(c => c.Has(p) && c.Device.Id.ToString() == Edit) : null;
+
+    private int Branches => Shown.Select(c => c.Device.StoreId).Distinct().Count();
+
+    private string Here => $"settings?service={ServiceKey}";
+
+    private IReadOnlyList<string> Heads { get; set; } = Summary;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Part = Service is { } s ? CounterSettingWords.PartOf(s) : null;
+        var all = await Handler.ListAsync((await Auth).User.Actor());
+        Shown = Part is null ? all : all.Where(c => c.Services.HasFlag(Service!.Value)).ToList();
+        Heads = Part switch
+        {
+            CounterPart.Food => ["New orders", "Kitchen tickets", "Tips"],
+            CounterPart.FastFood => ["Late after", "Prints the kitchen ticket"],
+            CounterPart.Gadgets => ["Quotation", "Reservation", "Asks who sold it"],
+            _ => Summary,
+        };
+    }
+
+    private string Open(PortalCounter c) => Part is { } p && c.Has(p) ? $"{Here}&edit={c.Device.Id}" : $"settings/{c.Device.Id}";
+
+    /// <summary>One value for each heading; none while the counter has not sent its settings.</summary>
+    private IReadOnlyList<string> Cells(PortalCounter c)
+    {
+        if (c.Settings is not { } s)
+        {
+            return [];
+        }
+
+        if (Part is { } part)
+        {
+            return CounterSettingWords.Rows(s, part).Select(r => r.Value).Take(Heads.Count).ToList();
+        }
+
+        string Of(CounterPart p, string key) => CounterSettingWords.Rows(s, p).FirstOrDefault(r => r.Key == key)?.Value ?? "—";
+        return [Of(CounterPart.Printer, "connection"), Of(CounterPart.SignIn, "lock"), Of(CounterPart.Cash, "shift"), Of(CounterPart.Selling, "discount")];
+    }
+
+    private static string Missing(PortalCounter c) => c.NeedsUpdate ? "Needs an app update" : "Shows here the next time it is online";
+}

@@ -1,0 +1,99 @@
+@page "/settings/{Id:guid}"
+@inject PortalCounterSettingsHandler Handler
+@inject UniversalPOS.Application.Abstractions.IClock Clock
+
+<PageTitle>Counter settings · TindahanMate</PageTitle>
+
+<a class="back" href="settings"><Icon Name="arrow_back" /> Counter settings</a>
+@if (Counter is not { } c)
+{
+    <h1 class="page-title">Counter not found</h1>
+    <p><a href="settings">Back to counter settings</a></p>
+    return;
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">@c.Device.Name</h1>
+        <p class="muted">Settings of this counter in @c.Device.StoreName</p>
+    </div>
+    <DeviceStatus Device="c.Device" Now="Clock.UtcNow" />
+</div>
+
+@if (c.Settings is null)
+{
+    <section class="card"><p class="empty">@(c.NeedsUpdate
+        ? $"Update the app on {c.Device.Name} to {PortalCounterSettingsHandler.FirstApp} or later. Its settings show here after that."
+        : $"{c.Device.Name} has not sent its settings yet. They show here the next time it is online.")</p></section>
+    return;
+}
+
+@if (c.IsWaiting)
+{
+    <p class="alert alert--info" role="status">Your last change is saved. @c.Device.Name takes it when it is online.</p>
+}
+
+<RowHint />
+
+<div class="halves">
+    @foreach (var part in Order.Where(c.Has))
+    {
+        <section class="card">
+            <div class="card-head"><h2 class="card-title">@CounterSettingWords.Title(part)</h2></div>
+            <table class="table setup setup--pairs">
+                <tbody>
+                    @foreach (var row in CounterSettingWords.Rows(c.Settings, part))
+                    {
+                        <tr data-row="@part.@row.Key" class="@(Item is null && Saved == $"{part}.{c.Device.Id}" ? "fresh" : null)">
+                            <th scope="row"><a href="@Here?edit=@part.@row.Key" class="row-link" data-keep-place>@row.Label</a></th>
+                            <td>@row.Value</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+</div>
+<p class="muted small">Payment methods, service charge, kitchen stations and BIR details are set on the counter.</p>
+
+@if (Saved is not null && Item is null)
+{
+    <p class="toast" role="status"><Icon Name="success" /> Saved. Online counters have it within moments.</p>
+}
+
+@if (Item is { } item)
+{
+    <CounterSettingsPopup Counter="c" Part="item" Focus="@Edit!.Split('.').ElementAtOrDefault(1)" All="All" Back="@Here" />
+}
+
+@code {
+    private static readonly CounterPart[] Order =
+        [CounterPart.SignIn, CounterPart.Cash, CounterPart.Printer, CounterPart.Selling, CounterPart.Food, CounterPart.FastFood, CounterPart.Gadgets];
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "edit")]
+    private string? Edit { get; set; }
+
+    [SupplyParameterFromQuery(Name = "saved")]
+    private string? Saved { get; set; }
+
+    private IReadOnlyList<PortalCounter> All { get; set; } = [];
+
+    private PortalCounter? Counter { get; set; }
+
+    /// <summary>The part in the pop-up; null for an address that names nothing here.</summary>
+    private CounterPart? Item => Order.Where(p => Counter!.Has(p) && p.ToString() == Edit?.Split('.')[0]).Select(p => (CounterPart?)p).FirstOrDefault();
+
+    private string Here => $"settings/{Id}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        All = await Handler.ListAsync((await Auth).User.Actor());
+        Counter = All.FirstOrDefault(c => c.Device.Id == Id);
+    }
+}
