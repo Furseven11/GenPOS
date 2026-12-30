@@ -374,3 +374,18 @@ public sealed class CloudZReadingRecord
     public decimal Net { get; set; }
     public DateTimeOffset OccurredAt { get; set; }
 }
+
+/// <summary>A counter that has a product's picture (docs/SPRINT-42.md). The picture itself is never in the database.</summary>
+public sealed class PictureHolderRecord
+{
+    public Guid TenantId { get; init; }
+
+    public Guid ProductId { get; init; }
+
+    public Guid DeviceId { get; init; }
+
+    /// <summary>Which picture; the one it had before is replaced here.</summary>
+    public string Hash { get; init; } = string.Empty;
+
+    public DateTimeOffset At { get; init; }
+}

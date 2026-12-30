@@ -28,6 +28,7 @@ public sealed class SyncController(
     Sync.InboxWake inbox,
     RecordDeviceVersionHandler versions,
     ReceiveDeviceLogHandler logs,
+    PictureSyncHandler pictures,
     IValidator<PushBatchRequest> validator,
     ICloudDeviceStore devices,
     IDeviceSignatureVerifier signatures) : ControllerBase
@@ -128,6 +129,86 @@ public sealed class SyncController(
         return request?.Entries is not { Count: > 0 and <= DeviceLogRequest.MaxEntries }
             ? Problem(detail: "The log is not in the right form.", statusCode: StatusCodes.Status400BadRequest)
             : Ok(await logs.HandleAsync(device.DeviceId, device.TenantId, device.BranchId, request, cancellationToken));
+    }
+
+    /// <summary>
+    /// Sprint 42: which product pictures the owner changed, which of them are here now, and which this device should lend to the others.
+    /// Signed like an upload.
+    /// </summary>
+    [HttpPost("pictures")]
+    [EnableRateLimiting(RateLimitPolicies.Sync)]
+    [RequestSizeLimit(512 * 1024)]
+    [Consumes("application/json")]
+    [ProducesResponseType<PictureSyncResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PictureSyncResponse>> Pictures(CancellationToken cancellationToken)
+    {
+        if (DeviceClaims.Read(User) is not { } device)
+        {
+            return Unauthorized();
+        }
+
+        if (await SignedBodyAsync(device.DeviceId, cancellationToken) is not { } body)
+        {
+            return BadSignature();
+        }
+
+        PictureSyncRequest? request;
+        try
+        {
+            request = JsonSerializer.Deserialize<PictureSyncRequest>(body, Json);
+        }
+        catch (JsonException)
+        {
+            request = null;
+        }
+
+        if (request is null || request.Have?.Count > PictureSyncRequest.MaxKeys || request.Need?.Count > PictureSyncRequest.MaxKeys)
+        {
+            return Problem(detail: "The list of pictures is not in the right form.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var (answer, wake) = await pictures.HandleAsync(device.TenantId, device.DeviceId, request, cancellationToken);
+        if (wake)
+        {
+            changes.Notify(device.TenantId, [], other: true);
+        }
+
+        return Ok(answer);
+    }
+
+    /// <summary>Sprint 42: one picture, while it is here. A device only reaches its own business's.</summary>
+    [HttpGet("pictures/{productId:guid}/{hash:length(64)}")]
+    [EnableRateLimiting(RateLimitPolicies.Till)]
+    public async Task<IActionResult> Picture(Guid productId, string hash, CancellationToken cancellationToken)
+    {
+        if (await ActiveDeviceAsync(cancellationToken) is not { } device)
+        {
+            return Problem(detail: "This device is blocked.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        return await pictures.ReadAsync(device.TenantId, new PictureKey(productId, hash), cancellationToken) is { } content ? File(content, "image/jpeg") : NotFound();
+    }
+
+    /// <summary>Sprint 42: a device lends a picture to the others. Only one that is waited for, and only the very picture the owner chose.</summary>
+    [HttpPut("pictures/{productId:guid}/{hash:length(64)}")]
+    [EnableRateLimiting(RateLimitPolicies.Till)]
+    [RequestSizeLimit(ProductPictures.MaxBytes)]
+    public async Task<IActionResult> GivePicture(Guid productId, string hash, CancellationToken cancellationToken)
+    {
+        if (DeviceClaims.Read(User) is not { } device)
+        {
+            return Unauthorized();
+        }
+
+        if (await SignedBodyAsync(device.DeviceId, cancellationToken) is not { } body)
+        {
+            return BadSignature();
+        }
+
+        return await pictures.GiveAsync(device.TenantId, new PictureKey(productId, hash), body, cancellationToken)
+            ? Ok(new { })
+            : Problem(detail: "Nobody waits for this picture, or it is not the one the owner chose.", statusCode: StatusCodes.Status409Conflict);
     }
 
     /// <summary>

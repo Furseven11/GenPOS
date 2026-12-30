@@ -286,6 +286,16 @@ internal sealed class CloudDeviceLogConfiguration : IEntityTypeConfiguration<Clo
     }
 }
 
+internal sealed class PictureHolderConfiguration : IEntityTypeConfiguration<PictureHolderRecord>
+{
+    public void Configure(EntityTypeBuilder<PictureHolderRecord> b)
+    {
+        b.ToTable("picture_holders", CloudDbContext.SyncSchema);
+        b.HasKey(x => new { x.TenantId, x.ProductId, x.DeviceId });
+        b.Property(x => x.Hash).HasMaxLength(64).IsRequired();
+    }
+}
+
 internal sealed class CloudZReadingConfiguration : IEntityTypeConfiguration<CloudZReadingRecord>
 {
     public void Configure(EntityTypeBuilder<CloudZReadingRecord> b)

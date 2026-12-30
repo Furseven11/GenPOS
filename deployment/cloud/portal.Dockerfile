@@ -17,7 +17,8 @@ WORKDIR /app
 COPY --from=build /app .
 # The log files are on the tm-portal-logs volume.
 # Cookie/antiforgery/authenticator-secret keys live on the tm-portal-keys volume, owned by the app user.
-RUN mkdir /keys /logs && chown app:app /keys /logs
+# Product pictures on their way to the counters are on tm-pictures, shared with the Cloud API.
+RUN mkdir /keys /logs /pictures && chown app:app /keys /logs /pictures
 # Built-in non-root user of the .NET images.
 USER app
 ENV ASPNETCORE_URLS=http://+:8080 \

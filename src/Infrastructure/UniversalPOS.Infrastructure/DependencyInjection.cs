@@ -74,6 +74,11 @@ public static class DependencyInjection
             c.BaseAddress = apiBaseUrl;
             c.Timeout = TimeSpan.FromSeconds(30);
         }).AddHttpMessageHandler<DeviceAuthHandler>();
+        services.AddHttpClient<UniversalPOS.Application.Sync.ICloudPictureApi, CloudPictureClient>(c =>
+        {
+            c.BaseAddress = apiBaseUrl;
+            c.Timeout = TimeSpan.FromSeconds(30);
+        }).AddHttpMessageHandler<DeviceAuthHandler>();
         services.AddHttpClient<CloudPhoneMenuClient>(c =>
         {
             c.BaseAddress = apiBaseUrl;

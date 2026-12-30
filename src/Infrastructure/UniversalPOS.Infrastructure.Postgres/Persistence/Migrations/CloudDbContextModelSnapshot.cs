@@ -2684,6 +2684,36 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                     b.ToTable("z_readings", "reporting");
                 });
 
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.PictureHolderRecord", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hash");
+
+                    b.HasKey("TenantId", "ProductId", "DeviceId")
+                        .HasName("pk_picture_holders");
+
+                    b.ToTable("picture_holders", "sync");
+                });
+
             modelBuilder.Entity("UniversalPOS.Domain.Devices.ActivationCode", b =>
                 {
                     b.HasOne("UniversalPOS.Domain.Organization.Branch", null)

@@ -137,6 +137,9 @@ public static class AppSettingKeys
     /// <summary>How far the audit trail was sent to the owner's Logs page (docs/SPRINT-35.md).</summary>
     public const string SyncDeviceLogSent = "sync.device_log_sent";
 
+    /// <summary>Product pictures from the owner's portal: how far they were fetched and what is still to come (docs/SPRINT-42.md).</summary>
+    public const string SyncPictures = "sync.pictures";
+
     /// <summary>The cloud id of the counter whose numbering this counter continues (restore from the cloud).</summary>
     public const string TerminalContinuedFrom = "terminal.continued_from";
 }

@@ -173,6 +173,8 @@ Closed by default. [SIGN-UP.md](SIGN-UP.md): what to fill in before opening it, 
 on `https://pos.fourseventechnology.com/api/health`, for example with UptimeRobot. Logs are kept 30 days in the volumes `tm-api-logs`,
 `tm-portal-logs` and `tm-provider-logs`. They hold addresses and technical errors, so treat them as private.
 
+`tm-pictures` holds product pictures on their way to the counters (docs/SPRINT-42.md). It is in no backup on purpose; it may be empty after a restore.
+
 ## Backups to the NAS
 
 Nightly at 02:30, encrypted, to the NAS folder `LINUXServer/pos` (owner's choice, Dec 22), mounted for `fursevenpos`

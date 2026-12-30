@@ -100,6 +100,8 @@ public static class DependencyInjection
         services.AddScoped<IKitchenTicketRepository, KitchenTicketRepository>();
         services.AddScoped<IReportQueries, ReportQueries>();
 
+        services.AddSingleton<IProductPictureFiles, ProductPictureFiles>();
+
         // Backup, restore and transfer (docs/SPRINT-09.md)
         services.AddSingleton<Application.Backup.IBackupArchive, Backup.BackupArchive>();
         services.AddSingleton<Application.Backup.IRestoreState, Backup.RestoreState>();

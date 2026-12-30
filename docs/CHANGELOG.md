@@ -3,6 +3,15 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.45.0 and server: product pictures from the owner portal (unreleased) — minor
+
+- A product's page on the owner portal has a *Picture*: choose one and every counter gets it (docs/SPRINT-42.md). The portal shows how many counters have it.
+- The server only hands pictures on. They wait in a folder outside the database (volume `tm-pictures`), in no backup, and are taken away once the counters
+  have them. A counter that is added or comes back later, and the portal itself, get a picture from a counter that has it.
+- A photo taken on a counter still stays on that counter.
+- Migration `S42_ProductPictures` on the server (one small table: who has which picture). No migration on the counters, no new package, no new database right.
+  No change to receipts, totals or tax. Install the server first; older apps go on working without the pictures.
+
 ## App 0.44.0: grid or list on Sell (unreleased) — minor
 
 - Phones, the Z108 and narrow windows: *More* is an icon with three dots, and offers Grid 2 × 2, Grid 2 × 3 or List (docs/SPRINT-41.md).

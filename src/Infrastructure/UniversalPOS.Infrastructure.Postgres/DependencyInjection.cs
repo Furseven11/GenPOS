@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UniversalPOS.Application.Abstractions.Devices;
@@ -27,6 +28,8 @@ public static class DependencyInjection
         services.AddScoped<UniversalPOS.Application.Sync.ICloudGadgetStore, CloudGadgetStore>();
         services.AddScoped<UniversalPOS.Application.Sync.ICloudStockLog, CloudStockLog>();
         services.AddScoped<ICloudDeviceLogStore, CloudDeviceLogStore>();
+        services.AddScoped<UniversalPOS.Application.Sync.ICloudPictureStore, CloudPictureStore>();
+        services.TryAddSingleton<UniversalPOS.Application.Sync.IPictureShelf>(sp => new PictureShelf(sp.GetService<IConfiguration>()?["Pictures:Path"]));
         services.AddScoped<UniversalPOS.Application.Sync.ICloudStockHolds, CloudStockHolds>();
         services.AddScoped<ICloudDeviceStore, CloudDeviceStore>();
         services.AddScoped<IAccountStore, AccountStore>();

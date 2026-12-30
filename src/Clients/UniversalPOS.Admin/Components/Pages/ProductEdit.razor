@@ -16,7 +16,7 @@ else if (Product is { } p)
         <div>
             <ServiceLine />
             <h1 class="page-title">@p.Name</h1>
-            <p class="muted">SKU @p.Sku. Photos are changed on a counter.</p>
+            <p class="muted">SKU @p.Sku</p>
         </div>
         @if (p.Type == "Stock") { <a class="btn btn-secondary" href="@Here.To($"stock?q={Uri.EscapeDataString(p.Sku)}")"><Icon Name="stock" /> See stock</a> }
     </div>
@@ -30,6 +30,8 @@ else if (Product is { } p)
     {
         <p class="alert alert--error" role="alert">@Error</p>
     }
+
+    <ProductPictureCard ProductId="p.Id" Name="@p.Name" />
 
     <form method="post" @formname="product" @onsubmit="SaveAsync" class="form form--page form--split">
         <AntiforgeryToken />

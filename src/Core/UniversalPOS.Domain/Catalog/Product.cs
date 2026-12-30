@@ -75,7 +75,7 @@ public sealed class Product : AuditableEntity, ITenantOwned
 
     public bool IsActive { get; private set; }
 
-    /// <summary>File name of the product photo in the app's data folder (256×256 JPEG), or null.</summary>
+    /// <summary>File name of the product photo in the app's data folder (a small JPEG), or null.</summary>
     public string? ImageFile { get; private set; }
 
     /// <summary>Qualifies for the SC/PWD 20 % discount and VAT exemption (e.g. medicines). Sprint 06.</summary>
@@ -178,6 +178,16 @@ public sealed class Product : AuditableEntity, ITenantOwned
     /// <summary>Sets or clears the photo file name (a plain file name, no folders).</summary>
     public void SetImage(string? fileName, DateTimeOffset now)
     {
+        ShowPicture(fileName);
+        Touch(now);
+    }
+
+    /// <summary>
+    /// The same for a picture from the owner's portal (docs/SPRINT-42.md). The product keeps its version: which picture a device shows is
+    /// not part of the shared record, so nothing is uploaded.
+    /// </summary>
+    public void ShowPicture(string? fileName)
+    {
         var name = Guard.Optional(fileName, "Photo file", 100);
         if (name is not null && (name.Contains('/', StringComparison.Ordinal) || name.Contains('\\', StringComparison.Ordinal) || name.Contains("..", StringComparison.Ordinal)))
         {
@@ -185,7 +195,6 @@ public sealed class Product : AuditableEntity, ITenantOwned
         }
 
         ImageFile = name;
-        Touch(now);
     }
 
     public void SetActive(bool active, DateTimeOffset now)
@@ -278,7 +287,7 @@ public sealed class Product : AuditableEntity, ITenantOwned
 
     /// <summary>
     /// Sync download (server wins): takes the server's copy of the product, its pack sizes and barcodes. The photo stays as
-    /// it is on this device (photos are not synced). The base unit can't change: the stock ledger counts in it.
+    /// it is on this device (pictures come on their own way, docs/SPRINT-42.md). The base unit can't change: the stock ledger counts in it.
     /// </summary>
     public void ApplyRemote(RemoteProduct remote, long rowVersion, DateTimeOffset updatedAt)
     {

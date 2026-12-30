@@ -144,7 +144,7 @@ try
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSingleton<BackupStatusReader>();
 
-    // The largest form here is a few pages of text; nothing is uploaded.
+    // The largest form here is a few pages of text; the only file is a small product picture (js/picture.js).
     builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 1024 * 1024);
 
     var app = builder.Build();
@@ -243,6 +243,7 @@ try
     });
     app.MapGet("/updates/{file}", (string file, AppDownloads apps, CancellationToken stop) => apps.SendAsync(file, stop)).AllowAnonymous();
     app.MapDeliveryKeep();
+    app.MapPictureFiles();
     app.MapRazorComponents<App>();
 
     await app.RunAsync();

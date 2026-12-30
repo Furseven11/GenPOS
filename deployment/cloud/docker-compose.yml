@@ -50,8 +50,10 @@ services:
       # Step 4: believe X-Forwarded-For/-Proto only from tm-edge's fixed address.
       Proxy__Trusted: "172.30.10.250"
       Logs__Path: /logs
+      Pictures__Path: /pictures
     volumes:
       - tm-api-logs:/logs
+      - tm-pictures:/pictures
     networks: [tm-net]
     mem_limit: 512m
     # Steps 1-3: the API is reachable on the office LAN only, at http://<LAN_BIND>:5082 (ufw allows the LAN subnet only).
@@ -102,8 +104,10 @@ services:
       Portal__Turnstile__SecretKey: "${TURNSTILE_SECRET_KEY:-}"
       Portal__UpdatesPath: /updates
       Logs__Path: /logs
+      Pictures__Path: /pictures
     volumes:
       - tm-portal-logs:/logs
+      - tm-pictures:/pictures
       - tm-portal-keys:/keys
       - ${TM_DATA:-/srv/tindahanmate}/status:/status:ro
       - ${TM_DATA:-/srv/tindahanmate}/updates:/updates:ro
@@ -276,6 +280,9 @@ volumes:
     name: tm-portal-keys
   tm-provider-keys:
     name: tm-provider-keys
+  # Product pictures wait here until the counters have them (docs/SPRINT-42.md). In no backup, on purpose: the counters keep them.
+  tm-pictures:
+    name: tm-pictures
   # Searchable logs (tm-logs.sh). One each: the website on the internet can't read the provider portal's.
   tm-api-logs:
     name: tm-api-logs
