@@ -260,6 +260,7 @@ internal sealed class BackupArchive(
     internal static async Task<BackupCatalog> ReadCatalogAsync(string path, string hexKey, string zipPath, CancellationToken ct)
     {
         await using var db = OpenContext(path, hexKey);
+        await DatabaseInitializer.ClearLeftOverLockAsync(db, ct); // the copy may come from a counter whose update was cut off
         await db.Database.MigrateAsync(ct);
         var tenantText = await db.AppSettings.Where(s => s.Key == Application.Abstractions.Persistence.AppSettingKeys.CurrentTenantId)
             .Select(s => s.Value).FirstOrDefaultAsync(ct);
