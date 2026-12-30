@@ -1,5 +1,6 @@
 @page "/stores/new"
 @page "/stores/{Id:guid}"
+@using UniversalPOS.Domain.Licensing
 @inject PortalBranchHandler Handler
 @inject NavigationManager Nav
 
@@ -52,6 +53,23 @@
             <span class="field-label">Address (optional)</span>
             <input name="address" class="input" value="@Value("address", Branch?.Address)" maxlength="500" autocomplete="off" />
         </label>
+        @if (Branch is null && Services.Count > 1)
+        {
+            <fieldset class="field field--set">
+                <legend class="field-label">What does this branch sell?</legend>
+                <div class="service-pick">
+                    @foreach (var m in Services)
+                    {
+                        <label class="service">
+                            <span class="tile" aria-hidden="true"><Icon Name="@ModuleIcon.Of(m)" Look="tile" /></span>
+                            <span>@PlanFeatures.Describe(m)</span>
+                            <input type="checkbox" name="service" value="@m" checked="@(Again && Http.Request.Form["service"].Contains(m))" />
+                        </label>
+                    }
+                </div>
+                <p class="muted small">Tick one or more. You can change it later under Modules.</p>
+            </fieldset>
+        }
     </section>
     <div class="button-row savebar form-foot">
         <a class="btn btn-secondary" href="stores" data-popup-cancel>Cancel</a>
@@ -76,6 +94,8 @@
 
     private Guid FormId { get; set; } = Guid.CreateVersion7();
 
+    private IReadOnlyList<string> Services { get; set; } = [];
+
     private long Version { get; set; }
 
     private string? Error { get; set; }
@@ -90,6 +110,7 @@
     {
         if (Id is not { } id)
         {
+            Services = await Handler.ServicesAsync((await Auth).User.Actor());
             return;
         }
 
@@ -120,7 +141,8 @@
             }
             else
             {
-                await Handler.AddAsync(actor, FormId, form["code"], form["name"], form["address"]);
+                await Handler.AddAsync(actor, FormId, form["code"], form["name"], form["address"],
+                    form["service"].OfType<string>().ToHashSet(StringComparer.Ordinal));
             }
         }
         catch (PortalCatalogException ex)

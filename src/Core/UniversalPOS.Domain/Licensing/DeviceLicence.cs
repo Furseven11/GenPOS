@@ -94,6 +94,7 @@ public enum LicenceStage
 /// <param name="Off">Modules taken out of the account although the plan would have them (Sprint 12).</param>
 /// <param name="StoreOff">Modules the owner switched off for this device's store on the portal (Sprint 12).</param>
 /// <param name="ModuleEnds">Modules the account has only until a date (Sprint 12).</param>
+/// <param name="StoreOn">Modules the owner chose for this device's store on the portal (Sprint 43): a counter that was never asked starts with them.</param>
 public sealed record DeviceLicence(
     Guid DeviceId,
     Guid TenantId,
@@ -108,7 +109,8 @@ public sealed record DeviceLicence(
     DateTimeOffset IssuedAt,
     IReadOnlyList<string>? Off = null,
     IReadOnlyList<string>? StoreOff = null,
-    IReadOnlyDictionary<string, DateTimeOffset>? ModuleEnds = null)
+    IReadOnlyDictionary<string, DateTimeOffset>? ModuleEnds = null,
+    IReadOnlyList<string>? StoreOn = null)
 {
     public const int NoticeDays = 7;
 

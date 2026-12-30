@@ -117,6 +117,35 @@ public sealed class ModuleTests : IDisposable
     }
 
     [Fact]
+    public async Task A_counter_that_was_never_asked_starts_with_what_the_owner_chose_for_the_branch_on_the_portal()
+    {
+        await BusinessAsync();
+        await LinkAsync(Licence("*") with { StoreOff = ["fastfood", "food", "store"], StoreOn = ["gadgets"] });
+        (await Modules.ActiveAsync()).ShouldBe(new ActiveModules(false, false, false, true, false, Gadgets: true));
+        (await Modules.GetAsync()).Asked.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task The_portals_choice_of_carinderia_and_cafe_needs_no_answer_on_the_counter()
+    {
+        await BusinessAsync();
+        await LinkAsync(Licence("*") with { StoreOff = ["store", "gadgets"], StoreOn = ["fastfood", "food"] });
+        (await Modules.ActiveAsync()).ShouldBe(new ActiveModules(false, true, true, true, true));
+        (await Food.GetSettingsAsync()).Enabled.ShouldBeTrue();
+        await SellAsync(OrderType.DineIn);
+        await Should.ThrowAsync<ValidationException>(() => SellAsync());
+    }
+
+    [Fact]
+    public async Task The_answer_on_the_counter_goes_before_the_portals_first_choice()
+    {
+        await BusinessAsync();
+        await Modules.SaveAsync(new SaveStoreModulesCommand(new StoreModuleChoice(true, false, false, false)));
+        await LinkAsync(Licence("*") with { StoreOn = ["food", "gadgets", "store"] });
+        (await Modules.ActiveAsync()).ShouldBe(new ActiveModules(true, false, false, false, false));
+    }
+
+    [Fact]
     public async Task A_module_bought_until_a_date_ends_offline_too()
     {
         await BusinessAsync();

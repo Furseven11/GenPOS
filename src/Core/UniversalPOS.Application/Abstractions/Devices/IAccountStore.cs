@@ -77,6 +77,9 @@ public interface IAccountStore
     /// <summary>Modules switched off per store (<c>platform.store_modules</c>, Sprint 12). A module without a row is on.</summary>
     Task<IReadOnlyList<StoreModuleOff>> StoreModulesOffAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
+    /// <summary>Modules the owner chose for one store on the portal: a row that is on. Not those that are on because nobody chose.</summary>
+    Task<IReadOnlyList<string>> StoreModulesOnAsync(Guid tenantId, Guid branchId, CancellationToken cancellationToken = default);
+
     /// <summary>The services each branch chose on its counters (docs/SPRINT-39.md); a branch that is not listed was never asked and has all.</summary>
     Task<IReadOnlyDictionary<Guid, BusinessArea>> StoreServicesAsync(Guid tenantId, CancellationToken cancellationToken = default);
 

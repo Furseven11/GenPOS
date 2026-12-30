@@ -255,11 +255,25 @@ public sealed partial class PortalManagementPagesTests(PortalFactory factory)
         refused.ShouldContain("value=\"Market branch\"");
         await SaveAsync("branch-new", refused);
         fields["code"] = "B3";
+
+        // What it sells is asked, and what was ticked stays ticked after another mistake.
+        page.ShouldContain("What does this branch sell?");
+        Text(await (await PostAsync(b.Client, "/stores/new", page, fields)).Content.ReadAsStringAsync()).ShouldContain("Tick what this branch sells, at least one.");
+        fields["service"] = "gadgets";
+        fields["code"] = "TOWN";
+        (await (await PostAsync(b.Client, "/stores/new", page, fields)).Content.ReadAsStringAsync()).ShouldMatch("value=\"gadgets\"[^>]*checked");
+        fields["code"] = "B3";
         var added = await PostAsync(b.Client, "/stores/new", page, fields);
         added.Headers.Location!.ToString().ShouldEndWith($"stores?added={id}");
         var list = Text(await b.Client.GetStringAsync($"/stores?added={id}"));
         list.ShouldContain("Market branch is added.");
         list.ShouldContain($"devices?store={id}#add");
+        await using (var db = factory.OpenAll())
+        {
+            (await db.StoreModules.Where(m => m.TenantId == b.Tenant && m.BranchId == Guid.Parse(id)).ToDictionaryAsync(m => m.Module, m => m.Enabled))
+                .ShouldBe(new Dictionary<string, bool> { ["store"] = false, ["food"] = false, ["fastfood"] = false, ["gadgets"] = true }, ignoreOrder: true);
+        }
+
         await SaveAsync("branches", list);
         await SaveAsync("counters", await b.Client.GetStringAsync($"/devices?store={id}"));
         (await PostAsync(b.Client, $"/stores/{id}", await b.Client.GetStringAsync($"/stores/{id}"), new() { ["_handler"] = "branch", ["version"] = "1", ["name"] = "Market 2" }))
@@ -276,6 +290,7 @@ public sealed partial class PortalManagementPagesTests(PortalFactory factory)
         }
 
         page = await b.Client.GetStringAsync("/stores/new");
+        page.ShouldNotContain("What does this branch sell?"); // one kind of selling: nothing to choose
         Text(await (await PostAsync(b.Client, "/stores/new", page, new() { ["_handler"] = "branch", ["id"] = Guid.CreateVersion7().ToString(), ["name"] = "Fourth", ["code"] = "B4" }))
             .Content.ReadAsStringAsync()).ShouldContain("Three plan is for 3 branches");
         var other = await SignedInAsync();

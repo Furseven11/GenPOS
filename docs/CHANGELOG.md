@@ -3,6 +3,12 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.45.0 and server: what a new branch sells (unreleased) — minor
+
+- *Add a branch* on the owner portal asks what it sells: store, carinderia, fast food and café, computers and gadgets, one or more (docs/SPRINT-43.md).
+- A new counter in that branch starts with those services. Before, it started as a store only.
+- No migration, no new package, no new database right. No change to receipts, totals or tax.
+
 ## App 0.45.0 and server: product pictures from the owner portal (unreleased) — minor
 
 - A product's page on the owner portal has a *Picture*: choose one and every counter gets it (docs/SPRINT-42.md). The portal shows how many counters have it.

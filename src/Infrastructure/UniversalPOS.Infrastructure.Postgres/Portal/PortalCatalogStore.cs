@@ -270,6 +270,24 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
         return true;
     }
 
+    public async Task<bool> AddBranchAsync(Guid tenantId, Guid userId, PortalMasterWrite branch, IReadOnlyDictionary<string, bool> services, DateTimeOffset at,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(branch);
+        ArgumentNullException.ThrowIfNull(services);
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await WriteAsync(tenantId, userId, [branch], at, cancellationToken))
+        {
+            return false; // the transaction is rolled back on dispose
+        }
+
+        db.StoreModules.AddRange(services.Select(s => new CloudStoreModuleRecord { TenantId = tenantId, BranchId = branch.Id, Module = s.Key, Enabled = s.Value, UpdatedAt = at }));
+        await db.SaveChangesAsync(cancellationToken);
+        await PortalChanges.NotifyAsync(db, tenantId, null, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return true;
+    }
+
     public async Task<PortalUse> UseAsync(Guid tenantId, string kind, Guid id, CancellationToken cancellationToken = default)
     {
         var onHand = 0m;
