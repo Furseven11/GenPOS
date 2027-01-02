@@ -9,10 +9,10 @@
             <Entry Text="{Binding SearchText, Mode=TwoWay}" Placeholder="Name, number, phone or serial number" ReturnCommand="{Binding LoadCommand}" />
             <Button Grid.Column="1" Text="Find" Style="{StaticResource SecondaryButton}" Command="{Binding LoadCommand}" />
         </Grid>
-        <HorizontalStackLayout Grid.Row="1" Spacing="8">
+        <Grid ColumnDefinitions="Auto,*" Grid.Row="1" ColumnSpacing="8">
             <Switch IsToggled="{Binding ShowFinished, Mode=TwoWay}" VerticalOptions="Center" />
-            <Label Text="Show finished ones too" VerticalOptions="Center" />
-        </HorizontalStackLayout>
+            <Label Grid.Column="1" Text="Show finished ones too" VerticalOptions="Center" />
+        </Grid>
         <Label Grid.Row="2" Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
         <CollectionView Grid.Row="3" ItemsSource="{Binding Rows}" SelectionMode="Single" SelectedItem="{Binding Selected, Mode=TwoWay}"
                         SelectionChangedCommand="{Binding OpenSelectedCommand}">

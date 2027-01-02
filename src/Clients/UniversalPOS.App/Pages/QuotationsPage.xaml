@@ -16,10 +16,10 @@
                 <Button Text="New quotation" Command="{Binding NewQuotationCommand}" />
                 <Button Grid.Column="1" Text="New package" Style="{StaticResource SecondaryButton}" Command="{Binding NewPackageCommand}" />
             </Grid>
-            <HorizontalStackLayout Spacing="8">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                 <Switch IsToggled="{Binding ShowPackages, Mode=TwoWay}" VerticalOptions="Center" />
-                <Label Text="Show ready-made packages" VerticalOptions="Center" />
-            </HorizontalStackLayout>
+                <Label Grid.Column="1" Text="Show ready-made packages" VerticalOptions="Center" />
+            </Grid>
         </VerticalStackLayout>
         <controls:RecordListView Grid.Row="2" />
     </Grid>

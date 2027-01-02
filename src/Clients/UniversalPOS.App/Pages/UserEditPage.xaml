@@ -19,10 +19,10 @@
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Branches}">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="vm:SelectableItem">
-                        <HorizontalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                             <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}" />
-                            <Label Text="{Binding Title}" VerticalOptions="Center" />
-                        </HorizontalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding Title}" VerticalOptions="Center" />
+                        </Grid>
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
@@ -31,13 +31,13 @@
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Roles}">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="vm:SelectableItem">
-                        <HorizontalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                             <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}" />
-                            <VerticalStackLayout VerticalOptions="Center">
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                                 <Label Text="{Binding Title}" />
                                 <Label Text="{Binding Detail}" Style="{StaticResource Caption}" IsVisible="{Binding HasDetail}" />
                             </VerticalStackLayout>
-                        </HorizontalStackLayout>
+                        </Grid>
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>

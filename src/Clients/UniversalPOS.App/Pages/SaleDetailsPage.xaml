@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              xmlns:sales="clr-namespace:UniversalPOS.Application.Sales;assembly=UniversalPOS.Application"
              x:Class="UniversalPOS.App.Pages.SaleDetailsPage"
@@ -20,7 +21,7 @@
                                 <Label Text="{Binding Title}" FontAttributes="Bold" />
                                 <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
                             </VerticalStackLayout>
-                            <Button Grid.Column="1" Text="Warranty claim" Style="{StaticResource Small}" VerticalOptions="Start" IsVisible="{Binding CanClaim}"
+                            <Button Grid.Column="1" Text="Warranty claim" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="44" FontSize="15" VerticalOptions="Start" IsVisible="{Binding CanClaim}"
                                     Command="{Binding ClaimCommand, Source={RelativeSource AncestorType={x:Type vm:SaleDetailsViewModel}}, x:DataType=vm:SaleDetailsViewModel}"
                                     CommandParameter="{Binding .}" />
                         </Grid>
@@ -59,7 +60,7 @@
                                         </Label.FormattedText>
                                     </Label>
                                 </VerticalStackLayout>
-                                <Button Grid.Column="1" Text="Print" Style="{StaticResource Small}"
+                                <Button Grid.Column="1" Text="Print" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="44" FontSize="15"
                                         Command="{Binding PrintReturnCommand, Source={RelativeSource AncestorType={x:Type vm:SaleDetailsViewModel}}, x:DataType=vm:SaleDetailsViewModel}"
                                         CommandParameter="{Binding .}" />
                             </Grid>
@@ -69,15 +70,15 @@
             </VerticalStackLayout>
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
-            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+            <controls:EvenGrid MinColumnWidth="116">
                 <Button Text="Reprint" Command="{Binding ReprintCommand}" />
-                <Button Grid.Column="1" Text="Return items" Style="{StaticResource SecondaryButton}" Command="{Binding ReturnItemsCommand}"
+                <Button Text="Return items" Style="{StaticResource SecondaryButton}" Command="{Binding ReturnItemsCommand}"
                         IsVisible="{Binding CanReturn}" />
-                <Button Grid.Column="2" Text="Void sale" Style="{StaticResource SecondaryButton}" Command="{Binding VoidCommand}"
+                <Button Text="Void sale" Style="{StaticResource SecondaryButton}" Command="{Binding VoidCommand}"
                         IsVisible="{Binding CanVoid}" />
-                <Button Grid.Column="2" Text="Print void slip" Style="{StaticResource SecondaryButton}" Command="{Binding PrintVoidCommand}"
+                <Button Text="Print void slip" Style="{StaticResource SecondaryButton}" Command="{Binding PrintVoidCommand}"
                         IsVisible="{Binding IsVoided}" />
-            </Grid>
+            </controls:EvenGrid>
             <Border Padding="12" StrokeShape="RoundRectangle 6" BackgroundColor="#FFFDF5" HorizontalOptions="Start"
                     IsVisible="{Binding ReceiptText, Converter={StaticResource IsNotNullOrEmptyConverter}}">
                 <Label Text="{Binding ReceiptText}" FontFamily="Courier New" FontSize="13" TextColor="Black" />

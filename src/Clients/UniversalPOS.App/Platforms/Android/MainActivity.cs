@@ -4,6 +4,7 @@ using Android.OS;
 using Android.Views;
 using UniversalPOS.App.Platforms;
 using UniversalPOS.App.Services;
+using UniversalPOS.App.Services.Ui;
 
 namespace UniversalPOS.App;
 
@@ -29,6 +30,7 @@ public class MainActivity : MauiAppCompatActivity
             screen.ForceDarkAllowed = false;
         }
 
+        NoAutofill.Keep(Window?.DecorView);
         StartupScreen.HoldSplash(this);
     }
 

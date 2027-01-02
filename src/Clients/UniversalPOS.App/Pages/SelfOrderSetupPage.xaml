@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.SelfOrderSetupPage"
              x:DataType="vm:SelfOrderSetupViewModel"
@@ -110,11 +111,11 @@
                     <Label Text="Menu QR code" FontAttributes="Bold" Margin="0,8,0,0" />
                     <Image Source="{Binding MenuQr}" WidthRequest="220" HeightRequest="220" HorizontalOptions="Start" IsVisible="{Binding HasMenuQr}" SemanticProperties.Description="QR code of the menu" />
                     <Label Text="{Binding MenuLink}" Style="{StaticResource Caption}" LineBreakMode="CharacterWrap" />
-                    <FlexLayout Wrap="Wrap">
-                        <Button Text="Print on the receipt printer" Command="{Binding PrintQrCommand}" Margin="0,0,8,8" IsEnabled="{Binding HasMenuQr}" />
-                        <Button Text="Save a poster" Command="{Binding SavePosterCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" IsEnabled="{Binding HasMenuQr}" />
-                        <Button Text="Make a new QR code" Command="{Binding NewQrCommand}" Style="{StaticResource SecondaryButton}" TextColor="{StaticResource Danger}" Margin="0,0,0,8" />
-                    </FlexLayout>
+                    <controls:EvenGrid MinColumnWidth="150" LeadAlone="True">
+                        <Button Text="Print on the receipt printer" Command="{Binding PrintQrCommand}" IsEnabled="{Binding HasMenuQr}" />
+                        <Button Text="Save a poster" Command="{Binding SavePosterCommand}" Style="{StaticResource SecondaryButton}" IsEnabled="{Binding HasMenuQr}" />
+                        <Button Text="Make a new QR code" Command="{Binding NewQrCommand}" Style="{StaticResource SecondaryButton}" TextColor="{StaticResource Danger}" />
+                    </controls:EvenGrid>
                     <Label Text="{Binding PhoneInfo}" IsVisible="{Binding HasPhoneInfo}" />
                     <Label Text="The QR code holds this counter's address. Ask whoever set up your router to keep it the same, or the printed code stops working."
                            Style="{StaticResource Caption}" IsVisible="{Binding OnlineOn, Converter={StaticResource InvertedBoolConverter}}" />

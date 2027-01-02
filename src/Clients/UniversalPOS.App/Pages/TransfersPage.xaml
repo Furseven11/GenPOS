@@ -15,10 +15,10 @@
             <Label Text="Transfers need a second branch. When another branch of this business is added, it shows here after a sync."
                    Style="{StaticResource Caption}" IsVisible="{Binding OnlyOneStore}" />
         </VerticalStackLayout>
-        <HorizontalStackLayout Grid.Row="2" Spacing="8">
+        <Grid ColumnDefinitions="Auto,*" Grid.Row="2" ColumnSpacing="8">
             <Switch IsToggled="{Binding ShowFinished}" VerticalOptions="Center" />
-            <Label Text="Show finished transfers too" VerticalOptions="Center" />
-        </HorizontalStackLayout>
+            <Label Grid.Column="1" Text="Show finished transfers too" VerticalOptions="Center" />
+        </Grid>
         <Label Grid.Row="3" Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
         <CollectionView Grid.Row="4" ItemsSource="{Binding Transfers}" SelectionMode="Single"
                         SelectedItem="{Binding SelectedTransfer, Mode=TwoWay}" SelectionChangedCommand="{Binding OpenSelectedCommand}">

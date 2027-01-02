@@ -12,7 +12,7 @@
             <Label Text="Units customers brought in. A warranty claim should be finished within 30 days." Style="{StaticResource Caption}" />
         </VerticalStackLayout>
         <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8">
-            <Button Text="New warranty claim" Command="{Binding NewClaimCommand}" />
+            <Button Text="New claim" SemanticProperties.Description="New warranty claim" Command="{Binding NewClaimCommand}" />
             <Button Grid.Column="1" Text="New repair" Style="{StaticResource SecondaryButton}" Command="{Binding NewRepairCommand}" />
         </Grid>
         <controls:RecordListView Grid.Row="2" />

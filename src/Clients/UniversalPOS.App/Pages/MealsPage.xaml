@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              xmlns:food="clr-namespace:UniversalPOS.Application.Food;assembly=UniversalPOS.Application"
              xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
@@ -31,10 +32,10 @@
                    Style="{StaticResource Caption}" />
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="No meals yet. Tap Add a meal to start." Style="{StaticResource Caption}" IsVisible="{Binding NoMeals}" />
-            <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Meals}">
+            <controls:EvenGrid MinColumnWidth="{OnIdiom Phone=130, Default=190}" FillLastRow="False" BindableLayout.ItemsSource="{Binding Meals}">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="vm:MealEditor">
-                        <Button Text="{Binding Name}" Style="{StaticResource Small}" Margin="0,0,8,8" MinimumWidthRequest="90" Command="{Binding SelectCommand, Source={RelativeSource AncestorType={x:Type vm:MealsViewModel}}, x:DataType=vm:MealsViewModel}" CommandParameter="{Binding .}">
+                        <Button Text="{Binding Name}" Style="{StaticResource Small}" LineBreakMode="WordWrap" Command="{Binding SelectCommand, Source={RelativeSource AncestorType={x:Type vm:MealsViewModel}}, x:DataType=vm:MealsViewModel}" CommandParameter="{Binding .}">
                             <Button.Triggers>
                                     <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
                                         <Setter Property="BackgroundColor" Value="{StaticResource Teal}" />
@@ -44,12 +45,12 @@
                         </Button>
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
-            </FlexLayout>
-            <HorizontalStackLayout Spacing="8">
+            </controls:EvenGrid>
+            <controls:EvenGrid MinColumnWidth="130" LeadAlone="True">
+                <Button Text="Save meals" MinimumHeightRequest="46" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
                 <Button Text="Add a meal" Style="{StaticResource Small}" Command="{Binding AddMealCommand}" />
                 <Button Text="Remove this meal" Style="{StaticResource Small}" TextColor="{StaticResource Danger}" Command="{Binding RemoveMealCommand}" IsVisible="{Binding HasCurrent}" />
-                <Button Text="Save meals" Padding="24,4" MinimumHeightRequest="46" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
-            </HorizontalStackLayout>
+            </controls:EvenGrid>
 
             <VerticalStackLayout Spacing="12" IsVisible="{Binding HasCurrent}">
                 <Border Style="{StaticResource Card}">
@@ -68,13 +69,13 @@
                             </BindableLayout.ItemTemplate>
                         </FlexLayout>
                         <Label Text="And with these items (tap one to take it off)" Style="{StaticResource Caption}" />
-                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Current.Items}">
+                        <controls:EvenGrid MinColumnWidth="{OnIdiom Phone=130, Default=190}" FillLastRow="False" BindableLayout.ItemsSource="{Binding Current.Items}">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="food:FoodProductRef">
-                                    <Button Text="{Binding Name, StringFormat='{0}  ✕'}" Style="{StaticResource Small}" Margin="0,0,8,8" Command="{Binding RemoveItemCommand, Source={RelativeSource AncestorType={x:Type vm:MealsViewModel}}, x:DataType=vm:MealsViewModel}" CommandParameter="{Binding .}" />
+                                    <Button Text="{Binding Name, StringFormat='{0}  ✕'}" Style="{StaticResource Small}" LineBreakMode="WordWrap" Padding="6,4" Command="{Binding RemoveItemCommand, Source={RelativeSource AncestorType={x:Type vm:MealsViewModel}}, x:DataType=vm:MealsViewModel}" CommandParameter="{Binding .}" />
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
-                        </FlexLayout>
+                        </controls:EvenGrid>
                         <Button Text="Add an item" Style="{StaticResource Small}" HorizontalOptions="Start" Command="{Binding AddItemCommand}" />
                     </VerticalStackLayout>
                 </Border>

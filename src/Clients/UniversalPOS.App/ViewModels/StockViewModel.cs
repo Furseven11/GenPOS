@@ -34,6 +34,7 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
     ];
 
     private bool _ready;
+    private bool _clearing;
 
     public ObservableCollection<StockListRow> Items { get; } = [];
 
@@ -41,6 +42,24 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
     public CategoryFilter Categories => field ??= new(SearchAsync);
 
     public ObservableCollection<Option> Filters { get; } = new(FilterOptions);
+
+    /// <summary>The same four as buttons, in the filter panel of a phone.</summary>
+    public IReadOnlyList<ChipRow> Statuses { get; } = [.. FilterOptions.Select((o, i) => new ChipRow(o.Id, i == 3 ? "Low or out" : o.Title, i == 0))];
+
+    /// <summary>The filter panel covers the list (phones and the Z108).</summary>
+    [ObservableProperty]
+    public partial bool FilterOpen { get; set; }
+
+    /// <summary>"Showing: Low stock, Drinks"; blank when nothing is filtered.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFiltered))]
+    public partial string FilterText { get; set; } = string.Empty;
+
+    public bool IsFiltered => FilterText.Length > 0;
+
+    /// <summary>On the button that closes the panel: "Show 12 items".</summary>
+    [ObservableProperty]
+    public partial string ShowText { get; set; } = "Show items";
 
     /// <summary>The business this screen was opened for; null lists the whole branch.</summary>
     [ObservableProperty]
@@ -116,10 +135,31 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
 
     partial void OnSelectedFilterChanged(Option? value)
     {
-        if (_ready)
+        foreach (var status in Statuses)
+        {
+            status.IsSelected = status.Id == (value ?? FilterOptions[0]).Id;
+        }
+
+        if (_ready && !_clearing)
         {
             _ = SearchAsync();
         }
+    }
+
+    [RelayCommand]
+    private void ToggleFilter() => FilterOpen = !FilterOpen;
+
+    [RelayCommand]
+    private void PickStatus(ChipRow status) => SelectedFilter = FilterOptions.First(o => o.Id == status.Id);
+
+    [RelayCommand]
+    private Task ClearFilterAsync()
+    {
+        _clearing = true;
+        SelectedFilter = FilterOptions[0];
+        _clearing = false;
+        Categories.Clear();
+        return SearchAsync();
     }
 
     [RelayCommand]
@@ -127,10 +167,10 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
     {
         SelectedItem = null;
         var text = SearchText.Trim();
-        var category = Categories.SelectedId;
+        var categories = Categories.SelectedIds;
         var area = Area;
         var filter = (StockFilter)Math.Max(0, Array.IndexOf(FilterOptions, SelectedFilter ?? FilterOptions[0]));
-        var result = await RunAsync((sp, _) => sp.GetRequiredService<InventoryQueries>().ListStockAsync(text, category, filter, area: area, lowFirst: true));
+        var result = await RunAsync((sp, _) => sp.GetRequiredService<InventoryQueries>().ListStockAsync(text, categories, filter, area: area, lowFirst: true));
         if (result is null)
         {
             return;
@@ -150,6 +190,8 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
         }
 
         Show(rows);
+        FilterText = Filtered(filter == StockFilter.All ? null : Statuses.First(s => s.IsSelected).Title, [.. Categories.Choices.Where(c => c.IsSelected).Select(c => c.Title)]);
+        ShowText = result.Truncated ? "Show items" : result.Rows.Count == 1 ? "Show 1 item" : $"Show {result.Rows.Count} items";
         var parts = new List<string> { $"{result.Rows.Count}{(result.Truncated ? "+" : string.Empty)} {(result.Rows.Count == 1 ? "item" : "items")}" };
         if (result.LowCount > 0)
         {
@@ -171,6 +213,13 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
         {
             FreshText = Fresh(fresh);
         }
+    }
+
+    private static string Filtered(string? status, IReadOnlyList<string> categories)
+    {
+        List<string> on = status is null ? [] : [status];
+        on.AddRange(categories.Count > 3 ? [$"{categories.Count} categories"] : categories);
+        return on.Count == 0 ? string.Empty : "Showing: " + string.Join(", ", on);
     }
 
     public static string Fresh(StockFreshness fresh) => !fresh.IsLinked ? string.Empty

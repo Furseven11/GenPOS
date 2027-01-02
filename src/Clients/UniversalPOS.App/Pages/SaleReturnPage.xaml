@@ -27,10 +27,10 @@
                                     <Entry Grid.Column="1" Text="{Binding QuantityText}" Placeholder="Qty" Keyboard="Numeric"
                                            IsVisible="{Binding CanReturn}" />
                                     <controls:SerialBoxView Grid.Row="1" Grid.ColumnSpan="2" BindingContext="{Binding Serials}" />
-                                    <HorizontalStackLayout Grid.Row="2" Spacing="8" IsVisible="{Binding ShowsRestock}">
+                                    <Grid ColumnDefinitions="Auto,*" Grid.Row="2" ColumnSpacing="8" IsVisible="{Binding ShowsRestock}">
                                         <Switch IsToggled="{Binding Restock}" VerticalOptions="Center" />
-                                        <Label Text="Back on the shelf (off = damaged)" VerticalOptions="Center" Style="{StaticResource Caption}" />
-                                    </HorizontalStackLayout>
+                                        <Label Grid.Column="1" Text="Back on the shelf (off = damaged)" VerticalOptions="Center" Style="{StaticResource Caption}" />
+                                    </Grid>
                                 </Grid>
                             </Border>
                         </DataTemplate>

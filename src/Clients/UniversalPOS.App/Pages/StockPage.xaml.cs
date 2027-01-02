@@ -39,6 +39,18 @@ public partial class StockPage : ContentPage, IQueryAttributable
         base.OnDisappearing();
     }
 
+    /// <summary>Android's Back closes the filter panel first.</summary>
+    protected override bool OnBackButtonPressed()
+    {
+        if (!_viewModel.FilterOpen)
+        {
+            return base.OnBackButtonPressed();
+        }
+
+        _viewModel.FilterOpen = false;
+        return true;
+    }
+
     private void OnStockChanged(object? sender, EventArgs e) => Dispatcher.Dispatch(async () =>
     {
         if (_refreshing)

@@ -27,16 +27,16 @@
                         </Grid>
                         <Label Text="{Binding SupplierHint}" Style="{StaticResource Caption}" />
                         <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowPayment}">
-                            <HorizontalStackLayout Spacing="6">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
                                 <Switch IsToggled="{Binding PaidNow}" VerticalOptions="Center" />
-                                <Label Text="Paid now (otherwise on the supplier's terms)" VerticalOptions="Center" />
-                            </HorizontalStackLayout>
+                                <Label Grid.Column="1" Text="Paid now (otherwise on the supplier's terms)" VerticalOptions="Center" />
+                            </Grid>
                             <VerticalStackLayout Spacing="8" IsVisible="{Binding PaidNow}">
                                 <Picker Title="Paid with" ItemsSource="{Binding MethodNames}" SelectedItem="{Binding SelectedMethodName, Mode=TwoWay}" />
-                                <HorizontalStackLayout Spacing="6" IsVisible="{Binding CanUseDrawer}">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding CanUseDrawer}">
                                     <Switch IsToggled="{Binding FromDrawer}" VerticalOptions="Center" />
-                                    <Label Text="Cash from the drawer (needs an open shift)" VerticalOptions="Center" />
-                                </HorizontalStackLayout>
+                                    <Label Grid.Column="1" Text="Cash from the drawer (needs an open shift)" VerticalOptions="Center" />
+                                </Grid>
                                 <Entry Text="{Binding PaymentReference}" Placeholder="Payment reference (optional)" MaxLength="60" />
                             </VerticalStackLayout>
                         </VerticalStackLayout>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.SupplierPage"
              x:DataType="vm:SupplierViewModel"
@@ -10,11 +11,11 @@
             <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
             <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
             <Label Text="{Binding BalanceText}" FontSize="20" FontAttributes="Bold" />
-            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+            <controls:EvenGrid MinColumnWidth="140" LeadAlone="True">
                 <Button Text="New purchase order" Command="{Binding NewOrderCommand}" />
-                <Button Grid.Column="1" Text="Adjust balance" Style="{StaticResource SecondaryButton}" Command="{Binding AdjustCommand}" />
-                <Button Grid.Column="2" Text="Edit" Style="{StaticResource SecondaryButton}" Command="{Binding EditCommand}" />
-            </Grid>
+                <Button Text="Adjust balance" Style="{StaticResource SecondaryButton}" Command="{Binding AdjustCommand}" />
+                <Button Text="Edit" Style="{StaticResource SecondaryButton}" Command="{Binding EditCommand}" />
+            </controls:EvenGrid>
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
 
@@ -23,10 +24,10 @@
                     <Label Text="Pay this supplier" FontAttributes="Bold" />
                     <Entry Text="{Binding Amount}" Placeholder="Amount ₱" Keyboard="Numeric" />
                     <Picker Title="Paid with" ItemsSource="{Binding MethodNames}" SelectedItem="{Binding SelectedMethodName, Mode=TwoWay}" />
-                    <HorizontalStackLayout Spacing="6" IsVisible="{Binding CanUseDrawer}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding CanUseDrawer}">
                         <Switch IsToggled="{Binding FromDrawer}" VerticalOptions="Center" />
-                        <Label Text="Take the cash from the drawer (needs an open shift)" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
+                        <Label Grid.Column="1" Text="Take the cash from the drawer (needs an open shift)" VerticalOptions="Center" />
+                    </Grid>
                     <Entry Text="{Binding Reference}" Placeholder="Reference (check no., transfer ref.)" MaxLength="60" />
                     <Entry Text="{Binding Note}" Placeholder="Note (optional)" MaxLength="200" />
                     <Button Text="Record payment" Command="{Binding PayCommand}" IsEnabled="{Binding IsNotBusy}" />

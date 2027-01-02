@@ -15,10 +15,10 @@
 
             <Border Padding="16" StrokeShape="RoundRectangle 8">
                 <VerticalStackLayout Spacing="6">
-                    <HorizontalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <Switch IsToggled="{Binding VatRegistered}" VerticalOptions="Center" />
-                        <Label Text="VAT-registered" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
+                        <Label Grid.Column="1" Text="VAT-registered" VerticalOptions="Center" />
+                    </Grid>
                     <Label Text="Seller (registered name)" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding SellerName}" />
                     <Label Text="Seller address" Style="{StaticResource Caption}" />
@@ -50,8 +50,8 @@
                     <Label Text="Footer text (optional, e.g. validity statement)" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding FooterText}" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                        <Button Text="Save registration" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
-                        <Button Grid.Column="1" Text="Clear registration" Style="{StaticResource SecondaryButton}" Command="{Binding ClearCommand}" />
+                        <Button Text="Save" SemanticProperties.Description="Save registration" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        <Button Grid.Column="1" Text="Clear" SemanticProperties.Description="Clear registration" Style="{StaticResource SecondaryButton}" Command="{Binding ClearCommand}" />
                     </Grid>
                 </VerticalStackLayout>
             </Border>
@@ -64,28 +64,28 @@
                     <DataTemplate x:DataType="vm:DiscountRuleRow">
                         <Border Padding="12" StrokeShape="RoundRectangle 8">
                             <VerticalStackLayout Spacing="6">
-                                <HorizontalStackLayout Spacing="8">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                     <Switch IsToggled="{Binding Enabled}" VerticalOptions="Center" />
-                                    <Label Text="{Binding Title}" FontAttributes="Bold" VerticalOptions="Center" />
-                                </HorizontalStackLayout>
-                                <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                                    <Label Grid.Column="1" Text="{Binding Title}" FontAttributes="Bold" VerticalOptions="Center" />
+                                </Grid>
+                                <controls:EvenGrid MinColumnWidth="{OnIdiom Phone=130, Default=170}" MaxColumns="4">
                                     <VerticalStackLayout>
                                         <Label Text="Discount %" Style="{StaticResource Caption}" />
                                         <Entry Text="{Binding QualifiedPercent}" Keyboard="Numeric" />
                                     </VerticalStackLayout>
-                                    <VerticalStackLayout Grid.Column="1">
+                                    <VerticalStackLayout>
                                         <Label Text="BNPC %" Style="{StaticResource Caption}" />
                                         <Entry Text="{Binding BnpcPercent}" Keyboard="Numeric" />
                                     </VerticalStackLayout>
-                                    <VerticalStackLayout Grid.Column="2">
+                                    <VerticalStackLayout>
                                         <Label Text="BNPC weekly cap" Style="{StaticResource Caption}" />
                                         <Entry Text="{Binding BnpcWeeklyCap}" Keyboard="Numeric" />
                                     </VerticalStackLayout>
-                                    <VerticalStackLayout Grid.Column="3">
+                                    <VerticalStackLayout>
                                         <Label Text="From" Style="{StaticResource Caption}" />
                                         <controls:DateField Value="{Binding EffectiveFrom}" IsOptional="True" />
                                     </VerticalStackLayout>
-                                </Grid>
+                                </controls:EvenGrid>
                             </VerticalStackLayout>
                         </Border>
                     </DataTemplate>

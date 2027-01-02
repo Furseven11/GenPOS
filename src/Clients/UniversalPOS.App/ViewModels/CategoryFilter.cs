@@ -10,7 +10,8 @@ namespace UniversalPOS.App.ViewModels;
 
 /// <summary>
 /// The category buttons above a list of items (docs/SPRINT-25.md): "All" and the categories that the service really uses.
-/// One on every screen where people look for an item; <c>Controls/CategoryBar</c> draws it.
+/// One on every screen where people look for an item; <c>Controls/CategoryBar</c> draws it, and a list with a filter panel (Stock on a
+/// phone) offers the same categories as checkboxes, where more than one can be on.
 /// </summary>
 /// <param name="changed">Runs when another category is tapped.</param>
 public sealed partial class CategoryFilter(Func<Task> changed) : ObservableObject
@@ -19,6 +20,12 @@ public sealed partial class CategoryFilter(Func<Task> changed) : ObservableObjec
 
     /// <summary>With one category there is nothing to choose.</summary>
     public bool HasChips => Chips.Count > 2;
+
+    /// <summary>The categories without "All", for checkboxes.</summary>
+    public IEnumerable<ChipRow> Choices => Chips.Skip(1);
+
+    /// <summary>All that are on; empty = every category.</summary>
+    public IReadOnlyCollection<Guid> SelectedIds => [.. Chips.Where(c => c.IsSelected && c.Id is not null).Select(c => c.Id!.Value)];
 
     /// <summary>Null = all; <see cref="CategoryTree.NoCategory"/> = items without one.</summary>
     public Guid? SelectedId => Chips.FirstOrDefault(c => c.IsSelected)?.Id;
@@ -49,15 +56,39 @@ public sealed partial class CategoryFilter(Func<Task> changed) : ObservableObjec
             return;
         }
 
-        var chosen = SelectedId is { } id && categories.Any(c => c.Id == id) ? id : (Guid?)null;
+        var chosen = SelectedIds.Where(id => categories.Any(c => c.Id == id)).ToHashSet();
         Chips.Clear();
-        Chips.Add(new ChipRow(null, "All", chosen is null));
+        Chips.Add(new ChipRow(null, "All", chosen.Count == 0));
         foreach (var category in categories)
         {
-            Chips.Add(new ChipRow(category.Id, category.Name, category.Id == chosen));
+            Chips.Add(new ChipRow(category.Id, category.Name, chosen.Contains(category.Id)));
         }
 
         OnPropertyChanged(nameof(HasChips));
+        OnPropertyChanged(nameof(Choices));
+    }
+
+    /// <summary>Turns one on or off and leaves the others as they are; with none on, all of them show.</summary>
+    [RelayCommand]
+    private async Task ToggleAsync(ChipRow? chip)
+    {
+        if (chip?.Id is null)
+        {
+            return;
+        }
+
+        chip.IsSelected = !chip.IsSelected;
+        Chips[0].IsSelected = Choices.All(c => !c.IsSelected);
+        await changed();
+    }
+
+    /// <summary>Back to every category, without reading the list again.</summary>
+    public void Clear()
+    {
+        foreach (var chip in Chips)
+        {
+            chip.IsSelected = chip.Id is null;
+        }
     }
 
     [RelayCommand]

@@ -15,11 +15,11 @@
                     <Entry Text="{Binding Name}" Placeholder="Name" MaxLength="100" ReturnCommand="{Binding SaveCommand}" />
                     <controls:ChoiceField Title="Inside another category" SearchHint="Search categories" Choices="{Binding Parents}" Chosen="{Binding Parent, Mode=TwoWay}" />
                     <Label Text="{Binding SharedText}" Style="{StaticResource Caption}" IsVisible="{Binding IsShared}" />
-                    <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <controls:EvenGrid MinColumnWidth="80" Margin="0,8,0,0">
+                        <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
                         <Button Text="Cancel" Style="{StaticResource SecondaryButton}" Command="{Binding CloseCommand}" />
-                        <Button Grid.Column="1" Text="Hide it" Style="{StaticResource SecondaryButton}" Command="{Binding HideCommand}" IsVisible="{Binding CanHide}" />
-                    </Grid>
+                        <Button Text="Hide it" Style="{StaticResource SecondaryButton}" Command="{Binding HideCommand}" IsVisible="{Binding CanHide}" />
+                    </controls:EvenGrid>
                 </VerticalStackLayout>
             </Border>
         </VerticalStackLayout>

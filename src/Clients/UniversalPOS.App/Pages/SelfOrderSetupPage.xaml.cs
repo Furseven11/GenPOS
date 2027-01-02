@@ -8,6 +8,7 @@ public partial class SelfOrderSetupPage : ContentPage
 
     public SelfOrderSetupPage(SelfOrderSetupViewModel viewModel)
     {
+        Resources.Add("InvertedBoolConverter", new CommunityToolkit.Maui.Converters.InvertedBoolConverter());
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
     }

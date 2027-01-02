@@ -58,13 +58,13 @@
                         <Button Grid.Column="1" Text="Find" Style="{StaticResource Small}" Command="{Binding FindCommand}" />
                     </Grid>
                     <controls:CategoryBar BindingContext="{Binding Filter}" />
-                    <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Found}">
+                    <controls:EvenGrid MinColumnWidth="{OnIdiom Phone=130, Default=190}" FillLastRow="False" BindableLayout.ItemsSource="{Binding Found}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="food:IngredientView">
-                                <Button Text="{Binding Name, StringFormat='+ {0}'}" Style="{StaticResource Small}" Margin="0,0,8,8" Command="{Binding AddIngredientCommand, Source={RelativeSource AncestorType={x:Type vm:RecipeEditViewModel}}, x:DataType=vm:RecipeEditViewModel}" CommandParameter="{Binding .}" />
+                                <Button Text="{Binding Name, StringFormat='+ {0}'}" Style="{StaticResource Small}" LineBreakMode="WordWrap" Command="{Binding AddIngredientCommand, Source={RelativeSource AncestorType={x:Type vm:RecipeEditViewModel}}, x:DataType=vm:RecipeEditViewModel}" CommandParameter="{Binding .}" />
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
-                    </FlexLayout>
+                    </controls:EvenGrid>
                 </VerticalStackLayout>
             </Border>
             <Button Text="Save recipe" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" HorizontalOptions="Start" MinimumWidthRequest="180" />

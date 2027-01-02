@@ -138,12 +138,12 @@ public sealed class InventoryQueries(
 {
     public const int MaxRows = 500;
 
-    public async Task<StockListResult> ListStockAsync(string? text, Guid? categoryId = null, StockFilter filter = StockFilter.All,
+    public async Task<StockListResult> ListStockAsync(string? text, IReadOnlyCollection<Guid>? categoryIds = null, StockFilter filter = StockFilter.All,
         CancellationToken cancellationToken = default, BusinessArea? area = null, bool lowFirst = false)
     {
         var actor = await authorization.EnsureAsync(Permissions.InventoryView, null, cancellationToken);
         var showCost = await CanSeeCostsAsync(cancellationToken);
-        var categoryIds = categoryId is { } c ? await WithDescendantsAsync(actor.TenantId, c, cancellationToken) : null;
+        var wanted = categoryIds is { Count: > 0 } ? await WithDescendantsAsync(actor.TenantId, categoryIds, cancellationToken) : null;
         var status = filter switch
         {
             StockFilter.Low => StockStatusFilter.Low,
@@ -151,7 +151,7 @@ public sealed class InventoryQueries(
             StockFilter.NeedsReorder => StockStatusFilter.LowOrOut,
             _ => StockStatusFilter.All,
         };
-        var result = await stock.QueryStockAsync(new StockQuery(actor.TenantId, actor.BranchId, text, categoryIds, status, MaxRows,
+        var result = await stock.QueryStockAsync(new StockQuery(actor.TenantId, actor.BranchId, text, wanted, status, MaxRows,
                 await areas.FilterAsync(actor.TenantId, area, cancellationToken), lowFirst),
             cancellationToken);
         var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
@@ -401,6 +401,9 @@ public sealed class InventoryQueries(
         string.Join(", ", balances.Where(b => b.Area != place && b.OnHand != Quantity.Zero).OrderBy(b => b.Area)
             .Select(b => $"{BusinessAreas.Title(b.Area)} {OnHandText(item, b.OnHand.Value, unitCodes)}")) is { Length: > 0 } text ? text : null;
 
-    private async Task<HashSet<Guid>> WithDescendantsAsync(Guid tenantId, Guid categoryId, CancellationToken ct) =>
-        CategoryTree.WithDescendants(await categories.ListAsync(tenantId, ct), categoryId);
+    private async Task<HashSet<Guid>> WithDescendantsAsync(Guid tenantId, IReadOnlyCollection<Guid> categoryIds, CancellationToken ct)
+    {
+        var all = await categories.ListAsync(tenantId, ct);
+        return [.. categoryIds.SelectMany(id => CategoryTree.WithDescendants(all, id))];
+    }
 }

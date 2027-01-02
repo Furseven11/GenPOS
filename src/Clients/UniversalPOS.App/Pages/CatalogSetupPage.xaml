@@ -39,7 +39,7 @@
                 <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                     <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" />
                     <Button Grid.Column="1" Text="New" Style="{StaticResource SecondaryButton}" Command="{Binding NewCommand}" />
-                    <Button Grid.Column="2" Text="Active on/off" Style="{StaticResource SecondaryButton}" Command="{Binding ToggleActiveCommand}" IsEnabled="{Binding IsEditing}" />
+                    <Button Grid.Column="2" Text="On / off" SemanticProperties.Description="Active on or off" Style="{StaticResource SecondaryButton}" Command="{Binding ToggleActiveCommand}" IsEnabled="{Binding IsEditing}" />
                 </Grid>
             </VerticalStackLayout>
         </Border>

@@ -76,13 +76,12 @@ public sealed class ChromeLayout : Grid
 
         _sidebar = BuildSidebar(chrome);
         _places = BuildPlaces(chrome);
-        // Every tool in view: two rows on a phone, one row where they fit. Nothing to slide, so nothing is missed.
+        // Every tool in view: two even rows on a phone, one row where they fit. Nothing to slide, so nothing is missed.
         _tabs = new EvenGrid
         {
             MinColumnWidth = 82,
             MaxColumns = 8,
             Gap = 0,
-            FillLastRow = false,
             Padding = new Thickness(4, 0),
             BackgroundColor = Colors.White,
             IsVisible = false,
@@ -839,7 +838,7 @@ public sealed class ChromeLayout : Grid
         text.Triggers.Add(When(typeof(Label), IsActive(), Label.TextColorProperty, Res("Primary")));
         var mark = new BoxView { HeightRequest = 3, Color = Colors.Transparent, VerticalOptions = LayoutOptions.End, Margin = new Thickness(8, 0) };
         mark.Triggers.Add(When(typeof(BoxView), IsActive(), BoxView.ColorProperty, Res("Primary")));
-        var tab = new Grid { HeightRequest = 40, BackgroundColor = Colors.Transparent, Children = { text, mark } };
+        var tab = new Grid { HeightRequest = 34, BackgroundColor = Colors.Transparent, Children = { text, mark } };
         tab.SetBinding(IsVisibleProperty, static (NavItem i) => i.IsAllowed);
         var tap = new TapGestureRecognizer { Command = chrome.GoCommand };
         tap.SetBinding(TapGestureRecognizer.CommandParameterProperty, static (NavItem i) => i);

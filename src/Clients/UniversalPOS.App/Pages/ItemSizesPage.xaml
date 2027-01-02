@@ -48,10 +48,10 @@
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
-                    <FlexLayout Wrap="Wrap">
-                        <Button Text="Small, Medium, Large" Style="{StaticResource Small}" Margin="0,0,8,8" Command="{Binding AddUsualCommand}" />
-                        <Button Text="Add a size" Style="{StaticResource Small}" Margin="0,0,8,8" Command="{Binding AddSizeCommand}" />
-                    </FlexLayout>
+                    <controls:EvenGrid MinColumnWidth="180" MaxColumns="3">
+                        <Button Text="Small, Medium, Large" Style="{StaticResource Small}" Command="{Binding AddUsualCommand}" />
+                        <Button Text="Add a size" Style="{StaticResource Small}" Command="{Binding AddSizeCommand}" />
+                    </controls:EvenGrid>
                     <Button Text="Save sizes" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" HorizontalOptions="Start" MinimumWidthRequest="180" />
                 </VerticalStackLayout>
             </Border>
@@ -61,13 +61,13 @@
             </Grid>
             <controls:CategoryBar BindingContext="{Binding Categories}" />
             <Label Text="No menu items found. Add products of the type Menu item in Products." Style="{StaticResource Caption}" IsVisible="{Binding NoItems}" />
-            <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Items}">
+            <controls:EvenGrid MinColumnWidth="{OnIdiom Phone=140, Default=190}" FillLastRow="False" BindableLayout.ItemsSource="{Binding Items}">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="food:MenuItemRow">
-                        <Button Text="{Binding Name}" Style="{StaticResource Small}" Margin="0,0,8,8" Command="{Binding ChooseCommand, Source={RelativeSource AncestorType={x:Type vm:ItemSizesViewModel}}, x:DataType=vm:ItemSizesViewModel}" CommandParameter="{Binding .}" />
+                        <Button Text="{Binding Name}" Style="{StaticResource Small}" LineBreakMode="WordWrap" Padding="6,4" Command="{Binding ChooseCommand, Source={RelativeSource AncestorType={x:Type vm:ItemSizesViewModel}}, x:DataType=vm:ItemSizesViewModel}" CommandParameter="{Binding .}" />
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
-            </FlexLayout>
+            </controls:EvenGrid>
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

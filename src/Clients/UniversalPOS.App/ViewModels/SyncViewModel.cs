@@ -73,7 +73,7 @@ public sealed partial class SyncViewModel(CommandRunner runner, SyncCenter cente
 
         ProblemText = s.LastError ?? string.Empty;
         HasProblem = s.LastError is not null;
-        WarnText = $"Warn on Home after {s.WarnAfterHours} hours without an upload";
+        WarnText = $"Warn after {s.WarnAfterHours} hours without an upload";
     }
 
     [RelayCommand]

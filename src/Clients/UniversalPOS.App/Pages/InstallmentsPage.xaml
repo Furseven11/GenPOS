@@ -23,10 +23,10 @@
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
             <Picker Title="Lender" ItemsSource="{Binding LenderNames}" SelectedItem="{Binding SelectedLender, Mode=TwoWay}" />
-            <HorizontalStackLayout Spacing="8">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                 <Switch IsToggled="{Binding ShowPaid, Mode=TwoWay}" VerticalOptions="Center" />
-                <Label Text="Show paid ones too" VerticalOptions="Center" />
-            </HorizontalStackLayout>
+                <Label Grid.Column="1" Text="Show paid ones too" VerticalOptions="Center" />
+            </Grid>
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsPaying}">
                 <VerticalStackLayout Spacing="8">

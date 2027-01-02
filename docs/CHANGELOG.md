@@ -3,6 +3,15 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.48.0: the owner's list from testing 0.47.0 (unreleased) — minor
+
+- Phones: every row of buttons has even widths and one line of text, and buttons are a little lower (docs/SPRINT-47.md).
+- Stock on phones and the Z108 has one filter button, with low/out of stock and categories as checkboxes, more than one at a time.
+- Payment: quick amounts and *Complete sale* on one line; the two Split buttons are together.
+- Google Password Manager no longer opens over the app's forms. It doesn't fill in the sign-in page either.
+- Fixed: text beside a switch or checkbox ran off a phone's screen. Fixed: *Sale details* and *Self-ordering* asked for a style or converter they did not have.
+- No migration, no new package. No change to receipts, totals or tax.
+
 ## App 0.47.0 and owner portal: search box for category and brand (unreleased) — minor
 
 - Choosing a category or a brand has a search box, and a category with sub-categories opens and closes (docs/SPRINT-46.md). The same in the app and on the portal.

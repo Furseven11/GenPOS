@@ -323,7 +323,7 @@
                     <Image Source="{Binding PhotoPath}" HeightRequest="128" WidthRequest="128" HorizontalOptions="Start" Aspect="AspectFit"
                            IsVisible="{Binding HasPhoto}" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding CanManage}">
-                        <Button Text="Add photo (camera or file)" Command="{Binding ChoosePhotoCommand}" />
+                        <Button Text="Add photo" SemanticProperties.Description="Add a photo with the camera or from a file" Command="{Binding ChoosePhotoCommand}" />
                         <Button Grid.Column="1" Text="Remove photo" Style="{StaticResource SecondaryButton}" Command="{Binding RemovePhotoCommand}"
                                 IsVisible="{Binding HasPhoto}" />
                     </Grid>

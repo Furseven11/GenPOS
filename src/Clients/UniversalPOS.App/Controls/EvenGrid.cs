@@ -20,6 +20,9 @@ public sealed class EvenGrid : Layout
     public static readonly BindableProperty FillLastRowProperty =
         BindableProperty.Create(nameof(FillLastRow), typeof(bool), typeof(EvenGrid), true, propertyChanged: Redo);
 
+    public static readonly BindableProperty LeadAloneProperty =
+        BindableProperty.Create(nameof(LeadAlone), typeof(bool), typeof(EvenGrid), false, propertyChanged: Redo);
+
     /// <summary>A column is never narrower than this while there is more than one.</summary>
     public double MinColumnWidth
     {
@@ -45,6 +48,13 @@ public sealed class EvenGrid : Layout
     {
         get => (bool)GetValue(FillLastRowProperty);
         set => SetValue(FillLastRowProperty, value);
+    }
+
+    /// <summary>The main action first: when all of them don't fit in one row, it has the first row to itself.</summary>
+    public bool LeadAlone
+    {
+        get => (bool)GetValue(LeadAloneProperty);
+        set => SetValue(LeadAloneProperty, value);
     }
 
     protected override ILayoutManager CreateLayoutManager() => new Manager(this);
@@ -92,6 +102,12 @@ public sealed class EvenGrid : Layout
         private IEnumerable<(List<IView> Views, double Width)> Split(List<IView> views, double width)
         {
             var columns = Math.Clamp((int)((width + grid.Gap) / (grid.MinColumnWidth + grid.Gap)), 1, Math.Max(1, grid.MaxColumns));
+            if (views.Count > columns && grid.LeadAlone)
+            {
+                yield return ([views[0]], width);
+                views = views[1..];
+            }
+
             if (views.Count > columns)
             {
                 // Even rows: four cards where three fit become two and two, not three and one.
