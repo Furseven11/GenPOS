@@ -16,7 +16,8 @@ public sealed record PortalExpiryRow(PortalExpiry Item, int DaysLeft)
 
 public sealed record PortalExpiryView(IReadOnlyList<PortalStore> Stores, PortalStore? Store, IReadOnlyList<PortalExpiryRow> Rows, int Days);
 
-public sealed record PortalItemExpiryView(IReadOnlyList<PortalExpiryRow> Rows, decimal Undated);
+/// <param name="Days">The branch's warning, in days before the date.</param>
+public sealed record PortalItemExpiryView(IReadOnlyList<PortalExpiryRow> Rows, decimal Undated, int Days);
 
 /// <summary>Expiration dates on the portal (docs/SPRINT-51.md): the rules of the counters' <see cref="ExpiryHandler"/>.</summary>
 public sealed class PortalExpiryHandler(IPortalExpiryStore expiries, PortalStockHandler stock, IPortalQueries queries, IPortalAuditLog audit, IClock clock, IAccountStore accounts,
@@ -46,7 +47,16 @@ public sealed class PortalExpiryHandler(IPortalExpiryStore expiries, PortalStock
         ArgumentNullException.ThrowIfNull(store);
         var zone = PortalPeriod.Zone(store.TimeZone);
         var found = await expiries.OfItemAsync(actor.TenantId, store.Id, productId, service, clock.UtcNow, zone, ct);
-        return new PortalItemExpiryView(Rows(found.Rows, ExpiryEstimate.Today(clock.UtcNow, zone)), found.Undated);
+        return new PortalItemExpiryView(Rows(found.Rows, ExpiryEstimate.Today(clock.UtcNow, zone)), found.Undated, await expiries.DaysAsync(actor.TenantId, store.Id, ct));
+    }
+
+    /// <summary>One open date with what is left of it; null when it was taken out or removed.</summary>
+    public async Task<(PortalStore Store, PortalExpiryRow Row)?> FindAsync(PortalActor actor, Guid storeId, Guid id, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        var store = await StoreAsync(actor, storeId, ct);
+        return await expiries.OpenAsync(actor.TenantId, store.Id, id, ct) is { } open
+            && (await OfItemAsync(actor, store, open.ProductId, open.Service, ct)).Rows.FirstOrDefault(r => r.Item.Id == id) is { } row ? (store, row) : null;
     }
 
     private static List<PortalExpiryRow> Rows(IEnumerable<PortalExpiry> rows, DateOnly today) =>

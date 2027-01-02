@@ -172,6 +172,13 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
             lines = lines.Select(l => l with { Remark = remarks.GetValueOrDefault(l.MovementId) }).ToList();
         }
 
+        var dates = await db.StockExpiries.AsNoTracking().Where(x => x.TenantId == tenantId && x.BranchId == found.Doc.BranchId && x.DocumentId == id && x.MovementId != null)
+            .ToDictionaryAsync(x => x.MovementId!.Value, x => x.ExpiresOn, cancellationToken);
+        if (dates.Count > 0)
+        {
+            lines = lines.Select(l => dates.TryGetValue(l.MovementId, out var day) ? l with { ExpiresOn = day } : l).ToList();
+        }
+
         return (Map(found.Doc, found.ReversedBy), lines);
     }
 

@@ -43,6 +43,9 @@ public sealed record PortalStockDocumentLine(Guid MovementId, Guid ProductId, st
     /// <summary>The units with serial numbers it moved.</summary>
     public IReadOnlyList<string> Serials { get; init; } = [];
 
+    /// <summary>The expiration date these goods came in with.</summary>
+    public DateOnly? ExpiresOn { get; init; }
+
     public BusinessArea Service { get; init; } = BusinessArea.Store;
 }
 

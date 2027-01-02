@@ -1,0 +1,123 @@
+@page "/stock/expiring"
+@inject PortalExpiryHandler Expiry
+
+<PageTitle>Expiring soon · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <ServiceLine />
+        <h1 class="page-title">Stock</h1>
+        <p class="muted">What has expired or expires soon. An item is listed here when its expiration date was typed on a delivery, or on the item's own page.</p>
+    </div>
+    <div class="button-row">
+        <a class="btn btn-primary" href="@Here.To("stock/receive" + (View?.Store is { } at ? "?store=" + at.Id : string.Empty))"><Icon Name="add" /> Receive delivery</a>
+    </div>
+</div>
+
+@if (Saved is not null) { <p class="alert alert--ok" role="status"><Icon Name="success" /> @Saved</p> }
+@if (Error is not null) { <p class="alert alert--error" role="alert">@Error</p> }
+
+@if (View is { Store: { } store } v)
+{
+    <div class="segments stock-tabs" role="navigation" aria-label="What to show">
+        <a class="segment" href="@Here.To("stock" + "?store=" + store.Id)">All items</a>
+        <a class="segment segment--on" href="@Here.To("stock/expiring" + "?store=" + store.Id)" aria-current="true">Expiring soon@(v.Rows.Count > 0 ? $" · {v.Rows.Count}" : string.Empty)</a>
+    </div>
+
+    <section class="card card--table">
+        <div class="toolbar">
+            @if (v.Stores.Count > 1)
+            {
+                <form method="get" action="stock/expiring" class="filters">
+                    @if (Here.InOne) { <input type="hidden" name="service" value="@PortalServices.Key(Here.Service!.Value)" /> }
+                    <label for="store" class="sr-only">Branch</label>
+                    <select id="store" name="store" class="input" data-submit>
+                        @foreach (var s in v.Stores) { <option value="@s.Id" selected="@(s.Id == store.Id)">@s.Name</option> }
+                    </select>
+                    <noscript><button type="submit" class="btn btn-secondary">Show</button></noscript>
+                </form>
+            }
+            <form method="post" @formname="days" @onsubmit="DaysAsync" class="filters warn-days">
+                <AntiforgeryToken />
+                <input type="hidden" name="at" value="@store.Id" />
+                <label for="days">Warn me</label>
+                <input id="days" name="days" class="input input--num" inputmode="numeric" maxlength="3" value="@v.Days" autocomplete="off" />
+                <span>days before</span>
+                <button type="submit" class="btn btn-secondary">Save</button>
+            </form>
+        </div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th scope="col">Item</th><th scope="col" class="wide">SKU</th><th scope="col" class="num"><span class="wide-word">May still be on the shelf</span><span class="narrow">May be left</span></th><th scope="col" class="wide">Expires</th><th scope="col" class="wide">Status</th><th scope="col"><span class="sr-only">Take out</span></th></tr></thead>
+                <tbody>
+                    @if (v.Rows.Count == 0)
+                    {
+                        <tr><td colspan="6" class="empty">Nothing expires at @store.Name in the next @v.Days days.</td></tr>
+                    }
+                    @foreach (var r in v.Rows)
+                    {
+                        <tr data-row="@r.Item.Id">
+                            <td><a class="row-link" href="@Item(store, r.Item)" data-popup-link>@r.Item.Name</a>
+                                @if (Here.Many && !Here.InOne) { <div class="muted small">@BusinessAreas.Title(r.Item.Service)</div> }
+                                <div class="narrow small">@Fmt.Day(r.Item.ExpiresOn) <Badge Kind="@ExpiryWords.Kind(r, v.Days)" Text="@ExpiryWords.Status(r, v.Days)" /></div></td>
+                            <td class="muted wide">@r.Item.Sku</td>
+                            <td class="num"><strong>@FormNumbers.Text(r.Item.Left)</strong> @r.Item.Unit</td>
+                            <td class="wide">@Fmt.Day(r.Item.ExpiresOn)</td>
+                            <td class="wide"><Badge Kind="@ExpiryWords.Kind(r, v.Days)" Text="@ExpiryWords.Status(r, v.Days)" /></td>
+                            <td class="num"><a class="btn btn-secondary btn-small" href="@Here.To($"stock/expiring/{store.Id}/{r.Item.Id}")" data-popup-link><span class="wide-word">Take out of stock</span><span class="narrow">Take out</span></a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small after">The quantity assumes the oldest date is sold first. Check the shelf before you take anything out.</p>
+    </section>
+}
+else if (View is not null)
+{
+    <section class="card"><p class="empty">No branches yet. They appear here after your first counter is linked.</p></section>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "store")]
+    private string? StoreText { get; set; }
+
+    private PortalExpiryView? View { get; set; }
+
+    private string? Saved { get; set; }
+
+    private string? Error { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync(Address.Id(StoreText));
+
+    private async Task LoadAsync(Guid? store) => View = await Expiry.SoonAsync((await Auth).User.Actor(), store, Here.Service);
+
+    private string Item(PortalStore store, PortalExpiry item) =>
+        (Here.Many ? ServiceHere.In($"stock/{store.Id}/{item.ProductId}?tab=Expiration dates", item.Service) : $"stock/{store.Id}/{item.ProductId}?tab=Expiration dates");
+
+    private async Task DaysAsync()
+    {
+        var store = Guid.TryParse(Http.Request.Form["at"], out var at) ? at : Guid.Empty;
+        try
+        {
+            var days = int.TryParse(Http.Request.Form["days"], NumberStyles.None, CultureInfo.InvariantCulture, out var typed) ? typed : (int?)null;
+            await Expiry.SetDaysAsync((await Auth).User.Actor(), store, days);
+            Saved = $"Saved. This list and the counters of the branch now warn {days} days before.";
+        }
+        catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
+        {
+            Error = ex.Message;
+        }
+
+        await LoadAsync(store);
+    }
+}

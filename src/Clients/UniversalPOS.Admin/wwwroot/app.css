@@ -600,10 +600,16 @@ html[data-busy]::before {
 .receive-table .line-item { position: relative; }
 .receive-table .line-item .input { padding-right: 40px; }
 .receive-table td { vertical-align: top; }
+.table--form .input--date { min-width: 148px; }
+.warn-days .input { flex: 0 0 64px; width: 64px; min-width: 0; text-align: center; }
+.stock-tabs { align-self: start; justify-self: start; width: fit-content; margin-bottom: var(--tm-space-4); }
+.dates { list-style: none; margin: 0 0 var(--tm-space-3); padding: 0; }
+.dates li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: var(--tm-space-3); padding: var(--tm-space-3) 0; border-top: 1px solid var(--tm-border); }
+.dates li:first-child { border-top: 0; padding-top: 0; }
 @media (min-width: 721px) {
-  .receive-table .line-item { width: 46%; }
+  .receive-table .line-item { width: 40%; }
   .receive-table .num .input { width: 110px; min-width: 0; }
-  .receive-table td:last-child .input { min-width: 150px; }
+  .receive-table td:last-child .input { min-width: 130px; }
 }
 .savebar { align-items: center; }
 .stock-here { display: inline-block; padding-top: 10px; }
@@ -633,6 +639,7 @@ html[data-busy]::before {
   .scan .input { height: 48px; }
   .scan-open { height: 42px; }
   .receive-table .line-item { display: block !important; }
+  .wide-word { display: none; }
   .receive-table .line-item::before { display: block; margin-bottom: 4px; }
   .receive-table .line-item .input { width: 100%; min-width: 0; }
   .line-remove { top: 20px; right: 0; margin-top: var(--tm-space-2); width: 44px; }

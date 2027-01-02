@@ -3,6 +3,7 @@
 @using UniversalPOS.Domain.Inventory
 @inject PortalStockHandler Handler
 @inject PortalSerialHandler Serials
+@inject PortalExpiryHandler Expiry
 
 <PageTitle>Stock of an item · TindahanMate</PageTitle>
 
@@ -180,6 +181,48 @@ else if (View is { } v)
                     </form>
                 </section>
             }
+            @if (Dates is { } dates)
+            {
+                <section class="card" id="dates" data-popup-part data-tab="Expiration dates" data-tab-on="@(DatesOpen ? "1" : null)">
+                    <h2 class="card-title page-only">Expiration dates</h2>
+                    @if (dates.Rows.Count + (dates.Undated > 0 ? 1 : 0) == 0) { <p class="muted small">Nothing in stock to give a date.</p> }
+                    else
+                    {
+                        <ul class="dates">
+                            @foreach (var r in dates.Rows)
+                            {
+                                <li>
+                                    <div><strong>@FormNumbers.Text(r.Item.Left) @unit</strong><div class="muted small">@Fmt.Day(r.Item.ExpiresOn)</div></div>
+                                    <Badge Kind="@ExpiryWords.Kind(r, dates.Days)" Text="@ExpiryWords.Status(r, dates.Days)" />
+                                    <a class="btn btn-secondary btn-small" href="@Here.To($"stock/expiring/{Store}/{r.Item.Id}")" data-popup-link>Take out</a>
+                                </li>
+                            }
+                            @if (dates.Undated > 0) { <li><div><strong>@FormNumbers.Text(dates.Undated) @unit</strong><div class="muted small">No date yet</div></div></li> }
+                        </ul>
+                        <p class="muted small">Worked out as if the oldest date is sold first.</p>
+                    }
+                    @if (dates.Undated > 0)
+                    {
+                        <form method="post" @formname="adddate" @onsubmit="AddDateAsync" class="form">
+                            <AntiforgeryToken />
+                            <div class="pair">
+                                <label class="field">
+                                    <span class="field-label">How many @unit</span>
+                                    <input name="datequantity" class="input" inputmode="decimal" value="@(Typed("datequantity") ?? FormNumbers.Text(dates.Undated))" required autocomplete="off" />
+                                </label>
+                                <label class="field">
+                                    <span class="field-label">Date on the pack</span>
+                                    <input name="dateexpires" class="input" type="date" value="@Typed("dateexpires")" required />
+                                </label>
+                            </div>
+                            <div class="button-row form-foot">
+                                <a class="btn btn-secondary popup-only" href="@Here.To($"stock?store={Store}")" data-popup-cancel>Cancel</a>
+                                <button type="submit" class="btn btn-primary">Add date</button>
+                            </div>
+                        </form>
+                    }
+                </section>
+            }
             <section class="card" data-popup-part data-tab="Low-stock warning">
                 <h2 class="card-title page-only">Low-stock warning</h2>
                 <form method="post" @formname="level" @onsubmit="LevelAsync" class="form">
@@ -220,6 +263,12 @@ else if (View is { } v)
 
     private Guid FormId { get; set; } = Guid.CreateVersion7();
 
+    /// <summary>Goods with serial numbers don't expire.</summary>
+    private PortalItemExpiryView? Dates { get; set; }
+
+    /// <summary>The pop-up comes back to the tab that was just used.</summary>
+    private bool DatesOpen { get; set; }
+
     private bool NotFound { get; set; }
 
     private string? Saved { get; set; }
@@ -233,6 +282,7 @@ else if (View is { } v)
         try
         {
             View = await Handler.ItemAsync((await Auth).User.Actor(), Store, Id, Here.Service);
+            Dates = View.HasSerials || View.Service == BusinessArea.Gadgets ? null : await Expiry.OfItemAsync((await Auth).User.Actor(), View.Store, Id, View.Service);
         }
         catch (PortalNotFoundException)
         {
@@ -273,6 +323,23 @@ else if (View is { } v)
             Saved = added == 1 ? "1 serial number added to the list." : $"{added} serial numbers added to the list.";
         }
         catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
+        {
+            Error = ex.Message;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task AddDateAsync()
+    {
+        DatesOpen = true;
+        var form = Http.Request.Form;
+        try
+        {
+            await Expiry.AddAsync((await Auth).User.Actor(), Store, Id, View?.Service ?? Here.Service, FormNumbers.Read(form["datequantity"], "the quantity"), FormNumbers.Date(form["dateexpires"], "the expiration date"));
+            Saved = "Expiration date saved. The counters of this branch get it within moments while online.";
+        }
+        catch (PortalCatalogException ex)
         {
             Error = ex.Message;
         }

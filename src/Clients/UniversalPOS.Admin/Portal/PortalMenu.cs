@@ -102,6 +102,7 @@ public static class PortalMenu
         new("Do", "Add a category", "categories/new", "add", true, "group new"),
         new("Do", "Add a brand", "brands/new", "add", true, "maker new"),
         new("Do", "Stock changes made here", "stock/changes", "readings", true, "deliveries corrections cancel"),
+        new("Do", "Expiring soon", "stock/expiring", "stock", true, "expired expiry expiration date best before take out"),
         new("Do", "Transfer stock", "transfers/new", "add", true, "send another branch service new move goods lipat"),
         new("Do", "Add a customer", "customers/new", "add", true, "utang credit new"),
         new("Do", "Add a supplier", "suppliers/new", "add", true, "vendor new"),
