@@ -35,17 +35,13 @@
             <form method="post" @formname="@($"modules-{s.StoreId}")" @onsubmit="SaveAsync" class="form">
                 <AntiforgeryToken />
                 <input type="hidden" name="store" value="@s.StoreId" />
-                @foreach (var m in v.Modules)
+                @foreach (var m in v.Modules.Where(m => m.Bought))
                 {
-                    <label class="switch-row @(m.Bought && !m.Stopped ? null : "switch-row--off")">
+                    <label class="switch-row @(m.Stopped ? "switch-row--off" : null)">
                         <span class="tile" aria-hidden="true"><Icon Name="@ModuleIcon.Of(m.Module)" Look="tile" /></span>
-                        <input type="checkbox" class="switch" name="module" value="@m.Module" checked="@(m.Bought && !s.Off.Contains(m.Module))" disabled="@(!m.Bought || m.Stopped)" />
+                        <input type="checkbox" class="switch" name="module" value="@m.Module" checked="@(!s.Off.Contains(m.Module))" disabled="@m.Stopped" />
                         <span>@m.Name
-                            @if (!m.Bought)
-                            {
-                                <Badge Kind="neutral" Text="Not bought" />
-                            }
-                            else if (m.Stopped)
+                            @if (m.Stopped)
                             {
                                 <Badge Kind="warning" Text="Paused by your provider" />
                             }
@@ -66,7 +62,11 @@
         <p class="small muted">A paused module is off for everyone while your provider fixes something. Your records are safe, and it comes back by itself with your own switches as they were.</p>
     }
     <p class="small muted">Switching a module off hides its screens and stops new sales of that kind in the branch. Past records stay, and
-        switching it back on brings everything back. To buy another module, contact us.</p>
+        switching it back on brings everything back.</p>
+    @if (v.Modules.Any(m => !m.Bought))
+    {
+        <p class="small muted">Want to add another service? Contact us.</p>
+    }
 }
 
 @code {

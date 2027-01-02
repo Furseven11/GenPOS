@@ -3,6 +3,27 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## Owner portal and app: the unit beside each quantity (unreleased) — minor
+
+- *Add product*: the opening stock shows the chosen unit beside the box ("498 KG"), its cost says "per KG", and both follow when another unit is chosen. So does how many
+  a pack holds, there, in the product's packs and in *New product* of a delivery.
+- *Add product* and a product's page: a pack line with only a unit chosen is skipped. Before, a second line left on "Sack" stopped the whole form with "The product already has
+  this unit." A pack or quantity price that is really wrong is marked in red, with the message beside it, and the form opens there. The message names the unit.
+- What was typed for a new pack on a product's page stays after an error.
+- App, with the next version: the low-stock warning, the cost when stock is added or received, and "holds how many" of a pack size name the unit.
+- Server and app, in either order. No migration, no new package. Nothing is saved or counted differently.
+
+## Owner portal and app: only the services a business has, and the cost of each product (unreleased) — minor
+
+- *Reports › By business* and the quick search (Ctrl K) leave out services that the business doesn't have. In *Reports* one it used before stays while it has records that
+  are not voided, so they can still be read.
+- *Branches and modules* lists only what the business has, with one line on how to add another service. Before, the others were there in grey with "Not bought".
+- *Products* has *Average cost* beside the price, for the same unit: what was paid, averaged over what the branches have in stock, as on the *Stock* page. In a service it is
+  that service's own cost. A dash means that no cost is known, such as an item that was never received with a cost, or a dish. On a phone it is under the price.
+- App, with the next version: *What does this branch sell?* lists only what the plan has, with the same line. One that the owner switched off on the portal stays in sight
+  and says so.
+- Server and app, in either order. No migration, no new package, no database right. No change to receipts, totals or tax.
+
 ## App 0.49.0, server and owner portal: QR advance orders for the Store (unreleased) — minor
 
 - Customers scan a branch's QR code, order on their phone from anywhere, and pick up and pay at the branch (docs/SPRINT-48.md). On their own address, with a CAPTCHA.

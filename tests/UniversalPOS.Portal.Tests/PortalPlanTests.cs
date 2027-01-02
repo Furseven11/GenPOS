@@ -104,7 +104,7 @@ public sealed class PortalPlanTests(PortalFactory factory)
     }
 
     [Fact]
-    public async Task Owner_switches_a_module_off_for_one_store_and_a_module_not_bought_stays_locked()
+    public async Task Owner_switches_a_module_off_for_one_store_and_a_module_not_bought_is_not_shown()
     {
         var (tenant, email) = await TrialAsync();
         var branch = await AddDeviceAsync(tenant);
@@ -118,8 +118,12 @@ public sealed class PortalPlanTests(PortalFactory factory)
         var client = await SignedInAsync(email);
         var page = await client.GetStringAsync("/modules");
         page.ShouldContain("Main store");
-        page.ShouldContain("Not bought");
         page.ShouldContain("Fast food and caf");
+        page.ShouldContain("Want to add another service?");
+        foreach (var missing in new[] { "food", "gadgets", "eservices", "recipes" })
+        {
+            page.ShouldNotContain($"value=\"{missing}\"");
+        }
 
         await using var scope = factory.Scope(tenant);
         var handler = scope.ServiceProvider.GetRequiredService<PortalModulesHandler>();
@@ -130,6 +134,51 @@ public sealed class PortalPlanTests(PortalFactory factory)
         await Should.ThrowAsync<PortalNotFoundException>(() => handler.SaveAsync(actor, Guid.NewGuid(), new HashSet<string> { "store" }));
         await handler.SaveAsync(actor, branch, new HashSet<string> { "store", "fastfood" });
         (await handler.GetAsync(actor)).Stores.Single().Off.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Reports_list_only_services_the_business_has_or_once_used()
+    {
+        var (tenant, email) = await TrialAsync();
+        var branch = await AddDeviceAsync(tenant);
+        var client = await SignedInAsync(email);
+        string[] others = ["food", "fastfood", "gadgets", "ewallet"];
+        foreach (var path in new[] { "/reports", "/reports?tab=store", "/" }) // the report menu and the quick search
+        {
+            var page = await client.GetStringAsync(path);
+            page.ShouldContain("reports?tab=store");
+            foreach (var tab in others)
+            {
+                page.ShouldNotContain("tab=" + tab);
+            }
+        }
+
+        // A voided test sale does not bring a service back; a real one does, in the reports only.
+        await using var db = factory.OpenAll();
+        var device = db.Devices.First(d => d.TenantId == tenant).Id;
+        CloudSaleRecord Sale(string type, string? code, DateTimeOffset? voided) => new()
+        {
+            Id = Guid.CreateVersion7(), TenantId = tenant, BranchId = branch, DeviceId = device, Number = Guid.NewGuid().ToString("N")[..12],
+            OccurredAt = DateTimeOffset.UtcNow.AddYears(-1), Total = 100, LineCount = 1, InboxEventId = Guid.CreateVersion7(), OrderType = type, OrderCode = code, VoidedAt = voided,
+        };
+        db.Sales.Add(Sale("DineIn", null, null));
+        db.Sales.Add(Sale("DineIn", "A1", DateTimeOffset.UtcNow));
+        await db.SaveChangesAsync();
+        var reports = await client.GetStringAsync("/reports");
+        reports.ShouldContain("tab=food");
+        reports.ShouldNotContain("tab=fastfood");
+        (await client.GetStringAsync("/")).ShouldNotContain("tab=food");
+    }
+
+    [Fact]
+    public async Task Reports_of_a_business_with_everything_list_every_service()
+    {
+        var (_, email) = await TrialAsync("UNLIMITED");
+        var page = await (await SignedInAsync(email)).GetStringAsync("/reports");
+        foreach (var tab in new[] { "store", "food", "fastfood", "gadgets", "ewallet" })
+        {
+            page.ShouldContain("tab=" + tab);
+        }
     }
 
     [Fact]

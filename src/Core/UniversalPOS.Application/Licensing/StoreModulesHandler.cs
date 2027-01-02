@@ -9,11 +9,13 @@ using UniversalPOS.Domain.Licensing;
 namespace UniversalPOS.Application.Licensing;
 
 /// <param name="IsOn">What the screen shows switched on.</param>
-/// <param name="Locked">Why it can't be switched on (not bought, or off for the store on the portal); null = the user's choice.</param>
+/// <param name="Locked">Why it can't be switched on (off for the store on the portal); null = the user's choice.</param>
 public sealed record StoreModuleRow(string Module, bool IsOn, string? Locked);
 
+/// <param name="Rows">What the business has; a service that is not in its plan is left out.</param>
+/// <param name="HasMore">There are services that are not in the plan.</param>
 /// <param name="Asked">False until the store answered "What does this store sell?" once.</param>
-public sealed record StoreModulesView(IReadOnlyList<StoreModuleRow> Rows, bool Asked);
+public sealed record StoreModulesView(IReadOnlyList<StoreModuleRow> Rows, bool Asked, bool HasMore = false);
 
 public sealed record SaveStoreModulesCommand(StoreModuleChoice Choice, Guid? ApprovalId = null);
 
@@ -46,13 +48,14 @@ public sealed class StoreModulesHandler(
         var saved = await licences.ChosenModulesAsync(actor.TenantId, cancellationToken);
         var active = await licences.ModulesAsync(foodSettings, actor.TenantId, cancellationToken);
         var licence = await licences.GetAsync(cancellationToken);
-        StoreModuleRow Row(string module, bool on) => new(module, on, licence is null || licence.Includes(module) ? null
-            : licence.Bought(module) ? "Switched off for this branch on the portal." : "Not in your plan. Contact us to add it.");
-        return new StoreModulesView(
+        (string Module, bool On)[] all =
         [
-            Row(PlanFeatures.Store, active.Store), Row(PlanFeatures.Gadgets, active.Gadgets), Row(PlanFeatures.Food, active.Food), Row(PlanFeatures.FastFood, active.FastFood),
-            Row(PlanFeatures.EServices, active.EServices),
-        ], saved is not null);
+            (PlanFeatures.Store, active.Store), (PlanFeatures.Gadgets, active.Gadgets), (PlanFeatures.Food, active.Food), (PlanFeatures.FastFood, active.FastFood),
+            (PlanFeatures.EServices, active.EServices),
+        ];
+        var rows = all.Where(m => licence?.Bought(m.Module) ?? true)
+            .Select(m => new StoreModuleRow(m.Module, m.On, licence?.IsOffForStore(m.Module) == true ? "Switched off for this branch on the portal." : null)).ToList();
+        return new StoreModulesView(rows, saved is not null, rows.Count < all.Length);
     }
 
     public async Task SaveAsync(SaveStoreModulesCommand command, CancellationToken cancellationToken = default)

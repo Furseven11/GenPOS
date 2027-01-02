@@ -30,6 +30,7 @@
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
+            <Label Text="Want to add another service? Contact us." Style="{StaticResource Caption}" IsVisible="{Binding HasMore}" />
             <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsNotBusy}" HorizontalOptions="Start" MinimumWidthRequest="180" />
         </VerticalStackLayout>
     </ScrollView>

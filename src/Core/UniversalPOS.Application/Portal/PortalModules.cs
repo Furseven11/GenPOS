@@ -5,7 +5,7 @@ using UniversalPOS.Domain.Licensing;
 
 namespace UniversalPOS.Application.Portal;
 
-/// <param name="Bought">False: shown as "Not bought" and can't be switched on.</param>
+/// <param name="Bought">False: the page leaves it out, and it can't be switched on.</param>
 /// <param name="EndsAt">The day an added module ends; null = no end.</param>
 /// <param name="Stopped">Switched off by the provider for every client for now (Sprint 17). Each store keeps its own switch.</param>
 public sealed record PortalModule(string Module, string Name, bool Bought, DateTimeOffset? EndsAt, bool Stopped = false);

@@ -5,6 +5,7 @@ using UniversalPOS.Application.Gadgets;
 using UniversalPOS.Application.Sync;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Gadgets;
+using UniversalPOS.Domain.Licensing;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 using UniversalPOS.Infrastructure.Postgres.Persistence.Records;
 
@@ -25,6 +26,33 @@ internal sealed class PortalReportQueries(CloudDbContext db) : IPortalReportQuer
                   && db.StoreEvents.Any(s => s.TenantId == tenantId && s.Kind == x.Kind && s.AggregateId == x.AggregateId && s.ReceivedAt >= sinceUtc)
             orderby x.Seq
             select new PortalStoreEvent(b.Name, x.Kind, x.AggregateId, x.Payload)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlySet<string>> ModulesWithRecordsAsync(Guid tenantId, IReadOnlyCollection<string> modules, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(modules);
+        var sales = db.Sales.AsNoTracking().Where(s => s.TenantId == tenantId && s.VoidedAt == null);
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var module in modules)
+        {
+            var any = module switch
+            {
+                PlanFeatures.Store => await sales.AnyAsync(s => s.OrderType == null || s.OrderType == "None", cancellationToken),
+                PlanFeatures.Food => await sales.AnyAsync(s => s.OrderType != null && s.OrderType != "None" && s.OrderCode == null, cancellationToken),
+                PlanFeatures.FastFood => await sales.AnyAsync(s => s.OrderCode != null, cancellationToken),
+                // What was sold on the Sell till counts under the Store once gadgets are gone; units and jobs have no other report.
+                PlanFeatures.Gadgets => await db.SerialEntries.AsNoTracking().AnyAsync(x => x.TenantId == tenantId, cancellationToken)
+                    || await db.StoreEvents.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && FoldedKinds.Contains(x.Kind), cancellationToken),
+                PlanFeatures.EServices => await db.Services.AsNoTracking().AnyAsync(s => s.TenantId == tenantId && s.VoidedAt == null, cancellationToken),
+                _ => false,
+            };
+            if (any)
+            {
+                found.Add(module);
+            }
+        }
+
+        return found;
+    }
 
     public async Task<IReadOnlyList<PortalSalespersonTotal>> SalespeopleAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
         CancellationToken cancellationToken = default)
