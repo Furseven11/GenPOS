@@ -92,6 +92,9 @@ BEGIN
         END IF;
     END LOOP;
 
+    -- The API clears a device's own spent and expired sign-in challenges when it issues a new one, so the table stays small.
+    GRANT DELETE ON identity.device_nonces TO tm_api;
+
     -- Plans and accounts are only changed by support and by start_account; nobody reads which devices had a trial.
     REVOKE INSERT, UPDATE ON platform.plans, platform.accounts FROM tm_api;
     -- Modules (docs/SPRINT-12.md): bought ones are changed by support only, the switches per store by the owner on the portal.
