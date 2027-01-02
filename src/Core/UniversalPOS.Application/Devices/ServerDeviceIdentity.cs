@@ -322,12 +322,14 @@ public sealed partial class RefreshDeviceTokenHandler(
             throw Revoked();
         }
 
+        var now = clock.UtcNow;
         var nonce = CloudSecrets.NewToken();
-        var expires = clock.UtcNow.AddSeconds(options.NonceSeconds);
-        await store.ExecuteAsync(_ =>
+        var expires = now.AddSeconds(options.NonceSeconds);
+        await store.ExecuteAsync(async ct =>
         {
+            // Clear this device's spent and expired challenges first, so repeated anonymous calls can't pile up rows.
+            await store.PruneNoncesAsync(deviceId, now, ct);
             store.Add(new DeviceNonce(ids.NewId(), deviceId, CloudSecrets.Hash(nonce), expires));
-            return Task.CompletedTask;
         }, cancellationToken);
         return new TokenNonceResponse(nonce, expires);
     }

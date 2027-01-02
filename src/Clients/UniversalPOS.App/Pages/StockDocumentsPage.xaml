@@ -23,10 +23,10 @@
                 </VerticalStackLayout>
             </Border>
         </VerticalStackLayout>
-        <HorizontalStackLayout Grid.Row="2" Spacing="8">
+        <Grid ColumnDefinitions="Auto,*" Grid.Row="2" ColumnSpacing="8">
             <Switch IsToggled="{Binding ShowPosted}" VerticalOptions="Center" />
-            <Label Text="Show finished ones too" VerticalOptions="Center" />
-        </HorizontalStackLayout>
+            <Label Grid.Column="1" Text="Show finished ones too" VerticalOptions="Center" />
+        </Grid>
         <Label Grid.Row="3" Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
         <CollectionView Grid.Row="4" ItemsSource="{Binding Documents}" SelectionMode="Single"
                         SelectedItem="{Binding SelectedDocument, Mode=TwoWay}" SelectionChangedCommand="{Binding OpenSelectedCommand}">

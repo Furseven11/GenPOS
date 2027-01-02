@@ -11,10 +11,10 @@
             <Label Text="Purchase orders" Style="{StaticResource Title}" />
             <Label Text="An order does not change stock. Receive it to make a delivery, which does." Style="{StaticResource Caption}" />
             <Button Text="New purchase order" Command="{Binding NewCommand}" />
-            <HorizontalStackLayout Spacing="6">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
                 <Switch IsToggled="{Binding OpenOnly}" VerticalOptions="Center" />
-                <Label Text="Open orders only" VerticalOptions="Center" />
-            </HorizontalStackLayout>
+                <Label Grid.Column="1" Text="Open orders only" VerticalOptions="Center" />
+            </Grid>
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" Style="{StaticResource Caption}" />
             <controls:SkeletonList IsLoading="{Binding IsBusy}" ItemCount="{Binding Rows.Count}" />

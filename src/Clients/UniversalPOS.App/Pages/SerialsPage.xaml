@@ -14,10 +14,10 @@
                 <Button Grid.Column="1" Text="Scan" Style="{StaticResource SecondaryButton}" Command="{Binding ScanCommand}" />
                 <Button Grid.Column="2" Text="Find" Command="{Binding SearchCommand}" />
             </Grid>
-            <HorizontalStackLayout Spacing="8">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                 <Switch IsToggled="{Binding OnlyToCheck, Mode=TwoWay}" VerticalOptions="Center" />
-                <Label Text="Only units to check (sold without a scan, or sold twice)" VerticalOptions="Center" />
-            </HorizontalStackLayout>
+                <Label Grid.Column="1" Text="Only units to check (sold without a scan, or sold twice)" VerticalOptions="Center" />
+            </Grid>
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding ResultText}" Style="{StaticResource Caption}" />
             <Button Text="Ask the other branches (needs internet)" Style="{StaticResource SecondaryButton}" Command="{Binding AskOthersCommand}" IsVisible="{Binding CanAskOthers}" />
@@ -30,14 +30,14 @@
                                 <Label Text="{Binding Detail}" />
                                 <Label Text="{Binding Notice}" TextColor="{StaticResource Danger}" FontAttributes="Bold" IsVisible="{Binding HasNotice}" />
                                 <Label Text="{Binding Steps}" Style="{StaticResource Caption}" IsVisible="{Binding HasSteps}" />
-                                <FlexLayout Wrap="Wrap">
-                                    <Button Text="Warranty claim" Margin="0,0,8,4" Style="{StaticResource SecondaryButton}" IsVisible="{Binding CanClaim}" CommandParameter="{Binding .}"
+                                <controls:EvenGrid MinColumnWidth="120">
+                                    <Button Text="Warranty claim" Style="{StaticResource SecondaryButton}" IsVisible="{Binding CanClaim}" CommandParameter="{Binding .}"
                                             Command="{Binding ClaimCommand, Source={RelativeSource AncestorType={x:Type vm:SerialsViewModel}}, x:DataType=vm:SerialsViewModel}" />
-                                    <Button Text="Mark checked" Margin="0,0,8,4" Style="{StaticResource SecondaryButton}" IsVisible="{Binding CanCheck}" CommandParameter="{Binding .}"
+                                    <Button Text="Mark checked" Style="{StaticResource SecondaryButton}" IsVisible="{Binding CanCheck}" CommandParameter="{Binding .}"
                                             Command="{Binding CheckCommand, Source={RelativeSource AncestorType={x:Type vm:SerialsViewModel}}, x:DataType=vm:SerialsViewModel}" />
-                                    <Button Text="Take off the list" Margin="0,0,8,4" Style="{StaticResource SecondaryButton}" IsVisible="{Binding CanTakeOut}" CommandParameter="{Binding .}"
+                                    <Button Text="Take off the list" Style="{StaticResource SecondaryButton}" IsVisible="{Binding CanTakeOut}" CommandParameter="{Binding .}"
                                             Command="{Binding TakeOutCommand, Source={RelativeSource AncestorType={x:Type vm:SerialsViewModel}}, x:DataType=vm:SerialsViewModel}" />
-                                </FlexLayout>
+                                </controls:EvenGrid>
                             </VerticalStackLayout>
                         </Border>
                     </DataTemplate>

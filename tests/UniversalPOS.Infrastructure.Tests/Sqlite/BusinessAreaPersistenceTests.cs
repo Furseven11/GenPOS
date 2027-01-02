@@ -182,6 +182,26 @@ public sealed class BusinessAreaPersistenceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Stock_can_be_narrowed_to_more_than_one_category()
+    {
+        await SellsAsync();
+        var noodles = await CategoryAsync("Test noodles");
+        var instant = await CategoryAsync("Test instant", noodles);
+        var drinks = await CategoryAsync("Test drinks");
+        var soaps = await CategoryAsync("Test soaps");
+        await ItemAsync("CANTON", instant, BusinessArea.Store);
+        await ItemAsync("COLA", drinks, BusinessArea.Store);
+        await ItemAsync("SOAP", soaps, BusinessArea.Store);
+        await ItemAsync("LOOSE", null, BusinessArea.Store);
+
+        async Task<string[]> FoundAsync(params Guid[] categories) =>
+            [.. (await InScopeAsync(sp => sp.GetRequiredService<InventoryQueries>().ListStockAsync(null, categories))).Rows.Select(r => r.Sku).Order()];
+        (await FoundAsync(noodles, drinks)).ShouldBe(["CANTON", "COLA"]);
+        (await FoundAsync(soaps, CategoryTree.NoCategory)).ShouldBe(["LOOSE", "SOAP"]);
+        (await FoundAsync()).ShouldBe(["CANTON", "COLA", "LOOSE", "SOAP"]);
+    }
+
+    [Fact]
     public async Task Stock_puts_out_and_low_items_first()
     {
         await SellsAsync();

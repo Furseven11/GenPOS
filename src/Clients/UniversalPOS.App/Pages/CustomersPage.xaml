@@ -28,7 +28,7 @@
             </FlexLayout>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                 <Button Text="Add customer" Command="{Binding AddCommand}" />
-                <Button Grid.Column="1" Text="Import customers (CSV)" Style="{StaticResource SecondaryButton}" Command="{Binding ImportCommand}" />
+                <Button Grid.Column="1" Text="Import (CSV)" SemanticProperties.Description="Import customers from a CSV file" Style="{StaticResource SecondaryButton}" Command="{Binding ImportCommand}" />
             </Grid>
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" Style="{StaticResource Caption}" />

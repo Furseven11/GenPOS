@@ -25,11 +25,11 @@
                 <Label Text="Month (pick any day in it)" Style="{StaticResource Caption}" />
                 <controls:DateField Value="{Binding Month}" ValueFormat="yyyy-MM" DisplayFormat="MMMM yyyy" />
             </VerticalStackLayout>
-            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+            <controls:EvenGrid MinColumnWidth="130" LeadAlone="True">
                 <Button Text="Show" Command="{Binding RunReportCommand}" IsEnabled="{Binding IsNotBusy}" />
-                <Button Grid.Column="1" Text="Export CSV" Style="{StaticResource SecondaryButton}" Command="{Binding ExportCommand}" />
-                <Button Grid.Column="2" Text="Print summary" Style="{StaticResource SecondaryButton}" Command="{Binding PrintCommand}" />
-            </Grid>
+                <Button Text="Export CSV" Style="{StaticResource SecondaryButton}" Command="{Binding ExportCommand}" />
+                <Button Text="Print summary" Style="{StaticResource SecondaryButton}" Command="{Binding PrintCommand}" />
+            </controls:EvenGrid>
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" Style="{StaticResource Caption}" />
             <controls:SkeletonList IsLoading="{Binding IsBusy}" ItemCount="{Binding Rows.Count}" Rows="5" />

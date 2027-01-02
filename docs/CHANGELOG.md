@@ -3,6 +3,24 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.48.0: the owner's list from testing 0.47.0 (unreleased) — minor
+
+- Phones: every row of buttons has even widths and one line of text, and buttons are a little lower (docs/SPRINT-47.md).
+- Stock on phones and the Z108 has one filter button, with low/out of stock and categories as checkboxes, more than one at a time.
+- Payment: quick amounts and *Complete sale* on one line; the two Split buttons are together.
+- Google Password Manager no longer opens over the app's forms. It doesn't fill in the sign-in page either.
+- Fixed: text beside a switch or checkbox ran off a phone's screen. Fixed: *Sale details* and *Self-ordering* asked for a style or converter they did not have.
+- No migration, no new package. No change to receipts, totals or tax.
+
+## Server: harden the device and ordering limits before QR ordering goes public (unreleased) — minor
+
+- The Cloud API's rate limits (device enrol, token, open, menu) now count a whole IPv6 /64 as one visitor, the way the owner
+  portal already does. Before, one home or phone line could change its IPv6 address each request and slip past every limit.
+- Issuing a device sign-in challenge now clears that device's own spent and expired challenge rows, so the `identity.device_nonces`
+  table can't grow without bound from repeated anonymous requests.
+- `deployment/cloud/db-roles.sql` has to run again on the server, which `install.sh` does by itself: `tm_api` is granted DELETE on `identity.device_nonces`.
+- No client change, no database migration, no change to receipts, totals or tax. Server-only; found in the Jan 2 2027 security scan.
+
 ## App 0.47.0 and owner portal: search box for category and brand (unreleased) — minor
 
 - Choosing a category or a brand has a search box, and a category with sub-categories opens and closes (docs/SPRINT-46.md). The same in the app and on the portal.

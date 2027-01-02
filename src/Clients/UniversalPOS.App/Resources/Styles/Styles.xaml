@@ -94,8 +94,9 @@
     <!-- ===== Buttons (touch targets sized for the Z108's 8" screen) ===== -->
     <Style x:Key="BaseButton" TargetType="Button">
         <Setter Property="FontFamily" Value="InterSemiBold" />
-        <Setter Property="FontSize" Value="{OnIdiom Phone=16, Default=17}" />
-        <Setter Property="MinimumHeightRequest" Value="56" />
+        <Setter Property="FontSize" Value="{OnIdiom Phone=15, Default=17}" />
+        <!-- 48 is the smallest that is still easy to hit with a thumb; the owner found 56 too big on a phone. -->
+        <Setter Property="MinimumHeightRequest" Value="{OnIdiom Phone=48, Default=56}" />
         <!-- Phones: tighter padding, and long labels wrap onto two lines instead of being cut off. -->
         <Setter Property="Padding">
             <Setter.Value>

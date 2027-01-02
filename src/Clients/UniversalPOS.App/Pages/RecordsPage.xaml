@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.RecordsPage"
              x:DataType="vm:RecordsViewModel"
@@ -35,12 +36,12 @@
                         <Picker Title="Document type" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType, Mode=TwoWay}" />
                         <Entry Grid.Column="1" Text="{Binding NumberSearch}" Placeholder="Number (optional)" ReturnCommand="{Binding ShowJournalCommand}" />
                     </Grid>
-                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
+                    <controls:EvenGrid MinColumnWidth="116">
                         <Button Text="Show" Command="{Binding ShowJournalCommand}" />
-                        <Button Grid.Column="1" Text="Export TXT" Style="{StaticResource SecondaryButton}" Command="{Binding ExportTextCommand}" />
-                        <Button Grid.Column="2" Text="Export CSV" Style="{StaticResource SecondaryButton}" Command="{Binding ExportCsvCommand}" />
-                        <Button Grid.Column="3" Text="Check chain" Style="{StaticResource SecondaryButton}" Command="{Binding VerifyCommand}" />
-                    </Grid>
+                        <Button Text="Export TXT" Style="{StaticResource SecondaryButton}" Command="{Binding ExportTextCommand}" />
+                        <Button Text="Export CSV" Style="{StaticResource SecondaryButton}" Command="{Binding ExportCsvCommand}" />
+                        <Button Text="Check chain" Style="{StaticResource SecondaryButton}" Command="{Binding VerifyCommand}" />
+                    </controls:EvenGrid>
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding JournalRows}" Spacing="4">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:JournalListRow">

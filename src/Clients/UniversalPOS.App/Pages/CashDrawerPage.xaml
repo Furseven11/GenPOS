@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.CashDrawerPage"
              x:DataType="vm:CashDrawerViewModel"
@@ -38,11 +39,11 @@
                         </VerticalStackLayout>
                     </Grid>
                     <Entry Text="{Binding MoveNote}" Placeholder="Note (needed for expense and other)" MaxLength="200" />
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <controls:EvenGrid MinColumnWidth="110">
                         <Button Text="Cash in" Command="{Binding CashInCommand}" IsEnabled="{Binding IsNotBusy}" />
-                        <Button Grid.Column="1" Text="Cash out" Command="{Binding CashOutCommand}" IsEnabled="{Binding IsNotBusy}" />
-                        <Button Grid.Column="2" Text="Open drawer" Style="{StaticResource SecondaryButton}" Command="{Binding NoSaleCommand}" />
-                    </Grid>
+                        <Button Text="Cash out" Command="{Binding CashOutCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        <Button Text="Open drawer" Style="{StaticResource SecondaryButton}" Command="{Binding NoSaleCommand}" />
+                    </controls:EvenGrid>
                     <Label Text="Cash out and opening the drawer without a sale need a manager." Style="{StaticResource Caption}" />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Moves}" Spacing="4">
                         <BindableLayout.ItemTemplate>
@@ -99,14 +100,14 @@
             <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding CanEditSettings}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Cash settings" FontAttributes="Bold" />
-                    <HorizontalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <Switch IsToggled="{Binding ShiftRequired}" VerticalOptions="Center" />
-                        <Label Text="A shift must be open to sell" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <HorizontalStackLayout Spacing="8">
+                        <Label Grid.Column="1" Text="A shift must be open to sell" VerticalOptions="Center" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <Switch IsToggled="{Binding BlindCount}" VerticalOptions="Center" />
-                        <Label Text="Blind count (hide the expected cash until counted)" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
+                        <Label Grid.Column="1" Text="Blind count (hide the expected cash until counted)" VerticalOptions="Center" />
+                    </Grid>
                     <Label Text="Over or short above this needs a manager (₱)" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding VarianceThreshold}" Keyboard="Numeric" />
                     <Label Text="Usual starting cash (₱)" Style="{StaticResource Caption}" />

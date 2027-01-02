@@ -43,10 +43,10 @@
                     <Label Text="Automatic daily backup" FontAttributes="Bold" />
                     <Label Text="Saves a backup file once a day while the app is in use, with the passphrase above, and keeps the last 7 on this device. It protects against a damaged database or a bad update; copy a file to a USB stick now and then in case the device is lost."
                            Style="{StaticResource Caption}" />
-                    <HorizontalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <Switch IsToggled="{Binding AutomaticEnabled}" />
-                        <Label Text="Back up automatically every day" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
+                        <Label Grid.Column="1" Text="Back up automatically every day" VerticalOptions="Center" />
+                    </Grid>
                     <Button Text="Save automatic backup setting" Style="{StaticResource SecondaryButton}" Command="{Binding SaveAutomaticCommand}"
                             IsEnabled="{Binding IsNotBusy}" />
                 </VerticalStackLayout>
@@ -77,10 +77,10 @@
                             <Entry Text="{Binding LastNumber}" Keyboard="Numeric" />
                             <Label Text="Last Z-reading number printed by the old device" />
                             <Entry Text="{Binding LastZNumber}" Keyboard="Numeric" />
-                            <HorizontalStackLayout Spacing="8">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                 <CheckBox IsChecked="{Binding ConfirmOldDeviceRetired}" />
-                                <Label Text="The old device is broken, lost, or will never be used to sell again." VerticalOptions="Center" />
-                            </HorizontalStackLayout>
+                                <Label Grid.Column="1" Text="The old device is broken, lost, or will never be used to sell again." VerticalOptions="Center" />
+                            </Grid>
                         </VerticalStackLayout>
                         <Button Text="Restore everything" Command="{Binding RestoreEverythingCommand}" IsEnabled="{Binding CanRestoreEverything}" />
 

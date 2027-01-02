@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.ServiceWalletsPage"
              x:DataType="vm:ServiceWalletsViewModel"
@@ -32,18 +33,18 @@
                                         <Label Text="LOW" TextColor="{StaticResource WarningText}" FontAttributes="Bold" IsVisible="{Binding IsLow}" HorizontalOptions="End" />
                                     </VerticalStackLayout>
                                 </Grid>
-                                <FlexLayout Wrap="Wrap">
-                                    <Button Text="Top up" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" CommandParameter="{Binding .}"
+                                <controls:EvenGrid MinColumnWidth="{OnIdiom Phone=92, Default=130}">
+                                    <Button Text="Top up" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
                                             Command="{Binding TopUpCommand, Source={RelativeSource AncestorType={x:Type vm:ServiceWalletsViewModel}}, x:DataType=vm:ServiceWalletsViewModel}" />
-                                    <Button Text="Withdraw" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" CommandParameter="{Binding .}"
+                                    <Button Text="Withdraw" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
                                             Command="{Binding WithdrawCommand, Source={RelativeSource AncestorType={x:Type vm:ServiceWalletsViewModel}}, x:DataType=vm:ServiceWalletsViewModel}" />
-                                    <Button Text="Reconcile" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" CommandParameter="{Binding .}"
+                                    <Button Text="Reconcile" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
                                             Command="{Binding ReconcileCommand, Source={RelativeSource AncestorType={x:Type vm:ServiceWalletsViewModel}}, x:DataType=vm:ServiceWalletsViewModel}" />
-                                    <Button Text="History" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" CommandParameter="{Binding .}"
+                                    <Button Text="History" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
                                             Command="{Binding HistoryCommand, Source={RelativeSource AncestorType={x:Type vm:ServiceWalletsViewModel}}, x:DataType=vm:ServiceWalletsViewModel}" />
-                                    <Button Text="Low warning" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" CommandParameter="{Binding .}"
+                                    <Button Text="Low warning" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
                                             Command="{Binding SetLowBalanceCommand, Source={RelativeSource AncestorType={x:Type vm:ServiceWalletsViewModel}}, x:DataType=vm:ServiceWalletsViewModel}" />
-                                </FlexLayout>
+                                </controls:EvenGrid>
                             </VerticalStackLayout>
                         </Border>
                     </DataTemplate>
@@ -74,10 +75,10 @@
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
-                    <FlexLayout Wrap="Wrap">
-                        <Button Text="Add a service" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding AddServiceCommand}" />
-                        <Button Text="Hide a service" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding HideServiceCommand}" />
-                    </FlexLayout>
+                    <controls:EvenGrid MinColumnWidth="120" MaxColumns="4">
+                        <Button Text="Add a service" Style="{StaticResource SecondaryButton}" Command="{Binding AddServiceCommand}" />
+                        <Button Text="Hide a service" Style="{StaticResource SecondaryButton}" Command="{Binding HideServiceCommand}" />
+                    </controls:EvenGrid>
                 </VerticalStackLayout>
             </Border>
 
@@ -91,23 +92,23 @@
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
-                    <FlexLayout Wrap="Wrap">
-                        <Button Text="Change a fee" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding EditFeeCommand}" />
-                    </FlexLayout>
+                    <controls:EvenGrid MinColumnWidth="130" MaxColumns="4">
+                        <Button Text="Change a fee" Style="{StaticResource SecondaryButton}" Command="{Binding EditFeeCommand}" />
+                    </controls:EvenGrid>
                 </VerticalStackLayout>
             </Border>
 
             <Border Style="{StaticResource Card}" Padding="16" IsVisible="{Binding ShowSettings}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Cash-out fee and load commission" Style="{StaticResource SectionTitle}" />
-                    <HorizontalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <CheckBox IsChecked="{Binding CashOutFeeDeducted}" IsEnabled="False" VerticalOptions="Center" />
-                        <Label Text="Cash-out fee is taken from the cash given" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <FlexLayout Wrap="Wrap">
-                        <Button Text="Switch cash-out fee" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding ToggleCashOutFeeCommand}" />
-                        <Button Text="Load commission" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding SetCommissionCommand}" />
-                    </FlexLayout>
+                        <Label Grid.Column="1" Text="Cash-out fee is taken from the cash given" VerticalOptions="Center" />
+                    </Grid>
+                    <controls:EvenGrid MinColumnWidth="170" MaxColumns="4">
+                        <Button Text="Switch cash-out fee" Style="{StaticResource SecondaryButton}" Command="{Binding ToggleCashOutFeeCommand}" />
+                        <Button Text="Load commission" Style="{StaticResource SecondaryButton}" Command="{Binding SetCommissionCommand}" />
+                    </controls:EvenGrid>
                     <Label Text="The low-balance warning is set on each wallet, under Wallets." Style="{StaticResource Caption}" />
                 </VerticalStackLayout>
             </Border>

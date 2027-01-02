@@ -13,10 +13,10 @@
             <!-- New -->
             <Border Padding="16" StrokeShape="RoundRectangle 8" IsVisible="{Binding IsNew}">
                 <VerticalStackLayout Spacing="8">
-                    <HorizontalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <Switch IsToggled="{Binding IsPreOrder, Mode=TwoWay}" VerticalOptions="Center" />
-                        <Label Text="Pre-order: the item is not here yet" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
+                        <Label Grid.Column="1" Text="Pre-order: the item is not here yet" VerticalOptions="Center" />
+                    </Grid>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <Entry Text="{Binding CustomerName, Mode=TwoWay}" Placeholder="Customer name" MaxLength="100" />
                         <Button Grid.Column="1" Text="Choose" Style="{StaticResource SecondaryButton}" Command="{Binding ChooseCustomerCommand}" />
@@ -75,10 +75,10 @@
                     <Picker Title="Given by" ItemsSource="{Binding MethodNames}" SelectedItem="{Binding SelectedMethod, Mode=TwoWay}" />
                     <Entry Text="{Binding Reference, Mode=TwoWay}" Placeholder="Reference number" MaxLength="60" IsVisible="{Binding IsNotCash}" />
                     <Entry Text="{Binding Reason, Mode=TwoWay}" Placeholder="Reason" MaxLength="300" />
-                    <HorizontalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <Switch IsToggled="{Binding CancelsIt, Mode=TwoWay}" VerticalOptions="Center" />
-                        <Label Text="Cancel the reservation" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
+                        <Label Grid.Column="1" Text="Cancel the reservation" VerticalOptions="Center" />
+                    </Grid>
                     <Button Text="Give back" Command="{Binding GiveBackCommand}" IsEnabled="{Binding IsNotBusy}" />
                 </VerticalStackLayout>
             </Border>

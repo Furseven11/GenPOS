@@ -17,6 +17,7 @@ public static class Symbols
     public const string ExpandMore = "\uE5CF";
     public const string Close = "\uE5CD";
     public const string Check = "\uE5CA";
+    public const string FilterList = "\uE152";
     public const string MoreVert = "\uE5D4";
     public const string Logout = "\uE9BA";
 

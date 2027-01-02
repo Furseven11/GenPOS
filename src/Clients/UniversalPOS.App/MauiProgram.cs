@@ -32,7 +32,11 @@ public static class MauiProgram
             .UseMauiCommunityToolkit()
             .UseBarcodeReader()
             .UseSkiaSharp()
-            .ConfigureMauiHandlers(_ => SoftKeyboard.CloseForPickers())
+            .ConfigureMauiHandlers(_ =>
+            {
+                SoftKeyboard.CloseForPickers();
+                NoAutofill.ForAllBoxes();
+            })
             .ConfigureFonts(fonts =>
             {
                 // Bundled so the look is identical offline on every device (licences in Resources/Fonts/LICENSES.md).

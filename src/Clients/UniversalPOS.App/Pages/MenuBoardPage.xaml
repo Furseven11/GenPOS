@@ -42,10 +42,10 @@
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="8">
                         <Label Text="Categories" Style="{StaticResource SectionTitle}" />
-                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Categories}">
+                        <controls:EvenGrid MinColumnWidth="92" FillLastRow="False" BindableLayout.ItemsSource="{Binding Categories}">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:BoardCategoryEditor">
-                                    <Button Text="{Binding Title}" Style="{StaticResource Small}" Margin="0,0,8,8"
+                                    <Button Text="{Binding Title}" Style="{StaticResource Small}" LineBreakMode="WordWrap"
                                             Command="{Binding SelectCommand, Source={RelativeSource AncestorType={x:Type vm:MenuBoardViewModel}}, x:DataType=vm:MenuBoardViewModel}" CommandParameter="{Binding .}">
                                         <Button.Triggers>
                                     <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
@@ -56,15 +56,15 @@
                                     </Button>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
-                        </FlexLayout>
-                        <FlexLayout Wrap="Wrap">
-                            <Button Text="Add category" Style="{StaticResource Small}" Margin="0,0,8,8" Command="{Binding AddCategoryCommand}" />
-                            <Button Text="Rename" Style="{StaticResource Small}" Margin="0,0,8,8" Command="{Binding RenameCommand}" IsVisible="{Binding HasCurrent}" />
-                            <Button Text="Move earlier" Style="{StaticResource Small}" Margin="0,0,8,8" Command="{Binding CategoryUpCommand}" IsVisible="{Binding HasCurrent}" />
-                            <Button Text="Move later" Style="{StaticResource Small}" Margin="0,0,8,8" Command="{Binding CategoryDownCommand}" IsVisible="{Binding HasCurrent}" />
-                            <Button Text="Remove" Style="{StaticResource Small}" Margin="0,0,8,8" TextColor="{StaticResource Danger}" Command="{Binding RemoveCategoryCommand}"
+                        </controls:EvenGrid>
+                        <controls:EvenGrid MinColumnWidth="120">
+                            <Button Text="Add category" Style="{StaticResource Small}" Command="{Binding AddCategoryCommand}" />
+                            <Button Text="Rename" Style="{StaticResource Small}" Command="{Binding RenameCommand}" IsVisible="{Binding HasCurrent}" />
+                            <Button Text="Move earlier" Style="{StaticResource Small}" Command="{Binding CategoryUpCommand}" IsVisible="{Binding HasCurrent}" />
+                            <Button Text="Move later" Style="{StaticResource Small}" Command="{Binding CategoryDownCommand}" IsVisible="{Binding HasCurrent}" />
+                            <Button Text="Remove" Style="{StaticResource Small}" TextColor="{StaticResource Danger}" Command="{Binding RemoveCategoryCommand}"
                                     IsVisible="{Binding HasCurrent}" />
-                        </FlexLayout>
+                        </controls:EvenGrid>
                     </VerticalStackLayout>
                 </Border>
 
@@ -99,14 +99,14 @@
                             <Button Grid.Column="1" Text="Find" Style="{StaticResource Small}" Command="{Binding FindCommand}" />
                         </Grid>
                         <controls:CategoryBar BindingContext="{Binding Filter}" />
-                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Found}">
+                        <controls:EvenGrid MinColumnWidth="{OnIdiom Phone=130, Default=190}" FillLastRow="False" BindableLayout.ItemsSource="{Binding Found}">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="food:FoodProductRef">
-                                    <Button Text="{Binding Name, StringFormat='+ {0}'}" Style="{StaticResource Small}" Margin="0,0,8,8"
+                                    <Button Text="{Binding Name, StringFormat='+ {0}'}" Style="{StaticResource Small}" LineBreakMode="WordWrap" Padding="6,4"
                                             Command="{Binding AddItemCommand, Source={RelativeSource AncestorType={x:Type vm:MenuBoardViewModel}}, x:DataType=vm:MenuBoardViewModel}" CommandParameter="{Binding .}" />
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
-                        </FlexLayout>
+                        </controls:EvenGrid>
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>
