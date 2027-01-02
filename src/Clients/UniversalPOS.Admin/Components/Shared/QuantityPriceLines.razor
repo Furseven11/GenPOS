@@ -4,8 +4,9 @@
         <thead>
             <tr>
                 <th scope="col">Unit</th>
-                <th scope="col" class="num">From quantity</th>
-                <th scope="col" class="num">Price each (₱)</th>
+                <th scope="col">Kind</th>
+                <th scope="col" class="num">Quantity</th>
+                <th scope="col" class="num">Price (₱)</th>
             </tr>
         </thead>
         <tbody data-grow="@BreakLines.Most(Units.Count)">
@@ -29,8 +30,14 @@
                             </select>
                         }
                     </td>
-                    <td data-label="From quantity" class="num"><input name="@($"break.from.{n}")" class="input input--num" inputmode="decimal" value="@line?.From" placeholder="e.g. 10" autocomplete="off" aria-label="From this quantity" /></td>
-                    <td data-label="Price each (₱)" class="num"><input name="@($"break.price.{n}")" class="input input--num" inputmode="decimal" value="@line?.Price" placeholder="0.00" autocomplete="off" aria-label="Price of each from that quantity" /></td>
+                    <td data-label="Kind">
+                        <select name="@($"break.kind.{n}")" class="input" aria-label="How the price works" data-keep>
+                            <option value="">Or more</option>
+                            <option value="@BreakLines.Bundle" selected="@(line?.Bundle == true)">Bundle</option>
+                        </select>
+                    </td>
+                    <td data-label="Quantity" class="num"><input name="@($"break.from.{n}")" class="input input--num" inputmode="decimal" value="@line?.From" placeholder="e.g. 10" autocomplete="off" aria-label="Quantity" /></td>
+                    <td data-label="Price (₱)" class="num"><input name="@($"break.price.{n}")" class="input input--num" inputmode="decimal" value="@line?.Price" placeholder="0.00" autocomplete="off" aria-label="Price" /></td>
                 </tr>
             }
         </tbody>

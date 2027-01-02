@@ -263,7 +263,9 @@
         const row = body.lastElementChild.cloneNode(true);
         row.querySelectorAll('[data-line-new]').forEach(function (x) { x.remove(); });
         row.querySelectorAll('input, select, textarea').forEach(function (box) {
-            if (box.matches('select')) { box.selectedIndex = 0; } else { box.value = ''; }
+            if (box.matches('[data-keep]')) {
+                box.value = body.lastElementChild.querySelector('[name="' + box.name + '"]').value;
+            } else if (box.matches('select')) { box.selectedIndex = 0; } else { box.value = ''; }
             box.name = box.name.replace(/\d+$/, String(body.children.length));
         });
         body.append(row);

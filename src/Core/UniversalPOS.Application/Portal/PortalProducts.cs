@@ -342,7 +342,7 @@ internal sealed class PortalPriceWrites(Guid tenantId, Guid productId, IEnumerab
     }
 
     /// <summary>One change of a unit's quantity prices, as a device sends it (catalog.price_breaks.set).</summary>
-    public void AddBreaks(List<PortalMasterWrite> writes, Guid unitId, IReadOnlyList<(Quantity MinQuantity, Money? Price)> rows)
+    public void AddBreaks(List<PortalMasterWrite> writes, Guid unitId, IReadOnlyList<BreakChange> rows)
     {
         if (rows.Count == 0)
         {
@@ -356,7 +356,7 @@ internal sealed class PortalPriceWrites(Guid tenantId, Guid productId, IEnumerab
             productId, tenantId, priceListId = list.Id, unitId,
             rows = rows.Select(r => new
             {
-                id = Guid.CreateVersion7(), minQuantity = r.MinQuantity.Value, price = r.Price?.Amount, effectiveFrom = now, createdAt = now, createdBy = (Guid?)null,
+                id = Guid.CreateVersion7(), minQuantity = r.MinQuantity.Value, price = r.Price?.Amount, bundleTotal = r.BundleTotal?.Amount, effectiveFrom = now, createdAt = now, createdBy = (Guid?)null,
             }),
         })));
     }

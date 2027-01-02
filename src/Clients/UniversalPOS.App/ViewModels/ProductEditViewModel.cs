@@ -27,7 +27,7 @@ public sealed record ProductUnitRow(Guid UnitId, string Title, string PriceLine,
 
 public sealed record ProductBarcodeRow(string Code, string UnitCode);
 
-/// <summary>One editable quantity price break ("from 10 SACK: ₱1,150").</summary>
+/// <summary>One editable quantity price ("from 10 SACK: ₱1,150 each", or the bundle "25 KG: ₱1,020 together").</summary>
 public sealed partial class PriceBreakRow : ObservableObject
 {
     [ObservableProperty]
@@ -35,6 +35,14 @@ public sealed partial class PriceBreakRow : ObservableObject
 
     [ObservableProperty]
     public partial string Price { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(QuantityHint), nameof(PriceHint))]
+    public partial bool Bundle { get; set; }
+
+    public string QuantityHint => Bundle ? "Bundle quantity" : "From quantity";
+
+    public string PriceHint => Bundle ? "Price for all" : "Price each";
 }
 
 /// <summary>One business the product can belong to, with its switch ("Used in").</summary>
@@ -870,9 +878,37 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
     partial void OnBreakUnitChanged(Option? value) => FillBreaks();
 
+    /// <summary>The unit is sold in bundles: exactly this many at one price, the rest at the normal price (docs/SPRINT-50.md).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BreaksHelp))]
+    public partial bool BreaksAreBundles { get; set; }
+
+    private bool _fillingBreaks;
+
+    public string BreaksHelp => BreaksAreBundles
+        ? "Type the price of the whole bundle, e.g. 25 KG for 1,020. Anything extra is at the normal price: 26 KG = 1,020 + 1 KG. Leave rows empty to remove."
+        : "From this quantity of the unit, the till uses this price (e.g. 10 SACK and up at 1,150). Leave rows empty to remove.";
+
+    partial void OnBreaksAreBundlesChanged(bool value)
+    {
+        foreach (var row in BreakRows)
+        {
+            row.Bundle = value;
+
+            // A price that was for each becomes the price of all together, and the other way round, so a filled row keeps its meaning.
+            if (!_fillingBreaks && Numbers.TryParse(row.Quantity, out var qty) && qty > 0 && Numbers.TryParse(row.Price, out var price))
+            {
+                row.Price = (value ? price * qty : price / qty).ToString("0.00##", System.Globalization.CultureInfo.CurrentCulture);
+            }
+        }
+    }
+
     private void FillBreaks()
     {
         var current = _breaks.FirstOrDefault(b => b.UnitId == BreakUnit?.Id)?.Breaks ?? [];
+        _fillingBreaks = true;
+        BreaksAreBundles = current.Any(b => b.Bundle);
+        _fillingBreaks = false;
         for (var i = 0; i < BreakRows.Count; i++)
         {
             BreakRows[i].Quantity = i < current.Count ? Numbers.Quantity(current[i].MinQuantity) : string.Empty;
@@ -899,18 +935,20 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
             if (!Numbers.TryParse(row.Quantity, out var qty) || !Numbers.TryParse(row.Price, out var price))
             {
-                ErrorMessage = "Each price break needs a quantity and a price.";
+                ErrorMessage = "Each row needs a quantity and a price.";
                 return;
             }
 
-            list.Add(new PriceBreakInput(qty, price));
+            list.Add(new PriceBreakInput(qty, price, BreaksAreBundles));
         }
 
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<ProductSalesSetupHandler>().SetPriceBreaksAsync(
                 new SetPriceBreaksCommand(id, unit.Id, list, approvalId))))
         {
             await LoadBreaksAsync();
-            Notify.Show(NoticeKind.Success, list.Count == 0 ? $"Wholesale prices for {unit.Title} removed." : $"Wholesale prices for {unit.Title} saved.");
+            Notify.Show(NoticeKind.Success, list.Count == 0 ? $"Wholesale and bundle prices for {unit.Title} removed."
+                : BreaksAreBundles ? "Saved: " + string.Join(", ", list.Select(b => $"{Numbers.Quantity(b.MinQuantity)} for {Numbers.Money(b.Price)}")) + "."
+                : $"Wholesale prices for {unit.Title} saved.");
         }
     }
 

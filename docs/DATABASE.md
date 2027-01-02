@@ -53,7 +53,7 @@ rate, gross, line_discount, sale_discount_share, net, vat_amount, unit_cost and 
 `sale_payments` **S5** (method code and name, amount applied, tendered, change, reference) · `sale_voids` **S5**
 (number `VOD-…`, sale, sale number, reason, approved_by; unique per sale; the sale's stock comes back as reversing
 `Sale` movements) · `held_carts` **S5** (device-local drafts: label, cart JSON, user; never synced) ·
-`product_price_breaks` **S5** (append-only like prices: list, product, unit, min_quantity, price — null removes the
+`product_price_breaks` **S5** (`bundle_total` **S50**: what `min_quantity` costs together, then `price` is null; `sale_lines.bundle_size` **S50**; docs/SPRINT-50.md; append-only like prices: list, product, unit, min_quantity, price — null removes the
 break — effective_from) · `products.image_file` **S5** (photo file name in the app data folder) · sales settings
 (payment methods, discount limit, receipt footer) live in `business_settings` (key `sales`) **S5**.
 **S6** additions: `sales.invoice_number` (BIR series, unique per device), `special_discount_type`, `beneficiary_id`,

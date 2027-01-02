@@ -15,7 +15,11 @@ namespace UniversalPOS.Application.Sales;
 /// <param name="Places">Per product the service whose stock and price count (docs/SPRINT-39.md).</param>
 internal sealed record PricingResult(PricedCart Cart, IReadOnlyList<SaleLineDraft> Drafts, Money SaleDiscount, SalesSettings Settings,
     Compliance.SpecialResolution? Special = null, Domain.Food.DeliveryChannel? Channel = null,
-    IReadOnlyList<IngredientUse>? Ingredients = null, GadgetCart? Gadgets = null, IReadOnlyDictionary<Guid, BusinessArea>? Places = null);
+    IReadOnlyList<IngredientUse>? Ingredients = null, GadgetCart? Gadgets = null, IReadOnlyDictionary<Guid, BusinessArea>? Places = null)
+{
+    /// <summary>Per cart line the drafts it is sold as: more than one when bundles were used (docs/SPRINT-50.md).</summary>
+    public IReadOnlyList<(int Start, int Count)> Spans { get; init; } = [];
+}
 
 /// <summary>What the cart's recipes take out of the stock, per ingredient in its base unit (docs/SPRINT-12.md §5).</summary>
 internal sealed record IngredientUse(Guid ProductId, Guid BaseUnitId, Quantity Quantity, BusinessArea Place);
@@ -111,7 +115,8 @@ public sealed partial class CartPricer(
 
         var drafts = new List<SaleLineDraft>();
         var sharable = new List<bool>();
-        var meta = new List<(CartLineInput Input, Product Product, UnitOfMeasure Unit, string? BreakHint, IReadOnlyList<UnitChoice> Units)>();
+        var split = new List<IReadOnlyList<PricePart>?>();
+        var meta = new List<(CartLineInput Input, Product Product, UnitOfMeasure Unit, string? BreakHint, IReadOnlyList<UnitChoice> Units, IReadOnlyList<ActiveBreak> Breaks)>();
         decimal maxPercent = 0;
         var hasOverride = false;
         for (var i = 0; i < cart.Lines.Count; i++)
@@ -211,7 +216,14 @@ public sealed partial class CartPricer(
                 hasOverride = true;
             }
 
-            var gross = SaleMath.Gross(price, qty);
+            // Whole bundles at their set price, the rest at the normal price (docs/SPRINT-50.md).
+            var parts = fixedAmount is null && source is LinePriceSource.Retail ? PriceBreaks.Split(price, active, qty) : null;
+            if (parts is not null)
+            {
+                source = LinePriceSource.Bundle;
+            }
+
+            var gross = parts is null ? SaleMath.Gross(price, qty) : new Money(parts.Sum(p => p.Gross.Amount));
 
             // A line that gets the special discount takes no other discount (no double discount).
             var picked = input.Picks is { Count: > 0 };
@@ -239,24 +251,32 @@ public sealed partial class CartPricer(
                 string.IsNullOrEmpty(lineNote) ? null : lineNote, input.AddOnOf + 1, picked ? input.Picks : null, MealName: mealName,
                 Gadget: LineGadget(extras, cart, input, product)));
             sharable.Add(!getsSpecial);
+            split.Add(parts);
             var choices = product.Units
                 .OrderBy(u => u.QuantityInBase)
                 .Where(u => unitMap.ContainsKey(u.UnitId))
                 .Select(u => new UnitChoice(u.UnitId, unitMap[u.UnitId].Code, u.QuantityInBase.Value, unitMap[u.UnitId].DecimalPlaces))
                 .ToList();
-            meta.Add((input, product, unit, BreakHint(active.Count == 0 ? active : PriceBreaks.Cheaper(active, retail!.Amount)), choices));
+            meta.Add((input, product, unit, BreakHint(active.Count == 0 ? active : PriceBreaks.Cheaper(active, retail!.Amount)), choices, active));
         }
 
         var ingredients = await IngredientsAsync(actor, cart, drafts, productMap, servicesOn, ct);
 
-        var lineBase = drafts.Where((_, i) => sharable[i]).Sum(d => SaleMath.Gross(d.UnitPrice, d.Quantity).Amount - d.LineDiscount.Amount);
+        var (sold, spans) = Sold(drafts, split);
+        if (sold.Count > Sale.MaxLines)
+        {
+            throw new ValidationException($"A sale can have at most {Sale.MaxLines} lines.");
+        }
+
+        var lineBase = Enumerable.Range(0, drafts.Count).Where(i => sharable[i])
+            .Sum(i => sold.Skip(spans[i].Start).Take(spans[i].Count).Sum(d => d.Gross.Amount) - drafts[i].LineDiscount.Amount);
         var saleDiscount = Rule(() => SaleMath.Discount(new Money(lineBase), cart.SaleDiscount, cart.SaleDiscountPercent));
         if (lineBase > 0 && saleDiscount.Amount > 0)
         {
             maxPercent = Math.Max(maxPercent, saleDiscount.Amount * 100m / lineBase);
         }
 
-        var (computed, totals) = Rule(() => SaleMath.Compute(drafts, saleDiscount, special?.Request));
+        var (computed, totals) = Rule(() => SaleMath.Compute(sold, saleDiscount, special?.Request));
         if (special is not null && food is { Enabled: true } && cart.OrderType is OrderType.TakeOut or OrderType.Delivery)
         {
             // A fast order's extras ("extra cheese") belong to their item and are not items of their own; a meal's side and drink are.
@@ -279,8 +299,8 @@ public sealed partial class CartPricer(
             {
                 var draft = await ServiceChargeDraftAsync(actor, food, serviceCharge, taxCategories, taxRates, unitMap, nonVat, now, ct);
                 serviceLabel = draft.Name;
-                drafts.Add(draft);
-                (computed, totals) = Rule(() => SaleMath.Compute(drafts, saleDiscount, special?.Request));
+                sold.Add(draft);
+                (computed, totals) = Rule(() => SaleMath.Compute(sold, saleDiscount, special?.Request));
             }
         }
 
@@ -288,12 +308,13 @@ public sealed partial class CartPricer(
         var setAside = await storeHolds.ReadAsync(actor.DeviceId, cart.StoreOrderId, ct);
 
         // Stock warning per product: the whole cart's base quantity against what the store shows on hand.
-        var wanted = drafts.Where(d => d.TracksStock).GroupBy(d => d.ProductId).ToDictionary(g => g.Key, g => g.Sum(d => d.QuantityInBase.Value));
+        var wanted = sold.Where(d => d.TracksStock).GroupBy(d => d.ProductId).ToDictionary(g => g.Key, g => g.Sum(d => d.QuantityInBase.Value));
         var lines = new List<PricedLine>();
         for (var i = 0; i < meta.Count; i++)
         {
             var d = drafts[i];
-            var (input, product, unit, hint, choices) = meta[i];
+            var (input, product, unit, hint, choices, breaks) = meta[i];
+            var of = computed.Skip(spans[i].Start).Take(spans[i].Count).ToList();
             string? warning = null;
             if (d.TracksStock)
             {
@@ -308,11 +329,15 @@ public sealed partial class CartPricer(
             }
 
             lines.Add(new PricedLine(i, d.ProductId, d.Sku, d.Name, d.UnitId, d.UnitCode, unit.DecimalPlaces, d.Quantity.Value, d.QuantityInBase.Value,
-                d.UnitPrice.Amount, d.ListPrice.Amount, d.PriceSource, computed[i].Gross.Amount, computed[i].LineDiscount.Amount, computed[i].Net.Amount,
-                input.Amount, product.AllowPriceOverride, warning, hint, choices, computed[i].SpecialDiscount.Amount,
-                computed[i].VatExemption.Amount, computed[i].SpecialKind is not null, d.Note, input.AddOnOf, product.Type == ProductType.Menu, d.MealName, IsMealPart(cart, i, addOns),
+                d.UnitPrice.Amount, d.ListPrice.Amount, d.PriceSource, of.Sum(c => c.Gross.Amount), of.Sum(c => c.LineDiscount.Amount), of.Sum(c => c.Net.Amount),
+                input.Amount, product.AllowPriceOverride, warning, hint, choices, of.Sum(c => c.SpecialDiscount.Amount),
+                of.Sum(c => c.VatExemption.Amount), of.Any(c => c.SpecialKind is not null), d.Note, input.AddOnOf, product.Type == ProductType.Menu, d.MealName, IsMealPart(cart, i, addOns),
                 extras.On ? product.SerialTracking : Domain.Gadgets.SerialTracking.None, d.Gadget?.Serials, d.Gadget?.Warranty?.Text(extras.Today),
-                d.Gadget?.SalespersonName, product.SizeUnitIds.Contains(unit.Id) ? $"{product.Name} ({unit.Name})" : product.Name));
+                d.Gadget?.SalespersonName, product.SizeUnitIds.Contains(unit.Id) ? $"{product.Name} ({unit.Name})" : product.Name)
+            {
+                Parts = split[i],
+                Bundles = breaks.Where(b => b.IsBundle).ToList(),
+            });
         }
 
         var complianceSettings = await compliance.SettingsAsync(actor.TenantId, ct);
@@ -329,11 +354,11 @@ public sealed partial class CartPricer(
 
         var priced = new PricedCart(lines, totals.Gross.Amount, totals.LineDiscounts.Amount, totals.SaleDiscount.Amount, totals.Total.Amount,
             totals.VatableSales.Amount, totals.Vat.Amount, totals.VatExemptSales.Amount, totals.ZeroRatedSales.Amount,
-            drafts.Sum(d => d.Quantity.Value), decimal.Round(maxPercent, 2), settings.DiscountLimitPercent, hasOverride,
+            sold.Sum(d => d.Quantity.Value), decimal.Round(maxPercent, 2), settings.DiscountLimitPercent, hasOverride,
             totals.SpecialDiscounts.Amount, totals.VatExemptions.Amount, special?.Rule.Code, note,
             totals.Total.Amount >= complianceSettings.BuyerDetailsThreshold, serviceCharge, serviceLabel, channel?.Name,
             extras.Reservation?.Balance.Amount ?? 0m, extras.Note) { Places = places };
-        return new PricingResult(priced, drafts, saleDiscount, settings, special, channel, ingredients, extras, places);
+        return new PricingResult(priced, sold, saleDiscount, settings, special, channel, ingredients, extras, places) { Spans = spans };
     }
 
     /// <summary>The service that sells the cart: told by the kind of till, and on the Sell till by the product.</summary>
@@ -484,7 +509,8 @@ public sealed partial class CartPricer(
             throw new ValidationException($"{line.Name} has no price.");
         }
 
-        var qty = decimal.Round(amount / line.UnitPrice, line.DecimalPlaces, MidpointRounding.AwayFromZero);
+        var (inBundles, left) = PriceBreaks.ForAmount(new Money(line.UnitPrice), line.Bundles, amount);
+        var qty = inBundles.Value + decimal.Round(left / line.UnitPrice, line.DecimalPlaces, MidpointRounding.AwayFromZero);
         if (qty <= 0)
         {
             throw new ValidationException("The amount is too small for one step of this unit.");
@@ -497,7 +523,9 @@ public sealed partial class CartPricer(
         breaks.Count == 0
             ? null
             : string.Join(" · ", breaks.Select(b =>
-                $"{b.MinQuantity.Value.ToString("0.###", CultureInfo.InvariantCulture)}+ ₱{b.Price.Amount.ToString("#,##0.##", CultureInfo.InvariantCulture)}"));
+                b.BundleTotal is { } total
+                    ? $"{b.MinQuantity.Value.ToString("0.###", CultureInfo.InvariantCulture)} for ₱{total.Amount.ToString("#,##0.##", CultureInfo.InvariantCulture)}"
+                    : $"{b.MinQuantity.Value.ToString("0.###", CultureInfo.InvariantCulture)}+ ₱{b.Price.Amount.ToString("#,##0.##", CultureInfo.InvariantCulture)}"));
 
     private static Quantity Validate(Product product, UnitOfMeasure unit, decimal quantity)
     {

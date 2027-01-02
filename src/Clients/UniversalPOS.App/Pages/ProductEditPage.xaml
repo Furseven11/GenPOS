@@ -229,23 +229,26 @@
             </controls:FoldSection>
 
             <!-- Wholesale price breaks -->
-            <controls:FoldSection Title="Wholesale prices" Detail="A lower price from a number of units" IsVisible="{Binding AsksWholesale}">
+            <controls:FoldSection Title="Wholesale and bundle prices" Detail="A lower price for more, or a promo like 25 KG for 1,020" IsVisible="{Binding AsksWholesale}">
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="From this quantity of the unit, the till uses this price (e.g. 10 SACK and up at 1,150). Leave rows empty to remove."
-                           Style="{StaticResource Caption}" />
                     <Label Text="{Binding BreaksNote}" Style="{StaticResource Caption}" IsVisible="{Binding HasBreaksNote}" />
                     <Picker Title="Unit" ItemsSource="{Binding ProductUnits}" SelectedItem="{Binding BreakUnit, Mode=TwoWay}" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Switch IsToggled="{Binding BreaksAreBundles}" SemanticProperties.Description="Bundle promo" />
+                        <Label Grid.Column="1" Text="Bundle promo: one price for exactly this many" VerticalOptions="Center" />
+                    </Grid>
+                    <Label Text="{Binding BreaksHelp}" Style="{StaticResource Caption}" />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding BreakRows}" Spacing="6">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:PriceBreakRow">
                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                    <Entry Text="{Binding Quantity}" Placeholder="From quantity" Keyboard="Numeric" />
-                                    <Entry Grid.Column="1" Text="{Binding Price}" Placeholder="Price each" Keyboard="Numeric" />
+                                    <Entry Text="{Binding Quantity}" Placeholder="{Binding QuantityHint}" Keyboard="Numeric" />
+                                    <Entry Grid.Column="1" Text="{Binding Price}" Placeholder="{Binding PriceHint}" Keyboard="Numeric" />
                                 </Grid>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
-                    <Button Text="Save wholesale prices" Command="{Binding SaveBreaksCommand}" IsVisible="{Binding CanSetPrices}" />
+                    <Button Text="Save these prices" Command="{Binding SaveBreaksCommand}" IsVisible="{Binding CanSetPrices}" />
                 </VerticalStackLayout>
             </controls:FoldSection>
 

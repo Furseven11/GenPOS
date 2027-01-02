@@ -53,7 +53,16 @@ public sealed class GadgetSales(SerialLedger ledger, ISerialRepository serials, 
                 throw new ValidationException($"{line.Name}: {twice.Display} is on two lines.");
             }
 
-            drafts[i] = drafts[i] with { Gadget = (drafts[i].Gadget ?? new SaleLineGadget()) with { Serials = units.Select(u => u.Text).ToList() } };
+            // A line in bundles is sold as more than one (docs/SPRINT-50.md): each takes as many of the serials as it has units.
+            var (start, count) = priced.Spans[i];
+            var given = 0;
+            for (var j = start; j < start + count; j++)
+            {
+                var take = (int)drafts[j].QuantityInBase.Value;
+                var texts = units.Skip(given).Take(take).Select(u => u.Text).ToList();
+                drafts[j] = drafts[j] with { Gadget = (drafts[j].Gadget ?? new SaleLineGadget()) with { Serials = texts } };
+                given += take;
+            }
         }
 
         priced = priced with { Drafts = drafts };

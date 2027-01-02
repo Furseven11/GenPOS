@@ -171,6 +171,10 @@ kbd { font: inherit; font-size: var(--tm-text-xs); line-height: 18px; color: var
 .check { display: flex; gap: var(--tm-space-2); align-items: center; font-size: var(--tm-text-sm); }
 .table--form .input { min-width: 90px; }
 .table--form td:first-child .input { min-width: 180px; }
+.table.table--breaks th, .table.table--breaks td { padding-left: 4px; padding-right: 4px; }
+.table--breaks .input { padding-left: 8px; padding-right: 8px; }
+.table--breaks td:first-child .input { min-width: 96px; }
+.table--breaks select.input { padding-right: 0; }
 .line-item .input { min-width: 260px; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tm-space-3); }
 .filters .input { width: auto; max-width: 240px; }
@@ -488,8 +492,9 @@ input[type="checkbox"]:not(.switch, .nav-toggle) { width: 18px; height: 18px; ma
   .parts > span { display: block; }
   .parts > span + span::before { content: none; }
   .table--breaks thead { display: block; }
-  .table--breaks tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--tm-space-2); align-items: center; padding: var(--tm-space-2) 0; }
+  .table--breaks tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.9fr) minmax(0, 1.25fr); gap: 6px; align-items: center; padding: var(--tm-space-2) 0; }
   .table--breaks th { padding: 0; border: 0; }
+  .table.table--breaks th, .table.table--breaks td { padding-left: 0; padding-right: 0; }
   .table--breaks tr td[data-label]::before { content: none; }
   .filters .input { flex: 1 1 130px; min-width: 0; max-width: none; padding-left: var(--tm-space-2); padding-right: var(--tm-space-2); }
   .kpis--row > .kpi:first-child:nth-last-child(odd) { grid-column: 1 / -1; }

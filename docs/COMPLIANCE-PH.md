@@ -365,3 +365,8 @@ and have their own numbers, outside the sales series.
 - The withholding tax line always prints 0.00, because the counter takes nothing off. Is that enough, or must the cashier enter the amount?
 - Is the business day allowed to follow the day a shift was opened, for a store that closes after midnight?
 - A handwritten replacement is dated from the day of the sale until the day it is recorded. Is a later date than the sale acceptable?
+
+### Questions for the tax practitioner (added in Sprint 50)
+
+- SC/PWD discounts on an item sold at a promo or quantity price: the app takes the 20% (or 5%) off the promo price, as it already did for quantity prices. Should it instead
+  give the higher of the two, the promo or the SC/PWD discount on the normal price?

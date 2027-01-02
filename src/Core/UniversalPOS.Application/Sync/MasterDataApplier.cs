@@ -505,15 +505,27 @@ public sealed class MasterDataApplier(
         var known = (await priceBreaks.ListForProductsAsync([productId], ct)).Select(x => x.Id).ToHashSet();
         foreach (var row in Items(p, "rows"))
         {
-            if (Id(row, "id") is not { } id || !known.Add(id))
+            if (Id(row, "id") is not { } id)
             {
+                continue;
+            }
+
+            var bundle = row.TryGetProperty("bundleTotal", out var total) && total.ValueKind == JsonValueKind.Number ? new Money(total.GetDecimal()) : (Money?)null;
+            if (!known.Add(id))
+            {
+                // A version before 0.51.0 read this same record without its bundle price (docs/SPRINT-50.md).
+                if (bundle is { } missed)
+                {
+                    (await priceBreaks.GetAsync(id, ct))?.TakeBundleTotal(missed);
+                }
+
                 continue;
             }
 
             var created = Time(row, "createdAt") ?? DateTimeOffset.UtcNow;
             var price = row.TryGetProperty("price", out var amount) && amount.ValueKind == JsonValueKind.Number ? new Money(amount.GetDecimal()) : (Money?)null;
             priceBreaks.Add(new Domain.Sales.PriceBreak(id, tenantId, listId, productId, unitId, new Quantity(Decimal(row, "minQuantity")), price,
-                Time(row, "effectiveFrom") ?? created, created, Id(row, "createdBy")));
+                Time(row, "effectiveFrom") ?? created, created, Id(row, "createdBy"), bundle));
         }
 
         return null;
