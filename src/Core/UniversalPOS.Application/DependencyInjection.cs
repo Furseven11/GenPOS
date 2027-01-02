@@ -64,6 +64,8 @@ public static class DependencyInjection
 
         // Inventory (docs/SPRINT-04.md)
         services.AddScoped<InventoryHandler>();
+        services.AddScoped<ExpiryBook>();
+        services.AddScoped<ExpiryHandler>();
         services.AddScoped<CartPricer>();
         services.AddScoped<TillService>();
         services.AddScoped<CheckoutHandler>();

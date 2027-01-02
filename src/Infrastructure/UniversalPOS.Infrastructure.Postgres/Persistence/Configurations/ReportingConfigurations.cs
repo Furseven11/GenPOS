@@ -129,6 +129,20 @@ internal sealed class CloudStockRulesConfiguration : IEntityTypeConfiguration<Cl
     {
         b.ToTable("stock_rules", CloudDbContext.SyncSchema);
         b.HasKey(x => new { x.TenantId, x.BranchId });
+        b.Property(x => x.ExpiryDays).HasDefaultValue(30);
+    }
+}
+
+internal sealed class CloudStockExpiryConfiguration : IEntityTypeConfiguration<CloudStockExpiryRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudStockExpiryRecord> b)
+    {
+        b.ToTable("stock_expiries", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.Seq }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.ExpiresOn });
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.ProductId });
     }
 }
 

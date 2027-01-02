@@ -165,6 +165,12 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
         }
     }
 
+    public Task FileExpiryAsync(Guid tenantId, Guid branchId, CloudExpiryRow x, CancellationToken cancellationToken = default) =>
+        CloudExpiries.FileAsync(db, tenantId, branchId, x, cancellationToken);
+
+    public Task SetExpiryDaysAsync(Guid tenantId, Guid branchId, int days, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        CloudExpiries.SetDaysAsync(db, tenantId, branchId, days, at, cancellationToken);
+
     public Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, BusinessArea? area, decimal level, long rowVersion, DateTimeOffset receivedAt,
         CancellationToken cancellationToken = default) =>
         db.Database.ExecuteSqlInterpolatedAsync(

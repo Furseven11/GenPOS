@@ -28,12 +28,13 @@ public interface ILastPieceDecider
     Task<LastPieceRules> SetRulesAsync(SetLastPieceRulesRequest request, CancellationToken cancellationToken = default);
 }
 
-/// <summary>A downloaded stock change or low-stock level that waits for its product.</summary>
-/// <param name="Movement">Null when <paramref name="Level"/> is set.</param>
-public sealed record WaitingStock(StockMovementDto? Movement, StockLevelDto? Level)
+/// <summary>A downloaded stock change, low-stock level or expiration date that waits for its product: one of the three.</summary>
+public sealed record WaitingStock(StockMovementDto? Movement, StockLevelDto? Level, StockExpiryDto? Expiry = null)
 {
     /// <summary>One waiting place per change, and per level of a product in a service.</summary>
-    public Guid Key => Movement?.Id ?? LevelKey(Level!);
+    public Guid Key => Movement?.Id ?? Expiry?.Id ?? LevelKey(Level!);
+
+    public Guid ProductId => Movement?.ProductId ?? Expiry?.ProductId ?? Level!.ProductId;
 
     public static Guid LevelKey(StockLevelDto level)
     {
