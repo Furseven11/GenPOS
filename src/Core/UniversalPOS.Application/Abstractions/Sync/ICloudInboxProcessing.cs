@@ -64,12 +64,18 @@ public sealed record CloudMovementRow(Guid Id, Guid ProductId, string Type, deci
 public sealed record CloudExpiryRow(Guid Id, Guid ProductId, BusinessArea? Area, DateOnly ExpiresOn, decimal Quantity, Guid? MovementId, Guid? DocumentId, DateTimeOffset CreatedAt,
     DateTimeOffset? ClosedAt);
 
+/// <summary>A delivery from a supplier (docs/SPRINT-54.md); its items are the stock changes with its id.</summary>
+/// <param name="DeviceId">Null: received on the portal.</param>
+/// <param name="Owed">0 when it was paid at once, null when that is not known; the supplier's account decides where it has a line.</param>
+public sealed record CloudDeliveryRow(Guid Id, Guid? DeviceId, string Number, string? Supplier, string? Reference, string? Notes, BusinessArea? Area, DateTimeOffset ReceivedAt,
+    decimal Total, int Items, decimal? Owed);
+
 /// <summary>Master data the portal shows by name. Kept at the highest row_version seen (several devices may send it).</summary>
 public sealed record CloudMasterRow(string Kind, Guid Id, Guid TenantId, long RowVersion, string Code, string Name, string? Extra1, string? Extra2,
     Guid? Ref1, Guid? Ref2, decimal Number1, int Number2, bool Flag);
 
 public sealed record CloudLedgerRow(Guid Id, Guid TenantId, Guid BranchId, Guid PartyId, string Type, decimal Amount, DateOnly? DueDate,
-    string? ReferenceNumber, DateTimeOffset OccurredAt);
+    string? ReferenceNumber, DateTimeOffset OccurredAt, Guid? DocumentId = null, Guid? ReversalOfId = null);
 
 public sealed record CloudServiceRow(Guid Id, Guid TenantId, Guid BranchId, Guid DeviceId, string Number, string Kind, string ProviderName,
     decimal Amount, decimal Fee, decimal Commission, DateTimeOffset OccurredAt);
@@ -153,6 +159,11 @@ public interface ICloudInboxProcessing
     Task FileExpiryAsync(Guid tenantId, Guid branchId, CloudExpiryRow expiry, CancellationToken cancellationToken = default);
 
     Task SetExpiryDaysAsync(Guid tenantId, Guid branchId, int days, DateTimeOffset at, CancellationToken cancellationToken = default);
+
+    /// <summary>After its stock changes. A delivery that is known stays as it is.</summary>
+    Task FileDeliveryAsync(Guid tenantId, Guid branchId, CloudDeliveryRow delivery, CancellationToken cancellationToken = default);
+
+    Task CancelDeliveryAsync(Guid tenantId, Guid branchId, Guid deliveryId, DateTimeOffset at, CancellationToken cancellationToken = default);
 
     Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, BusinessArea? area, decimal level, long rowVersion, DateTimeOffset receivedAt,
         CancellationToken cancellationToken = default);

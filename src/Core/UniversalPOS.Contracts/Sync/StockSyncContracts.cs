@@ -17,6 +17,14 @@ public sealed record StockLevelDto(Guid ProductId, decimal ReorderLevel, string?
 public sealed record StockExpiryDto(Guid Id, Guid ProductId, string Area, DateOnly ExpiresOn, decimal Quantity, Guid? MovementId, Guid? DocumentId,
     DateTimeOffset CreatedAt, DateTimeOffset? ClosedAt);
 
+/// <summary>A delivery from a supplier that the branch received, on any counter or the portal (docs/SPRINT-54.md). It comes again when it is cancelled or paid. Its
+/// items are the stock changes with its id.</summary>
+/// <param name="DeviceId">Null: received on the portal.</param>
+/// <param name="Counter">The name of the counter.</param>
+/// <param name="Owed">What is still to pay, with the supplier's oldest delivery paid first; null when nobody recorded whether it was paid.</param>
+public sealed record StockDeliveryDto(Guid Id, Guid? DeviceId, string? Counter, string Number, string? Supplier, Guid? SupplierId, string? Reference, string? Notes,
+    string Area, DateTimeOffset ReceivedAt, DateTimeOffset? CancelledAt, decimal Total, decimal? Owed, DateOnly? DueOn);
+
 /// <summary>Answer to <c>GET /api/sync/pull/stock</c>. <paramref name="Costs"/> covers the products in <paramref name="Movements"/>.</summary>
 /// <param name="Costs">Per product, all services together: for apps before 0.42.0.</param>
 /// <param name="ServiceCosts">Per product and service; null from a server before docs/SPRINT-39.md.</param>
@@ -25,11 +33,12 @@ public sealed record StockExpiryDto(Guid Id, Guid ProductId, string Area, DateOn
 /// <param name="Held">What accepted QR orders of the branch hold now.</param>
 /// <param name="Expiries">Expiration dates written down or closed (docs/SPRINT-51.md); null from a server that does not have them.</param>
 /// <param name="ExpiryDays">How many days before the date the branch wants to know.</param>
+/// <param name="Deliveries">Deliveries received, cancelled or paid (docs/SPRINT-54.md); null from a server that does not have them.</param>
 public sealed record StockPullResponse(long Cursor, bool HasMore, IReadOnlyList<StockMovementDto> Movements, IReadOnlyList<StockCostDto> Costs,
     IReadOnlyList<StockLevelDto> Levels, LastPieceRules? Rules = null,
     IReadOnlyList<StockCostDto>? ServiceCosts = null, IReadOnlyList<StockLevelDto>? ServiceLevels = null,
     StoreOrders.StoreOrderRulesDto? Orders = null, IReadOnlyList<StoreOrders.StoreHoldDto>? Held = null,
-    IReadOnlyList<StockExpiryDto>? Expiries = null, int? ExpiryDays = null);
+    IReadOnlyList<StockExpiryDto>? Expiries = null, int? ExpiryDays = null, IReadOnlyList<StockDeliveryDto>? Deliveries = null);
 
 public sealed record StockTotalDto(Guid ProductId, decimal OnHand, long MovementCount, decimal AverageCost = 0m, string? Area = null);
 

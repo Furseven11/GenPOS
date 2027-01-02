@@ -51,6 +51,7 @@ internal static class SharedStockRunner
                         var added = await sp.GetRequiredService<SharedStockApplier>().ApplyAsync(tenantId, branchId, steps.LastOrDefault() ?? [],
                             response.ServiceCosts ?? response.Costs, response.ServiceLevels ?? response.Levels, t);
                         await sp.GetRequiredService<SharedStockApplier>().ApplyExpiriesAsync(tenantId, branchId, response.Expiries ?? [], t);
+                        await sp.GetRequiredService<SharedStockApplier>().ApplyDeliveriesAsync(tenantId, branchId, response.Deliveries ?? [], t);
                         await sp.GetRequiredService<ISharedStockStore>().SetCursorAsync(Stream, response.Cursor, clock.UtcNow, t);
                         return added;
                     }, ct);

@@ -13,8 +13,8 @@ namespace UniversalPOS.Application.Sync;
 /// wherever it came from, and keeps the device and person that made it. Nothing is written to the outbox: every device uploads only
 /// its own changes. Knows nothing about the cloud, so a later way to bring the records (the store's own Wi-Fi) can use it as it is.
 /// </summary>
-public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository stock, IStockExpiryRepository expiries, IIdGenerator ids, IClock clock,
-    Catalog.BusinessAreas services)
+public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository stock, IStockExpiryRepository expiries, IDeliveryRepository deliveries, IIdGenerator ids,
+    IClock clock, Catalog.BusinessAreas services)
 {
     /// <summary>Inside a unit of work. Records whose product isn't here yet are kept and tried again.</summary>
     /// <returns>How many movements were new here.</returns>
@@ -177,6 +177,26 @@ public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository
         }
 
         await store.DoneAsync(done, ct);
+    }
+
+    /// <summary>Deliveries of the whole branch for the Delivery report (docs/SPRINT-54.md). Inside a unit of work.</summary>
+    public async Task ApplyDeliveriesAsync(Guid tenantId, Guid branchId, IReadOnlyList<StockDeliveryDto> received, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(received);
+        foreach (var part in received.Chunk(500))
+        {
+            var here = await deliveries.CopiesAsync(part.Select(d => d.Id).ToList(), ct);
+            foreach (var d in part)
+            {
+                if (!here.TryGetValue(d.Id, out var copy))
+                {
+                    deliveries.Add(copy = new BranchDelivery(d.Id, tenantId, branchId));
+                }
+
+                copy.Receive(d.DeviceId, d.Counter, d.Number, d.Supplier, d.Reference, d.Notes, Enum.TryParse<BusinessArea>(d.Area, out var area) ? area : BusinessArea.Store, d.ReceivedAt);
+                copy.Settle(d.SupplierId, new Money(d.Total), d.Owed is { } owed ? new Money(owed) : null, d.DueOn, d.CancelledAt);
+            }
+        }
     }
 
     private static StockMovement ToMovement(Guid tenantId, Guid branchId, StockMovementDto m, BusinessArea area, Guid unitId)

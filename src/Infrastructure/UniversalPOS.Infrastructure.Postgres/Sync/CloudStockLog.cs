@@ -42,6 +42,14 @@ internal sealed class CloudStockLog(CloudDbContext db) : ICloudStockLog
         var expiries = await db.StockExpiries.AsNoTracking().Where(x => x.TenantId == tenantId && x.BranchId == branchId && x.Seq > after && x.Seq <= cursor)
             .OrderBy(x => x.Seq).ToListAsync(cancellationToken);
 
+        var deliveries = await (from x in db.Deliveries.AsNoTracking()
+                                where x.TenantId == tenantId && x.BranchId == branchId && x.Seq > after && x.Seq <= cursor
+                                join d in db.Devices.AsNoTracking() on x.DeviceId equals d.Id into ds
+                                from d in ds.DefaultIfEmpty()
+                                orderby x.Seq
+                                select new StockDeliveryDto(x.Id, x.DeviceId, d == null ? null : d.DeviceName, x.Number, x.Supplier, x.SupplierId, x.Reference, x.Notes,
+                                    x.Area.ToString(), x.ReceivedAt, x.CancelledAt, x.Total, x.Owed, x.DueDate)).ToListAsync(cancellationToken);
+
         // Every movement comes from an upload that names its device and user; the store stands in should one ever be missing.
         return new StockPullResponse(cursor, more, page.Select(m => new StockMovementDto(m.Seq, m.Id, m.ProductId, m.DeviceId ?? branchId, m.UserId ?? branchId,
             m.Type, m.QuantityDelta, m.UnitId, m.QuantityEntered, m.UnitCost, m.DocumentId, m.Reason, m.ReversalOfId, m.OccurredAt, m.Area.ToString())).ToList(),
@@ -50,7 +58,8 @@ internal sealed class CloudStockLog(CloudDbContext db) : ICloudStockLog
             await CloudStockHolds.RulesAsync(db, tenantId, branchId, cancellationToken),
             balances.ConvertAll(b => new StockCostDto(b.ProductId, b.AverageCost, b.Area.ToString())),
             levels.ConvertAll(l => new StockLevelDto(l.ProductId, l.ReorderLevel, l.Area.ToString())), orders, held,
-            expiries.ConvertAll(x => new StockExpiryDto(x.Id, x.ProductId, x.Area.ToString(), x.ExpiresOn, x.Quantity, x.MovementId, x.DocumentId, x.CreatedAt, x.ClosedAt)), days);
+            expiries.ConvertAll(x => new StockExpiryDto(x.Id, x.ProductId, x.Area.ToString(), x.ExpiresOn, x.Quantity, x.MovementId, x.DocumentId, x.CreatedAt, x.ClosedAt)), days,
+            deliveries);
     }
 
     /// <summary>One cost of a product for an app that knows one stock per branch: the average over what its services hold.</summary>
@@ -85,6 +94,7 @@ internal sealed class CloudStockLog(CloudDbContext db) : ICloudStockLog
             SELECT GREATEST(
                 (SELECT COALESCE(MAX(seq), 0) FROM reporting.stock_movements WHERE tenant_id = {tenantId} AND branch_id = {branchId}),
                 (SELECT COALESCE(MAX(seq), 0) FROM reporting.stock_expiries WHERE tenant_id = {tenantId} AND branch_id = {branchId}),
+                (SELECT COALESCE(MAX(seq), 0) FROM reporting.deliveries WHERE tenant_id = {tenantId} AND branch_id = {branchId}),
                 (SELECT COALESCE(MAX(seq), 0) FROM reporting.stock_levels WHERE tenant_id = {tenantId} AND branch_id = {branchId})) AS "Value"
             """).ToListAsync(ct))[0];
 }

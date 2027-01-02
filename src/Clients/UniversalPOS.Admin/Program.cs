@@ -256,6 +256,11 @@ try
         var view = await inventory.GetAsync(http.User.Actor(), InventoryAddress.Read(http.Request.Query), http.RequestAborted);
         return Results.File(UniversalPOS.Application.Portal.PortalInventoryHandler.ToCsv(view), "text/csv; charset=utf-8", $"tindahanmate-inventory-{view.From:yyyyMMdd}-{view.To:yyyyMMdd}.csv");
     });
+    app.MapGet("/deliveries.csv", async (HttpContext http, UniversalPOS.Application.Portal.PortalDeliveriesHandler deliveries) =>
+    {
+        var view = await deliveries.GetAsync(http.User.Actor(), DeliveriesAddress.Read(http.Request.Query), http.RequestAborted);
+        return Results.File(UniversalPOS.Application.Portal.PortalDeliveriesHandler.ToCsv(view), "text/csv; charset=utf-8", $"tindahanmate-deliveries-{view.From:yyyyMMdd}-{view.To:yyyyMMdd}.csv");
+    });
     app.MapGet("/updates/{file}", (string file, AppDownloads apps, CancellationToken stop) => apps.SendAsync(file, stop)).AllowAnonymous();
     app.MapDeliveryKeep();
     app.MapPictureFiles();

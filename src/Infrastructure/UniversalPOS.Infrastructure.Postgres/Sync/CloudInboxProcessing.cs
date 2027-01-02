@@ -171,6 +171,12 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
     public Task SetExpiryDaysAsync(Guid tenantId, Guid branchId, int days, DateTimeOffset at, CancellationToken cancellationToken = default) =>
         CloudExpiries.SetDaysAsync(db, tenantId, branchId, days, at, cancellationToken);
 
+    public Task FileDeliveryAsync(Guid tenantId, Guid branchId, CloudDeliveryRow delivery, CancellationToken cancellationToken = default) =>
+        CloudDeliveries.FileAsync(db, tenantId, branchId, delivery, cancellationToken);
+
+    public Task CancelDeliveryAsync(Guid tenantId, Guid branchId, Guid deliveryId, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        CloudDeliveries.CancelAsync(db, tenantId, branchId, deliveryId, at, cancellationToken);
+
     public Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, BusinessArea? area, decimal level, long rowVersion, DateTimeOffset receivedAt,
         CancellationToken cancellationToken = default) =>
         db.Database.ExecuteSqlInterpolatedAsync(
@@ -276,6 +282,11 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
     {
         ArgumentNullException.ThrowIfNull(r);
         await FileLedgerLineAsync(kind, r, cancellationToken);
+        if (kind == "supplier")
+        {
+            await CloudDeliveries.SettleAsync(db, r.TenantId, r.BranchId, r.PartyId, cancellationToken);
+        }
+
         await RestoreErasedAsync(r.TenantId, kind, r.PartyId, cancellationToken);
     }
 
@@ -287,8 +298,9 @@ internal sealed class CloudInboxProcessing(CloudDbContext db) : ICloudInboxProce
             ON CONFLICT (id) DO NOTHING
             """, cancellationToken),
         "supplier" => db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO reporting.supplier_ledger (id, tenant_id, branch_id, supplier_id, type, amount, due_date, reference_number, occurred_at)
-            VALUES ({r.Id}, {r.TenantId}, {r.BranchId}, {r.PartyId}, {Cut(r.Type, 30)}, {r.Amount}, {r.DueDate}, {Cut(r.ReferenceNumber, 40)}, {r.OccurredAt})
+            INSERT INTO reporting.supplier_ledger (id, tenant_id, branch_id, supplier_id, type, amount, due_date, reference_number, occurred_at, document_id, reversal_of_id)
+            VALUES ({r.Id}, {r.TenantId}, {r.BranchId}, {r.PartyId}, {Cut(r.Type, 30)}, {r.Amount}, {r.DueDate}, {Cut(r.ReferenceNumber, 40)}, {r.OccurredAt},
+                    {r.DocumentId}::uuid, (SELECT {r.ReversalOfId}::uuid WHERE NOT EXISTS (SELECT 1 FROM reporting.supplier_ledger o WHERE o.reversal_of_id = {r.ReversalOfId}::uuid)))
             ON CONFLICT (id) DO NOTHING
             """, cancellationToken),
         _ => throw new InvalidOperationException("Unknown ledger kind " + kind),

@@ -70,7 +70,7 @@ BEGIN
        OR to_regclass('sync.stock_holds') IS NULL OR to_regclass('reporting.portal_stock_documents') IS NULL
        OR to_regclass('reporting.delivery_drafts') IS NULL OR to_regclass('reporting.device_log') IS NULL
        OR to_regclass('reporting.store_services') IS NULL OR to_regclass('sync.order_holds') IS NULL
-       OR to_regclass('reporting.stock_expiries') IS NULL
+       OR to_regclass('reporting.stock_expiries') IS NULL OR to_regclass('reporting.deliveries') IS NULL
        OR NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('reporting.products') AND attname = 'deleted_at' AND NOT attisdropped) THEN
         RETURN;
     END IF;
@@ -120,7 +120,11 @@ BEGIN
         reporting.file_stock_movement(uuid, uuid, uuid, uuid, text, numeric, numeric, timestamptz, uuid, uuid, uuid, numeric, uuid, text, uuid, int),
         reporting.file_stock_level(uuid, uuid, uuid, numeric, bigint, timestamptz, int),
         reporting.file_stock_expiry(uuid, uuid, uuid, uuid, int, date, numeric, uuid, uuid, timestamptz, timestamptz),
-        sync.set_expiry_days(uuid, uuid, int, timestamptz) TO tm_api, tm_portal;
+        sync.set_expiry_days(uuid, uuid, int, timestamptz),
+        reporting.file_delivery(uuid, uuid, uuid, uuid, text, text, text, text, int, timestamptz, numeric, int, numeric),
+        reporting.cancel_delivery(uuid, uuid, uuid, timestamptz), reporting.settle_deliveries(uuid, uuid, uuid) TO tm_api, tm_portal;
+    -- Deliveries (docs/SPRINT-54.md): written down through the functions; afterwards only what is still to pay and the day it was cancelled change.
+    GRANT INSERT, UPDATE ON reporting.deliveries TO tm_portal;
     -- Expiration dates (docs/SPRINT-51.md): written down or closed through the function; the lists note what is sold out. Days of warning per branch.
     GRANT INSERT, UPDATE ON reporting.stock_expiries, sync.stock_rules TO tm_portal;
     -- The owner's own stock changes and new products (docs/SPRINT-23.md). Movements and documents are only ever added.

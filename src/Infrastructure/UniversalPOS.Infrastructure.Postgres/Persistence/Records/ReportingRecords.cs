@@ -212,6 +212,41 @@ public sealed class CloudStockExpiryRecord
     public bool UsedUp { get; set; }
 }
 
+/// <summary>
+/// A delivery from a supplier, received on a counter or the portal (docs/SPRINT-54.md). Filed by reporting.file_delivery; afterwards only what is still to pay changes, and
+/// once the day it was cancelled. Its items are the stock changes with its id.
+/// </summary>
+public sealed class CloudDeliveryRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+
+    /// <summary>Null: received on the portal.</summary>
+    public Guid? DeviceId { get; set; }
+    public string Number { get; set; } = null!;
+    public string? Supplier { get; set; }
+
+    /// <summary>Where the supplier's account has a line for it.</summary>
+    public Guid? SupplierId { get; set; }
+
+    /// <summary>The number on the supplier's own receipt.</summary>
+    public string? Reference { get; set; }
+    public string? Notes { get; set; }
+    public BusinessArea Area { get; set; }
+    public DateTimeOffset ReceivedAt { get; set; }
+    public DateTimeOffset? CancelledAt { get; set; }
+    public decimal Total { get; set; }
+    public int Items { get; set; }
+
+    /// <summary>Still to pay, the supplier's oldest delivery paid first; null when nobody recorded whether it was paid.</summary>
+    public decimal? Owed { get; set; }
+    public DateOnly? DueDate { get; set; }
+
+    /// <summary>In the same order as the stock changes; new with every change, so the counters get it again.</summary>
+    public long Seq { get; set; }
+}
+
 /// <summary>Reorder level of a product in one service of a store.</summary>
 public sealed class CloudStockLevelRecord
 {
@@ -321,9 +356,11 @@ public sealed class CloudSupplierLedgerRecord
     public string? ReferenceNumber { get; set; }
     public DateTimeOffset OccurredAt { get; set; }
 
-    /// <summary>Only on lines written on the portal (docs/SPRINT-29.md): the delivery, the line it takes back, a note and the portal user.</summary>
+    /// <summary>The delivery it is for, and the line it takes back; from the counters since docs/SPRINT-54.md.</summary>
     public Guid? DocumentId { get; set; }
     public Guid? ReversalOfId { get; set; }
+
+    /// <summary>Only on lines written on the portal (docs/SPRINT-29.md): a note and the portal user.</summary>
     public string? Note { get; set; }
     public Guid? PostedBy { get; set; }
 }

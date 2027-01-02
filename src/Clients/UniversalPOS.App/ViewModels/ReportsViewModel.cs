@@ -93,12 +93,15 @@ public sealed partial class ReportsViewModel(
     [ObservableProperty]
     public partial bool ShowHeading { get; set; } = true;
 
-    /// <summary>Inventory value has a screen of its own (docs/SPRINT-52.md). E-wallet &amp; bills has no stock.</summary>
+    /// <summary>Inventory value and the Delivery report have screens of their own (docs/SPRINT-52.md, docs/SPRINT-54.md). E-wallet &amp; bills has no stock.</summary>
     [ObservableProperty]
     public partial bool ShowInventory { get; set; }
 
     [RelayCommand]
     private Task OpenInventoryAsync() => navigator.GoToAsync(Routes.InventoryValue, AreaQuery.With(Area));
+
+    [RelayCommand]
+    private Task OpenDeliveriesAsync() => navigator.GoToAsync(Routes.DeliveryReport, AreaQuery.With(Area));
 
     /// <param name="ofService">Opened as the Reports tool of a service; without <paramref name="area"/> that is E-wallet &amp; bills.</param>
     public async Task LoadAsync(bool bir, BusinessArea? area = null, bool ofService = false)

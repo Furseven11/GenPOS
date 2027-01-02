@@ -15,6 +15,7 @@ using UniversalPOS.Application.Licensing;
 using UniversalPOS.Application.Purchasing;
 using UniversalPOS.Application.Sales;
 using UniversalPOS.Domain.Catalog;
+using UniversalPOS.Domain.Inventory;
 
 namespace UniversalPOS.Application.Sync;
 
@@ -53,12 +54,13 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
     {
         SalesEvents.SaleCompleted, SalesEvents.SaleVoided, ReturnHandler.ReturnCompleted, InventoryEvents.DocumentPosted, InventoryEvents.ReorderLevelSet,
         InventoryEvents.ExpirySaved, InventoryEvents.ExpiryWarningSet, StockTransferEvents.Sent, StockTransferEvents.Entry, GadgetEvents.Stock,
+        PurchasingEvents.LedgerPosted, // what is still to pay of a delivery
     };
 
     /// <summary>Records the devices don't download at all.</summary>
     private static readonly HashSet<string> NotShared = new(StringComparer.Ordinal)
     {
-        SyncEventTypes.TerminalState, CustomerEvents.TransactionPosted, PurchasingEvents.LedgerPosted, ServiceEvents.Recorded, ServiceEvents.Voided,
+        SyncEventTypes.TerminalState, CustomerEvents.TransactionPosted, ServiceEvents.Recorded, ServiceEvents.Voided,
         ExpenseEvents.Recorded, ExpenseEvents.Voided, CashEvents.ZReading,
     };
 
@@ -195,6 +197,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
 
             case InventoryEvents.DocumentPosted:
                 await MovementsAsync(e, tenantId, branchId, root, ct);
+                await DeliveryAsync(e, tenantId, branchId, root, ct);
                 return null;
 
             case StockTransferEvents.Sent:
@@ -391,7 +394,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
 
                 await store.AddLedgerLineAsync(customer ? "customer" : "supplier", new CloudLedgerRow(Guid(root, "id") ?? e.AggregateId, tenantId, branchId,
                     party, Text(root, "type") ?? string.Empty, Amount(root, "amount"), Date(root, "dueDate"), Text(root, "referenceNumber"),
-                    Time(root, "occurredAt") ?? e.OccurredAt), ct);
+                    Time(root, "occurredAt") ?? e.OccurredAt, Text(root, "referenceType") == "delivery" ? Guid(root, "referenceId") : null, Guid(root, "reversalOfId")), ct);
                 return null;
             }
 
@@ -481,6 +484,26 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
             .Select(g => new CloudSalespersonRow(g.Key, Text(g.First(), "salespersonName") ?? "?", g.Sum(l => Amount(l, "quantity")),
                 g.Sum(l => Amount(l, "net")), g.Sum(l => Amount(l, "costAmount")))).ToList();
         return rows.Count == 0 ? Task.CompletedTask : gadgetStore.SetSalespeopleAsync(tenantId, branchId, saleId, at, rows, ct);
+    }
+
+    /// <summary>Who delivered, and what it cost (docs/SPRINT-54.md).</summary>
+    private Task DeliveryAsync(PendingInboxEvent e, Guid tenantId, Guid branchId, JsonElement root, CancellationToken ct)
+    {
+        if (Text(root, "type") != nameof(StockDocumentType.Delivery))
+        {
+            return Task.CompletedTask;
+        }
+
+        var at = Time(root, "postedAt") ?? e.OccurredAt;
+        if (Guid(root, "reversalOfId") is { } original)
+        {
+            return store.CancelDeliveryAsync(tenantId, branchId, original, at, ct);
+        }
+
+        var lines = Items(root, "movements").ToList();
+        var total = lines.Sum(m => decimal.Round(Amount(m, "quantityDelta") * Amount(m, "unitCost"), 2, MidpointRounding.AwayFromZero));
+        return store.FileDeliveryAsync(tenantId, branchId, new CloudDeliveryRow(Guid(root, "id") ?? e.AggregateId, e.SourceDeviceId, Text(root, "number") ?? string.Empty,
+            Text(root, "supplier"), Text(root, "reference"), Text(root, "notes"), Service(root), at, total, lines.Count, null), ct);
     }
 
     private Task MovementsAsync(PendingInboxEvent e, Guid tenantId, Guid branchId, JsonElement root, CancellationToken ct)

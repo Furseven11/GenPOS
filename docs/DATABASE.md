@@ -433,3 +433,11 @@ the date was added later), `closed_at` (taken out, removed or the delivery cance
 How much is left is **not stored**: it is worked out from the stock on hand and the movements. `stock_document_lines.expires_on` keeps the date of a draft.
 `sync.stock_rules.expiry_days` is the branch's warning (default 30). The counters write through `reporting.file_stock_expiry` and `sync.set_expiry_days`.
 The device migration reads the stock list from the server once more, for dates that an older version skipped (docs/SPRINT-51.md).
+
+**Sprint 54 (SQLite and PostgreSQL, migration `S54_Deliveries`)** — `reporting.deliveries` (PostgreSQL, row-level security): the heading of every delivery from a supplier, from a
+counter or the portal: number, supplier, their receipt number, area, when, `total`, `owed` (null: nobody recorded whether it was paid), `due_date`, `cancelled_at` and `seq`, its
+place in the stock list. Its items are the `stock_movements` with its id (`document_id`, now indexed). `branch_deliveries` (SQLite) is the branch's copy, which comes down with the
+stock list; nothing is uploaded from it. It is a projection: `reporting.settle_deliveries` works out `owed` again from `supplier_ledger` after every delivery, payment or
+cancellation, and that ledger is never changed. The counters write through `reporting.file_delivery` and `cancel_delivery`. The server migration fills the table from the stored
+uploads and the portal's own documents, and adds the missing `document_id` and `reversal_of_id` to older `supplier_ledger` lines. The device migration reads the stock list once
+more, to get the deliveries (docs/SPRINT-54.md).

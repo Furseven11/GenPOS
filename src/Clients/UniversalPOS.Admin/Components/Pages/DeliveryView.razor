@@ -1,0 +1,90 @@
+@page "/deliveries/{Id:guid}"
+@using UniversalPOS.Application.Reports
+@inject PortalDeliveriesHandler Handler
+
+<PageTitle>Delivery · TindahanMate</PageTitle>
+
+<a class="back" href="@Here.To(PortalMenu.Deliveries)"><Icon Name="arrow_back" /> Delivery report</a>
+@if (View is { } v)
+{
+    var d = v.Delivery;
+    var facts = $"{Fmt.Day(DateOnly.FromDateTime(d.ReceivedAt.DateTime))}, {d.ReceivedAt.ToString("h:mm tt", CultureInfo.InvariantCulture)} · {d.Branch} · {d.Number} · {d.Reference ?? "No receipt number"}";
+    <div class="page-head"><div><ServiceLine /><h1 class="page-title">@(d.Supplier ?? "No supplier")</h1><p class="muted">@facts</p></div></div>
+    <PopupHead Title="@(d.Supplier ?? "No supplier")" Size="wide">@facts</PopupHead>
+    <section class="card card--table delivery" data-popup-part>
+        @if (v.Cancelled is { } at) { <p class="alert alert--error">Cancelled on @Fmt.Day(DateOnly.FromDateTime(at.DateTime)). It is not counted in the report.</p> }
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th scope="col">Item</th><th scope="col" class="num">Received</th><th scope="col" class="num wide">Cost each</th><th scope="col" class="num">Total</th>@if (Expires) { <th scope="col" class="wide">Expires</th> }</tr></thead>
+                <tbody>
+                    @foreach (var l in d.Lines)
+                    {
+                        <tr>
+                            <td><strong>@l.Name</strong><div class="narrow muted small">@Fmt.Peso(l.UnitCost) each@(l.ExpiresOn is { } on ? $", expires {Fmt.Day(on)}" : string.Empty)</div></td>
+                            <td class="num">@FormNumbers.Text(l.Quantity) @l.Unit</td>
+                            <td class="num wide">@Fmt.Peso(l.UnitCost)</td>
+                            <td class="num">@Fmt.Peso(l.Total)</td>
+                            @if (Expires) { <td class="wide">@(l.ExpiresOn is { } day ? Fmt.Day(day) : "—")</td> }
+                        </tr>
+                    }
+                </tbody>
+                <tfoot><tr><th scope="row">Total</th><td></td><td class="wide"></td><td class="num">@Fmt.Peso(d.Total)</td>@if (Expires) { <td class="wide"></td> }</tr></tfoot>
+            </table>
+        </div>
+        <dl class="facts">
+            @if (v.Cancelled is null)
+            {
+                @if (d.Paid == DeliveryPaid.Unknown)
+                {
+                    <div><dt>Paid</dt><dd>Not recorded</dd></div>
+                }
+                else
+                {
+                    <div><dt>Paid</dt><dd>@Fmt.Peso(d.Total - d.StillToPay)</dd></div>
+                    <div><dt>Still to pay</dt><dd>@Fmt.Peso(d.StillToPay)@(d.DueOn is { } due ? $", due {Fmt.Day(due)}" : string.Empty)</dd></div>
+                }
+            }
+            <div><dt>Received on</dt><dd>@d.Place</dd></div>
+            @if (Here.Many) { <div><dt>Service</dt><dd>@BusinessAreas.Title(v.Service)</dd></div> }
+            @if (d.Notes is { } notes) { <div><dt>Note</dt><dd>@notes</dd></div> }
+        </dl>
+        <div class="button-row form-foot">
+            @if (d.OnPortal) { <a class="popup-delete" href="@Here.To($"stock/changes/{d.Id}")">@(v.Cancelled is null ? "Cancel it…" : "See the record")</a> }
+            <button type="button" class="btn btn-secondary" data-print><Icon Name="print" /> Print</button>
+            @if (d.SupplierId is { } supplier && d.StillToPay > 0) { <a class="btn btn-primary" href="@($"suppliers/{supplier}?paystore={v.Store.Id}#owed")">Record a payment</a> }
+        </div>
+    </section>
+}
+else if (NotFound)
+{
+    <h1 class="page-title">Delivery not found</h1>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
+
+    private PortalDeliveryView? View { get; set; }
+
+    private bool NotFound { get; set; }
+
+    private bool Expires => View!.Delivery.Lines.Any(l => l.ExpiresOn is not null);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            View = await Handler.FindAsync((await Auth).User.Actor(), Id);
+        }
+        catch (PortalNotFoundException)
+        {
+            NotFound = true;
+        }
+    }
+}
