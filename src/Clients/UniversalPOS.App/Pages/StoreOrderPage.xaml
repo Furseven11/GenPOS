@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             x:Class="UniversalPOS.App.Pages.StoreOrderPage"
+             x:DataType="vm:StoreOrderViewModel"
+             Title="{Binding PageTitle}">
+    <Grid>
+        <controls:StoreOrderView IsVisible="{Binding IsOpened}" MaximumWidthRequest="700" />
+        <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" Padding="16" IsVisible="{Binding NothingOpened}" />
+    </Grid>
+</ContentPage>

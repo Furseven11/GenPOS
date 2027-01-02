@@ -115,6 +115,13 @@ public static class DependencyInjection
         services.AddScoped<Food.SelfOrdering.KioskSetupHandler>();
         services.AddScoped<Food.RecipeHandler>();
 
+        // QR advance orders of the Store (docs/SPRINT-48.md)
+        services.TryAddSingleton<StoreOrders.StoreOrderSignal>();
+        services.AddScoped<StoreOrders.StoreHolds>();
+        services.AddScoped<StoreOrders.StoreOrderCatalog>();
+        services.AddScoped<StoreOrders.IStoreOrderCounter, StoreOrders.StoreOrderHandler>();
+        services.AddScoped<StoreOrders.StoreOrderDesk>();
+
         // Computers and gadgets (docs/SPRINT-14.md)
         services.AddScoped<Gadgets.SerialLedger>();
         services.AddScoped<Gadgets.GadgetSales>();
@@ -215,6 +222,7 @@ public static class DependencyInjection
         services.AddScoped<Portal.PortalDraftHandler>();
         services.AddScoped<Portal.PortalServiceSetupHandler>();
         services.AddScoped<Portal.PortalCounterSettingsHandler>();
+        services.AddScoped<Portal.PortalStoreOrdersHandler>();
         services.AddScoped<Portal.PortalPeopleHandler>();
         return services;
     }

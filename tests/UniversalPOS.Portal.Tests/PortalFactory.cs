@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.TestHost;
+using UniversalPOS.Admin.Portal;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
@@ -22,6 +24,7 @@ public sealed class PortalFactory : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseSetting("Portal:Limits:SignUpPerHour", "10000");
         builder.UseSetting("Portal:Limits:ReadsPerMinute", "1000000");
         builder.UseSetting("Test:AllAccounts", _database.ConnectionString);
+        builder.ConfigureTestServices(s => s.AddSingleton(new OrderAddress("order.test.example", hasRobotCheck: true)));
     }
 
     public Task InitializeAsync() => _database.StartAsync();

@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.Application;
 using UniversalPOS.Application.Devices;
 using UniversalPOS.Infrastructure;
 using UniversalPOS.Infrastructure.Postgres;
+using UniversalPOS.Cloud.Api.StoreOrders;
 using UniversalPOS.TestSupport;
 
 namespace UniversalPOS.Api.Tests;
@@ -14,6 +16,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly CloudTestDatabase _database = new();
     private ServiceProvider? _support;
+
+    /// <summary>The customers' address of QR orders (docs/SPRINT-48.md).</summary>
+    public const string OrderHost = "order.test.example";
 
     /// <summary>Generated per test run; never a real key.</summary>
     private static readonly string SigningKeyPem = UniversalPOS.Cloud.Api.Auth.DeviceTokenSigningKey.GeneratePem();
@@ -76,6 +81,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("RateLimits:EnrolPerMinute", "1000");
         builder.UseSetting("RateLimits:TokenPerMinute", "1000");
         builder.UseSetting("RateLimits:SyncPerMinute", "1000");
+        builder.UseSetting("RateLimits:OrdersPerNetwork", "1000"); // all tests come from one address
+        builder.UseSetting("Ordering:Host", OrderHost);
+        builder.UseSetting("Ordering:CopySeconds", "0");
+        builder.UseSetting("Ordering:Turnstile:SiteKey", "test");
+        builder.UseSetting("Ordering:Turnstile:SecretKey", "test");
+        builder.ConfigureTestServices(s => s.AddSingleton<IOrderHumanCheck, FakeOrderCheck>());
         foreach (var (key, value) in Settings)
         {
             builder.UseSetting(key, value);
@@ -98,6 +109,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             Directory.Delete(Pictures, true);
         }
     }
+}
+
+/// <summary>Cloudflare in the tests: whoever says so is a person.</summary>
+internal sealed class FakeOrderCheck : IOrderHumanCheck
+{
+    public const string Human = "human";
+
+    public Task<bool> PassedAsync(string? token, string? address, CancellationToken cancellationToken) => Task.FromResult(token == Human);
 }
 
 [CollectionDefinition(Name)]

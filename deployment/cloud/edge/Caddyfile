@@ -4,6 +4,7 @@
 #   /api/*      -> tm-api (devices)
 #   /updates/*  -> app update files in /srv/tindahanmate/updates (read-only)
 #   everything else -> tm-portal (owner portal)
+# https://order.fourseventechnology.com (ORDER_HOST, docs/SPRINT-48.md) is for customers and has only the ordering pages.
 {
 	admin off
 	auto_https off
@@ -11,6 +12,38 @@
 	log {
 		output stdout
 		format json
+	}
+}
+
+# The customers' ordering address: its four kinds of pages and nothing else. No owner portal, no device API, no updates.
+http://{$ORDER_HOST:order.invalid}:8080 {
+	@ordering path / /s/* /o/* /a/*
+	handle @ordering {
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy tm-api:8080 {
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+
+	handle_errors {
+		header {
+			Cache-Control "no-store"
+			Retry-After 60
+			-Server
+		}
+		respond "The ordering page is not available right now. Please try again in a moment." 503
+	}
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
 	}
 }
 

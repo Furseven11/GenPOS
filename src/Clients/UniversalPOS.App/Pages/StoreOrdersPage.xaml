@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             x:Class="UniversalPOS.App.Pages.StoreOrdersPage"
+             x:DataType="vm:StoreOrdersViewModel"
+             Title="QR orders">
+    <ContentPage.Resources>
+        <Style x:Key="TabText" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="BorderWidth" Value="0" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="MinimumHeightRequest" Value="46" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="LineBreakMode" Value="NoWrap" />
+        </Style>
+        <DataTemplate x:Key="OrderCard" x:DataType="vm:StoreOrderCard">
+            <Border Style="{StaticResource Card}" Padding="14,10">
+                <Border.Triggers>
+                    <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                        <Setter Property="Stroke" Value="{StaticResource Primary}" />
+                        <Setter Property="BackgroundColor" Value="{StaticResource PrimarySoft}" />
+                    </DataTrigger>
+                </Border.Triggers>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:StoreOrdersViewModel}}, x:DataType=vm:StoreOrdersViewModel}"
+                                          CommandParameter="{Binding .}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Label Text="{Binding Row.Code}" FontFamily="InterExtraBold" FontSize="20" MinimumWidthRequest="46" TextColor="{StaticResource Heading}" VerticalOptions="Center" LineBreakMode="NoWrap" />
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                        <Label Text="{Binding Row.Name}" FontFamily="InterSemiBold" FontSize="15" MaxLines="1" LineBreakMode="TailTruncation" />
+                        <Label Text="{Binding Row.PickUp}" Style="{StaticResource Caption}" />
+                        <Label Text="{Binding Note}" FontFamily="InterSemiBold" FontSize="14" TextColor="{StaticResource Muted}">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding IsWarning}" Value="True">
+                                    <Setter Property="TextColor" Value="{StaticResource WarningText}" />
+                                </DataTrigger>
+                                <DataTrigger TargetType="Label" Binding="{Binding IsGood}" Value="True">
+                                    <Setter Property="TextColor" Value="{StaticResource SuccessText}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="2" VerticalOptions="Center">
+                        <Label Text="{Binding TotalText}" FontFamily="InterBold" FontSize="16" TextColor="{StaticResource Heading}" HorizontalTextAlignment="End" LineBreakMode="NoWrap" />
+                        <Label Text="{Binding ItemsText}" Style="{StaticResource Caption}" HorizontalTextAlignment="End" />
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <Grid x:Name="Root">
+        <Grid x:Name="ListPane" RowDefinitions="Auto,*,Auto">
+            <Grid ColumnDefinitions="*,*" BackgroundColor="{StaticResource CardBackground}">
+                <Button Text="New and held" Style="{StaticResource TabText}" Command="{Binding ShowTabCommand}" CommandParameter="open">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding ShowOpen}" Value="True">
+                            <Setter Property="TextColor" Value="{StaticResource Primary}" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
+                <BoxView HeightRequest="3" Color="{StaticResource Primary}" VerticalOptions="End" IsVisible="{Binding ShowOpen}" />
+                <Button Grid.Column="1" Text="Finished today" Style="{StaticResource TabText}" Command="{Binding ShowTabCommand}" CommandParameter="finished">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding ShowFinished}" Value="True">
+                            <Setter Property="TextColor" Value="{StaticResource Primary}" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
+                <BoxView Grid.Column="1" HeightRequest="3" Color="{StaticResource Primary}" VerticalOptions="End" IsVisible="{Binding ShowFinished}" />
+            </Grid>
+            <ScrollView Grid.Row="1">
+                <VerticalStackLayout Spacing="10" Padding="12">
+                    <Border BackgroundColor="{StaticResource WarningSoft}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="12,10" IsVisible="{Binding HasNotice}">
+                        <Label Text="{Binding Notice}" FontSize="14" TextColor="{StaticResource WarningText}" />
+                    </Border>
+                    <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" FontSize="15" IsVisible="{Binding HasError}" />
+                    <VerticalStackLayout Spacing="10" IsVisible="{Binding ShowOpen}">
+                        <Label Text="{Binding NewTitle}" FontFamily="InterBold" FontSize="15" TextColor="{StaticResource Heading}" IsVisible="{Binding HasNew}" />
+                        <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding New}" BindableLayout.ItemTemplate="{StaticResource OrderCard}" />
+                        <Label Text="{Binding HeldTitle}" FontFamily="InterBold" FontSize="15" TextColor="{StaticResource Heading}" IsVisible="{Binding HasHeld}" />
+                        <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Held}" BindableLayout.ItemTemplate="{StaticResource OrderCard}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowFinished}" BindableLayout.ItemsSource="{Binding Finished}" BindableLayout.ItemTemplate="{StaticResource OrderCard}" />
+                    <Label Text="{Binding EmptyText}" Style="{StaticResource Caption}" FontSize="15" HorizontalTextAlignment="Center" Margin="0,24" IsVisible="{Binding IsEmpty}" />
+                </VerticalStackLayout>
+            </ScrollView>
+            <Border Grid.Row="2" StrokeThickness="0" BackgroundColor="{StaticResource CardBackground}" Padding="16,10" IsVisible="{Binding CanPause}">
+                <Button Text="{Binding PauseText}" Style="{StaticResource SecondaryButton}" Command="{Binding PauseCommand}" IsEnabled="{Binding IsNotBusy}" />
+            </Border>
+        </Grid>
+        <Border x:Name="OrderPane" Grid.Column="1" Style="{StaticResource Card}" Padding="0" Margin="0,12,12,12" IsVisible="False">
+            <controls:StoreOrderView BindingContext="{Binding Order}" />
+        </Border>
+    </Grid>
+</ContentPage>

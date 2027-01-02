@@ -45,6 +45,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.Transfer, typeof(TransferPage));
         Routing.RegisterRoute(Routes.ServiceMove, typeof(ServiceMovePage));
         Routing.RegisterRoute(Routes.Serials, typeof(SerialsPage));
+        Routing.RegisterRoute(Routes.StoreOrder, typeof(StoreOrderPage));
         Routing.RegisterRoute(Routes.Jobs, typeof(JobsPage));
         Routing.RegisterRoute(Routes.Job, typeof(JobPage));
         Routing.RegisterRoute(Routes.Quotations, typeof(QuotationsPage));
@@ -112,6 +113,7 @@ public partial class AppShell : Shell
         ServiceTool.Receive => typeof(StockDocumentPage),
         ServiceTool.Sales => typeof(SalesPage),
         ServiceTool.Stock => typeof(StockPage),
+        ServiceTool.Orders when service.Area == BusinessArea.Store => typeof(StoreOrdersPage),
         ServiceTool.Orders when service.Area == BusinessArea.FastFood => typeof(ReadyListPage),
         _ => typeof(ServiceToolPage),
     };

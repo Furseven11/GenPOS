@@ -207,6 +207,9 @@ public static class MauiProgram
         AddScreen<OpenSackPage, OpenSackViewModel>(services);
         AddScreen<TillPage, TillViewModel>(services);
         AddScreen<FastOrderPage, TillViewModel>(services);
+        services.AddTransient<StoreOrderPage>();
+        services.AddTransient<StoreOrderViewModel>();
+        AddScreen<StoreOrdersPage, StoreOrdersViewModel>(services);
         AddScreen<ReadyListPage, ReadyListViewModel>(services);
         AddScreen<FastSetupPage, FastSetupViewModel>(services);
         AddScreen<MenuBoardPage, MenuBoardViewModel>(services);

@@ -15,6 +15,7 @@ services:
     container_name: tm-beta-api
     environment:
       Proxy__Trusted: "172.30.20.250"
+      AllowedHosts: "pos-beta.fourseventechnology.com;${ORDER_HOST:-};localhost;127.0.0.1"
     # On the server itself only, for tm-beta.sh's check. Devices use the https address.
     ports: !override
       - "127.0.0.1:5182:8080"
@@ -27,6 +28,7 @@ services:
       Proxy__Trusted: "172.30.20.250"
       Portal__PublicUrl: "https://pos-beta.fourseventechnology.com/"
       Portal__TestCopy: "BETA"
+      AllowedHosts: "pos-beta.fourseventechnology.com;localhost;127.0.0.1"
       # The Beta copy never opens to the public and never writes to anyone.
       Portal__SignUpOpen: "false"
       Portal__Smtp__User: ""

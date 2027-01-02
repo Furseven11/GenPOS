@@ -26,6 +26,7 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
     }
 
     private bool _openOrders;
+    private Guid? _storeOrder;
     private (Guid? Quotation, Guid? Reservation, Guid? Job) _agreed;
 
     /// <summary>From this width the products and the sale sit side by side.</summary>
@@ -85,6 +86,7 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
     public TillPage(TillViewModel viewModel)
     {
         Resources.Add("InvertedBoolConverter", new CommunityToolkit.Maui.Converters.InvertedBoolConverter());
+        Resources.Add("IsNotNullConverter", new CommunityToolkit.Maui.Converters.IsNotNullConverter());
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
         _viewModel.PropertyChanged += OnViewModelChanged;
@@ -101,6 +103,7 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
         _openOrders = query.TryGetValue(Routes.PanelParameter, out var panel) && panel is string p && p == Routes.OrdersPanel;
         Guid? Id(string key) => query.TryGetValue(key, out var value) && value is Guid id ? id : null;
         _agreed = (Id(Routes.QuotationParameter), Id(Routes.ReservationParameter), Id(Routes.JobParameter));
+        _storeOrder = Id(Routes.StoreOrderParameter);
     }
 
     protected override async void OnAppearing()
@@ -119,6 +122,12 @@ public partial class TillPage : ContentPage, IQueryAttributable, IGoesBack
             var (quotation, reservation, job) = _agreed;
             _agreed = default;
             await _viewModel.OpenAgreedAsync(quotation, reservation, job);
+        }
+
+        if (_storeOrder is { } order)
+        {
+            _storeOrder = null;
+            await _viewModel.OpenStoreOrderAsync(order);
         }
     }
 

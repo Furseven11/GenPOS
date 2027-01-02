@@ -312,6 +312,21 @@ public sealed partial class PortalSignUpTests(PortalFactory factory)
     public void Addresses_of_one_connection_count_together(string address, string key) =>
         PortalRateLimits.Client(IPAddress.Parse(address)).ShouldBe(key);
 
+    /// <summary>"__Host-": another site of the same domain, such as the customers' ordering page, can't set one of these (docs/SPRINT-48.md).</summary>
+    [Fact]
+    public async Task Over_https_the_cookies_belong_to_this_exact_address_and_other_names_are_refused()
+    {
+        await using var portal = OpenPortal(new Mailbox()).WithWebHostBuilder(b => b.UseSetting("AllowedHosts", "localhost;pos.test.example"));
+        var client = Client(portal);
+        var page = await client.GetAsync("/signup");
+        page.Headers.GetValues("Set-Cookie").ShouldContain(c => c.StartsWith("__Host-tm_portal_form=", StringComparison.Ordinal) && c.Contains("path=/;", StringComparison.Ordinal) && c.Contains("secure", StringComparison.Ordinal));
+        var started = await StartAsync(client, NewEmail());
+        started.Headers.GetValues("Set-Cookie").ShouldContain(c => c.StartsWith("__Host-tm_signup=", StringComparison.Ordinal));
+
+        using var elsewhere = new HttpRequestMessage(HttpMethod.Get, "https://order.test.example/login");
+        (await client.SendAsync(elsewhere)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
     private WebApplicationFactory<Program> OpenPortal(Mailbox mails) => factory.WithWebHostBuilder(b =>
     {
         foreach (var (key, value) in new Dictionary<string, string>

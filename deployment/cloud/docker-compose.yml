@@ -49,6 +49,12 @@ services:
       Database__ApplyMigrationsOnStartup: "false"
       # Step 4: believe X-Forwarded-For/-Proto only from tm-edge's fixed address.
       Proxy__Trusted: "172.30.10.250"
+      # Answers only to its own names: the internet address, the customers' ordering address and the LAN address.
+      AllowedHosts: "${PUBLIC_HOST:-pos.fourseventechnology.com};${ORDER_HOST:-};${LAN_BIND};localhost;127.0.0.1"
+      # Customers' QR orders (docs/SPRINT-48.md). Off unless the address and both Turnstile keys are set.
+      Ordering__Host: "${ORDER_HOST:-}"
+      Ordering__Turnstile__SiteKey: "${TURNSTILE_SITE_KEY:-}"
+      Ordering__Turnstile__SecretKey: "${TURNSTILE_SECRET_KEY:-}"
       Logs__Path: /logs
       Pictures__Path: /pictures
     volumes:
@@ -103,6 +109,9 @@ services:
       Portal__Turnstile__SiteKey: "${TURNSTILE_SITE_KEY:-}"
       Portal__Turnstile__SecretKey: "${TURNSTILE_SECRET_KEY:-}"
       Portal__UpdatesPath: /updates
+      # Answers only to its own names, never to the customers' ordering address. That address is printed on the QR posters.
+      AllowedHosts: "${PUBLIC_HOST:-pos.fourseventechnology.com};${LAN_BIND};localhost;127.0.0.1"
+      Portal__OrderHost: "${ORDER_HOST:-}"
       Logs__Path: /logs
       Pictures__Path: /pictures
     volumes:
@@ -230,6 +239,9 @@ services:
         condition: service_started
       tm-portal:
         condition: service_started
+    environment:
+      # Empty = no ordering address; "order.invalid" is a name that can never exist.
+      ORDER_HOST: "${ORDER_HOST:-order.invalid}"
     volumes:
       - ./edge/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./edge/pages:/srv/pages:ro
@@ -256,7 +268,7 @@ services:
     command: ["tunnel", "--no-autoupdate", "run"]
     environment:
       # Made in the Cloudflare dashboard (Zero Trust > Networks > Tunnels). Public hostname
-      # pos.fourseventechnology.com -> http://tm-edge:8080. Secret: .env only.
+      # pos.fourseventechnology.com -> http://tm-edge:8080, and the same for order.fourseventechnology.com (QR orders). Secret: .env only.
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     networks: [tm-net]
     mem_limit: 128m

@@ -63,7 +63,8 @@ public sealed class LastPieceDesk(IServiceScopeFactory scopes, TimeProvider time
 
     /// <param name="paying">A sale waits for the answer: always asked, also when the cart on the screen changed meanwhile.</param>
     /// <returns>No answer in time: null. Skipped: a newer question of this till took its place.</returns>
-    internal async Task<(StockHoldResponse? Answer, bool Skipped)> AskAsync(ILastPieceDecider decider, IReadOnlyList<StockHoldItem> items, bool paying, CancellationToken ct)
+    internal async Task<(StockHoldResponse? Answer, bool Skipped)> AskAsync(ILastPieceDecider decider, IReadOnlyList<StockHoldItem> items, bool paying, CancellationToken ct,
+        Guid? storeOrder = null)
     {
         var mine = Interlocked.Increment(ref _newest);
         if (Interlocked.Read(ref _failedAt) is not 0 and var failed && time.GetElapsedTime(failed) < OfflinePause)
@@ -96,7 +97,7 @@ public sealed class LastPieceDesk(IServiceScopeFactory scopes, TimeProvider time
             }
 
             _holding |= items.Count > 0;
-            var answer = await decider.HoldAsync(new StockHoldRequest(items, sold), limit.Token);
+            var answer = await decider.HoldAsync(new StockHoldRequest(items, sold, storeOrder), limit.Token);
             _holding = items.Count > 0;
             Interlocked.Exchange(ref _failedAt, 0);
             lock (_lock)
@@ -170,22 +171,24 @@ public sealed class LastPieceCheck(
     IAppSettingsRepository settings,
     IStockRepository stock,
     LastPieceDesk desk,
+    StoreOrders.StoreHolds storeHolds,
     IDeviceCredentialVault? vault = null,
     ILastPieceDecider? decider = null)
 {
     /// <summary>For the cart on the screen; call it after every change, also when the cart is empty.</summary>
-    public async Task<LastPieceOutcome> WatchCartAsync(PricedCart? cart, CancellationToken cancellationToken = default)
+    /// <param name="storeOrder">The QR order the cart came from: what it holds is for this cart.</param>
+    public async Task<LastPieceOutcome> WatchCartAsync(PricedCart? cart, CancellationToken cancellationToken = default, Guid? storeOrder = null)
     {
         var actor = authorization.RequireSignedIn();
-        return await CheckAsync(actor.BranchId, (cart?.Lines ?? []).GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.Sum(l => l.QuantityInBase)), Names(cart),
+        return await CheckAsync(actor, storeOrder, (cart?.Lines ?? []).GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.Sum(l => l.QuantityInBase)), Names(cart),
             cart?.Places ?? new Dictionary<Guid, Domain.Catalog.BusinessArea>(), paying: false, cancellationToken);
     }
 
     internal Task<LastPieceOutcome> BeforeSaleAsync(Actor actor, IReadOnlyList<SaleLineDraft> lines, IReadOnlyDictionary<Guid, BusinessArea> places,
-        CancellationToken ct)
+        Guid? storeOrder, CancellationToken ct)
     {
         var goods = lines.Where(l => l.TracksStock).ToList();
-        return CheckAsync(actor.BranchId, goods.GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.Sum(l => l.QuantityInBase.Value)),
+        return CheckAsync(actor, storeOrder, goods.GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.Sum(l => l.QuantityInBase.Value)),
             goods.GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.First().Name), places, paying: true, ct);
     }
 
@@ -199,7 +202,7 @@ public sealed class LastPieceCheck(
         }
     }
 
-    private async Task<LastPieceOutcome> CheckAsync(Guid branchId, Dictionary<Guid, decimal> wanted, IReadOnlyDictionary<Guid, string> names,
+    private async Task<LastPieceOutcome> CheckAsync(Actor actor, Guid? storeOrder, Dictionary<Guid, decimal> wanted, IReadOnlyDictionary<Guid, string> names,
         IReadOnlyDictionary<Guid, BusinessArea> places, bool paying, CancellationToken ct)
     {
         var rules = decider is null ? LastPieceRules.Off : await LastPieceSettingsHandler.ReadAsync(settings, ct);
@@ -209,8 +212,9 @@ public sealed class LastPieceCheck(
         }
 
         // An item without any stock record is not counted by this store, so it can't run out.
-        var onHand = wanted.Count == 0 ? [] : (await stock.ListAtAsync(branchId, places, ct)).ToDictionary(b => b.Key, b => b.Value.OnHand.Value);
-        var almostOut = wanted.Where(w => w.Value > 0 && onHand.TryGetValue(w.Key, out var have) && have - w.Value < rules.AlmostOut)
+        var onHand = wanted.Count == 0 ? [] : (await stock.ListAtAsync(actor.BranchId, places, ct)).ToDictionary(b => b.Key, b => b.Value.OnHand.Value);
+        var held = onHand.Count == 0 ? null : await storeHolds.ReadAsync(actor.DeviceId, storeOrder, ct);
+        var almostOut = wanted.Where(w => w.Value > 0 && onHand.TryGetValue(w.Key, out var have) && have - held!.GetValueOrDefault((w.Key, places[w.Key])) - w.Value < rules.AlmostOut)
             .Take(StockHoldRequest.MaxItems).Select(w => new StockHoldItem(w.Key, w.Value, places[w.Key].ToString())).ToList();
         if (almostOut.Count == 0)
         {
@@ -222,7 +226,7 @@ public sealed class LastPieceCheck(
         bool skipped;
         try
         {
-            (answer, skipped) = await desk.AskAsync(decider, almostOut, paying, ct);
+            (answer, skipped) = await desk.AskAsync(decider, almostOut, paying, ct, storeOrder);
         }
         catch (CloudRequestException ex) when (ex.StatusCode == 404)
         {

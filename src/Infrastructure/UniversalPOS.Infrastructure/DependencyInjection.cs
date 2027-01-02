@@ -84,6 +84,11 @@ public static class DependencyInjection
             c.BaseAddress = apiBaseUrl;
             c.Timeout = CloudPhoneMenuClient.Timeout;
         }).AddHttpMessageHandler<DeviceAuthHandler>();
+        services.AddHttpClient<CloudStoreOrderClient>(c =>
+        {
+            c.BaseAddress = apiBaseUrl;
+            c.Timeout = CloudStoreOrderClient.Timeout;
+        }).AddHttpMessageHandler<DeviceAuthHandler>();
         return services;
     }
 
@@ -92,6 +97,7 @@ public static class DependencyInjection
     {
         services.AddSingleton(options);
         services.AddSingleton<SelfOrdering.SelfOrderServer>();
+        services.AddSingleton<StoreOrders.StoreOrderConnection>();
         services.AddSingleton<SelfOrdering.KioskTillClient>();
         services.AddSingleton<SelfOrdering.KioskGateway>();
         return services;

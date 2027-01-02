@@ -324,6 +324,11 @@ Device: only the setting `sync.stock_rules` in `app_settings`.
 per store, type, supplier, reference, reason, notes, posted_at, posted_by, reversal_of_id unique). Its lines are the `reporting.stock_movements` with its id as
 `document_id` and no device. Added only, never changed.
 
+**Sprint 48 QR orders (migration `S48_StoreOrders` in both databases, docs/SPRINT-48.md)** — PostgreSQL, all forced RLS: `sync.order_branches` (settings per branch, row_version),
+`sync.order_posters` (branch, name, link code, enabled), `sync.order_links` (hash of an order's link, poster, device, sent_at; 30 days, no name and no items), `sync.order_holds` (what
+accepted orders hold now, replaced as one list per device). Device: `store_orders` on the ordering counter only, never uploaded; the name and number are erased 2 hours after the
+order ends, the rest after 30 days.
+
 **Sync & config (device)** — `sync_outbox` **S1** · `sync_inbox` **S1** · `sync_conflicts` **S1** ·
 `sync_cursors` **S1** · `document_sequences` **S1** (branch, terminal, doc type, prefix, next_value) ·
 `app_settings` **S1**.

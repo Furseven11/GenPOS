@@ -906,3 +906,13 @@ form[data-picking] > :not([data-picker]), .popup:has(form[data-picking]) .popup-
 .service:has(:checked) { border-color: var(--tm-primary); background: var(--tm-surface-soft); }
 @media (max-width: 480px) { .service-pick { grid-template-columns: minmax(0, 1fr); } }
 .field--set:has(.service-pick) > legend { padding: 0; }
+
+/* QR orders (docs/SPRINT-48.md) */
+button.switch { border: 0; padding: 0; cursor: pointer; display: block; }
+button.switch[aria-checked="true"] { background: var(--tm-primary); }
+button.switch[aria-checked="true"]::after { transform: translateX(16px); }
+.switch-note { flex-basis: 100%; font-weight: 400; }
+.popup-more { display: flex; align-items: center; justify-content: space-between; gap: var(--tm-space-3); padding-top: var(--tm-space-3); border-top: 1px solid var(--tm-border); font-size: var(--tm-text-sm); }
+.table .row-action { text-align: right; white-space: nowrap; }
+.warn { color: var(--tm-warning-text); }
+.error-text { color: var(--tm-error); font-weight: 500; }

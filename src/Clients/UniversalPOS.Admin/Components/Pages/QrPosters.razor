@@ -1,0 +1,157 @@
+@page "/qr-orders/{BranchId:guid}"
+@inject PortalStoreOrdersHandler Handler
+@inject OrderAddress Address
+@inject NavigationManager Nav
+
+@if (Branch is null)
+{
+    if (NotFound)
+    {
+        <a class="back" href="qr-orders"><Icon Name="arrow_back" /> QR orders</a>
+        <h1 class="page-title">Branch not found</h1>
+    }
+
+    return;
+}
+
+<PageTitle>QR posters · TindahanMate</PageTitle>
+
+<a class="back" href="qr-orders"><Icon Name="arrow_back" /> QR orders</a>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">QR posters of @Branch.Name</h1>
+        <p class="muted">Every poster has its own link. If one is misused, turn off only that one.</p>
+    </div>
+    <a class="btn btn-primary" href="@($"{Here}?add=1")" data-keep-place="true"><Icon Name="add" /> Add a poster</a>
+</div>
+
+@if (Error is not null && !Adding) { <p class="alert alert--error" role="alert">@Error</p> }
+@if (!Branch.Settings.Enabled)
+{
+    <p class="alert alert--info" role="status">This branch takes no QR orders now, so no poster works. <a href="@($"qr-orders?edit={BranchId}")">Switch it on</a></p>
+}
+
+<section class="card">
+    @if (Branch.Posters.Count == 0)
+    {
+        <p class="empty">No poster yet. Add one for each place, such as Door, Counter or Facebook page.</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+        <table class="table setup">
+            <thead><tr><th scope="col">Poster</th><th scope="col" class="wide">Link ends in</th><th scope="col" class="wide">Orders, last 30 days</th><th scope="col">Working</th><th scope="col"><span class="sr-only">Print</span></th></tr></thead>
+            <tbody>
+                @foreach (var p in Branch.Posters)
+                {
+                    <tr class="@(Done == p.Id.ToString() ? "fresh" : null)">
+                        <td><strong class="@(p.Enabled ? null : "muted")">@p.Name</strong>
+                            <div class="narrow muted small">Link ends in @p.Ending<br />@Fmt.Count(p.OrdersLast30Days) orders, last 30 days</div></td>
+                        <td class="wide">@p.Ending</td>
+                        <td class="wide">@Fmt.Count(p.OrdersLast30Days)</td>
+                        <td><form method="post" action="@Here" @formname="@($"switch-{p.Id}")" @onsubmit="() => SwitchAsync(p)">
+                                <AntiforgeryToken />
+                                <input type="hidden" name="on" value="@(p.Enabled ? "" : "1")" />
+                                <button type="submit" class="switch" role="switch" aria-checked="@(p.Enabled ? "true" : "false")" aria-label="@p.Name works"></button>
+                            </form></td>
+                        <td class="row-action">@if (!p.Enabled) { <span class="small error-text">Turned off</span> }
+                            else if (Address.IsReady) { <a class="btn btn-secondary" href="@($"{Here}/{p.Id}/print")" target="_blank">Print</a> }</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        </div>
+    }
+</section>
+
+@if (!Address.IsReady) { <p class="alert alert--info" role="status">The address for customers is not set up on the server yet. Posters can be printed after that.</p> }
+<p class="alert alert--info">A poster that is turned off stops at once. Orders already sent from it stay. The same ending is printed at the bottom of the poster, so you know which paper to take down.</p>
+
+@if (Adding)
+{
+    <dialog class="popup" open data-popup-page="@Here" aria-labelledby="popup-title">
+    <form method="post" @formname="add-poster" @onsubmit="AddAsync">
+        <fieldset class="popup-frame">
+        <AntiforgeryToken />
+        <input type="hidden" name="id" value="@(Typed("id") ?? Guid.CreateVersion7().ToString())" />
+        <div class="popup-head">
+            <div><h2 class="card-title" id="popup-title">Add a poster</h2><p>@Branch.Name</p></div>
+            <button type="button" class="popup-close" data-popup-close aria-label="Close"><Icon Name="close" /></button>
+        </div>
+        <div class="popup-body">
+            @if (Error is not null) { <p class="alert alert--error" role="alert">@Error</p> }
+            <label class="field"><span class="field-label">Where it hangs</span>
+                <input name="name" class="input" maxlength="@UniversalPOS.Domain.StoreOrders.StoreOrderSettings.MaxPosterName" value="@Typed("name")" placeholder="Such as Door, Counter or Facebook page" data-popup-first required autocomplete="off" /></label>
+        </div>
+        <div class="popup-foot">
+            <button type="button" class="btn btn-secondary" data-popup-close>Cancel</button>
+            <button type="submit" class="btn btn-primary" data-popup-enter>Add</button>
+        </div>
+        </fieldset>
+    </form>
+    </dialog>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [Parameter]
+    public Guid BranchId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "add")]
+    private string? Add { get; set; }
+
+    [SupplyParameterFromQuery(Name = "done")]
+    private string? Done { get; set; }
+
+    private PortalOrderBranch? Branch { get; set; }
+
+    private string? Error { get; set; }
+
+    private bool Adding => Add is not null;
+
+    private string Here => $"qr-orders/{BranchId}";
+
+    private bool NotFound { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Branch = await Handler.GetAsync((await Auth).User.Actor(), BranchId);
+        }
+        catch (PortalNotFoundException)
+        {
+            NotFound = true;
+        }
+    }
+
+    private string? Typed(string key) => HttpMethods.IsPost(Http.Request.Method) && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
+
+    private Task AddAsync()
+    {
+        var id = Guid.TryParse(Typed("id"), out var found) ? found : Guid.Empty;
+        return DoAsync(actor => Handler.AddPosterAsync(actor, BranchId, id, Typed("name")), id);
+    }
+
+    private Task SwitchAsync(PortalPoster poster) => DoAsync(actor => Handler.SwitchPosterAsync(actor, BranchId, poster.Id, Typed("on") is not null), poster.Id);
+
+    private async Task DoAsync(Func<PortalActor, Task> work, Guid poster)
+    {
+        try
+        {
+            await work((await Auth).User.Actor());
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+            return;
+        }
+
+        Nav.NavigateTo($"{Here}?done={poster}");
+    }
+}

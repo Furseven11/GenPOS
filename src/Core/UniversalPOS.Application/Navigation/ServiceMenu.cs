@@ -25,7 +25,7 @@ public sealed record MenuTool(ServiceTool Tool, string Title, string Route, IRea
     public string Short => Tool switch
     {
         ServiceTool.Receive => "Receive",
-        ServiceTool.Orders => "Orders",
+        ServiceTool.Orders when Title != "QR orders" => "Orders",
         _ => Title,
     };
 
@@ -48,7 +48,7 @@ public sealed record MenuService(string Key, string Title, BusinessArea? Area, I
 /// </summary>
 public static class ServiceMenu
 {
-    public static MenuService Store { get; } = Service("store", BusinessArea.Store, null);
+    public static MenuService Store { get; } = Service("store", BusinessArea.Store, "QR orders", Permissions.SalesSell);
 
     public static MenuService Carinderia { get; } = Service("carinderia", BusinessArea.Carinderia, "Orders", Permissions.FoodOrders, Permissions.SalesSell);
 
@@ -96,7 +96,7 @@ public static class ServiceMenu
         _ => "e.g. Bear Brand 33g",
     };
 
-    private static MenuService Service(string key, BusinessArea area, string? orders, params string[] ordersPermissions)
+    private static MenuService Service(string key, BusinessArea area, string orders, params string[] ordersPermissions)
     {
         List<MenuTool> tools =
         [
@@ -104,15 +104,11 @@ public static class ServiceMenu
             new(ServiceTool.Categories, "Categories", $"{key}-categories", [Permissions.CatalogManage]),
             new(ServiceTool.Receive, "Receive delivery", $"{key}-receive", [Permissions.InventoryReceive]),
             new(ServiceTool.Stock, "Stock", $"{key}-stock", [Permissions.InventoryView]),
+            new(ServiceTool.Orders, orders, $"{key}-orders", ordersPermissions),
+            new(ServiceTool.Sales, "Sales", $"{key}-sales", [Permissions.SalesSell]),
+            new(ServiceTool.Reports, "Reports", $"{key}-reports", [Permissions.ReportsView]),
+            new(ServiceTool.Settings, "Settings", $"{key}-settings", SettingsPermissions(area)),
         ];
-        if (orders is not null)
-        {
-            tools.Add(new(ServiceTool.Orders, orders, $"{key}-orders", ordersPermissions));
-        }
-
-        tools.Add(new(ServiceTool.Sales, "Sales", $"{key}-sales", [Permissions.SalesSell]));
-        tools.Add(new(ServiceTool.Reports, "Reports", $"{key}-reports", [Permissions.ReportsView]));
-        tools.Add(new(ServiceTool.Settings, "Settings", $"{key}-settings", SettingsPermissions(area)));
         return new MenuService(key, BusinessAreas.Title(area), area, tools);
     }
 

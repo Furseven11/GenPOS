@@ -163,9 +163,9 @@ public sealed class RememberedDeviceService(
     private static string Hash(string? value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value ?? string.Empty)));
 
     /// <summary>One per owner, so two owners can share a computer.</summary>
-    private static string CookieName(PortalUser user) => "tm_portal_device_" + user.Id.ToString("N");
+    private string CookieName(PortalUser user) => PortalCookies.Name("tm_portal_device_" + user.Id.ToString("N"), Secure);
 
-    private static string? IdIn(HttpContext http, PortalUser user) => http.Request.Cookies[CookieName(user)]?.Split('.')[0];
+    private string? IdIn(HttpContext http, PortalUser user) => http.Request.Cookies[CookieName(user)]?.Split('.')[0];
 
     private CookieOptions Cookie(DateTimeOffset? ends) =>
         new() { HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = Secure, Path = "/", Expires = ends };

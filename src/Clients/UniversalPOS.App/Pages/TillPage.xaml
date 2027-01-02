@@ -8,6 +8,7 @@
              xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              x:Class="UniversalPOS.App.Pages.TillPage"
              xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
+             xmlns:ui="clr-namespace:UniversalPOS.App.Services.Ui"
              xmlns:pages="clr-namespace:UniversalPOS.App.Pages"
              x:DataType="vm:TillViewModel"
              Title="{Binding PageTitle}">
@@ -157,8 +158,22 @@
         </DataTemplate>
     </ContentPage.Resources>
 
-    <Grid>
-    <Grid x:Name="Root" ColumnDefinitions="3*,2*" RowDefinitions="*" ColumnSpacing="16" RowSpacing="12" Padding="{OnIdiom Phone=10, Default=16}">
+    <Grid RowDefinitions="Auto,*">
+    <!-- A new QR order, on the counter that gets them (docs/SPRINT-48.md). -->
+    <Grid IsVisible="{Binding ShowTiles}">
+        <Border BindingContext="{x:Static ui:AppChrome.Current}" x:DataType="ui:AppChrome" BackgroundColor="{StaticResource PrimarySoft}" Stroke="{StaticResource Primary}" StrokeThickness="1"
+                StrokeShape="RoundRectangle 10" Padding="12,8" Margin="{OnIdiom Phone='10,10,10,0', Default='16,12,16,0'}"
+                IsVisible="{Binding FirstStoreOrder, Converter={StaticResource IsNotNullConverter}}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <VerticalStackLayout VerticalOptions="Center">
+                    <Label Text="{Binding FirstStoreOrderTitle}" FontFamily="InterBold" FontSize="15" TextColor="{StaticResource Heading}" />
+                    <Label Text="{Binding FirstStoreOrderDetail}" FontSize="14" TextColor="{StaticResource Muted}" MaxLines="1" LineBreakMode="TailTruncation" />
+                </VerticalStackLayout>
+                <Button Grid.Column="1" Text="Open" MinimumHeightRequest="42" Padding="18,4" VerticalOptions="Center" LineBreakMode="NoWrap" Command="{Binding OpenFirstStoreOrderCommand}" />
+            </Grid>
+        </Border>
+    </Grid>
+    <Grid x:Name="Root" Grid.Row="1" ColumnDefinitions="3*,2*" RowDefinitions="*" ColumnSpacing="16" RowSpacing="12" Padding="{OnIdiom Phone=10, Default=16}">
 
         <!-- ===== Cart (right-hand card on wide screens) ===== -->
         <Border x:Name="CartPane" Grid.Column="1" Style="{StaticResource Card}" Padding="{OnIdiom Phone=10, Default=14}">
@@ -244,6 +259,9 @@
                         </VerticalStackLayout>
                     </Border>
                     <!-- What is being sold from a quotation, reservation or repair (docs/SPRINT-14.md) -->
+                    <Border BackgroundColor="{StaticResource PrimarySoft}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="10,8" IsVisible="{Binding HasStoreOrderTag}">
+                        <Label Text="{Binding StoreOrderTag}" FontFamily="InterBold" FontSize="15" TextColor="{StaticResource Primary}" />
+                    </Border>
                     <Border Style="{StaticResource SoftPanel}" IsVisible="{Binding HasAgreedText}" Padding="10,8">
                         <Label Text="{Binding AgreedText}" FontFamily="InterBold" TextColor="{StaticResource Primary}" />
                     </Border>
@@ -766,7 +784,7 @@
     </Grid>
 
     <!-- ===== A finished sale: closes by itself; the next sale is already open behind it (docs/SPRINT-34.md) ===== -->
-    <Grid IsVisible="{Binding SaleDoneOpen}">
+    <Grid Grid.RowSpan="2" IsVisible="{Binding SaleDoneOpen}">
         <BoxView Color="#660B1F3A">
             <BoxView.GestureRecognizers>
                 <TapGestureRecognizer Command="{Binding CloseSaleDoneCommand}" />

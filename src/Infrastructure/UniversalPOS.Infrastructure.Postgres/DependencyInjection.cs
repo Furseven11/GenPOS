@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<UniversalPOS.Application.Sync.ICloudPictureStore, CloudPictureStore>();
         services.TryAddSingleton<UniversalPOS.Application.Sync.IPictureShelf>(sp => new PictureShelf(sp.GetService<IConfiguration>()?["Pictures:Path"]));
         services.AddScoped<UniversalPOS.Application.Sync.ICloudStockHolds, CloudStockHolds>();
+        services.AddScoped<UniversalPOS.Application.StoreOrders.ICloudStoreOrders, CloudStoreOrders>();
         services.AddScoped<ICloudDeviceStore, CloudDeviceStore>();
         services.AddScoped<IAccountStore, AccountStore>();
         services.AddScoped<UniversalPOS.Application.Abstractions.IServerErrorLog, ServerErrorLog>();
@@ -54,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalStockStore, Portal.PortalStockStore>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalTransferStore, Portal.PortalTransferStore>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalSerialStore, Portal.PortalSerialStore>();
+        services.AddScoped<UniversalPOS.Application.Portal.IPortalStoreOrders, Portal.PortalStoreOrders>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalDraftStore, Portal.PortalDraftStore>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalDeviceLogs, Portal.PortalDeviceLogs>();
         return services;

@@ -69,7 +69,7 @@ BEGIN
        OR to_regclass('platform.server_errors') IS NULL OR to_regclass('reporting.stock_balances') IS NULL
        OR to_regclass('sync.stock_holds') IS NULL OR to_regclass('reporting.portal_stock_documents') IS NULL
        OR to_regclass('reporting.delivery_drafts') IS NULL OR to_regclass('reporting.device_log') IS NULL
-       OR to_regclass('reporting.store_services') IS NULL
+       OR to_regclass('reporting.store_services') IS NULL OR to_regclass('sync.order_holds') IS NULL
        OR NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('reporting.products') AND attname = 'deleted_at' AND NOT attisdropped) THEN
         RETURN;
     END IF;
@@ -140,6 +140,12 @@ BEGIN
     REVOKE UPDATE ON reporting.device_log FROM tm_api, tm_support;
     -- Last-piece check (docs/SPRINT-21.md): holds are short notes of a till's cart, not records, and are cleared by the API.
     GRANT DELETE ON sync.stock_holds TO tm_api;
+    -- QR orders (docs/SPRINT-48.md): the owner sets branches and posters on the portal. The API only reads them, and notes which counter has which order
+    -- and what it holds. The two searches by a secret run before the business is known and give out one row.
+    GRANT INSERT, UPDATE ON sync.order_branches, sync.order_posters TO tm_portal;
+    REVOKE INSERT, UPDATE ON sync.order_branches, sync.order_posters FROM tm_api;
+    GRANT DELETE ON sync.order_links, sync.order_holds TO tm_api;
+    GRANT EXECUTE ON FUNCTION sync.find_order_poster(text), sync.find_order_link(text, timestamptz) TO tm_api;
     GRANT EXECUTE ON FUNCTION platform.current_tenant() TO tm_api, tm_portal;
     GRANT EXECUTE ON FUNCTION identity.tenant_of_device(uuid), platform.business_clash(uuid, text), sync.tenants_with_pending(integer) TO tm_api;
 

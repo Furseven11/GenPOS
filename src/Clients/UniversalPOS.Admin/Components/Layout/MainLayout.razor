@@ -149,7 +149,7 @@
         <kbd>Esc</kbd>
     </div>
     <div class="quick-list" data-quick-list>
-        @foreach (var group in PortalMenu.Pages.Select(p => p.Group == PortalMenu.Manage && Services.Count > 1 ? p with { Group = "All services together" } : p).Concat(PortalMenu.AddProduct(Services)).Concat(PortalMenu.Actions).Concat(Services.SelectMany(PortalMenu.Tools).Where(t => Services.Count > 1 || t.Href == PortalMenu.Serials)).Concat(PortalMenu.Reports.Select(r => r with { Group = "Reports" })).Where(Shown).GroupBy(p => p.Group))
+        @foreach (var group in PortalMenu.Pages.Select(p => p.Group == PortalMenu.Manage && Services.Count > 1 ? p with { Group = "All services together" } : p).Concat(PortalMenu.AddProduct(Services)).Concat(PortalMenu.Actions).Concat(Services.SelectMany(PortalMenu.Tools).Where(t => Services.Count > 1 || t.Href is PortalMenu.Serials or PortalMenu.QrOrders)).Concat(PortalMenu.Reports.Select(r => r with { Group = "Reports" })).Where(Shown).GroupBy(p => p.Group))
         {
             <div class="quick-group" data-quick-group>
                 <div class="quick-heading">@group.Key</div>
@@ -223,7 +223,7 @@
     private BusinessArea? Service => PortalMenu.ServiceOf(Path) is { } s && Services.Contains(s) ? s
         : Services.Count == 1 && PortalMenu.IsOfService(Path) ? Services[0] : null;
 
-    private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "stock" or "customers" or "suppliers" or "staff" or "changes" or PortalMenu.Settings or PortalMenu.Serials or PortalMenu.EWalletSetup;
+    private bool IsCentralPage => Path.Split('/', '?', '#')[0].ToLowerInvariant() is "products" or "stock" or "customers" or "suppliers" or "staff" or "changes" or PortalMenu.Settings or PortalMenu.Serials or PortalMenu.QrOrders or PortalMenu.EWalletSetup;
 
     /// <summary>E-wallet and bills is in the plan.</summary>
     private bool EWallet { get; set; } = true;

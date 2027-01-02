@@ -17,7 +17,7 @@ internal sealed class CloudStockHolds(CloudDbContext db) : ICloudStockHolds
         CancellationToken cancellationToken = default)
     {
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended('stock:' || {tenantId.ToString()}, 0))", cancellationToken);
+        await LockAsync(db, tenantId, cancellationToken);
 
         var store = db.StockHolds.Where(h => h.TenantId == tenantId && h.BranchId == branchId);
         await store.Where(h => h.DeviceId == deviceId || h.ExpiresAt <= now
@@ -40,6 +40,12 @@ internal sealed class CloudStockHolds(CloudDbContext db) : ICloudStockHolds
             orderby d.DeviceName
             select new { h.ProductId, h.Area, h.MovementId, h.Quantity, d.DeviceName }).ToListAsync(cancellationToken);
 
+        // Accepted QR orders (docs/SPRINT-48.md). The one that is being paid here holds its items for this very sale.
+        var orders = products.Count == 0 ? [] : await db.StoreOrderHolds.AsNoTracking()
+            .Where(h => h.TenantId == tenantId && h.BranchId == branchId && h.ExpiresAt > now && products.Contains(h.ProductId)
+                && (h.DeviceId != deviceId || h.OrderId != request.OrderId))
+            .Select(h => new { h.ProductId, h.Area, h.Quantity }).ToListAsync(cancellationToken);
+
         var sales = new List<(SoldPiece Piece, BusinessArea Area)>();
         foreach (var sold in waiting)
         {
@@ -53,6 +59,7 @@ internal sealed class CloudStockHolds(CloudDbContext db) : ICloudStockHolds
             var area = await AreaOfAsync(item.ProductId, item.Area);
             var held = others.Where(o => o.ProductId == item.ProductId && o.Area == area).ToList();
             var available = stock.GetValueOrDefault((item.ProductId, area)) - held.Sum(o => o.Quantity)
+                - orders.Where(o => o.ProductId == item.ProductId && o.Area == area).Sum(o => o.Quantity)
                 - sales.Where(s => s.Piece.ProductId == item.ProductId && s.Area == area).Sum(s => s.Piece.Quantity);
             var inCarts = held.Where(o => o.MovementId == Guid.Empty).ToList();
             answers.Add(new StockHoldAnswer(item.ProductId, available, inCarts.Sum(o => o.Quantity), inCarts.FirstOrDefault()?.DeviceName));
@@ -94,6 +101,10 @@ internal sealed class CloudStockHolds(CloudDbContext db) : ICloudStockHolds
             return home;
         }
     }
+
+    /// <summary>One at a time per business, the same lock as the filing of stock changes.</summary>
+    internal static Task LockAsync(CloudDbContext db, Guid tenantId, CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended('stock:' || {tenantId.ToString()}, 0))", ct);
 
     public async Task<LastPieceRules> SetRulesAsync(Guid tenantId, Guid branchId, Guid deviceId, SetLastPieceRulesRequest request, DateTimeOffset now,
         CancellationToken cancellationToken = default)

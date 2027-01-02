@@ -25,7 +25,8 @@ public sealed record SoldPiece(Guid MovementId, Guid ProductId, decimal Quantity
 /// Body of <c>PUT /api/sync/holds</c>: everything that is almost out and in this till's cart now. It takes the place of what the till
 /// held before, so an empty list lets go of everything and asking twice changes nothing.
 /// </summary>
-public sealed record StockHoldRequest(IReadOnlyList<StockHoldItem> Items, IReadOnlyList<SoldPiece> Sold)
+/// <param name="OrderId">The accepted QR order that is being paid: what it holds is for this sale.</param>
+public sealed record StockHoldRequest(IReadOnlyList<StockHoldItem> Items, IReadOnlyList<SoldPiece> Sold, Guid? OrderId = null)
 {
     public const int MaxItems = 200;
     public const int MaxSold = 500;

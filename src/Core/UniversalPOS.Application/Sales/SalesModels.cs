@@ -56,6 +56,7 @@ public sealed record CartLineInput(
 /// <param name="FastFood">Rung up on the Fast food and café screen (Sprint 12): paying it makes an order number and a kitchen ticket.</param>
 /// <param name="SelfOrderId">The customer's own order from a kiosk that this cart came from (Sprint 19): paying it takes that order off
 /// the "Waiting to pay" list in the same transaction.</param>
+/// <param name="StoreOrderId">The customer's QR order that is picked up (docs/SPRINT-48.md): paying it ends the order and its hold in the same transaction.</param>
 public sealed record CartInput(
     PriceMode PriceMode,
     IReadOnlyList<CartLineInput> Lines,
@@ -72,7 +73,8 @@ public sealed record CartInput(
     Guid? QuotationId = null,
     Guid? ReservationId = null,
     Guid? JobOrderId = null,
-    Guid? SelfOrderId = null)
+    Guid? SelfOrderId = null,
+    Guid? StoreOrderId = null)
 {
     /// <summary>Only for a price question without an order: the food service that asks.</summary>
     internal Domain.Catalog.BusinessArea? Service { get; init; }

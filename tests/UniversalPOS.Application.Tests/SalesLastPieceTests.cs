@@ -30,7 +30,7 @@ public sealed partial class SalesTests
         var sp = _app.Services.CreateScope().ServiceProvider;
         var desk = new LastPieceDesk(_app.Services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System, NullLogger<LastPieceDesk>.Instance);
         return ActivatorUtilities.CreateInstance<CheckoutHandler>(sp, new LastPieceCheck(sp.GetRequiredService<IAuthorizationService>(),
-            sp.GetRequiredService<IAppSettingsRepository>(), sp.GetRequiredService<IStockRepository>(), desk, sp.GetRequiredService<IDeviceCredentialVault>(), decider));
+            sp.GetRequiredService<IAppSettingsRepository>(), sp.GetRequiredService<IStockRepository>(), desk, sp.GetRequiredService<StoreOrders.StoreHolds>(), sp.GetRequiredService<IDeviceCredentialVault>(), decider));
     }
 
     [Fact]

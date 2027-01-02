@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
+             x:Class="UniversalPOS.App.Controls.StoreOrderView"
+             x:DataType="vm:StoreOrderViewModel">
+    <Grid>
+        <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsOpened}">
+            <ScrollView>
+                <VerticalStackLayout Spacing="12" Padding="16">
+                    <Border BackgroundColor="{StaticResource SuccessSoft}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="12,10" IsVisible="{Binding IsHeld}">
+                        <Label Text="{Binding StateText}" FontFamily="InterSemiBold" FontSize="15" TextColor="{StaticResource SuccessText}" />
+                    </Border>
+                    <Border Style="{StaticResource SoftPanel}" Padding="12,10" IsVisible="{Binding IsEnded}">
+                        <Label Text="{Binding StateText}" FontFamily="InterSemiBold" FontSize="15" />
+                    </Border>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Label Text="{Binding Code}" FontFamily="InterExtraBold" FontSize="32" TextColor="{StaticResource Heading}" VerticalOptions="Center" LineBreakMode="NoWrap" />
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                            <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="16" TextColor="{StaticResource Heading}" />
+                            <Label Text="{Binding PickUp}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="2" Text="Call" Style="{StaticResource SecondaryButton}" VerticalOptions="Center" Padding="14,4" MinimumHeightRequest="44" LineBreakMode="NoWrap"
+                                Command="{Binding CallCommand}" IsVisible="{Binding CanCall}">
+                            <Button.ImageSource>
+                                <FontImageSource FontFamily="{x:Static icons:Symbols.FontFamily}" Glyph="{x:Static icons:Symbols.Call}" Size="18" Color="{StaticResource Primary}" />
+                            </Button.ImageSource>
+                        </Button>
+                    </Grid>
+
+                    <Border Style="{StaticResource Card}" Padding="14,4">
+                        <VerticalStackLayout>
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:StoreOrderLineRow">
+                                        <VerticalStackLayout>
+                                            <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="10" Padding="0,8">
+                                                <Border StrokeThickness="0" StrokeShape="RoundRectangle 6" BackgroundColor="{StaticResource SoftBackground}" HeightRequest="40" VerticalOptions="Center">
+                                                    <Grid>
+                                                        <Image Source="{Binding PhotoPath}" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
+                                                        <Label Text="{Binding Initials}" FontFamily="InterExtraBold" FontSize="14" TextColor="{StaticResource Primary}" HorizontalOptions="Center"
+                                                               VerticalOptions="Center" IsVisible="{Binding HasNoPhoto}" />
+                                                    </Grid>
+                                                </Border>
+                                                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                                    <Label Text="{Binding Line.Name}" FontFamily="InterSemiBold" FontSize="15" />
+                                                    <Grid ColumnDefinitions="Auto,*">
+                                                        <Label Text="{Binding Price}" FontSize="14" TextColor="{StaticResource Muted}" />
+                                                        <Label Grid.Column="1" Text="{Binding Line.Stock}" FontSize="14" FontFamily="InterSemiBold" TextColor="{StaticResource SuccessText}">
+                                                            <Label.Triggers>
+                                                                <DataTrigger TargetType="Label" Binding="{Binding Line.IsShort}" Value="True">
+                                                                    <Setter Property="TextColor" Value="{StaticResource Danger}" />
+                                                                </DataTrigger>
+                                                            </Label.Triggers>
+                                                        </Label>
+                                                    </Grid>
+                                                </VerticalStackLayout>
+                                                <Label Grid.Column="2" Text="{Binding AmountText}" FontFamily="InterBold" FontSize="15" TextColor="{StaticResource Heading}" VerticalOptions="Center"
+                                                       LineBreakMode="NoWrap" />
+                                            </Grid>
+                                            <BoxView HeightRequest="1" Color="{StaticResource CardBorder}" />
+                                        </VerticalStackLayout>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <Grid ColumnDefinitions="*,Auto" Padding="0,10">
+                                <Label Text="Total" FontFamily="InterBold" FontSize="19" TextColor="{StaticResource Heading}" />
+                                <Label Grid.Column="1" Text="{Binding TotalText}" FontFamily="InterExtraBold" FontSize="19" TextColor="{StaticResource Heading}" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border BackgroundColor="{StaticResource PrimarySoft}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="12,10" IsVisible="{Binding IsNew}">
+                        <Label Text="{Binding AcceptNote}" FontSize="14" />
+                    </Border>
+                    <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" FontSize="15" IsVisible="{Binding HasError}" />
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <!-- The answer stays in view, however long the order is. -->
+            <Border Grid.Row="1" StrokeThickness="0" BackgroundColor="{StaticResource CardBackground}" Padding="16,10" IsVisible="{Binding ShowActions}">
+                <Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="{Binding IsNew}">
+                        <Button Text="Not available" Style="{StaticResource SecondaryButton}" Command="{Binding AskMissingCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        <Button Grid.Column="1" Text="Accept and hold" Style="{StaticResource SuccessButton}" Command="{Binding AcceptCommand}" IsEnabled="{Binding IsNotBusy}" />
+                    </Grid>
+                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,*" RowSpacing="8" ColumnSpacing="10" IsVisible="{Binding IsHeld}">
+                        <Button Grid.ColumnSpan="2" Text="{Binding TakePaymentText}" Style="{StaticResource SuccessButton}" Command="{Binding TakePaymentCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        <Button Grid.Row="1" Text="Print list" Style="{StaticResource SecondaryButton}" Command="{Binding PrintListCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        <Button Grid.Row="1" Grid.Column="1" Text="Stop holding" Style="{StaticResource SecondaryButton}" TextColor="{StaticResource Danger}" Command="{Binding ReleaseCommand}"
+                                IsEnabled="{Binding IsNotBusy}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Label Text="Choose an order on the left." Style="{StaticResource Caption}" HorizontalOptions="Center" VerticalOptions="Center" IsVisible="{Binding NothingOpened}" />
+
+        <!-- What is not available? -->
+        <Grid IsVisible="{Binding AsksMissing}">
+            <BoxView Color="#660B1F3A">
+                <BoxView.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding CloseMissingCommand}" />
+                </BoxView.GestureRecognizers>
+            </BoxView>
+            <Border Style="{StaticResource Card}" StrokeShape="RoundRectangle 14" Padding="16" Margin="10" VerticalOptions="End" MaximumWidthRequest="560">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                    <VerticalStackLayout>
+                        <Label Text="What is not available?" FontFamily="InterBold" FontSize="19" TextColor="{StaticResource Heading}" />
+                        <Label Text="{Binding MissingTitle}" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                    <ScrollView Grid.Row="1" MaximumHeightRequest="320">
+                        <VerticalStackLayout>
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Missing}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:SelectableItem">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" MinimumHeightRequest="44">
+                                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalOptions="Center" SemanticProperties.Description="{Binding Title}" />
+                                            <Label Grid.Column="1" Text="{Binding Title}" FontSize="15" VerticalOptions="Center">
+                                                <Label.GestureRecognizers>
+                                                    <TapGestureRecognizer Command="{Binding ToggleMissingCommand, Source={RelativeSource AncestorType={x:Type vm:StoreOrderViewModel}}, x:DataType=vm:StoreOrderViewModel}"
+                                                                          CommandParameter="{Binding .}" />
+                                                </Label.GestureRecognizers>
+                                            </Label>
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <BoxView HeightRequest="1" Color="{StaticResource CardBorder}" />
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" MinimumHeightRequest="44">
+                                <CheckBox IsChecked="{Binding WholeOrder, Mode=TwoWay}" VerticalOptions="Center" SemanticProperties.Description="The whole order" />
+                                <Label Grid.Column="1" Text="The whole order" FontFamily="InterSemiBold" FontSize="15" VerticalOptions="Center">
+                                    <Label.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding ToggleMissingCommand}" />
+                                    </Label.GestureRecognizers>
+                                </Label>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </ScrollView>
+                    <VerticalStackLayout Grid.Row="2" Spacing="10">
+                        <Label Text="{Binding MissingNote}" Style="{StaticResource Caption}" />
+                        <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" FontSize="15" IsVisible="{Binding HasError}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Button Text="Back" Style="{StaticResource SecondaryButton}" Command="{Binding CloseMissingCommand}" />
+                            <Button Grid.Column="1" Text="Tell customer" Command="{Binding TellCustomerCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentView>
