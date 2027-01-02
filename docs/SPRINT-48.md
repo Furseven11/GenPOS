@@ -53,3 +53,54 @@ phone ──/o/…──▶                       API: hash of the link → coun
 | Settings on the counters | Come with the stock download (`StockPullResponse.Orders` and `.Held`), within seconds of a change |
 | Owner portal | *Store › QR orders*: branches, pop-up with the settings, posters |
 
+## Owner portal
+
+- *Store › QR orders* lists the branches. Opening one gives the pop-up: on/off, shown in *Change branch*, the counter, hours, how long items are held, when an unanswered order is
+  cancelled, the most unanswered orders, and a phone or email for customers (one of the two is needed: RA 11967 and RA 10173 ask for a way to reach the store).
+- *QR posters*: one line per poster with its ending, its orders of the last 30 days, a switch and *Print* (A4, `css/poster.css`; the whole link is never printed as text).
+- Printing needs `Portal:OrderHost` and the Turnstile keys. Until then the page says that the address is not set up yet.
+
+## Settings on the server
+
+`ORDER_HOST` in `.env` (empty = no QR orders) goes to the API, the portal and tm-edge. The API and the portal answer only to `PUBLIC_HOST` (default `pos.fourseventechnology.com`), the LAN
+address and localhost; the API also to `ORDER_HOST`. Any other name gets "400 Bad Request".
+
+## Installing (the owner, or with the owner's yes per step)
+
+Server first: an app older than 0.49.0 can't be chosen as the ordering counter, so nothing opens too early.
+
+1. Backup, as for every update.
+2. Cloudflare › Turnstile › the TindahanMate widget › add the host name `order.fourseventechnology.com`. The API refuses a check that was made on another name.
+3. `ORDER_HOST=order.fourseventechnology.com` in `/srv/tindahanmate/.env`.
+4. `install.sh` with the branch of this sprint: it runs the PostgreSQL migration and `db-roles.sql` by itself. Everyone signs in to the portal once more, with the code.
+5. Cloudflare › Zero Trust › Networks › Tunnels › `tindahanmate` › Public hostname › add `order`, `fourseventechnology.com`, no path, HTTP, `tm-edge:8080`.
+6. Check: `https://order.fourseventechnology.com/` shows "Order ahead, pick up at the store"; `/login` and `/api/health` on it say "Not found".
+7. Publish app 0.49.0 and update the counter that will get the orders.
+8. Portal › *Store › QR orders* › the branch: choose the counter, switch it on, save. *QR posters* › *Add a poster* › *Print*.
+
+Way back: empty `ORDER_HOST`, run `install.sh` again. Selling doesn't need any of this.
+
+## Owner's test
+
+1. Scan the poster with mobile data (Wi-Fi off). The address must be `order.fourseventechnology.com`. Send a small order.
+2. The counter shows a red number on the bag and a strip on *Sell*. Open it, *Accept and hold*. The phone says "Accepted" within seconds.
+3. *Sell* shows "… held" on the item, also on another counter of the branch.
+4. At the counter, open the order, take the payment. The receipt has no customer name. The phone's page says the order is finished.
+5. Send another order and mark one item as not available: the phone offers to send it again without it.
+6. Switch the poster off on the portal: scanning says that the QR code no longer works. Switch it on again.
+7. Close the app on the counter: after a minute the page says that the branch takes no orders now.
+
+## Tests
+
+- `DeviceToCloudTests.StoreOrders`: one order from the poster to the payment with a real API, PostgreSQL and two counters; what a wrong price, a failed CAPTCHA, a stopped poster, a
+  pause and another phone get; the host split; the limits; Cloudflare's answers.
+- `PortalManagementPagesTests.QrOrders`: settings, posters, print page, and another business that tries the same addresses. `PortalSignUpTests`: cookies and host names.
+- `SalesStoreOrderTests`: the counter's rules. The edge's rules were tried with a real Caddy.
+- Not tried: the real Cloudflare, a real phone on mobile data, a real Z108.
+
+## Open
+
+- **BIR**: does a page that takes orders (no payment, no invoice) need its own registration? For the tax practitioner, with the same question for the kiosk.
+- The privacy notice should be read by a lawyer.
+- Cigarettes, vapes and alcohol show on the page like other items; staff check the age at pick-up. A switch per category can be added.
+- Signing the Windows installer with our own key, so that the updater also checks who made it (from the security report), is separate work. Updates are still checked by SHA-256 over HTTPS.

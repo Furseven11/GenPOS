@@ -138,6 +138,8 @@ Two stores that are both offline cannot exchange data; they converge when each r
 - Last-piece check (Sprint 21): `PUT /api/sync/holds` (what this till's cart holds and what it sold; the answer says what is free) and
   `PUT /api/sync/last-piece` (the store's setting). The rules come down with `pull/stock`. Tills use it through `ILastPieceDecider`, so a store host on
   local Wi-Fi can answer later.
+- QR orders (Sprint 48): `POST /api/storeorders/till` (the ordering counter waits up to 20 s for customers' calls and brings its answers) and `PUT /api/storeorders/holds`.
+  Customers use `/s/…` and `/o/…` on the ordering address only. The calls wait in the memory of the one API process, as for the food menu.
 - Planned: `GET /api/sync/status`,
   `GET /api/monitoring/{dashboard|sales|inventory}`, `GET /api/updates/latest`.
 - Transport-agnostic core: the same push/pull contract can later run against a store-host device on

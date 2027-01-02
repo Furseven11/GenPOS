@@ -61,6 +61,9 @@ If anything breaks: put Hostinger's own nameservers back in step 5; everything r
 4. *Next* › **Public hostname**: subdomain `pos`, domain `fourseventechnology.com`, path empty,
    service type **HTTP**, URL **`tm-edge:8080`** › Save. Cloudflare makes the `pos` record itself (orange cloud).
 
+5. For customers' QR orders (docs/SPRINT-48.md), later: a second public hostname, subdomain `order`, same domain, no path, **HTTP**, `tm-edge:8080`, and
+   `ORDER_HOST=order.fourseventechnology.com` in `.env`. tm-edge gives that name only the ordering pages.
+
 ## 3. Turn it on on the server (as fursevenpos)
 
 ```bash

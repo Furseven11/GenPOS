@@ -82,9 +82,9 @@ a { color: var(--blue); }
 .line.top-line { align-items: flex-start; }
 .line.out .what b { text-decoration: line-through; color: var(--muted); }
 .steps { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
-.steps button { width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-weight: 600; font-size: 19px; cursor: pointer; }
+.steps button { flex: none; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-weight: 600; font-size: 19px; cursor: pointer; }
 .steps b { min-width: 28px; text-align: center; }
-.steps .remove { width: auto; margin-left: auto; padding: 0 4px; border: 0; color: var(--red); font-size: 14px; }
+.steps .remove { flex: 0 1 auto; width: auto; margin-left: auto; padding: 0 4px; border: 0; color: var(--red); font-size: 14px; }
 .sum { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 0; font-size: 19px; font-weight: 700; color: var(--navy); }
 .sum.plain { padding: 0; font-size: 17px; }
 .note { background: var(--soft); border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 20px; text-align: left; }
@@ -103,11 +103,11 @@ a { color: var(--blue); }
 .track { display: flex; width: 100%; list-style: none; margin: 0; padding: 0; }
 .track li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .track li + li::before { content: ""; position: absolute; top: 12px; right: 50%; width: 100%; height: 3px; background: var(--line); }
-.track span { position: relative; display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid var(--line); border-radius: 50%; background: #fff; }
+.track span { position: relative; z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid var(--line); border-radius: 50%; background: #fff; }
 .track .done { color: var(--green); }
 .track .done::before { background: var(--green) !important; }
 .track .done span { background: var(--green); border-color: var(--green); color: #fff; }
-.track .ico { width: 15px; height: 15px; }
+.track .ico { width: 15px; height: 15px; stroke-width: 3; }
 .facts { margin: 0; }
 .facts div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; }
 .facts div + div { border-top: 1px solid var(--thin); }

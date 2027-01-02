@@ -431,7 +431,7 @@
     const startOver = mine && btn('Order again', 'blue', () => location.assign('/s/' + mine.poster));
 
     if (o.state === 'sent') {
-      const copy = btn('Copy my order link', '', async () => {
+      const copy = btn('Copy order link', '', async () => {
         try { await navigator.clipboard.writeText(location.href); copy.textContent = 'Copied'; } catch { openSheet('Your order link', null, h('p', { class: 'note' }, location.href), btn('Close', '', closeSheet)); }
       });
       show(top, centre(h('p', { class: 'muted' }, 'Your order number'), h('div', { class: 'number' }, o.code), h('h1', null, 'Waiting for the store'),

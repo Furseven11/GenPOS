@@ -3,6 +3,16 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.49.0, server and owner portal: QR advance orders for the Store (unreleased) — minor
+
+- Customers scan a branch's QR code, order on their phone from anywhere, and pick up and pay at the branch (docs/SPRINT-48.md). On their own address, with a CAPTCHA.
+- Counter: *Store › QR orders*, a strip and a bag with a number on *Sell*, *Accept and hold*, "not available" per item, and payment as a normal sale.
+- Accepted orders hold their pieces; all counters of the branch see it.
+- Owner portal: *Store › QR orders* with the settings per branch and A4 posters, each with its own link that can be switched off.
+- The API and the portal answer only to their own host names; the portal's cookies start with `__Host-`. Everyone signs in to the portal once more.
+- Migrations `S48_StoreOrders` on the device and on the server; `db-roles.sql` has to run again, which `install.sh` does. New `.env` values `ORDER_HOST` and `PUBLIC_HOST`.
+- No new package. No change to receipts, totals or tax. Update the server before the app.
+
 ## App 0.48.0: the owner's list from testing 0.47.0 (unreleased) — minor
 
 - Phones: every row of buttons has even widths and one line of text, and buttons are a little lower (docs/SPRINT-47.md).

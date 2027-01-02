@@ -161,6 +161,10 @@ Fingerprint (0.30.0, `FingerprintHandler`, `AndroidFingerprintVault`), Android 1
   internet address and email address; no page tells whether an address has an account; the portal login can only open a trial, never
   change a plan. The Content Security Policy allows `challenges.cloudflare.com` only when Turnstile is on. Emails are sent in the
   background, over TLS only, and addresses are not logged.
+- QR orders (docs/SPRINT-48.md): the only part that strangers use without signing in. Own address with nothing else on it, at tm-edge and again in the API (`OrderHosts`); the API
+  and the portal accept only their own host names (`AllowedHosts`). No Turnstile keys = no ordering. Limits per network (/64), poster and branch. Links are 128-bit random, order
+  links are kept as a hash, and the log masks them. Names and numbers stay on the one counter and are erased after the order; stock is held only after staff accept.
+- Portal cookies start with `__Host-` over HTTPS, so no other site of the domain can set them. New cookies must go through `PortalCookies.Name`, with Path=/ and no Domain.
 - Secrets in environment files readable only by the service user (mode 600) or Docker secrets; never in
   the repo or images.
 - **Backups**: nightly encrypted dumps (plus WAL archiving *later*) copied off the VPS; retention aligned
@@ -214,6 +218,7 @@ device/token revocation tools.
   the new branch gives a new one. The old encrypted database stays on the device as `*.kept`.
 - **Sprint 45**: only an owner transfers a device to another account or resets it, with the owner password. The old credential is revoked, no record goes along,
   and the old account is not told where the device went. `POST /api/devices/code` tells the holder of a valid code its business and branch; same rate limit as enrolment.
+- **Sprint 48**: public QR ordering on its own address, host names and `__Host-` cookies.
 - **Phase 6–7**: signed sync, RLS, rate limiting, revocation.
 - **Phase 8**: portal MFA, security headers. **Phase 10**: signed releases, accredited channel.
 - **Before any real business use**: run the MASVS/ASVS checklists, a dependency audit, a restore test,
