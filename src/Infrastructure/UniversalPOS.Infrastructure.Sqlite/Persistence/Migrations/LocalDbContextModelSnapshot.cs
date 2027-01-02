@@ -916,6 +916,16 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<string>("ChildBirthProtected")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("child_birth_date_encrypted");
+
+                    b.Property<string>("ChildNameProtected")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("child_name_encrypted");
+
                     b.Property<string>("CreatedAt")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -1028,6 +1038,96 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.ToTable("document_series", (string)null);
                 });
 
+            modelBuilder.Entity("UniversalPOS.Domain.Compliance.ManualInvoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("approved_by");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("device_id");
+
+                    b.Property<DateOnly>("ManualDate")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("manual_date");
+
+                    b.Property<string>("ManualNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("manual_number");
+
+                    b.Property<string>("OccurredAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("OriginalNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("original_number");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("SaleId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sale_id");
+
+                    b.Property<string>("SaleNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sale_number");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("user_id");
+
+                    b.Property<long>("VatAmount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("vat_amount");
+
+                    b.HasKey("Id")
+                        .HasName("pk_manual_invoices");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_manual_invoices_branch_id");
+
+                    b.HasIndex("SaleId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_manual_invoices_sale_id");
+
+                    b.HasIndex("DeviceId", "OccurredAt")
+                        .HasDatabaseName("ix_manual_invoices_device_id_occurred_at");
+
+                    b.HasIndex("TenantId", "ManualNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_manual_invoices_tenant_id_manual_number");
+
+                    b.ToTable("manual_invoices", (string)null);
+                });
+
             modelBuilder.Entity("UniversalPOS.Domain.Compliance.TerminalRegistration", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1056,6 +1156,11 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("TEXT")
                         .HasColumnName("business_style");
+
+                    b.Property<string>("CancelledReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cancelled_reference");
 
                     b.Property<bool>("Cleared")
                         .HasColumnType("INTEGER")
@@ -1089,6 +1194,12 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("TEXT")
                         .HasColumnName("min");
+
+                    b.Property<bool>("PercentageTax")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true)
+                        .HasColumnName("percentage_tax");
 
                     b.Property<DateOnly?>("PtuDate")
                         .HasColumnType("TEXT")
@@ -6035,6 +6146,30 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_document_series_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Compliance.ManualInvoice", b =>
+                {
+                    b.HasOne("UniversalPOS.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_manual_invoices_branches_branch_id");
+
+                    b.HasOne("UniversalPOS.Domain.Sales.Sale", null)
+                        .WithMany()
+                        .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_manual_invoices_sales_sale_id");
+
+                    b.HasOne("UniversalPOS.Domain.Organization.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_manual_invoices_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("UniversalPOS.Domain.Compliance.TerminalRegistration", b =>

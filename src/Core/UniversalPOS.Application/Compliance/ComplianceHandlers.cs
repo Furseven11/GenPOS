@@ -16,11 +16,15 @@ public static class ComplianceEvents
 {
     public const string RegistrationSaved = "compliance.registration.saved";
     public const string SettingsUpdated = "compliance.settings.updated";
+    public const string ManualInvoiceRecorded = "compliance.manual_invoice.recorded";
 }
 
+/// <param name="Protected">Registered documents were printed: the details must stay complete, and clearing needs the BIR's cancellation.</param>
+/// <param name="Stopped">The registration was cancelled and no new one is complete: the counter can't sell.</param>
+/// <param name="Notice">Something to look at, e.g. an accreditation about to expire.</param>
 /// <param name="Missing">Fields still empty; the registered layout is used only when none are missing.</param>
 public sealed record BirRegistrationView(TerminalRegistrationDetails? Details, bool IsComplete, DateTimeOffset? EffectiveFrom,
-    IReadOnlyList<string> Missing, Guid DeviceId);
+    IReadOnlyList<string> Missing, Guid DeviceId, bool Protected = false, bool Stopped = false, string? Notice = null);
 
 public sealed record SaveBirRegistrationCommand(TerminalRegistrationDetails Details, Guid? ApprovalId = null);
 
@@ -30,6 +34,7 @@ public sealed record SaveComplianceSettingsCommand(ComplianceSettings Settings, 
 public sealed class BirRegistrationHandler(
     IAuthorizationService authorization,
     ITerminalRegistrationRepository registrations,
+    ComplianceService compliance,
     IUnitOfWork unitOfWork,
     IOutboxWriter outbox,
     IAuditLog auditLog,
@@ -42,10 +47,13 @@ public sealed class BirRegistrationHandler(
         var current = await registrations.GetCurrentAsync(actor.DeviceId, clock.UtcNow, cancellationToken);
         if (current is null || current.Cleared)
         {
-            return new BirRegistrationView(null, false, current?.EffectiveFrom, Missing(null), actor.DeviceId);
+            return new BirRegistrationView(null, false, current?.EffectiveFrom, Missing(null), actor.DeviceId,
+                Stopped: await compliance.IsStoppedAsync(actor.DeviceId, cancellationToken));
         }
 
-        return new BirRegistrationView(current.Details, current.IsComplete, current.EffectiveFrom, Missing(current), actor.DeviceId);
+        return new BirRegistrationView(current.Details, current.IsComplete, current.EffectiveFrom, Missing(current), actor.DeviceId,
+            await compliance.IssuedRegisteredAsync(actor.DeviceId, cancellationToken), await compliance.IsStoppedAsync(actor.DeviceId, cancellationToken),
+            Notice(current));
     }
 
     public async Task<BirRegistrationView> SaveAsync(SaveBirRegistrationCommand command, CancellationToken cancellationToken = default)
@@ -55,18 +63,82 @@ public sealed class BirRegistrationHandler(
         var now = clock.UtcNow;
         var registration = Rule(() => new TerminalRegistration(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, command.Details, now, now,
             actor.UserId));
+        await EnsureAllowedAsync(registration, cancellationToken);
         await WriteAsync(actor, registration, "bir.registration_saved", cancellationToken);
         return await GetAsync(cancellationToken);
     }
 
-    /// <summary>Takes the registration off again (e.g. test details); documents go back to the unregistered layout.</summary>
-    public async Task ClearAsync(Guid? approvalId = null, CancellationToken cancellationToken = default)
+    /// <summary>A registration that turns the registered layout on must be exact; one that was used must stay complete.</summary>
+    private async Task EnsureAllowedAsync(TerminalRegistration r, CancellationToken ct)
+    {
+        if (!r.IsComplete)
+        {
+            if (await compliance.IssuedRegisteredAsync(r.DeviceId, ct))
+            {
+                throw new ValidationException("This counter already printed registered documents, so its BIR details must stay complete. Missing: "
+                                              + string.Join(", ", Missing(r)) + ".");
+            }
+
+            return;
+        }
+
+        var missing = TerminalRegistration.StrictlyMissing(r.Details);
+        if (missing.Count > 0)
+        {
+            throw new ValidationException("Also needed before the registered layout is turned on: " + string.Join(", ", missing) + ".");
+        }
+
+        if (r.AccreditationValidUntil < r.AccreditationValidFrom)
+        {
+            throw new ValidationException("The accreditation's valid-until date is before its date issued.");
+        }
+
+        if (r.AccreditationValidUntil < Today)
+        {
+            throw new ValidationException("The accreditation has expired. Enter the details of the current one.");
+        }
+    }
+
+    private DateOnly Today => DateOnly.FromDateTime(clock.UtcNow.AddHours(8).DateTime); // Philippine date
+
+    private string? Notice(TerminalRegistration r)
+    {
+        if (!r.IsComplete)
+        {
+            return null;
+        }
+
+        var wrong = TerminalRegistration.StrictlyMissing(r.Details);
+        if (wrong.Count > 0)
+        {
+            return "Please complete: " + string.Join(", ", wrong) + ".";
+        }
+
+        return r.AccreditationValidUntil is { } until && until < Today.AddDays(90)
+            ? until < Today
+                ? $"The accreditation expired on {until:MMM d, yyyy}. Ask your supplier or the RDO before you sell."
+                : $"The accreditation is valid until {until:MMM d, yyyy}."
+            : null;
+    }
+
+    /// <summary>
+    /// Takes the registration off again. Test details that were never used clear freely, back to the unregistered layout. After
+    /// registered documents were printed, the BIR's cancellation reference is needed, and the counter stops selling until it is
+    /// registered again.
+    /// </summary>
+    public async Task ClearAsync(Guid? approvalId = null, CancellationToken cancellationToken = default, string? cancellationReference = null)
     {
         var actor = await authorization.EnsureAsync(Permissions.BirSettings, approvalId, cancellationToken);
+        var used = await compliance.IssuedRegisteredAsync(actor.DeviceId, cancellationToken);
+        if (used && string.IsNullOrWhiteSpace(cancellationReference))
+        {
+            throw new ValidationException("This counter already printed registered documents. Enter the reference of the BIR's cancellation letter to clear the registration.");
+        }
+
         var now = clock.UtcNow;
         var empty = new TerminalRegistrationDetails("", "", true, "", null, "", "", "", "", null, null, "", null, "", "", null);
-        var registration = new TerminalRegistration(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, empty, now, now, actor.UserId,
-            cleared: true);
+        var registration = Rule(() => new TerminalRegistration(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, empty, now, now, actor.UserId,
+            cleared: true, used ? cancellationReference : null));
         await WriteAsync(actor, registration, "bir.registration_cleared", cancellationToken);
     }
 
@@ -81,6 +153,7 @@ public sealed class BirRegistrationHandler(
                 r.BranchId,
                 r.DeviceId,
                 r.Cleared,
+                r.CancelledReference,
                 Details = r.Details,
                 r.EffectiveFrom,
                 r.CreatedBy,
@@ -93,6 +166,8 @@ public sealed class BirRegistrationHandler(
                     r.Min,
                     r.SerialNumber,
                     r.VatRegistered,
+                    r.PercentageTax,
+                    r.CancelledReference,
                     complete = r.IsComplete,
                     approvedBy = actor.ApprovedBy,
                 })), ct);

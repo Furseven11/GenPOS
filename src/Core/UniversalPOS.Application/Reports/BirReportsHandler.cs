@@ -18,12 +18,18 @@ namespace UniversalPOS.Application.Reports;
 /// records the sale, void, return and reading flows already wrote; nothing here changes data except the audit entry
 /// for an export. Needs bir.reports.
 /// </summary>
-public sealed class BirReportsHandler(
+public sealed partial class BirReportsHandler(
     IAuthorizationService authorization,
     IReportQueries queries,
     ISaleRepository sales,
     IReadingRepository readings,
     ITerminalRegistrationRepository registrations,
+    ITerminalTotalsRepository totals,
+    IManualInvoiceRepository manuals,
+    IDiscountBeneficiaryRepository beneficiaries,
+    IDeviceRepository devices,
+    ComplianceService compliance,
+    ReadingBreakdownBuilder breakdown,
     CashSupport support,
     IUnitOfWork unitOfWork,
     IAuditLog auditLog,
@@ -33,6 +39,12 @@ public sealed class BirReportsHandler(
 
     public static IReadOnlyList<(BirReportKind Kind, string Title)> Options { get; } =
     [
+        (BirReportKind.SalesSummary, "BIR sales summary (Annex E-1)"),
+        (BirReportKind.SeniorBook, "Senior citizen sales book (Annex E-2)"),
+        (BirReportKind.PwdBook, "PWD sales book (Annex E-3)"),
+        (BirReportKind.AthleteBook, "National athletes and coaches sales book (Annex E-4)"),
+        (BirReportKind.SoloParentBook, "Solo parent sales book (Annex E-5)"),
+        (BirReportKind.ManualInvoices, "Replaced by handwritten invoices"),
         (BirReportKind.SalesSummaryByTax, "Sales summary by tax type"),
         (BirReportKind.SpecialDiscountsByType, "Special discounts by type (SC, PWD, ...)"),
         (BirReportKind.Voids, "Void report"),
@@ -44,8 +56,18 @@ public sealed class BirReportsHandler(
         CancellationToken cancellationToken = default)
     {
         var actor = await authorization.EnsureAsync(Permissions.BirReports, approvalId, cancellationToken);
-        return await RunCoreAsync(actor, kind, from, to, cancellationToken);
+        var table = await RunCoreAsync(actor, kind, from, to, cancellationToken);
+        if (IsBook(kind))
+        {
+            // The books show full ID numbers, so each look is in the audit trail.
+            await AuditAsync(actor, "bir_report.viewed", new { kind = kind.ToString(), from, to, rows = table.Rows.Count }, cancellationToken);
+        }
+
+        return table;
     }
+
+    private static bool IsBook(BirReportKind kind) =>
+        kind is BirReportKind.SeniorBook or BirReportKind.PwdBook or BirReportKind.AthleteBook or BirReportKind.SoloParentBook;
 
     /// <summary>A backend report as CSV (bir.reports); the export is written to the audit trail.</summary>
     public async Task<ExportFile> ExportAsync(BirReportKind kind, DateOnly from, DateOnly to, Guid? approvalId = null,
@@ -86,12 +108,36 @@ public sealed class BirReportsHandler(
         var zone = await support.ZoneAsync(actor, ct);
         var f = StoreTime.Bounds(from, zone).From;
         var t = StoreTime.Bounds(to, zone).To;
-        var title = Options.First(o => o.Kind == kind).Title;
-        ReportTable Table(IReadOnlyList<string> cols, IEnumerable<IReadOnlyList<string>> rows, IReadOnlyList<string>? totals, string? note) =>
-            new(title, from, to, cols, rows.ToList(), totals, note);
+        var title = Options.FirstOrDefault(o => o.Kind == kind).Title ?? throw new ValidationException("Unknown report.");
+        var header = await HeaderAsync(actor, zone, ct);
+        ReportTable Table(IReadOnlyList<string> cols, IEnumerable<IReadOnlyList<string>> rows, IReadOnlyList<string>? sumRow, string? note) =>
+            new(title, from, to, cols, rows.ToList(), sumRow, note, header);
 
         switch (kind)
         {
+            case BirReportKind.SalesSummary:
+            {
+                var (cols, rows, sumRow, note) = await SummaryAsync(actor, from, to, zone, ct);
+                return Table(cols, rows, sumRow, note);
+            }
+
+            case BirReportKind.SeniorBook or BirReportKind.PwdBook or BirReportKind.AthleteBook or BirReportKind.SoloParentBook:
+            {
+                var (cols, rows, sumRow, note) = await BookAsync(actor, kind, f, t, zone, ct);
+                return Table(cols, rows, sumRow, note);
+            }
+
+            case BirReportKind.ManualInvoices:
+            {
+                var list = await manuals.ListAsync(actor.DeviceId, f, t, ct);
+                return Table(["Recorded", "Printed number", "Sale", "Handwritten number", "Handwritten date", "Amount", "VAT", "Reason"],
+                    list.Select(m => Row(Local(m.OccurredAt, zone), m.OriginalNumber ?? "-", m.SaleNumber, m.ManualNumber, Day(m.ManualDate),
+                        M(m.Amount.Amount), M(m.VatAmount.Amount), m.Reason)),
+                    Row("Total", Count(list.Count), string.Empty, string.Empty, string.Empty, M(list.Sum(m => m.Amount.Amount)),
+                        M(list.Sum(m => m.VatAmount.Amount)), string.Empty),
+                    "These amounts are deducted in the BIR sales summary, because the handwritten booklet reports them.");
+            }
+
             case BirReportKind.SalesSummaryByTax:
             {
                 var days = Days(await queries.SalesByHourAsync(actor.BranchId, f, t, ct), zone, from, to);
@@ -179,8 +225,8 @@ public sealed class BirReportsHandler(
             throw new ValidationException("That month has not started yet.");
         }
 
-        // A day's Z can be taken after midnight, so read a little past the month and go by business date.
-        var list = await readings.ListAsync(actor.DeviceId, StoreTime.Bounds(first, zone).From, StoreTime.Bounds(last.AddDays(3), zone).To, ct);
+        // A day's Z can be taken later than the day itself, so read until now and go by business date.
+        var list = await readings.ListAsync(actor.DeviceId, StoreTime.Bounds(first, zone).From, clock.UtcNow.AddDays(1), ct);
         var zs = list.Where(r => r.Type == ReadingType.Z && r.BusinessDate >= first && r.BusinessDate <= last)
             .Select(r => (Reading: r, Totals: JsonSerializer.Deserialize<ReadingTotals>(r.TotalsJson, ShiftHandler.Json)!))
             .OrderBy(x => x.Reading.ZCounter ?? 0).ToList();
@@ -219,19 +265,19 @@ public sealed class BirReportsHandler(
             rows.Add(cells);
         }
 
-        var totals = new List<string>
+        var sums = new List<string>
         {
             min, "Total", Count(zs.Count), string.Empty, string.Empty,
             zs.Count == 0 ? string.Empty : M(zs[0].Reading.PreviousGrandTotal.Amount),
             zs.Count == 0 ? string.Empty : M(zs[^1].Reading.PresentGrandTotal.Amount),
             Count(zs.Sum(x => x.Totals.SalesCount)),
         };
-        totals.AddRange(sum.Select(v => M(v)));
+        sums.AddRange(sum.Select(v => M(v)));
         return new ReportTable(string.Create(CultureInfo.InvariantCulture, $"Monthly sales {year:0000}-{month:00}"), first, last,
             ["MIN", "Day", "Z counter", "Beginning number", "Ending number", "Beginning grand total", "Ending grand total", "Sales", "Gross",
                 "Regular discounts", "Special discounts", "VAT exemptions", "Vatable sales", "VAT", "VAT-exempt sales", "Zero-rated sales", "Voids",
                 "Returns", "Net sales"],
-            rows, totals,
+            rows, sums,
             zs.Count == 0
                 ? "No Z-reading in this month: every day is zero."
                 : "From this terminal's Z-readings. Days without a Z-reading are zero; a day's sales count once its Z-reading is taken.");

@@ -63,6 +63,7 @@ internal static class LogWords
             case "sale.completed": return ($"Sale {f.Peso("total")}", [f["sale"], f["items"] is { } n ? Many(n, "item") : null]);
             case "sale.voided": return ($"Voided a sale of {f.Peso("total")}", [f["sale"], Said(f["reason"])]);
             case "sale.returned": return ($"Refunded {f.Peso("refund")}", [f["sale"], Said(f["reason"])]);
+            case "sale.manual_invoice_recorded": return ($"Replaced a sale of {f.Peso("amount")} with a handwritten invoice", [f["sale"], f["manual"], Said(f["reason"])]);
             case "sale.reprinted": return ("Reprinted a receipt", [f["sale"]]);
             case "customer.created": return ($"Added customer {name}", [f["code"]]);
             case "customer.updated": return ($"Changed customer {name}", [f.Change("name", "name"), f.Change("creditLimit", "credit limit", true), f.Change("termsDays", "days to pay")]);
@@ -177,6 +178,9 @@ internal static class LogWords
             case "bir.registration_saved": return ("Saved the BIR registration", []);
             case "bir.registration_cleared": return ("Cleared the BIR registration", []);
             case "bir_report.exported" or "monthly_sales.exported" or "discount_register.exported": return ("Exported a report", [Many(f["rows"], "row")]);
+            case "bir_report.viewed": return ("Opened a BIR sales book", []);
+            case "audit.exported": return ("Exported the activity log", [Many(f["rows"], "line")]);
+            case "audit.printed": return ("Printed the activity log", []);
             case "ejournal.exported": return ("Exported the e-journal", [Many(f["rows"], "document")]);
             case "backup.exported": return ("Saved a backup file", []);
             case "backup.moved_out": return ("Moved this counter's data to another device", []);

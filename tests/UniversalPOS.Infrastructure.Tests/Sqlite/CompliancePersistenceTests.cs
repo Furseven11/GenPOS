@@ -75,6 +75,28 @@ public sealed class CompliancePersistenceTests : IAsyncLifetime
         Use<CheckoutHandler, CompleteSaleResult>(c => c.CompleteAsync(new CompleteSaleCommand(
             new CartInput(PriceMode.Auto, [new CartLineInput(product, unit, qty)], Special: special), [new TenderInput("CASH", cash)])));
 
+    /// <summary>Sprint 49: the handwritten replacement survives in the database.</summary>
+    [Fact]
+    public async Task Handwritten_replacement_round_trips()
+    {
+        await _db.CreateBusinessAsync();
+        await SignInAsync();
+        var (med, pc) = await MedicineAsync();
+        var sale = await SellAsync(med, pc, 1, 112);
+        await Use<HandwrittenDocumentHandler, HandwrittenView>(h => h.RecordAsync(
+            new RecordHandwrittenCommand(sale.SaleId, "B-7", DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8)), "Buyer asked")));
+
+        (await Use<HandwrittenDocumentHandler, HandwrittenView?>(h => h.GetAsync(sale.SaleId)))!.ManualNumber.ShouldBe("B-7");
+        await Should.ThrowAsync<Application.Common.ValidationException>(() =>
+            Use<CheckoutHandler, string>(c => c.VoidAsync(new VoidSaleCommand(sale.SaleId, "Wrong"))));
+        (await _db.WithDbAsync(db => db.Sales.SingleAsync(s => s.Id == sale.SaleId))).Status.ShouldBe(SaleStatus.Completed);
+        var day = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
+        var summary = await Use<Application.Reports.BirReportsHandler, Application.Reports.ReportTable>(h =>
+            h.RunAsync(Application.Reports.BirReportKind.ManualInvoices, day, day));
+        summary.Rows.Single().ShouldContain("B-7");
+        (await Use<AuditLogViewer, IReadOnlyList<AuditTrailRow>>(a => a.RowsAsync(day, day, "sale.manual", 10)))[0].NewValues!.ShouldContain("B-7");
+    }
+
     [Fact]
     public async Task Series_totals_journal_and_a_special_discount_sale_round_trip_and_a_return_is_kept()
     {

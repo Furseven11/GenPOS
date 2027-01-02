@@ -46,6 +46,9 @@ public sealed partial class BirRegistrationViewModel(CommandRunner runner, INavi
     [ObservableProperty]
     public partial bool IsComplete { get; set; }
 
+    /// <summary>Registered receipts were printed: clearing needs the BIR's cancellation letter.</summary>
+    private bool _protected;
+
     [ObservableProperty]
     public partial string SellerName { get; set; } = string.Empty;
 
@@ -53,7 +56,14 @@ public sealed partial class BirRegistrationViewModel(CommandRunner runner, INavi
     public partial string SellerAddress { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNonVat))]
     public partial bool VatRegistered { get; set; } = true;
+
+    public bool IsNonVat => !VatRegistered;
+
+    /// <summary>Non-VAT sellers: off means every sale prints as EXEMPT (e.g. the 8% income tax option).</summary>
+    [ObservableProperty]
+    public partial bool PercentageTax { get; set; } = true;
 
     [ObservableProperty]
     public partial string Tin { get; set; } = string.Empty;
@@ -127,10 +137,22 @@ public sealed partial class BirRegistrationViewModel(CommandRunner runner, INavi
     private void Show(BirRegistrationView view)
     {
         IsComplete = view.IsComplete;
+        _protected = view.Protected;
         StatusText = view.IsComplete
             ? $"Registered since {view.EffectiveFrom?.ToLocalTime():MMM d, yyyy h:mm tt}. Receipts use the registered layout."
             : "Not registered: receipts keep the \"not yet registered with BIR\" header until every field below is filled in."
               + (view.Missing.Count > 0 ? $"\nStill missing: {string.Join(", ", view.Missing)}." : string.Empty);
+        if (view.Stopped)
+        {
+            StatusText = "The BIR registration was cancelled. This counter can't sell until the new details are complete."
+                         + (view.Missing.Count > 0 ? $"\nStill missing: {string.Join(", ", view.Missing)}." : string.Empty);
+        }
+
+        if (view.Notice is not null)
+        {
+            StatusText += "\n" + view.Notice;
+        }
+
         StatusText += $"\nTerminal id: {view.DeviceId}";
         var d = view.Details;
         if (d is null)
@@ -141,6 +163,7 @@ public sealed partial class BirRegistrationViewModel(CommandRunner runner, INavi
         SellerName = d.SellerName;
         SellerAddress = d.SellerAddress;
         VatRegistered = d.VatRegistered;
+        PercentageTax = d.PercentageTax;
         Tin = d.Tin;
         BusinessStyle = d.BusinessStyle ?? string.Empty;
         SupplierName = d.SupplierName;
@@ -186,7 +209,7 @@ public sealed partial class BirRegistrationViewModel(CommandRunner runner, INavi
             return;
         }
 
-        if (!TryDate(AccreditationValidFrom, "Accreditation valid from", out var from)
+        if (!TryDate(AccreditationValidFrom, "Accreditation date issued", out var from)
             || !TryDate(AccreditationValidUntil, "Accreditation valid until", out var until)
             || !TryDate(PtuDate, "PTU date", out var ptuDate))
         {
@@ -197,7 +220,7 @@ public sealed partial class BirRegistrationViewModel(CommandRunner runner, INavi
         var details = new TerminalRegistrationDetails(T(SellerName), T(SellerAddress), VatRegistered, T(Tin),
             string.IsNullOrWhiteSpace(BusinessStyle) ? null : T(BusinessStyle), T(SupplierName), T(SupplierAddress), T(SupplierTin),
             T(AccreditationNumber), from, until, T(PtuNumber), ptuDate, T(Min), T(SerialNumber),
-            string.IsNullOrWhiteSpace(FooterText) ? null : T(FooterText));
+            string.IsNullOrWhiteSpace(FooterText) ? null : T(FooterText), PercentageTax);
         var view = await RunAsync((sp, approvalId) => sp.GetRequiredService<BirRegistrationHandler>().SaveAsync(
             new SaveBirRegistrationCommand(details, approvalId)));
         if (view is not null)
@@ -210,14 +233,25 @@ public sealed partial class BirRegistrationViewModel(CommandRunner runner, INavi
     [RelayCommand]
     private async Task ClearAsync()
     {
-        if (!await navigator.ConfirmAsync("Clear registration",
+        string? reference = null;
+        if (_protected)
+        {
+            reference = await navigator.PromptAsync("Clear registration",
+                "This counter already printed registered receipts. Clear it only after the BIR cancelled its registration. It can't sell again until new details are saved. Enter the reference of the BIR's cancellation letter.",
+                "Clear", 100);
+            if (string.IsNullOrWhiteSpace(reference))
+            {
+                return;
+            }
+        }
+        else if (!await navigator.ConfirmAsync("Clear registration",
                 "Take the BIR registration off this terminal? New receipts go back to the \"not yet registered\" header. Past receipts keep theirs.",
                 "Clear", "Cancel"))
         {
             return;
         }
 
-        if (await RunAsync((sp, approvalId) => sp.GetRequiredService<BirRegistrationHandler>().ClearAsync(approvalId)))
+        if (await RunAsync((sp, approvalId) => sp.GetRequiredService<BirRegistrationHandler>().ClearAsync(approvalId, cancellationReference: reference)))
         {
             await LoadAsync();
             Notify.Show(NoticeKind.Success, "Registration cleared.");

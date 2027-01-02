@@ -15,7 +15,7 @@ internal sealed record DrawerLine(string Code, string Name, bool IsCash, decimal
 /// call <see cref="ShiftAsync"/> before their unit of work (it refuses when a shift is required and none is open) and
 /// <see cref="Record"/> inside it, so the document and its drawer movements are saved together.
 /// </summary>
-public sealed class CashDrawer(ICashRepository cash, ICashSettingsRepository settings, IIdGenerator ids)
+public sealed class CashDrawer(ICashRepository cash, ICashSettingsRepository settings, CashSupport support, IIdGenerator ids)
 {
     internal async Task<CashSession?> ShiftAsync(Actor actor, CancellationToken ct)
     {
@@ -23,6 +23,7 @@ public sealed class CashDrawer(ICashRepository cash, ICashSettingsRepository set
         var open = await cash.GetOpenAsync(actor.DeviceId, ct);
         if (open is null)
         {
+            await support.EnsureDayOpenAsync(actor, null, ct);
             return s.ShiftRequired ? throw new ValidationException("Open a shift first, with the starting cash in the drawer.") : null;
         }
 
@@ -31,6 +32,7 @@ public sealed class CashDrawer(ICashRepository cash, ICashSettingsRepository set
             throw new ValidationException("Another cashier's shift is open on this counter. Close it first, then open your own.");
         }
 
+        await support.EnsureDayOpenAsync(actor, open, ct);
         return open;
     }
 

@@ -107,11 +107,19 @@ internal sealed class AuditLogQueries(LocalDbContext db) : IAuditLogQueries
             q = q.Where(a => a.Action.StartsWith(query.ActionPrefix));
         }
 
-        // Timestamps are stored as sortable UTC strings, so filter after reading the newest page window.
-        var rows = await q.OrderByDescending(a => a.Sequence).Take(query.Take * 5).ToListAsync(cancellationToken);
+        // Timestamps are stored as sortable UTC strings, so the period is filtered in the database: nothing in it is left out.
+        if (query.From is { } from)
+        {
+            q = q.Where(a => a.OccurredAt >= from);
+        }
+
+        if (query.To is { } to)
+        {
+            q = q.Where(a => a.OccurredAt <= to);
+        }
+
+        var rows = await q.OrderByDescending(a => a.Sequence).Take(query.Take).ToListAsync(cancellationToken);
         return rows
-            .Where(a => (query.From is null || a.OccurredAt >= query.From) && (query.To is null || a.OccurredAt <= query.To))
-            .Take(query.Take)
             .Select(a => new AuditLogItem(a.Sequence, a.OccurredAt, a.Action, a.EntityType, a.EntityId, a.UserId, a.BranchId,
                 a.OldValues, a.NewValues))
             .ToList();

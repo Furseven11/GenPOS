@@ -466,6 +466,17 @@ public sealed class ReportsHandler(
     internal static ExportFile ToCsv(ReportTable table, string name)
     {
         var sb = new StringBuilder();
+        if (table.Header is { } header)
+        {
+            Csv.AppendRecord(sb, [table.Title]);
+            foreach (var line in header)
+            {
+                Csv.AppendRecord(sb, [Csv.ProtectText(line)]);
+            }
+
+            Csv.AppendRecord(sb, [$"Period {table.From:yyyy-MM-dd} to {table.To:yyyy-MM-dd}"]);
+        }
+
         Csv.AppendRecord(sb, table.Columns);
         foreach (var row in table.Rows)
         {
@@ -485,12 +496,49 @@ public sealed class ReportsHandler(
     {
         ArgumentNullException.ThrowIfNull(table);
         var cols = width == PaperWidth.Mm58 ? 32 : 48;
-        var lines = new List<ReceiptLine>
+        var lines = (table.Header ?? []).Select(h => (ReceiptLine)new ReceiptTextLine(h, ReceiptAlignment.Center)).ToList();
+        lines.AddRange(new List<ReceiptLine>
         {
             new ReceiptTextLine(table.Title.ToUpperInvariant(), ReceiptAlignment.Center, Bold: true),
             new ReceiptTextLine(table.From == table.To ? Day(table.From) : $"{Day(table.From)} to {Day(table.To)}", ReceiptAlignment.Center),
             new ReceiptTextLine(new string('-', cols)),
-        };
+        });
+        if (table.Header is not null && table.Columns.Count > 4)
+        {
+            // BIR reports print every column: one block per row.
+            void Block(IReadOnlyList<string> row, bool bold)
+            {
+                lines.Add(new ReceiptTextLine(row[0], Bold: true));
+                for (var i = 1; i < row.Count; i++)
+                {
+                    if (row[i].Length > 0)
+                    {
+                        lines.Add(new ReceiptColumnsLine("  " + table.Columns[i], row[i], bold));
+                    }
+                }
+
+                lines.Add(new ReceiptSeparatorLine());
+            }
+
+            foreach (var row in table.Rows)
+            {
+                Block(row, false);
+            }
+
+            if (table.Totals is { } sums)
+            {
+                Block(sums, true);
+            }
+
+            if (table.Note is not null)
+            {
+                lines.Add(new ReceiptTextLine(table.Note));
+            }
+
+            lines.Add(new ReceiptFeedLine(3));
+            return new ReceiptDocument(width, lines);
+        }
+
         static string Fit(string s, int n) => s.Length <= n ? s : s[..n];
         foreach (var row in table.Rows.Take(maxRows))
         {

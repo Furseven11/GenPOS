@@ -40,6 +40,8 @@ public sealed partial class ReadingsViewModel(CommandRunner runner, INavigator n
     [ObservableProperty]
     public partial string ZStatus { get; set; } = string.Empty;
 
+    private ZCheck? _check;
+
     [ObservableProperty]
     public partial bool CanTakeZ { get; set; }
 
@@ -63,9 +65,10 @@ public sealed partial class ReadingsViewModel(CommandRunner runner, INavigator n
         var check = await RunAsync((sp, _) => sp.GetRequiredService<ReadingHandler>().CheckZAsync());
         if (check is not null)
         {
+            _check = check;
             CanTakeZ = check.CanTake;
             ZStatus = check.CanTake
-                ? $"Ready: Z-reading number {check.NextZCounter} covers {check.Documents} document(s) since the last Z."
+                ? $"Ready: Z-reading number {check.NextZCounter} covers {check.Day:MMM d, yyyy} ({check.Documents} document(s))."
                 : check.Blocked ?? string.Empty;
         }
 
@@ -104,7 +107,11 @@ public sealed partial class ReadingsViewModel(CommandRunner runner, INavigator n
     [RelayCommand]
     private async Task TakeZAsync()
     {
-        if (!await navigator.ConfirmAsync("Z-reading", "Take the end-of-day Z-reading now? It can be taken once per business day and cannot be undone.",
+        var day = _check?.Day is { } d ? $"{d:MMM d, yyyy}" : "the day";
+        var message = _check is { ClosesToday: false }
+            ? $"Take the Z-reading of {day} now? It closes that day and cannot be undone. Today stays open for selling."
+            : $"Take the Z-reading of {day} now? After it, this counter can't sell, void or take payments again until tomorrow. It cannot be undone.";
+        if (!await navigator.ConfirmAsync("Z-reading", message,
                 "Take Z-reading", "Cancel"))
         {
             return;

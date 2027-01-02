@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
@@ -1661,6 +1662,27 @@ public sealed partial class TillViewModel : PageViewModel
         }
 
         var input = new SpecialDiscountInput(rule.Code, person.Name, person.IdNumber, person.Tin);
+        if (rule.AsksChild())
+        {
+            // For the BIR's solo parent sales book; both can be left blank.
+            var child = await _navigator.PromptAsync(rule.Name, "Name of the child (optional)", "Next", 100);
+            var birth = string.IsNullOrWhiteSpace(child) ? null
+                : await _navigator.PromptAsync(rule.Name, "Birth date of the child, like 2020-12-31 (optional)", "OK", 10);
+            DateOnly? date = null;
+            if (!string.IsNullOrWhiteSpace(birth))
+            {
+                if (!DateOnly.TryParseExact(birth.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+                {
+                    ErrorMessage = "Type the child's birth date like 2020-12-31.";
+                    return;
+                }
+
+                date = parsed;
+            }
+
+            input = input with { ChildName = string.IsNullOrWhiteSpace(child) ? null : child.Trim(), ChildBirthDate = date };
+        }
+
         if (UsesOrderType && CurrentOrderType != OrderType.None)
         {
             // Food service (Sprint 08e Step 3): one person's meal, or a group sharing the bill.

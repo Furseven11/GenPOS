@@ -12,6 +12,30 @@ internal sealed class SaleRepository(LocalDbContext db) : ISaleRepository
     public async Task<Sale?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
         db.Sales.Local.FirstOrDefault(s => s.Id == id) ?? await db.Sales.FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
 
+    public async Task<IReadOnlyList<SaleVoid>> ListVoidsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var result = new List<SaleVoid>(ids.Count);
+        foreach (var chunk in ids.Chunk(500))
+        {
+            result.AddRange(await db.SaleVoids.AsNoTracking().Where(v => chunk.Contains(v.Id)).ToListAsync(cancellationToken));
+        }
+
+        return result;
+    }
+
+    public async Task<IReadOnlyList<SaleReturn>> ListReturnsByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var result = new List<SaleReturn>(ids.Count);
+        foreach (var chunk in ids.Chunk(500))
+        {
+            result.AddRange(await db.SaleReturns.AsNoTracking().Where(r => chunk.Contains(r.Id)).ToListAsync(cancellationToken));
+        }
+
+        return result;
+    }
+
     public async Task<IReadOnlyList<Sale>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(ids);

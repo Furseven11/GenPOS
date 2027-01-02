@@ -80,6 +80,35 @@ public sealed class ComplianceService(
         return r is { IsComplete: true } ? r : null;
     }
 
+    /// <summary>
+    /// The registration was cancelled with the BIR and no new one is complete yet: the counter must not sell. (A counter that
+    /// never printed registered documents is not affected; it prints the "not yet registered" layout.)
+    /// </summary>
+    internal async Task<bool> IsStoppedAsync(Guid deviceId, CancellationToken ct)
+    {
+        if (await registrations.GetCurrentAsync(deviceId, clock.UtcNow, ct) is null or { IsComplete: true })
+        {
+            return false;
+        }
+
+        return (await registrations.ListAsync(deviceId, ct)).Any(r => r.IsCancelled);
+    }
+
+    /// <summary>Whether the counter recorded documents while a complete registration was in force, since the last cancellation.</summary>
+    internal async Task<bool> IssuedRegisteredAsync(Guid deviceId, CancellationToken ct)
+    {
+        var rows = (await registrations.ListAsync(deviceId, ct)).ToList();
+        for (var i = rows.FindLastIndex(r => r.Cleared) + 1; i < rows.Count; i++)
+        {
+            if (rows[i].IsComplete && await totals.AnyAsync(deviceId, rows[i].EffectiveFrom, i + 1 < rows.Count ? rows[i + 1].EffectiveFrom : null, ct))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public Task<ComplianceSettings> SettingsAsync(Guid tenantId, CancellationToken ct = default) => settings.GetAsync(tenantId, ct);
 
     internal Task<string> ProtectAsync(string value, CancellationToken ct) => protector.ProtectAsync(value, ct);

@@ -7,7 +7,23 @@ public interface ITerminalRegistrationRepository
     /// <summary>The newest row in force at <paramref name="at"/> for the device (a cleared row counts and means "none").</summary>
     Task<TerminalRegistration?> GetCurrentAsync(Guid deviceId, DateTimeOffset at, CancellationToken cancellationToken = default);
 
+    /// <summary>Every row of the device, oldest first.</summary>
+    Task<IReadOnlyList<TerminalRegistration>> ListAsync(Guid deviceId, CancellationToken cancellationToken = default);
+
     void Add(TerminalRegistration registration);
+}
+
+/// <summary>Handwritten invoices that replaced a printed one (append-only).</summary>
+public interface IManualInvoiceRepository
+{
+    Task<IReadOnlyList<ManualInvoice>> ListForSalesAsync(IReadOnlyCollection<Guid> saleIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Recorded on the device in a period, oldest first.</summary>
+    Task<IReadOnlyList<ManualInvoice>> ListAsync(Guid deviceId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
+
+    Task<bool> NumberUsedAsync(Guid tenantId, string manualNumber, CancellationToken cancellationToken = default);
+
+    void Add(ManualInvoice invoice);
 }
 
 public interface IDocumentSeriesRepository
@@ -22,6 +38,9 @@ public interface IDocumentSeriesRepository
 
 public interface ITerminalTotalsRepository
 {
+    /// <summary>Whether the device recorded any sale, void or return in the period (<paramref name="toUtc"/> null = until now).</summary>
+    Task<bool> AnyAsync(Guid deviceId, DateTimeOffset fromUtc, DateTimeOffset? toUtc, CancellationToken cancellationToken = default);
+
     /// <summary>Tracked projection of the device's totals.</summary>
     Task<TerminalTotalBalance?> GetBalanceAsync(Guid deviceId, CancellationToken cancellationToken = default);
 

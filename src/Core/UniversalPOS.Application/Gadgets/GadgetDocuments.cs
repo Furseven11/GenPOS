@@ -1,6 +1,7 @@
 using System.Globalization;
 using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Sales;
+using UniversalPOS.Domain.Compliance;
 using UniversalPOS.Domain.Gadgets;
 
 namespace UniversalPOS.Application.Gadgets;
@@ -34,10 +35,14 @@ public static class GadgetDocuments
     }
 
     internal static ReceiptDocument Deposit(StorePlace place, Reservation r, ReservationEntry entry, decimal tendered, string cashier, PaperWidth width,
-        DateTimeOffset? reprintedAt = null)
+        DateTimeOffset? reprintedAt = null, TerminalRegistration? registration = null)
     {
         var back = entry.Type == ReservationEntryType.Refund;
-        var lines = Head(place, back ? DepositBackTitle : DepositTitle, null, reprintedAt);
+        // A registered counter prints the seller as registered with the BIR; the slip never says "not registered" there.
+        var seller = registration is { IsComplete: true }
+            ? place with { Business = registration.SellerName, Store = (registration.VatRegistered ? "VAT REG TIN " : "NON-VAT REG TIN ") + registration.Tin, Address = registration.SellerAddress }
+            : place;
+        var lines = Head(seller, back ? DepositBackTitle : DepositTitle, null, reprintedAt);
         lines.Add(new ReceiptColumnsLine("Slip", entry.Number ?? "-"));
         lines.Add(new ReceiptColumnsLine(r.IsPreOrder ? "Pre-order" : "Reservation", r.Number));
         lines.Add(new ReceiptColumnsLine("Date", Time(place.Local(entry.OccurredAt))));
@@ -88,7 +93,12 @@ public static class GadgetDocuments
         lines.Add(new ReceiptFeedLine(1));
         lines.Add(new ReceiptTextLine("Customer ____________________"));
         lines.Add(new ReceiptSeparatorLine());
-        lines.Add(new ReceiptTextLine(ReceiptBuilder.UnregisteredHeader, ReceiptAlignment.Center));
+        ReceiptBuilder.NoInputTax(lines);
+        if (registration is not { IsComplete: true })
+        {
+            lines.Add(new ReceiptTextLine(ReceiptBuilder.UnregisteredHeader, ReceiptAlignment.Center));
+        }
+
         return End(lines, width);
     }
 

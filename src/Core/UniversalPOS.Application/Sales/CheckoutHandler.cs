@@ -85,7 +85,9 @@ public sealed partial class CheckoutHandler(
     ISelfOrderRepository selfOrders,
     LastPieceCheck lastPieces,
     IStoreOrderRepository storeOrders,
-    StoreOrders.StoreOrderSignal storeOrderSignal)
+    StoreOrders.StoreOrderSignal storeOrderSignal,
+    IManualInvoiceRepository manualInvoices,
+    Cash.CashSupport cashSupport)
 {
     public const string SalePrefix = "SAL";
     public const string VoidPrefix = "VOD";
@@ -181,8 +183,17 @@ public sealed partial class CheckoutHandler(
                 person.Tin is null ? null : await compliance.ProtectAsync(person.Tin, cancellationToken)));
         }
 
+        var child = (Name: special?.ChildName is { } cn ? await compliance.ProtectAsync(cn, cancellationToken) : null,
+            Birth: special?.ChildBirthDate is { } cb
+                ? await compliance.ProtectAsync(cb.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), cancellationToken)
+                : null);
         var now = clock.UtcNow;
         var registration = await compliance.RegistrationAsync(actor.DeviceId, now, cancellationToken);
+        if (registration is null && await compliance.IsStoppedAsync(actor.DeviceId, cancellationToken))
+        {
+            throw new ValidationException("This counter's BIR registration was cancelled. Enter the new BIR details before selling again.");
+        }
+
         var shift = await drawer.ShiftAsync(actor, cancellationToken);
         Sale? sale = null;
         CustomerTransaction? charge = null;
@@ -210,6 +221,12 @@ public sealed partial class CheckoutHandler(
                     var existing = b;
                     Rule(() => existing.Update(person.Name, protectedId, DiscountBeneficiary.Last4(person.NormalizedId),
                         protectedTin ?? existing.TinProtected, i == 0 ? customer?.Id ?? existing.CustomerId : existing.CustomerId));
+                }
+
+                if (i == 0 && (child.Name is not null || child.Birth is not null))
+                {
+                    var parent = b;
+                    Rule(() => parent.SetChild(child.Name ?? parent.ChildNameProtected, child.Birth ?? parent.ChildBirthProtected));
                 }
 
                 beneficiary ??= b;
@@ -422,6 +439,16 @@ public sealed partial class CheckoutHandler(
         if ((await sales.ListReturnsAsync(sale.Id, cancellationToken)).Count > 0)
         {
             throw new ValidationException("This sale has returns; it can't be voided. Return the rest of the items instead.");
+        }
+
+        if (await manualInvoices.ListForSalesAsync([sale.Id], cancellationToken) is { Count: > 0 } manual)
+        {
+            throw new ValidationException($"This sale was replaced by handwritten document {manual[0].ManualNumber}; it can't be voided.");
+        }
+
+        if (sale.DeviceId == actor.DeviceId && await cashSupport.IsInZAsync(actor, sale.Id, cancellationToken))
+        {
+            throw new ValidationException("This sale is already in a Z-reading. Use Return items instead.");
         }
 
         await gadgets.EnsureCanVoidAsync(actor, sale, cancellationToken);

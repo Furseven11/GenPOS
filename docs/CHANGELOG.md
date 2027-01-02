@@ -3,6 +3,17 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.50.0: the ten BIR gaps (unreleased) — **major**
+
+- The Z-reading closes the business day: no sale, void, return, payment or new shift on that counter until the next day. Each missed day gets its own Z (docs/SPRINT-49.md).
+- Registered receipts: "Less: Withholding Tax", a layout for non-VAT sellers, and "not valid for claim of input tax" on slips and non-VAT documents.
+- X/Z-readings: discounts per type, VAT adjustments, net after voids and returns. Old readings keep their layout.
+- BIR reports: the columns of Annexes E-1 to E-5, a header with seller, machine and user, and a report of handwritten replacements.
+- *Sale details › Handwritten copy* records the booklet number that replaced a printed receipt (RR 16-2018).
+- Activity log: user names and values, export and print.
+- BIR details: dates and 14-digit TINs are needed. A counter that printed registered receipts is cleared only with the BIR's cancellation reference, and then can't sell until it is registered again.
+- Migration `S49_BirGaps` on the device only, adds and changes nothing that exists. No server change is needed, no new package.
+
 ## Owner portal and app: only the services a business has, and the cost of each product (unreleased) — minor
 
 - *Reports › By business* and the quick search (Ctrl K) leave out services that the business doesn't have. In *Reports* one it used before stays while it has records that

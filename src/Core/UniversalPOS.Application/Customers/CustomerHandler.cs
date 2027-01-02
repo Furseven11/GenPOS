@@ -19,6 +19,7 @@ public sealed class CustomerHandler(
     CustomerLedgerService ledgerService,
     IBranchRepository branches,
     IBusinessProfileRepository profiles,
+    Compliance.ComplianceService compliance,
     IUnitOfWork unitOfWork,
     IOutboxWriter outbox,
     IAuditLog auditLog,
@@ -208,7 +209,8 @@ public sealed class CustomerHandler(
         var closing = opening + inRange.Sum(l => l.Amount.Amount);
         return new CustomerStatement(profile?.DisplayName ?? "Store", branch?.Name ?? string.Empty, c.Code, c.Name, c.Phone, query.From, query.To,
             query.Filter, opening, shown, inRange.Where(l => l.Amount > Money.Zero).Sum(l => l.Amount.Amount),
-            -inRange.Where(l => l.Amount < Money.Zero).Sum(l => l.Amount.Amount), closing, StoreTime.ToLocal(clock.UtcNow, zone));
+            -inRange.Where(l => l.Amount < Money.Zero).Sum(l => l.Amount.Amount), closing, StoreTime.ToLocal(clock.UtcNow, zone),
+            await compliance.RegistrationAsync(actor.DeviceId, clock.UtcNow, cancellationToken));
     }
 
     /// <summary>Whether the signed-in user may edit limits (the till shows "Add customer" with or without a limit).</summary>

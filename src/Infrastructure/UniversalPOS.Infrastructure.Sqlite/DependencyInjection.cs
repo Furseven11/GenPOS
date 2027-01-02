@@ -74,6 +74,7 @@ public static class DependencyInjection
 
         // BIR controls (docs/SPRINT-06.md)
         services.AddSingleton<Application.Abstractions.Security.IFieldProtector, FieldProtector>();
+        services.AddScoped<IManualInvoiceRepository, ManualInvoiceRepository>();
         services.AddScoped<ITerminalRegistrationRepository, TerminalRegistrationRepository>();
         services.AddScoped<IDocumentSeriesRepository, DocumentSeriesRepository>();
         services.AddScoped<ITerminalTotalsRepository, TerminalTotalsRepository>();

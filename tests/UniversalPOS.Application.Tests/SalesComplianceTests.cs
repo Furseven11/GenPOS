@@ -172,7 +172,7 @@ public sealed partial class SalesTests
         var before = await Checkout.CompleteAsync(new CompleteSaleCommand(Cart(new CartLineInput(coke, Unit("PC"), 1)), [Cash(112)]));
         _app.Clock.Advance(TimeSpan.FromMinutes(1));
         var details = new TerminalRegistrationDetails("Bigasan ni Juan", "Lipa City", true, "123456789-00000", null, "Juan Dela Cruz",
-            "Lipa City", "123456789", "ACC-2027-001", new DateOnly(2027, 1, 1), new DateOnly(2032, 1, 1), "PTU-0001", new DateOnly(2027, 1, 5),
+            "Lipa City", "123-456-789-00000", "ACC-2027-001", new DateOnly(2027, 1, 1), new DateOnly(2032, 1, 1), "PTU-0001", new DateOnly(2027, 1, 5),
             "MIN-123", "SN-Z108-1", null);
 
         var view = await _app.Get<BirRegistrationHandler>().SaveAsync(new SaveBirRegistrationCommand(details with { Min = "" }));
@@ -195,10 +195,23 @@ public sealed partial class SalesTests
         old.ShouldNotContain("Invoice No.");
 
         _app.Clock.Advance(TimeSpan.FromMinutes(1));
-        await _app.Get<BirRegistrationHandler>().ClearAsync();
+        // Registered documents were printed: incomplete details and a plain clear are refused.
+        (await Should.ThrowAsync<ValidationException>(() => _app.Get<BirRegistrationHandler>().SaveAsync(
+            new SaveBirRegistrationCommand(details with { Min = "" })))).Message.ShouldContain("MIN");
+        (await Should.ThrowAsync<ValidationException>(() => _app.Get<BirRegistrationHandler>().ClearAsync())).Message.ShouldContain("cancellation");
+        await _app.Get<BirRegistrationHandler>().ClearAsync(cancellationReference: "RDO 59 letter 2027-01");
         _app.Clock.Advance(TimeSpan.FromMinutes(1));
-        var cleared = await Checkout.CompleteAsync(new CompleteSaleCommand(Cart(new CartLineInput(coke, Unit("PC"), 1)), [Cash(112)]));
-        Text(await Checkout.GetReceiptAsync(cleared.SaleId, PaperWidth.Mm80)).ShouldContain("NOT AN INVOICE");
+        var cart = new CompleteSaleCommand(Cart(new CartLineInput(coke, Unit("PC"), 1)), [Cash(112)]);
+        (await Should.ThrowAsync<ValidationException>(() => Checkout.CompleteAsync(cart))).Message.ShouldContain("cancelled");
+        await _app.Get<BirRegistrationHandler>().SaveAsync(new SaveBirRegistrationCommand(details with { Min = "" }));
+        _app.Clock.Advance(TimeSpan.FromMinutes(1));
+        (await Should.ThrowAsync<ValidationException>(() => Checkout.CompleteAsync(cart))).Message.ShouldContain("cancelled");
+        (await _app.Get<BirRegistrationHandler>().GetAsync()).Stopped.ShouldBeTrue();
+        await _app.Get<BirRegistrationHandler>().SaveAsync(new SaveBirRegistrationCommand(details with { Min = "MIN-456" }));
+        _app.Clock.Advance(TimeSpan.FromMinutes(1));
+        var again = await Checkout.CompleteAsync(cart);
+        Text(await Checkout.GetReceiptAsync(again.SaleId, PaperWidth.Mm80)).ShouldContain("MIN-456");
+        again.SeriesNumber.ShouldBe("0000000003");
     }
 
     [Fact]

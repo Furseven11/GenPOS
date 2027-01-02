@@ -5,7 +5,7 @@
              x:Class="UniversalPOS.App.Pages.AuditLogPage"
              x:DataType="vm:AuditLogViewModel"
              Title="Audit log">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="10" MaximumWidthRequest="700">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="10" MaximumWidthRequest="700">
         <Label Text="Audit log" Style="{StaticResource Title}" />
         <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="12">
             <VerticalStackLayout>
@@ -21,16 +21,22 @@
             <Entry Text="{Binding ActionFilter}" Placeholder="Action starts with, e.g. user. or session." />
             <Button Grid.Column="1" Text="Show" Command="{Binding LoadCommand}" />
         </Grid>
-        <VerticalStackLayout Grid.Row="3">
+        <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="12">
+            <Button Text="Export" Style="{StaticResource SecondaryButton}" Command="{Binding ExportCommand}" IsEnabled="{Binding IsNotBusy}" />
+            <Button Grid.Column="1" Text="Print" Style="{StaticResource SecondaryButton}" Command="{Binding PrintCommand}" IsEnabled="{Binding IsNotBusy}" />
+        </Grid>
+        <VerticalStackLayout Grid.Row="4">
             <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
             <Label Text="{Binding InfoMessage}" TextColor="{StaticResource Success}" IsVisible="{Binding HasInfo}" />
         </VerticalStackLayout>
-        <CollectionView Grid.Row="4" ItemsSource="{Binding Entries}">
+        <CollectionView Grid.Row="5" ItemsSource="{Binding Entries}">
             <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="vm:ListRow">
+                <DataTemplate x:DataType="vm:AuditRow">
                     <VerticalStackLayout Padding="4,6">
                         <Label Text="{Binding Title}" FontAttributes="Bold" />
                         <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                        <Label Text="{Binding Values}" Style="{StaticResource Caption}" LineBreakMode="CharacterWrap"
+                               IsVisible="{Binding Values, Converter={StaticResource IsNotNullConverter}}" />
                     </VerticalStackLayout>
                 </DataTemplate>
             </CollectionView.ItemTemplate>

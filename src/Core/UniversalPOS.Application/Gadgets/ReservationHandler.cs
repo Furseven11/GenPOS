@@ -205,7 +205,8 @@ public sealed class ReservationHandler(
         drawer.Record(actor, shift, CashMovementKind.Payment, entry.Id, slip, [new Cash.DrawerLine(method.Code, method.Name, method.IsCash, input.Amount)], now,
             $"Deposit {r.Number}");
         await compliance.JournalAsync(actor, Compliance.DocumentTypes.Payment, entry.Id, slip,
-            GadgetDocuments.Deposit(place, r, entry, method.IsCash ? input.Tendered : 0, entry.UserName ?? "?", PaperWidth.Mm80), ct);
+            GadgetDocuments.Deposit(place, r, entry, method.IsCash ? input.Tendered : 0, entry.UserName ?? "?", PaperWidth.Mm80, null,
+                await compliance.RegistrationAsync(actor.DeviceId, entry.OccurredAt, ct)), ct);
         return entry;
     }
 
@@ -243,7 +244,8 @@ public sealed class ReservationHandler(
                 drawer.Record(actor, shift, CashMovementKind.PaymentVoid, entry.Id, slip,
                     [new Cash.DrawerLine(method!.Code, method.Name, method.IsCash, -command.Amount)], now, $"Deposit back {r.Number}");
                 await compliance.JournalAsync(actor, Compliance.DocumentTypes.PaymentVoid, entry.Id, slip,
-                    GadgetDocuments.Deposit(place, r, entry, 0, entry.UserName ?? "?", PaperWidth.Mm80), ct);
+                    GadgetDocuments.Deposit(place, r, entry, 0, entry.UserName ?? "?", PaperWidth.Mm80, null,
+                        await compliance.RegistrationAsync(actor.DeviceId, entry.OccurredAt, ct)), ct);
             }
 
             if (command.Cancel)
@@ -293,7 +295,8 @@ public sealed class ReservationHandler(
         var entry = r.Entries.FirstOrDefault(e => e.Id == entryId && e.Type is ReservationEntryType.Deposit or ReservationEntryType.Refund)
                     ?? throw new ValidationException("Slip not found.");
         var slip = GadgetDocuments.Deposit(await support.PlaceAsync(actor, cancellationToken), r, entry, tendered, entry.UserName ?? "?", width,
-            reprint ? support.Now : null);
+            reprint ? support.Now : null,
+            await compliance.RegistrationAsync(r.DeviceId, entry.OccurredAt, cancellationToken));
         if (reprint)
         {
             await unitOfWork.ExecuteAsync(async ct =>

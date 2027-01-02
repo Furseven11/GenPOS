@@ -28,7 +28,10 @@ internal sealed class TerminalRegistrationConfiguration : IEntityTypeConfigurati
         b.Property(x => x.Min).HasMaxLength(40);
         b.Property(x => x.SerialNumber).HasMaxLength(60);
         b.Property(x => x.FooterText).HasMaxLength(300);
+        b.Property(x => x.PercentageTax).HasDefaultValue(true).HasSentinel(true);
+        b.Property(x => x.CancelledReference).HasMaxLength(100);
         b.Ignore(x => x.IsComplete);
+        b.Ignore(x => x.IsCancelled);
         b.Ignore(x => x.Details);
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
@@ -95,6 +98,8 @@ internal sealed class DiscountBeneficiaryConfiguration : IEntityTypeConfiguratio
         b.Property(x => x.IdLookup).HasMaxLength(100).IsRequired();
         b.Property(x => x.IdLast4).HasMaxLength(4).IsRequired();
         b.Property(x => x.TinProtected).HasColumnName("tin_encrypted").HasMaxLength(500);
+        b.Property(x => x.ChildNameProtected).HasColumnName("child_name_encrypted").HasMaxLength(500);
+        b.Property(x => x.ChildBirthProtected).HasColumnName("child_birth_date_encrypted").HasMaxLength(200);
         b.Property(x => x.RowVersion).IsConcurrencyToken();
         b.Ignore(x => x.MaskedId);
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
@@ -141,6 +146,27 @@ internal sealed class SaleReturnConfiguration : IEntityTypeConfiguration<SaleRet
             o.HasIndex(x => x.ProductId);
         });
         b.Navigation(x => x.Lines).HasField("_lines").UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
+    }
+}
+
+/// <summary>Handwritten invoices given in place of a wrong one from this counter: inserted once, never changed.</summary>
+internal sealed class ManualInvoiceConfiguration : IEntityTypeConfiguration<ManualInvoice>
+{
+    public void Configure(EntityTypeBuilder<ManualInvoice> b)
+    {
+        b.ToTable("manual_invoices");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.SaleNumber).HasMaxLength(40).IsRequired();
+        b.Property(x => x.OriginalNumber).HasMaxLength(20);
+        b.Property(x => x.ManualNumber).HasMaxLength(40).IsRequired();
+        b.Property(x => x.Reason).HasMaxLength(200).IsRequired();
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Sale>().WithMany().HasForeignKey(x => x.SaleId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => x.SaleId).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.ManualNumber }).IsUnique();
+        b.HasIndex(x => new { x.DeviceId, x.OccurredAt });
     }
 }
 

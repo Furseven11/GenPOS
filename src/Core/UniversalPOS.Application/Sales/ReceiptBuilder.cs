@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using UniversalPOS.Application.Abstractions.Hardware;
+using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Common;
 using UniversalPOS.Domain.Compliance;
 using UniversalPOS.Domain.Sales;
@@ -34,6 +35,9 @@ public sealed record ReceiptData(
 public sealed record DocumentHeader(string BusinessName, string StoreName, string? Address, TerminalRegistration? Registration)
 {
     public bool Registered => Registration is { IsComplete: true };
+
+    /// <summary>False only on a counter registered as non-VAT.</summary>
+    public bool ShowsVat => !Registered || Registration!.VatRegistered;
 }
 
 /// <summary>
@@ -48,6 +52,10 @@ public static partial class ReceiptBuilder
     /// <summary>Small software credit at the very end of every printout; it never replaces the BIR supplier footer.</summary>
     public static readonly IReadOnlyList<string> SoftwareLines = ["TindahanMate POS", "by Fourseventechnology.com"];
 
+    /// <summary>On every slip that is not a VAT document: voids, returns, cash, service, payment and deposit slips, statements, and
+    /// the sales documents of non-VAT sellers (RR 7-2024, RMO 24-2023).</summary>
+    public const string NoInputTaxNote = "THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX";
+
     /// <summary>Title of a registered sales document.</summary>
     public const string RegisteredTitle = "INVOICE";
 
@@ -61,6 +69,11 @@ public static partial class ReceiptBuilder
         var reg = header.Registered ? data.Registration : null;
         var lines = new List<ReceiptLine>();
         Header(lines, header, reg is null ? null : s.ChargedAmount > Money.Zero ? "CHARGE " + RegisteredTitle : "CASH " + RegisteredTitle);
+        if (reg is not null && SaleTaxWord(s, reg) is { } taxWord)
+        {
+            lines.Add(new ReceiptTextLine(taxWord, ReceiptAlignment.Center, Bold: true));
+        }
+
         if (data.ReprintedAtLocal is { } reprint)
         {
             lines.Add(new ReceiptTextLine($"REPRINT {Time(reprint)}", ReceiptAlignment.Center, Bold: true));
@@ -106,6 +119,9 @@ public static partial class ReceiptBuilder
             lines.Add(new ReceiptTextLine(s.OrderCode, ReceiptAlignment.Center, Bold: true, DoubleSize: true));
         }
 
+        // A registered VAT seller marks the exempt and zero-rated items of a mixed sale.
+        var mixed = reg is { VatRegistered: true } && SaleTaxWord(s, reg) is null && s.Lines.Any(l => TaxMark(l).Length > 0);
+        string Marks(SaleLine l) => mixed ? Mark(l) + TaxMark(l) : Mark(l);
         lines.Add(new ReceiptSeparatorLine());
         foreach (var l in s.Lines)
         {
@@ -113,7 +129,7 @@ public static partial class ReceiptBuilder
             var indent = l.ParentLineNumber is null ? string.Empty : "  ";
             if (l.PriceSource == LinePriceSource.ServiceCharge)
             {
-                lines.Add(new ReceiptColumnsLine(l.Name + Mark(l), Amount(l.Gross.Amount)));
+                lines.Add(new ReceiptColumnsLine(l.Name + Marks(l), Amount(l.Gross.Amount)));
                 continue;
             }
 
@@ -130,7 +146,7 @@ public static partial class ReceiptBuilder
 
             lines.AddRange(Gadgets.GadgetDocuments.UnitLines(l.Serials, l.Warranty, DateOnly.FromDateTime(data.LocalTime.DateTime)));
 
-            lines.Add(new ReceiptColumnsLine($"{indent}  {Qty(l.Quantity.Value)} {l.UnitCode} x {Amount(l.UnitPrice.Amount)}{Mark(l)}", Amount(l.Gross.Amount)));
+            lines.Add(new ReceiptColumnsLine($"{indent}  {Qty(l.Quantity.Value)} {l.UnitCode} x {Amount(l.UnitPrice.Amount)}{Marks(l)}", Amount(l.Gross.Amount)));
             if (l.LineDiscount.Amount > 0)
             {
                 lines.Add(new ReceiptColumnsLine("  Less discount", "-" + Amount(l.LineDiscount.Amount)));
@@ -175,6 +191,12 @@ public static partial class ReceiptBuilder
             }
         }
 
+        if (reg is not null)
+        {
+            // Creditable withholding tax (RMC 112-2026). The counter takes none off, so the line prints zero.
+            lines.Add(new ReceiptColumnsLine("Less: Withholding Tax", Amount(0m)));
+        }
+
         lines.Add(new ReceiptColumnsLine("TOTAL", Amount(s.Total.Amount), Bold: true));
         foreach (var p in s.Payments)
         {
@@ -198,6 +220,16 @@ public static partial class ReceiptBuilder
             lines.Add(new ReceiptColumnsLine("VAT", Amount(s.VatAmount.Amount)));
             lines.Add(new ReceiptColumnsLine("VAT-exempt sales", Amount(s.VatExemptSales.Amount)));
             lines.Add(new ReceiptColumnsLine("Zero-rated sales", Amount(s.ZeroRatedSales.Amount)));
+            if (mixed)
+            {
+                lines.Add(new ReceiptTextLine("E = VAT-exempt item, Z = zero-rated item"));
+            }
+        }
+        else
+        {
+            var (subject, exempt) = NonVatSplit(s, reg);
+            lines.Add(new ReceiptColumnsLine("Sales subject to percentage tax", Amount(subject)));
+            lines.Add(new ReceiptColumnsLine("Exempt sales", Amount(exempt)));
         }
 
         if (data.SpecialGroup is { Count: > 0 } group)
@@ -268,9 +300,58 @@ public static partial class ReceiptBuilder
             lines.Add(new ReceiptTextLine(data.Footer, ReceiptAlignment.Center));
         }
 
+        if (reg is { VatRegistered: false })
+        {
+            lines.Add(new ReceiptSeparatorLine());
+            NoInputTax(lines);
+        }
+
         Footer(lines, header);
         return new ReceiptDocument(width, lines);
     }
+
+    /// <summary>The bold "not valid for claim of input tax" line.</summary>
+    internal static void NoInputTax(List<ReceiptLine> lines) =>
+        lines.Add(new ReceiptTextLine(NoInputTaxNote, ReceiptAlignment.Center, Bold: true));
+
+    /// <summary>
+    /// A non-VAT seller's sale: the part subject to percentage tax and the exempt part. Everything is exempt when the seller pays
+    /// no percentage tax. VAT worked out before the counter was registered as non-VAT counts as part of the price.
+    /// </summary>
+    internal static (decimal Subject, decimal Exempt) NonVatSplit(Sale s, TerminalRegistration reg)
+    {
+        var subject = s.VatableSales.Amount + s.VatAmount.Amount + s.ZeroRatedSales.Amount;
+        return reg.PercentageTax ? (subject, s.VatExemptSales.Amount) : (0m, subject + s.VatExemptSales.Amount);
+    }
+
+    /// <summary>The word the BIR wants on a sale that is wholly exempt or zero-rated; null for an ordinary or mixed sale.</summary>
+    private static string? SaleTaxWord(Sale s, TerminalRegistration reg)
+    {
+        if (!reg.VatRegistered)
+        {
+            var (subject, exempt) = NonVatSplit(s, reg);
+            return subject == 0m && exempt > 0m ? "EXEMPT" : null;
+        }
+
+        if (s.VatableSales.Amount != 0m || s.VatAmount.Amount != 0m)
+        {
+            return null;
+        }
+
+        return (s.VatExemptSales.Amount, s.ZeroRatedSales.Amount) switch
+        {
+            ( > 0m, 0m) => "VAT-EXEMPT SALE",
+            (0m, > 0m) => "ZERO-RATED SALE",
+            _ => null,
+        };
+    }
+
+    private static string TaxMark(SaleLine l) => l.TaxKind switch
+    {
+        TaxKind.VatExempt => " E",
+        TaxKind.ZeroRated => " Z",
+        _ => l.VatExemption.Amount > 0 ? " E" : string.Empty,
+    };
 
     /// <summary>Seller block and title. <paramref name="registeredTitle"/> is used only on the registered layout.</summary>
     internal static void Header(List<ReceiptLine> lines, DocumentHeader header, string? registeredTitle)

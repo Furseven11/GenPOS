@@ -71,6 +71,7 @@ public static partial class ReceiptBuilder
         lines.Add(new ReceiptColumnsLine("Cashier", data.UserName));
         lines.Add(new ReceiptTextLine("Keep this slip for your records.", ReceiptAlignment.Center));
         lines.Add(new ReceiptTextLine("The amount is not a sale of the store.", ReceiptAlignment.Center));
+        NoInputTax(lines);
         foreach (var s in SoftwareLines)
         {
             lines.Add(new ReceiptTextLine(s, ReceiptAlignment.Center));

@@ -96,7 +96,8 @@ public sealed record CustomerStatement(
     decimal TotalCharges,
     decimal TotalPayments,
     decimal ClosingBalance,
-    DateTimeOffset PrintedAtLocal);
+    DateTimeOffset PrintedAtLocal,
+    Domain.Compliance.TerminalRegistration? Registration = null);
 
 public sealed record CustomerImportIssue(int Line, string? Code, string Message);
 

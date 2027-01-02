@@ -43,6 +43,7 @@ public static partial class ReceiptBuilder
 
         lines.Add(new ReceiptFeedLine(1));
         lines.Add(new ReceiptColumnsLine("Signature", "____________________"));
+        NoInputTax(lines);
         lines.Add(new ReceiptFeedLine(3));
         return new ReceiptDocument(width, lines);
     }
@@ -90,20 +91,15 @@ public static partial class ReceiptBuilder
             lines.Add(new ReceiptColumnsLine("Present grand total", Amount(present), Bold: true));
         }
 
-        lines.Add(new ReceiptSeparatorLine());
-        lines.Add(new ReceiptColumnsLine("Gross sales", Amount(t.Gross)));
-        lines.Add(new ReceiptColumnsLine("Less regular discounts", Amount(t.RegularDiscounts)));
-        lines.Add(new ReceiptColumnsLine("Less SC/PWD/special disc.", Amount(t.SpecialDiscounts)));
-        lines.Add(new ReceiptColumnsLine("Less VAT exemptions", Amount(t.VatExemptions)));
-        lines.Add(new ReceiptColumnsLine("NET SALES", Amount(t.Net), Bold: true));
-        lines.Add(new ReceiptColumnsLine("Voids", $"{Amount(t.Voids)} ({t.VoidCount})"));
-        lines.Add(new ReceiptColumnsLine("Returns / refunds", $"{Amount(t.Returns)} ({t.ReturnCount})"));
-        lines.Add(new ReceiptColumnsLine("Sales count", t.SalesCount.ToString(CultureInfo.InvariantCulture)));
-        lines.Add(new ReceiptSeparatorLine());
-        lines.Add(new ReceiptColumnsLine("VATable sales", Amount(t.VatableSales)));
-        lines.Add(new ReceiptColumnsLine("VAT amount", Amount(t.Vat)));
-        lines.Add(new ReceiptColumnsLine("VAT-exempt sales", Amount(t.VatExemptSales)));
-        lines.Add(new ReceiptColumnsLine("Zero-rated sales", Amount(t.ZeroRatedSales)));
+        if (t.Bir is { } bir)
+        {
+            SalesBreakdown(lines, header, t, bir);
+        }
+        else
+        {
+            OldBreakdown(lines, t);
+        }
+
         if (t.OrderTypes is { Count: > 0 } types)
         {
             lines.Add(new ReceiptSeparatorLine());
@@ -219,5 +215,73 @@ public static partial class ReceiptBuilder
 
         Footer(lines, header);
         return new ReceiptDocument(width, lines);
+    }
+
+    /// <summary>The layout of readings taken before 0.50.0, so their reprints stay the same.</summary>
+    private static void OldBreakdown(List<ReceiptLine> lines, ReadingTotals t)
+    {
+        lines.Add(new ReceiptSeparatorLine());
+        lines.Add(new ReceiptColumnsLine("Gross sales", Amount(t.Gross)));
+        lines.Add(new ReceiptColumnsLine("Less regular discounts", Amount(t.RegularDiscounts)));
+        lines.Add(new ReceiptColumnsLine("Less SC/PWD/special disc.", Amount(t.SpecialDiscounts)));
+        lines.Add(new ReceiptColumnsLine("Less VAT exemptions", Amount(t.VatExemptions)));
+        lines.Add(new ReceiptColumnsLine("NET SALES", Amount(t.Net), Bold: true));
+        lines.Add(new ReceiptColumnsLine("Voids", $"{Amount(t.Voids)} ({t.VoidCount})"));
+        lines.Add(new ReceiptColumnsLine("Returns / refunds", $"{Amount(t.Returns)} ({t.ReturnCount})"));
+        lines.Add(new ReceiptColumnsLine("Sales count", t.SalesCount.ToString(CultureInfo.InvariantCulture)));
+        lines.Add(new ReceiptSeparatorLine());
+        lines.Add(new ReceiptColumnsLine("VATable sales", Amount(t.VatableSales)));
+        lines.Add(new ReceiptColumnsLine("VAT amount", Amount(t.Vat)));
+        lines.Add(new ReceiptColumnsLine("VAT-exempt sales", Amount(t.VatExemptSales)));
+        lines.Add(new ReceiptColumnsLine("Zero-rated sales", Amount(t.ZeroRatedSales)));
+    }
+
+    /// <summary>Discounts per type, VAT adjustments and net sales after voids and returns (RMO 24-2023).</summary>
+    private static void SalesBreakdown(List<ReceiptLine> lines, DocumentHeader header, ReadingTotals t, ReadingBreakdown b)
+    {
+        lines.Add(new ReceiptSeparatorLine());
+        lines.Add(new ReceiptColumnsLine("Sales count", t.SalesCount.ToString(CultureInfo.InvariantCulture)));
+        lines.Add(new ReceiptColumnsLine("Gross sales", Amount(t.Gross)));
+        lines.Add(new ReceiptTextLine("LESS DISCOUNTS", Bold: true));
+        foreach (var s in b.Specials)
+        {
+            lines.Add(new ReceiptColumnsLine($"  {s.Name} ({s.Count})", Amount(s.Discount)));
+        }
+
+        lines.Add(new ReceiptColumnsLine("  Regular discounts", Amount(t.RegularDiscounts)));
+        lines.Add(new ReceiptColumnsLine($"Less voids ({t.VoidCount})", Amount(t.Voids)));
+        lines.Add(new ReceiptColumnsLine($"Less returns ({t.ReturnCount})", Amount(t.Returns)));
+        if (header.ShowsVat)
+        {
+            lines.Add(new ReceiptTextLine("VAT ADJUSTMENTS", Bold: true));
+            foreach (var s in b.Specials.Where(s => s.VatExemption != 0 || s.Code is "SC" or "PWD"))
+            {
+                lines.Add(new ReceiptColumnsLine($"  {s.Name} VAT", Amount(s.VatExemption)));
+            }
+
+            lines.Add(new ReceiptColumnsLine("  VAT on voids", Amount(b.Voids.Vat)));
+            lines.Add(new ReceiptColumnsLine("  VAT on returns", Amount(b.Returns.Vat)));
+        }
+
+        lines.Add(new ReceiptColumnsLine("NET SALES", Amount(t.Net - t.Voids - t.Returns), Bold: true));
+        lines.Add(new ReceiptTextLine(header.ShowsVat ? "(after voids and returns, VAT included)" : "(after voids and returns)"));
+        lines.Add(new ReceiptSeparatorLine());
+        var vatable = t.VatableSales - b.Voids.Vatable - b.Returns.Vatable;
+        var vat = t.Vat - b.Voids.Vat - b.Returns.Vat;
+        var exempt = t.VatExemptSales - b.Voids.Exempt - b.Returns.Exempt;
+        var zero = t.ZeroRatedSales - b.Voids.ZeroRated - b.Returns.ZeroRated;
+        if (header.ShowsVat)
+        {
+            lines.Add(new ReceiptColumnsLine("VATable sales", Amount(vatable)));
+            lines.Add(new ReceiptColumnsLine("VAT amount", Amount(vat)));
+            lines.Add(new ReceiptColumnsLine("VAT-exempt sales", Amount(exempt)));
+            lines.Add(new ReceiptColumnsLine("Zero-rated sales", Amount(zero)));
+            return;
+        }
+
+        var subject = vatable + vat + zero;
+        var pays = header.Registration!.PercentageTax;
+        lines.Add(new ReceiptColumnsLine("Sales subject to percentage tax", Amount(pays ? subject : 0m)));
+        lines.Add(new ReceiptColumnsLine("Exempt sales", Amount(pays ? exempt : subject + exempt)));
     }
 }

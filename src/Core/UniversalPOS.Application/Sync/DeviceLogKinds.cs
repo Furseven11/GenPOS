@@ -42,7 +42,7 @@ public static class DeviceLogKinds
         ArgumentNullException.ThrowIfNull(action);
         return action switch
         {
-            "sale.voided" or "sale.returned" or "expense.voided" or "service.voided" or "customer.payment_voided" or "supplier.payment_voided"
+            "sale.voided" or "sale.returned" or "sale.manual_invoice_recorded" or "bir.registration_cleared" or "expense.voided" or "service.voided" or "customer.payment_voided" or "supplier.payment_voided"
                 or "customer.adjusted" or "supplier.adjusted" or "food.order.cancelled" or "food.order.item_cancelled" => true,
             "session.sign_in_failed" or "user.locked_out" or "approval.denied" or "permission.denied" => true,
             "cash.nosale" or "stock.transfer_loss" or "stock.document_reversed" => true,
