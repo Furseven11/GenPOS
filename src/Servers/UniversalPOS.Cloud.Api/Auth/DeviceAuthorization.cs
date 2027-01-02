@@ -84,7 +84,7 @@ public static class DeviceAuthorization
             o.AddPolicy(RateLimitPolicies.Sync, ctx =>
             {
                 var device = DeviceClaims.Read(ctx.User);
-                var key = device?.DeviceId.ToString() ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                var key = device?.DeviceId.ToString() ?? ClientIp(ctx.Connection.RemoteIpAddress);
                 return RateLimitPartition.GetFixedWindowLimiter(key, _ => Window(limits.GetValue("SyncPerMinute", 300)));
             });
         });
@@ -94,8 +94,29 @@ public static class DeviceAuthorization
 
     private static RateLimitPartition<string> PerIp(HttpContext ctx, int perMinute) =>
         RateLimitPartition.GetFixedWindowLimiter(
-            ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            ClientIp(ctx.Connection.RemoteIpAddress),
             _ => Window(perMinute));
+
+    /// <summary>
+    /// One home or phone is handed a whole /64 of IPv6 addresses, so count those together; otherwise a single
+    /// line could slip every limit by changing address each request. Mirrors UniversalPOS.Admin.Portal HumanChecks.Client.
+    /// </summary>
+    private static string ClientIp(System.Net.IPAddress? address)
+    {
+        if (address is null)
+        {
+            return "unknown";
+        }
+
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        return address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
+            ? Convert.ToHexString(address.GetAddressBytes().AsSpan(0, 8))
+            : address.ToString();
+    }
 
     private static FixedWindowRateLimiterOptions Window(int perMinute) => new()
     {
