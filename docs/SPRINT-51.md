@@ -48,3 +48,7 @@ Goods with serial numbers (Computers & gadgets) have no dates.
 
 Tests: `ExpiryEstimateTests`, `ExpiryTests`, `DeviceToCloudTests.Expiries` (two counters, real API and PostgreSQL), `PortalManagementPagesTests.Expiries`.
 The screens were drawn with made-up data at computer, Z108 and phone size. Not tried on a real device.
+
+Update check (Jan 2, 2027): a server database and two counters filled by the 0.47.0 code (c77e5b6), one sale still waiting, were opened by this version. Migrations
+and rights ran straight through, the old sales and stock were unchanged, the waiting sale was sent, and a delivery with a date reached both counters.
+So live can go from 0.47.0 to 0.52.0 in one install.
