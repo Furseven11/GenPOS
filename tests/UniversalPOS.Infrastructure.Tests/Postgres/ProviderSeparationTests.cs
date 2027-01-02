@@ -76,7 +76,7 @@ public sealed class ProviderSeparationTests(PostgresFixture fixture)
         tables.ShouldBe(
         [
             "identity.devices", "organization.branches", "reporting.expenses", "reporting.products", "reporting.sale_payments", "reporting.sale_returns",
-            "reporting.sales", "reporting.stock_levels", "reporting.stock_movements", "reporting.units", "reporting.z_readings",
+            "reporting.sales", "reporting.stock_expiries", "reporting.stock_levels", "reporting.stock_movements", "reporting.units", "reporting.z_readings",
         ]);
         async Task SeesAsync(string rows)
         {

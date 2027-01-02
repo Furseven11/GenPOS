@@ -2,10 +2,12 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Portal;
+using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Domain.Inventory;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 using UniversalPOS.Infrastructure.Postgres.Persistence.Records;
+using UniversalPOS.Infrastructure.Postgres.Sync;
 
 namespace UniversalPOS.Infrastructure.Postgres.Portal;
 
@@ -210,6 +212,11 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
             }
         }
 
+        if (post.ClosesExpiry is { } closes && !await db.StockExpiries.AnyAsync(x => x.TenantId == tenant && x.BranchId == store && x.Id == closes && x.ClosedAt == null, cancellationToken))
+        {
+            return new PortalStockPosted(null, "This date was already taken out or removed.");
+        }
+
         if (post.Owed is { Count: > 0 } owes && await PortalSupplierStore.MissingAsync(db, tenant, owes, cancellationToken) is { } missing)
         {
             return new PortalStockPosted(null, missing);
@@ -226,6 +233,19 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
         });
         PortalSupplierStore.Add(db, tenant, store, post.UserId, post.Id, number, post.Owed ?? [], at);
         await db.SaveChangesAsync(cancellationToken);
+        if (post.ClosesExpiry is not null || post.ReversalOfId is not null)
+        {
+            await CloudExpiries.CloseAsync(db, tenant, store, x => x.Id == post.ClosesExpiry || (post.ReversalOfId != null && x.DocumentId == post.ReversalOfId), at, cancellationToken);
+        }
+        else
+        {
+            // Before the stock changes: what is left of each date is worked out from it.
+            foreach (var l in post.Lines.Where(l => l.Delta < 0 && l.Reason == nameof(AdjustmentReason.Expired)))
+            {
+                await CloudExpiries.TakeExpiredAsync(db, tenant, store, l.ProductId, l.Service, -l.Delta, at, post.Zone, cancellationToken);
+            }
+        }
+
         foreach (var l in post.Lines)
         {
             // No device and no till user: the portal's sign-in is not one of the store's users. The document says who it was.
@@ -238,6 +258,11 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
                 SELECT reporting.file_stock_movement({l.MovementId}, {tenant}, {store}, {l.ProductId}, {l.Type}, {l.Delta}, {cost}, {at}, {(Guid?)null}::uuid,
                     {(Guid?)null}::uuid, {unit}::uuid, {l.QuantityEntered}, {post.Id}, {l.Reason}, {l.ReversalOfId}::uuid, {(int)l.Service})
                 """, cancellationToken);
+            if (l.ExpiresOn is { } expires)
+            {
+                await CloudExpiries.FileAsync(db, tenant, store, new CloudExpiryRow(Guid.CreateVersion7(), l.ProductId, l.Service, expires, l.Delta, l.MovementId, post.Id, at, null),
+                    cancellationToken);
+            }
         }
 
         await PortalChanges.NotifyAsync(db, tenant, store, cancellationToken);
