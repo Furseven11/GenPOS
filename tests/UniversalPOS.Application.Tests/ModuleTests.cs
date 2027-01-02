@@ -97,7 +97,9 @@ public sealed class ModuleTests : IDisposable
         await BusinessAsync();
         await Should.ThrowAsync<ValidationException>(() => Modules.SaveAsync(new SaveStoreModulesCommand(new StoreModuleChoice(false, false, false, true))));
         await LinkAsync(Licence("food"));
-        (await Modules.GetAsync()).Rows.Single(r => r.Module == PlanFeatures.FastFood).Locked!.ShouldContain("Not in your plan");
+        var view = await Modules.GetAsync(); // what is not in the plan is not shown, here or on the portal
+        view.Rows.Select(r => r.Module).ShouldBe([PlanFeatures.Store, PlanFeatures.Food]);
+        view.HasMore.ShouldBeTrue();
         (await Should.ThrowAsync<ValidationException>(() => Modules.SaveAsync(new SaveStoreModulesCommand(new StoreModuleChoice(true, true, true, false)))))
             .Message.ShouldContain("Fast food and café is not included in the Basic plan");
         await Modules.SaveAsync(new SaveStoreModulesCommand(new StoreModuleChoice(true, true, false, false)));
@@ -111,6 +113,9 @@ public sealed class ModuleTests : IDisposable
         await Modules.SaveAsync(new SaveStoreModulesCommand(new StoreModuleChoice(true, true, true, true)));
         await LinkAsync(Licence("*") with { StoreOff = ["fastfood"] });
         (await Modules.ActiveAsync()).ShouldBe(new ActiveModules(true, true, false, true, true));
+        var view = await Modules.GetAsync();
+        view.HasMore.ShouldBeFalse();
+        view.Rows.Single(r => r.Module == PlanFeatures.FastFood).Locked!.ShouldContain("on the portal"); // bought, so it stays in sight
         (await Should.ThrowAsync<ValidationException>(() => _app.Get<LicenceGate>().EnsureFeatureAsync(PlanFeatures.FastFood)))
             .Message.ShouldContain("Stores and modules");
         (await _app.Get<LicenceStatusHandler>().GetAsync())!.Summary.ShouldContain("Switched off for this branch: Fast food and café.");

@@ -3,14 +3,16 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
-## Owner portal: only the services a business has, and the cost of each product (unreleased) — minor
+## Owner portal and app: only the services a business has, and the cost of each product (unreleased) — minor
 
 - *Reports › By business* and the quick search (Ctrl K) leave out services that the business doesn't have. In *Reports* one it used before stays while it has records that
   are not voided, so they can still be read.
 - *Branches and modules* lists only what the business has, with one line on how to add another service. Before, the others were there in grey with "Not bought".
 - *Products* has *Average cost* beside the price, for the same unit: what was paid, averaged over what the branches have in stock, as on the *Stock* page. In a service it is
   that service's own cost. A dash means that no cost is known, such as an item that was never received with a cost, or a dish. On a phone it is under the price.
-- Server only. No migration, no new package, no database right. No change to receipts, totals or tax.
+- App, with the next version: *What does this branch sell?* lists only what the plan has, with the same line. One that the owner switched off on the portal stays in sight
+  and says so.
+- Server and app, in either order. No migration, no new package, no database right. No change to receipts, totals or tax.
 
 ## App 0.49.0, server and owner portal: QR advance orders for the Store (unreleased) — minor
 
