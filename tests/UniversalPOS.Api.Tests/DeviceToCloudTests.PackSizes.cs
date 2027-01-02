@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Catalog;
 using UniversalPOS.Application.Portal;
+using UniversalPOS.Application.Reports;
 using UniversalPOS.Domain.Catalog;
 
 namespace UniversalPOS.Api.Tests;
@@ -39,6 +40,21 @@ public sealed partial class DeviceToCloudTests
             (await TotalAsync(till, feed, Size("PACK-0-5-KG"), 1m)).ShouldBe(25m);
             (await In(till, sp => sp.GetRequiredService<ProductLookup>().FindByBarcodeAsync("SK-251")))!.UnitCode.ShouldBe("SACK 25 KG");
         }
+
+        // A delivery of one size, and the Inventory value report, which counts in kilos.
+        await PortalAsync(ids.TenantId, async (sp, actor) =>
+        {
+            var stock = sp.GetRequiredService<PortalStockHandler>();
+            var delivery = Guid.CreateVersion7();
+            await stock.ReceiveAsync(actor, new PortalDelivery(delivery, ids.BranchId, null, null, null, [new PortalReceiveLine("SK-251", 2m, 1000m)]));
+            (await stock.DocumentAsync(actor, delivery)).Lines.ShouldHaveSingleItem().Unit.ShouldBe("SACK 25 KG");
+            var report = await sp.GetRequiredService<PortalInventoryHandler>().GetAsync(actor,
+                new PortalInventoryFilter(ids.BranchId, PortalPeriodKind.Today, null, null, new PortalItemFilter("Feed"), InventoryShow.All));
+            var row = report.Report.Rows.ShouldHaveSingleItem();
+            (row.Unit, row.Added, row.Ending, row.Value).ShouldBe(("KG", 50m, 50m, 2000m));
+            return true;
+        });
+        await SyncAllAsync(a, b);
 
         // A product that has a plain sack gets a second size on a till, while the portal makes the same size for another product.
         var rice = Guid.CreateVersion7();

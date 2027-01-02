@@ -1,3 +1,4 @@
+using UniversalPOS.Application.Reports;
 using UniversalPOS.Domain.Catalog;
 
 namespace UniversalPOS.Application.Abstractions.Persistence;
@@ -112,4 +113,15 @@ public interface IReportQueries
     /// <summary>E-journal entries of a document type on a terminal (e.g. REPRINT).</summary>
     Task<IReadOnlyList<JournalDocRow>> JournalDocumentsAsync(Guid deviceId, string documentType, DateTimeOffset fromUtc, DateTimeOffset toUtc,
         CancellationToken cancellationToken = default);
+
+    /// <summary>What the Inventory value report is made of (docs/SPRINT-52.md): stock now, the changes from <paramref name="fromUtc"/> on, and what was counted.</summary>
+    Task<InventoryFacts> InventoryAsync(Guid tenantId, Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default,
+        AreaFilter? area = null);
+
+    /// <summary>Every stock change of these products before <paramref name="toUtc"/>, oldest first.</summary>
+    Task<IReadOnlyList<InventoryCostStep>> InventoryCostsAsync(Guid branchId, IReadOnlyCollection<Guid> products, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default);
 }
+
+public sealed record InventoryFacts(IReadOnlyList<InventoryItem> Items, IReadOnlyList<InventoryBalance> Balances, IReadOnlyList<InventoryFlow> Flows,
+    IReadOnlySet<Guid> Counted);

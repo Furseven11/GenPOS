@@ -23,6 +23,7 @@ public sealed record ReportRowView(string Title, string Detail, bool IsTotal);
 /// </summary>
 public sealed partial class ReportsViewModel(
     CommandRunner runner,
+    INavigator navigator,
     IFileExchange files,
     IPrinterSettingsStore printerSettings,
     IReceiptPrinterService printer,
@@ -92,10 +93,18 @@ public sealed partial class ReportsViewModel(
     [ObservableProperty]
     public partial bool ShowHeading { get; set; } = true;
 
+    /// <summary>Inventory value has a screen of its own (docs/SPRINT-52.md). E-wallet &amp; bills has no stock.</summary>
+    [ObservableProperty]
+    public partial bool ShowInventory { get; set; }
+
+    [RelayCommand]
+    private Task OpenInventoryAsync() => navigator.GoToAsync(Routes.InventoryValue, AreaQuery.With(Area));
+
     /// <param name="ofService">Opened as the Reports tool of a service; without <paramref name="area"/> that is E-wallet &amp; bills.</param>
     public async Task LoadAsync(bool bir, BusinessArea? area = null, bool ofService = false)
     {
         ShowHeading = !ofService;
+        ShowInventory = !bir && (area is not null || !ofService);
         IsBir = bir;
         Area = area;
         Heading = bir ? "BIR backend reports" : area is { } a ? $"{BusinessAreas.Title(a)} reports" : "Reports";
@@ -125,6 +134,7 @@ public sealed partial class ReportsViewModel(
                 .Select(o => ($"{o.Group}: {o.Title}", (ReportKind?)o.Kind, (BirReportKind?)null, o.UsesPeriod)));
         }
 
+        _options.RemoveAll(o => o.Kind == ReportKind.InventoryValue);
         ReportTitles.Clear();
         foreach (var o in _options)
         {

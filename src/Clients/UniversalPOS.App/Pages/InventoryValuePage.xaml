@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.InventoryValuePage"
+             x:DataType="vm:InventoryValueViewModel"
+             Title="Inventory value">
+    <ContentPage.Resources>
+        <Style x:Key="ColumnName" TargetType="Label" BasedOn="{StaticResource Caption}">
+            <Setter Property="FontFamily" Value="InterSemiBold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="LineBreakMode" Value="NoWrap" />
+        </Style>
+        <Style x:Key="Figure" TargetType="Label" BasedOn="{StaticResource BaseLabel}">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="HorizontalTextAlignment" Value="End" />
+            <Setter Property="VerticalOptions" Value="Center" />
+            <Setter Property="LineBreakMode" Value="NoWrap" />
+        </Style>
+        <Style x:Key="CardName" TargetType="Label" BasedOn="{StaticResource Caption}">
+            <Setter Property="FontSize" Value="{OnIdiom Phone=11, Default=13}" />
+            <Setter Property="LineBreakMode" Value="NoWrap" />
+        </Style>
+        <Style x:Key="CardFigure" TargetType="Label" BasedOn="{StaticResource BaseLabel}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="LineBreakMode" Value="NoWrap" />
+        </Style>
+        <Style x:Key="CardFigureBold" TargetType="Label" BasedOn="{StaticResource CardFigure}">
+            <Setter Property="FontFamily" Value="InterBold" />
+            <Setter Property="TextColor" Value="{StaticResource Heading}" />
+        </Style>
+
+        <!-- The table on a PC: the same columns as its two heading rows below. -->
+        <DataTemplate x:Key="TableRow" x:DataType="vm:InventoryValueRowView">
+            <Grid ColumnDefinitions="*,104,72,62,62,80,72,72,72,90,108" RowDefinitions="*,Auto" ColumnSpacing="6" Padding="12,0" BackgroundColor="{StaticResource CardBackground}">
+                <VerticalStackLayout Padding="0,7">
+                    <Label Text="{Binding Name}" FontFamily="InterSemiBold" FontSize="14" />
+                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="12" />
+                </VerticalStackLayout>
+                <Border Grid.Column="1" Style="{StaticResource Badge}" BackgroundColor="{StaticResource WarningSoft}" VerticalOptions="Center" IsVisible="{Binding IsOut}">
+                            <Label Text="Out of stock" Style="{StaticResource BadgeText}" TextColor="{StaticResource WarningText}" LineBreakMode="NoWrap" />
+                        </Border>
+                <Label Grid.Column="1" Text="—" Style="{StaticResource Caption}" VerticalOptions="Center" IsVisible="{Binding IsNotOut}" />
+                <Label Grid.Column="2" Text="{Binding Beginning}" Style="{StaticResource Figure}" />
+                <Label Grid.Column="3" Text="{Binding Added}" Style="{StaticResource Figure}" />
+                <Label Grid.Column="4" Text="{Binding Sold}" Style="{StaticResource Figure}" />
+                <Label Grid.Column="5" Text="{Binding OutReturn}" Style="{StaticResource Figure}" />
+                <Label Grid.Column="6" Text="{Binding Ending}" Style="{StaticResource Figure}" FontFamily="InterBold" TextColor="{StaticResource Heading}" />
+                <Label Grid.Column="7" Text="{Binding Actual}" Style="{StaticResource Figure}" />
+                <Label Grid.Column="8" Text="{Binding Variance}" Style="{StaticResource Figure}" >
+                        <Label.Triggers>
+                            <DataTrigger TargetType="Label" Binding="{Binding IsShort}" Value="True"><Setter Property="TextColor" Value="{StaticResource Danger}" /></DataTrigger>
+                        </Label.Triggers>
+                        </Label>
+                <Label Grid.Column="9" Text="{Binding Cost}" Style="{StaticResource Figure}" IsVisible="{Binding ShowsCost}">
+                        <Label.Triggers>
+                            <DataTrigger TargetType="Label" Binding="{Binding HasNoCost}" Value="True"><Setter Property="TextColor" Value="{StaticResource WarningText}" /></DataTrigger>
+                        </Label.Triggers>
+                        </Label>
+                <Label Grid.Column="10" Text="{Binding Value}" Style="{StaticResource Figure}" IsVisible="{Binding ShowsCost}" />
+                <BoxView Grid.Row="1" Grid.ColumnSpan="11" HeightRequest="1" Color="{StaticResource CardBorder}" Margin="-12,0" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- Phones and the Z108: the same figures in the same three groups. -->
+        <DataTemplate x:Key="ItemCard" x:DataType="vm:InventoryValueRowView">
+            <ContentView Padding="0,0,0,8">
+                <Border Style="{StaticResource Card}" Padding="12,10">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout>
+                                <Label Text="{Binding Name}" FontFamily="InterSemiBold" />
+                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <Border Grid.Column="1" Style="{StaticResource Badge}" BackgroundColor="{StaticResource WarningSoft}" VerticalOptions="Start" IsVisible="{Binding IsOut}">
+                            <Label Text="Out of stock" Style="{StaticResource BadgeText}" TextColor="{StaticResource WarningText}" LineBreakMode="NoWrap" />
+                        </Border>
+                        </Grid>
+                        <Grid ColumnDefinitions="10*,9*,9*,10*,11*" ColumnSpacing="4">
+                            <VerticalStackLayout Grid.Column="0" Grid.ColumnSpan="1" Grid.Row="0">
+                                <Label Text="Beginning" Style="{StaticResource CardName}" />
+                                <Label Text="{Binding Beginning}" Style="{StaticResource CardFigure}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Grid.ColumnSpan="1" Grid.Row="0">
+                                <Label Text="Add" Style="{StaticResource CardName}" />
+                                <Label Text="{Binding Added}" Style="{StaticResource CardFigure}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="2" Grid.ColumnSpan="1" Grid.Row="0">
+                                <Label Text="Sold" Style="{StaticResource CardName}" />
+                                <Label Text="{Binding Sold}" Style="{StaticResource CardFigure}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="3" Grid.ColumnSpan="1" Grid.Row="0">
+                                <Label Text="Out/return" Style="{StaticResource CardName}" />
+                                <Label Text="{Binding OutReturn}" Style="{StaticResource CardFigure}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="4" Grid.ColumnSpan="1" Grid.Row="0">
+                                <Label Text="Ending" Style="{StaticResource CardName}" />
+                                <Label Text="{Binding Ending}" Style="{StaticResource CardFigureBold}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Grid ColumnDefinitions="5*,5*,8*,9*" ColumnSpacing="4">
+                            <VerticalStackLayout Grid.Column="0" Grid.ColumnSpan="1" Grid.Row="0">
+                                <Label Text="Actual" Style="{StaticResource CardName}" />
+                                <Label Text="{Binding Actual}" Style="{StaticResource CardFigure}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Grid.ColumnSpan="1" Grid.Row="0">
+                                <Label Text="Variance" Style="{StaticResource CardName}" />
+                                <Label Text="{Binding Variance}" Style="{StaticResource CardFigure}">
+<Label.Triggers>
+                            <DataTrigger TargetType="Label" Binding="{Binding IsShort}" Value="True"><Setter Property="TextColor" Value="{StaticResource Danger}" /></DataTrigger>
+                        </Label.Triggers>
+</Label>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="2" Grid.ColumnSpan="1" Grid.Row="0" IsVisible="{Binding ShowsCost}">
+                                <Label Text="Cost / unit" Style="{StaticResource CardName}" />
+                                <Label Text="{Binding Cost}" Style="{StaticResource CardFigure}">
+<Label.Triggers>
+                            <DataTrigger TargetType="Label" Binding="{Binding HasNoCost}" Value="True"><Setter Property="TextColor" Value="{StaticResource WarningText}" /></DataTrigger>
+                        </Label.Triggers>
+</Label>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="3" Grid.ColumnSpan="1" Grid.Row="0" IsVisible="{Binding ShowsCost}">
+                                <Label Text="Value" Style="{StaticResource CardName}" />
+                                <Label Text="{Binding Value}" Style="{StaticResource CardFigureBold}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+            </ContentView>
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <Grid x:Name="Body" RowDefinitions="Auto,Auto,Auto,*" Padding="{OnIdiom Phone='12,10', Default=24}" MaximumWidthRequest="1280">
+        <!-- The search stays where it is: inside the list it would lose the keyboard whenever the rows change. -->
+        <controls:EvenGrid MinColumnWidth="320" MaxColumns="2" Padding="0,0,0,10">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" VerticalOptions="Center" />
+            <SearchBar Text="{Binding SearchText}" Placeholder="Name or SKU" />
+        </controls:EvenGrid>
+        <!-- The page moves this part into the list on phones and the Z108. -->
+        <ContentView x:Name="TopPlace" Grid.Row="1">
+            <VerticalStackLayout x:Name="Top" Spacing="10" Padding="0,0,0,12">
+                <controls:EvenGrid MinColumnWidth="130" MaxColumns="2">
+                    <Picker Title="Period" ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod, Mode=TwoWay}" />
+                    <Picker Title="Show" ItemsSource="{Binding Shows}" SelectedItem="{Binding SelectedShow, Mode=TwoWay}" />
+                </controls:EvenGrid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding IsCustom}">
+                    <VerticalStackLayout>
+                        <Label Text="From" Style="{StaticResource Caption}" />
+                        <controls:DateField Value="{Binding FromDate}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1">
+                        <Label Text="To" Style="{StaticResource Caption}" />
+                        <controls:DateField Value="{Binding ToDate}" />
+                    </VerticalStackLayout>
+                </Grid>
+                <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+                <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" Style="{StaticResource Caption}" />
+                <Border Style="{StaticResource Card}" Padding="14,12" IsVisible="{Binding IsLoaded}">
+                    <controls:EvenGrid MinColumnWidth="260" MaxColumns="2" Gap="12">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="{Binding TotalTitle}" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding TotalText}" Style="{StaticResource BigNumber}" />
+                            <Label Text="{Binding StockText}" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding CountText}" Style="{StaticResource Caption}" IsVisible="{Binding HasCountText}" />
+                        </VerticalStackLayout>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" VerticalOptions="Center">
+                            <Button Text="Export CSV" Style="{StaticResource SecondaryButton}" Command="{Binding ExportCommand}" IsEnabled="{Binding IsNotBusy}" />
+                            <Button Grid.Column="1" Text="Print" Style="{StaticResource SecondaryButton}" Command="{Binding PrintCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        </Grid>
+                    </controls:EvenGrid>
+                </Border>
+            </VerticalStackLayout>
+        </ContentView>
+        <Grid x:Name="Columns" Grid.Row="2" IsVisible="False" ColumnDefinitions="*,104,72,62,62,80,72,72,72,90,108" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="4" Padding="12,8"
+              BackgroundColor="{StaticResource SoftBackground}">
+            <Label Grid.Row="1" Text="Product" Style="{StaticResource ColumnName}" />
+            <Label Grid.Row="1" Grid.Column="1" Text="Status" Style="{StaticResource ColumnName}" />
+            <Label Grid.Column="2" Grid.ColumnSpan="5" Text="System inventory" Style="{StaticResource ColumnName}" TextColor="{StaticResource Heading}" Margin="10,0,0,0" />
+            <Label Grid.Column="7" Grid.ColumnSpan="2" Text="Actual count" Style="{StaticResource ColumnName}" TextColor="{StaticResource Heading}" Margin="28,0,0,0" />
+            <Label Grid.Column="9" Grid.ColumnSpan="2" Text="Value" Style="{StaticResource ColumnName}" TextColor="{StaticResource Heading}" Margin="28,0,0,0" IsVisible="{Binding ShowsCost}" />
+            <Label Grid.Row="1" Grid.Column="2" Text="Beginning" Style="{StaticResource ColumnName}" HorizontalTextAlignment="End" />
+            <Label Grid.Row="1" Grid.Column="3" Text="Add" Style="{StaticResource ColumnName}" HorizontalTextAlignment="End" />
+            <Label Grid.Row="1" Grid.Column="4" Text="Sold" Style="{StaticResource ColumnName}" HorizontalTextAlignment="End" />
+            <Label Grid.Row="1" Grid.Column="5" Text="Out / return" Style="{StaticResource ColumnName}" HorizontalTextAlignment="End" />
+            <Label Grid.Row="1" Grid.Column="6" Text="Ending" Style="{StaticResource ColumnName}" HorizontalTextAlignment="End" />
+            <Label Grid.Row="1" Grid.Column="7" Text="Actual" Style="{StaticResource ColumnName}" HorizontalTextAlignment="End" />
+            <Label Grid.Row="1" Grid.Column="8" Text="Variance" Style="{StaticResource ColumnName}" HorizontalTextAlignment="End" />
+            <Label Grid.Row="1" Grid.Column="9" Text="Cost / unit" Style="{StaticResource ColumnName}" HorizontalTextAlignment="End" IsVisible="{Binding ShowsCost}" />
+            <Label Grid.Row="1" Grid.Column="10" Text="Value" Style="{StaticResource ColumnName}" HorizontalTextAlignment="End" IsVisible="{Binding ShowsCost}" />
+        </Grid>
+        <CollectionView x:Name="List" Grid.Row="3" ItemsSource="{Binding Rows}" SelectionMode="None">
+            <CollectionView.EmptyView>
+                <Label Text="{Binding EmptyText}" Style="{StaticResource Caption}" Padding="8" />
+            </CollectionView.EmptyView>
+        </CollectionView>
+        <controls:SkeletonList Grid.Row="3" VerticalOptions="Center" IsLoading="{Binding IsBusy}" ItemCount="{Binding Rows.Count}" Rows="4" />
+    </Grid>
+</ContentPage>

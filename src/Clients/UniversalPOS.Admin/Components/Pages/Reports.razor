@@ -29,6 +29,7 @@
                     <a class="side-item @(tab == v.Tab ? "side-item--on" : null)" href="@Link(tab, v.Period.Kind, v.Store?.Id)"
                        aria-current="@(tab == v.Tab ? "page" : null)"><Icon Name="@item.Icon" /> @item.Name</a>
                 }
+                @if (group.Key == "Stock") { <a class="side-item" href="@(PortalMenu.Inventory + (v.Store is { } at ? "?store=" + at.Id : string.Empty))"><Icon Name="products" /> Inventory value</a> }
             </div>
         }
     </nav>

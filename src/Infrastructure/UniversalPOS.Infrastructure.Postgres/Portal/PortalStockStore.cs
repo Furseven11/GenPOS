@@ -164,7 +164,8 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
                            join u in db.Units.AsNoTracking() on m.UnitId equals u.Id into us
                            from u in us.DefaultIfEmpty()
                            orderby m.Seq
-                           select new PortalStockDocumentLine(m.Id, m.ProductId, p == null ? "" : p.Sku, p == null ? "?" : p.Name, u == null ? null : u.Code,
+                           select new PortalStockDocumentLine(m.Id, m.ProductId, p == null ? "" : p.Sku, p == null ? "?" : p.Name,
+                               u == null ? null : new UnitWords(u.Id, u.Code, u.Name, true).Label,
                                m.QuantityEntered, m.QuantityDelta, m.UnitCost, m.UnitId, m.Type) { Service = m.Area })
             .ToListAsync(cancellationToken);
         if (found.Doc.LineRemarks is { } json && JsonSerializer.Deserialize<Dictionary<Guid, string>>(json) is { } remarks)

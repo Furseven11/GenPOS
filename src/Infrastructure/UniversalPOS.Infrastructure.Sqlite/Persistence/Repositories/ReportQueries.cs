@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using UniversalPOS.Application.Abstractions.Persistence;
+using UniversalPOS.Application.Reports;
 using UniversalPOS.Domain.Catalog;
 using UniversalPOS.Infrastructure.Sqlite.Persistence.Converters;
 
@@ -191,6 +192,78 @@ internal sealed class ReportQueries(LocalDbContext db) : IReportQueries
             {
                 rows.Add(new MovementAggregate(Guid.Parse(r.GetString(0)), r.GetString(1), r.GetString(2), r.GetString(3),
                     r.IsDBNull(4) ? null : r.GetString(4), M(r.GetInt64(5)), M(r.GetInt64(6)), r.GetInt32(7)));
+            }
+        }, cancellationToken);
+        return rows;
+    }
+
+    public async Task<InventoryFacts> InventoryAsync(Guid tenantId, Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default, AreaFilter? area = null)
+    {
+        var items = new List<InventoryItem>();
+        var balances = new List<InventoryBalance>();
+        var flows = new List<InventoryFlow>();
+        var counted = new HashSet<Guid>();
+        await RunAsync(async connection =>
+        {
+            async Task ReadAsync(string sql, Action<DbDataReader> row)
+            {
+                await using var cmd = Command(connection, [.. Period(branchId, fromUtc, toUtc), new("$tenant", Key(tenantId))], sql);
+                await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+                while (await r.ReadAsync(cancellationToken))
+                {
+                    row(r);
+                }
+            }
+
+            static StockPlace Place(DbDataReader r, Guid branch) => new(branch, Guid.Parse(r.GetString(0)), (BusinessArea)r.GetInt32(1));
+
+            // With one service only its own stock counts (ServiceRules.Place), as on its Stock screen.
+            var own = area is null ? string.Empty : $" AND {StockRepository.AreaSql(area)}";
+            string At(string alias) => area is null ? string.Empty : $" AND {alias}.area = {StockRepository.PlaceSql(area)}{own}";
+            await ReadAsync("SELECT p.id, p.sku, p.name, c.name, u.code, p.is_active = 1 AND (p.sold_at IS NULL OR instr(p.sold_at, $branch) > 0), u.name " +
+                "FROM products p JOIN units u ON u.id = p.base_unit_id LEFT JOIN categories c ON c.id = p.category_id " +
+                $"WHERE p.tenant_id = $tenant AND p.type = 'Stock'{own}",
+                r => items.Add(new InventoryItem(Guid.Parse(r.GetString(0)), r.GetString(1), r.GetString(2), Text(r, 3), new UnitWords(Guid.Empty, r.GetString(4), r.GetString(6)).Label,
+                    r.GetInt32(5) != 0)));
+            await ReadAsync("SELECT b.product_id, b.area, b.on_hand, b.average_cost FROM stock_balances b JOIN products p ON p.id = b.product_id " +
+                $"WHERE b.branch_id = $branch{At("b")}",
+                r => balances.Add(new InventoryBalance(Place(r, branchId), M(r.GetInt64(2)), M(r.GetInt64(3)))));
+            await ReadAsync("SELECT m.product_id, m.area, m.type, m.occurred_at >= $to AS later, SUM(m.quantity_delta), " +
+                "SUM(CASE WHEN m.reversal_of_id IS NULL THEN 1 ELSE -1 END) FROM stock_movements m JOIN products p ON p.id = m.product_id " +
+                $"WHERE m.branch_id = $branch AND m.occurred_at >= $from{At("m")} GROUP BY m.product_id, m.area, m.type, later",
+                r => flows.Add(new InventoryFlow(Place(r, branchId), r.GetString(2), r.GetInt32(3) != 0, M(r.GetInt64(4)), r.GetInt32(5))));
+
+            // A count that was the same as the stock leaves no stock change, so it is read from this device's count sheets.
+            await ReadAsync("SELECT DISTINCT l.product_id FROM stock_documents d JOIN stock_document_lines l ON l.document_id = d.id JOIN products p ON p.id = l.product_id " +
+                "WHERE d.branch_id = $branch AND d.type = 'Count' AND d.status = 'Posted' AND d.reversal_of_id IS NULL AND l.counted IS NOT NULL " +
+                "AND d.posted_at >= $from AND d.posted_at < $to" +
+                (area is null ? string.Empty : $" AND (d.area IS NULL OR d.area = {(int)area.Show}){own}"),
+                r => counted.Add(Guid.Parse(r.GetString(0))));
+        }, cancellationToken);
+        return new InventoryFacts(items, balances, flows, counted);
+    }
+
+    public async Task<IReadOnlyList<InventoryCostStep>> InventoryCostsAsync(Guid branchId, IReadOnlyCollection<Guid> products, DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(products);
+        var rows = new List<InventoryCostStep>();
+        await RunAsync(async connection =>
+        {
+            foreach (var part in products.Chunk(500))
+            {
+                var names = part.Select((id, i) => new SqliteParameter($"$p{i}", Key(id))).ToList();
+                await using var cmd = Command(connection, [new("$branch", Key(branchId)), new("$to", Stamp(toUtc)), .. names],
+                    "SELECT m.product_id, m.area, m.type, m.quantity_delta, m.unit_cost, m.reversal_of_id IS NOT NULL FROM stock_movements m " +
+                    $"WHERE m.branch_id = $branch AND m.product_id IN ({string.Join(", ", names.Select(n => n.ParameterName))}) AND m.occurred_at < $to " +
+                    "ORDER BY m.occurred_at, m.rowid");
+                await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+                while (await r.ReadAsync(cancellationToken))
+                {
+                    rows.Add(new InventoryCostStep(new StockPlace(branchId, Guid.Parse(r.GetString(0)), (BusinessArea)r.GetInt32(1)), r.GetString(2), M(r.GetInt64(3)),
+                        M(r.GetInt64(4)), r.GetInt32(5) != 0));
+                }
             }
         }, cancellationToken);
         return rows;

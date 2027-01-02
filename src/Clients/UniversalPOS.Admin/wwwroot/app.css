@@ -936,3 +936,38 @@ button.switch[aria-checked="true"]::after { transform: translateX(16px); }
 .table .row-action { text-align: right; white-space: nowrap; }
 .warn { color: var(--tm-warning-text); }
 .error-text { color: var(--tm-error); font-weight: 500; }
+
+/* Inventory value (docs/SPRINT-52.md): the columns in three groups; on a phone each item is a block with its figures in a grid. */
+.date-range { display: flex; align-items: center; gap: var(--tm-space-2); }
+.date-range .input { width: auto; min-width: 0; }
+.table--inventory thead th { background: var(--tm-surface-soft); }
+.table--inventory th[scope="colgroup"] { text-align: left; color: var(--tm-heading); }
+.table.table--inventory th:first-child:not(.group), .table.table--inventory td:first-child { padding-left: var(--tm-space-3); }
+.table.table--inventory th:last-child, .table.table--inventory td:last-child { padding-right: var(--tm-space-3); }
+.inv-under { display: none; margin-top: 2px; }
+@media (min-width: 721px) and (max-width: 1280px) {
+  .table.table--inventory th, .table.table--inventory td { padding-left: 6px; padding-right: 6px; }
+  .table--inventory .inv-status { display: none; } /* under the name instead, so that the value stays in view */
+  .table--inventory .inv-under { display: block; }
+}
+.table--inventory .group { border-left: 1px solid var(--tm-border); }
+.table--inventory .inv-status { white-space: nowrap; }
+.inv-nocost { color: var(--tm-warning-text); font-weight: 500; }
+.table--inventory .inv-short { color: var(--tm-error-text); font-weight: 500; }
+@media (max-width: 720px) {
+  .date-range { width: 100%; }
+  .date-range .input { flex: 1; padding-left: var(--tm-space-2); padding-right: var(--tm-space-2); }
+  .table--inventory thead { display: none; }
+  .table--inventory, .table--inventory tbody, .table--inventory tfoot { display: block; }
+  .table--inventory tbody tr { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: var(--tm-space-2) var(--tm-space-1); padding: var(--tm-space-3) 0; border-bottom: 1px solid var(--tm-border); }
+  .table.table--inventory tr > *:first-child:first-child, .table.table--inventory tr > *:last-child:last-child { padding-left: 0; padding-right: 0; }
+  .table.table--inventory tbody tr td { padding: 0; border: 0; text-align: left; }
+  .table--inventory td[data-label] { grid-column: span 2; }
+  .table--inventory td[data-label]::before { content: attr(data-label); display: block; font-size: var(--tm-text-xs); font-weight: 400; color: var(--tm-text-2); }
+  .table--inventory .inv-name { grid-column: 1 / 7; overflow-wrap: anywhere; }
+  .table--inventory .inv-status { grid-column: 7 / -1; justify-self: end; }
+  .table--inventory .empty { grid-column: 1 / -1; }
+  .table--inventory td[data-label="Cost / unit"] { grid-column: span 3; }
+  .table--inventory td[data-label="Value"] { grid-column: span 3; font-weight: 600; }
+  .table--inventory tfoot tr { display: flex; justify-content: space-between; padding-top: var(--tm-space-3); }
+}
