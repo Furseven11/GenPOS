@@ -45,7 +45,7 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
         var defaultList = UniversalPOS.Application.Catalog.SeedIds.For(tenantId, "price-list:default");
         var now = DateTimeOffset.UtcNow;
         var breaks = (await PriceBreaksForAsync(tenantId, ids, cancellationToken)).Where(b => b.PriceListId == defaultList).ToLookup(b => b.ProductId);
-        var units = breaks.Count == 0 ? new Dictionary<Guid, string>() : await UnitsAsync(tenantId, cancellationToken);
+        var units = breaks.Count == 0 ? new Dictionary<Guid, UnitWords>() : await UnitsAsync(tenantId, cancellationToken);
         decimal? InForce(Guid product, Guid? unit, Guid list) => prices.Where(x => x.ProductId == product && x.Price.PriceListId == list && x.Price.UnitId == unit
                 && x.Price.EffectiveFrom <= now)
             .OrderByDescending(x => x.Price.EffectiveFrom).ThenByDescending(x => x.Price.CreatedAt).Select(x => x.Price.Amount).FirstOrDefault();
@@ -57,8 +57,8 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
         return (rows.ConvertAll(r =>
         {
             var own = OwnPrice(r.Id, r.BaseUnitId);
-            var quantityPrices = breaks[r.Id].GroupBy(b => b.UnitId).OrderBy(g => g.Key == r.BaseUnitId ? 0 : 1).ThenBy(g => units.GetValueOrDefault(g.Key), StringComparer.Ordinal)
-                .SelectMany(g => PriceBreaks.InForce(g, now).Select(b => new PortalQuantityPrice(units.GetValueOrDefault(g.Key, "?"), b.MinQuantity.Value, b.Price.Amount)))
+            var quantityPrices = breaks[r.Id].GroupBy(b => b.UnitId).OrderBy(g => g.Key == r.BaseUnitId ? 0 : 1).ThenBy(g => units.GetValueOrDefault(g.Key)?.Label, StringComparer.Ordinal)
+                .SelectMany(g => PriceBreaks.InForce(g, now).Select(b => new PortalQuantityPrice(units.GetValueOrDefault(g.Key)?.Label ?? "?", b.MinQuantity.Value, (b.BundleTotal ?? b.Price).Amount, b.IsBundle)))
                 .ToList();
             return new PortalProductRow(r.Id, r.Sku, r.Name, r.Category, r.Unit, r.IsActive, own ?? InForce(r.Id, r.BaseUnitId, defaultList), quantityPrices)
             {
@@ -172,7 +172,8 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
                 var price = item.TryGetProperty("price", out var a) && a.ValueKind == JsonValueKind.Number && a.GetDecimal() > 0 ? new Money(a.GetDecimal()) : (Money?)null;
                 var created = item.TryGetProperty("createdAt", out var c) && c.TryGetDateTimeOffset(out var made) ? made.ToUniversalTime() : r.UpdatedAt.ToUniversalTime();
                 var from = item.TryGetProperty("effectiveFrom", out var e) && e.TryGetDateTimeOffset(out var start) ? start.ToUniversalTime() : created;
-                result.Add(new PriceBreak(id, tenantId, list, r.ProductId, unit, new Quantity(q.GetDecimal()), price, from, created, null));
+                var bundle = price is null && item.TryGetProperty("bundleTotal", out var t) && t.ValueKind == JsonValueKind.Number && t.GetDecimal() > 0 ? new Money(t.GetDecimal()) : (Money?)null;
+                result.Add(new PriceBreak(id, tenantId, list, r.ProductId, unit, new Quantity(q.GetDecimal()), price, from, created, null, bundle));
             }
         }
 
@@ -183,8 +184,8 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
         await db.Categories.AsNoTracking().Where(c => c.TenantId == tenantId).OrderBy(c => c.Name)
             .Select(c => new PortalNamed(c.Id, c.Name)).ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyDictionary<Guid, string>> UnitsAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
-        await db.Units.AsNoTracking().Where(u => u.TenantId == tenantId).ToDictionaryAsync(u => u.Id, u => u.Code, cancellationToken);
+    public async Task<IReadOnlyDictionary<Guid, UnitWords>> UnitsAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        await db.Units.AsNoTracking().Where(u => u.TenantId == tenantId).ToDictionaryAsync(u => u.Id, u => new UnitWords(u.Id, u.Code, u.Name, true), cancellationToken);
 
     public async Task<IReadOnlyList<PortalPriceList>> PriceListsAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
@@ -413,9 +414,9 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
                     VALUES ({tenantId}, {w.Kind}, {w.Id}, {w.ParentId}, {w.NewVersion}, {w.PayloadJson}::jsonb, {at}, 'portal', {userId})
                     ON CONFLICT (tenant_id, kind, id) DO NOTHING
                     """, cancellationToken);
-                if (changed == 0 && w.Kind is "price_list" or MasterDataApplier.ServicePriceList)
+                if (changed == 0 && w.Kind is "price_list" or MasterDataApplier.ServicePriceList or "unit")
                 {
-                    continue; // made meanwhile by a device: same id, same list
+                    continue; // made meanwhile by a device: same id, same list or unit
                 }
             }
             else
@@ -449,11 +450,11 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
                     p.TryGetProperty("creditLimit", out var limit) && limit.ValueKind == JsonValueKind.Number ? limit.GetDecimal() : 0,
                     p.TryGetProperty("termsDays", out var terms) && terms.ValueKind == JsonValueKind.Number ? terms.GetInt32() : 0, true), cancellationToken);
             }
-            else if (w.Kind is "product" or "category")
+            else if (w.Kind is "product" or "category" or "unit")
             {
                 using var doc = JsonDocument.Parse(w.PayloadJson);
                 var p = doc.RootElement;
-                await CloudInboxProcessing.UpsertMasterAsync(db, new CloudMasterRow(w.Kind, w.Id, tenantId, w.NewVersion, Text(p, "sku") ?? string.Empty,
+                await CloudInboxProcessing.UpsertMasterAsync(db, new CloudMasterRow(w.Kind, w.Id, tenantId, w.NewVersion, Text(p, "sku") ?? Text(p, "code") ?? string.Empty,
                     Text(p, "name") ?? string.Empty, Text(p, "type"), null, Id(p, "baseUnitId"), Id(p, "categoryId"), 0, 0,
                     !p.TryGetProperty("isActive", out var a) || a.ValueKind != JsonValueKind.False), cancellationToken);
             }

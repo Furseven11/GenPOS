@@ -146,7 +146,8 @@ public static partial class ReceiptBuilder
 
             lines.AddRange(Gadgets.GadgetDocuments.UnitLines(l.Serials, l.Warranty, DateOnly.FromDateTime(data.LocalTime.DateTime)));
 
-            lines.Add(new ReceiptColumnsLine($"{indent}  {Qty(l.Quantity.Value)} {l.UnitCode} x {Amount(l.UnitPrice.Amount)}{Marks(l)}", Amount(l.Gross.Amount)));
+            lines.Add(new ReceiptColumnsLine($"{indent}  {(l.BundleSize is { } size ? Bundle(l, size.Value) : $"{Qty(l.Quantity.Value)} {l.UnitCode} x {Amount(l.UnitPrice.Amount)}")}{Marks(l)}",
+                Amount(l.Gross.Amount)));
             if (l.LineDiscount.Amount > 0)
             {
                 lines.Add(new ReceiptColumnsLine("  Less discount", "-" + Amount(l.LineDiscount.Amount)));
@@ -530,6 +531,13 @@ public static partial class ReceiptBuilder
         LinePriceSource.Override => " *",
         _ => string.Empty,
     } + (l.SpecialKind is null ? string.Empty : " S");
+
+    /// <summary>"25 KG promo", or "2 x 50 KG promo @2,030.00" (docs/SPRINT-50.md).</summary>
+    private static string Bundle(SaleLine l, decimal size)
+    {
+        var sets = l.Quantity.Value / size;
+        return sets == 1 ? $"{Qty(size)} {l.UnitCode} promo" : $"{Qty(sets)} x {Qty(size)} {l.UnitCode} promo @{Amount(l.Gross.Amount / sets)}";
+    }
 
     private static string Day(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

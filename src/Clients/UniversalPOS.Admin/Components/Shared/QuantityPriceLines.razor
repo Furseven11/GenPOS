@@ -1,11 +1,13 @@
 @* The quantity prices of a product form: one line per price, always with an empty line at the end (js/portal.js). Read with BreakLines. *@
+@if (Wrong is not null && Message is not null) { <p class="field-error">@Message</p> }
 <div class="table-wrap">
     <table class="table table--form table--breaks">
         <thead>
             <tr>
                 <th scope="col">Unit</th>
-                <th scope="col" class="num">From quantity</th>
-                <th scope="col" class="num">Price each (₱)</th>
+                <th scope="col">Kind</th>
+                <th scope="col" class="num">Quantity</th>
+                <th scope="col" class="num">Price (₱)</th>
             </tr>
         </thead>
         <tbody data-grow="@BreakLines.Most(Units.Count)">
@@ -13,7 +15,7 @@
             {
                 var n = i;
                 var line = n < Lines.Count ? Lines[n] : null;
-                <tr>
+                <tr class="@(n == Wrong ? "line-wrong" : null)">
                     <td data-label="Unit">
                         @if (Units.Count == 1)
                         {
@@ -29,8 +31,14 @@
                             </select>
                         }
                     </td>
-                    <td data-label="From quantity" class="num"><input name="@($"break.from.{n}")" class="input input--num" inputmode="decimal" value="@line?.From" placeholder="e.g. 10" autocomplete="off" aria-label="From this quantity" /></td>
-                    <td data-label="Price each (₱)" class="num"><input name="@($"break.price.{n}")" class="input input--num" inputmode="decimal" value="@line?.Price" placeholder="0.00" autocomplete="off" aria-label="Price of each from that quantity" /></td>
+                    <td data-label="Kind">
+                        <select name="@($"break.kind.{n}")" class="input" aria-label="How the price works" data-keep>
+                            <option value="">Or more</option>
+                            <option value="@BreakLines.Bundle" selected="@(line?.Bundle == true)">Bundle</option>
+                        </select>
+                    </td>
+                    <td data-label="Quantity" class="num"><input name="@($"break.from.{n}")" class="input input--num" inputmode="decimal" value="@line?.From" placeholder="e.g. 10" autocomplete="off" aria-label="Quantity" /></td>
+                    <td data-label="Price (₱)" class="num"><input name="@($"break.price.{n}")" class="input input--num" inputmode="decimal" value="@line?.Price" placeholder="0.00" autocomplete="off" aria-label="Price" /></td>
                 </tr>
             }
         </tbody>
@@ -44,4 +52,11 @@
 
     [Parameter, EditorRequired]
     public IReadOnlyList<BreakLine> Lines { get; set; } = [];
+
+    /// <summary>The line to mark after an error, and what is wrong with it.</summary>
+    [Parameter]
+    public int? Wrong { get; set; }
+
+    [Parameter]
+    public string? Message { get; set; }
 }

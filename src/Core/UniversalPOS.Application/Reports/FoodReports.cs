@@ -235,7 +235,7 @@ public sealed class FoodReports(
             {
                 var used = (await queries.MovementsAsync(actor.BranchId, from, to, ct))
                     .Where(m => m.Type == nameof(Domain.Inventory.StockMovementType.Ingredient) && m.Quantity != 0).OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-                var codes = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id, u => u.Code);
+                var codes = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id, u => u.Label);
                 var unitOf = (await products.ListByIdsAsync(used.Select(m => m.ProductId).Distinct().ToList(), ct))
                     .ToDictionary(p => p.Id, p => codes.GetValueOrDefault(p.BaseUnitId) ?? string.Empty);
                 string[] columns = costs ? ["SKU", "Ingredient", "Used", "Unit", "Cost"] : ["SKU", "Ingredient", "Used", "Unit"];

@@ -248,6 +248,10 @@ public sealed class Product : AuditableEntity, ITenantOwned
         ? _units.Where(u => u.UnitId != BaseUnitId && u.QuantityInBase.Value == 1m).Select(u => u.UnitId)
         : [];
 
+    /// <summary>A unit as it reads on this product (<see cref="PackSizes.Label"/>).</summary>
+    public string UnitLabel(Guid unitId, IReadOnlyDictionary<Guid, UnitOfMeasure> all) =>
+        PackSizes.Label(unitId, BaseUnitId, _units.Select(u => (u.UnitId, u.QuantityInBase.Value)), id => all.GetValueOrDefault(id)?.Words);
+
     public bool HasUnit(Guid unitId) => _units.Any(u => u.UnitId == unitId);
 
     /// <summary>Adds a pack size, e.g. 1 BOX = 24 PC. <paramref name="quantityInBase"/> must be more than zero.</summary>

@@ -108,6 +108,8 @@ public sealed partial class StockItemViewModel(CommandRunner runner, INavigator 
 
             History.Add(new ListRow(m.DocumentId ?? Guid.Empty, what, detail));
         }
+
+        await LoadDatesAsync();
     }
 
     [RelayCommand]

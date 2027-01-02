@@ -26,6 +26,11 @@ public sealed class UnitOfMeasure : AuditableEntity, ITenantOwned
 
     public string Name { get; private set; } = null!;
 
+    /// <summary>What people read: the code, or "SACK 25 KG" for one size of a pack (<see cref="PackSizes"/>).</summary>
+    public string Label => Words.Label;
+
+    public UnitWords Words => new(Id, Code, Name, IsActive);
+
     /// <summary>0 = whole pieces only; 3 = e.g. 1.250 kg.</summary>
     public int DecimalPlaces { get; private set; }
 

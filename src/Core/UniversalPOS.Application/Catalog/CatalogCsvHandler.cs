@@ -152,6 +152,12 @@ public sealed class CatalogCsvHandler(
         var now = clock.UtcNow;
         await unitOfWork.ExecuteAsync(async ct =>
         {
+            foreach (var unit in plan.NewUnits)
+            {
+                units.Add(unit);
+                await outbox.EnqueueAsync(CatalogEvents.UnitUpserted, "unit", unit.Id, CatalogPayloads.Unit(unit), ct);
+            }
+
             foreach (var category in plan.NewCategories)
             {
                 categories.Add(category);
@@ -275,6 +281,7 @@ public sealed class CatalogCsvHandler(
     private sealed record ImportPlan(
         CatalogImportSummary Summary,
         IReadOnlyList<ProductChange> Products,
+        IReadOnlyList<UnitOfMeasure> NewUnits,
         IReadOnlyList<Category> NewCategories,
         IReadOnlyList<Brand> NewBrands,
         PriceList? NewDefaultList,
@@ -283,7 +290,7 @@ public sealed class CatalogCsvHandler(
     private async Task<ImportPlan> PlanAsync(Actor actor, string csv, CancellationToken ct)
     {
         var errors = new List<CatalogImportIssue>();
-        var empty = new ImportPlan(new CatalogImportSummary(0, 0, 0, 0, 0, 0, 0, 0, errors), [], [], [], null, []);
+        var empty = new ImportPlan(new CatalogImportSummary(0, 0, 0, 0, 0, 0, 0, 0, errors), [], [], [], [], null, []);
         if (string.IsNullOrWhiteSpace(csv))
         {
             errors.Add(new CatalogImportIssue(0, null, "The file is empty."));
@@ -374,6 +381,7 @@ public sealed class CatalogCsvHandler(
         // A service that still has stock of a product keeps it, whatever used_in says (docs/SPRINT-39.md).
         var stocked = (await stock.ListBalancesAsync(actor.BranchId, null, ct)).Where(b => b.OnHand != Quantity.Zero).ToLookup(b => b.ProductId, b => b.Area);
 
+        var newUnits = new List<UnitOfMeasure>();
         var newCategories = new List<Category>();
         var newBrands = new List<Brand>();
         var changes = new List<ProductChange>();
@@ -511,12 +519,6 @@ public sealed class CatalogCsvHandler(
             foreach (var row in groupRows)
             {
                 var code = row.Get("unit");
-                if (!unitByCode.TryGetValue(code, out var unit))
-                {
-                    Error(row, code.Length == 0 ? "Unit is missing." : $"Unit '{code}' doesn't exist. Add it under Units first.");
-                    continue;
-                }
-
                 var qtyText = row.Get("qty_in_base");
                 var qty = Quantity.One;
                 if (qtyText.Length > 0)
@@ -528,6 +530,34 @@ public sealed class CatalogCsvHandler(
                     }
 
                     qty = new Quantity(q);
+                }
+
+                if (!unitByCode.TryGetValue(code, out var unit) && unitRows.Count > 0 && PackSizes.NameFrom(code, qty.Value, unitRows[0].Unit.Code) is { } size)
+                {
+                    unit = NewUnit(code.ToUpperInvariant(), size);
+                }
+
+                if (unit is null)
+                {
+                    Error(row, code.Length == 0 ? "Unit is missing." : $"Unit '{code}' doesn't exist. Add it under Units first.");
+                    continue;
+                }
+
+                if (unitRows.Count > 0 && groupRows.Count(r => string.Equals(r.Get("unit"), code, StringComparison.OrdinalIgnoreCase)) > 1
+                    && existing?.Units.Any(u => u.UnitId == unit.Id && u.UnitId != existing.BaseUnitId && u.QuantityInBase == qty) != true)
+                {
+                    // The same pack in several sizes, such as SACK of 25 and SACK of 50 (docs/SPRINT-53.md).
+                    try
+                    {
+                        var pack = PackSizes.For(unit.Words, unitRows[0].Unit.Words, qty.Value, unitRows.Skip(1).Select(u => (u.Unit.Id, u.Qty.Value)).ToList(),
+                            unitByCode.Values.Select(u => u.Words).ToList(), c => SeedIds.Unit(actor.TenantId, c), sized: true);
+                        unit = pack.IsNew ? NewUnit(pack.Code, pack.Name) : unitByCode[pack.Code];
+                    }
+                    catch (DomainException ex)
+                    {
+                        Error(row, ex.Message);
+                        continue;
+                    }
                 }
 
                 if (unitRows.Any(u => u.Unit.Id == unit.Id))
@@ -700,7 +730,15 @@ public sealed class CatalogCsvHandler(
             changes.Sum(c => c.NewBarcodes),
             priceDrafts.Count,
             errors.OrderBy(e => e.Line).Take(MaxErrors).ToList());
-        return new ImportPlan(summary, changes, newCategories, newBrands, priceDrafts.Count > 0 ? newDefaultList : null, priceDrafts);
+        return new ImportPlan(summary, changes, newUnits, newCategories, newBrands, priceDrafts.Count > 0 ? newDefaultList : null, priceDrafts);
+
+        UnitOfMeasure NewUnit(string code, string name)
+        {
+            var made = new UnitOfMeasure(SeedIds.Unit(actor.TenantId, code), actor.TenantId, code, name, 0, now, actor.UserId);
+            newUnits.Add(made);
+            unitByCode[code] = made;
+            return made;
+        }
     }
 
     private Guid ResolveCategory(string path, Actor actor, List<Category> all, List<Category> created, DateTimeOffset now)

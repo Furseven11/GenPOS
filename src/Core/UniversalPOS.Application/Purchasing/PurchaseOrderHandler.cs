@@ -125,11 +125,11 @@ public sealed class PurchaseOrderHandler(
         var o = await LoadAsync(actor, orderId, cancellationToken);
         var supplier = await suppliers.GetAsync(o.SupplierId, cancellationToken);
         var items = (await products.ListByIdsAsync(o.Lines.Select(l => l.ProductId).Distinct().ToList(), cancellationToken)).ToDictionary(p => p.Id);
-        var codes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
+        var all = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id);
         var lines = o.Lines.Select(l =>
         {
             var p = items.GetValueOrDefault(l.ProductId);
-            return new PurchaseOrderLineView(l.LineNumber, l.ProductId, p?.Sku ?? "?", p?.Name ?? "?", l.UnitId, codes.GetValueOrDefault(l.UnitId, "?"),
+            return new PurchaseOrderLineView(l.LineNumber, l.ProductId, p?.Sku ?? "?", p?.Name ?? "?", l.UnitId, p?.UnitLabel(l.UnitId, all) ?? "?",
                 l.QuantityOrdered.Value, l.QuantityReceived.Value, l.Open.Value, l.ExpectedUnitCost.Amount);
         }).ToList();
         var profile = await profiles.GetByTenantAsync(actor.TenantId, cancellationToken);

@@ -64,6 +64,8 @@ public static class DependencyInjection
 
         // Inventory (docs/SPRINT-04.md)
         services.AddScoped<InventoryHandler>();
+        services.AddScoped<ExpiryBook>();
+        services.AddScoped<ExpiryHandler>();
         services.AddScoped<CartPricer>();
         services.AddScoped<TillService>();
         services.AddScoped<CheckoutHandler>();
@@ -206,6 +208,7 @@ public static class DependencyInjection
         services.AddScoped<Portal.PortalDeviceLogHandler>();
         services.AddScoped<Portal.PortalModulesHandler>();
         services.AddScoped<Portal.PortalReportsHandler>();
+        services.AddScoped<Portal.PortalInventoryHandler>();
         services.AddScoped<Portal.PortalProfitHandler>();
         services.AddScoped<Portal.PortalMonthlyExportHandler>();
         services.AddScoped<Portal.PortalItemFilters>();
@@ -218,6 +221,7 @@ public static class DependencyInjection
         services.AddScoped<Portal.PortalBranchHandler>();
         services.AddScoped<Portal.PortalPayablesHandler>();
         services.AddScoped<Portal.PortalStockHandler>();
+        services.AddScoped<Portal.PortalExpiryHandler>();
         services.AddScoped<Portal.PortalSalesHandler>();
         services.AddScoped<Portal.PortalTransferHandler>();
         services.AddScoped<Portal.PortalSerialHandler>();

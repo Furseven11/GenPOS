@@ -3900,6 +3900,78 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.ToTable("stock_documents", (string)null);
                 });
 
+            modelBuilder.Entity("UniversalPOS.Domain.Inventory.StockExpiry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Area")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("area");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("ClosedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("closed_at");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("document_id");
+
+                    b.Property<DateOnly>("ExpiresOn")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("expires_on");
+
+                    b.Property<Guid?>("MovementId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("movement_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("product_id");
+
+                    b.Property<long>("Quantity")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<bool>("UsedUp")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("used_up");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_expiries");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("ix_stock_expiries_document_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_stock_expiries_product_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_stock_expiries_tenant_id");
+
+                    b.HasIndex("BranchId", "ExpiresOn")
+                        .HasDatabaseName("ix_stock_expiries_branch_id_expires_on");
+
+                    b.HasIndex("BranchId", "ProductId")
+                        .HasDatabaseName("ix_stock_expiries_branch_id_product_id");
+
+                    b.ToTable("stock_expiries", (string)null);
+                });
+
             modelBuilder.Entity("UniversalPOS.Domain.Inventory.StockMovement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4701,6 +4773,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
+
+                    b.Property<long?>("BundleTotal")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("bundle_total");
 
                     b.Property<string>("CreatedAt")
                         .IsRequired()
@@ -7139,6 +7215,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("expected");
 
+                            b1.Property<DateOnly?>("ExpiresOn")
+                                .HasColumnType("TEXT")
+                                .HasColumnName("expires_on");
+
                             b1.Property<int>("LineNumber")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("line_number");
@@ -7201,6 +7281,30 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         });
 
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("UniversalPOS.Domain.Inventory.StockExpiry", b =>
+                {
+                    b.HasOne("UniversalPOS.Domain.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_expiries_branches_branch_id");
+
+                    b.HasOne("UniversalPOS.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_expiries_products_product_id");
+
+                    b.HasOne("UniversalPOS.Domain.Organization.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_expiries_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("UniversalPOS.Domain.Inventory.StockMovement", b =>
@@ -7743,6 +7847,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                             b1.Property<int>("LineNumber")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("line_number");
+
+                            b1.Property<long?>("BundleSize")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("bundle_size");
 
                             b1.Property<long>("CostAmount")
                                 .HasColumnType("INTEGER")

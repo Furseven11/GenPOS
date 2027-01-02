@@ -223,7 +223,7 @@ public sealed class StoreOrderDesk(
         var places = lines.Where(l => l.Counted).GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.First().Area);
         var balances = await stock.ListAtAsync(actor.BranchId, places, ct);
         var held = await holds.ReadAsync(actor.DeviceId, order.Id, ct);
-        var codes = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id, u => u.Code);
+        var codes = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id, u => u.Label);
         var bases = (await products.ListByIdsAsync(places.Keys.ToList(), ct)).ToDictionary(p => p.Id, p => codes.GetValueOrDefault(p.BaseUnitId));
         return lines.Select((l, i) =>
         {

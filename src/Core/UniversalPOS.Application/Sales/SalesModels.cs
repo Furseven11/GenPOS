@@ -121,6 +121,12 @@ public sealed record PricedLine(
     string? SalespersonName = null,
     string? FullName = null)
 {
+    /// <summary>When bundles were used: how the line was made, e.g. 25 KG for ₱1,020 and 1 KG at ₱44 (docs/SPRINT-50.md).</summary>
+    public IReadOnlyList<Domain.Sales.PricePart>? Parts { get; init; }
+
+    /// <summary>The bundles this unit is sold in.</summary>
+    internal IReadOnlyList<Domain.Sales.ActiveBreak> Bundles { get; init; } = [];
+
     /// <summary>For the screen: receipts and records keep <see cref="Name"/>, the receipt name, which is cut to fit the paper.</summary>
     public string ScreenName => FullName ?? Name;
 
@@ -258,7 +264,11 @@ public sealed record SalesDay(DateOnly Day, IReadOnlyList<SaleListRow> Rows, int
 
 public sealed record SaleLineView(int LineNumber, string Name, string Sku, string UnitCode, decimal Quantity, decimal UnitPrice,
     decimal ListPrice, LinePriceSource PriceSource, decimal Discount, decimal Net, string? Note = null, int? ParentLineNumber = null, string? MealName = null,
-    IReadOnlyList<string>? Serials = null, string? WarrantyText = null, string? SalespersonName = null);
+    IReadOnlyList<string>? Serials = null, string? WarrantyText = null, string? SalespersonName = null)
+{
+    /// <summary>"25 KG for ₱1,020.00" when the line was sold in bundles (docs/SPRINT-50.md).</summary>
+    public string? BundleText { get; init; }
+}
 
 public sealed record SalePaymentView(string MethodName, decimal Amount, decimal Tendered, decimal Change, string? Reference);
 
@@ -292,7 +302,8 @@ public sealed record SaleDetails(
     string? OrderCode = null,
     bool OrderInKitchen = false);
 
-public sealed record PriceBreakInput(decimal MinQuantity, decimal Price);
+/// <param name="Price">For each; or for all of it together when it is a <paramref name="Bundle"/> (docs/SPRINT-50.md).</param>
+public sealed record PriceBreakInput(decimal MinQuantity, decimal Price, bool Bundle = false);
 
 public sealed record SetPriceBreaksCommand(Guid ProductId, Guid UnitId, IReadOnlyList<PriceBreakInput> Breaks, Guid? ApprovalId = null);
 

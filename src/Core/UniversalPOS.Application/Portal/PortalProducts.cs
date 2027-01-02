@@ -15,6 +15,14 @@ namespace UniversalPOS.Application.Portal;
 /// <summary>A unit of the business as the server holds it.</summary>
 public sealed record PortalUnit(Guid Id, string Code, string Name, int DecimalPlaces, bool IsActive)
 {
+    /// <summary>What people read: the code, or "SACK 25 KG" for one size of a pack (docs/SPRINT-53.md).</summary>
+    public string Label => Words.Label;
+
+    /// <summary>One size of a pack: made when a product needs it, so not offered as a unit to choose.</summary>
+    public bool IsSize => PackSizes.Read(Code, Name) is not null;
+
+    internal UnitWords Words => new(Id, Code, Name, IsActive);
+
     internal static async Task<IReadOnlyList<PortalUnit>> ListAsync(IPortalCatalogStore store, Guid tenantId, CancellationToken ct)
     {
         var result = new List<PortalUnit>();
@@ -44,7 +52,9 @@ public sealed record PortalAreaChoice(BusinessArea Area, string Name);
 public sealed record PortalProductForm(string Sku, IReadOnlyList<PortalUnit> Units, IReadOnlyList<PortalTaxChoice> Taxes, IReadOnlyList<PortalNamed> Categories,
     IReadOnlyList<PortalNamed> Brands, IReadOnlyList<PortalAreaChoice> Areas, IReadOnlyList<PortalStore> Stores);
 
+/// <param name="UnitId">The chosen unit. A second size of it gets a unit of its own (<see cref="PackSizes"/>).</param>
 /// <param name="Quantity">Base units in one pack.</param>
+/// <param name="Barcode">One, or several with a comma between them.</param>
 public sealed record PortalNewPack(Guid UnitId, decimal Quantity, decimal? Price, string? Barcode);
 
 /// <param name="Id">Made with the form: sending the same form twice adds one product.</param>
@@ -66,11 +76,11 @@ public sealed record PortalGadget(SerialTracking Serials, string? Specs, int? Re
 }
 
 /// <summary>What only the full edit page sends; null on <see cref="PortalProductSave"/> leaves all of it as it is.</summary>
-/// <param name="Packs">All packs besides the base unit.</param>
+/// <param name="Packs">All packs besides the base unit; those the form adds can be in <paramref name="NewPacks"/>.</param>
 /// <param name="Barcodes">All barcodes.</param>
 /// <param name="Gadget">null leaves it as it is.</param>
 public sealed record PortalProductDetails(string Sku, Guid TaxCategoryId, bool AllowPriceOverride, IReadOnlyList<PortalPack> Packs, IReadOnlyList<PortalBarcode> Barcodes,
-    Guid? BrandId, PortalGadget? Gadget = null);
+    Guid? BrandId, PortalGadget? Gadget = null, IReadOnlyList<PortalNewPack>? NewPacks = null);
 
 public sealed record PortalPack(Guid UnitId, decimal Quantity);
 
@@ -89,7 +99,7 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
             .Select(s => s is not null && s.All(char.IsAsciiDigit) && long.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n < 1_000_000_000 ? n : 0)
             .DefaultIfEmpty(0).Max();
         return new PortalProductForm((highest + 1).ToString(new string('0', ProductManagementHandler.SkuDigits), CultureInfo.InvariantCulture),
-            (await PortalUnit.ListAsync(store, actor.TenantId, ct)).Where(u => u.IsActive).ToList(), Taxes(actor.TenantId),
+            (await PortalUnit.ListAsync(store, actor.TenantId, ct)).Where(u => u is { IsActive: true, IsSize: false }).ToList(), Taxes(actor.TenantId),
             await PortalGroupsHandler.CategoriesAsync(store, actor.TenantId, ct), await PortalGroupsHandler.BrandsAsync(store, actor.TenantId, ct),
             BusinessAreas.Each(areas).Select(a => new PortalAreaChoice(a, BusinessAreas.Title(a))).ToList(),
             await queries.StoresAsync(actor.TenantId, ct));
@@ -132,6 +142,9 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
         var writes = new List<PortalMasterWrite>();
         var category = PortalGroupsHandler.ChosenOrNew(actor.TenantId, PortalGroupKind.Category, input.CategoryId, input.NewCategory, form.Categories, now, writes, input.Service);
         var brand = PortalGroupsHandler.ChosenOrNew(actor.TenantId, PortalGroupKind.Brand, input.BrandId, input.NewBrand, form.Brands, now, writes);
+        var units = await PortalUnit.ListAsync(store, actor.TenantId, ct);
+        var chosen = input.Packs.Select(p => p.UnitId).ToList();
+        var packs = WithUnits(actor.TenantId, baseUnit, [], input.Packs, units, now, writes);
         var product = Rule(() =>
         {
             var p = new Product(input.Id, actor.TenantId, input.Sku, input.Name, input.ReceiptName, input.Type, baseUnit.Id, input.TaxCategoryId, category, brand,
@@ -156,18 +169,13 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
                 p.AddBarcode(input.Barcode, baseUnit.Id, now);
             }
 
-            foreach (var pack in input.Packs)
+            foreach (var (pack, typed) in packs.Zip(input.Packs))
             {
-                if (form.Units.All(u => u.Id != pack.UnitId))
+                PortalCatalogException.For(typed, () =>
                 {
-                    throw new DomainException("Choose a unit for each pack.");
-                }
-
-                p.AddPackSize(pack.UnitId, new Quantity(pack.Quantity), now);
-                if (!string.IsNullOrWhiteSpace(pack.Barcode))
-                {
-                    p.AddBarcode(pack.Barcode, pack.UnitId, now);
-                }
+                    p.AddPackSize(pack.UnitId, new Quantity(pack.Quantity), now);
+                    return Codes(pack.Barcode).Select(code => p.AddBarcode(code, pack.UnitId, now)).ToList();
+                });
             }
 
             return p;
@@ -193,7 +201,7 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
         var prices = new PortalPriceWrites(actor.TenantId, product.Id, (await store.PriceListsAsync(actor.TenantId, ct)).Select(l => l.Id), now);
         var all = PortalPriceLists.AllStores(actor.TenantId);
         prices.Add(writes, all, baseUnit.Id, price);
-        foreach (var pack in input.Packs)
+        foreach (var pack in packs)
         {
             prices.Add(writes, all, pack.UnitId, Price(pack.Price, "a price for each pack"));
         }
@@ -207,9 +215,11 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
         foreach (var lines in (input.QuantityPrices ?? []).GroupBy(l => l.UnitId))
         {
             var unit = product.HasUnit(lines.Key) ? form.Units.First(u => u.Id == lines.Key)
-                : throw new PortalCatalogException("A quantity price is for a unit this product is not sold by. Add that pack too, or choose another unit.");
+                : chosen.Contains(lines.Key) ? throw PortalCatalogException.At(lines.First(),
+                    $"This product has more than one size of {form.Units.First(u => u.Id == lines.Key).Code}. Add it without that quantity price, then set the price in the product for the size you mean.")
+                : throw PortalCatalogException.At(lines.First(), "A quantity price is for a unit this product is not sold by. Add that pack too, or choose another unit.");
             prices.AddBreaks(writes, unit.Id, PriceBreaks.Changes([], PortalQuantityPrices.Check(lines, unit,
-                unit.Id == baseUnit.Id ? price : input.Packs.First(p => p.UnitId == unit.Id).Price)));
+                unit.Id == baseUnit.Id ? price : packs.First(p => p.UnitId == unit.Id).Price)));
         }
 
         if (!await store.SaveAsync(actor.TenantId, actor.UserId, writes, now, ct))
@@ -220,6 +230,38 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
         await audit.WriteAsync(actor.TenantId, actor.UserId, "product.added",
             string.Create(CultureInfo.InvariantCulture, $"{product.Sku} {product.Name}, {price:0.00} per {baseUnit.Code}"), ct);
     }
+
+    /// <summary>
+    /// Gives each new pack its unit: the chosen one, or a size of it when the product has (or gets) more than one size (docs/SPRINT-53.md). Units to make go
+    /// into <paramref name="writes"/>, before the product that uses them.
+    /// </summary>
+    internal static IReadOnlyList<PortalNewPack> WithUnits(Guid tenantId, PortalUnit baseUnit, IEnumerable<PortalPack> has, IReadOnlyList<PortalNewPack> added,
+        IReadOnlyList<PortalUnit> units, DateTimeOffset now, List<PortalMasterWrite> writes)
+    {
+        var packs = has.Select(p => (p.UnitId, Holds: p.Quantity)).ToList();
+        var all = units.Select(u => u.Words).ToList();
+        var result = new List<PortalNewPack>();
+        foreach (var pack in added)
+        {
+            var chosen = all.FirstOrDefault(u => u.Id == pack.UnitId) ?? throw PortalCatalogException.At(pack, "Choose a unit for each pack.");
+            CheckPack(pack, pack.Quantity, chosen.Code, baseUnit.Code);
+            var unit = PortalCatalogException.For(pack, () => PackSizes.For(chosen, baseUnit.Words, pack.Quantity, packs, all, code => SeedIds.Unit(tenantId, code), added.Count(p => p.UnitId == pack.UnitId) > 1));
+            if (unit.IsNew)
+            {
+                var made = Rule(() => new UnitOfMeasure(unit.Id, tenantId, unit.Code, unit.Name, 0, now));
+                writes.Add(new PortalMasterWrite("unit", made.Id, null, 0, made.RowVersion, Json(CatalogPayloads.Unit(made))));
+                all.Add(made.Words);
+            }
+
+            _ = PortalCatalogException.For(pack, () => Price(pack.Price, $"the price of one {(unit.Id == chosen.Id ? chosen.Code : unit.Name)}"));
+            packs.Add((unit.Id, pack.Quantity));
+            result.Add(pack with { UnitId = unit.Id });
+        }
+
+        return result;
+    }
+
+    internal static string[] Codes(string? typed) => (typed ?? string.Empty).Split([',', ';', ' ', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     /// <summary>The ticked branches, checked. All of a business with one branch is that branch and those added later.</summary>
     internal static IReadOnlyCollection<Guid> SoldAt(IReadOnlyCollection<Guid> ticked, IReadOnlyList<PortalStore> stores)
@@ -286,6 +328,15 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
         }
     }
 
+    /// <summary>Names the unit and points at the line.</summary>
+    internal static void CheckPack(object line, decimal quantity, string unit, string baseUnit)
+    {
+        if (quantity <= 0)
+        {
+            throw PortalCatalogException.At(line, $"Type how many {baseUnit} one {unit} holds.");
+        }
+    }
+
     internal static decimal Price(decimal? amount, string what) => amount switch
     {
         null => throw new PortalCatalogException($"Type {what}."),
@@ -342,7 +393,7 @@ internal sealed class PortalPriceWrites(Guid tenantId, Guid productId, IEnumerab
     }
 
     /// <summary>One change of a unit's quantity prices, as a device sends it (catalog.price_breaks.set).</summary>
-    public void AddBreaks(List<PortalMasterWrite> writes, Guid unitId, IReadOnlyList<(Quantity MinQuantity, Money? Price)> rows)
+    public void AddBreaks(List<PortalMasterWrite> writes, Guid unitId, IReadOnlyList<BreakChange> rows)
     {
         if (rows.Count == 0)
         {
@@ -356,7 +407,7 @@ internal sealed class PortalPriceWrites(Guid tenantId, Guid productId, IEnumerab
             productId, tenantId, priceListId = list.Id, unitId,
             rows = rows.Select(r => new
             {
-                id = Guid.CreateVersion7(), minQuantity = r.MinQuantity.Value, price = r.Price?.Amount, effectiveFrom = now, createdAt = now, createdBy = (Guid?)null,
+                id = Guid.CreateVersion7(), minQuantity = r.MinQuantity.Value, price = r.Price?.Amount, bundleTotal = r.BundleTotal?.Amount, effectiveFrom = now, createdAt = now, createdBy = (Guid?)null,
             }),
         })));
     }

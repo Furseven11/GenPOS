@@ -85,6 +85,43 @@ public sealed partial class DeviceToCloudTests
     }
 
     [Fact]
+    public async Task A_bundle_from_the_portal_is_charged_on_every_till_also_after_an_update_of_the_app()
+    {
+        var (a, code, ids) = await LinkedBusinessAsync("QB");
+        var (item, pc) = await NewStockItemAsync(a, "580001");
+        await SyncAllAsync(a);
+        var b = await JoinTillAsync(code, "MAIN", "bea");
+        await SaveBreaksAsync(ids.TenantId, item, [new PortalBreak(pc, 25m, 1020m, true), new PortalBreak(pc, 50m, 2030m, true)], price: 44m);
+        await SyncAllAsync(a, b);
+        foreach (var till in new[] { a, b })
+        {
+            (await TotalAsync(till, item, pc, 25m)).ShouldBe(1020m);
+            (await TotalAsync(till, item, pc, 26m)).ShouldBe(1064m);
+            (await TotalAsync(till, item, pc, 75m)).ShouldBe(3050m);
+        }
+
+        // A till that read the prices with an older version has them without the bundle price: the normal price, until it reads the list again.
+        await In(b, async sp =>
+        {
+            var db = sp.GetRequiredService<UniversalPOS.Infrastructure.Sqlite.Persistence.LocalDbContext>();
+            return await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(db.Database,
+                "UPDATE product_price_breaks SET bundle_total = NULL; DELETE FROM app_settings WHERE key = 'sync.pull_cursor';");
+        });
+        (await TotalAsync(b, item, pc, 26m)).ShouldBe(1144m);
+        await SyncAllAsync(b);
+        (await TotalAsync(b, item, pc, 26m)).ShouldBe(1064m);
+
+        // Changed on a till, and seen on the portal.
+        await In(b, sp => sp.GetRequiredService<ProductSalesSetupHandler>().SetPriceBreaksAsync(new SetPriceBreaksCommand(item, pc, [new PriceBreakInput(25m, 1000m, true)])));
+        await SyncAllAsync(b, a);
+        (await TotalAsync(a, item, pc, 50m)).ShouldBe(2000m);
+        (await PortalAsync(ids.TenantId, (sp, actor) => sp.GetRequiredService<PortalCatalogHandler>().GetAsync(actor, item, null))).QuantityPrices
+            .ShouldBe([new PortalBreak(pc, 25m, 1000m, true)]);
+        (await Should.ThrowAsync<PortalCatalogException>(() => SaveBreaksAsync(ids.TenantId, item, [new PortalBreak(pc, 25m, 40.8m, true)]))).Message
+            .ShouldContain("Type the price of all 25 together");
+    }
+
+    [Fact]
     public async Task A_branch_with_a_lower_price_of_its_own_never_pays_more_for_buying_more()
     {
         var (a, _, ids) = await LinkedBusinessAsync("QL");

@@ -49,10 +49,12 @@ public static class DependencyInjection
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalQueries, Portal.PortalQueries>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalAuditLog, Portal.PortalAuditLog>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalReportQueries, Portal.PortalReportQueries>();
+        services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalInventoryQueries, Portal.PortalInventoryQueries>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalVisits, Portal.PortalVisits>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalCatalogStore, Portal.PortalCatalogStore>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalSupplierStore, Portal.PortalSupplierStore>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalStockStore, Portal.PortalStockStore>();
+        services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalExpiryStore, Portal.PortalExpiryStore>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalTransferStore, Portal.PortalTransferStore>();
         services.AddScoped<UniversalPOS.Application.Abstractions.Portal.IPortalSerialStore, Portal.PortalSerialStore>();
         services.AddScoped<UniversalPOS.Application.Portal.IPortalStoreOrders, Portal.PortalStoreOrders>();

@@ -72,6 +72,22 @@ public sealed class SalesBillSplitTests : IDisposable
     private static string Text(ReceiptDocument d) => string.Join("\n", ReceiptBuilder.ToText(d));
 
     [Fact]
+    public async Task A_bundle_of_dishes_keeps_its_add_ons_and_the_ticked_dish_gets_the_senior_discount()
+    {
+        var m = await SetUpAsync();
+        await _app.Get<ProductSalesSetupHandler>().SetPriceBreaksAsync(new SetPriceBreaksCommand(m.Adobo, Unit("ORDER"), [new(3, 150, true)]));
+        CartLineInput[] lines = [new(m.IcedTea, Unit("ORDER"), 1), new(m.Adobo, Unit("ORDER"), 4), new(m.Rice, Unit("ORDER"), 4, AddOnOf: 1, AddOnGroupId: m.RiceGroup.Id)];
+        (await Till.PriceAsync(Cart(OrderType.DineIn, lines))).Total.ShouldBe(295m); // 25 + 150 + 60 + 60
+
+        lines[1] = lines[1] with { Picks = [new SpecialPick(0, 1)] };
+        var special = new SpecialDiscountInput("SC", "Lola Remedios", "OSCA-111", null, null, GroupSplit.PickItems);
+        var sale = await Checkout.CompleteAsync(new CompleteSaleCommand(Cart(OrderType.DineIn, lines) with { Special = special }, [new TenderInput("CASH", 300m)]));
+
+        sale.Total.ShouldBe(277.86m); // the one at 60: 53.57 without VAT, less 20% = 42.86
+        Store.Sales.Single().Lines.Select(l => (l.Quantity.Value, l.Gross.Amount, l.ParentLineNumber)).ShouldBe([(1m, 25m, null), (3m, 150m, null), (1m, 60m, null), (4m, 60m, 2)]);
+    }
+
+    [Fact]
     public async Task The_bill_prints_the_order_and_later_prints_say_reprint()
     {
         var m = await SetUpAsync();

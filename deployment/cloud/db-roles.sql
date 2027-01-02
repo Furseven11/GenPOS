@@ -70,6 +70,7 @@ BEGIN
        OR to_regclass('sync.stock_holds') IS NULL OR to_regclass('reporting.portal_stock_documents') IS NULL
        OR to_regclass('reporting.delivery_drafts') IS NULL OR to_regclass('reporting.device_log') IS NULL
        OR to_regclass('reporting.store_services') IS NULL OR to_regclass('sync.order_holds') IS NULL
+       OR to_regclass('reporting.stock_expiries') IS NULL
        OR NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('reporting.products') AND attname = 'deleted_at' AND NOT attisdropped) THEN
         RETURN;
     END IF;
@@ -117,12 +118,16 @@ BEGIN
     GRANT EXECUTE ON FUNCTION reporting.product_services(jsonb), reporting.home_service(uuid, uuid, uuid),
         reporting.apply_stock_balance(uuid, uuid, uuid, int, text, numeric, numeric, boolean),
         reporting.file_stock_movement(uuid, uuid, uuid, uuid, text, numeric, numeric, timestamptz, uuid, uuid, uuid, numeric, uuid, text, uuid, int),
-        reporting.file_stock_level(uuid, uuid, uuid, numeric, bigint, timestamptz, int) TO tm_api, tm_portal;
+        reporting.file_stock_level(uuid, uuid, uuid, numeric, bigint, timestamptz, int),
+        reporting.file_stock_expiry(uuid, uuid, uuid, uuid, int, date, numeric, uuid, uuid, timestamptz, timestamptz),
+        sync.set_expiry_days(uuid, uuid, int, timestamptz) TO tm_api, tm_portal;
+    -- Expiration dates (docs/SPRINT-51.md): written down or closed through the function; the lists note what is sold out. Days of warning per branch.
+    GRANT INSERT, UPDATE ON reporting.stock_expiries, sync.stock_rules TO tm_portal;
     -- The owner's own stock changes and new products (docs/SPRINT-23.md). Movements and documents are only ever added.
-    GRANT INSERT ON reporting.stock_movements, reporting.portal_stock_documents, reporting.products, reporting.categories TO tm_portal;
+    GRANT INSERT ON reporting.stock_movements, reporting.portal_stock_documents, reporting.products, reporting.categories, reporting.units TO tm_portal;
     -- What a branch owes a supplier (docs/SPRINT-29.md): lines are only ever added.
     GRANT INSERT ON reporting.supplier_ledger TO tm_portal;
-    GRANT UPDATE ON reporting.categories TO tm_portal;
+    GRANT UPDATE ON reporting.categories, reporting.units TO tm_portal; -- a unit for a second size of a pack (docs/SPRINT-53.md)
     -- Transfers made, received or settled on the portal (docs/SPRINT-37.md): steps are only ever added.
     GRANT INSERT ON sync.transfer_events TO tm_portal;
     -- Serial numbers received, sent or corrected on the portal (docs/SPRINT-38.md): also only ever added.

@@ -908,6 +908,7 @@ public sealed partial class CheckoutHandler(
             UnitPrice = l.UnitPrice.Amount,
             ListPrice = l.ListPrice.Amount,
             PriceSource = l.PriceSource.ToString(),
+            BundleSize = l.BundleSize?.Value,
             Gross = l.Gross.Amount,
             LineDiscount = l.LineDiscount.Amount,
             SaleDiscountShare = l.SaleDiscountShare.Amount,

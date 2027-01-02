@@ -68,7 +68,17 @@ public sealed partial class PortalManagementPagesTests
         list.ShouldContain("<span>10+ KG ₱44.50</span><span>1,000+ KG ₱42.00</span>");
         list.ShouldNotContain("SACK ₱2,100.00");
 
+        // A bundle: the price of all of it together (docs/SPRINT-50.md). The form shows it again as a bundle.
+        page = Text(await b.Client.GetStringAsync(path));
+        var bundle = Edit(page, (kg.ToString(), "25", "1,020"), (kg.ToString(), "50", "2,030"));
+        (bundle["break.kind.0"], bundle["break.kind.1"]) = ("bundle", "bundle");
+        Text(await (await PostAsync(b.Client, path, page, bundle)).Content.ReadAsStringAsync()).ShouldContain("Saved.");
+        Text(await b.Client.GetStringAsync("/products")).ShouldContain("<span>25 KG for ₱1,020.00</span><span>50 KG for ₱2,030.00</span>");
+        page = Text(await b.Client.GetStringAsync(path));
+        ShownBreaks().Match(page).Groups[1].Value.ShouldBe($"{kg}|25|1020|bundle;{kg}|50|2030|bundle");
+        Regex.Count(page, "value=\"bundle\" selected").ShouldBe(2);
+
         await using var db = factory.OpenAll();
-        db.MasterRecords.Count(m => m.TenantId == b.Tenant && m.Kind == "price_breaks").ShouldBe(4); // two when added, one more for each unit; nothing changed in place
+        db.MasterRecords.Count(m => m.TenantId == b.Tenant && m.Kind == "price_breaks").ShouldBe(5); // two when added, one more for each unit, one for the bundles; nothing changed in place
     }
 }

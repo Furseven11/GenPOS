@@ -23,7 +23,8 @@ public sealed record PortalProductRow(Guid Id, string Sku, string Name, string? 
 }
 
 /// <summary>From this quantity of the unit up, each costs this much.</summary>
-public sealed record PortalQuantityPrice(string Unit, decimal From, decimal Price);
+/// <param name="Bundle">Exactly <paramref name="From"/> cost <paramref name="Price"/> together; otherwise each costs that from <paramref name="From"/> up.</param>
+public sealed record PortalQuantityPrice(string Unit, decimal From, decimal Price, bool Bundle = false);
 
 public sealed record PortalNamed(Guid Id, string Name)
 {
@@ -121,8 +122,7 @@ public interface IPortalCatalogStore
 
     Task<IReadOnlyList<PortalNamed>> CategoriesAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
-    /// <summary>Unit codes by id.</summary>
-    Task<IReadOnlyDictionary<Guid, string>> UnitsAsync(Guid tenantId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyDictionary<Guid, UnitWords>> UnitsAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PortalPriceList>> PriceListsAsync(Guid tenantId, CancellationToken cancellationToken = default);
 

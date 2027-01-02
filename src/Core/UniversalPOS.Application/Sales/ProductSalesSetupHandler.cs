@@ -37,9 +37,9 @@ public sealed class ProductSalesSetupHandler(
             .Where(b => b.PriceListId == defaultList.Id).ToList();
         var now = clock.UtcNow;
         return product.Units.OrderBy(u => u.QuantityInBase)
-            .Select(u => new UnitPriceBreaks(u.UnitId, unitMap.GetValueOrDefault(u.UnitId)?.Code ?? "?",
+            .Select(u => new UnitPriceBreaks(u.UnitId, product.UnitLabel(u.UnitId, unitMap),
                 PriceBreaks.InForce(rows.Where(r => r.UnitId == u.UnitId), now)
-                    .Select(b => new PriceBreakInput(b.MinQuantity.Value, b.Price.Amount)).ToList()))
+                    .Select(b => new PriceBreakInput(b.MinQuantity.Value, (b.BundleTotal ?? b.Price).Amount, b.IsBundle)).ToList()))
             .ToList();
     }
 
@@ -56,8 +56,8 @@ public sealed class ProductSalesSetupHandler(
 
         var unit = (await units.ListAsync(actor.TenantId, cancellationToken)).FirstOrDefault(u => u.Id == command.UnitId)
                    ?? throw new ValidationException("Unit not found.");
-        var ordered = Rule(() => PriceBreaks.Checked(command.Breaks.Where(b => b.MinQuantity != 0 || b.Price != 0).Select(b => (b.MinQuantity, b.Price)),
-            unit.Code, unit.DecimalPlaces));
+        var ordered = Rule(() => PriceBreaks.Checked(command.Breaks.Where(b => b.MinQuantity != 0 || b.Price != 0).Select(b => new TypedBreak(b.MinQuantity, b.Price, b.Bundle)),
+            unit.Label, unit.DecimalPlaces));
 
         var defaultList = (await priceLists.ListAsync(actor.TenantId, cancellationToken)).FirstOrDefault(l => l.IsDefault)
                           ?? throw new ValidationException("Set the retail price first.");
@@ -66,7 +66,7 @@ public sealed class ProductSalesSetupHandler(
             .Where(b => b.PriceListId == defaultList.Id && b.UnitId == command.UnitId), now);
 
         var rows = PriceBreaks.Changes(current, ordered)
-            .Select(c => new PriceBreak(ids.NewId(), actor.TenantId, defaultList.Id, product.Id, command.UnitId, c.MinQuantity, c.Price, now, now, actor.UserId))
+            .Select(c => new PriceBreak(ids.NewId(), actor.TenantId, defaultList.Id, product.Id, command.UnitId, c.MinQuantity, c.Price, now, now, actor.UserId, c.BundleTotal))
             .ToList();
         if (rows.Count == 0)
         {
@@ -87,14 +87,15 @@ public sealed class ProductSalesSetupHandler(
                     r.Id,
                     MinQuantity = r.MinQuantity.Value,
                     Price = r.Price?.Amount,
+                    BundleTotal = r.BundleTotal?.Amount,
                     r.EffectiveFrom,
                     r.CreatedAt,
                     r.CreatedBy,
                 }),
             }, ct);
             await auditLog.AppendAsync(Audit(actor, "price_breaks.set", "product", product.Id,
-                new { product.Sku, unit = unit.Code, breaks = ordered.Select(b => new { MinQuantity = b.MinQuantity.Value, Price = b.Price.Amount }) },
-                new { breaks = current.Select(c => new { MinQuantity = c.MinQuantity.Value, Price = c.Price.Amount }) }), ct);
+                new { product.Sku, unit = unit.Label, breaks = ordered.Select(b => new { MinQuantity = b.MinQuantity.Value, Price = b.Price.Amount, BundleTotal = b.BundleTotal?.Amount }) },
+                new { breaks = current.Select(c => new { MinQuantity = c.MinQuantity.Value, Price = c.Price.Amount, BundleTotal = c.BundleTotal?.Amount }) }), ct);
         }, cancellationToken);
     }
 

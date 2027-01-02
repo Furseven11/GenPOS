@@ -27,7 +27,7 @@ public sealed record ProductUnitRow(Guid UnitId, string Title, string PriceLine,
 
 public sealed record ProductBarcodeRow(string Code, string UnitCode);
 
-/// <summary>One editable quantity price break ("from 10 SACK: ₱1,150").</summary>
+/// <summary>One editable quantity price ("from 10 SACK: ₱1,150 each", or the bundle "25 KG: ₱1,020 together").</summary>
 public sealed partial class PriceBreakRow : ObservableObject
 {
     [ObservableProperty]
@@ -35,6 +35,14 @@ public sealed partial class PriceBreakRow : ObservableObject
 
     [ObservableProperty]
     public partial string Price { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(QuantityHint), nameof(PriceHint))]
+    public partial bool Bundle { get; set; }
+
+    public string QuantityHint => Bundle ? "Bundle quantity" : "From quantity";
+
+    public string PriceHint => Bundle ? "Price for all" : "Price each";
 }
 
 /// <summary>One business the product can belong to, with its switch ("Used in").</summary>
@@ -217,7 +225,10 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     public partial bool CanAdjust { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddCostLabel))]
     public partial Option? AddUnit { get; set; }
+
+    public string AddCostLabel => $"What one {AddUnit?.Title ?? "unit"} costs you (blank = same as now)";
 
     [ObservableProperty]
     public partial string AddQuantity { get; set; } = string.Empty;
@@ -226,11 +237,19 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     [ObservableProperty]
     public partial string AddCost { get; set; } = string.Empty;
 
+    /// <summary>The expiration date on the pack; blank when there is none.</summary>
+    [ObservableProperty]
+    public partial string AddExpires { get; set; } = string.Empty;
+
+    /// <summary>Goods with serial numbers don't expire.</summary>
+    public bool AddHasDate => !ShowGadget;
+
     public SerialBox AddSerials { get; } = new();
 
     [RelayCommand]
     private void OpenAddStock()
     {
+        OnPropertyChanged(nameof(AddHasDate));
         IsAdding = !IsAdding;
         IsPricing = false;
         if (IsAdding && ShowGadget && SerialKindIndex > 0)
@@ -283,13 +302,14 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
         var serials = AddSerials.IsOn ? AddSerials.Texts : null;
         var saved = await RunAsync((sp, approvalId) => sp.GetRequiredService<InventoryHandler>()
-            .AddStockAsync(new AddStockCommand(id, unit.Id, quantity, cost, serials, approvalId, _service)));
+            .AddStockAsync(new AddStockCommand(id, unit.Id, quantity, cost, serials, approvalId, _service,
+                AddHasDate ? ExpiryText.Read(AddExpires) : null)));
         if (saved is null)
         {
             return;
         }
 
-        AddQuantity = AddCost = string.Empty;
+        AddQuantity = AddCost = AddExpires = string.Empty;
         AddSerials.Close();
         IsAdding = false;
         await LoadStockAsync();
@@ -375,7 +395,11 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     public partial Option? SelectedType { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PackHoldsHint))]
     public partial Option? SelectedBaseUnit { get; set; }
+
+    /// <summary>A unit's title here is "KG — Kilogram"; the code alone fits the box.</summary>
+    public string PackHoldsHint => $"holds how many {SelectedBaseUnit?.Title.Split(' ')[0] ?? "base units"}";
 
     [ObservableProperty]
     public partial Option? SelectedTax { get; set; }
@@ -548,7 +572,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         }
 
         var d = data.details;
-        Replace(AllUnits, data.units.Where(u => u.IsActive || d?.Units.Any(x => x.UnitId == u.Id) == true)
+        Replace(AllUnits, data.units.Where(u => (u.IsActive && !u.IsSize) || u.Id == d?.BaseUnitId)
             .Select(u => new Option(u.Id, $"{u.Code} — {u.Name}")));
         Replace(TaxCategories, data.taxes.Select(t => new Option(t.Id, t.CurrentRate > 0 ? $"{t.Name} ({t.CurrentRate:P0})" : t.Name)));
         Replace(Categories, [Option.None("Select category"), .. data.categories.Where(c => c.IsActive || c.Id == d?.CategoryId).Select(c => new Option(c.Id, c.Path))]);
@@ -692,7 +716,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         var baseCode = d.Units.FirstOrDefault(u => u.IsBase)?.UnitCode ?? string.Empty;
         Replace(UnitRows, d.Units.Select(u => new ProductUnitRow(
             u.UnitId,
-            u.IsBase ? $"{u.UnitCode} (base unit)" : $"{u.UnitCode} = {Numbers.Quantity(u.QuantityInBase)} {baseCode}",
+            u.IsBase ? $"{u.UnitCode} (base unit)" : PackSizes.SaysSize(u.UnitCode) ? u.UnitCode : $"{u.UnitCode} = {Numbers.Quantity(u.QuantityInBase)} {baseCode}",
             PriceLine(u),
             u.Scheduled.Count == 0
                 ? null
@@ -870,9 +894,37 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
     partial void OnBreakUnitChanged(Option? value) => FillBreaks();
 
+    /// <summary>The unit is sold in bundles: exactly this many at one price, the rest at the normal price (docs/SPRINT-50.md).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BreaksHelp))]
+    public partial bool BreaksAreBundles { get; set; }
+
+    private bool _fillingBreaks;
+
+    public string BreaksHelp => BreaksAreBundles
+        ? "Type the price of the whole bundle, e.g. 25 KG for 1,020. Anything extra is at the normal price: 26 KG = 1,020 + 1 KG. Leave rows empty to remove."
+        : "From this quantity of the unit, the till uses this price (e.g. 10 SACK and up at 1,150). Leave rows empty to remove.";
+
+    partial void OnBreaksAreBundlesChanged(bool value)
+    {
+        foreach (var row in BreakRows)
+        {
+            row.Bundle = value;
+
+            // A price that was for each becomes the price of all together, and the other way round, so a filled row keeps its meaning.
+            if (!_fillingBreaks && Numbers.TryParse(row.Quantity, out var qty) && qty > 0 && Numbers.TryParse(row.Price, out var price))
+            {
+                row.Price = (value ? price * qty : price / qty).ToString("0.00##", System.Globalization.CultureInfo.CurrentCulture);
+            }
+        }
+    }
+
     private void FillBreaks()
     {
         var current = _breaks.FirstOrDefault(b => b.UnitId == BreakUnit?.Id)?.Breaks ?? [];
+        _fillingBreaks = true;
+        BreaksAreBundles = current.Any(b => b.Bundle);
+        _fillingBreaks = false;
         for (var i = 0; i < BreakRows.Count; i++)
         {
             BreakRows[i].Quantity = i < current.Count ? Numbers.Quantity(current[i].MinQuantity) : string.Empty;
@@ -899,18 +951,20 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
             if (!Numbers.TryParse(row.Quantity, out var qty) || !Numbers.TryParse(row.Price, out var price))
             {
-                ErrorMessage = "Each price break needs a quantity and a price.";
+                ErrorMessage = "Each row needs a quantity and a price.";
                 return;
             }
 
-            list.Add(new PriceBreakInput(qty, price));
+            list.Add(new PriceBreakInput(qty, price, BreaksAreBundles));
         }
 
         if (await RunAsync((sp, approvalId) => sp.GetRequiredService<ProductSalesSetupHandler>().SetPriceBreaksAsync(
                 new SetPriceBreaksCommand(id, unit.Id, list, approvalId))))
         {
             await LoadBreaksAsync();
-            Notify.Show(NoticeKind.Success, list.Count == 0 ? $"Wholesale prices for {unit.Title} removed." : $"Wholesale prices for {unit.Title} saved.");
+            Notify.Show(NoticeKind.Success, list.Count == 0 ? $"Wholesale and bundle prices for {unit.Title} removed."
+                : BreaksAreBundles ? "Saved: " + string.Join(", ", list.Select(b => $"{Numbers.Quantity(b.MinQuantity)} for {Numbers.Money(b.Price)}")) + "."
+                : $"Wholesale prices for {unit.Title} saved.");
         }
     }
 

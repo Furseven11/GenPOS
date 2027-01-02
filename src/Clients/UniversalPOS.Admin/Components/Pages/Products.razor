@@ -110,9 +110,9 @@
 
     private static string Per(decimal amount, string? unit) => Fmt.Peso(amount) + (unit is null ? string.Empty : " / " + unit);
 
-    /// <summary>"10+ KG ₱44.00": the first two and how many more there are.</summary>
+    /// <summary>"10+ KG ₱44.00" or "25 KG for ₱1,020.00": the first two and how many more there are.</summary>
     private static IEnumerable<string> Parts(IReadOnlyList<PortalQuantityPrice> prices) =>
-        [.. prices.Take(2).Select(x => $"{FormNumbers.Text(x.From)}+ {x.Unit} {Fmt.Peso(x.Price)}"), .. prices.Count > 2 ? [$"{prices.Count - 2} more"] : Array.Empty<string>()];
+        [.. prices.Take(2).Select(x => x.Bundle ? $"{FormNumbers.Text(x.From)} {x.Unit} for {Fmt.Peso(x.Price)}" : $"{FormNumbers.Text(x.From)}+ {x.Unit} {Fmt.Peso(x.Price)}"), .. prices.Count > 2 ? [$"{prices.Count - 2} more"] : Array.Empty<string>()];
 
     /// <summary>Keeps the service, so the menu stays where it was.</summary>
     private string EditLink(Guid id) => $"products/{id}" + (View!.Filter.Chosen.Service is { } s ? "?service=" + PortalServices.Key(s) : string.Empty);

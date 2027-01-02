@@ -77,6 +77,9 @@ internal sealed partial class FakeStore : ISaleRepository, IHeldCartRepository, 
     Task<IReadOnlyList<PriceBreak>> IPriceBreakRepository.ListForProductsAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<PriceBreak>>(PriceBreaks.Where(b => productIds.Contains(b.ProductId)).ToList());
 
+    Task<PriceBreak?> IPriceBreakRepository.GetAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(PriceBreaks.FirstOrDefault(b => b.Id == id));
+
     public void Add(PriceBreak priceBreak) => Stage(() => PriceBreaks.Add(priceBreak));
 
     Task<SalesSettings> ISalesSettingsRepository.GetAsync(Guid tenantId, CancellationToken cancellationToken) =>

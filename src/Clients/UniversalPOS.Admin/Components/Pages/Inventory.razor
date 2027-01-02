@@ -1,0 +1,176 @@
+@page "/inventory"
+@using UniversalPOS.Application.Reports
+@inject PortalInventoryHandler Handler
+
+<PageTitle>Inventory value · TindahanMate</PageTitle>
+
+@if (View is { } v)
+{
+    <div class="page-head">
+        <div>
+            <ServiceLine />
+            <h1 class="page-title">Inventory value</h1>
+            <p class="muted small">@Dates(v), @(v.Store?.Name ?? "all branches"). From what the counters have uploaded.</p>
+        </div>
+        <PeriodStore Kind="v.Period" Stores="v.Stores" Store="v.Store" Periods="Periods" OtherDates="v.OwnDates"
+                     Link="(kind, store) => PortalMenu.Inventory + InventoryAddress.Query(v, kind, store)"
+                     StoreLink="store => PortalMenu.Inventory + InventoryAddress.Query(v, v.OwnDates ? null : v.Period, store)">
+            <form method="get" action="@PortalMenu.Inventory" class="date-range">
+                <input type="date" name="from" class="input" value="@InventoryAddress.Text(v.From)" min="@InventoryAddress.Text(PortalInventoryHandler.FirstDay)" max="@InventoryAddress.Text(v.Today)" required aria-label="First day" />
+                <span class="muted">to</span>
+                <input type="date" name="to" class="input" value="@InventoryAddress.Text(v.To > v.Today ? v.Today : v.To)" min="@InventoryAddress.Text(PortalInventoryHandler.FirstDay)" max="@InventoryAddress.Text(v.Today)" required aria-label="Last day" />
+                @if (v.Store is { } st) { <input type="hidden" name="store" value="@st.Id" /> }
+                @if (v.Show != InventoryShow.All) { <input type="hidden" name="show" value="@InventoryAddress.Shows.First(s => s.Show == v.Show).Key" /> }
+                @if (v.Filter.Chosen.Service is { } sv) { <input type="hidden" name="service" value="@PortalServices.Key(sv)" /> }
+                @if (v.Filter.Chosen.NoCategory || v.Filter.Chosen.CategoryId is not null) { <input type="hidden" name="category" value="@(v.Filter.Chosen.NoCategory ? PortalServices.NoCategory : v.Filter.Chosen.CategoryId.ToString())" /> }
+                @if (v.Filter.Chosen.Search is { } typed) { <input type="hidden" name="q" value="@typed" /> }
+                <button type="submit" class="btn btn-secondary">Go</button>
+            </form>
+        </PeriodStore>
+    </div>
+
+    <section class="kpis kpis--row" aria-label="Totals">
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="cash_drawer" /> Stock value</div>
+            <div class="kpi-value">@Fmt.Peso(v.Report.Value)</div>
+            <div class="kpi-note">At average cost, end of @Day(v.To > v.Today ? v.Today : v.To)</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="stock" /> In stock</div>
+            <div class="kpi-value">@Fmt.Count(v.Report.InStock)</div>
+            <div class="kpi-note">@Fmt.Count(v.Report.Out) out of stock</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="warning" /> No cost</div>
+            <div class="kpi-value">@Fmt.Count(v.Report.NoCost)</div>
+            <div class="kpi-note">In stock, but not in the value</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="readings" /> Count difference</div>
+            <div class="kpi-value">@Fmt.Peso(v.Report.VarianceValue)</div>
+            <div class="kpi-note">@Fmt.Count(v.Report.Counted) @(v.Report.Counted == 1 ? "item" : "items") counted</div>
+        </div>
+    </section>
+
+    <section class="card card--table">
+        <div class="toolbar">
+            <form method="get" action="@PortalMenu.Inventory" class="filters" role="search">
+                @if (v.OwnDates)
+                {
+                    <input type="hidden" name="from" value="@InventoryAddress.Text(v.From)" />
+                    <input type="hidden" name="to" value="@InventoryAddress.Text(v.To)" />
+                }
+                else
+                {
+                    <input type="hidden" name="period" value="@PortalPeriod.Key(v.Period)" />
+                }
+                @if (v.Store is { } at) { <input type="hidden" name="store" value="@at.Id" /> }
+                <ItemFilterFields Choices="v.Filter" />
+                <label for="show" class="sr-only">Show</label>
+                <select id="show" name="show" class="input" data-submit>
+                    @foreach (var s in InventoryAddress.Shows)
+                    {
+                        <option value="@s.Key" selected="@(s.Show == v.Show)">@s.Name</option>
+                    }
+                </select>
+                <label for="q" class="sr-only">Search products</label>
+                <input id="q" name="q" type="search" class="input" value="@v.Filter.Chosen.Search" placeholder="Name or SKU" maxlength="60" />
+                <button type="submit" class="btn btn-secondary">Show</button>
+            </form>
+            <p class="toolbar-note"><strong>@Fmt.Count(v.Rows.Count)</strong> @(v.Rows.Count == 1 ? "item" : "items")</p>
+            <a class="btn btn-secondary" href="@("inventory.csv" + InventoryAddress.Query(v))" download><Icon Name="download" /> Excel file</a>
+        </div>
+        <div class="table-wrap">
+            <table class="table table--inventory">
+                <thead>
+                    <tr>
+                        <th scope="col" rowspan="2">Product</th>
+                        <th scope="col" rowspan="2" class="inv-status">Status</th>
+                        <th scope="colgroup" colspan="5" class="group">System inventory</th>
+                        <th scope="colgroup" colspan="2" class="group">Actual count</th>
+                        <th scope="colgroup" colspan="2" class="group">Value</th>
+                    </tr>
+                    <tr>
+                        <th scope="col" class="num group">Beginning</th>
+                        <th scope="col" class="num">Add</th>
+                        <th scope="col" class="num">Sold</th>
+                        <th scope="col" class="num">Out / return</th>
+                        <th scope="col" class="num">Ending</th>
+                        <th scope="col" class="num group">Actual</th>
+                        <th scope="col" class="num">Variance</th>
+                        <th scope="col" class="num group">Cost / unit</th>
+                        <th scope="col" class="num">Value</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (v.Rows.Count == 0)
+                    {
+                        <tr><td colspan="11" class="empty">@(v.Report.Rows.Count > 0 || !(v.Filter.Chosen with { Service = null }).IsEmpty ? "No item matches." : "No stock items yet.")</td></tr>
+                    }
+                    @foreach (var r in v.Rows.Skip((Page - 1) * PortalInventoryHandler.PageSize).Take(PortalInventoryHandler.PageSize))
+                    {
+                        <tr>
+                            <td class="inv-name"><strong>@r.Name</strong><div class="muted small">@r.Sku@(r.Unit is { } unit ? $" · {unit}" : string.Empty)</div>@if (r.IsOut) { <div class="inv-under"><Badge Kind="warning" Text="Out of stock" /></div> }</td>
+                            <td class="inv-status">@if (r.IsOut) { <Badge Kind="warning" Text="Out of stock" /> } else { <span class="muted wide">—</span> }</td>
+                            <td class="num group" data-label="Beginning">@FormNumbers.Text(r.Beginning)</td>
+                            <td class="num" data-label="Add">@FormNumbers.Text(r.Added)</td>
+                            <td class="num" data-label="Sold">@FormNumbers.Text(r.Sold)</td>
+                            <td class="num" data-label="Out/return">@Signed(r.OutReturn)</td>
+                            <td class="num" data-label="Ending"><strong>@FormNumbers.Text(r.Ending)</strong></td>
+                            <td class="num group" data-label="Actual">@(r.Actual is { } actual ? FormNumbers.Text(actual) : "—")</td>
+                            <td class="num @(r.Variance < 0 ? "inv-short" : null)" data-label="Variance">@(r.Variance is { } difference ? (difference > 0 ? "+" : string.Empty) + FormNumbers.Text(difference) : "—")</td>
+                            <td class="num group" data-label="Cost / unit">@if (r.Cost is { } cost) { @Fmt.Peso(cost) } else { <span class="inv-nocost">No cost</span> }</td>
+                            <td class="num" data-label="Value">@Fmt.Peso(r.Value)</td>
+                        </tr>
+                    }
+                </tbody>
+                @if (v.Rows.Count > 0)
+                {
+                    <tfoot>
+                        <tr><th scope="row">Total of @Fmt.Count(v.Rows.Count) @(v.Rows.Count == 1 ? "item" : "items")</th><td class="inv-status"></td><td colspan="8"></td><td class="num">@Fmt.Peso(v.Rows.Sum(r => r.Value))</td></tr>
+                    </tfoot>
+                }
+            </table>
+        </div>
+        @if (Pages > 1)
+        {
+            <nav class="pager" aria-label="Pages">
+                <span class="muted small">Page @Page of @Pages</span>
+                @if (Page > 1) { <a class="btn btn-secondary" href="@(PortalMenu.Inventory + InventoryAddress.Query(v, Page - 1))">Previous</a> }
+                @if (Page < Pages) { <a class="btn btn-secondary" href="@(PortalMenu.Inventory + InventoryAddress.Query(v, Page + 1))">Next</a> }
+            </nav>
+        }
+        <p class="muted small">Ending is beginning, plus add, less sold, with out or return. Actual is the stock going by your counts in these dates, and variance is what they corrected. Value uses the actual stock.</p>
+    </section>
+}
+
+@code {
+    private static readonly IReadOnlyList<PortalPeriodKind> Periods = [.. PortalPeriod.Usual, PortalPeriodKind.LastMonth];
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
+
+    private PortalInventoryView? View { get; set; }
+
+    private int Pages => Math.Max(1, (View!.Rows.Count + PortalInventoryHandler.PageSize - 1) / PortalInventoryHandler.PageSize);
+
+    private int Page => Math.Min(Address.Page(Http.Request.Query["page"]), Pages);
+
+    protected override async Task OnParametersSetAsync() => View = await Handler.GetAsync((await Auth).User.Actor(), InventoryAddress.Read(Http.Request.Query));
+
+    private static string Day(DateOnly day) => day.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+
+    private static string Dates(PortalInventoryView v)
+    {
+        var last = v.To > v.Today ? v.Today : v.To;
+        return v.From == last ? Day(last) : $"{Day(v.From)} to {Day(last)}";
+    }
+
+    private static string Signed(decimal quantity) => quantity == 0 ? "—" : (quantity > 0 ? "+" : string.Empty) + FormNumbers.Text(quantity);
+}

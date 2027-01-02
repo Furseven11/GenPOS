@@ -41,8 +41,8 @@ public sealed class PortalDraftHandler(IPortalDraftStore drafts, IAccountStore a
             throw new PortalCatalogException("Open the page again and retry.");
         }
 
-        var lines = content.Lines.Take(PortalStockHandler.MaxLines).Select(l => new PortalDraftLine(Cut(l.Item), Cut(l.Quantity), Cut(l.Cost), Cut(l.Remark), Cut(l.Serials, MaxSerials)))
-            .Where(l => l.Item.Length + l.Quantity.Length + l.Cost.Length + l.Remark.Length + l.Serials.Length > 0).ToList();
+        var lines = content.Lines.Take(PortalStockHandler.MaxLines).Select(l => new PortalDraftLine(Cut(l.Item), Cut(l.Quantity), Cut(l.Cost), Cut(l.Remark), Cut(l.Serials, MaxSerials), Cut(l.Expires, 10)))
+            .Where(l => l.Item.Length + l.Expires.Length + l.Quantity.Length + l.Cost.Length + l.Remark.Length + l.Serials.Length > 0).ToList();
         var known = await drafts.FindAsync(actor.TenantId, id, ct);
         if (lines.Count == 0 && known is null)
         {

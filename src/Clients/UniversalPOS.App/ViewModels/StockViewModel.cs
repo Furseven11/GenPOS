@@ -43,8 +43,8 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
 
     public ObservableCollection<Option> Filters { get; } = new(FilterOptions);
 
-    /// <summary>The same four as buttons, in the filter panel of a phone.</summary>
-    public IReadOnlyList<ChipRow> Statuses { get; } = [.. FilterOptions.Select((o, i) => new ChipRow(o.Id, i == 3 ? "Low or out" : o.Title, i == 0))];
+    /// <summary>The same as buttons, in the filter panel of a phone.</summary>
+    public ObservableCollection<ChipRow> Statuses { get; } = [.. FilterOptions.Select((o, i) => new ChipRow(o.Id, i == 3 ? "Low or out" : o.Title, i == 0))];
 
     /// <summary>The filter panel covers the list (phones and the Z108).</summary>
     [ObservableProperty]
@@ -123,6 +123,7 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
         CanAdjust = current?.Has(Permissions.InventoryAdjust) == true;
         CanCount = current?.Has(Permissions.InventoryCount) == true;
         CanMove = Area is not null && AppChrome.Current?.Businesses.Count > 1 && current?.Has(Permissions.InventoryTransfer) == true;
+        OfferExpiring();
         if (!_ready)
         {
             CanTransfer = await RunAsync(async (sp, _) => (await sp.GetRequiredService<StockTransferQueries>().OtherStoresAsync()).Count > 0);
@@ -150,7 +151,7 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
     private void ToggleFilter() => FilterOpen = !FilterOpen;
 
     [RelayCommand]
-    private void PickStatus(ChipRow status) => SelectedFilter = FilterOptions.First(o => o.Id == status.Id);
+    private void PickStatus(ChipRow status) => SelectedFilter = Filters.First(o => o.Id == status.Id);
 
     [RelayCommand]
     private Task ClearFilterAsync()
@@ -166,6 +167,13 @@ public sealed partial class StockViewModel(CommandRunner runner, INavigator navi
     private async Task SearchAsync()
     {
         SelectedItem = null;
+        IsExpiringList = SelectedFilter == ExpiringOption;
+        if (IsExpiringList)
+        {
+            await ListExpiringAsync();
+            return;
+        }
+
         var text = SearchText.Trim();
         var categories = Categories.SelectedIds;
         var area = Area;

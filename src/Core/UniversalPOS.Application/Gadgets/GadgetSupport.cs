@@ -143,7 +143,7 @@ public sealed class GadgetSupport(
                 : await ledger.ReadAsync(actor.BranchId, product.Id, product.Name, product.SerialTracking, input.Serials, ct);
             var inBase = quantity.Value * product.QuantityInBase(unit.Id).Value;
             SerialLedger.CheckCount(product.Name, serials.Count, inBase, exact: false);
-            lines.Add(new AgreedLine(product.Id, unit.Id, product.Sku, product.ReceiptName, unit.Code, quantity.Value, inBase, price, input.Slot,
+            lines.Add(new AgreedLine(product.Id, unit.Id, product.Sku, product.ReceiptName, product.UnitLabel(unit.Id, unitMap), quantity.Value, inBase, price, input.Slot,
                 serials.Count == 0 ? null : serials.Select(s => s.Text).ToList(), product.Type == ProductType.Stock));
         }
 

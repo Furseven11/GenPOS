@@ -103,7 +103,7 @@ public sealed partial class StockProductPicker : ObservableObject
         var baseCode = product.Units.FirstOrDefault(u => u.IsBase)?.UnitCode ?? "?";
         foreach (var u in product.Units.OrderByDescending(u => u.QuantityInBase))
         {
-            Units.Add(new Option(u.UnitId, u.IsBase ? u.UnitCode : $"{u.UnitCode} ({Numbers.Quantity(u.QuantityInBase)} {baseCode})"));
+            Units.Add(new Option(u.UnitId, u.IsBase || PackSizes.SaysSize(u.UnitCode) ? u.UnitCode : $"{u.UnitCode} ({Numbers.Quantity(u.QuantityInBase)} {baseCode})"));
         }
 
         SelectedUnit = Units.FirstOrDefault(u => u.Id == unitId) ?? Units.FirstOrDefault();

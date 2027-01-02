@@ -126,7 +126,7 @@ public sealed class ProductLookup(
         var resolved = book.Resolve(productPrices.Where(p => p.UnitId == unitId), ServiceRules.Place(service, product.Areas, active), now);
         var (kind, rate) = await TaxOfAsync(actor.TenantId, product.TaxCategoryId, now, cancellationToken);
         return new PriceCheckResult(product.Id, product.Sku, product.Name, product.ReceiptName, unitId,
-            unitList.FirstOrDefault(u => u.Id == unitId)?.Code ?? "?", product.QuantityInBase(unitId).Value,
+            product.UnitLabel(unitId, unitList.ToDictionary(u => u.Id)), product.QuantityInBase(unitId).Value,
             resolved?.Amount.Amount, resolved?.Source, kind, rate, product.IsActive);
     }
 
@@ -219,6 +219,7 @@ public sealed class ProductLookup(
         }
 
         var unitList = await units.ListAsync(actor.TenantId, cancellationToken);
+        var unitMap = unitList.ToDictionary(u => u.Id);
         var (book, active) = await BookAsync(actor, cancellationToken);
         var place = ServiceRules.Place(service, product.Areas, active);
         PriceList?[] everywhere = [book.Of(place, false), book.Default];
@@ -245,14 +246,14 @@ public sealed class ProductLookup(
 
                 List<ScheduledPrice> scheduled = [.. Later(everywhere, false), .. Later(here, true)];
 
-                return new ProductUnitDetails(u.UnitId, unit?.Code ?? "?", unit?.Name ?? "?", u.QuantityInBase.Value,
+                return new ProductUnitDetails(u.UnitId, product.UnitLabel(u.UnitId, unitMap), unit?.Name ?? "?", u.QuantityInBase.Value,
                     u.UnitId == product.BaseUnitId, resolved?.Amount.Amount, defaultNow, storeNow,
                     scheduled.OrderBy(s => s.EffectiveFrom).ToList());
             })
             .ToList();
 
         var barcodes = product.Barcodes
-            .Select(b => new ProductBarcodeDetails(b.Code, b.UnitId, unitList.FirstOrDefault(u => u.Id == b.UnitId)?.Code ?? "?"))
+            .Select(b => new ProductBarcodeDetails(b.Code, b.UnitId, product.UnitLabel(b.UnitId, unitMap)))
             .OrderBy(b => b.Code, StringComparer.Ordinal)
             .ToList();
 

@@ -445,7 +445,7 @@ public sealed class StockTransferHandler(
 
     private async Task<List<StockTransferLine>> LinesAsync(Actor actor, IReadOnlyList<TransferLineInput>? inputs, CancellationToken ct)
     {
-        var codes = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id, u => u.Code);
+        var all = (await units.ListAsync(actor.TenantId, ct)).ToDictionary(u => u.Id);
         var lines = new List<StockTransferLine>();
         foreach (var input in inputs ?? [])
         {
@@ -467,8 +467,8 @@ public sealed class StockTransferHandler(
                 var size = product.QuantityInBase(input.UnitId);
                 var quantity = new Quantity(new Quantity(input.Quantity).Value * size.Value);
                 SerialLedger.CheckCount(product.Name, serialized.Count, quantity.Value, exact: false);
-                return new StockTransferLine(product.Id, product.Sku, product.Name, input.UnitId, codes.GetValueOrDefault(input.UnitId, "?"), size,
-                    codes.GetValueOrDefault(product.BaseUnitId, "?"), quantity, Money.Zero, serialized.Select(s => s.Text).ToList());
+                return new StockTransferLine(product.Id, product.Sku, product.Name, input.UnitId, product.UnitLabel(input.UnitId, all), size,
+                    product.UnitLabel(product.BaseUnitId, all), quantity, Money.Zero, serialized.Select(s => s.Text).ToList());
             }));
         }
 

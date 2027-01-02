@@ -192,7 +192,7 @@ public sealed class FoodHandler(
 
         var soldOut = await availability.ListSoldOutAsync(actor.BranchId, cancellationToken);
         var categoryNames = (await categories.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(c => c.Id, c => c.Name);
-        var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
+        var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Label);
         var lists = await priceLists.ListAsync(actor.TenantId, cancellationToken);
         var book = new PriceBook(lists, actor.BranchId);
         var active = await areas.ActiveAsync(actor.TenantId, cancellationToken);

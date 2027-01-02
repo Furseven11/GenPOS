@@ -236,6 +236,7 @@ public static class MauiProgram
         AddScreen<ExpensesPage, ExpensesViewModel>(services);
         AddScreen<DashboardPage, DashboardViewModel>(services);
         AddScreen<ReportsPage, ReportsViewModel>(services);
+        AddScreen<InventoryValuePage, InventoryValueViewModel>(services);
         AddScreen<ServicesPage, ServicesViewModel>(services);
         AddScreen<ServiceWalletsPage, ServiceWalletsViewModel>(services);
         AddScreen<TodaysMenuPage, TodaysMenuViewModel>(services);

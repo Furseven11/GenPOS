@@ -16,12 +16,19 @@ public static class InventoryEvents
 {
     public const string DocumentPosted = "inventory.document.posted";
     public const string ReorderLevelSet = "inventory.reorder_level.set";
+
+    /// <summary>An expiration date written down or closed (docs/SPRINT-51.md).</summary>
+    public const string ExpirySaved = "inventory.expiry.saved";
+
+    /// <summary>How many days before the date the branch wants to know.</summary>
+    public const string ExpiryWarningSet = "inventory.expiry_warning.set";
 }
 
 /// <param name="UnitCost">Cost of one <paramref name="UnitId"/> (deliveries and opening stock); ignored otherwise.</param>
 /// <param name="Serials">Serial numbers of the units (Sprint 14). There may be fewer than units: the rest can be added later.</param>
+/// <param name="ExpiresOn">Deliveries and opening stock: the date on the pack; an item with two dates gets two lines.</param>
 public sealed record StockLineInput(Guid ProductId, Guid UnitId, decimal Quantity, decimal? UnitCost = null,
-    StockLineDirection Direction = StockLineDirection.In, IReadOnlyList<string>? Serials = null);
+    StockLineDirection Direction = StockLineDirection.In, IReadOnlyList<string>? Serials = null, DateOnly? ExpiresOn = null);
 
 public sealed record CreateStockDocumentCommand(StockDocumentType Type, Guid? ApprovalId = null, BusinessArea? Area = null, BusinessArea? ToArea = null);
 
@@ -71,7 +78,7 @@ public sealed record PostStockDocumentCommand(Guid DocumentId, Guid? ApprovalId 
 /// <summary>"Add stock" on the product screen: one item that came in, posted as a delivery without a supplier (docs/SPRINT-25.md).</summary>
 /// <param name="UnitCost">Cost of one <paramref name="UnitId"/>; null keeps the item's present average cost.</param>
 public sealed record AddStockCommand(Guid ProductId, Guid UnitId, decimal Quantity, decimal? UnitCost = null, IReadOnlyList<string>? Serials = null,
-    Guid? ApprovalId = null, BusinessArea? Area = null);
+    Guid? ApprovalId = null, BusinessArea? Area = null, DateOnly? ExpiresOn = null);
 
 public sealed record DeleteStockDraftCommand(Guid DocumentId, Guid? ApprovalId = null);
 
@@ -117,7 +124,8 @@ public sealed class InventoryHandler(
     IIdGenerator ids,
     IClock clock,
     Gadgets.SerialLedger serials,
-    Catalog.BusinessAreas areas)
+    Catalog.BusinessAreas areas,
+    ExpiryBook dates)
 {
     /// <summary>Permission needed to create, edit and post each document type (counts post with inventory.adjust).</summary>
     public static string EditPermission(StockDocumentType type) => type switch
@@ -247,16 +255,24 @@ public sealed class InventoryHandler(
         }
 
         return await SaveAsync(new EditStockDocumentCommand(null, StockDocumentType.Delivery, null, null, null, null,
-            [new StockLineInput(command.ProductId, command.UnitId, command.Quantity, cost, Serials: command.Serials)], Post: true, command.ApprovalId, Area: command.Area), cancellationToken);
+            [new StockLineInput(command.ProductId, command.UnitId, command.Quantity, cost, Serials: command.Serials, ExpiresOn: command.ExpiresOn)], Post: true, command.ApprovalId, Area: command.Area), cancellationToken);
     }
 
     private async Task<List<StockDocumentLine>> BuildLinesAsync(Actor actor, StockDocumentType type, IReadOnlyList<StockLineInput>? inputs,
         CancellationToken ct)
     {
         var lines = new List<StockDocumentLine>();
+        var comesIn = type is StockDocumentType.Delivery or StockDocumentType.Opening;
+        var today = await dates.TodayAsync(actor.BranchId, ct);
         foreach (var input in inputs ?? [])
         {
             var product = await StockProductAsync(actor, input.ProductId, ct);
+            var expires = comesIn ? input.ExpiresOn : null;
+            if (expires is { } date)
+            {
+                ExpiryBook.CheckComingIn(product.Name, date, today);
+            }
+
             var units = product.SerialTracking == Domain.Gadgets.SerialTracking.None || type == StockDocumentType.ServiceTransfer ? []
                 : await serials.ReadAsync(actor.BranchId, product.Id, product.Name, product.SerialTracking, input.Serials, ct);
             lines.Add(Rule(() =>
@@ -273,7 +289,7 @@ public sealed class InventoryHandler(
                 var direction = receiving ? StockLineDirection.In : type == StockDocumentType.ServiceTransfer ? StockLineDirection.Out : input.Direction;
                 Gadgets.SerialLedger.CheckCount(product.Name, units.Count, qty.Value * perUnit.Value, exact: false);
                 return new StockDocumentLine(product.Id, input.UnitId, qty, new Quantity(qty.Value * perUnit.Value), cost, direction,
-                    serials: units.Select(u => u.Text).ToList());
+                    serials: units.Select(u => u.Text).ToList(), expiresOn: expires);
             }));
         }
 
@@ -457,6 +473,7 @@ public sealed class InventoryHandler(
             await purchasing.ReverseAsync(actor, original, reversal, ct);
             newBalances.ForEach(stock.Add);
             newMovements.ForEach(stock.Add);
+            await dates.CloseOfDocumentAsync(original.Id, now, ct);
             await serials.RecordAsync(actor, now, units.Select(u => u with { DocumentId = reversal.Id, DocumentNumber = number }).ToList(), ct);
             await outbox.EnqueueAsync(InventoryEvents.DocumentPosted, "stock_document", reversal.Id, Payload(reversal, newMovements), ct);
             await auditLog.AppendAsync(new AuditEntry("stock.document_reversed", "stock_document", original.Id, actor.TenantId, actor.BranchId,
@@ -490,15 +507,15 @@ public sealed class InventoryHandler(
 
     /// <summary>Reads the stock and writes in one transaction, so a download or a sale in between can't change what was read.</summary>
     private async Task<ReceiptDocument?> PostCoreAsync(Actor actor, StockDocument doc, CancellationToken cancellationToken, bool isNew = false,
-        Purchasing.DeliveryPlan? plan = null, PaperWidth width = PaperWidth.Mm80)
+        Purchasing.DeliveryPlan? plan = null, PaperWidth width = PaperWidth.Mm80, bool datesHandled = false)
     {
         ReceiptDocument? slip = null;
-        await unitOfWork.ExecuteAsync(async ct => slip = await PostInsideAsync(actor, doc, isNew, plan, width, ct), cancellationToken);
+        await unitOfWork.ExecuteAsync(async ct => slip = await PostInsideAsync(actor, doc, isNew, plan, width, datesHandled, ct), cancellationToken);
         return slip;
     }
 
     private async Task<ReceiptDocument?> PostInsideAsync(Actor actor, StockDocument doc, bool isNew, Purchasing.DeliveryPlan? plan, PaperWidth width,
-        CancellationToken cancellationToken)
+        bool datesHandled, CancellationToken cancellationToken)
     {
         ReceiptDocument? slip = null;
         var now = clock.UtcNow;
@@ -540,6 +557,13 @@ public sealed class InventoryHandler(
                     movements.Add(move);
                     lots.Add(new CostLot(ids.NewId(), actor.TenantId, actor.BranchId, line.ProductId, doc.Id, move.Id, line.QuantityInBase, cost,
                         doc.Supplier, now));
+                    if (line.ExpiresOn is { } expires)
+                    {
+                        // A draft can be posted days after it was written.
+                        ExpiryBook.CheckComingIn((await products.GetAsync(line.ProductId, cancellationToken))?.Name ?? "A product", expires,
+                            await dates.TodayAsync(actor.BranchId, cancellationToken));
+                        await dates.AddAsync(actor.TenantId, actor.BranchId, line.ProductId, balance.Area, expires, line.QuantityInBase, move.Id, doc.Id, now, cancellationToken);
+                    }
                 }
 
                 break;
@@ -556,6 +580,11 @@ public sealed class InventoryHandler(
                     }
                     else
                     {
+                        if (doc.Reason == AdjustmentReason.Expired && !datesHandled)
+                        {
+                            await dates.TakeExpiredAsync(actor.TenantId, actor.BranchId, line.ProductId, balance.Area, line.QuantityInBase.Value, now, cancellationToken);
+                        }
+
                         var cost = await IssueAsync(balance, line, now, cancellationToken);
                         movements.Add(Move(line, balance, StockMovementType.AdjustmentOut, -line.QuantityInBase, cost, doc.Reason));
                     }
@@ -774,10 +803,11 @@ public sealed class InventoryHandler(
     }
 
     /// <summary>Posts a document built elsewhere in the Application layer (CSV opening stock); joins an outer unit of work.</summary>
-    internal Task PostNewAsync(Actor actor, StockDocument doc, CancellationToken ct)
+    /// <param name="datesHandled">The caller closed the expiration date itself.</param>
+    internal Task PostNewAsync(Actor actor, StockDocument doc, CancellationToken ct, bool datesHandled = false)
     {
         Rule(doc.Validate);
-        return PostCoreAsync(actor, doc, ct, isNew: true);
+        return PostCoreAsync(actor, doc, ct, isNew: true, datesHandled: datesHandled);
     }
 
     private async Task<Product> StockProductAsync(Actor actor, Guid productId, CancellationToken ct)
@@ -850,6 +880,9 @@ public sealed class InventoryHandler(
         d.PostedAt,
         d.PostedBy,
         d.ApprovedBy,
+
+        // A counted item that was right has no movement; the owner portal still says that it was counted (docs/SPRINT-52.md).
+        Counted = d.Type == StockDocumentType.Count && d.ReversalOfId is null ? d.Lines.Where(l => l.Counted is not null).Select(l => l.ProductId) : null,
         Movements = movements.Select(m => new
         {
             m.Id,

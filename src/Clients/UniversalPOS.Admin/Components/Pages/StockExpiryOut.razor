@@ -1,0 +1,123 @@
+@page "/stock/expiring/{Store:guid}/{Id:guid}"
+@inject PortalExpiryHandler Expiry
+
+<PageTitle>Take out of stock · TindahanMate</PageTitle>
+
+<a class="back" href="@Here.To($"stock/expiring?store={Store}")"><Icon Name="arrow_back" /> Expiring soon</a>
+<div class="page-head"><div><ServiceLine /><h1 class="page-title">Take out of stock</h1></div></div>
+<PopupHead Title="@(Found is { } open ? open.Row.Item.Name : "Expiration date")">@(Found is { } at ? $"{ExpiryWords.Expires(at.Row)}. At {at.Store.Name}." : null)</PopupHead>
+
+@if (Saved is not null)
+{
+    <p class="alert alert--ok" role="status"><Icon Name="success" /> <span data-popup-done>@Saved</span></p>
+}
+@if (Error is not null)
+{
+    <p class="alert alert--error" role="alert" data-popup-part>@Error</p>
+}
+
+@if (Found is { } f)
+{
+    var unit = f.Row.Item.Unit ?? "units";
+    <section class="card card--narrow" data-popup-part>
+        <p class="page-only"><strong>@f.Row.Item.Name</strong>. @ExpiryWords.Expires(f.Row). At @f.Store.Name.</p>
+        <p>Up to <strong>@FormNumbers.Text(f.Row.Item.Left) @unit</strong> may still be on the shelf. Look there first, then type how many you found.</p>
+        <form method="post" @formname="takeout" @onsubmit="TakeOutAsync" class="form">
+            <AntiforgeryToken />
+            <input type="hidden" name="id" value="@FormId" />
+            <label class="field">
+                <span class="field-label">How many @unit you take out (0 when none are left)</span>
+                <input name="found" class="input" inputmode="decimal" value="@Typed("found")" required autocomplete="off" autofocus />
+            </label>
+            <div class="button-row form-foot">
+                <a class="btn btn-secondary" href="@Here.To($"stock/expiring?store={Store}")" data-popup-cancel>Cancel</a>
+                <button type="submit" class="btn btn-primary">Take out of stock</button>
+            </div>
+        </form>
+        <form method="post" @formname="removedate" @onsubmit="RemoveAsync" class="form after">
+            <AntiforgeryToken />
+            <p class="muted small">Was the date typed wrong? <button type="submit" class="link-button">Remove the date</button> and add the right one on the item's page. The stock does not change.</p>
+        </form>
+    </section>
+}
+else if (Saved is null)
+{
+    <section class="card card--narrow" data-popup-part><p>This date is no longer on the list. It was taken out or removed already.</p></section>
+    @if (HttpMethods.IsPost(Http.Request.Method))
+    {
+        @* Sent twice, or from a page that stayed open: the form has to be there to be answered. *@
+        <form method="post" @formname="takeout" @onsubmit="TakeOutAsync" hidden></form>
+        <form method="post" @formname="removedate" @onsubmit="RemoveAsync" hidden></form>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid Store { get; set; }
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    private (PortalStore Store, PortalExpiryRow Row)? Found { get; set; }
+
+    private Guid FormId { get; set; } = Guid.CreateVersion7();
+
+    private string? Saved { get; set; }
+
+    private string? Error { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            Found = await Expiry.FindAsync((await Auth).User.Actor(), Store, Id);
+        }
+        catch (PortalNotFoundException)
+        {
+            Found = null;
+        }
+    }
+
+    private string? Typed(string key) => Error is not null && Http.Request.Form[key].ToString() is { Length: > 0 } v ? v : null;
+
+    private Task TakeOutAsync() => DoAsync(async actor =>
+    {
+        FormId = Guid.TryParse(Http.Request.Form["id"], out var id) ? id : FormId;
+        var (item, unit) = (Found?.Row.Item.Name, Found?.Row.Item.Unit);
+        var found = FormNumbers.Read(Http.Request.Form["found"], "the quantity") ?? throw new PortalCatalogException("Type how many you found, or 0 when none are left.");
+        return await Expiry.TakeOutAsync(actor, FormId, Store, Id, found) is { } number
+            ? $"{FormNumbers.Text(found)} {unit} of {item} taken out. Saved as {number}."
+            : $"None of {item} left. The date is off the list; the stock did not change.";
+    });
+
+    private Task RemoveAsync() => DoAsync(async actor =>
+    {
+        await Expiry.RemoveAsync(actor, Store, Id);
+        return "Date removed. The stock did not change.";
+    });
+
+    private async Task DoAsync(Func<PortalActor, Task<string>> change)
+    {
+        try
+        {
+            Saved = await change((await Auth).User.Actor());
+        }
+        catch (Exception ex) when (ex is PortalCatalogException or PortalNotFoundException)
+        {
+            Error = ex.Message;
+        }
+
+        await LoadAsync();
+    }
+}

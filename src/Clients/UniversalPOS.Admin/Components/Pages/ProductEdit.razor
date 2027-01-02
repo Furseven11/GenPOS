@@ -155,8 +155,9 @@ else if (Product is { } p)
             else
             {
                 <p class="muted small">Cheaper when a customer buys more, in all branches. The counters use the price by themselves. Empty a line to remove it.</p>
+                <p class="muted small"><b>Or more:</b> from that quantity up, the price of each. <b>Bundle:</b> the price of all of it together, like 25 KG for ₱1,020. Anything extra is at the normal price.</p>
                 <input type="hidden" name="@BreakLines.ShownName" value="@BreakLines.Shown(p.QuantityPrices)" />
-                <QuantityPriceLines Units="BreakUnits(p)" Lines="Lines ?? BreakLines.Of(p.QuantityPrices)" />
+                <QuantityPriceLines Units="BreakUnits(p)" Lines="Lines ?? BreakLines.Of(p.QuantityPrices)" Wrong="WrongBreak" Message="@Error" />
             }
             @foreach (var note in p.QuantityNotes)
             {
@@ -169,13 +170,13 @@ else if (Product is { } p)
         {
             <section class="card span-all">
                 <h2 class="card-title">Units, packs and barcodes</h2>
-                <p class="muted small">Stock is counted in @Code(p, p.BaseUnitId). Separate several barcodes with a comma.</p>
+                <p class="muted small">Stock is counted in @Code(p, p.BaseUnitId). Separate several barcodes with a comma. One pack can have more than one size: add SACK again with what it holds.</p>
                 <div class="table-wrap">
                     <table class="table table--form">
                         <thead>
                             <tr>
                                 <th scope="col">Unit</th>
-                                <th scope="col" class="num">Holds (@Code(p, p.BaseUnitId))</th>
+                                <th scope="col" class="num">Holds</th>
                                 <th scope="col">Barcodes</th>
                                 <th scope="col" class="num">Price (₱)</th>
                                 <th scope="col">Remove</th>
@@ -184,7 +185,7 @@ else if (Product is { } p)
                         <tbody>
                             <tr>
                                 <td><strong>@Code(p, p.BaseUnitId)</strong></td>
-                                <td data-label="Holds" class="num">1</td>
+                                <td data-label="Holds" class="num">1 @Code(p, p.BaseUnitId)</td>
                                 <td data-label="Barcodes"><input name="@($"codes.{p.BaseUnitId}")" class="input" value="@Codes(packs, p.BaseUnitId)" autocomplete="off" data-next aria-label="Barcodes of one @Code(p, p.BaseUnitId)" /></td>
                                 <td data-label="Price" class="num muted small">in Prices</td>
                                 <td></td>
@@ -194,7 +195,7 @@ else if (Product is { } p)
                                 var name = Code(p, pack.UnitId);
                                 <tr>
                                     <td><strong>@name</strong></td>
-                                    <td data-label="Holds" class="num"><input name="@($"holds.{pack.UnitId}")" class="input input--num" inputmode="decimal" value="@FormNumbers.Text(pack.Quantity)" aria-label="@($"How many one {name} holds")" /></td>
+                                    <td data-label="Holds" class="num"><span class="with-unit"><input name="@($"holds.{pack.UnitId}")" class="input input--num" inputmode="decimal" value="@FormNumbers.Text(pack.Quantity)" readonly="@PackSizes.SaysSize(name)" aria-label="@($"How many one {name} holds")" /><span>@Code(p, p.BaseUnitId)</span></span></td>
                                     <td data-label="Barcodes"><input name="@($"codes.{pack.UnitId}")" class="input" value="@Codes(packs, pack.UnitId)" autocomplete="off" data-next aria-label="@($"Barcodes of one {name}")" /></td>
                                     <td data-label="Price" class="num muted small">in Prices</td>
                                     <td data-label="Remove"><input type="checkbox" name="remove" value="@pack.UnitId" aria-label="@($"Remove {name}")" /></td>
@@ -203,19 +204,20 @@ else if (Product is { } p)
                             @for (var i = 0; i < 2; i++)
                             {
                                 var n = i;
-                                <tr>
+                                @if (n == WrongPack) { <tr class="line-wrong"><td colspan="5" class="field-error">@Error</td></tr> }
+                                <tr class="@(n == WrongPack ? "line-wrong" : null)">
                                     <td>
                                         <select name="@($"new.unit.{n}")" class="input" aria-label="New pack">
                                             <option value="">Add a pack…</option>
-                                            @foreach (var u in p.Units.Where(u => u.IsActive && u.Id != p.BaseUnitId && packs.Packs.All(x => x.UnitId != u.Id)))
+                                            @foreach (var u in p.Units.Where(u => u is { IsActive: true, IsSize: false }))
                                             {
-                                                <option value="@u.Id">@u.Name (@u.Code)</option>
+                                                <option value="@u.Id" selected="@(Again($"new.unit.{n}") == u.Id.ToString())">@u.Name (@u.Code)</option>
                                             }
                                         </select>
                                     </td>
-                                    <td data-label="Holds" class="num"><input name="@($"new.holds.{n}")" class="input input--num" inputmode="decimal" placeholder="e.g. 24" aria-label="How many the new pack holds" /></td>
-                                    <td data-label="Barcodes"><input name="@($"new.codes.{n}")" class="input" autocomplete="off" data-next aria-label="Barcodes of the new pack" /></td>
-                                    <td data-label="Price (₱)" class="num"><input name="@($"new.price.{n}")" class="input input--num" inputmode="decimal" placeholder="0.00" aria-label="Price of the new pack" /></td>
+                                    <td data-label="Holds" class="num"><span class="with-unit"><input name="@($"new.holds.{n}")" class="input input--num" inputmode="decimal" value="@Again($"new.holds.{n}")" placeholder="e.g. 24" aria-label="How many the new pack holds" /><span>@Code(p, p.BaseUnitId)</span></span></td>
+                                    <td data-label="Barcodes"><input name="@($"new.codes.{n}")" class="input" value="@Again($"new.codes.{n}")" autocomplete="off" data-next aria-label="Barcodes of the new pack" /></td>
+                                    <td data-label="Price (₱)" class="num"><input name="@($"new.price.{n}")" class="input input--num" inputmode="decimal" value="@Again($"new.price.{n}")" placeholder="0.00" aria-label="Price of the new pack" /></td>
                                     <td></td>
                                 </tr>
                             }
@@ -267,6 +269,11 @@ else if (Product is { } p)
     /// <summary>The quantity prices as typed, after an error.</summary>
     private IReadOnlyList<BreakLine>? Lines { get; set; }
 
+    private int? WrongBreak { get; set; }
+
+    /// <summary>The new pack that the error is about.</summary>
+    private int? WrongPack { get; set; }
+
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
     private async Task LoadAsync()
@@ -282,7 +289,7 @@ else if (Product is { } p)
         }
     }
 
-    private static string Code(PortalProductEdit p, Guid? unit) => p.Units.FirstOrDefault(u => u.Id == unit)?.Code ?? "unit";
+    private static string Code(PortalProductEdit p, Guid? unit) => unit is { } id && p.UnitLabels.TryGetValue(id, out var label) ? label : "unit";
 
     /// <summary>The units it is sold by, the one it is counted in first.</summary>
     private static List<(string, string)> BreakUnits(PortalProductEdit p) =>
@@ -302,6 +309,8 @@ else if (Product is { } p)
 
         var form = Http.Request.Form;
         var (allBranches, soldAt) = BranchPick.Read(form);
+        IReadOnlyList<PortalBreak> breaks = [];
+        var packRows = new Dictionary<PortalNewPack, int>(ReferenceEqualityComparer.Instance);
         try
         {
             var prices = new Dictionary<string, decimal?>();
@@ -310,12 +319,14 @@ else if (Product is { } p)
                 prices[key["price.".Length..]] = FormNumbers.Money(form[key], "a price");
             }
 
+            var details = Details(p, form, packRows);
+            breaks = form.ContainsKey(BreakLines.ShownName) && p.BaseUnitId is { } unit ? BreakLines.Read(form, unit) : [];
             await Handler.SaveAsync((await Auth).User.Actor(), new PortalProductSave(Id,
                 long.TryParse(form["version"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : -1,
                 form["name"].ToString(), form["receiptName"].ToString(), Guid.TryParse(form["category"], out var cat) ? cat : null,
-                form["active"].ToString() == "true", prices, Details(p, form, prices),
+                form["active"].ToString() == "true", prices, details,
                 Typed(form["newCategory"]), Typed(form["newBrand"]),
-                form.ContainsKey(BreakLines.ShownName) && p.BaseUnitId is { } unit ? new PortalBreaksSave(BreakLines.Read(form, unit), BreakLines.ReadShown(form)) : null,
+                form.ContainsKey(BreakLines.ShownName) && p.BaseUnitId is not null ? new PortalBreaksSave(breaks, BreakLines.ReadShown(form)) : null,
                 Here.Service, form.ContainsKey("areas") ? form["area"].Aggregate(BusinessArea.None, (all, a) => Enum.TryParse<BusinessArea>(a, out var one) ? all | one : all) : null,
                 soldAt, allBranches));
             Saved = true;
@@ -324,12 +335,14 @@ else if (Product is { } p)
         {
             Error = ex.Message;
             Lines = BreakLines.Typed(form);
+            WrongBreak = BreakLines.Wrong(ex, breaks);
+            WrongPack ??= ex.Line is PortalNewPack pack && packRows.TryGetValue(pack, out var at) ? at : null;
         }
 
         await LoadAsync();
     }
 
-    private static PortalProductDetails? Details(PortalProductEdit p, IFormCollection form, Dictionary<string, decimal?> prices)
+    private PortalProductDetails? Details(PortalProductEdit p, IFormCollection form, Dictionary<PortalNewPack, int> rows)
     {
         if (p.Details is null || p.BaseUnitId is not { } baseUnit || !form.ContainsKey("sku"))
         {
@@ -348,21 +361,29 @@ else if (Product is { } p)
             }
         }
 
-        var allStores = p.Prices.FirstOrDefault(c => c.StoreId is null)?.PriceListId;
+        var added = new List<PortalNewPack>();
         for (var i = 0; i < 2; i++)
         {
-            if (!Guid.TryParse(form[$"new.unit.{i}"], out var unit))
+            if ($"{form[$"new.holds.{i}"]}{form[$"new.price.{i}"]}{form[$"new.codes.{i}"]}".Trim().Length == 0)
             {
-                continue;
+                continue; // nothing typed, also when a unit was chosen
             }
 
-            packs.Add(new PortalPack(unit, FormNumbers.Read(form[$"new.holds.{i}"], "how many the pack holds") ?? 0));
-            codes.AddRange(Barcodes(form[$"new.codes.{i}"], unit));
-            prices[$"{allStores}:{unit}"] = FormNumbers.Money(form[$"new.price.{i}"], "a price") ?? throw new PortalCatalogException("Type a price for the new pack.");
+            WrongPack = i;
+            if (!Guid.TryParse(form[$"new.unit.{i}"], out var unit))
+            {
+                throw new PortalCatalogException("Choose a unit for each pack.");
+            }
+
+            var pack = new PortalNewPack(unit, FormNumbers.Read(form[$"new.holds.{i}"], "how many the pack holds") ?? 0,
+                FormNumbers.Money(form[$"new.price.{i}"], "a price"), form[$"new.codes.{i}"]);
+            added.Add(pack);
+            rows[pack] = i;
+            WrongPack = null;
         }
 
         return new PortalProductDetails(form["sku"].ToString(), Guid.TryParse(form["tax"], out var tax) ? tax : Guid.Empty, form["override"].ToString() == "true", packs, codes,
-            form.ContainsKey("brand") ? Guid.TryParse(form["brand"], out var brand) ? brand : null : p.Details.BrandId, GadgetFields.Read(form));
+            form.ContainsKey("brand") ? Guid.TryParse(form["brand"], out var brand) ? brand : null : p.Details.BrandId, GadgetFields.Read(form), added);
     }
 
     /// <summary>What was typed, after an error.</summary>

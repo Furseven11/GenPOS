@@ -103,7 +103,9 @@ public sealed partial class CartLineRow(PricedLine line, bool isSelected, string
     {
         get
         {
-            var price = $"{Numbers.Quantity(Line.Quantity)} {Line.UnitCode} × {Numbers.Money(Line.UnitPrice)}";
+            var price = Line.Parts is { } parts
+                ? UniversalPOS.Application.Sales.BundleWords.Of(parts, Line.UnitCode)
+                : $"{Numbers.Quantity(Line.Quantity)} {Line.UnitCode} × {Numbers.Money(Line.UnitPrice)}";
             var source = Line.PriceSource switch
             {
                 LinePriceSource.Break => " · wholesale",
@@ -554,7 +556,7 @@ public sealed partial class TillViewModel : PageViewModel
 
     private async Task ScanAsync(string code)
     {
-        if (!CanEditCart)
+        if (!CanEditCart || DateCheckOpen)
         {
             return;
         }
@@ -670,7 +672,7 @@ public sealed partial class TillViewModel : PageViewModel
     }
 
     /// <summary>Adds one of the unit, or one more to a plain line of the same product and unit.</summary>
-    private Task AddAsync(Guid productId, Guid unitId) => ChangeAsync(lines =>
+    private Task AddCheckedAsync(Guid productId, Guid unitId) => ChangeAsync(lines =>
     {
         var i = lines.FindIndex(l => l.ProductId == productId && l.UnitId == unitId && l.OverridePrice is null && l.Discount == 0
                                      && l.AgreedLine is null && l.AddOnOf is null && l.Note is null && !HasAddOnsAt(lines, lines.IndexOf(l)));
@@ -909,6 +911,7 @@ public sealed partial class TillViewModel : PageViewModel
 
     private void ResetCart()
     {
+        ResetDates();
         _lines = [];
         Lines.Clear();
         Selected = null;

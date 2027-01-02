@@ -190,7 +190,7 @@ public sealed class RecipeHandler(
     {
         var map = all.ToDictionary(u => u.Id);
         var list = p.Units.Where(u => map.ContainsKey(u.UnitId)).OrderBy(u => u.QuantityInBase)
-            .Select(u => new IngredientUnit(u.UnitId, map[u.UnitId].Code, u.QuantityInBase.Value)).ToList();
+            .Select(u => new IngredientUnit(u.UnitId, p.UnitLabel(u.UnitId, map), u.QuantityInBase.Value)).ToList();
         var small = map.GetValueOrDefault(p.BaseUnitId)?.Code switch
         {
             "KG" => "G",

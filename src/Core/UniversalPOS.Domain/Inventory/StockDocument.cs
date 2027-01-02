@@ -368,7 +368,7 @@ public sealed class StockDocumentLine
     /// <param name="unitCost">Cost of one <paramref name="unitId"/> as entered (deliveries, opening stock); zero otherwise.</param>
     /// <param name="serials">Serials of the units on this line (Sprint 14); may be fewer than the quantity when some are scanned later.</param>
     public StockDocumentLine(Guid productId, Guid unitId, Quantity quantity, Quantity quantityInBase, Money unitCost,
-        StockLineDirection direction, Quantity? expected = null, IReadOnlyList<string>? serials = null)
+        StockLineDirection direction, Quantity? expected = null, IReadOnlyList<string>? serials = null, DateOnly? expiresOn = null)
     {
         if (serials is { Count: > 0 })
         {
@@ -397,6 +397,7 @@ public sealed class StockDocumentLine
         UnitCost = unitCost;
         Direction = direction;
         Expected = expected;
+        ExpiresOn = expiresOn is null || direction == StockLineDirection.In ? expiresOn : throw new DomainException("Only goods that come in get an expiration date.");
     }
 
     private StockDocumentLine() { }
@@ -421,6 +422,9 @@ public sealed class StockDocumentLine
 
     /// <summary>Count: counted quantity in base units; null = not counted yet (skipped when posting).</summary>
     public Quantity? Counted { get; internal set; }
+
+    /// <summary>Deliveries and opening stock: the last day these may be sold, as printed on the pack (docs/SPRINT-51.md).</summary>
+    public DateOnly? ExpiresOn { get; private set; }
 
     /// <summary>One serial per row (Sprint 14).</summary>
     public string? SerialText { get; private set; }

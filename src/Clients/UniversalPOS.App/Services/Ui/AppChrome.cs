@@ -493,6 +493,7 @@ public sealed partial class AppChrome : ObservableObject
         [Routes.PurchaseOrders] = Routes.Suppliers,
         [Routes.PurchaseOrder] = Routes.Suppliers,
         [Routes.Reports] = Routes.Dashboard,
+        [Routes.InventoryValue] = Routes.Dashboard,
         [Routes.TodaysMenu] = "carinderia-products",
         [Routes.FoodSettings] = "carinderia-settings",
         [Routes.StoreOrder] = Routes.StoreOrders,

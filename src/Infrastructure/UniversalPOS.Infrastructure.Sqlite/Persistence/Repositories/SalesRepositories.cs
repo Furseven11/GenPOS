@@ -139,6 +139,9 @@ internal sealed class PriceBreakRepository(LocalDbContext db) : IPriceBreakRepos
         return result;
     }
 
+    public Task<PriceBreak?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
+        db.PriceBreaks.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
     public void Add(PriceBreak priceBreak) => db.PriceBreaks.Add(priceBreak);
 }
 
