@@ -18,7 +18,7 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
   portal already does. Before, one home or phone line could change its IPv6 address each request and slip past every limit.
 - Issuing a device sign-in challenge now clears that device's own spent and expired challenge rows, so the `identity.device_nonces`
   table can't grow without bound from repeated anonymous requests.
-- Needs `deployment/cloud/db-roles.sql` re-run on the server: `tm_api` is granted DELETE on `identity.device_nonces`.
+- `deployment/cloud/db-roles.sql` has to run again on the server, which `install.sh` does by itself: `tm_api` is granted DELETE on `identity.device_nonces`.
 - No client change, no database migration, no change to receipts, totals or tax. Server-only; found in the Jan 2 2027 security scan.
 
 ## App 0.47.0 and owner portal: search box for category and brand (unreleased) — minor
