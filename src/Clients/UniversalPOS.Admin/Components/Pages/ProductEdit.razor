@@ -155,6 +155,7 @@ else if (Product is { } p)
             else
             {
                 <p class="muted small">Cheaper when a customer buys more, in all branches. The counters use the price by themselves. Empty a line to remove it.</p>
+                <p class="muted small"><b>Or more:</b> from that quantity up, the price of each. <b>Bundle:</b> the price of all of it together, like 25 KG for ₱1,020. Anything extra is at the normal price.</p>
                 <input type="hidden" name="@BreakLines.ShownName" value="@BreakLines.Shown(p.QuantityPrices)" />
                 <QuantityPriceLines Units="BreakUnits(p)" Lines="Lines ?? BreakLines.Of(p.QuantityPrices)" />
             }

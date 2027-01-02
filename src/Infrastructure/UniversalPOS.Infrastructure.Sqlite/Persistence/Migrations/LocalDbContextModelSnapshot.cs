@@ -4702,6 +4702,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<long?>("BundleTotal")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("bundle_total");
+
                     b.Property<string>("CreatedAt")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -7743,6 +7747,10 @@ namespace UniversalPOS.Infrastructure.Sqlite.Persistence.Migrations
                             b1.Property<int>("LineNumber")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("line_number");
+
+                            b1.Property<long?>("BundleSize")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("bundle_size");
 
                             b1.Property<long>("CostAmount")
                                 .HasColumnType("INTEGER")

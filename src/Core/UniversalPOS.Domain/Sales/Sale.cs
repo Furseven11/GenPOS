@@ -29,6 +29,8 @@ public enum OrderType
 /// <param name="Note">Kitchen/customer note on the item, e.g. "walang sibuyas" or "Spicy" (Sprint 08e).</param>
 /// <param name="ParentLineNumber">For an add-on or set-meal choice: the line number of the item it belongs to.</param>
 /// <param name="Picks">Group SC/PWD by picked items (Sprint 08e Step 3): how much of the line each beneficiary ate.</param>
+/// <param name="BundleSize">A bundle line (docs/SPRINT-50.md): how many one bundle holds; the quantity is a whole number of bundles.</param>
+/// <param name="BundleTotal">The price of one bundle.</param>
 /// <param name="ServiceCharge">The service charge line (Sprint 08e Step 3): takes no sale discount and no special discount.</param>
 public sealed record SaleLineDraft(
     Guid ProductId,
@@ -56,7 +58,15 @@ public sealed record SaleLineDraft(
     bool ServiceCharge = false,
     string? MealName = null,
     Money RecipeCost = default,
-    SaleLineGadget? Gadget = null);
+    SaleLineGadget? Gadget = null,
+    Quantity? BundleSize = null,
+    Money? BundleTotal = null)
+{
+    /// <summary>The line before discounts. A bundle counts whole bundles, so its set price is kept to the centavo.</summary>
+    public Money Gross => BundleSize is { } size && BundleTotal is { } total
+        ? new Money(SaleMath.Centavos(total.Amount * (Quantity.Value / size.Value)))
+        : SaleMath.Gross(UnitPrice, Quantity);
+}
 
 /// <summary>Sprint 14: the units sold by serial, their warranty from the day of sale, and who sold the item.</summary>
 /// <param name="Serials">Each unit's serial as <see cref="Gadgets.UnitSerial.Text"/>.</param>
@@ -123,7 +133,7 @@ public static class SaleMath
         var capLeft = special?.BnpcCapRemaining.Amount ?? 0m;
         foreach (var l in lines)
         {
-            var gross = Gross(l.UnitPrice, l.Quantity);
+            var gross = l.Gross;
             if (l.LineDiscount.IsNegative || l.LineDiscount > gross)
             {
                 throw new DomainException($"{l.Name}: the discount is more than the line.");
@@ -754,6 +764,7 @@ public sealed class SaleLine
         UnitPrice = d.UnitPrice;
         ListPrice = d.ListPrice;
         PriceSource = d.PriceSource;
+        BundleSize = d.BundleSize;
         TaxCategoryId = d.TaxCategoryId;
         TaxKind = d.TaxKind;
         TaxRate = d.TaxRate;
@@ -821,6 +832,12 @@ public sealed class SaleLine
     public Money ListPrice { get; private set; }
 
     public LinePriceSource PriceSource { get; private set; }
+
+    /// <summary>How many one bundle holds, when the line was sold in bundles (docs/SPRINT-50.md).</summary>
+    public Quantity? BundleSize { get; private set; }
+
+    /// <summary>How many bundles the line is.</summary>
+    public decimal? Bundles => BundleSize is { } size ? Quantity.Value / size.Value : null;
 
     public Guid TaxCategoryId { get; private set; }
 

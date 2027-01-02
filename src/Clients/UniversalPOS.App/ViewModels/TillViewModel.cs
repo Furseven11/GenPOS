@@ -103,7 +103,9 @@ public sealed partial class CartLineRow(PricedLine line, bool isSelected, string
     {
         get
         {
-            var price = $"{Numbers.Quantity(Line.Quantity)} {Line.UnitCode} × {Numbers.Money(Line.UnitPrice)}";
+            var price = Line.Parts is { } parts
+                ? UniversalPOS.Application.Sales.BundleWords.Of(parts, Line.UnitCode)
+                : $"{Numbers.Quantity(Line.Quantity)} {Line.UnitCode} × {Numbers.Money(Line.UnitPrice)}";
             var source = Line.PriceSource switch
             {
                 LinePriceSource.Break => " · wholesale",

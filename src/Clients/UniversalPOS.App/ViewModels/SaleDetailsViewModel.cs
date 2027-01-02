@@ -114,7 +114,7 @@ public sealed partial class SaleDetailsViewModel(
                 l.WarrantyText is null ? string.Empty : $"\nWarranty: {l.WarrantyText}",
                 l.SalespersonName is null ? string.Empty : $"\nSold by {l.SalespersonName}");
             LineRows.Add(new SaleLineRow(l, $"{(l.ParentLineNumber is null ? string.Empty : "+ ")}{l.Name}{(l.MealName is null ? string.Empty : $" · {l.MealName}")} — {Numbers.Money(l.Net)}",
-                $"{Numbers.Quantity(l.Quantity)} {l.UnitCode} × {Numbers.Money(l.UnitPrice)}{source}{discount}{extra}",
+                $"{l.BundleText ?? $"{Numbers.Quantity(l.Quantity)} {l.UnitCode} × {Numbers.Money(l.UnitPrice)}"}{source}{discount}{extra}",
                 !d.IsVoided && AppChrome.Current?.Modules.Gadgets == true && (l.Serials is { Count: > 0 } || l.WarrantyText is not null)));
         }
 

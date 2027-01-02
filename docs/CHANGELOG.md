@@ -3,6 +3,13 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.51.0, server and owner portal: bundle prices (unreleased) — minor
+
+- A promo like "25 KG for ₱1,020": exactly that quantity at that total, and anything extra at the normal price (docs/SPRINT-50.md). 26 KG = ₱1,064.
+- *Products › Wholesale and bundle prices* in the app and *Quantity prices* on the portal let the owner choose "or more" or a bundle for each unit. "Or more" works as before.
+- Sell shows how the total was made. The sale and the receipt have a line for the bundle and a line for the rest.
+- Migration `S50_Bundles` on the device only, adds two columns. No new package. Update the server before the app.
+
 ## App 0.50.0: the ten BIR gaps (unreleased) — **major**
 
 - The Z-reading closes the business day: no sale, void, return, payment or new shift on that counter until the next day. Each missed day gets its own Z (docs/SPRINT-49.md).

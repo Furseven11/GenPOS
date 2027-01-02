@@ -63,6 +63,9 @@ public interface IPriceBreakRepository
 {
     Task<IReadOnlyList<PriceBreak>> ListForProductsAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default);
 
+    /// <summary>The row to change; only for <see cref="PriceBreak.TakeBundleTotal"/>.</summary>
+    Task<PriceBreak?> GetAsync(Guid id, CancellationToken cancellationToken = default);
+
     void Add(PriceBreak priceBreak);
 }
 

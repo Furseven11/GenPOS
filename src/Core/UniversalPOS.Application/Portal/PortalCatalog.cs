@@ -144,7 +144,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
 
         var breakRows = await store.PriceBreaksAsync(actor.TenantId, productId, cancellationToken);
         var allStores = PortalPriceLists.AllStores(actor.TenantId).Id;
-        var breaks = UnitIds(p).SelectMany(u => PortalQuantityPrices.InForce(breakRows, allStores, u, now).Select(b => new PortalBreak(u, b.MinQuantity.Value, b.Price.Amount)))
+        var breaks = UnitIds(p).SelectMany(u => PortalQuantityPrices.InForce(breakRows, allStores, u, now).Select(b => PortalBreak.Of(u, b)))
             .ToList();
         var first = places.Of(productId, null);
 
@@ -472,7 +472,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
             {
                 if (price != before)
                 {
-                    PortalQuantityPrices.Check(current.Select(b => new PortalBreak(unitId, b.MinQuantity.Value, b.Price.Amount)), unit, price);
+                    PortalQuantityPrices.Check(current.Select(b => PortalBreak.Of(unitId, b)), unit, price);
                 }
 
                 continue;
@@ -485,7 +485,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
                 continue;
             }
 
-            if (!shown.SetEquals(current.Select(b => new PortalBreak(unitId, b.MinQuantity.Value, b.Price.Amount))))
+            if (!shown.SetEquals(current.Select(b => PortalBreak.Of(unitId, b))))
             {
                 throw new PortalCatalogException($"The quantity prices for {unit.Code} were changed on a counter while you were editing. Open the product again and redo your change.");
             }

@@ -58,7 +58,7 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
         {
             var own = OwnPrice(r.Id, r.BaseUnitId);
             var quantityPrices = breaks[r.Id].GroupBy(b => b.UnitId).OrderBy(g => g.Key == r.BaseUnitId ? 0 : 1).ThenBy(g => units.GetValueOrDefault(g.Key), StringComparer.Ordinal)
-                .SelectMany(g => PriceBreaks.InForce(g, now).Select(b => new PortalQuantityPrice(units.GetValueOrDefault(g.Key, "?"), b.MinQuantity.Value, b.Price.Amount)))
+                .SelectMany(g => PriceBreaks.InForce(g, now).Select(b => new PortalQuantityPrice(units.GetValueOrDefault(g.Key, "?"), b.MinQuantity.Value, (b.BundleTotal ?? b.Price).Amount, b.IsBundle)))
                 .ToList();
             return new PortalProductRow(r.Id, r.Sku, r.Name, r.Category, r.Unit, r.IsActive, own ?? InForce(r.Id, r.BaseUnitId, defaultList), quantityPrices)
             {
@@ -172,7 +172,8 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
                 var price = item.TryGetProperty("price", out var a) && a.ValueKind == JsonValueKind.Number && a.GetDecimal() > 0 ? new Money(a.GetDecimal()) : (Money?)null;
                 var created = item.TryGetProperty("createdAt", out var c) && c.TryGetDateTimeOffset(out var made) ? made.ToUniversalTime() : r.UpdatedAt.ToUniversalTime();
                 var from = item.TryGetProperty("effectiveFrom", out var e) && e.TryGetDateTimeOffset(out var start) ? start.ToUniversalTime() : created;
-                result.Add(new PriceBreak(id, tenantId, list, r.ProductId, unit, new Quantity(q.GetDecimal()), price, from, created, null));
+                var bundle = price is null && item.TryGetProperty("bundleTotal", out var t) && t.ValueKind == JsonValueKind.Number && t.GetDecimal() > 0 ? new Money(t.GetDecimal()) : (Money?)null;
+                result.Add(new PriceBreak(id, tenantId, list, r.ProductId, unit, new Quantity(q.GetDecimal()), price, from, created, null, bundle));
             }
         }
 

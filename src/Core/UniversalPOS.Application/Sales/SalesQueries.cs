@@ -104,7 +104,10 @@ public sealed class SalesQueries(
         return new SaleDetails(sale.Id, sale.Number, StoreTime.ToLocal(sale.OccurredAt, zone), cashier, sale.CustomerName, sale.PriceMode,
             sale.Lines.Select(l => new SaleLineView(l.LineNumber, l.Name, l.Sku, l.UnitCode, l.Quantity.Value, l.UnitPrice.Amount, l.ListPrice.Amount,
                 l.PriceSource, l.LineDiscount.Amount + l.SaleDiscountShare.Amount, l.Net.Amount, l.Note, l.ParentLineNumber, l.MealName,
-                l.Serials, l.Warranty?.Text(StoreTime.Day(sale.OccurredAt, zone)), l.SalespersonName)).ToList(),
+                l.Serials, l.Warranty?.Text(StoreTime.Day(sale.OccurredAt, zone)), l.SalespersonName)
+            {
+                BundleText = l.BundleSize is { } size ? BundleWords.Sold(l.Quantity.Value, size.Value, l.UnitCode, l.Gross.Amount / l.Bundles!.Value) : null,
+            }).ToList(),
             sale.Payments.Select(p => new SalePaymentView(p.MethodName, p.Amount.Amount, p.Tendered.Amount, p.Change.Amount, p.Reference)).ToList(),
             sale.GrossTotal.Amount, sale.LineDiscounts.Amount + sale.SaleDiscount.Amount, sale.Total.Amount, sale.VatAmount.Amount, sale.Change.Amount,
             sale.Status == SaleStatus.Voided, saleVoid?.SeriesNumber ?? saleVoid?.Number, saleVoid?.Reason,

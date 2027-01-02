@@ -69,6 +69,7 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
             o.Property(x => x.MealName).HasMaxLength(SaleLine.MealNameMaxLength);
             o.Property(x => x.SerialText).HasColumnName("serials");
             o.Ignore(x => x.Serials);
+            o.Ignore(x => x.Bundles);
             o.Property(x => x.WarrantyBy).HasConversion<string>().HasMaxLength(20);
             o.Ignore(x => x.Warranty);
             o.Property(x => x.SalespersonName).HasMaxLength(100);
