@@ -1,0 +1,72 @@
+@page "/qr-orders/{BranchId:guid}/{PosterId:guid}/print"
+@layout PaperLayout
+@inject PortalStoreOrdersHandler Handler
+@inject OrderAddress Address
+@inject IPortalQueries Queries
+
+@if (Poster is null || Branch is null)
+{
+    if (NotFound) { <div class="paper-bar"><div><h1 class="page-title">This poster does not work now</h1><p><a href="@($"qr-orders/{BranchId}")">Back to the posters</a></p></div></div> }
+
+    return;
+}
+
+<PageTitle>Poster @Poster.Name, @Branch.Name</PageTitle>
+<HeadContent><link rel="stylesheet" href="@Assets["css/poster.css"]" /></HeadContent>
+
+<div class="paper-bar">
+    <a class="btn btn-secondary" href="@($"qr-orders/{BranchId}")">Back</a>
+    <button type="button" class="btn btn-primary" data-print><Icon Name="print" Look="@IconSet.Dark" /> Print on A4</button>
+</div>
+<main class="poster">
+    <header class="poster-head">
+        <img src="/favicon.svg" alt="" />
+        <div><p class="poster-store">@Store</p><p class="poster-branch">@string.Join(" · ", new[] { Branch.Name, Branch.Address }.Where(x => !string.IsNullOrWhiteSpace(x)))</p></div>
+    </header>
+    <div class="poster-title"><h1>Order ahead.<br />Pick up here.</h1><p>Scan with your phone camera. No app needed.</p></div>
+    <div class="poster-code">@((MarkupString)Qr.Svg(Address.Link(Poster.Code), 330, "QR code to order"))</div>
+    <ol class="poster-steps">
+        <li><b>Choose</b>See items and prices</li>
+        <li><b>Send</b>Wait until the store accepts</li>
+        <li><b>Pick up</b>Pay at the counter</li>
+    </ol>
+    <p class="poster-safe">The page must open at <b>@Address.Host</b>.<br />If you see another address, close it and tell our staff.</p>
+    <p class="poster-end">Poster: @Poster.Name · @Poster.Ending</p>
+</main>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [Parameter]
+    public Guid BranchId { get; set; }
+
+    [Parameter]
+    public Guid PosterId { get; set; }
+
+    private PortalOrderBranch? Branch { get; set; }
+
+    private PortalPoster? Poster { get; set; }
+
+    private bool NotFound { get; set; }
+
+    private string Store { get; set; } = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = (await Auth).User.Actor();
+        try
+        {
+            Branch = await Handler.GetAsync(actor, BranchId);
+        }
+        catch (PortalNotFoundException)
+        {
+            NotFound = true;
+            return;
+        }
+
+        Store = await Queries.BusinessNameAsync(actor.TenantId) ?? Branch.Name;
+        Poster = Branch.Posters.FirstOrDefault(p => p.Id == PosterId && p.Enabled && Address.IsReady);
+        NotFound = Poster is null;
+    }
+}

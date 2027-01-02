@@ -1,0 +1,125 @@
+@* How one branch takes QR orders, in a pop-up over the list (docs/SPRINT-48.md). *@
+@using UniversalPOS.Domain.StoreOrders
+@inject PortalStoreOrdersHandler Handler
+@inject NavigationManager Nav
+
+<dialog class="popup" open data-popup-page="@Back" aria-labelledby="popup-title">
+<form method="post" @formname="qr-orders" @onsubmit="SaveAsync">
+    <fieldset class="popup-frame">
+    <AntiforgeryToken />
+    <input type="hidden" name="version" value="@(Value("version", Branch.RowVersion.ToString(CultureInfo.InvariantCulture)))" />
+    <div class="popup-head">
+        <div>
+            <h2 class="card-title" id="popup-title">QR orders</h2>
+            <p>@Branch.Name</p>
+        </div>
+        <button type="button" class="popup-close" data-popup-close aria-label="Close"><Icon Name="close" /></button>
+    </div>
+    <div class="popup-body">
+        @if (Error is not null) { <p class="alert alert--error" role="alert">@Error</p> }
+        @Switch("enabled", "Take QR orders", null, Branch.Settings.Enabled)
+        @Switch("listed", ShowIn, "Customers of your other branches can choose it.", Branch.Settings.Listed)
+        <label class="field"><span class="field-label">Counter that gets the orders</span>
+            <select name="counter" class="input">
+                <option value="">Choose a counter</option>
+                @foreach (var c in Branch.Counters)
+                {
+                    @Choice("counter", c.Id.ToString(), Branch.Settings.CounterId?.ToString(), PortalStoreOrdersHandler.CanTakeOrders(c) ? c.Name : $"{c.Name} (update its app first)")
+                }
+            </select></label>
+        <div class="popup-cols">
+            @Pick("opens", "Orders from", Hours, Branch.Settings.OpensAt, PortalStoreOrdersHandler.Hour)
+            @Pick("closes", "Orders until", Hours.Append(1439), Branch.Settings.ClosesAt, PortalStoreOrdersHandler.Hour)
+            @Pick("hold", "Hold after pick-up time", [15, 30, 60, 120, 180, 240], Branch.Settings.HoldMinutes, Long)
+            @Pick("answer", "Cancel if not answered", [5, 10, 15, 30, 60, 120], Branch.Settings.AnswerMinutes, Long)
+        </div>
+        @Pick("waiting", "Most unanswered orders at one time", [5, 10, 15, 20, 30, 50], Branch.Settings.MaxWaiting, n => $"{n} orders")
+        <div class="popup-cols">
+            <label class="field"><span class="field-label">Phone for customers</span>
+                <input name="phone" type="tel" class="input" maxlength="@StoreOrderSettings.MaxPhoneLength" value="@Value("phone", Branch.Settings.Phone)" autocomplete="off" /></label>
+            <label class="field"><span class="field-label">Email for customers</span>
+                <input name="email" type="email" class="input" maxlength="@StoreOrderSettings.MaxEmailLength" value="@Value("email", Branch.Settings.Email)" autocomplete="off" /></label>
+        </div>
+        <p class="hint">One of the two is needed: customers see it on the ordering page, for questions about their order or their name and number.</p>
+        @if (Branch.Settings.Enabled || Branch.Posters.Count > 0)
+        {
+            <div class="popup-more">
+                <div><strong>QR posters</strong><p class="hint">@Posters</p></div>
+                <a class="btn btn-secondary" href="@($"qr-orders/{Branch.Id}")">Open</a>
+            </div>
+        }
+    </div>
+    <div class="popup-foot">
+        <button type="button" class="btn btn-secondary" data-popup-close>Cancel</button>
+        <button type="submit" class="btn btn-primary" data-popup-enter>Save</button>
+    </div>
+    </fieldset>
+</form>
+</dialog>
+
+@code {
+    private const string ShowIn = "Show in \"Change branch\"";
+
+    private static readonly IEnumerable<int> Hours = Enumerable.Range(0, 48).Select(h => h * 30);
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public PortalOrderBranch Branch { get; set; } = null!;
+
+    /// <summary>The page under the pop-up.</summary>
+    [Parameter, EditorRequired]
+    public string Back { get; set; } = null!;
+
+    private string? Error { get; set; }
+
+    private bool Posted => HttpMethods.IsPost(Http.Request.Method);
+
+    private string Posters => (Branch.Posters.Count(p => p.Enabled), Branch.Posters.Count(p => !p.Enabled)) switch
+    {
+        (0, 0) => "None yet",
+        (var on, 0) => $"{on} working",
+        (var on, var off) => $"{on} working, {off} turned off",
+    };
+
+    private string? Value(string key, string? saved) => Posted && Http.Request.Form.ContainsKey(key) ? Http.Request.Form[key].ToString() : saved;
+
+    private static string Long(int minutes) => minutes < 60 ? $"{minutes} minutes" : minutes == 60 ? "1 hour" : $"{minutes / 60} hours";
+
+    private RenderFragment Choice(string key, string value, string? saved, string words) => @<option value="@value" selected="@(Value(key, saved) == value)">@words</option>;
+
+    /// <summary>A value that is not in the list, such as one from a later version, stays as it is.</summary>
+    private RenderFragment Pick(string key, string label, IEnumerable<int> values, int saved, Func<int, string> words) => @<label class="field"><span class="field-label">@label</span>
+        <select name="@key" class="input">
+            @foreach (var v in values.Append(saved).Distinct().Order())
+            {
+                @Choice(key, v.ToString(CultureInfo.InvariantCulture), saved.ToString(CultureInfo.InvariantCulture), words(v))
+            }
+        </select></label>;
+
+    private RenderFragment Switch(string key, string label, string? note, bool saved) => @<label class="switch-row"><input type="checkbox" class="switch" name="@key" value="true" checked="@(Posted ? Http.Request.Form.ContainsKey(key) : saved)" />
+        <span>@label @if (note is not null) { <span class="hint switch-note">@note</span> }</span></label>;
+
+    private async Task SaveAsync()
+    {
+        var form = Http.Request.Form;
+        int Number(string key) => int.TryParse(form[key], NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : throw new PortalCatalogException("Open the page again and redo it.");
+        try
+        {
+            await Handler.SaveAsync((await Auth).User.Actor(), Branch.Id, long.TryParse(form["version"], NumberStyles.None, CultureInfo.InvariantCulture, out var version) ? version : -1,
+                new StoreOrderSettings(form.ContainsKey("enabled"), form.ContainsKey("listed"), Guid.TryParse(form["counter"], out var counter) ? counter : null,
+                    Number("opens"), Number("closes"), Number("hold"), Number("answer"), Number("waiting"), form["phone"], form["email"]));
+        }
+        catch (PortalCatalogException ex)
+        {
+            Error = ex.Message;
+            return;
+        }
+
+        Nav.NavigateTo($"{Back}?saved={Branch.Id}");
+    }
+}

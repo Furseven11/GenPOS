@@ -1,0 +1,83 @@
+@page "/qr-orders"
+@inject PortalStoreOrdersHandler Handler
+@inject OrderAddress Address
+
+<PageTitle>QR orders · TindahanMate</PageTitle>
+
+<div class="page-head">
+    <div>
+        <ServiceLine />
+        <h1 class="page-title">QR orders</h1>
+        <p class="muted">Customers scan a branch's QR code, order on their phone, then pick up and pay there.</p>
+    </div>
+</div>
+
+@if (!Address.IsReady)
+{
+    <p class="alert alert--info" role="status">The address for customers is not set up on the server yet, so nobody can order. You can prepare your branches already.</p>
+}
+
+@if (Branches.Count == 0)
+{
+    <section class="card"><p class="empty">No branch sells from a Store. <a href="modules">Switch it on for a branch</a></p></section>
+    return;
+}
+
+<RowHint What="a branch" />
+
+<section class="card">
+    <div class="table-wrap">
+    <table class="table setup">
+        <thead><tr><th scope="col">Branch</th><th scope="col">Orders</th><th scope="col" class="wide">Counter that gets them</th><th scope="col" class="wide">Hours</th><th scope="col"><span class="sr-only">Posters</span></th></tr></thead>
+        <tbody>
+            @foreach (var b in Branches)
+            {
+                <tr data-row="@b.Id" class="@(Item is null && Saved == b.Id.ToString() ? "fresh" : null)">
+                    <td><a href="@($"qr-orders?edit={b.Id}")" class="row-link" data-keep-place="true">@b.Name</a>
+                        @if (b.Address is not null) { <div class="muted small">@b.Address</div> }
+                        <div class="narrow muted small">@Counter(b)</div></td>
+                    <td><Badge Kind="@(b.Settings.Enabled ? "success" : "neutral")" Text="@(b.Settings.Enabled ? "Taking orders" : "Off")" />
+                        @if (b.Settings.Enabled && b.NeedsUpdate) { <div class="small warn">Update the app on @b.Counter!.Name</div> }</td>
+                    <td class="wide">@Counter(b)</td>
+                    <td class="wide">@Hours(b)</td>
+                    <td class="row-action">@if (b.Settings.Enabled || b.Posters.Count > 0) { <a class="btn btn-secondary" href="@($"qr-orders/{b.Id}")">QR posters</a> }
+                        else { <span class="muted small">Turn it on first</span> }</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    </div>
+</section>
+
+<p class="alert alert--info">The counter must be online with the app open. If not, customers see "not taking orders now".</p>
+
+@if (Saved is not null && Item is null)
+{
+    <p class="toast" role="status"><Icon Name="success" /> Saved. Online counters have it within moments.</p>
+}
+
+@if (Item is { } item)
+{
+    <QrOrdersPopup Branch="item" Back="qr-orders" />
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "edit")]
+    private string? Edit { get; set; }
+
+    [SupplyParameterFromQuery(Name = "saved")]
+    private string? Saved { get; set; }
+
+    private IReadOnlyList<PortalOrderBranch> Branches { get; set; } = [];
+
+    private PortalOrderBranch? Item => Branches.FirstOrDefault(b => b.Id.ToString() == Edit);
+
+    protected override async Task OnInitializedAsync() => Branches = await Handler.ListAsync((await Auth).User.Actor());
+
+    private static string Counter(PortalOrderBranch b) => b.Counter?.Name ?? "Not chosen";
+
+    private static string Hours(PortalOrderBranch b) => $"{PortalStoreOrdersHandler.Hour(b.Settings.OpensAt)} to {PortalStoreOrdersHandler.Hour(b.Settings.ClosesAt)}";
+}

@@ -280,10 +280,10 @@ public sealed class SignUpService(
 /// <summary>Which sign-up this browser is finishing: a protected cookie, so nobody can try codes for another sign-up.</summary>
 public sealed class SignUpCookie(IDataProtectionProvider protection, bool secure)
 {
-    private const string Name = "tm_signup";
+    private string Name { get; } = PortalCookies.Name("tm_signup", secure);
     private readonly ITimeLimitedDataProtector _protector = protection.CreateProtector("TindahanMate.Portal.SignUp.v1").ToTimeLimitedDataProtector();
 
-    private CookieOptions Options => new() { HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = secure, Path = "/signup" };
+    private CookieOptions Options => new() { HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = secure, Path = "/" };
 
     public void Set(HttpContext http, Guid id)
     {

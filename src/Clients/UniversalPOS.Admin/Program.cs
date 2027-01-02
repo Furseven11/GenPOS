@@ -65,7 +65,7 @@ try
     {
         c.ApplicationCookie?.Configure(o =>
         {
-            o.Cookie.Name = "tm_portal";
+            o.Cookie.Name = PortalCookies.Name("tm_portal", requireHttps);
             o.Cookie.HttpOnly = true;
             o.Cookie.SameSite = SameSiteMode.Strict;
             // Always Secure in production; plain HTTP only for the LAN test in Steps 2-3 (Portal:RequireHttps=false).
@@ -77,7 +77,7 @@ try
         });
         c.TwoFactorUserIdCookie?.Configure(o =>
         {
-            o.Cookie.Name = "tm_portal_2fa";
+            o.Cookie.Name = PortalCookies.Name("tm_portal_2fa", requireHttps);
             o.Cookie.HttpOnly = true;
             o.Cookie.SameSite = SameSiteMode.Strict;
             o.Cookie.SecurePolicy = requireHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
@@ -85,12 +85,19 @@ try
         // Holds who Google said signed in, for a few minutes, until the account is matched (Lax: Google returns cross-site).
         c.ExternalCookie?.Configure(o =>
         {
-            o.Cookie.Name = "tm_portal_ext";
+            o.Cookie.Name = PortalCookies.Name("tm_portal_ext", requireHttps);
             o.Cookie.HttpOnly = true;
             o.Cookie.SameSite = SameSiteMode.Lax;
             o.Cookie.SecurePolicy = requireHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
             o.ExpireTimeSpan = TimeSpan.FromMinutes(5);
         });
+    });
+
+    builder.Services.AddAntiforgery(o =>
+    {
+        o.Cookie.Name = PortalCookies.Name("tm_portal_form", requireHttps);
+        o.Cookie.Path = "/";
+        o.Cookie.SecurePolicy = requireHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
     });
 
     // Sign-up (Sprint 11): closed by default, and an open one doesn't start without HTTPS, the mailbox and the robot check.
@@ -125,6 +132,9 @@ try
     }
 
     builder.Services.AddSingleton(new PortalFeatures(google));
+
+    // Where customers of QR orders go (docs/SPRINT-48.md); the posters are printed with it. Without it, or without the robot check, nobody can order.
+    builder.Services.AddSingleton(new OrderAddress(builder.Configuration["Portal:OrderHost"], turnstile.IsConfigured));
     builder.Services.AddAuthorizationBuilder()
         .AddPolicy(PortalClaims.PasswordOnly, p => p.RequireAuthenticatedUser())
         .AddPolicy(PortalClaims.SignedInWithCode, p => p.RequireAuthenticatedUser().RequireClaim("amr", "mfa"))

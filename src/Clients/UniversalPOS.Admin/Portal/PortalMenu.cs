@@ -28,6 +28,9 @@ public static class PortalMenu
     /// <summary>The settings of each counter (docs/SPRINT-40.md); a service with settings of its own has them under it too.</summary>
     public const string Settings = "settings";
 
+    /// <summary>Orders customers send from a poster's QR code (docs/SPRINT-48.md), under the Store.</summary>
+    public const string QrOrders = "qr-orders";
+
     /// <summary>Every service has its own; under "Whole business" all of them together.</summary>
     public const string Sales = "sales";
 
@@ -139,6 +142,11 @@ public static class PortalMenu
             tools.Insert(4, new(name, "Serial numbers", Serials, "scan", true, "serial imei sn unit find history warranty"));
         }
 
+        if (service == BusinessArea.Store)
+        {
+            tools.Insert(5, new(name, "QR orders", QrOrders, "scan", true, "advance order online poster pick-up customers code link"));
+        }
+
         if (CounterSettingWords.PartOf(service) is not null)
         {
             tools.Add(new(name, "Settings", Settings + "?service=" + key, "settings", true, "counter setup"));
@@ -157,6 +165,7 @@ public static class PortalMenu
             "products" or "categories" or "brands" or "stock" or Transfers or Sales or Settings => PortalServices.Read(query.GetValueOrDefault("service")),
             "reports" => PortalServices.Read(query.GetValueOrDefault("tab")),
             Serials => BusinessArea.Gadgets,
+            QrOrders => BusinessArea.Store,
             _ => null,
         };
     }

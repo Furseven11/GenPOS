@@ -84,6 +84,7 @@ public sealed partial class DeviceToCloudTests(ApiFactory factory) : IAsyncLifet
         services.AddSingleton<OfflineSwitch.State>();
         services.AddUniversalPosSelfOrdering(new UniversalPOS.Infrastructure.SelfOrdering.SelfOrderServerOptions(0, Path.Combine(dir, "photos")));
         services.AddSingleton(sp => new CloudPhoneMenuClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
+        services.AddSingleton(sp => new CloudStoreOrderClient(factory.CreateDefaultClient(new DeviceAuthHandler(sp.GetRequiredService<DeviceTokenProvider>()))));
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         await provider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
         _devices.Add((provider, dir));

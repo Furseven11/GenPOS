@@ -315,6 +315,9 @@
     });
 
     // A filter box that goes to its choice at once.
+    document.addEventListener('click', function (e) {
+        if (e.target instanceof Element && e.target.closest('[data-print]')) { window.print(); }
+    });
     document.addEventListener('change', function (e) {
         if (e.target.matches('select[data-submit]')) { e.target.form.requestSubmit(); }
         if (e.target.matches('input[type=date][data-submit]') && !('typed' in e.target.dataset)) { openDate(e.target); }
