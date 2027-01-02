@@ -209,6 +209,13 @@ internal sealed partial class FakeStore : ISupplierRepository, ISupplierLedgerRe
         Task.FromResult<IReadOnlyList<MethodAggregate>>(Completed(branchId, fromUtc, toUtc).SelectMany(s => s.Payments)
             .GroupBy(p => p.MethodCode).Select(g => new MethodAggregate(g.Key, g.First().MethodName, g.Count(), g.Sum(p => p.Amount.Amount))).ToList());
 
+    // Tested on a real database: InventoryValuePersistenceTests.
+    Task<InventoryFacts> IReportQueries.InventoryAsync(Guid tenantId, Guid branchId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken,
+        Domain.Catalog.AreaFilter? area) => Task.FromResult(new InventoryFacts([], [], [], new HashSet<Guid>()));
+
+    Task<IReadOnlyList<Application.Reports.InventoryCostStep>> IReportQueries.InventoryCostsAsync(Guid branchId, IReadOnlyCollection<Guid> products, DateTimeOffset toUtc,
+        CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Application.Reports.InventoryCostStep>>([]);
+
     Task<IReadOnlyList<StockAggregate>> IReportQueries.StockAsync(Guid tenantId, Guid branchId, bool withLastSold, CancellationToken cancellationToken, Domain.Catalog.AreaFilter? area) =>
         Task.FromResult<IReadOnlyList<StockAggregate>>(Balances.Where(b => b.BranchId == branchId)
             .Select(b => new StockAggregate(b.ProductId, string.Empty, string.Empty, null, "PC", b.OnHand.Value, b.AverageCost.Amount,

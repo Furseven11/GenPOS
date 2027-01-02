@@ -152,26 +152,32 @@ public sealed class StockBalance : Entity, ITenantOwned
             throw new DomainException("The movement is for another product, branch or service.");
         }
 
-        var delta = movement.QuantityDelta.Value;
-        var after = OnHand.Value + delta;
-        var newValue = Value.Amount + delta * movement.UnitCost.Amount;
-        if (delta > 0)
-        {
-            // Stock that comes back from a sale made without a known cost says nothing about the cost.
-            if (movement.UnitCost > Money.Zero || movement.Type is StockMovementType.Opening or StockMovementType.Receipt or StockMovementType.TransferIn
-                    or StockMovementType.ConversionIn)
-            {
-                AverageCost = OnHand <= Quantity.Zero ? movement.UnitCost : new Money(newValue / after);
-            }
-        }
-        else if ((movement.ReversalOfId is not null || movement.Type == StockMovementType.TransferIn) && after > 0)
-        {
-            AverageCost = new Money(Math.Max(0m, newValue) / after);
-        }
-
+        AverageCost = AverageAfter(OnHand.Value, AverageCost, movement.QuantityDelta.Value, movement.UnitCost, movement.Type, movement.ReversalOfId is not null);
         OnHand += movement.QuantityDelta;
         Revalue();
         Applied(now);
+    }
+
+    /// <summary>The average cost after one change, by the server's rule. Also used to work out what the stock cost on an earlier day.</summary>
+    public static Money AverageAfter(decimal onHand, Money average, decimal delta, Money unitCost, StockMovementType type, bool takesBack)
+    {
+        var after = onHand + delta;
+        var newValue = new Money(onHand * average.Amount).Amount + delta * unitCost.Amount;
+        if (delta > 0)
+        {
+            // Stock that comes back from a sale made without a known cost says nothing about the cost.
+            if (unitCost > Money.Zero || type is StockMovementType.Opening or StockMovementType.Receipt or StockMovementType.TransferIn
+                    or StockMovementType.ConversionIn)
+            {
+                return onHand <= 0 ? unitCost : new Money(newValue / after);
+            }
+        }
+        else if ((takesBack || type == StockMovementType.TransferIn) && after > 0)
+        {
+            return new Money(Math.Max(0m, newValue) / after);
+        }
+
+        return average;
     }
 
     /// <summary>The store's cost as the server worked it out from all devices.</summary>

@@ -3,6 +3,14 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App, server and owner portal: Inventory value report (unreleased) — minor
+
+- *Inventory value*: for each item the beginning stock, what was added, sold, and went out or came back, the ending stock, what a count found, and what the stock is
+  worth at average cost (docs/SPRINT-52.md). For a service or the whole business, for any dates.
+- Owner portal: in every service and under *Whole business*, for one branch or all, with an Excel file. App: a card on top of *Reports*, with CSV export and printing.
+- Cost and value show only to people who may see costs.
+- A count that is uploaded now names the items that were counted, so that the portal knows the ones that were right. No migration, no new package. Server and app in either order.
+
 ## App 0.52.0, server and owner portal: expiration dates (unreleased) — minor
 
 - *Receive delivery*, opening stock and *Add stock* take an optional expiration date for each line, in the app and on the portal (docs/SPRINT-51.md).

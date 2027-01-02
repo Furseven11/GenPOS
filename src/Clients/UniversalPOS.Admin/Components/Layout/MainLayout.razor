@@ -19,7 +19,7 @@
             <label for="nav-toggle" class="icon-button nav-close" aria-label="Close menu"><Icon Name="close" /></label>
         </div>
         <nav class="nav" aria-label="Main">
-            @foreach (var group in PortalMenu.Pages.Where(p => p.Group == PortalMenu.Manage || (Shown(p) && !(p.Href == PortalMenu.Sales && Services.Count == 1))).GroupBy(p => p.Group))
+            @foreach (var group in PortalMenu.Pages.Where(p => p.Group == PortalMenu.Manage || (Shown(p) && !(p.Href is PortalMenu.Sales or PortalMenu.Inventory && Services.Count == 1))).GroupBy(p => p.Group))
             {
                 <div class="nav-group">
                     <div class="nav-heading nav-text">@group.Key</div>

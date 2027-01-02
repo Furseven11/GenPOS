@@ -51,6 +51,7 @@ public sealed class ReportsHandler(
         new(ReportKind.ProfitByDay, "Profit", "Profit by day", true, true),
         new(ReportKind.ProfitByProduct, "Profit", "Profit by product", true, true),
         new(ReportKind.ProfitByCategory, "Profit", "Profit by category", true, true),
+        new(ReportKind.InventoryValue, "Stock", "Inventory value", false, true),
         new(ReportKind.StockOnHand, "Stock", "Stock on hand and value", false, false),
         new(ReportKind.LowStock, "Stock", "Low and out of stock", false, false),
         new(ReportKind.SlowMovers, "Stock", $"Slow movers (no sale in {SlowMoverDays} days)", false, false),
@@ -163,7 +164,8 @@ public sealed class ReportsHandler(
     {
         ReportKind[] goods =
         [
-            ReportKind.SalesByProduct, ReportKind.SalesByCategory, ReportKind.ProfitByProduct, ReportKind.ProfitByCategory, ReportKind.StockOnHand,
+            ReportKind.SalesByProduct, ReportKind.SalesByCategory, ReportKind.ProfitByProduct, ReportKind.ProfitByCategory, ReportKind.InventoryValue,
+            ReportKind.StockOnHand,
             ReportKind.LowStock, ReportKind.SlowMovers, ReportKind.StockMovements, ReportKind.PurchasesBySupplier, ReportKind.PurchasesByProduct,
         ];
         ReportKind[] own = area switch
@@ -213,6 +215,18 @@ public sealed class ReportsHandler(
 
         switch (kind)
         {
+            case ReportKind.InventoryValue:
+            {
+                var report = await InventoryAsync(actor, f, t, filter, cancellationToken);
+                IReadOnlyList<string> Money(params string[] cells) => costs ? cells : [];
+                return Table([.. InventoryValue.Columns, .. Money("Cost per unit", "Value")],
+                    report.Rows.Select(r => (IReadOnlyList<string>)[r.Name, r.Sku, r.Unit ?? string.Empty, r.IsOut ? "Out of stock" : string.Empty, Q(r.Beginning), Q(r.Added),
+                        Q(r.Sold), Q(r.OutReturn), Q(r.Ending), r.Actual is { } a ? Q(a) : string.Empty, r.Variance is { } v ? Q(v) : string.Empty,
+                        .. Money(r.Cost is { } c ? M(c) : "No cost", M(r.Value))]),
+                    costs ? [$"{report.Rows.Count} items", .. Enumerable.Repeat(string.Empty, InventoryValue.Columns.Count), M(report.Value)] : null,
+                    InventoryValue.Note + (costs ? string.Empty : " Costs are hidden: they need the \"see product costs\" permission."));
+            }
+
             case ReportKind.SalesByDay:
             case ReportKind.ProfitByDay:
             {
@@ -451,6 +465,26 @@ public sealed class ReportsHandler(
             default:
                 throw new ValidationException("Unknown report.");
         }
+    }
+
+    /// <summary>The Inventory value report for its own screen (docs/SPRINT-52.md). Cost and value are empty for somebody who may not see costs.</summary>
+    public async Task<InventoryValueView> InventoryValueAsync(DateOnly from, DateOnly to, BusinessArea? area = null, Guid? approvalId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var actor = await authorization.EnsureAsync(Permissions.ReportsView, approvalId, cancellationToken);
+        var (_, f, t) = await BoundsAsync(actor, from, to, cancellationToken);
+        var costs = (await permissionResolver.ResolveAsync(actor.ApprovedBy ?? actor.UserId, actor.BranchId, cancellationToken)).Has(Permissions.InventoryCostsView);
+        var report = await InventoryAsync(actor, f, t, await areas.FilterAsync(actor.TenantId, area, cancellationToken), cancellationToken);
+        return new InventoryValueView(from, to, costs, costs ? report : new InventoryValueReport([.. report.Rows.Select(r => r with { Cost = null, Value = 0 })]));
+    }
+
+    private async Task<InventoryValueReport> InventoryAsync(Actor actor, DateTimeOffset from, DateTimeOffset to, AreaFilter? filter, CancellationToken ct)
+    {
+        var facts = await queries.InventoryAsync(actor.TenantId, actor.BranchId, from, to, ct, filter);
+        var changed = InventoryValue.NeedCosts(facts.Flows);
+        var costs = changed.Count == 0 ? new Dictionary<StockPlace, decimal>()
+            : InventoryValue.CostsAfter(await queries.InventoryCostsAsync(actor.BranchId, changed.Select(p => p.ProductId).ToHashSet(), to, ct));
+        return InventoryValue.Build(facts.Items, facts.Balances, facts.Flows, costs, facts.Counted);
     }
 
     /// <summary>The report as CSV (needs reports.export).</summary>

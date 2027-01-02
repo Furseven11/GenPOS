@@ -880,6 +880,9 @@ public sealed class InventoryHandler(
         d.PostedAt,
         d.PostedBy,
         d.ApprovedBy,
+
+        // A counted item that was right has no movement; the owner portal still says that it was counted (docs/SPRINT-52.md).
+        Counted = d.Type == StockDocumentType.Count && d.ReversalOfId is null ? d.Lines.Where(l => l.Counted is not null).Select(l => l.ProductId) : null,
         Movements = movements.Select(m => new
         {
             m.Id,

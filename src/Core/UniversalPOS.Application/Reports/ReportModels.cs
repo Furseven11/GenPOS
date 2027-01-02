@@ -29,6 +29,9 @@ public enum ReportKind
     LowStock = 21,
     SlowMovers = 22,
     StockMovements = 23,
+
+    /// <summary>Beginning, added, sold, out/return, ending, counted and value per product (docs/SPRINT-52.md); has a screen of its own.</summary>
+    InventoryValue = 24,
     CashShifts = 30,
     CustomerBalances = 40,
     SupplierBalances = 41,

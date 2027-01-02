@@ -2,6 +2,7 @@
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:icons="clr-namespace:UniversalPOS.App.Resources.Styles"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.ReportsPage"
              x:DataType="vm:ReportsViewModel"
@@ -9,6 +10,19 @@
     <ScrollView>
         <VerticalStackLayout Spacing="12" Padding="{OnIdiom Phone=16, Default=24}" MaximumWidthRequest="900">
             <Label Text="{Binding Heading}" Style="{StaticResource Title}" IsVisible="{Binding ShowHeading}" />
+            <Border Style="{StaticResource Card}" Padding="14,12" IsVisible="{Binding ShowInventory}" SemanticProperties.Description="Open Inventory value">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenInventoryCommand}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <controls:AppIcon Name="{x:Static icons:Icons.Stock}" Size="28" />
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                        <Label Text="Inventory value" FontFamily="InterSemiBold" />
+                        <Label Text="Beginning, added, sold, counted and what the stock is worth" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                    <controls:AppIcon Grid.Column="2" Name="{x:Static icons:Symbols.ChevronRight}" Size="24" />
+                </Grid>
+            </Border>
             <Picker Title="Report" ItemsSource="{Binding ReportTitles}" SelectedItem="{Binding SelectedReport, Mode=TwoWay}" />
             <Picker Title="Period" ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod, Mode=TwoWay}" IsVisible="{Binding ShowPeriod}" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding IsCustom}">
