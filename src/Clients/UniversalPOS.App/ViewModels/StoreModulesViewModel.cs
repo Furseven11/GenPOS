@@ -45,6 +45,10 @@ public sealed partial class StoreModulesViewModel(CommandRunner runner, INavigat
 
     public ObservableCollection<ModuleSwitch> Modules { get; } = [];
 
+    /// <summary>Some services are not in the plan: one line says how to add them.</summary>
+    [ObservableProperty]
+    public partial bool HasMore { get; set; }
+
     public async Task LoadAsync()
     {
         var view = await RunAsync((sp, _) => sp.GetRequiredService<StoreModulesHandler>().GetAsync());
@@ -53,6 +57,7 @@ public sealed partial class StoreModulesViewModel(CommandRunner runner, INavigat
             return;
         }
 
+        HasMore = view.HasMore;
         Modules.Clear();
         foreach (var r in view.Rows)
         {

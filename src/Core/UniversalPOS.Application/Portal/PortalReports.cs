@@ -59,6 +59,9 @@ public sealed record PortalReportsView(
     PortalGadgetsView? Gadgets = null,
     PortalBusinessView? Business = null)
 {
+    /// <summary>Reports of services the business doesn't have and never used: the menu leaves them out.</summary>
+    public IReadOnlySet<PortalReportTab> Hidden { get; init; } = new HashSet<PortalReportTab>();
+
     public static PortalReportTab Parse(string? value) =>
         Enum.TryParse<PortalReportTab>(value, ignoreCase: true, out var tab) && Enum.IsDefined(tab) ? tab : PortalReportTab.Money;
 }
@@ -135,7 +138,21 @@ public sealed class PortalReportsHandler(IPortalQueries queries, IPortalReportQu
             : null;
 
         return new PortalReportsView(await queries.BusinessNameAsync(t, ct) ?? "Your business", stores, store, period, zone, tab, profit, payments,
-            readings, stock, balances, services, expenses, food, transfers, gadgets, business);
+            readings, stock, balances, services, expenses, food, transfers, gadgets, business) { Hidden = await HiddenAsync(t, now, ct) };
+    }
+
+    private async Task<IReadOnlySet<PortalReportTab>> HiddenAsync(Guid tenantId, DateTimeOffset now, CancellationToken ct)
+    {
+        var account = await accounts.ForTenantAsync(tenantId, ct);
+        var missing = Enum.GetValues<PortalReportTab>().Where(tab => PortalBusinesses.ModuleOf(tab) is { } m && account?.Bought(m, now) == false)
+            .ToDictionary(tab => tab, tab => PortalBusinesses.ModuleOf(tab)!);
+        if (missing.Count == 0)
+        {
+            return new HashSet<PortalReportTab>();
+        }
+
+        var used = await reports.ModulesWithRecordsAsync(tenantId, missing.Values, ct);
+        return missing.Where(m => !used.Contains(m.Value)).Select(m => m.Key).ToHashSet();
     }
 
     private async Task<PortalBusinessView> BusinessAsync(Guid tenantId, IReadOnlyList<PortalStore> stores, Guid? scope, PortalPeriod period,

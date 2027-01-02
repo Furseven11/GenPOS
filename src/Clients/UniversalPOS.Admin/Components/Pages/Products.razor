@@ -42,6 +42,7 @@
                         <th scope="col">Product</th>
                         <th scope="col" class="wide">SKU</th>
                         <th scope="col" class="wide">Category</th>
+                        <th scope="col" class="num wide">Average cost</th>
                         <th scope="col" class="num">Price (all branches)</th>
                         <th scope="col" class="wide">Status</th>
                     </tr>
@@ -49,7 +50,7 @@
                 <tbody>
                     @if (v.Rows.Count == 0)
                     {
-                        <tr><td colspan="5" class="empty">@(!(v.Filter.Chosen with { Service = null }).IsEmpty ? "No product matches." : Here.InOne ? $"{Here.Name} has no products yet. Add one here, or tick {Here.Name} in a product of another service." : Here.Many ? "No products yet. Open a service in the menu to add one, or add it on a counter." : "No products yet. Add one here or on a counter.")</td></tr>
+                        <tr><td colspan="6" class="empty">@(!(v.Filter.Chosen with { Service = null }).IsEmpty ? "No product matches." : Here.InOne ? $"{Here.Name} has no products yet. Add one here, or tick {Here.Name} in a product of another service." : Here.Many ? "No products yet. Open a service in the menu to add one, or add it on a counter." : "No products yet. Add one here or on a counter.")</td></tr>
                     }
                     @foreach (var p in v.Rows)
                     {
@@ -57,7 +58,9 @@
                             <td><a class="row-link" href="@EditLink(p.Id)">@p.Name</a>@if (Here.Many && Here.Also(p.Areas) is { Length: > 0 } also) { <div class="muted small">@(Here.InOne ? "Also in " : "In ")@also</div> }@if (p.OnlyIn.Count > 0) { <div class="muted small">Only at @string.Join(", ", p.OnlyIn)</div> }<div class="narrow muted small">@p.Sku@(p.IsActive ? string.Empty : ", hidden")</div></td>
                             <td class="muted wide">@p.Sku</td>
                             <td class="wide">@(p.CategoryName ?? "—")</td>
-                            <td class="num">@(p.Price is { } price ? Fmt.Peso(price) + (p.Unit is null ? string.Empty : " / " + p.Unit) : "—")
+                            <td class="num wide">@(p.Cost is { } cost ? Per(cost, p.Unit) : "—")</td>
+                            <td class="num">@(p.Price is { } price ? Per(price, p.Unit) : "—")
+                                @if (p.Cost is { } small) { <div class="narrow muted small">Cost @Per(small, p.Unit)</div> }
                                 @if (p.QuantityPrices.Count > 0) { <div class="muted small parts">@foreach (var part in Parts(p.QuantityPrices)) { <span>@part</span> }</div> }
                             </td>
                             <td class="wide">@if (p.IsActive) { <Badge Kind="success" Text="On sale" /> } else { <Badge Kind="neutral" Text="Hidden" /> }</td>
@@ -104,6 +107,8 @@
 
     protected override async Task OnParametersSetAsync() =>
         View = await Handler.ListAsync((await Auth).User.Actor(), PortalServices.Filter(Search, Category, Service), Address.Page(PageNo));
+
+    private static string Per(decimal amount, string? unit) => Fmt.Peso(amount) + (unit is null ? string.Empty : " / " + unit);
 
     /// <summary>"10+ KG ₱44.00": the first two and how many more there are.</summary>
     private static IEnumerable<string> Parts(IReadOnlyList<PortalQuantityPrice> prices) =>

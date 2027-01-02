@@ -149,7 +149,7 @@
         <kbd>Esc</kbd>
     </div>
     <div class="quick-list" data-quick-list>
-        @foreach (var group in PortalMenu.Pages.Select(p => p.Group == PortalMenu.Manage && Services.Count > 1 ? p with { Group = "All services together" } : p).Concat(PortalMenu.AddProduct(Services)).Concat(PortalMenu.Actions).Concat(Services.SelectMany(PortalMenu.Tools).Where(t => Services.Count > 1 || t.Href is PortalMenu.Serials or PortalMenu.QrOrders)).Concat(PortalMenu.Reports.Select(r => r with { Group = "Reports" })).Where(Shown).GroupBy(p => p.Group))
+        @foreach (var group in PortalMenu.Pages.Select(p => p.Group == PortalMenu.Manage && Services.Count > 1 ? p with { Group = "All services together" } : p).Concat(PortalMenu.AddProduct(Services)).Concat(PortalMenu.Actions).Concat(Services.SelectMany(PortalMenu.Tools).Where(t => Services.Count > 1 || t.Href is PortalMenu.Serials or PortalMenu.QrOrders)).Concat(PortalMenu.Reports.Where(Has).Select(r => r with { Group = "Reports" })).Where(Shown).GroupBy(p => p.Group))
         {
             <div class="quick-group" data-quick-group>
                 <div class="quick-heading">@group.Key</div>
@@ -160,12 +160,15 @@
             </div>
         }
         <div class="quick-group" data-quick-find hidden>
-            <div class="quick-heading">Find</div>
+            @if (Central || Services.Contains(BusinessArea.Gadgets)) { <div class="quick-heading">Find</div> }
             @if (Central)
             {
                 <a class="quick-item" href="products?q=" data-find="products?q="><Icon Name="products" /> <span>Products with “<span data-typed></span>”</span></a>
             }
-            <a class="quick-item" href="reports?tab=gadgets" data-find="reports?tab=gadgets&serial="><Icon Name="computer" /> <span>Serial number “<span data-typed></span>”</span></a>
+            @if (Services.Contains(BusinessArea.Gadgets))
+            {
+                <a class="quick-item" href="reports?tab=gadgets" data-find="reports?tab=gadgets&serial="><Icon Name="computer" /> <span>Serial number “<span data-typed></span>”</span></a>
+            }
         </div>
     </div>
 </dialog>
@@ -232,6 +235,9 @@
 
     private bool Shown(PortalMenuItem item) => (Central || !item.Central) && (EWallet || item.Href != PortalMenu.EWalletSetup)
         && (Branches > 1 || Services.Count > 1 || item.Href.Split('/')[0] != PortalMenu.Transfers);
+
+    /// <summary>The report is about the whole business or about a service it has.</summary>
+    private bool Has(PortalMenuItem report) => PortalMenu.IsEWallet(report.Href) ? EWallet : PortalMenu.ServiceOf(report.Href) is not { } s || Services.Contains(s);
 
     private int Branches { get; set; }
 

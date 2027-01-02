@@ -92,6 +92,10 @@ public interface IPortalReportQueries
     Task<IReadOnlyList<PortalServiceSale>> ServiceSalesAsync(Guid tenantId, Guid? storeId, DateTimeOffset fromUtc, DateTimeOffset toUtc, PortalSoldBy by, int max,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Which of these modules have records from any time that their own report can show. Voided ones don't count.</summary>
+    /// <param name="modules">Names from <see cref="UniversalPOS.Domain.Licensing.PlanFeatures"/>.</param>
+    Task<IReadOnlySet<string>> ModulesWithRecordsAsync(Guid tenantId, IReadOnlyCollection<string> modules, CancellationToken cancellationToken = default);
+
     /// <summary>Every product of the business with the businesses it belongs to.</summary>
     Task<IReadOnlyList<PortalProductArea>> ProductAreasAsync(Guid tenantId, CancellationToken cancellationToken = default);
 

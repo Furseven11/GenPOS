@@ -49,9 +49,11 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
         decimal? InForce(Guid product, Guid? unit, Guid list) => prices.Where(x => x.ProductId == product && x.Price.PriceListId == list && x.Price.UnitId == unit
                 && x.Price.EffectiveFrom <= now)
             .OrderByDescending(x => x.Price.EffectiveFrom).ThenByDescending(x => x.Price.CreatedAt).Select(x => x.Price.Amount).FirstOrDefault();
-        decimal? OwnPrice(Guid product, Guid? unit) => query.Service is null ? null
-            : InForce(product, unit, ServicePriceLists.IdOf(tenantId, query.Elsewhere?.Where(e => e.Value.Contains(product)).Select(e => (BusinessArea?)e.Key).FirstOrDefault()
-                ?? query.Service.Value, null));
+        BusinessArea? Keeper(Guid product) => query.Service is null ? null
+            : query.Elsewhere?.Where(e => e.Value.Contains(product)).Select(e => (BusinessArea?)e.Key).FirstOrDefault() ?? query.Service;
+        decimal? OwnPrice(Guid product, Guid? unit) => Keeper(product) is { } service ? InForce(product, unit, ServicePriceLists.IdOf(tenantId, service, null)) : null;
+        var costs = (await db.StockBalances.AsNoTracking().Where(b => b.TenantId == tenantId && ids.Contains(b.ProductId) && b.AverageCost > 0)
+            .Select(b => new CostRow(b.ProductId, b.Area, b.OnHand, b.AverageCost)).ToListAsync(cancellationToken)).ToLookup(b => b.ProductId);
         return (rows.ConvertAll(r =>
         {
             var own = OwnPrice(r.Id, r.BaseUnitId);
@@ -61,8 +63,19 @@ internal sealed class PortalCatalogStore(CloudDbContext db) : IPortalCatalogStor
             return new PortalProductRow(r.Id, r.Sku, r.Name, r.Category, r.Unit, r.IsActive, own ?? InForce(r.Id, r.BaseUnitId, defaultList), quantityPrices)
             {
                 OwnPrice = own is not null,
+                Cost = Cost(costs[r.Id].Where(c => c.Area == Keeper(r.Id)).ToList()) ?? Cost(costs[r.Id].ToList()), // a service without a cost of its own goes by the others
             };
         }), total);
+    }
+
+    private sealed record CostRow(Guid ProductId, BusinessArea Area, decimal OnHand, decimal AverageCost);
+
+    /// <summary>The average over what is in stock; with nothing in stock the highest last known one, as on the Stock page.</summary>
+    private static decimal? Cost(List<CostRow> rows)
+    {
+        var held = rows.Where(r => r.OnHand > 0).ToList();
+        return held.Count > 0 ? Math.Round(held.Sum(r => r.OnHand * r.AverageCost) / held.Sum(r => r.OnHand), 4, MidpointRounding.AwayFromZero)
+            : rows.Count > 0 ? rows.Max(r => r.AverageCost) : null;
     }
 
     /// <summary>The search, category and service filter, the same for products and stock.</summary>

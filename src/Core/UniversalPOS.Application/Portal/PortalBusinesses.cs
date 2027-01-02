@@ -20,6 +20,17 @@ public static class PortalBusinesses
         _ => null,
     };
 
+    /// <summary>The module a report is about; null = it is about the whole business.</summary>
+    public static string? ModuleOf(PortalReportTab tab) => tab switch
+    {
+        PortalReportTab.Store => PlanFeatures.Store,
+        PortalReportTab.Food => PlanFeatures.Food,
+        PortalReportTab.FastFood => PlanFeatures.FastFood,
+        PortalReportTab.Gadgets => PlanFeatures.Gadgets,
+        PortalReportTab.EWallet => PlanFeatures.EServices,
+        _ => null,
+    };
+
     /// <summary>The businesses a product belongs to; a product uploaded by an app from before 0.27.0 goes by its type.</summary>
     public static BusinessArea AreasOf(PortalProductArea p)
     {

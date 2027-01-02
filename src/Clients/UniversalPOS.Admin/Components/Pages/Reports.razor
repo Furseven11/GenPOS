@@ -19,7 +19,8 @@
     <div class="@(Here.InOne ? null : "with-side")">
     <nav class="side-nav" aria-label="Reports" hidden="@Here.InOne">
         @foreach (var group in PortalMenu.Reports.Select(r => (Item: r, Tab: PortalReportsView.Parse(r.Href.Split('=')[1])))
-            .Where(r => r.Tab != PortalReportTab.Transfers || v.Stores.Count > 1 || r.Tab == v.Tab).GroupBy(r => r.Item.Group))
+            .Where(r => r.Tab != PortalReportTab.Transfers || v.Stores.Count > 1 || r.Tab == v.Tab)
+            .Where(r => !v.Hidden.Contains(r.Tab)).GroupBy(r => r.Item.Group))
         {
             <div class="side-group">
                 <div class="side-heading">@group.Key</div>
