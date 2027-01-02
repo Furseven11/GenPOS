@@ -4,6 +4,7 @@ using UniversalPOS.Application.Abstractions;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Abstractions.Sync;
 using UniversalPOS.Application.Devices;
+using UniversalPOS.Application.StoreOrders;
 using UniversalPOS.Contracts.Sync;
 using UniversalPOS.Domain.Catalog;
 
@@ -58,7 +59,7 @@ internal static class SharedStockRunner
                 if (!response.HasMore)
                 {
                     pulled += await RetryWaitingAsync(scopes, tenantId, branchId, ct);
-                    await UpToDateAsync(scopes, clock, state, response.Rules, ct);
+                    await UpToDateAsync(scopes, clock, state, response, ct);
                     if (pulled > 0)
                     {
                         state.RaiseStockChanged();
@@ -96,21 +97,34 @@ internal static class SharedStockRunner
         return applied;
     }
 
-    private static async Task UpToDateAsync(IServiceScopeFactory scopes, IClock clock, StockSyncState state, LastPieceRules? rules, CancellationToken ct)
+    private static async Task UpToDateAsync(IServiceScopeFactory scopes, IClock clock, StockSyncState state, StockPullResponse response, CancellationToken ct)
     {
         var now = clock.UtcNow;
-        await WriteAsync(scopes, async (sp, t) =>
+        var (newRules, newHeld) = await WriteAsync(scopes, async (sp, t) =>
         {
             var settings = sp.GetRequiredService<IAppSettingsRepository>();
             await settings.SetAsync(AppSettingKeys.StockUpdatedAt, now.ToString("O", CultureInfo.InvariantCulture), t);
-            if (rules is not null)
+            if (response.Rules is { } rules)
             {
                 await settings.SetAsync(AppSettingKeys.StockRules, LastPieceSettingsHandler.Write(rules), t);
             }
 
-            return 0;
+            return response.Orders is { } orders
+                ? await sp.GetRequiredService<StoreHolds>().UpdateAsync(orders, response.Held ?? [], t)
+                : (Rules: false, Held: false);
         }, ct);
         state.Confirm(now);
+        await using var scope = scopes.CreateAsyncScope();
+        var signal = scope.ServiceProvider.GetRequiredService<StoreOrderSignal>();
+        if (newRules)
+        {
+            signal.RaiseSettings();
+        }
+
+        if (newHeld)
+        {
+            state.RaiseStockChanged(); // the tiles show what is held
+        }
     }
 
     /// <summary>
@@ -191,10 +205,10 @@ internal static class SharedStockRunner
         return await read(scope.ServiceProvider.GetRequiredService<ISharedStockStore>());
     }
 
-    private static async Task<int> WriteAsync(IServiceScopeFactory scopes, Func<IServiceProvider, CancellationToken, Task<int>> write, CancellationToken ct)
+    private static async Task<T> WriteAsync<T>(IServiceScopeFactory scopes, Func<IServiceProvider, CancellationToken, Task<T>> write, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
-        var result = 0;
+        T result = default!;
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteLowAsync(async t => result = await write(scope.ServiceProvider, t), ct);
         return result;
     }

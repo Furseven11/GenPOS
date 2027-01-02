@@ -75,7 +75,7 @@ public sealed class StoreOrderController(StoreOrderRelay relay, StoreOrderBook b
 
         await orders.SetHoldsAsync(device.TenantId, device.BranchId, device.DeviceId, holds, cancellationToken);
         changes.Notify(device.TenantId, [device.BranchId], false);
-        return NoContent();
+        return Ok(new { });
     }
 
     // ---- Pages ----

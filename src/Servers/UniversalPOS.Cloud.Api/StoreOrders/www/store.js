@@ -99,11 +99,12 @@
 
   // ---- A store ----
   let store, branch, catalog = null, tag = 0, group = '', words = '', shown = PAGE, requestId = null;
-  let cart = {}; // key -> { key, name, price, quantity, photo }
+  let cart = {}; // key -> { key, name, price, quantity, photo, amount }; amount is the store's own sum of the line, missing until the store worked it out
   const cartKey = 'cart:' + secret;
   const lines = () => Object.values(cart);
   const count = () => lines().reduce((n, l) => n + l.quantity, 0);
-  const total = () => add(lines(), l => l.price * l.quantity);
+  const amount = l => l.amount === undefined ? l.price * l.quantity : l.amount; // a store may ask less for many
+  const total = () => add(lines(), amount);
   const at = b => base + '/' + b.key;
 
   function saveCart() {
@@ -139,7 +140,7 @@
     if (saved && Array.isArray(saved.lines)) for (const l of saved.lines) cart[l.key] = l;
     branch = store.branches.find(b => saved && b.key === saved.branch && b.state === 'open') || store.branches.find(b => b.key === store.home);
     if (!branch || branch.state !== 'open') { notTaking(); return; }
-    if (location.hash === '#details' && count()) details(); else if (location.hash === '#order' && count()) order(); else items();
+    if (location.hash === '#details' && count()) { await order(); await toDetails(); } else if (location.hash === '#order' && count()) order(); else items();
   }
 
   function notTaking() {
@@ -184,7 +185,7 @@
 
   function use(r) {
     cart = {};
-    for (const l of r.lines) if (l.state === 'ok') cart[l.key] = { key: l.key, name: l.name, price: l.price, quantity: l.quantity, photo: l.photo };
+    for (const l of r.lines) if (l.state === 'ok') cart[l.key] = { key: l.key, name: l.name, price: l.price, quantity: l.quantity, photo: l.photo, amount: l.amount };
     saveCart();
   }
 
@@ -194,9 +195,9 @@
     show(storeTop(null), place(), body(h('h1', null, 'Please check your order'), h('p', { class: 'muted' }, why),
       h('div', { class: 'card' }, r.lines.map(l => h('div', { class: 'line' + (l.state === 'ok' ? '' : ' out') }, picture(at(branch), l.photo, 's'),
         h('div', { class: 'what' }, h('b', null, l.name), h('span', { class: 'muted' },
-          l.state !== 'ok' ? h('span', { class: 'red' }, l.state === 'soldOut' ? 'Sold out here, taken off' : 'Not sold here, taken off')
+          l.state !== 'ok' ? h('span', { class: 'red' }, l.state === 'soldOut' ? 'Sold out here, taken off' : l.state === 'few' ? 'Not that many left, taken off. You can add fewer.' : 'Not sold here, taken off')
             : l.was && l.was.price !== l.price ? ['Was ' + peso(l.was.price) + ', now ', h('span', { class: 'warm' }, peso(l.price))] : l.quantity + ' × ' + peso(l.price))),
-        l.state === 'ok' && h('b', null, peso(l.price * l.quantity)))), h('div', { class: 'sum' }, h('span', null, 'New total'), h('span', null, peso(r.total))))),
+        l.state === 'ok' && h('b', null, peso(l.amount)))), h('div', { class: 'sum' }, h('span', null, 'New total'), h('span', null, peso(r.total))))),
     bar(from ? btn('Back to ' + from.name, '', () => { branch = from; catalog = null; cart = old; saveCart(); items(); }) : btn('Add more', '', () => { use(r); items(); }),
       btn('Continue', 'blue', () => { use(r); if (any) order(); else items(); })));
   }
@@ -245,7 +246,7 @@
           openSheet('That is a big order', null, h('p', null, have ? 'You can order up to ' + MAX_EACH + ' of one item here. For more, ask the store.' : 'You can order up to ' + MAX_LINES + ' different items here. For more, ask the store.'), btn('Close', '', closeSheet));
           return;
         }
-        cart[i.key] = { key: i.key, name: i.name, price: i.price, photo: i.photo, quantity: (have ? have.quantity : 0) + 1 };
+        cart[i.key] = { key: i.key, name: i.name, price: i.price, photo: i.photo, quantity: (have ? have.quantity : 0) + 1 }; // no amount: the store works it out again
         saveCart();
         const fresh = tile(i);
         el.replaceWith(fresh);
@@ -274,6 +275,7 @@
       if (mine !== tag) return;
       if (!r) { await readStore(); if (branch.state === 'open') branch.state = 'off'; notTaking(); return; }
       if (r.changed) { checked(r, null, 'Prices or stock have changed.'); return; }
+      use(r);
     }
     show(storeTop(items), place(), body(h('h1', null, 'Your order'),
       h('div', { class: 'card' }, lines().map(l => h('div', { class: 'line top-line' }, picture(at(branch), l.photo, 's'),
@@ -281,15 +283,30 @@
           h('div', { class: 'steps' }, h('button', { type: 'button', 'aria-label': 'Less ' + l.name, onclick: () => set(l, l.quantity - 1) }, '−'), h('b', null, String(l.quantity)),
             h('button', { type: 'button', 'aria-label': 'More ' + l.name, disabled: l.quantity >= MAX_EACH, onclick: () => set(l, l.quantity + 1) }, '+'),
             h('button', { type: 'button', class: 'remove', 'aria-label': 'Remove ' + l.name, onclick: () => set(l, 0) }, 'Remove'))),
-        h('b', null, peso(l.price * l.quantity)))), h('div', { class: 'sum' }, h('span', null, 'Total'), h('span', null, peso(total())))),
+        h('b', null, peso(amount(l))))), h('div', { class: 'sum' }, h('span', null, 'Total'), h('span', null, peso(total())))),
       h('p', { class: 'note' }, 'Nothing to pay now. You pay at the branch when you pick up. Senior citizen or PWD? Bring your ID.')),
-    bar(btn('Add more', '', items), btn('Continue', 'blue', details)));
+    bar(btn('Add more', '', items), btn('Continue', 'blue', toDetails)));
   }
+  /** The total that is sent must be the store's own, so a changed quantity is worked out first. */
+  async function toDetails() {
+    if (lines().some(l => l.amount === undefined)) await order();
+    if (app.querySelector('.steps') && lines().every(l => l.amount !== undefined)) details();
+  }
+  let recount = 0;
   function set(l, n) {
-    if (n < 1) delete cart[l.key]; else l.quantity = n;
+    if (n < 1) delete cart[l.key]; else { l.quantity = n; delete l.amount; }
     saveCart();
+    clearTimeout(recount);
     const top = app.querySelector('.body').scrollTop;
-    order(true).then(() => { const b = app.querySelector('.body'); if (b) b.scrollTop = top; });
+    const redraw = () => order(true).then(() => { const b = app.querySelector('.body'); if (b) b.scrollTop = top; });
+    redraw();
+    const mine = tag;
+    recount = setTimeout(async () => {
+      if (!count() || mine !== tag) return;
+      const r = await check(branch);
+      if (mine !== tag || !r) return;
+      if (r.changed) checked(r, null, 'Prices or stock have changed.'); else { use(r); redraw(); }
+    }, 500);
   }
 
   // ---- Name, time and sending ----
@@ -363,7 +380,7 @@
 
   function notSent(why, more) {
     show(storeTop(details), place(false), body(h('h1', null, 'Your order is not sent yet'), h('p', null, why), more && h('p', { class: 'muted' }, more),
-      h('div', { class: 'card' }, lines().map(l => h('div', { class: 'line' }, picture(at(branch), l.photo, 's'), h('div', { class: 'what' }, h('b', null, l.name), h('span', { class: 'muted' }, l.quantity + ' × ' + peso(l.price))), h('b', null, peso(l.price * l.quantity)))),
+      h('div', { class: 'card' }, lines().map(l => h('div', { class: 'line' }, picture(at(branch), l.photo, 's'), h('div', { class: 'what' }, h('b', null, l.name), h('span', { class: 'muted' }, l.quantity + ' × ' + peso(l.price))), h('b', null, peso(amount(l))))),
         h('div', { class: 'sum' }, h('span', null, 'Total'), h('span', null, peso(total()))))), bar(btn('Back', '', () => order()), btn('Try again', 'blue', () => details())));
   }
 
@@ -437,6 +454,7 @@
         cancelled: ['This order is cancelled', 'Nothing is held and there is nothing to pay.'],
         expired: ['The store did not answer', 'The order was cancelled by itself. Nothing is held and there is nothing to pay. You can order again or ask at the counter.'],
         notCollected: ['This order was not picked up', 'The items are back on sale. You can order again or ask at the counter.'],
+        released: ['The store no longer holds this order', 'The items are back on sale. Call the store, or order again.'],
       }[o.state] || ['This order is finished', 'To order again, scan the QR code at the store.'];
       show(top, centre(h('p', { class: 'muted' }, 'Order ' + o.code), h('h1', null, text[0]), h('p', null, text[1]), list()), startOver && h('div', { class: 'bar' }, startOver));
     }

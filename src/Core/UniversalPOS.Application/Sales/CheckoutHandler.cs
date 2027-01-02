@@ -83,7 +83,9 @@ public sealed partial class CheckoutHandler(
     Food.OpenOrderHandler openOrders,
     Gadgets.GadgetSales gadgets,
     ISelfOrderRepository selfOrders,
-    LastPieceCheck lastPieces)
+    LastPieceCheck lastPieces,
+    IStoreOrderRepository storeOrders,
+    StoreOrders.StoreOrderSignal storeOrderSignal)
 {
     public const string SalePrefix = "SAL";
     public const string VoidPrefix = "VOD";
@@ -155,7 +157,7 @@ public sealed partial class CheckoutHandler(
         var last = LastPieceOutcome.None;
         if (!trustedPrices)
         {
-            last = await lastPieces.BeforeSaleAsync(actor, priced.Drafts, priced.Places!, cancellationToken);
+            last = await lastPieces.BeforeSaleAsync(actor, priced.Drafts, priced.Places!, command.Cart.StoreOrderId, cancellationToken);
             if (last.Stops && !command.SellAnyway)
             {
                 throw new LastPieceException(string.Join('\n', last.Notes.Where(n => n.Stops).Select(n => $"{n.Name}: {n.Text}")));
@@ -243,6 +245,12 @@ public sealed partial class CheckoutHandler(
                 Rule(() => own.MarkPaid(saleId, actor.UserId, now));
             }
 
+            if (command.Cart.StoreOrderId is { } storeOrderId && await storeOrders.GetAsync(storeOrderId, ct) is { } picked
+                && picked.TenantId == actor.TenantId && picked.DeviceId == actor.DeviceId)
+            {
+                Rule(() => picked.MarkPaid(saleId, actor.UserId, now));
+            }
+
             await compliance.AddTotalsAsync(actor, DocumentTypes.Sale, sale.Id, invoiceNumber, TotalsDelta.ForSale(sale), ct);
             drawer.Record(actor, shift, Domain.Cash.CashMovementKind.Sale, sale.Id, invoiceNumber,
                 sale.Payments.Select(p => new Cash.DrawerLine(p.MethodCode, p.MethodName, priced.Settings.Method(p.MethodCode)?.IsCash == true,
@@ -305,6 +313,7 @@ public sealed partial class CheckoutHandler(
                     openOrder = openOrder?.Label,
                     order = sale.OrderCode,
                     selfOrder = command.Cart.SelfOrderId,
+                    storeOrder = command.Cart.StoreOrderId,
                     channel = sale.ChannelName,
                     channelOrder = sale.ChannelOrderId,
                     lastPiece = last.Notes.Count == 0 ? null : last.Notes.Select(n => new { n.ProductId, n.Text }),
@@ -318,6 +327,11 @@ public sealed partial class CheckoutHandler(
         }, cancellationToken);
 
         lastPieces.Sold(last, movements);
+        if (command.Cart.StoreOrderId is not null)
+        {
+            storeOrderSignal.RaiseHolds();
+        }
+
         var s = sale!;
         decimal? customerBalance = charge is not null ? charge.BalanceAfter.Amount
             : customer is not null ? (await customerLedger.BalanceAsync(actor.BranchId, customer.Id, cancellationToken)).Amount

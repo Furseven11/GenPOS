@@ -122,7 +122,8 @@ internal sealed class SelfOrderRepository(LocalDbContext db) : ISelfOrderReposit
         await db.SelfOrders.Where(o => o.DeviceId == deviceId && o.Status == SelfOrderStatus.Waiting).ToListAsync(cancellationToken);
 
     public async Task<int> LastNumberAsync(Guid deviceId, DateTimeOffset fromUtc, CancellationToken cancellationToken = default) =>
-        await db.SelfOrders.Where(o => o.DeviceId == deviceId && o.PlacedAt >= fromUtc).Select(o => (int?)o.Number).MaxAsync(cancellationToken) ?? 0;
+        Math.Max(await db.SelfOrders.Where(o => o.DeviceId == deviceId && o.PlacedAt >= fromUtc).Select(o => (int?)o.Number).MaxAsync(cancellationToken) ?? 0,
+            await db.StoreOrders.Where(o => o.DeviceId == deviceId && o.PlacedAt >= fromUtc).Select(o => (int?)o.Number).MaxAsync(cancellationToken) ?? 0);
 
     public void Add(SelfOrder order) => db.SelfOrders.Add(order);
 

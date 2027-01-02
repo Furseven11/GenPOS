@@ -44,6 +44,7 @@ public sealed partial class CartPricer(
     IGadgetRepository gadgets,
     IBranchRepository branches,
     IUserRepository users,
+    StoreOrders.StoreHolds storeHolds,
     IClock clock)
 {
     internal async Task<PricingResult> PriceAsync(Actor actor, CartInput cart, CancellationToken ct)
@@ -281,6 +282,9 @@ public sealed partial class CartPricer(
             }
         }
 
+        // Pieces set aside for accepted QR orders are not for this cart, unless it is that order.
+        var setAside = await storeHolds.ReadAsync(actor.DeviceId, cart.StoreOrderId, ct);
+
         // Stock warning per product: the whole cart's base quantity against what the store shows on hand.
         var wanted = drafts.Where(d => d.TracksStock).GroupBy(d => d.ProductId).ToDictionary(g => g.Key, g => g.Sum(d => d.QuantityInBase.Value));
         var lines = new List<PricedLine>();
@@ -292,7 +296,7 @@ public sealed partial class CartPricer(
             if (d.TracksStock)
             {
                 var onHand = balances.TryGetValue(d.ProductId, out var bal) ? bal.OnHand.Value : 0m;
-                var held = extras.HeldForOthers.GetValueOrDefault(d.ProductId);
+                var held = extras.HeldForOthers.GetValueOrDefault(d.ProductId) + setAside.GetValueOrDefault((d.ProductId, places[d.ProductId]));
                 if (wanted[d.ProductId] > onHand - held)
                 {
                     var baseCode = unitMap.TryGetValue(product.BaseUnitId, out var bu) ? bu.Code : string.Empty;

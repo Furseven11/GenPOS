@@ -96,6 +96,7 @@ public static class DependencyInjection
         services.AddScoped<IMenuAvailabilityRepository, MenuAvailabilityRepository>();
         services.AddScoped<IOpenOrderRepository, OpenOrderRepository>();
         services.AddScoped<ISelfOrderRepository, SelfOrderRepository>();
+        services.AddScoped<IStoreOrderRepository, StoreOrderRepository>();
         services.AddScoped<IRecipeRepository, RecipeRepository>();
         services.AddScoped<IKitchenTicketRepository, KitchenTicketRepository>();
         services.AddScoped<IReportQueries, ReportQueries>();

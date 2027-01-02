@@ -28,6 +28,7 @@ public sealed class TillService(
     Licensing.LicenceGate licences,
     IMenuAvailabilityRepository menuAvailability,
     ISerialRepository serials,
+    StoreOrders.StoreHolds storeHolds,
     IClock clock)
 {
     public const int DefaultTileCount = 60;
@@ -288,6 +289,7 @@ public sealed class TillService(
         var priceRows = (await prices.ListForProductsAsync(productIds, cancellationToken)).ToLookup(p => (p.ProductId, p.UnitId));
         var breakRows = (await priceBreaks.ListForProductsAsync(productIds, cancellationToken)).ToLookup(b => (b.ProductId, b.UnitId));
         var balances = await stock.ListAtAsync(actor.BranchId, places, cancellationToken);
+        var setAside = await storeHolds.ReadAsync(actor.DeviceId, null, cancellationToken);
 
         return found.Select(p =>
             {
@@ -328,7 +330,8 @@ public sealed class TillService(
                 {
                     var b = balances.GetValueOrDefault(p.Id);
                     var qty = b?.OnHand.Value ?? 0m;
-                    onHand = $"{qty.ToString("#,##0.###", CultureInfo.InvariantCulture)} {unit?.Code}";
+                    onHand = $"{qty.ToString("#,##0.###", CultureInfo.InvariantCulture)} {unit?.Code}"
+                             + (setAside.GetValueOrDefault((p.Id, places[p.Id])) is > 0 and var held ? $" · {held.ToString("#,##0.###", CultureInfo.InvariantCulture)} held" : string.Empty);
                     low = StockBalance.StatusOf(qty, b?.ReorderLevel.Value ?? 0m) != StockStatus.InStock;
                 }
 
