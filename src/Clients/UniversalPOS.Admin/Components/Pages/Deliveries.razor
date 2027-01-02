@@ -1,0 +1,176 @@
+@page "/deliveries"
+@using UniversalPOS.Application.Reports
+@inject PortalDeliveriesHandler Handler
+
+<PageTitle>Delivery report · TindahanMate</PageTitle>
+
+@if (View is { } v)
+{
+    <div class="page-head">
+        <div>
+            <ServiceLine />
+            <h1 class="page-title">Delivery report</h1>
+            <p class="muted small">@Dates(v), @(v.Store?.Name ?? "all branches"). Goods received from suppliers.</p>
+        </div>
+        <PeriodStore Kind="v.Period" Stores="v.Stores" Store="v.Store" Periods="Periods" OtherDates="v.OwnDates"
+                     Link="(kind, store) => PortalMenu.Deliveries + DeliveriesAddress.Query(v, kind, store)"
+                     StoreLink="store => PortalMenu.Deliveries + DeliveriesAddress.Query(v, v.OwnDates ? null : v.Period, store)">
+            <form method="get" action="@PortalMenu.Deliveries" class="date-range">
+                <input type="date" name="from" class="input" value="@InventoryAddress.Text(v.From)" min="@InventoryAddress.Text(PortalInventoryHandler.FirstDay)" max="@InventoryAddress.Text(v.Today)" required aria-label="First day" />
+                <span class="muted">to</span>
+                <input type="date" name="to" class="input" value="@InventoryAddress.Text(v.To > v.Today ? v.Today : v.To)" min="@InventoryAddress.Text(PortalInventoryHandler.FirstDay)" max="@InventoryAddress.Text(v.Today)" required aria-label="Last day" />
+                @if (v.Store is { } st) { <input type="hidden" name="store" value="@st.Id" /> }
+                @if (v.Service is { } sv) { <input type="hidden" name="service" value="@PortalServices.Key(sv)" /> }
+                @if (v.Filter.Supplier is { } name) { <input type="hidden" name="supplier" value="@name" /> }
+                @if (v.Filter.Show != DeliveryShow.All) { <input type="hidden" name="show" value="@DeliveriesAddress.Shows.First(s => s.Show == v.Filter.Show).Key" /> }
+                @if (v.Filter.Words is { } typed) { <input type="hidden" name="q" value="@typed" /> }
+                <button type="submit" class="btn btn-secondary">Go</button>
+            </form>
+        </PeriodStore>
+    </div>
+
+    <section class="kpis kpis--row" aria-label="Totals">
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="suppliers" /> Deliveries</div>
+            <div class="kpi-value">@Fmt.Count(v.Report.Rows.Count)</div>
+            <div class="kpi-note">from @Fmt.Count(v.Report.Suppliers) @(v.Report.Suppliers == 1 ? "supplier" : "suppliers")</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="cash_drawer" /> Total cost</div>
+            <div class="kpi-value">@Fmt.Peso(v.Report.Total)</div>
+            <div class="kpi-note">Cancelled deliveries are not counted</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="success" /> Paid</div>
+            <div class="kpi-value">@Fmt.Peso(v.Report.Paid)</div>
+            <div class="kpi-note">@Fmt.Count(v.Report.PaidInFull) paid in full</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label"><Icon Name="warning" /> Still to pay</div>
+            <div class="kpi-value">@Fmt.Peso(v.Report.StillToPay)</div>
+            <div class="kpi-note">@Counted(v.Report.ToPay)</div>
+        </div>
+    </section>
+
+    <section class="card card--table">
+        <div class="toolbar">
+            <form method="get" action="@PortalMenu.Deliveries" class="filters" role="search">
+                @if (v.OwnDates)
+                {
+                    <input type="hidden" name="from" value="@InventoryAddress.Text(v.From)" />
+                    <input type="hidden" name="to" value="@InventoryAddress.Text(v.To)" />
+                }
+                else
+                {
+                    <input type="hidden" name="period" value="@PortalPeriod.Key(v.Period)" />
+                }
+                @if (v.Store is { } at) { <input type="hidden" name="store" value="@at.Id" /> }
+                @if (Here.InOne) { <input type="hidden" name="service" value="@PortalServices.Key(Here.Service!.Value)" /> }
+                else if (v.Services.Count > 0)
+                {
+                    <label for="service" class="sr-only">Service</label>
+                    <select id="service" name="service" class="input" data-submit>
+                        <option value="">All services</option>
+                        @foreach (var s in v.Services) { <option value="@PortalServices.Key(s.Area)" selected="@(v.Service == s.Area)">@s.Name</option> }
+                    </select>
+                }
+                <label for="supplier" class="sr-only">Supplier</label>
+                <select id="supplier" name="supplier" class="input" data-submit>
+                    <option value="">All suppliers</option>
+                    @foreach (var name in Names(v)) { <option value="@name" selected="@string.Equals(name, v.Filter.Supplier, StringComparison.CurrentCultureIgnoreCase)">@name</option> }
+                </select>
+                <label for="show" class="sr-only">Paid</label>
+                <select id="show" name="show" class="input" data-submit>
+                    @foreach (var s in DeliveriesAddress.Shows) { <option value="@s.Key" selected="@(s.Show == v.Filter.Show)">@s.Name</option> }
+                </select>
+                <label for="q" class="sr-only">Search</label>
+                <input id="q" name="q" type="search" class="input" value="@v.Filter.Words" placeholder="Item or delivery number" maxlength="60" />
+                <button type="submit" class="btn btn-secondary">Show</button>
+            </form>
+            <p class="toolbar-note"><strong>@Fmt.Count(v.Report.Rows.Count)</strong> @(v.Report.Rows.Count == 1 ? "delivery" : "deliveries")</p>
+            <a class="btn btn-secondary" href="@("deliveries.csv" + DeliveriesAddress.Query(v))" download><Icon Name="download" /> Excel file</a>
+        </div>
+        @if (v.Report.Rows.Count > 0) { <RowHint What="a delivery" Do="see its items" /> }
+        <div class="table-wrap">
+            <table class="table table--deliveries">
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Supplier</th>
+                        <th scope="col" class="wide">Branch</th>
+                        <th scope="col" class="num wide">Items</th>
+                        <th scope="col" class="num">Total cost</th>
+                        <th scope="col" class="num wide">Still to pay</th>
+                        <th scope="col" class="wide">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (v.Report.Rows.Count == 0)
+                    {
+                        <tr><td colspan="7" class="empty">@(v.Any ? "No delivery matches." : "No deliveries in these dates.")</td></tr>
+                    }
+                    @foreach (var r in v.Report.Rows.Skip((Page - 1) * PortalDeliveriesHandler.PageSize).Take(PortalDeliveriesHandler.PageSize))
+                    {
+                        <tr data-row="@r.Id">
+                            <td class="nowrap"><a class="row-link" href="@Here.To($"deliveries/{r.Id}")" data-popup-link>@Fmt.Day(DateOnly.FromDateTime(r.ReceivedAt.DateTime))</a><div class="muted small">@r.Number</div></td>
+                            <td><strong>@(r.Supplier ?? "No supplier")</strong><div class="muted small">@(r.Reference ?? "No receipt number")</div><div class="narrow muted small">@r.Branch</div></td>
+                            <td class="wide">@r.Branch<div class="muted small">@r.Place</div></td>
+                            <td class="num wide">@Fmt.Count(r.Lines.Count)</td>
+                            <td class="num">@Fmt.Peso(r.Total)<div class="narrow"><Badge Kind="@DeliveriesAddress.Kind(r.Paid)" Text="@r.PaidText" /></div>@if (r.StillToPay > 0 && r.Paid == DeliveryPaid.Partly) { <div class="narrow muted small">@Fmt.Peso(r.StillToPay) to pay</div> }</td>
+                            <td class="num wide">@if (r.StillToPay > 0) { <strong>@Fmt.Peso(r.StillToPay)</strong> @if (r.DueOn is { } due) { <div class="muted small">due @Fmt.Day(due)</div> } } else { <span class="muted">—</span> }</td>
+                            <td class="wide"><Badge Kind="@DeliveriesAddress.Kind(r.Paid)" Text="@r.PaidText" /></td>
+                        </tr>
+                    }
+                </tbody>
+                @if (v.Report.Rows.Count > 0)
+                {
+                    <tfoot>
+                        <tr><th scope="row">Total</th><td></td><td class="wide"></td><td class="wide"></td><td class="num">@Fmt.Peso(v.Report.Total)</td><td class="num wide">@Fmt.Peso(v.Report.StillToPay)</td><td class="wide"></td></tr>
+                    </tfoot>
+                }
+            </table>
+        </div>
+        @if (Pages > 1)
+        {
+            <nav class="pager" aria-label="Pages">
+                <span class="muted small">Page @Page of @Pages</span>
+                @if (Page > 1) { <a class="btn btn-secondary" href="@(PortalMenu.Deliveries + DeliveriesAddress.Query(v, Page - 1))">Previous</a> }
+                @if (Page < Pages) { <a class="btn btn-secondary" href="@(PortalMenu.Deliveries + DeliveriesAddress.Query(v, Page + 1))">Next</a> }
+            </nav>
+        }
+        <p class="muted small">A payment to a supplier clears the oldest delivery first.@(v.Report.Rows.Any(r => r.Paid == DeliveryPaid.Unknown) ? " \"Not recorded\" means the supplier was not picked from your list on the counter, so nobody wrote down whether it was paid." : string.Empty)</p>
+    </section>
+}
+
+@code {
+    private static readonly IReadOnlyList<PortalPeriodKind> Periods = [.. PortalPeriod.Usual, PortalPeriodKind.LastMonth];
+
+    [CascadingParameter]
+    private Task<AuthenticationState> Auth { get; set; } = null!;
+
+    [CascadingParameter]
+    private HttpContext Http { get; set; } = null!;
+
+    [CascadingParameter]
+    private ServiceHere Here { get; set; } = ServiceHere.Whole;
+
+    private PortalDeliveriesView? View { get; set; }
+
+    private int Pages => Math.Max(1, (View!.Report.Rows.Count + PortalDeliveriesHandler.PageSize - 1) / PortalDeliveriesHandler.PageSize);
+
+    private int Page => Math.Min(Address.Page(Http.Request.Query["page"]), Pages);
+
+    protected override async Task OnParametersSetAsync() => View = await Handler.GetAsync((await Auth).User.Actor(), DeliveriesAddress.Read(Http.Request.Query));
+
+    private static string Counted(int count) => $"{Fmt.Count(count)} {(count == 1 ? "delivery" : "deliveries")}";
+
+    /// <summary>The chosen one stays in the list when it has nothing in these dates.</summary>
+    private static IEnumerable<string> Names(PortalDeliveriesView v) =>
+        v.Filter.Supplier is { } chosen && !v.Suppliers.Contains(chosen, StringComparer.CurrentCultureIgnoreCase) ? v.Suppliers.Prepend(chosen) : v.Suppliers;
+
+    private static string Dates(PortalDeliveriesView v)
+    {
+        var last = v.To > v.Today ? v.Today : v.To;
+        return v.From >= last ? Fmt.Day(v.From) : $"{Fmt.Day(v.From)} to {Fmt.Day(last)}";
+    }
+}

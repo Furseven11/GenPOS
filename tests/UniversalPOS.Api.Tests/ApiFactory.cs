@@ -15,6 +15,8 @@ namespace UniversalPOS.Api.Tests;
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly CloudTestDatabase _database = new();
+
+    public CloudTestDatabase Database => _database;
     private ServiceProvider? _support;
 
     /// <summary>The customers' address of QR orders (docs/SPRINT-48.md).</summary>

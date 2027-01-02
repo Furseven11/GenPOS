@@ -76,7 +76,8 @@ public sealed class CloudTestDatabase : IAsyncDisposable
         }
     }
 
-    private async Task ApplyRolesAsync()
+    /// <summary>Runs the real rights file again, as every server update does.</summary>
+    public async Task ApplyRolesAsync()
     {
         using var reader = new StreamReader(typeof(CloudTestDatabase).Assembly.GetManifestResourceStream("db-roles.sql")!);
         var sql = await reader.ReadToEndAsync();

@@ -60,6 +60,7 @@ public static class DependencyInjection
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IUnusedRecords, UnusedRecords>();
         services.AddScoped<IStockRepository, StockRepository>();
+        services.AddScoped<IDeliveryRepository, DeliveryRepository>();
         services.AddScoped<IStockExpiryRepository, StockExpiryRepository>();
         services.AddScoped<IStockDocumentRepository, StockDocumentRepository>();
         services.AddScoped<IStockTransferRepository, StockTransferRepository>();

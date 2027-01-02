@@ -209,6 +209,9 @@ public static class Routes
     public const string ServiceWallets = "servicewallets";
     public const string Reports = "reports";
     public const string InventoryValue = "inventoryvalue";
+    public const string DeliveryReport = "deliveryreport";
+    public const string Delivery = "delivery";
+    public const string DeliveryParameter = "delivery";
     public const string Settings = "settings";
     public const string TodaysMenu = "todaysmenu";
     public const string FoodSettings = "foodsettings";

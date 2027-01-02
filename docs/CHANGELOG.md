@@ -3,6 +3,15 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.54.0, server and owner portal: Delivery report (unreleased) — minor
+
+- *Delivery report*: goods received from suppliers for any dates, with the total cost, what is paid and what is still to pay, and each delivery's items (docs/SPRINT-54.md).
+- Owner portal: in every service after *Receive delivery* and under *Whole business*, for one branch or all, with an Excel file and printing. *Record a payment* opens the supplier.
+- App: a card on top of *Reports*, with the deliveries of every counter of the branch and of the portal, CSV export and printing. Costs show only to people who may see them.
+- Older deliveries are found too: the server reads them from what the counters sent before.
+- Migration `S54_Deliveries` on the device and on the server, only adds. No new package. **Run `deployment/cloud/db-roles.sql` again in the server update, and update the server before the app.**
+- Nothing changes in totals, tax, receipts, series or readings.
+
 ## App 0.53.0, server and owner portal: one pack in several sizes (unreleased) — minor
 
 - A product can have the same pack more than once: "SACK 25 KG" and "SACK 50 KG", each with its own price and barcode, both counted in kilos (docs/SPRINT-53.md).

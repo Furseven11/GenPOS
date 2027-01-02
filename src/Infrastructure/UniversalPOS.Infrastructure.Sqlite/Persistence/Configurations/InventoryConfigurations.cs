@@ -107,6 +107,26 @@ internal sealed class StockExpiryConfiguration : IEntityTypeConfiguration<StockE
     }
 }
 
+/// <summary>The server's copy of every delivery of the branch. No key to the document or device: most are made elsewhere.</summary>
+internal sealed class BranchDeliveryConfiguration : IEntityTypeConfiguration<BranchDelivery>
+{
+    public void Configure(EntityTypeBuilder<BranchDelivery> b)
+    {
+        b.ToTable("branch_deliveries");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Area).HasConversion<int>();
+        b.Property(x => x.Counter).HasMaxLength(100);
+        b.Property(x => x.Number).HasMaxLength(40);
+        b.Property(x => x.Supplier).HasMaxLength(120);
+        b.Property(x => x.Reference).HasMaxLength(100);
+        b.Property(x => x.Notes).HasMaxLength(500);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.BranchId, x.ReceivedAt });
+    }
+}
+
 internal sealed class CostLotConfiguration : IEntityTypeConfiguration<CostLot>
 {
     public void Configure(EntityTypeBuilder<CostLot> b)

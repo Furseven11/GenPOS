@@ -76,6 +76,8 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.Dashboard, typeof(DashboardPage));
         Routing.RegisterRoute(Routes.Reports, typeof(ReportsPage));
         Routing.RegisterRoute(Routes.InventoryValue, typeof(InventoryValuePage));
+        Routing.RegisterRoute(Routes.DeliveryReport, typeof(DeliveryReportPage));
+        Routing.RegisterRoute(Routes.Delivery, typeof(DeliveryPage));
         Routing.RegisterRoute(Routes.Services, typeof(ServicesPage));
         Routing.RegisterRoute(Routes.ServiceWallets, typeof(ServiceWalletsPage));
         Routing.RegisterRoute(Routes.TodaysMenu, typeof(TodaysMenuPage));

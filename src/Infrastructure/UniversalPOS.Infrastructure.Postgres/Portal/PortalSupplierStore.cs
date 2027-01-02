@@ -4,6 +4,7 @@ using UniversalPOS.Application.Abstractions.Portal;
 using UniversalPOS.Domain.Purchasing;
 using UniversalPOS.Infrastructure.Postgres.Persistence;
 using UniversalPOS.Infrastructure.Postgres.Persistence.Records;
+using UniversalPOS.Infrastructure.Postgres.Sync;
 
 namespace UniversalPOS.Infrastructure.Postgres.Portal;
 
@@ -58,6 +59,8 @@ internal sealed class PortalSupplierStore(CloudDbContext db) : IPortalSupplierSt
 
         Add(db, tenantId, storeId, userId, null, number, [line], at);
         await db.SaveChangesAsync(cancellationToken);
+        await CloudDeliveries.SettleAsync(db, tenantId, storeId, line.SupplierId, cancellationToken);
+        await PortalChanges.NotifyAsync(db, tenantId, storeId, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return new PortalStockPosted(number, null);
     }

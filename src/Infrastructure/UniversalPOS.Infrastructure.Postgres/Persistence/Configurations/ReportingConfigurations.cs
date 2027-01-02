@@ -63,6 +63,7 @@ internal sealed class CloudStockMovementConfiguration : IEntityTypeConfiguration
         b.Property(x => x.Type).HasMaxLength(30).IsRequired();
         b.Property(x => x.Reason).HasMaxLength(30);
         b.HasIndex(x => new { x.TenantId, x.BranchId, x.ProductId });
+        b.HasIndex(x => new { x.TenantId, x.DocumentId }).HasFilter("document_id IS NOT NULL"); // the items of a delivery (docs/SPRINT-54.md)
         b.HasIndex(x => new { x.TenantId, x.BranchId, x.Seq }).IsUnique();
     }
 }
@@ -143,6 +144,22 @@ internal sealed class CloudStockExpiryConfiguration : IEntityTypeConfiguration<C
         b.HasIndex(x => new { x.TenantId, x.BranchId, x.Seq }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.BranchId, x.ExpiresOn });
         b.HasIndex(x => new { x.TenantId, x.BranchId, x.ProductId });
+    }
+}
+
+internal sealed class CloudDeliveryConfiguration : IEntityTypeConfiguration<CloudDeliveryRecord>
+{
+    public void Configure(EntityTypeBuilder<CloudDeliveryRecord> b)
+    {
+        b.ToTable("deliveries", CloudDbContext.ReportingSchema);
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Number).HasMaxLength(40);
+        b.Property(x => x.Supplier).HasMaxLength(120);
+        b.Property(x => x.Reference).HasMaxLength(100);
+        b.Property(x => x.Notes).HasMaxLength(500);
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.Seq }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.ReceivedAt });
     }
 }
 

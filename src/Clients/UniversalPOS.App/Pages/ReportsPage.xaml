@@ -23,6 +23,19 @@
                     <controls:AppIcon Grid.Column="2" Name="{x:Static icons:Symbols.ChevronRight}" Size="24" />
                 </Grid>
             </Border>
+            <Border Style="{StaticResource Card}" Padding="14,12" IsVisible="{Binding ShowInventory}" SemanticProperties.Description="Open the Delivery report">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenDeliveriesCommand}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <controls:AppIcon Name="{x:Static icons:Icons.Suppliers}" Size="28" />
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                        <Label Text="Delivery report" FontFamily="InterSemiBold" />
+                        <Label Text="Goods received from suppliers and what is still to pay" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                    <controls:AppIcon Grid.Column="2" Name="{x:Static icons:Symbols.ChevronRight}" Size="24" />
+                </Grid>
+            </Border>
             <Picker Title="Report" ItemsSource="{Binding ReportTitles}" SelectedItem="{Binding SelectedReport, Mode=TwoWay}" />
             <Picker Title="Period" ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod, Mode=TwoWay}" IsVisible="{Binding ShowPeriod}" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding IsCustom}">

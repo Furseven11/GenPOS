@@ -120,6 +120,7 @@
 
     /// <summary>The only branch that owes something, or the only branch.</summary>
     private string? Suggested => View is not { } v ? null
+        : v.Stores.Any(s => s.Id.ToString() == Http.Request.Query["paystore"].ToString()) ? Http.Request.Query["paystore"].ToString()
         : v.Stores.Count == 1 ? v.Stores[0].Id.ToString()
         : v.Balances.Where(b => b.Value > 0).Select(b => b.Key).ToList() is [var one] ? one.ToString() : null;
 

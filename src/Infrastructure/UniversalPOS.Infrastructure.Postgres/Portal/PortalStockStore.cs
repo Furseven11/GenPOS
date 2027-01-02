@@ -273,6 +273,25 @@ internal sealed class PortalStockStore(CloudDbContext db) : IPortalStockStore
             }
         }
 
+        if (post.Type == nameof(StockDocumentType.Delivery))
+        {
+            if (post.ReversalOfId is { } cancelled)
+            {
+                await CloudDeliveries.CancelAsync(db, tenant, store, cancelled, at, cancellationToken);
+            }
+            else
+            {
+                // Nothing in the supplier's account means that it was paid in full.
+                await CloudDeliveries.FileAsync(db, tenant, store, new CloudDeliveryRow(post.Id, null, number, post.Supplier, post.Reference, post.Notes, post.Service, at,
+                    post.Lines.Sum(l => decimal.Round(l.Delta * (l.UnitCost ?? 0), 2, MidpointRounding.AwayFromZero)), post.Lines.Count, 0), cancellationToken);
+            }
+
+            foreach (var supplier in (post.Owed ?? []).Select(o => o.SupplierId).Distinct())
+            {
+                await CloudDeliveries.SettleAsync(db, tenant, store, supplier, cancellationToken);
+            }
+        }
+
         await PortalChanges.NotifyAsync(db, tenant, store, cancellationToken);
         if (post.Units is { Count: > 0 } units)
         {

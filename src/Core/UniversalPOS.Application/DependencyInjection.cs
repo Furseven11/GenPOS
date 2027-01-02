@@ -102,6 +102,7 @@ public static class DependencyInjection
         services.AddScoped<Purchasing.PurchaseOrderHandler>();
         services.AddScoped<Expenses.ExpenseHandler>();
         services.AddScoped<Reports.ReportsHandler>();
+        services.AddScoped<Reports.DeliveryReportHandler>();
         services.AddScoped<Reports.FoodReports>();
         services.AddScoped<Reports.BirReportsHandler>();
 
@@ -209,6 +210,7 @@ public static class DependencyInjection
         services.AddScoped<Portal.PortalModulesHandler>();
         services.AddScoped<Portal.PortalReportsHandler>();
         services.AddScoped<Portal.PortalInventoryHandler>();
+        services.AddScoped<Portal.PortalDeliveriesHandler>();
         services.AddScoped<Portal.PortalProfitHandler>();
         services.AddScoped<Portal.PortalMonthlyExportHandler>();
         services.AddScoped<Portal.PortalItemFilters>();

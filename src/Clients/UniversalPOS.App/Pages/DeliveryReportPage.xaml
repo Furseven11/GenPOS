@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
+             xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
+             x:Class="UniversalPOS.App.Pages.DeliveryReportPage"
+             x:DataType="vm:DeliveryReportViewModel"
+             Title="Delivery report">
+    <ContentPage.Resources>
+        <Style x:Key="ColumnName" TargetType="Label" BasedOn="{StaticResource Caption}">
+            <Setter Property="FontFamily" Value="InterSemiBold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="LineBreakMode" Value="NoWrap" />
+        </Style>
+        <Style x:Key="Figure" TargetType="Label" BasedOn="{StaticResource BaseLabel}">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="HorizontalTextAlignment" Value="End" />
+            <Setter Property="VerticalOptions" Value="Center" />
+            <Setter Property="LineBreakMode" Value="NoWrap" />
+        </Style>
+        <Style x:Key="CardName" TargetType="Label" BasedOn="{StaticResource Caption}">
+            <Setter Property="FontSize" Value="{OnIdiom Phone=12, Default=13}" />
+            <Setter Property="LineBreakMode" Value="NoWrap" />
+        </Style>
+        <Style x:Key="CardFigure" TargetType="Label" BasedOn="{StaticResource BaseLabel}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="LineBreakMode" Value="NoWrap" />
+        </Style>
+        <Style x:Key="CardFigureBold" TargetType="Label" BasedOn="{StaticResource CardFigure}">
+            <Setter Property="FontFamily" Value="InterBold" />
+            <Setter Property="TextColor" Value="{StaticResource Heading}" />
+        </Style>
+
+        <!-- The table on a PC: the same columns as its heading row below. -->
+        <DataTemplate x:Key="TableRow" x:DataType="vm:DeliveryRowView">
+            <Grid ColumnDefinitions="160,*,60,130,130,110" RowDefinitions="*,Auto" ColumnSpacing="12" Padding="12,0" BackgroundColor="{StaticResource CardBackground}"
+                  SemanticProperties.Description="{Binding Supplier}" SemanticProperties.Hint="Opens this delivery">
+                <Grid.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenCommand}" CommandParameter="{Binding Row}" />
+                </Grid.GestureRecognizers>
+                <VerticalStackLayout Padding="0,9">
+                    <Label Text="{Binding Day}" FontFamily="InterSemiBold" FontSize="14" TextColor="{StaticResource Primary}" />
+                    <Label Text="{Binding Number}" Style="{StaticResource Caption}" FontSize="12" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1" Padding="0,9">
+                    <Label Text="{Binding Supplier}" FontFamily="InterSemiBold" FontSize="14" LineBreakMode="TailTruncation" />
+                    <Label Text="{Binding Reference}" Style="{StaticResource Caption}" FontSize="12" LineBreakMode="TailTruncation" />
+                </VerticalStackLayout>
+                <Label Grid.Column="2" Text="{Binding Items}" Style="{StaticResource Figure}" />
+                <Label Grid.Column="3" Text="{Binding Total}" Style="{StaticResource Figure}" IsVisible="{Binding ShowsCost}" />
+                <VerticalStackLayout Grid.Column="4" VerticalOptions="Center" IsVisible="{Binding ShowsCost}">
+                    <Label Text="{Binding StillToPay}" Style="{StaticResource Figure}" />
+                    <Label Text="{Binding Due}" Style="{StaticResource Caption}" FontSize="12" HorizontalTextAlignment="End" IsVisible="{Binding HasDue}" />
+                </VerticalStackLayout>
+                <controls:PaidBadge Grid.Column="5" Paid="{Binding Paid}" VerticalOptions="Center" />
+                <BoxView Grid.Row="1" Grid.ColumnSpan="6" HeightRequest="1" Color="{StaticResource CardBorder}" Margin="-12,0" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- Phones and the Z108. -->
+        <DataTemplate x:Key="DeliveryCard" x:DataType="vm:DeliveryRowView">
+            <ContentView Padding="0,0,0,8">
+                <Border Style="{StaticResource Card}" Padding="14,12" SemanticProperties.Description="{Binding Supplier}" SemanticProperties.Hint="Opens this delivery">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding OpenCommand}" CommandParameter="{Binding Row}" />
+                    </Border.GestureRecognizers>
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout>
+                                <Label Text="{Binding Supplier}" FontFamily="InterSemiBold" />
+                                <Label Text="{Binding DayAndNumber}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <controls:PaidBadge Grid.Column="1" Paid="{Binding Paid}" VerticalOptions="Start" />
+                        </Grid>
+                        <Grid ColumnDefinitions="5*,9*,9*" ColumnSpacing="4">
+                            <VerticalStackLayout>
+                                <Label Text="Items" Style="{StaticResource CardName}" />
+                                <Label Text="{Binding Items}" Style="{StaticResource CardFigure}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" IsVisible="{Binding ShowsCost}">
+                                <Label Text="Total cost" Style="{StaticResource CardName}" />
+                                <Label Text="{Binding Total}" Style="{StaticResource CardFigureBold}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="2" IsVisible="{Binding ShowsCost}">
+                                <Label Text="Still to pay" Style="{StaticResource CardName}" />
+                                <Label Text="{Binding StillToPay}" Style="{StaticResource CardFigureBold}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+            </ContentView>
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <Grid x:Name="Body" RowDefinitions="Auto,Auto,Auto,*" Padding="{OnIdiom Phone='12,10', Default=24}" MaximumWidthRequest="1280">
+        <!-- The search stays where it is: inside the list it would lose the keyboard whenever the rows change. -->
+        <controls:EvenGrid MinColumnWidth="320" MaxColumns="2" Padding="0,0,0,10">
+            <Label Text="{Binding Heading}" Style="{StaticResource Title}" VerticalOptions="Center" />
+            <SearchBar Text="{Binding SearchText}" Placeholder="Item or delivery number" />
+        </controls:EvenGrid>
+        <!-- The page moves this part into the list on phones and the Z108. -->
+        <ContentView x:Name="TopPlace" Grid.Row="1">
+            <VerticalStackLayout x:Name="Top" Spacing="10" Padding="0,0,0,12">
+                <controls:EvenGrid MinColumnWidth="130" MaxColumns="3">
+                    <Picker Title="Period" ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod, Mode=TwoWay}" />
+                    <Picker Title="Supplier" ItemsSource="{Binding Suppliers}" SelectedItem="{Binding SelectedSupplier, Mode=TwoWay}" />
+                    <ContentView IsVisible="{OnIdiom Desktop=True, Default=False}">
+                        <Picker Title="Paid" ItemsSource="{Binding Shows}" SelectedItem="{Binding SelectedShow, Mode=TwoWay}" IsVisible="{Binding ShowsCost}" />
+                    </ContentView>
+                </controls:EvenGrid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding IsCustom}">
+                    <VerticalStackLayout>
+                        <Label Text="From" Style="{StaticResource Caption}" />
+                        <controls:DateField Value="{Binding FromDate}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1">
+                        <Label Text="To" Style="{StaticResource Caption}" />
+                        <controls:DateField Value="{Binding ToDate}" />
+                    </VerticalStackLayout>
+                </Grid>
+                <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" IsVisible="{Binding HasError}" />
+                <Label Text="{Binding InfoMessage}" IsVisible="{Binding HasInfo}" Style="{StaticResource Caption}" />
+                <Border Style="{StaticResource Card}" Padding="14,12" IsVisible="{Binding IsLoaded}">
+                    <controls:EvenGrid MinColumnWidth="260" MaxColumns="2" Gap="12">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="{Binding TotalTitle}" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding TotalText}" Style="{StaticResource BigNumber}" />
+                            <Label Text="{Binding CountText}" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding OwedText}" Style="{StaticResource Caption}" IsVisible="{Binding HasOwedText}" />
+                        </VerticalStackLayout>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" VerticalOptions="Center">
+                            <Button Text="Export CSV" Style="{StaticResource SecondaryButton}" Command="{Binding ExportCommand}" IsEnabled="{Binding IsNotBusy}" />
+                            <Button Grid.Column="1" Text="Print" Style="{StaticResource SecondaryButton}" Command="{Binding PrintCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        </Grid>
+                    </controls:EvenGrid>
+                </Border>
+            </VerticalStackLayout>
+        </ContentView>
+        <Grid x:Name="Columns" Grid.Row="2" IsVisible="False" ColumnDefinitions="160,*,60,130,130,110" ColumnSpacing="12" Padding="12,10" BackgroundColor="{StaticResource SoftBackground}">
+            <Label Text="Date" Style="{StaticResource ColumnName}" />
+            <Label Grid.Column="1" Text="Supplier" Style="{StaticResource ColumnName}" />
+            <Label Grid.Column="2" Text="Items" Style="{StaticResource ColumnName}" HorizontalTextAlignment="End" />
+            <Label Grid.Column="3" Text="Total cost" Style="{StaticResource ColumnName}" HorizontalTextAlignment="End" IsVisible="{Binding ShowsCost}" />
+            <Label Grid.Column="4" Text="Still to pay" Style="{StaticResource ColumnName}" HorizontalTextAlignment="End" IsVisible="{Binding ShowsCost}" />
+            <Label Grid.Column="5" Text="Status" Style="{StaticResource ColumnName}" IsVisible="{Binding ShowsCost}" />
+        </Grid>
+        <CollectionView x:Name="List" Grid.Row="3" ItemsSource="{Binding Rows}" SelectionMode="None">
+            <CollectionView.EmptyView>
+                <Label Text="{Binding EmptyText}" Style="{StaticResource Caption}" Padding="8" />
+            </CollectionView.EmptyView>
+        </CollectionView>
+        <controls:SkeletonList Grid.Row="3" VerticalOptions="Center" IsLoading="{Binding IsBusy}" ItemCount="{Binding Rows.Count}" Rows="4" />
+    </Grid>
+</ContentPage>

@@ -971,3 +971,17 @@ button.switch[aria-checked="true"]::after { transform: translateX(16px); }
   .table--inventory td[data-label="Value"] { grid-column: span 3; font-weight: 600; }
   .table--inventory tfoot tr { display: flex; justify-content: space-between; padding-top: var(--tm-space-3); }
 }
+
+/* The Delivery report (docs/SPRINT-54.md): one delivery, on its page, in the pop-up and on paper. */
+.table--deliveries td { vertical-align: middle; }
+.table--deliveries td:first-child, .table--deliveries .wide { white-space: nowrap; }
+.delivery .facts { margin-top: var(--tm-space-5); }
+.delivery > .form-foot { justify-content: flex-end; }
+.delivery .popup-delete { margin-right: auto; align-self: center; font-size: var(--tm-text-sm); font-weight: 600; }
+@media print {
+  .sidebar, .topbar, .skip-link, .back, .button-row, .popup-close, .toast { display: none !important; }
+  body:has(dialog[open]) .shell { display: none; }
+  .main, .content { margin: 0; padding: 0; }
+  dialog[open].popup { position: static; inset: auto; margin: 0; width: 100%; height: auto; max-width: none; max-height: none; border: 0; box-shadow: none; overflow: visible; }
+  .popup-frame, .popup-body { display: block; max-height: none; overflow: visible; }
+}
