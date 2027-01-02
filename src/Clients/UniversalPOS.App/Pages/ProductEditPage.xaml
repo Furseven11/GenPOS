@@ -88,13 +88,17 @@
                             <Label Text="What one costs you (blank = same as now)" Style="{StaticResource Caption}" />
                             <Entry Text="{Binding AddCost}" Placeholder="0.00" Keyboard="Numeric" />
                         </VerticalStackLayout>
+                        <VerticalStackLayout IsVisible="{Binding AddHasDate}">
+                            <Label Text="Expires (optional)" Style="{StaticResource Caption}" />
+                            <controls:DateField Value="{Binding AddExpires}" IsOptional="True" Placeholder="Choose the date on the pack" />
+                        </VerticalStackLayout>
                         <controls:SerialBoxView BindingContext="{Binding AddSerials}" />
                         <Button Text="Save stock" Command="{Binding AddStockCommand}" IsEnabled="{Binding IsNotBusy}" />
                         <Label Text="From a supplier, or several items at once? Use Stock, Receive delivery." Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Button Text="Correct stock" Style="{StaticResource SecondaryButton}" Command="{Binding CorrectStockCommand}" IsVisible="{Binding CanAdjust}" />
-                        <Button Grid.Column="1" Text="Stock history" Style="{StaticResource SecondaryButton}" Command="{Binding OpenStockCommand}" />
+                        <Button Grid.Column="1" Text="History, dates" Style="{StaticResource SecondaryButton}" Command="{Binding OpenStockCommand}" />
                     </Grid>
                     <Button Text="Move to another service" Style="{StaticResource SecondaryButton}" Command="{Binding MoveStockCommand}" IsVisible="{Binding CanMove}" />
                 </VerticalStackLayout>

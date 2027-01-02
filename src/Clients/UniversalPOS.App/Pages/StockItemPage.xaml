@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage ControlTemplate="{StaticResource AppChrome}" xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:UniversalPOS.App.Controls"
              xmlns:vm="clr-namespace:UniversalPOS.App.ViewModels"
              x:Class="UniversalPOS.App.Pages.StockItemPage"
              x:DataType="vm:StockItemViewModel"
              Title="Stock item">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="700">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="{OnIdiom Phone=16, Default=24}" RowSpacing="12" MaximumWidthRequest="700">
         <Label Text="{Binding Heading}" Style="{StaticResource Title}" />
         <VerticalStackLayout Grid.Row="1" Spacing="4">
             <Label Text="{Binding OnHandLine}" FontAttributes="Bold" />
@@ -19,12 +20,66 @@
             <Entry Grid.Row="1" Text="{Binding ReorderLevel}" Placeholder="No warning" Keyboard="Numeric" />
             <Button Grid.Row="1" Grid.Column="1" Text="Save" Command="{Binding SaveReorderLevelCommand}" IsEnabled="{Binding IsNotBusy}" />
         </Grid>
-        <VerticalStackLayout Grid.Row="3">
-            <Label Text="History" FontFamily="InterSemiBold" TextColor="{StaticResource Heading}" />
-            <Label Text="Newest first. Tap a line to open it." Style="{StaticResource Caption}" />
-        </VerticalStackLayout>
-        <CollectionView Grid.Row="4" ItemsSource="{Binding History}" SelectionMode="Single"
+        <CollectionView Grid.Row="3" ItemsSource="{Binding History}" SelectionMode="Single"
                         SelectedItem="{Binding SelectedMovement, Mode=TwoWay}" SelectionChangedCommand="{Binding OpenMovementCommand}">
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="12" Padding="0,0,0,4">
+                    <Border Style="{StaticResource Card}" IsVisible="{Binding ShowDates}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Expiration dates" Style="{StaticResource SectionTitle}" />
+                            <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Dates}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ExpiringRow">
+                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                            <VerticalStackLayout VerticalOptions="Center">
+                                                <Label Text="{Binding Title}" FontFamily="InterSemiBold" />
+                                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                            </VerticalStackLayout>
+                                            <ContentView Grid.Column="1" VerticalOptions="Center">
+                                                <Border Style="{StaticResource Badge}" BackgroundColor="{StaticResource SuccessSoft}">
+                                                    <Border.Triggers>
+                                                        <DataTrigger TargetType="Border" Binding="{Binding IsExpired}" Value="True"><Setter Property="BackgroundColor" Value="{StaticResource DangerSoft}" /></DataTrigger>
+                                                        <DataTrigger TargetType="Border" Binding="{Binding IsSoon}" Value="True"><Setter Property="BackgroundColor" Value="{StaticResource WarningSoft}" /></DataTrigger>
+                                                    </Border.Triggers>
+                                                    <Label Text="{Binding Badge}" Style="{StaticResource BadgeText}" TextColor="{StaticResource SuccessText}">
+                                                        <Label.Triggers>
+                                                            <DataTrigger TargetType="Label" Binding="{Binding IsExpired}" Value="True"><Setter Property="TextColor" Value="{StaticResource Danger}" /></DataTrigger>
+                                                            <DataTrigger TargetType="Label" Binding="{Binding IsSoon}" Value="True"><Setter Property="TextColor" Value="{StaticResource WarningText}" /></DataTrigger>
+                                                        </Label.Triggers>
+                                                    </Label>
+                                                </Border>
+                                            </ContentView>
+                                            <Button Grid.Column="2" Text="Change" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="44" Padding="12,4" FontSize="15" VerticalOptions="Center"
+                                                    IsVisible="{Binding CanChange}" CommandParameter="{Binding .}" SemanticProperties.Description="{Binding Detail, StringFormat='Change {0}'}"
+                                                    Command="{Binding ChangeDateCommand, Source={RelativeSource AncestorType={x:Type vm:StockItemViewModel}}, x:DataType=vm:StockItemViewModel}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding HasUndated}">
+                                <VerticalStackLayout VerticalOptions="Center">
+                                    <Label Text="{Binding UndatedText}" FontFamily="InterSemiBold" />
+                                    <Label Text="No date yet" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="1" Text="Add date" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="44" Padding="12,4" FontSize="15"
+                                        Command="{Binding OpenAddDateCommand}" IsVisible="{Binding CanAdjust}" />
+                            </Grid>
+                            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsAddingDate}">
+                                <Label Text="{Binding BaseUnitCode, StringFormat='How many {0} have this date'}" Style="{StaticResource Caption}" />
+                                <Entry Text="{Binding DateQuantity}" Keyboard="Numeric" />
+                                <Label Text="Date on the pack" Style="{StaticResource Caption}" />
+                                <controls:DateField Value="{Binding DateValue}" IsOptional="True" />
+                                <Button Text="Save date" Command="{Binding SaveDateCommand}" IsEnabled="{Binding IsNotBusy}" />
+                            </VerticalStackLayout>
+                            <Label Text="Worked out as if the oldest date is sold first." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <VerticalStackLayout>
+                        <Label Text="History" FontFamily="InterSemiBold" TextColor="{StaticResource Heading}" />
+                        <Label Text="Newest first. Tap a line to open it." Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </CollectionView.Header>
             <CollectionView.EmptyView>
                 <Label Text="No stock movements yet." Style="{StaticResource Caption}" Padding="8" />
             </CollectionView.EmptyView>

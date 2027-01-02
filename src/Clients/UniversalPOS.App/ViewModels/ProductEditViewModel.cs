@@ -234,11 +234,19 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     [ObservableProperty]
     public partial string AddCost { get; set; } = string.Empty;
 
+    /// <summary>The expiration date on the pack; blank when there is none.</summary>
+    [ObservableProperty]
+    public partial string AddExpires { get; set; } = string.Empty;
+
+    /// <summary>Goods with serial numbers don't expire.</summary>
+    public bool AddHasDate => !ShowGadget;
+
     public SerialBox AddSerials { get; } = new();
 
     [RelayCommand]
     private void OpenAddStock()
     {
+        OnPropertyChanged(nameof(AddHasDate));
         IsAdding = !IsAdding;
         IsPricing = false;
         if (IsAdding && ShowGadget && SerialKindIndex > 0)
@@ -291,13 +299,14 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
         var serials = AddSerials.IsOn ? AddSerials.Texts : null;
         var saved = await RunAsync((sp, approvalId) => sp.GetRequiredService<InventoryHandler>()
-            .AddStockAsync(new AddStockCommand(id, unit.Id, quantity, cost, serials, approvalId, _service)));
+            .AddStockAsync(new AddStockCommand(id, unit.Id, quantity, cost, serials, approvalId, _service,
+                AddHasDate ? ExpiryText.Read(AddExpires) : null)));
         if (saved is null)
         {
             return;
         }
 
-        AddQuantity = AddCost = string.Empty;
+        AddQuantity = AddCost = AddExpires = string.Empty;
         AddSerials.Close();
         IsAdding = false;
         await LoadStockAsync();

@@ -86,6 +86,12 @@ public sealed class ExpiryHandler(IAuthorizationService authorization, ExpiryBoo
         return new ExpiryList(rows, days);
     }
 
+    public async Task<int> WarnDaysAsync(CancellationToken cancellationToken = default)
+    {
+        authorization.RequireSignedIn();
+        return WarnDays(await settings.GetAsync(AppSettingKeys.StockExpiryDays, cancellationToken));
+    }
+
     public async Task<ItemExpiries> OfItemAsync(Guid productId, BusinessArea? area = null, CancellationToken cancellationToken = default)
     {
         var actor = await authorization.EnsureAsync(Permissions.InventoryView, null, cancellationToken);

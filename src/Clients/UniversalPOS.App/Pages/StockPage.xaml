@@ -15,7 +15,7 @@
             <Picker Grid.Column="1" Title="Show" WidthRequest="220" IsVisible="{OnIdiom Desktop=True, Default=False}" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter, Mode=TwoWay}" />
             <Button Grid.Column="1" Text="{x:Static icons:Symbols.FilterList}" FontFamily="{x:Static icons:Symbols.FontFamily}" FontSize="26" Padding="0" WidthRequest="48"
                     Style="{StaticResource SecondaryButton}" Command="{Binding ToggleFilterCommand}" IsVisible="{OnIdiom Desktop=False, Default=True}" AutomationId="Filter"
-                    SemanticProperties.Description="Filter" SemanticProperties.Hint="Low or out of stock, and categories">
+                    SemanticProperties.Description="Filter" SemanticProperties.Hint="Low or out of stock, expiring soon, and categories">
                 <Button.Triggers>
                     <DataTrigger TargetType="Button" Binding="{Binding IsFiltered}" Value="True">
                         <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
@@ -34,7 +34,7 @@
             <Label Text="{Binding Summary}" Style="{StaticResource Caption}" />
             <Label Text="{Binding FreshText}" Style="{StaticResource Caption}" IsVisible="{Binding HasFreshText}" />
         </VerticalStackLayout>
-        <CollectionView Grid.Row="4" ItemsSource="{Binding Items}" SelectionMode="Single"
+        <CollectionView Grid.Row="4" ItemsSource="{Binding Items}" SelectionMode="Single" IsVisible="{Binding IsNormalList}"
                         SelectedItem="{Binding SelectedItem, Mode=TwoWay}" SelectionChangedCommand="{Binding OpenSelectedCommand}">
             <CollectionView.Header>
                 <!-- What can be done with stock; it slides away with the list, so a small screen keeps its rows. -->
@@ -67,6 +67,52 @@
                                 IsVisible="{Binding CanAdd}" CommandParameter="{Binding .}" SemanticProperties.Description="{Binding Title, StringFormat='Add stock of {0}'}"
                                 Command="{Binding AddCommand, Source={RelativeSource AncestorType={x:Type vm:StockViewModel}}, x:DataType=vm:StockViewModel}" />
                         <Label Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding Others}" Style="{StaticResource Caption}" TextColor="{StaticResource Primary}" IsVisible="{Binding HasOthers}" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <!-- Expiring soon: the same place, its own rows. -->
+        <CollectionView Grid.Row="4" ItemsSource="{Binding Expiring}" IsVisible="{Binding IsExpiringList}">
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="6" Padding="0,2,0,8">
+                    <Label Text="How many are left is worked out as if the oldest date is sold first. Check the shelf before you take anything out." Style="{StaticResource Caption}" />
+                    <Grid ColumnDefinitions="Auto,64,*,Auto" ColumnSpacing="8" IsVisible="{Binding CanAdjust}">
+                        <Label Text="Warn me" VerticalOptions="Center" />
+                        <Entry Grid.Column="1" Text="{Binding WarnDays}" Keyboard="Numeric" MaxLength="3" HorizontalTextAlignment="Center" SemanticProperties.Description="Days before the date" />
+                        <Label Grid.Column="2" Text="days before" VerticalOptions="Center" />
+                        <Button Grid.Column="3" Text="Save" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="44" Padding="14,4" Command="{Binding SaveWarnDaysCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.EmptyView>
+                <Label Text="{Binding NothingExpires}" Style="{StaticResource Caption}" Padding="8" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ExpiringRow">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="8,8" BackgroundColor="Transparent">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer CommandParameter="{Binding .}"
+                                                  Command="{Binding OpenExpiringCommand, Source={RelativeSource AncestorType={x:Type vm:StockViewModel}}, x:DataType=vm:StockViewModel}" />
+                        </Grid.GestureRecognizers>
+                        <VerticalStackLayout VerticalOptions="Center" Spacing="2">
+                            <Label Text="{Binding Title}" FontFamily="InterSemiBold" />
+                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                            <Border Style="{StaticResource Badge}" BackgroundColor="{StaticResource SuccessSoft}">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsExpired}" Value="True"><Setter Property="BackgroundColor" Value="{StaticResource DangerSoft}" /></DataTrigger>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsSoon}" Value="True"><Setter Property="BackgroundColor" Value="{StaticResource WarningSoft}" /></DataTrigger>
+                                </Border.Triggers>
+                                <Label Text="{Binding Badge}" Style="{StaticResource BadgeText}" TextColor="{StaticResource SuccessText}">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsExpired}" Value="True"><Setter Property="TextColor" Value="{StaticResource Danger}" /></DataTrigger>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsSoon}" Value="True"><Setter Property="TextColor" Value="{StaticResource WarningText}" /></DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                            </Border>
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="Take out" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="44" Padding="14,4" FontSize="15" VerticalOptions="Center"
+                                IsVisible="{Binding CanChange}" CommandParameter="{Binding .}" SemanticProperties.Description="{Binding Title, StringFormat='Take {0} out of stock'}"
+                                Command="{Binding TakeOutCommand, Source={RelativeSource AncestorType={x:Type vm:StockViewModel}}, x:DataType=vm:StockViewModel}" />
                     </Grid>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
