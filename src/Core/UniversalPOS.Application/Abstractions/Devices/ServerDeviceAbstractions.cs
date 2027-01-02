@@ -67,6 +67,9 @@ public interface ICloudDeviceStore
 
     void Add(DeviceNonce nonce);
 
+    /// <summary>Removes this device's spent and expired challenge rows so the table can't grow without bound.</summary>
+    Task PruneNoncesAsync(Guid deviceId, DateTimeOffset now, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<DeviceListItem>> ListDevicesAsync(CancellationToken cancellationToken = default);
 }
 
