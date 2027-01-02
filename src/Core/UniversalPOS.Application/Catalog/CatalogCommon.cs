@@ -29,6 +29,9 @@ public static class CatalogEvents
 /// </summary>
 public static class SeedIds
 {
+    /// <summary>The same id on every counter and on the portal, so a unit made in two places is one unit.</summary>
+    public static Guid Unit(Guid tenantId, string code) => For(tenantId, "unit:" + code);
+
     public static Guid For(Guid tenantId, string name)
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{tenantId:N}/{name}"));

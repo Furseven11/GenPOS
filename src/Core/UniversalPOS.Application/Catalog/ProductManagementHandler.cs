@@ -305,8 +305,27 @@ public sealed class ProductManagementHandler(
             throw new ValidationException($"{baseUnit.Code} allows at most {baseUnit.DecimalPlaces} decimal places.");
         }
 
-        Rule(() => product.AddPackSize(unit.Id, quantity, clock.UtcNow));
-        await SaveAsync(actor, product, "product.pack_size_added", new { unit.Code, QuantityInBase = quantity.Value }, null, cancellationToken);
+        var now = clock.UtcNow;
+        UnitOfMeasure? made = null;
+        if (baseUnit is not null)
+        {
+            // A second size of the same pack gets a unit of its own (docs/SPRINT-53.md).
+            var pack = Rule(() => PackSizes.For(unit.Words, baseUnit.Words, quantity.Value, product.Units.Select(u => (u.UnitId, u.QuantityInBase.Value)).ToList(),
+                unitList.Select(u => u.Words).ToList(), code => SeedIds.Unit(actor.TenantId, code)));
+            unit = pack.IsNew ? made = Rule(() => new UnitOfMeasure(pack.Id, actor.TenantId, pack.Code, pack.Name, 0, now, actor.UserId)) : unitList.First(u => u.Id == pack.Id);
+        }
+
+        Rule(() => product.AddPackSize(unit.Id, quantity, now));
+        await unitOfWork.ExecuteAsync(async ct =>
+        {
+            if (made is not null)
+            {
+                units.Add(made);
+                await outbox.EnqueueAsync(CatalogEvents.UnitUpserted, "unit", made.Id, CatalogPayloads.Unit(made), ct);
+            }
+
+            await WriteAsync(actor, product, "product.pack_size_added", new { Code = unit.Label, QuantityInBase = quantity.Value }, null, ct);
+        }, cancellationToken);
     }
 
     public async Task RemovePackSizeAsync(RemovePackSizeCommand command, CancellationToken cancellationToken = default)
@@ -438,11 +457,13 @@ public sealed class ProductManagementHandler(
     }
 
     private Task SaveAsync(Actor actor, Product product, string action, object values, object? old, CancellationToken cancellationToken) =>
-        unitOfWork.ExecuteAsync(async ct =>
-        {
-            await outbox.EnqueueAsync(CatalogEvents.ProductUpdated, "product", product.Id, CatalogPayloads.Product(product), ct);
-            await auditLog.AppendAsync(Audit(actor, action, "product", product.Id, values, old), ct);
-        }, cancellationToken);
+        unitOfWork.ExecuteAsync(ct => WriteAsync(actor, product, action, values, old, ct), cancellationToken);
+
+    private async Task WriteAsync(Actor actor, Product product, string action, object values, object? old, CancellationToken ct)
+    {
+        await outbox.EnqueueAsync(CatalogEvents.ProductUpdated, "product", product.Id, CatalogPayloads.Product(product), ct);
+        await auditLog.AppendAsync(Audit(actor, action, "product", product.Id, values, old), ct);
+    }
 
     private static object Snapshot(Product p) => new
     {

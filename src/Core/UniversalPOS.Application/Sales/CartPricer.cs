@@ -165,7 +165,7 @@ public sealed partial class CartPricer(
             var agreed = AgreedPrice(extras, cart, i, product, qty);
             if (retail is null && addOnPrice is null && agreed is null)
             {
-                throw new ValidationException($"{product.Name} has no price for {unit.Code}. Set one on the product screen.");
+                throw new ValidationException($"{product.Name} has no price for {product.UnitLabel(unit.Id, unitMap)}. Set one on the product screen.");
             }
 
             var fixedAmount = addOnPrice ?? agreed;
@@ -245,7 +245,7 @@ public sealed partial class CartPricer(
             var tracks = product.Type == ProductType.Stock;
             var unitCost = tracks && balances.TryGetValue(product.Id, out var b) ? b.AverageCost : Money.Zero;
             var name = isSize ? $"{product.ReceiptName} ({unit.Name})" : product.ReceiptName;
-            drafts.Add(new SaleLineDraft(product.Id, product.Sku, name, unit.Id, unit.Code, qty,
+            drafts.Add(new SaleLineDraft(product.Id, product.Sku, name, unit.Id, product.UnitLabel(unit.Id, unitMap), qty,
                 new Quantity(qty.Value * product.QuantityInBase(unit.Id).Value), price, listPrice, source, discount, product.TaxCategoryId,
                 category?.Kind ?? TaxKind.Vat, rate, tracks, unitCost, product.ScPwdQualified, product.Bnpc, product.Returnable,
                 string.IsNullOrEmpty(lineNote) ? null : lineNote, input.AddOnOf + 1, picked ? input.Picks : null, MealName: mealName,
@@ -255,7 +255,7 @@ public sealed partial class CartPricer(
             var choices = product.Units
                 .OrderBy(u => u.QuantityInBase)
                 .Where(u => unitMap.ContainsKey(u.UnitId))
-                .Select(u => new UnitChoice(u.UnitId, unitMap[u.UnitId].Code, u.QuantityInBase.Value, unitMap[u.UnitId].DecimalPlaces))
+                .Select(u => new UnitChoice(u.UnitId, product.UnitLabel(u.UnitId, unitMap), u.QuantityInBase.Value, unitMap[u.UnitId].DecimalPlaces))
                 .ToList();
             meta.Add((input, product, unit, BreakHint(active.Count == 0 ? active : PriceBreaks.Cheaper(active, retail!.Amount)), choices, active));
         }
@@ -538,8 +538,8 @@ public sealed partial class CartPricer(
         if (!unit.Allows(qty))
         {
             throw new ValidationException(unit.DecimalPlaces == 0
-                ? $"{product.Name}: {unit.Code} is sold in whole numbers."
-                : $"{product.Name}: {unit.Code} takes at most {unit.DecimalPlaces} decimals.");
+                ? $"{product.Name}: {unit.Label} is sold in whole numbers."
+                : $"{product.Name}: {unit.Label} takes at most {unit.DecimalPlaces} decimals.");
         }
 
         return qty;

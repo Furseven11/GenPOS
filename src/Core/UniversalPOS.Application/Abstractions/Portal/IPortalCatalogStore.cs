@@ -122,8 +122,7 @@ public interface IPortalCatalogStore
 
     Task<IReadOnlyList<PortalNamed>> CategoriesAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
-    /// <summary>Unit codes by id.</summary>
-    Task<IReadOnlyDictionary<Guid, string>> UnitsAsync(Guid tenantId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyDictionary<Guid, UnitWords>> UnitsAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PortalPriceList>> PriceListsAsync(Guid tenantId, CancellationToken cancellationToken = default);
 

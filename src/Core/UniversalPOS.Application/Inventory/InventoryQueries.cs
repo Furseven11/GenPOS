@@ -154,7 +154,7 @@ public sealed class InventoryQueries(
         var result = await stock.QueryStockAsync(new StockQuery(actor.TenantId, actor.BranchId, text, wanted, status, MaxRows,
                 await areas.FilterAsync(actor.TenantId, area, cancellationToken), lowFirst),
             cancellationToken);
-        var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
+        var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Label);
         var others = await OthersAsync(actor, area, result.Rows.Select(r => r.Item).ToList(), unitCodes, cancellationToken);
         var rows = result.Rows.Select(r => new StockRow(r.Item.ProductId, r.Item.Sku, r.Item.Name,
                 unitCodes.GetValueOrDefault(r.Item.BaseUnitId, "?"), r.OnHand, OnHandText(r.Item, r.OnHand, unitCodes),
@@ -182,7 +182,7 @@ public sealed class InventoryQueries(
         var items = await stock.ListStockItemsAsync(actor.TenantId, productIds, cancellationToken);
         var balances = (await stock.ListBalancesAsync(actor.BranchId, productIds, cancellationToken)).ToLookup(b => b.ProductId);
         var active = await areas.ActiveAsync(actor.TenantId, cancellationToken);
-        var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
+        var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Label);
         return items.ToDictionary(i => i.ProductId, i =>
         {
             var b = Total(balances[i.ProductId].Where(x => area is null || x.Area == ServiceRules.Place(area, i.Areas, active)));
@@ -198,7 +198,7 @@ public sealed class InventoryQueries(
         var product = (await stock.ListStockItemsAsync(actor.TenantId, [productId], cancellationToken)).SingleOrDefault()
             ?? throw new ValidationException("This is not an active stock item.");
 
-        var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
+        var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Label);
         BusinessArea? place = area is null ? null : ServiceRules.Place(area, product.Areas, await areas.ActiveAsync(actor.TenantId, cancellationToken));
         var balances = await stock.ListBalancesAsync(actor.BranchId, [productId], cancellationToken);
         var row = Row(product, Total(balances.Where(b => place is null || b.Area == place)), unitCodes, showCost);
@@ -281,7 +281,7 @@ public sealed class InventoryQueries(
             throw new ValidationException("Document not found.");
         }
 
-        var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
+        var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Label);
         var productIds = d.Lines.Select(l => l.ProductId).ToHashSet();
         var byId = (await stock.ListStockItemsAsync(actor.TenantId, productIds, cancellationToken))
             .ToDictionary(p => p.ProductId, p => (p.Sku, p.Name, p.BaseUnitId));
@@ -320,7 +320,7 @@ public sealed class InventoryQueries(
         var active = await areas.ActiveAsync(actor.TenantId, cancellationToken);
         var lists = await areas.FilterAsync(actor.TenantId, area, cancellationToken);
         var moved = (await stock.ListBalancesAsync(actor.BranchId, null, cancellationToken)).Where(b => b.MovementCount > 0).Select(b => (b.ProductId, b.Area)).ToHashSet();
-        var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Code);
+        var unitCodes = (await units.ListAsync(actor.TenantId, cancellationToken)).ToDictionary(u => u.Id, u => u.Label);
         return (await stock.ListStockItemsAsync(actor.TenantId, null, cancellationToken, actor.BranchId))
             .Where(p => lists is null || lists.Includes(p.Areas))
             .Where(p => !moved.Contains((p.ProductId, ServiceRules.Place(area, p.Areas, active))))

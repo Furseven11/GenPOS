@@ -116,7 +116,7 @@ else if (View is { } v)
                             <select name="unit" class="input">
                                 @foreach (var u in v.Units)
                                 {
-                                    <option value="@u.UnitId" selected="@Chosen("unit", u.UnitId.ToString())">@u.Code@(u.Factor == 1 ? string.Empty : $" of {FormNumbers.Text(u.Factor)} {unit}")</option>
+                                    <option value="@u.UnitId" selected="@Chosen("unit", u.UnitId.ToString())">@(u.Factor == 1 ? u.Code : Domain.Catalog.PackSizes.WithSize(u.Code, u.Factor, unit))</option>
                                 }
                             </select>
                         </label>

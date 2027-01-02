@@ -318,7 +318,7 @@ public sealed class TillService(
 
                         if (active.Count > 0)
                         {
-                            hint = $"{unitMap.GetValueOrDefault(u.UnitId)?.Code} {CartPricer.BreakHint(active)}";
+                            hint = $"{p.UnitLabel(u.UnitId, unitMap)} {CartPricer.BreakHint(active)}";
                             break;
                         }
                     }

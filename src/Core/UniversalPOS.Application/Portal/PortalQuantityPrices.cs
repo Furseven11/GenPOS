@@ -33,23 +33,23 @@ internal static class PortalQuantityPrices
         IReadOnlyList<ActiveBreak> breaks;
         try
         {
-            breaks = PriceBreaks.Checked(lines.Select(l => new TypedBreak(l.From, l.Price, l.Bundle)), unit.Code, unit.DecimalPlaces);
+            breaks = PriceBreaks.Checked(lines.Select(l => new TypedBreak(l.From, l.Price, l.Bundle)), unit.Label, unit.DecimalPlaces);
         }
         catch (DomainException ex)
         {
-            throw new PortalCatalogException($"Quantity prices for {unit.Code}: {ex.Message}");
+            throw new PortalCatalogException($"Quantity prices for {unit.Label}: {ex.Message}");
         }
 
         if (price is { } normal && breaks.FirstOrDefault(b => !b.IsBelow(new Money(normal))) is { } dear)
         {
             throw new PortalCatalogException(string.Create(CultureInfo.InvariantCulture,
-                $"{Words(unit.Code, dear)} is not lower than the normal price of ₱{normal:#,0.00}. Change one of the two."));
+                $"{Words(unit.Label, dear)} is not lower than the normal price of ₱{normal:#,0.00}. Change one of the two."));
         }
 
         if (price is { } one && breaks.FirstOrDefault(b => b.MinQuantity.Value > 1 && b.BundleTotal is { } t && t.Amount < one) is { } each)
         {
             throw new PortalCatalogException(string.Create(CultureInfo.InvariantCulture,
-                $"{Words(unit.Code, each)} is less than one {unit.Code} costs. Type the price of all {each.MinQuantity.Value:0.####} together."));
+                $"{Words(unit.Label, each)} is less than one {unit.Label} costs. Type the price of all {each.MinQuantity.Value:0.####} together."));
         }
 
         return breaks;

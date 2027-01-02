@@ -37,7 +37,7 @@ public sealed class ProductSalesSetupHandler(
             .Where(b => b.PriceListId == defaultList.Id).ToList();
         var now = clock.UtcNow;
         return product.Units.OrderBy(u => u.QuantityInBase)
-            .Select(u => new UnitPriceBreaks(u.UnitId, unitMap.GetValueOrDefault(u.UnitId)?.Code ?? "?",
+            .Select(u => new UnitPriceBreaks(u.UnitId, product.UnitLabel(u.UnitId, unitMap),
                 PriceBreaks.InForce(rows.Where(r => r.UnitId == u.UnitId), now)
                     .Select(b => new PriceBreakInput(b.MinQuantity.Value, (b.BundleTotal ?? b.Price).Amount, b.IsBundle)).ToList()))
             .ToList();
@@ -57,7 +57,7 @@ public sealed class ProductSalesSetupHandler(
         var unit = (await units.ListAsync(actor.TenantId, cancellationToken)).FirstOrDefault(u => u.Id == command.UnitId)
                    ?? throw new ValidationException("Unit not found.");
         var ordered = Rule(() => PriceBreaks.Checked(command.Breaks.Where(b => b.MinQuantity != 0 || b.Price != 0).Select(b => new TypedBreak(b.MinQuantity, b.Price, b.Bundle)),
-            unit.Code, unit.DecimalPlaces));
+            unit.Label, unit.DecimalPlaces));
 
         var defaultList = (await priceLists.ListAsync(actor.TenantId, cancellationToken)).FirstOrDefault(l => l.IsDefault)
                           ?? throw new ValidationException("Set the retail price first.");
@@ -94,7 +94,7 @@ public sealed class ProductSalesSetupHandler(
                 }),
             }, ct);
             await auditLog.AppendAsync(Audit(actor, "price_breaks.set", "product", product.Id,
-                new { product.Sku, unit = unit.Code, breaks = ordered.Select(b => new { MinQuantity = b.MinQuantity.Value, Price = b.Price.Amount, BundleTotal = b.BundleTotal?.Amount }) },
+                new { product.Sku, unit = unit.Label, breaks = ordered.Select(b => new { MinQuantity = b.MinQuantity.Value, Price = b.Price.Amount, BundleTotal = b.BundleTotal?.Amount }) },
                 new { breaks = current.Select(c => new { MinQuantity = c.MinQuantity.Value, Price = c.Price.Amount, BundleTotal = c.BundleTotal?.Amount }) }), ct);
         }, cancellationToken);
     }

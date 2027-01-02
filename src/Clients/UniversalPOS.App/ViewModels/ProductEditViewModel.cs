@@ -556,7 +556,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         }
 
         var d = data.details;
-        Replace(AllUnits, data.units.Where(u => u.IsActive || d?.Units.Any(x => x.UnitId == u.Id) == true)
+        Replace(AllUnits, data.units.Where(u => (u.IsActive && !u.IsSize) || u.Id == d?.BaseUnitId)
             .Select(u => new Option(u.Id, $"{u.Code} — {u.Name}")));
         Replace(TaxCategories, data.taxes.Select(t => new Option(t.Id, t.CurrentRate > 0 ? $"{t.Name} ({t.CurrentRate:P0})" : t.Name)));
         Replace(Categories, [Option.None("Select category"), .. data.categories.Where(c => c.IsActive || c.Id == d?.CategoryId).Select(c => new Option(c.Id, c.Path))]);
@@ -700,7 +700,7 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
         var baseCode = d.Units.FirstOrDefault(u => u.IsBase)?.UnitCode ?? string.Empty;
         Replace(UnitRows, d.Units.Select(u => new ProductUnitRow(
             u.UnitId,
-            u.IsBase ? $"{u.UnitCode} (base unit)" : $"{u.UnitCode} = {Numbers.Quantity(u.QuantityInBase)} {baseCode}",
+            u.IsBase ? $"{u.UnitCode} (base unit)" : PackSizes.SaysSize(u.UnitCode) ? u.UnitCode : $"{u.UnitCode} = {Numbers.Quantity(u.QuantityInBase)} {baseCode}",
             PriceLine(u),
             u.Scheduled.Count == 0
                 ? null

@@ -146,7 +146,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         var item = await stock.ItemAsync(actor.TenantId, storeId, productId, place, ct) ?? throw new PortalNotFoundException("This stock item is not in your business.");
         var product = await ProductAsync(actor, productId, ct);
         var codes = await catalog.UnitsAsync(actor.TenantId, ct);
-        return new PortalStockItemView(store, item, Tracking(product), Units(product).Select(u => new PortalUnitChoice(u.UnitId, codes.GetValueOrDefault(u.UnitId, "?"), u.Factor)).ToList(),
+        return new PortalStockItemView(store, item, Tracking(product), Units(product).Select(u => new PortalUnitChoice(u.UnitId, Label(product, u.UnitId, codes), u.Factor)).ToList(),
             await stock.HistoryAsync(actor.TenantId, storeId, productId, place, HistoryShown, ct), await CountWarningsAsync(actor, storeId, ct),
             Tracking(product) == SerialTracking.None ? [] : await InStockAsync(actor, store, productId, ct))
         {
@@ -227,7 +227,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         var products = await StockProductsAsync(actor, ct);
         var units = await UnitInfoAsync(actor, ct);
         var places = await filters.PlacesAsync(actor, ct);
-        var choices = Choices(products, units.ToDictionary(u => u.Key, u => u.Value.Code), BusinessArea.All);
+        var choices = Choices(products, units.ToDictionary(u => u.Key, u => u.Value.Words), BusinessArea.All);
         var lines = new List<PortalStockLinePost>();
         var named = new List<PortalSerialChange>();
         var counted = new List<PortalReceiveLine>();
@@ -312,7 +312,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
 
         var products = await StockProductsAsync(actor, ct);
         var units = await UnitInfoAsync(actor, ct);
-        var choices = Choices(products, units.ToDictionary(u => u.Key, u => u.Value.Code), BusinessArea.All);
+        var choices = Choices(products, units.ToDictionary(u => u.Key, u => u.Value.Words), BusinessArea.All);
         var lines = new List<PortalStockLinePost>();
         foreach (var line in input.Lines)
         {
@@ -526,7 +526,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
     {
         var products = await StockProductsAsync(actor, ct);
         var units = await UnitInfoAsync(actor, ct);
-        var choices = Choices(products, units.ToDictionary(u => u.Key, u => u.Value.Code), BusinessArea.All);
+        var choices = Choices(products, units.ToDictionary(u => u.Key, u => u.Value.Words), BusinessArea.All);
         var result = lines.Select(line =>
         {
             var (product, unit) = Find(line.Item, products, choices);
@@ -536,7 +536,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             var (typed, named) = Counted(p, line.Quantity, factor, line.Serials);
             var quantity = InBase(p.Name, typed, unit, factor, units);
             PortalSerials.CheckCount(p.Name, named.Count, quantity);
-            return new StockTransferLine(product.Id, p.Sku, p.Name, unit, units.GetValueOrDefault(unit)?.Code ?? "?", new Quantity(factor),
+            return new StockTransferLine(product.Id, p.Sku, p.Name, unit, choices.First(c => c.ProductId == product.Id && c.UnitId == unit).UnitCode, new Quantity(factor),
                 units.GetValueOrDefault(p.BaseUnitId)?.Code ?? "?", new Quantity(quantity), Money.Zero, named.Select(u => u.Text).ToList());
         }).ToList();
         PortalSerials.CheckTotal(result.Sum(l => l.Serials.Count));
@@ -593,16 +593,17 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         return result.OrderBy(p => p.Product.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    private static List<PortalReceiveChoice> Choices(IReadOnlyList<StockProduct> products, IReadOnlyDictionary<Guid, string> codes, BusinessArea active) =>
+    private static List<PortalReceiveChoice> Choices(IReadOnlyList<StockProduct> products, IReadOnlyDictionary<Guid, UnitWords> units, BusinessArea active) =>
         products.SelectMany(p => Units(p.Product).Select(u =>
         {
-            var unit = codes.GetValueOrDefault(u.UnitId, "?");
-            var holds = u.UnitId == p.Product.BaseUnitId ? unit : $"{unit} of {Num(u.Factor)} {codes.GetValueOrDefault(p.Product.BaseUnitId, "?")}";
+            var unit = Label(p.Product, u.UnitId, units);
+            var counted = Label(p.Product, p.Product.BaseUnitId, units);
+            var holds = u.UnitId == p.Product.BaseUnitId ? unit : PackSizes.WithSize(unit, u.Factor, counted);
             return new PortalReceiveChoice(p.Id, u.UnitId, $"{p.Product.Name} · {holds} · {p.Product.Sku}", p.Product.CategoryId,
                 (p.Areas & active) == 0 ? active : p.Areas & active,
                 [.. p.Product.Barcodes.Where(b => b.UnitId == u.UnitId).Select(b => b.Code), .. Units(p.Product).Count() == 1 ? [p.Product.Sku] : Array.Empty<string>()])
             {
-                Serials = Tracking(p.Product), Factor = u.Factor, UnitCode = unit, BaseUnitCode = codes.GetValueOrDefault(p.Product.BaseUnitId, "?"),
+                Serials = Tracking(p.Product), Factor = u.Factor, UnitCode = unit, BaseUnitCode = counted,
             };
         })).ToList();
 
@@ -639,6 +640,9 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
     private static IEnumerable<(Guid UnitId, decimal Factor)> Units(RemoteProduct p) =>
         new[] { (p.BaseUnitId, 1m) }.Concat(p.Units.Where(u => u.UnitId != p.BaseUnitId).Select(u => (u.UnitId, u.QuantityInBase.Value)));
 
+    private static string Label(RemoteProduct p, Guid unit, IReadOnlyDictionary<Guid, UnitWords> units) =>
+        PackSizes.Label(unit, p.BaseUnitId, Units(p), units.GetValueOrDefault);
+
     private static SerialTracking Tracking(RemoteProduct p) => p.Gadget?.Serials ?? SerialTracking.None;
 
     private async Task<Dictionary<Guid, PortalUnit>> UnitInfoAsync(PortalActor actor, CancellationToken ct) =>
@@ -653,7 +657,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
 
         if (units.TryGetValue(unitId, out var unit) && decimal.Round(quantity, unit.DecimalPlaces) != quantity)
         {
-            throw new PortalCatalogException(unit.DecimalPlaces == 0 ? $"{name}: {unit.Code} is counted in whole numbers." : $"{name}: {unit.Code} allows at most {unit.DecimalPlaces} decimals.");
+            throw new PortalCatalogException(unit.DecimalPlaces == 0 ? $"{name}: {unit.Label} is counted in whole numbers." : $"{name}: {unit.Label} allows at most {unit.DecimalPlaces} decimals.");
         }
 
         return new Quantity(quantity * factor).Value;

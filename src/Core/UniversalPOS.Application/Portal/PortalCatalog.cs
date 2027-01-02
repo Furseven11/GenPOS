@@ -37,6 +37,9 @@ public sealed record PortalProductEdit(
     IReadOnlyList<PortalBreak> QuantityPrices,
     IReadOnlyList<string> QuantityNotes)
 {
+    /// <summary>How each unit of the product reads ("SACK 25 KG").</summary>
+    public IReadOnlyDictionary<Guid, string> UnitLabels { get; init; } = new Dictionary<Guid, string>();
+
     /// <summary>Serial numbers, specs and warranty are on the page: it is a Computers and gadgets item, already has such details, or can be ticked as one.</summary>
     public bool ShowGadget { get; init; }
 
@@ -139,8 +142,9 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         var now = clock.UtcNow;
         var places = await filters.PlacesAsync(actor, cancellationToken);
         var sheet = await SheetAsync(actor.TenantId, productId, service, places, prices, now, cancellationToken);
+        var labels = Labels(p, units);
         var cells = UnitIds(p).SelectMany(unit => sheet.Lists.Select(list =>
-            new PortalPriceCell(list.Id, list.Name, list.StoreId, unit, units.GetValueOrDefault(unit, "?"), sheet.Amount(list, unit)))).ToList();
+            new PortalPriceCell(list.Id, list.Name, list.StoreId, unit, labels[unit], sheet.Amount(list, unit)))).ToList();
 
         var breakRows = await store.PriceBreaksAsync(actor.TenantId, productId, cancellationToken);
         var allStores = PortalPriceLists.AllStores(actor.TenantId).Id;
@@ -160,6 +164,7 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
             (await PortalUnit.ListAsync(store, actor.TenantId, cancellationToken)).Where(u => u.IsActive || UnitIds(p).Contains(u.Id)).ToList(),
             await PortalGroupsHandler.BrandsAsync(store, actor.TenantId, cancellationToken), breaks, PortalQuantityPrices.Notes(cells, breaks))
         {
+            UnitLabels = labels,
             ShowGadget = showGadget, GadgetWhenTicked = showGadget && !hasGadget && gadgetTick,
             Service = places.Checked(service) is null ? null : places.Of(productId, service),
             Stores = await queries.StoresAsync(actor.TenantId, cancellationToken), SoldAt = places.Branches.GetValueOrDefault(productId) ?? [],
@@ -223,6 +228,22 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
 
         var p = JsonNode.Parse(found.PayloadJson)!.AsObject();
         var before = p.ToJsonString();
+        IReadOnlyList<PortalNewPack> added = [];
+        if (input.Details is { NewPacks: { Count: > 0 } wanted } withPacks)
+        {
+            var allUnits = await PortalUnit.ListAsync(store, actor.TenantId, cancellationToken);
+            var counted = allUnits.FirstOrDefault(u => u.Id == Id(p, "baseUnitId")) ?? throw new PortalCatalogException("This product's record is incomplete. Save it once on a counter.");
+            added = PortalNewProductHandler.WithUnits(actor.TenantId, counted, withPacks.Packs, wanted, allUnits, now, writes);
+            input = input with
+            {
+                Details = withPacks with
+                {
+                    Packs = [.. withPacks.Packs, .. added.Select(a => new PortalPack(a.UnitId, a.Quantity))],
+                    Barcodes = [.. withPacks.Barcodes, .. added.SelectMany(a => PortalNewProductHandler.Codes(a.Barcode).Select(c => new PortalBarcode(c, a.UnitId)))],
+                },
+            };
+        }
+
         if (input.Details is { } details)
         {
             await SetDetailsAsync(actor.TenantId, input.Id, p, details, name, receipt, input.CategoryId, input.IsActive, now, cancellationToken);
@@ -235,6 +256,11 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         var newPrices = new PortalPriceWrites(actor.TenantId, input.Id, (await store.PriceListsAsync(actor.TenantId, cancellationToken)).Select(l => l.Id), now);
         var sheet = await SheetAsync(actor.TenantId, input.Id, input.Service, places, prices, now, cancellationToken);
         var lists = sheet.Lists;
+        input = input with
+        {
+            Prices = input.Prices.Concat(added.Select(a => KeyValuePair.Create($"{lists[0].Id}:{a.UnitId}", (decimal?)PortalNewProductHandler.Price(a.Price, "a price for the new pack"))))
+                .GroupBy(x => x.Key).ToDictionary(g => g.Key, g => g.Last().Value),
+        };
         var changes = new List<string>();
         if (used is not null)
         {
@@ -487,11 +513,11 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
 
             if (!shown.SetEquals(current.Select(b => PortalBreak.Of(unitId, b))))
             {
-                throw new PortalCatalogException($"The quantity prices for {unit.Code} were changed on a counter while you were editing. Open the product again and redo your change.");
+                throw new PortalCatalogException($"The quantity prices for {unit.Label} were changed on a counter while you were editing. Open the product again and redo your change.");
             }
 
             newPrices.AddBreaks(writes, unitId, added);
-            changes.Add(PortalQuantityPrices.Words(unit.Code, wanted));
+            changes.Add(PortalQuantityPrices.Words(unit.Label, wanted));
         }
     }
 
@@ -519,14 +545,26 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
             throw new PortalCatalogException("Choose VATable, VAT-exempt or zero-rated.");
         }
 
-        var known = await store.UnitsAsync(tenantId, ct);
-        if (details.Packs.Any(u => !known.ContainsKey(u.UnitId)))
+        var known = (await PortalUnit.ListAsync(store, tenantId, ct)).ToDictionary(u => u.Id, u => u.Words);
+        var madeNow = details.NewPacks is { Count: > 0 } ? details.Packs.Where(u => !known.ContainsKey(u.UnitId)).ToList() : [];
+        if (details.Packs.Except(madeNow).Any(u => !known.ContainsKey(u.UnitId)))
         {
             throw new PortalCatalogException("Choose a unit for each pack.");
         }
 
         var product = PortalNewProductHandler.Rule(() =>
         {
+            foreach (var pack in details.Packs.Where(u => known.ContainsKey(u.UnitId)))
+            {
+                PackSizes.CheckHolds(known[pack.UnitId], pack.Quantity);
+            }
+
+            var packs = details.Packs.Select(u => (u.UnitId, u.Quantity)).ToList();
+            if (packs.Where(u => known.ContainsKey(u.UnitId)).GroupBy(u => PackSizes.Label(u.UnitId, old.BaseUnitId, packs, known.GetValueOrDefault)).FirstOrDefault(g => g.Count() > 1) is { } twice)
+            {
+                throw new DomainException($"The product already has {twice.Key}.");
+            }
+
             var made = new Product(id, tenantId, details.Sku, name, receipt, old.Type, old.BaseUnitId, details.TaxCategoryId, category, details.BrandId,
                 details.AllowPriceOverride, now);
             made.ApplyRemote(old with
@@ -603,6 +641,13 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
     private static PortalPrice? InForce(IReadOnlyList<PortalPrice> prices, Guid listId, Guid unitId, DateTimeOffset at) =>
         prices.Where(p => p.PriceListId == listId && p.UnitId == unitId && p.EffectiveFrom <= at)
             .OrderByDescending(p => p.EffectiveFrom).ThenByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).FirstOrDefault();
+
+    private static Dictionary<Guid, string> Labels(JsonObject p, IReadOnlyDictionary<Guid, UnitWords> units)
+    {
+        var packs = (p["units"] as JsonArray ?? []).OfType<JsonObject>().Where(u => Id(u, "unitId") is not null)
+            .Select(u => (Id(u, "unitId")!.Value, u["quantityInBase"]?.GetValue<decimal>() ?? 0)).ToList();
+        return UnitIds(p).Distinct().ToDictionary(u => u, u => PackSizes.Label(u, Id(p, "baseUnitId") ?? Guid.Empty, packs, units.GetValueOrDefault));
+    }
 
     private static IEnumerable<Guid> UnitIds(JsonObject p)
     {

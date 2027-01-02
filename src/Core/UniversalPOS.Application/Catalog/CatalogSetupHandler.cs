@@ -9,7 +9,8 @@ using static UniversalPOS.Application.Catalog.CatalogGuard;
 
 namespace UniversalPOS.Application.Catalog;
 
-public sealed record UnitItem(Guid Id, string Code, string Name, int DecimalPlaces, bool IsActive);
+/// <param name="IsSize">One size of a pack ("SACK 25 KG"), made when a product needed it: not offered as a unit to choose.</param>
+public sealed record UnitItem(Guid Id, string Code, string Name, int DecimalPlaces, bool IsActive, bool IsSize = false);
 
 /// <param name="Path">"Beverages › Soft drinks › Cola".</param>
 public sealed record CategoryItem(Guid Id, string Name, Guid? ParentId, int Depth, string Path, bool IsActive,
@@ -58,7 +59,7 @@ public sealed class CatalogSetupHandler(
         var actor = authorization.RequireSignedIn();
         return (await units.ListAsync(actor.TenantId, cancellationToken))
             .OrderBy(u => u.Code, StringComparer.Ordinal)
-            .Select(u => new UnitItem(u.Id, u.Code, u.Name, u.DecimalPlaces, u.IsActive))
+            .Select(u => new UnitItem(u.Id, u.Code, u.Name, u.DecimalPlaces, u.IsActive, PackSizes.Read(u.Code, u.Name) is not null))
             .ToList();
     }
 
@@ -103,7 +104,8 @@ public sealed class CatalogSetupHandler(
         }
         else
         {
-            unit = Rule(() => new UnitOfMeasure(ids.NewId(), actor.TenantId, command.Code, command.Name, command.DecimalPlaces, now, actor.UserId));
+            var size = PackSizes.Read(command.Code ?? string.Empty, command.Name ?? string.Empty) is not null; // from a backup of another business
+            unit = Rule(() => new UnitOfMeasure(size ? SeedIds.Unit(actor.TenantId, command.Code!) : ids.NewId(), actor.TenantId, command.Code!, command.Name!, command.DecimalPlaces, now, actor.UserId));
             if (all.Any(u => u.Code == unit.Code))
             {
                 throw new ValidationException($"A unit with code {unit.Code} already exists.");
