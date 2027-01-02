@@ -251,6 +251,11 @@ try
         var rows = await export.DaysAsync(http.User.Actor(), store, first.Year, first.Month, http.RequestAborted);
         return Results.File(UniversalPOS.Application.Portal.PortalMonthlyExportHandler.ToCsv(rows), "text/csv; charset=utf-8", $"tindahanmate-sales-{month}.csv");
     });
+    app.MapGet("/inventory.csv", async (HttpContext http, UniversalPOS.Application.Portal.PortalInventoryHandler inventory) =>
+    {
+        var view = await inventory.GetAsync(http.User.Actor(), InventoryAddress.Read(http.Request.Query), http.RequestAborted);
+        return Results.File(UniversalPOS.Application.Portal.PortalInventoryHandler.ToCsv(view), "text/csv; charset=utf-8", $"tindahanmate-inventory-{view.From:yyyyMMdd}-{view.To:yyyyMMdd}.csv");
+    });
     app.MapGet("/updates/{file}", (string file, AppDownloads apps, CancellationToken stop) => apps.SendAsync(file, stop)).AllowAnonymous();
     app.MapDeliveryKeep();
     app.MapPictureFiles();

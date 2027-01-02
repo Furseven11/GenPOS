@@ -34,6 +34,9 @@ public static class PortalMenu
     /// <summary>Every service has its own; under "Whole business" all of them together.</summary>
     public const string Sales = "sales";
 
+    /// <summary>The Inventory value report (docs/SPRINT-52.md): every service has its own; under "Whole business" all of them together.</summary>
+    public const string Inventory = "inventory";
+
     /// <summary>E-wallet and bills has no products or stock of its own: its wallets and fees (docs/SPRINT-31.md), and its report.</summary>
     public static readonly IReadOnlyList<PortalMenuItem> EWallet =
     [
@@ -65,6 +68,7 @@ public static class PortalMenu
         new(Manage, "Transfers", Transfers, "sync", true, "send stock between branches services move goods receive missing padala lipat"),
         new(Manage, "Wallets & fees", EWalletSetup, "ewallet", true, "e-wallet gcash maya load bills biller commission cash-in cash-out setup"),
         new("Whole business", "All sales", Sales, "receipt", Words: "receipts voids benta"),
+        new("Whole business", "Inventory value", Inventory, "stock", Words: "stock worth cost beginning ending count variance actual capital puhunan imbentaryo"),
         new("Whole business", "Customers & utang", "customers", "customers", true, "credit limit terms suki phone"),
         new("Whole business", "Suppliers", "suppliers", "bills", true, "vendors contact terms"),
         new("Whole business", "Staff", "staff", "staff", true, "cashiers users roles pin password"),
@@ -133,6 +137,7 @@ public static class PortalMenu
             new(name, "Categories", "categories?service=" + key, "discount", true, "groups kinds"),
             new(name, "Receive delivery", "stock/receive?service=" + key, "suppliers", true, "supplier purchase incoming stock in"),
             new(name, "Stock", "stock?service=" + key, "stock", true, "on hand low"),
+            new(name, "Inventory value", Inventory + "?service=" + key, "reports", Words: "stock worth cost beginning ending count variance imbentaryo"),
             new(name, "Transfers", Transfers + "?service=" + key, "sync", true, "move send goods lipat"),
             new(name, "Sales", Sales + "?service=" + key, "receipt", Words: "receipts voids benta"),
             new(name, "Reports", "reports?tab=" + key, "reports", Words: "sold profit"),
@@ -144,7 +149,7 @@ public static class PortalMenu
 
         if (service == BusinessArea.Store)
         {
-            tools.Insert(5, new(name, "QR orders", QrOrders, "scan", true, "advance order online poster pick-up customers code link"));
+            tools.Insert(6, new(name, "QR orders", QrOrders, "scan", true, "advance order online poster pick-up customers code link"));
         }
 
         if (CounterSettingWords.PartOf(service) is not null)
@@ -162,7 +167,7 @@ public static class PortalMenu
         var query = QueryHelpers.ParseQuery(parts.ElementAtOrDefault(1));
         return parts[0].Split('/')[0].ToLowerInvariant() switch
         {
-            "products" or "categories" or "brands" or "stock" or Transfers or Sales or Settings => PortalServices.Read(query.GetValueOrDefault("service")),
+            "products" or "categories" or "brands" or "stock" or Inventory or Transfers or Sales or Settings => PortalServices.Read(query.GetValueOrDefault("service")),
             "reports" => PortalServices.Read(query.GetValueOrDefault("tab")),
             Serials => BusinessArea.Gadgets,
             QrOrders => BusinessArea.Store,
@@ -174,7 +179,7 @@ public static class PortalMenu
     public static bool IsOfService(string relativePath)
     {
         ArgumentNullException.ThrowIfNull(relativePath);
-        return relativePath.Split('?', '#')[0].Split('/')[0].ToLowerInvariant() is "products" or "categories" or "brands" or "stock" or Transfers or Sales or Serials;
+        return relativePath.Split('?', '#')[0].Split('/')[0].ToLowerInvariant() is "products" or "categories" or "brands" or "stock" or Inventory or Transfers or Sales or Serials;
     }
 
     /// <summary>Whether a tool of a service is the one an address is about; brands stand under Categories.</summary>

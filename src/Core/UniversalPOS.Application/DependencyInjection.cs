@@ -206,6 +206,7 @@ public static class DependencyInjection
         services.AddScoped<Portal.PortalDeviceLogHandler>();
         services.AddScoped<Portal.PortalModulesHandler>();
         services.AddScoped<Portal.PortalReportsHandler>();
+        services.AddScoped<Portal.PortalInventoryHandler>();
         services.AddScoped<Portal.PortalProfitHandler>();
         services.AddScoped<Portal.PortalMonthlyExportHandler>();
         services.AddScoped<Portal.PortalItemFilters>();
