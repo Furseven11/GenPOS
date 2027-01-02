@@ -158,16 +158,18 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
 
             foreach (var pack in input.Packs)
             {
-                if (form.Units.All(u => u.Id != pack.UnitId))
+                var unit = form.Units.FirstOrDefault(u => u.Id == pack.UnitId) ?? throw PortalCatalogException.At(pack, "Choose a unit for each pack.");
+                CheckPack(pack, pack.Quantity, unit.Code, baseUnit.Code, pack.UnitId == baseUnit.Id, p.HasUnit(pack.UnitId));
+                PortalCatalogException.For(pack, () =>
                 {
-                    throw new DomainException("Choose a unit for each pack.");
-                }
+                    p.AddPackSize(pack.UnitId, new Quantity(pack.Quantity), now);
+                    if (!string.IsNullOrWhiteSpace(pack.Barcode))
+                    {
+                        p.AddBarcode(pack.Barcode, pack.UnitId, now);
+                    }
 
-                p.AddPackSize(pack.UnitId, new Quantity(pack.Quantity), now);
-                if (!string.IsNullOrWhiteSpace(pack.Barcode))
-                {
-                    p.AddBarcode(pack.Barcode, pack.UnitId, now);
-                }
+                    return Price(pack.Price, $"the price of one {unit.Code}");
+                });
             }
 
             return p;
@@ -207,7 +209,7 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
         foreach (var lines in (input.QuantityPrices ?? []).GroupBy(l => l.UnitId))
         {
             var unit = product.HasUnit(lines.Key) ? form.Units.First(u => u.Id == lines.Key)
-                : throw new PortalCatalogException("A quantity price is for a unit this product is not sold by. Add that pack too, or choose another unit.");
+                : throw PortalCatalogException.At(lines.First(), "A quantity price is for a unit this product is not sold by. Add that pack too, or choose another unit.");
             prices.AddBreaks(writes, unit.Id, PriceBreaks.Changes([], PortalQuantityPrices.Check(lines, unit,
                 unit.Id == baseUnit.Id ? price : input.Packs.First(p => p.UnitId == unit.Id).Price)));
         }
@@ -283,6 +285,25 @@ public sealed class PortalNewProductHandler(IPortalCatalogStore store, IPortalQu
         catch (DomainException ex)
         {
             throw new PortalCatalogException(ex.Message);
+        }
+    }
+
+    /// <summary>Names the unit and points at the line: with a few packs typed, "already has this unit" did not say which one (owner, Jan 2, 2027).</summary>
+    internal static void CheckPack(object line, decimal quantity, string unit, string baseUnit, bool isBase, bool twice)
+    {
+        if (isBase)
+        {
+            throw PortalCatalogException.At(line, $"The product is already counted by {unit}, so {unit} can't be a pack too. Choose another unit for this pack, or set it to None.");
+        }
+
+        if (twice)
+        {
+            throw PortalCatalogException.At(line, $"{unit} is used for two packs. Choose another unit for one of them, or set it to None.");
+        }
+
+        if (quantity <= 0)
+        {
+            throw PortalCatalogException.At(line, $"Type how many {baseUnit} one {unit} holds.");
         }
     }
 

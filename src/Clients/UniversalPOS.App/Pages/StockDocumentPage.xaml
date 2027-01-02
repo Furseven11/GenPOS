@@ -62,7 +62,7 @@
                                 IsVisible="{Binding IsAdjustment}" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                             <Entry Text="{Binding LineQuantity}" Placeholder="Quantity" Keyboard="Numeric" />
-                            <Entry Grid.Column="1" Text="{Binding LineCost}" Placeholder="Cost per unit" Keyboard="Numeric" IsVisible="{Binding HasCost}" />
+                            <Entry Grid.Column="1" Text="{Binding LineCost}" Placeholder="{Binding Picker.SelectedUnit.Title, StringFormat='Cost per {0}', FallbackValue='Cost per unit', TargetNullValue='Cost per unit'}" Keyboard="Numeric" IsVisible="{Binding HasCost}" />
                         </Grid>
                         <VerticalStackLayout IsVisible="{Binding HasDates}">
                             <Label Text="Expires (optional)" Style="{StaticResource Caption}" />
