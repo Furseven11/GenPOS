@@ -225,7 +225,10 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     public partial bool CanAdjust { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddCostLabel))]
     public partial Option? AddUnit { get; set; }
+
+    public string AddCostLabel => $"What one {AddUnit?.Title ?? "unit"} costs you (blank = same as now)";
 
     [ObservableProperty]
     public partial string AddQuantity { get; set; } = string.Empty;
@@ -234,11 +237,19 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     [ObservableProperty]
     public partial string AddCost { get; set; } = string.Empty;
 
+    /// <summary>The expiration date on the pack; blank when there is none.</summary>
+    [ObservableProperty]
+    public partial string AddExpires { get; set; } = string.Empty;
+
+    /// <summary>Goods with serial numbers don't expire.</summary>
+    public bool AddHasDate => !ShowGadget;
+
     public SerialBox AddSerials { get; } = new();
 
     [RelayCommand]
     private void OpenAddStock()
     {
+        OnPropertyChanged(nameof(AddHasDate));
         IsAdding = !IsAdding;
         IsPricing = false;
         if (IsAdding && ShowGadget && SerialKindIndex > 0)
@@ -291,13 +302,14 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
 
         var serials = AddSerials.IsOn ? AddSerials.Texts : null;
         var saved = await RunAsync((sp, approvalId) => sp.GetRequiredService<InventoryHandler>()
-            .AddStockAsync(new AddStockCommand(id, unit.Id, quantity, cost, serials, approvalId, _service)));
+            .AddStockAsync(new AddStockCommand(id, unit.Id, quantity, cost, serials, approvalId, _service,
+                AddHasDate ? ExpiryText.Read(AddExpires) : null)));
         if (saved is null)
         {
             return;
         }
 
-        AddQuantity = AddCost = string.Empty;
+        AddQuantity = AddCost = AddExpires = string.Empty;
         AddSerials.Close();
         IsAdding = false;
         await LoadStockAsync();
@@ -383,7 +395,11 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     public partial Option? SelectedType { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PackHoldsHint))]
     public partial Option? SelectedBaseUnit { get; set; }
+
+    /// <summary>A unit's title here is "KG — Kilogram"; the code alone fits the box.</summary>
+    public string PackHoldsHint => $"holds how many {SelectedBaseUnit?.Title.Split(' ')[0] ?? "base units"}";
 
     [ObservableProperty]
     public partial Option? SelectedTax { get; set; }

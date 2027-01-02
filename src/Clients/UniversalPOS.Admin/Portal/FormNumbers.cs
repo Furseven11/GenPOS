@@ -19,6 +19,11 @@ internal static class FormNumbers
 
     public static decimal? Money(string? typed, string what) => Read(typed, what, 2);
 
+    /// <summary>A date box sends "2027-01-31"; null when it is empty.</summary>
+    public static DateOnly? Date(string? typed, string what) => string.IsNullOrWhiteSpace(typed) ? null
+        : DateOnly.TryParseExact(typed.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date
+        : throw new PortalCatalogException($"Choose {what} from the calendar, or type it like 2027-01-31.");
+
     /// <summary>12 or 12.5, never 12.5000.</summary>
     public static string Text(decimal value) => value.ToString("#,0.####", CultureInfo.InvariantCulture);
 }

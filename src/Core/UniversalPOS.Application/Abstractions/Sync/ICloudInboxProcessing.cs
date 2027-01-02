@@ -60,6 +60,10 @@ public sealed record CloudMovementRow(Guid Id, Guid ProductId, string Type, deci
     Guid DeviceId, Guid? UserId, Guid? UnitId, decimal? QuantityEntered, Guid? DocumentId, string? Reason, Guid? ReversalOfId,
     BusinessArea? Area = null);
 
+/// <summary>An expiration date of goods (docs/SPRINT-51.md), written down or closed.</summary>
+public sealed record CloudExpiryRow(Guid Id, Guid ProductId, BusinessArea? Area, DateOnly ExpiresOn, decimal Quantity, Guid? MovementId, Guid? DocumentId, DateTimeOffset CreatedAt,
+    DateTimeOffset? ClosedAt);
+
 /// <summary>Master data the portal shows by name. Kept at the highest row_version seen (several devices may send it).</summary>
 public sealed record CloudMasterRow(string Kind, Guid Id, Guid TenantId, long RowVersion, string Code, string Name, string? Extra1, string? Extra2,
     Guid? Ref1, Guid? Ref2, decimal Number1, int Number2, bool Flag);
@@ -145,6 +149,11 @@ public interface ICloudInboxProcessing
     Task AddMovementsAsync(Guid tenantId, Guid branchId, IReadOnlyList<CloudMovementRow> movements, CancellationToken cancellationToken = default);
 
     /// <summary>The level received last counts; an older upload filed again changes nothing.</summary>
+    /// <summary>The record as it is now: one that is known only gets closed.</summary>
+    Task FileExpiryAsync(Guid tenantId, Guid branchId, CloudExpiryRow expiry, CancellationToken cancellationToken = default);
+
+    Task SetExpiryDaysAsync(Guid tenantId, Guid branchId, int days, DateTimeOffset at, CancellationToken cancellationToken = default);
+
     Task SetReorderLevelAsync(Guid tenantId, Guid branchId, Guid productId, BusinessArea? area, decimal level, long rowVersion, DateTimeOffset receivedAt,
         CancellationToken cancellationToken = default);
 

@@ -185,6 +185,31 @@ public sealed class CloudStockRulesRecord
     public Guid UpdatedBy { get; set; }
     public Guid UpdatedByDevice { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>How many days before an expiration date the branch wants to know (docs/SPRINT-51.md).</summary>
+    public int ExpiryDays { get; set; }
+}
+
+/// <summary>Goods of one item with the same expiration date (docs/SPRINT-51.md). Filed by reporting.file_stock_expiry; only ever closed.</summary>
+public sealed class CloudStockExpiryRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid ProductId { get; set; }
+    public BusinessArea Area { get; set; }
+    public DateOnly ExpiresOn { get; set; }
+    public decimal Quantity { get; set; }
+    public Guid? MovementId { get; set; }
+    public Guid? DocumentId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
+
+    /// <summary>In the same order as the stock changes; new when it is closed, so the counters get it again.</summary>
+    public long Seq { get; set; }
+
+    /// <summary>A note of the server only: sold out before it expired, so the lists need not look at it again.</summary>
+    public bool UsedUp { get; set; }
 }
 
 /// <summary>Reorder level of a product in one service of a store.</summary>

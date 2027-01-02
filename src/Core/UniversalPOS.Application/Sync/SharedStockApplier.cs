@@ -13,7 +13,7 @@ namespace UniversalPOS.Application.Sync;
 /// wherever it came from, and keeps the device and person that made it. Nothing is written to the outbox: every device uploads only
 /// its own changes. Knows nothing about the cloud, so a later way to bring the records (the store's own Wi-Fi) can use it as it is.
 /// </summary>
-public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository stock, IIdGenerator ids, IClock clock,
+public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository stock, IStockExpiryRepository expiries, IIdGenerator ids, IClock clock,
     Catalog.BusinessAreas services)
 {
     /// <summary>Inside a unit of work. Records whose product isn't here yet are kept and tried again.</summary>
@@ -131,6 +131,52 @@ public sealed class SharedStockApplier(ISharedStockStore store, IStockRepository
 
             return balance;
         }
+    }
+
+    /// <summary>Expiration dates written down or closed on another counter or the portal (docs/SPRINT-51.md). Inside a unit of work.</summary>
+    public async Task ApplyExpiriesAsync(Guid tenantId, Guid branchId, IReadOnlyList<StockExpiryDto> dates, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(dates);
+        if (dates.Count == 0)
+        {
+            return;
+        }
+
+        var now = clock.UtcNow;
+        var here = await store.LoadAsync(branchId, [], dates.Select(d => d.ProductId).Distinct().ToList(), [], ct);
+        var done = new List<Guid>();
+        foreach (var d in dates)
+        {
+            if (await expiries.GetAsync(d.Id, ct) is { } known)
+            {
+                if (d.ClosedAt is { } closed)
+                {
+                    known.Close(closed.ToUniversalTime());
+                }
+
+                done.Add(d.Id);
+                continue;
+            }
+
+            if (!here.BaseUnits.ContainsKey(d.ProductId))
+            {
+                await store.WaitAsync(new WaitingStock(null, null, d), "Waiting for its product.", now, ct);
+                continue;
+            }
+
+            try
+            {
+                expiries.Add(new StockExpiry(d.Id, tenantId, branchId, d.ProductId, Enum.TryParse<BusinessArea>(d.Area, out var area) ? area : BusinessArea.Store, d.ExpiresOn,
+                    new Quantity(d.Quantity), d.MovementId, d.DocumentId, d.CreatedAt.ToUniversalTime(), d.ClosedAt?.ToUniversalTime()));
+                done.Add(d.Id);
+            }
+            catch (DomainException ex)
+            {
+                await store.WaitAsync(new WaitingStock(null, null, d), ex.Message, now, ct);
+            }
+        }
+
+        await store.DoneAsync(done, ct);
     }
 
     private static StockMovement ToMovement(Guid tenantId, Guid branchId, StockMovementDto m, BusinessArea area, Guid unitId)

@@ -117,6 +117,10 @@ internal static class LogWords
                 return ($"Moved stock from {Service(f["service"])} to {Service(f["toService"])}", [f["number"], Many(f["lines"], "movement")]);
             case "stock.count_posted": return ("Counted stock", [f["number"], Many(f["lines"], "difference")]);
             case "stock.document_reversed": return ($"Cancelled stock entry {f["original"]}", [f["reversal"]]);
+            case "stock.expiry_taken_out": return ($"Took {f["found"]} {name} out of stock: expired or about to", [Day(f["expiresOn"]), f["number"]]);
+            case "stock.expiry_added": return ($"Added an expiration date to {name}", [f["quantity"], Day(f["expiresOn"])]);
+            case "stock.expiry_removed": return ($"Removed an expiration date of {name}", [Day(f["expiresOn"])]);
+            case "stock.expiry_warning_set": return ("Changed the warning before the expiration date", [f["days"] is { } days ? $"{days} days before" : null]);
             case "stock.reorder_level_set": return ("Set a low-stock level", [name, f.Change("reorderLevel", null) ?? f["reorderLevel"]]);
             case "stock.reorder_levels_imported": return ("Imported low-stock levels", [Many(f["count"], "item")]);
             case "stock.transfer_sent": return ("Sent stock to another branch", [f["number"]]);
@@ -252,6 +256,10 @@ internal static class LogWords
 
     /// <summary>Words somebody typed.</summary>
     private static string? Said(string? text) => string.IsNullOrWhiteSpace(text) ? null : $"“{text}”";
+
+    /// <summary>"2027-01-31" as "expiration date Jan 31, 2027".</summary>
+    private static string? Day(string? date) => DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+        ? "expiration date " + day.ToString("MMM d, yyyy", CultureInfo.InvariantCulture) : date;
 
     private static string? Many(string? count, string word) => count is null ? null : $"{count} {word}{(count == "1" ? string.Empty : "s")}";
 

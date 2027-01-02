@@ -3,7 +3,7 @@
 The owner, Jan 2, 2027, with a picture of the *Inventory Value* report of another POS: "add this to app in all platform", "make this as your reference". So the columns and
 their three groups are the ones of that picture, in our colours and words, on the owner portal and in the app for Windows, Android phones and the Z108.
 
-On top of docs/SPRINT-50.md. Sprint 51 (expiration dates) is built beside it. No version change here: the app version is set when both are joined. Change class: **minor**
+On top of docs/SPRINT-51.md. No app version change here: it goes out with the next version. Change class: **minor**
 (a report; nothing that is printed for a sale changes). **No migration, no new package, no database right.** Server and app in either order.
 
 ## Columns

@@ -1,5 +1,6 @@
 @page "/stock"
 @inject PortalStockHandler Handler
+@inject PortalExpiryHandler Expiry
 
 <PageTitle>Stock · TindahanMate</PageTitle>
 
@@ -18,6 +19,14 @@
 
 @if (View is { Store: { } store } v)
 {
+    @if (Here.Service != BusinessArea.Gadgets)
+    {
+    <div class="segments stock-tabs" role="navigation" aria-label="What to show">
+        <a class="segment segment--on" href="@Here.To("stock" + "?store=" + store.Id)" aria-current="true">All items</a>
+        <a class="segment" href="@Here.To("stock/expiring" + "?store=" + store.Id)">Expiring soon@(Expiring > 0 ? $" · {Expiring}" : string.Empty)</a>
+    </div>
+    }
+
     <section class="card card--table">
         <div class="toolbar">
             <form method="get" action="stock" class="filters" role="search">
@@ -118,8 +127,17 @@ else if (View is not null)
 
     private PortalStockView? View { get; set; }
 
-    protected override async Task OnParametersSetAsync() =>
+    /// <summary>How many dates have passed or come soon.</summary>
+    private int Expiring { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
         View = await Handler.ListAsync((await Auth).User.Actor(), Address.Id(StoreText), PortalServices.Filter(Search, Category, Service), Low == "1", Address.Page(PageNo));
+        if (View.Store is { } store && Here.Service != BusinessArea.Gadgets)
+        {
+            Expiring = (await Expiry.SoonAsync((await Auth).User.Actor(), store.Id, Here.Service)).Rows.Count;
+        }
+    }
 
     private static string PageLink(PortalStockView v, int page) =>
         $"stock?store={v.Store!.Id}&page={page}" + (v.LowOnly ? "&low=1" : string.Empty) + PortalServices.Query(v.Filter.Chosen);

@@ -155,7 +155,7 @@
             }
             <div class="table-wrap">
                 <table class="table table--form receive-table">
-                    <thead><tr><th scope="col">Item and unit</th><th scope="col" class="num">Quantity</th><th scope="col" class="num">Cost of one (₱)</th><th scope="col">Remark (optional)</th></tr></thead>
+                    <thead><tr><th scope="col">Item and unit</th><th scope="col" class="num">Quantity</th><th scope="col" class="num">Cost of one (₱)</th>@if (HasDates) { <th scope="col">Expires (optional)</th> }<th scope="col">Remark (optional)</th></tr></thead>
                     <tbody data-grow="@PortalStockHandler.MaxLines">
                         @for (var i = 0; i < Rows; i++)
                         {
@@ -166,12 +166,14 @@
                                     <LineSerials Line="n" Value="@Typed($"serials.{n}")" /></td>
                                 <td data-label="Quantity" class="num"><input name="@($"quantity.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"quantity.{n}")" autofocus="@(n == FocusLine)" autocomplete="off" data-next aria-label="Quantity" /></td>
                                 <td data-label="Cost of one (₱)" class="num"><input name="@($"cost.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"cost.{n}")" autocomplete="off" data-next aria-label="Cost of one" /></td>
+                                @if (HasDates) { <td data-label="Expires"><input name="@($"expires.{n}")" class="input input--date" type="date" value="@Typed($"expires.{n}")" data-next data-skip aria-label="Expiration date" /></td> }
                                 <td data-label="Remark"><input name="@($"remark.{n}")" class="input" value="@Typed($"remark.{n}")" maxlength="@PortalStockHandler.MaxRemark" autocomplete="off" data-next data-skip aria-label="Remark" /></td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
+            @if (HasDates) { <p class="muted small after">Same item with two expiration dates? Add it twice, one line for each date.</p> }
             <datalist id="items">
                 @foreach (var c in f.Choices) { <option value="@c.Label" data-category="@(c.CategoryId?.ToString() ?? PortalServices.NoCategory)" data-services="@PortalServices.KeyList(c.Services)" data-codes="@string.Join('\n', c.Codes)" data-product="@c.ProductId" data-serials="@(c.Serials == SerialTracking.None ? null : c.Serials)" data-factor="@c.Factor.ToString(CultureInfo.InvariantCulture)"></option> }
             </datalist>
@@ -268,6 +270,9 @@
 
     private PortalReceiveForm? Form { get; set; }
 
+    /// <summary>Goods with serial numbers don't expire.</summary>
+    private bool HasDates => Here.Service != BusinessArea.Gadgets;
+
     private static readonly (string Value, string Text)[] PaidChoices = [("full", "Paid in full"), ("none", "Not paid yet"), ("part", "Partly paid")];
 
     private Guid FormId { get; set; } = Guid.CreateVersion7();
@@ -354,7 +359,7 @@
         (PageId, Basis) = (DeliveryKeep.Id(form, "page") ?? PageId, DeliveryKeep.Id(form, "basis"));
         for (var i = 0; i < PortalStockHandler.MaxLines; i++)
         {
-            if ($"{form[$"item.{i}"]}{form[$"quantity.{i}"]}{form[$"cost.{i}"]}{form[$"remark.{i}"]}{form[$"serials.{i}"]}".Trim().Length > 0)
+            if ($"{form[$"item.{i}"]}{form[$"quantity.{i}"]}{form[$"cost.{i}"]}{form[$"remark.{i}"]}{form[$"serials.{i}"]}{form[$"expires.{i}"]}".Trim().Length > 0)
             {
                 Rows = Math.Min(PortalStockHandler.MaxLines, Math.Max(Rows, i + 2));
             }
@@ -391,7 +396,8 @@
             {
                 var (item, quantity, cost) = (form[$"item.{i}"].ToString().Trim(), form[$"quantity.{i}"].ToString(), form[$"cost.{i}"].ToString());
                 var (remark, serials) = (form[$"remark.{i}"].ToString().Trim(), form[$"serials.{i}"].ToString().Trim());
-                if (item.Length + quantity.Trim().Length + cost.Trim().Length + remark.Length + serials.Length == 0)
+                var expires = form[$"expires.{i}"].ToString().Trim();
+                if (item.Length + quantity.Trim().Length + cost.Trim().Length + remark.Length + serials.Length + expires.Length == 0)
                 {
                     continue;
                 }
@@ -402,7 +408,7 @@
                 }
 
                 lines.Add(new PortalReceiveLine(item, FormNumbers.Read(quantity, "the quantity"),
-                    FormNumbers.Read(cost, "the cost") ?? throw new PortalCatalogException($"Type the cost of {item} (0 when it was free)."), remark, serials));
+                    FormNumbers.Read(cost, "the cost") ?? throw new PortalCatalogException($"Type the cost of {item} (0 when it was free)."), remark, serials, FormNumbers.Date(expires, "the expiration date")));
             }
 
             if (!Guid.TryParse(form["store"], out var store))

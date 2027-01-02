@@ -62,8 +62,13 @@
                                 IsVisible="{Binding IsAdjustment}" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                             <Entry Text="{Binding LineQuantity}" Placeholder="Quantity" Keyboard="Numeric" />
-                            <Entry Grid.Column="1" Text="{Binding LineCost}" Placeholder="Cost per unit" Keyboard="Numeric" IsVisible="{Binding HasCost}" />
+                            <Entry Grid.Column="1" Text="{Binding LineCost}" Placeholder="{Binding Picker.SelectedUnit.Title, StringFormat='Cost per {0}', FallbackValue='Cost per unit', TargetNullValue='Cost per unit'}" Keyboard="Numeric" IsVisible="{Binding HasCost}" />
                         </Grid>
+                        <VerticalStackLayout IsVisible="{Binding HasDates}">
+                            <Label Text="Expires (optional)" Style="{StaticResource Caption}" />
+                            <controls:DateField Value="{Binding LineExpires}" IsOptional="True" Placeholder="Choose the date on the pack" />
+                            <Label Text="Same item with two dates? Add it twice, one line for each date." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
                         <controls:SerialBoxView BindingContext="{Binding LineSerials}" />
                         <Button Text="Add line" Command="{Binding AddLineCommand}" />
                     </VerticalStackLayout>

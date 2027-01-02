@@ -1953,6 +1953,77 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                     b.ToTable("stock_balances", "reporting");
                 });
 
+            modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudStockExpiryRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Area")
+                        .HasColumnType("integer")
+                        .HasColumnName("area");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<DateOnly>("ExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("expires_on");
+
+                    b.Property<Guid?>("MovementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("movement_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<long>("Seq")
+                        .HasColumnType("bigint")
+                        .HasColumnName("seq");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<bool>("UsedUp")
+                        .HasColumnType("boolean")
+                        .HasColumnName("used_up");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_expiries");
+
+                    b.HasIndex("TenantId", "BranchId", "ExpiresOn")
+                        .HasDatabaseName("ix_stock_expiries_tenant_id_branch_id_expires_on");
+
+                    b.HasIndex("TenantId", "BranchId", "ProductId")
+                        .HasDatabaseName("ix_stock_expiries_tenant_id_branch_id_product_id");
+
+                    b.HasIndex("TenantId", "BranchId", "Seq")
+                        .IsUnique()
+                        .HasDatabaseName("ix_stock_expiries_tenant_id_branch_id_seq");
+
+                    b.ToTable("stock_expiries", "reporting");
+                });
+
             modelBuilder.Entity("UniversalPOS.Infrastructure.Postgres.Persistence.Records.CloudStockHoldRecord", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -2138,6 +2209,12 @@ namespace UniversalPOS.Infrastructure.Postgres.Persistence.Migrations
                         .HasPrecision(19, 4)
                         .HasColumnType("numeric(19,4)")
                         .HasColumnName("almost_out");
+
+                    b.Property<int>("ExpiryDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(30)
+                        .HasColumnName("expiry_days");
 
                     b.Property<bool>("LastPieceOn")
                         .HasColumnType("boolean")

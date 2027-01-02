@@ -99,7 +99,8 @@ public sealed record StockDocumentLineDetails(
     StockLineDirection Direction,
     decimal? Expected,
     decimal? Counted,
-    IReadOnlyList<string>? Serials = null);
+    IReadOnlyList<string>? Serials = null,
+    DateOnly? ExpiresOn = null);
 
 public sealed record StockDocumentDetails(
     Guid Id,
@@ -303,7 +304,7 @@ public sealed class InventoryQueries(
                 return new StockDocumentLineDetails(l.ProductId, found ? p.Sku : "?", found ? p.Name : "(unknown product)", l.UnitId,
                     unitCodes.GetValueOrDefault(l.UnitId, "?"), found ? unitCodes.GetValueOrDefault(p.BaseUnitId, "?") : "?",
                     l.Quantity.Value, l.QuantityInBase.Value, showCost ? l.UnitCost.Amount : null, l.Direction,
-                    hideExpected ? null : l.Expected?.Value, l.Counted?.Value, l.Serials);
+                    hideExpected ? null : l.Expected?.Value, l.Counted?.Value, l.Serials, l.ExpiresOn);
             })
             .ToList();
         decimal? total = showCost && d.Type is StockDocumentType.Delivery or StockDocumentType.Opening

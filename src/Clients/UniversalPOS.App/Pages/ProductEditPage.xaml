@@ -85,8 +85,12 @@
                             </VerticalStackLayout>
                         </Grid>
                         <VerticalStackLayout>
-                            <Label Text="What one costs you (blank = same as now)" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding AddCostLabel}" Style="{StaticResource Caption}" />
                             <Entry Text="{Binding AddCost}" Placeholder="0.00" Keyboard="Numeric" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout IsVisible="{Binding AddHasDate}">
+                            <Label Text="Expires (optional)" Style="{StaticResource Caption}" />
+                            <controls:DateField Value="{Binding AddExpires}" IsOptional="True" Placeholder="Choose the date on the pack" />
                         </VerticalStackLayout>
                         <controls:SerialBoxView BindingContext="{Binding AddSerials}" />
                         <Button Text="Save stock" Command="{Binding AddStockCommand}" IsEnabled="{Binding IsNotBusy}" />
@@ -94,7 +98,7 @@
                     </VerticalStackLayout>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Button Text="Correct stock" Style="{StaticResource SecondaryButton}" Command="{Binding CorrectStockCommand}" IsVisible="{Binding CanAdjust}" />
-                        <Button Grid.Column="1" Text="Stock history" Style="{StaticResource SecondaryButton}" Command="{Binding OpenStockCommand}" />
+                        <Button Grid.Column="1" Text="History, dates" Style="{StaticResource SecondaryButton}" Command="{Binding OpenStockCommand}" />
                     </Grid>
                     <Button Text="Move to another service" Style="{StaticResource SecondaryButton}" Command="{Binding MoveStockCommand}" IsVisible="{Binding CanMove}" />
                 </VerticalStackLayout>
@@ -222,7 +226,7 @@
                     <Label Text="Add a pack size" FontAttributes="Bold" Margin="0,8,0,0" />
                     <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
                         <Picker Title="Unit" ItemsSource="{Binding AllUnits}" SelectedItem="{Binding PackUnit, Mode=TwoWay}" />
-                        <Entry Grid.Column="1" Text="{Binding PackQuantity}" Placeholder="holds how many base units" Keyboard="Numeric" />
+                        <Entry Grid.Column="1" Text="{Binding PackQuantity}" Placeholder="{Binding PackHoldsHint}" Keyboard="Numeric" />
                         <Button Grid.Column="2" Text="Add" Command="{Binding AddPackSizeCommand}" />
                     </Grid>
                 </VerticalStackLayout>

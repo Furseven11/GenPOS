@@ -13,16 +13,23 @@ public sealed record StockCostDto(Guid ProductId, decimal AverageCost, string? A
 
 public sealed record StockLevelDto(Guid ProductId, decimal ReorderLevel, string? Area = null);
 
+/// <summary>An expiration date of goods in the branch (docs/SPRINT-51.md). It comes again when it is closed.</summary>
+public sealed record StockExpiryDto(Guid Id, Guid ProductId, string Area, DateOnly ExpiresOn, decimal Quantity, Guid? MovementId, Guid? DocumentId,
+    DateTimeOffset CreatedAt, DateTimeOffset? ClosedAt);
+
 /// <summary>Answer to <c>GET /api/sync/pull/stock</c>. <paramref name="Costs"/> covers the products in <paramref name="Movements"/>.</summary>
 /// <param name="Costs">Per product, all services together: for apps before 0.42.0.</param>
 /// <param name="ServiceCosts">Per product and service; null from a server before docs/SPRINT-39.md.</param>
 /// <param name="Rules">The store's last-piece check; null from a server that does not have it.</param>
 /// <param name="Orders">The branch's QR orders (docs/SPRINT-48.md); null from a server that does not have them.</param>
 /// <param name="Held">What accepted QR orders of the branch hold now.</param>
+/// <param name="Expiries">Expiration dates written down or closed (docs/SPRINT-51.md); null from a server that does not have them.</param>
+/// <param name="ExpiryDays">How many days before the date the branch wants to know.</param>
 public sealed record StockPullResponse(long Cursor, bool HasMore, IReadOnlyList<StockMovementDto> Movements, IReadOnlyList<StockCostDto> Costs,
     IReadOnlyList<StockLevelDto> Levels, LastPieceRules? Rules = null,
     IReadOnlyList<StockCostDto>? ServiceCosts = null, IReadOnlyList<StockLevelDto>? ServiceLevels = null,
-    StoreOrders.StoreOrderRulesDto? Orders = null, IReadOnlyList<StoreOrders.StoreHoldDto>? Held = null);
+    StoreOrders.StoreOrderRulesDto? Orders = null, IReadOnlyList<StoreOrders.StoreHoldDto>? Held = null,
+    IReadOnlyList<StockExpiryDto>? Expiries = null, int? ExpiryDays = null);
 
 public sealed record StockTotalDto(Guid ProductId, decimal OnHand, long MovementCount, decimal AverageCost = 0m, string? Area = null);
 

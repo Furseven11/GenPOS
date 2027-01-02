@@ -52,7 +52,7 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
     private static readonly HashSet<string> StockEvents = new(StringComparer.Ordinal)
     {
         SalesEvents.SaleCompleted, SalesEvents.SaleVoided, ReturnHandler.ReturnCompleted, InventoryEvents.DocumentPosted, InventoryEvents.ReorderLevelSet,
-        StockTransferEvents.Sent, StockTransferEvents.Entry, GadgetEvents.Stock,
+        InventoryEvents.ExpirySaved, InventoryEvents.ExpiryWarningSet, StockTransferEvents.Sent, StockTransferEvents.Entry, GadgetEvents.Stock,
     };
 
     /// <summary>Records the devices don't download at all.</summary>
@@ -225,6 +225,25 @@ public sealed class SyncInboxProcessor(ICloudInboxProcessing store, ICloudTermin
                 }
 
                 await store.SetReorderLevelAsync(tenantId, branchId, productId, Service(root), Amount(root, "reorderLevel"), Long(root, "rowVersion"), e.ReceivedAt, ct);
+                return null;
+
+            case InventoryEvents.ExpirySaved:
+                if (Guid(root, "productId") is not { } dated || Date(root, "expiresOn") is not { } expiresOn || Amount(root, "quantity") <= 0)
+                {
+                    return "The expiration date does not say which product, date and quantity it is for.";
+                }
+
+                await store.FileExpiryAsync(tenantId, branchId, new CloudExpiryRow(Guid(root, "id") ?? e.AggregateId, dated, Service(root), expiresOn, Amount(root, "quantity"),
+                    Guid(root, "movementId"), Guid(root, "documentId"), Time(root, "createdAt") ?? e.OccurredAt, Time(root, "closedAt")), ct);
+                return null;
+
+            case InventoryEvents.ExpiryWarningSet:
+                if (Int(root, "days") is not (>= 1 and <= ExpiryHandler.MaxWarnDays and var days))
+                {
+                    return "The number of days for the expiration warning is not right.";
+                }
+
+                await store.SetExpiryDaysAsync(tenantId, branchId, days, clock.UtcNow, ct);
                 return null;
 
             case StoreModulesHandler.ModulesUpdated:

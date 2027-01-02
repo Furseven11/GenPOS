@@ -370,6 +370,7 @@ public sealed partial class HomeViewModel : PageViewModel
         var (backup, _) = await Runner.ReadAsync(sp => sp.GetRequiredService<UniversalPOS.Application.Backup.BackupHandler>().GetStatusAsync());
 
         var incoming = 0;
+        UniversalPOS.Application.Inventory.ExpiryList? expiring = null;
         CanTransfer = false;
         if (CanViewStock)
         {
@@ -380,6 +381,7 @@ public sealed partial class HomeViewModel : PageViewModel
             });
             CanTransfer = transfers?.HasOtherStores == true;
             incoming = transfers?.ToReceive ?? 0;
+            (expiring, _) = await Runner.ReadAsync(sp => sp.GetRequiredService<UniversalPOS.Application.Inventory.ExpiryHandler>().SoonAsync());
         }
 
         Attention.Clear();
@@ -420,6 +422,18 @@ public sealed partial class HomeViewModel : PageViewModel
         if (today is { LowStock: > 0 })
         {
             Attention.Add(HomeAttention.Warning("Low stock", $"{today.LowStock} products are at or below their reorder level", Routes.Stock));
+        }
+
+        if (expiring is { Expired: > 0 })
+        {
+            Attention.Add(HomeAttention.Error("Expired goods", (expiring.Expired == 1 ? "1 item" : $"{expiring.Expired} items")
+                + " may still be on the shelf. In Stock, show Expiring soon and take them out.", Routes.Stock));
+        }
+
+        if (expiring is { Soon: > 0 })
+        {
+            Attention.Add(HomeAttention.Warning("Expiring soon", (expiring.Soon == 1 ? "1 item expires" : $"{expiring.Soon} items expire")
+                + $" in the next {expiring.WarnDays} days. In Stock, show Expiring soon.", Routes.Stock));
         }
 
         if (today is { PayablesOverdue: > 0 } && CanViewSuppliers)

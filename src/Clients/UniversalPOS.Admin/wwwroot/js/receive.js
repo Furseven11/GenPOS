@@ -87,7 +87,14 @@
             if (kindOf(there)) { take(there); return 'item'; }
             take(null);
             mark(there);
-            say('Already on the list: ' + value + '. Type how many came in its Quantity.', 'warn');
+            const again = there.querySelector('[name^="expires."]') ? document.createElement('button') : undefined;
+            if (again) { // the same item with a second expiration date has a line of its own
+                again.type = 'button';
+                again.className = 'btn btn-secondary btn-small';
+                again.textContent = 'Another expiration date';
+                again.addEventListener('click', function () { put(value, label); });
+            }
+            say('Already on the list: ' + value + '. Type how many came in its Quantity.', 'warn', again);
             return 'there';
         }
 
@@ -101,6 +108,11 @@
             return 'ask';
         }
 
+        return put(value, label);
+    }
+
+    /** On the first empty line. */
+    function put(value, label) {
         const row = rows().find(function (r) { return boxes(r).every(function (b) { return !b.value.trim(); }); });
         if (!row) {
             say('The list is full (' + rows().length + ' lines). Save this one, then start another.', 'warn');
@@ -114,7 +126,7 @@
         if (kindOf(row)) { take(row); return 'added'; }
         take(null);
         mark(row);
-        if (label) { say('Added: ' + label + '. ' + count(), 'ok'); } else { say('Added ' + code + ', which is not in your products yet. ' + count(), 'warn'); }
+        if (label) { say('Added: ' + label + '. ' + count(), 'ok'); } else { say('Added ' + value + ', which is not in your products yet. ' + count(), 'warn'); }
         return label ? 'added' : 'new';
     }
 
