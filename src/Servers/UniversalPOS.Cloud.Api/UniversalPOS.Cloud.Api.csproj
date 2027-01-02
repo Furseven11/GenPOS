@@ -26,6 +26,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="StoreOrders/www/*.*" LogicalName="storeorder/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="UniversalPOS.Api.Tests" />
   </ItemGroup>
 

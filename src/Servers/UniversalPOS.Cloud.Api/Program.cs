@@ -5,6 +5,7 @@ using UniversalPOS.Application;
 using UniversalPOS.Cloud.Api;
 using UniversalPOS.Cloud.Api.Auth;
 using UniversalPOS.Infrastructure;
+using UniversalPOS.Cloud.Api.StoreOrders;
 using UniversalPOS.Cloud.Api.Validation;
 using UniversalPOS.Contracts.Sync;
 using UniversalPOS.Infrastructure.Postgres;
@@ -71,6 +72,12 @@ try
     }
 
     builder.Services.AddSingleton<UniversalPOS.Cloud.Api.SelfOrdering.PhoneRelay>();
+    var ordering = builder.Configuration.GetSection(OrderingOptions.Section).Get<OrderingOptions>() ?? new OrderingOptions();
+    builder.Services.AddSingleton(ordering);
+    builder.Services.AddSingleton<StoreOrderRelay>();
+    builder.Services.AddSingleton<StoreOrderLimits>();
+    builder.Services.AddSingleton<StoreOrderBook>();
+    builder.Services.AddHttpClient<IOrderHumanCheck, OrderHumanCheck>(c => c.Timeout = TimeSpan.FromSeconds(8));
     builder.Services.AddTrustedProxyHeaders(builder.Configuration);
     builder.Services.AddProblemDetails();
     builder.Services.AddControllers();
@@ -93,9 +100,16 @@ try
 
     // Errors become ProblemDetails without stack traces; details stay in the server log.
     app.UseForwardedHeaders();
+    app.UseOrderHosts(ordering);
     app.UseExceptionHandler();
     app.UseStatusCodePages();
-    app.UseSerilogRequestLogging();
+    app.UseSerilogRequestLogging(o => o.GetMessageTemplateProperties = (http, path, elapsed, status) =>
+    [
+        new Serilog.Events.LogEventProperty("RequestMethod", new Serilog.Events.ScalarValue(http.Request.Method)),
+        new Serilog.Events.LogEventProperty("RequestPath", new Serilog.Events.ScalarValue(OrderHosts.Masked(path))),
+        new Serilog.Events.LogEventProperty("StatusCode", new Serilog.Events.ScalarValue(status)),
+        new Serilog.Events.LogEventProperty("Elapsed", new Serilog.Events.ScalarValue(elapsed)),
+    ]);
     app.UseServerErrorLog("cloud", user => DeviceClaims.Read(user)?.TenantId);
     app.UseAuthentication();
     app.UseRateLimiter();

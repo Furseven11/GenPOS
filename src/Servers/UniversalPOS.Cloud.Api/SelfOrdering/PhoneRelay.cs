@@ -83,6 +83,8 @@ public sealed class PhoneRelay : IDisposable
     /// <summary>False only when the till is connected and has another code: the QR code was replaced.</summary>
     public bool MayBeValid(Guid deviceId, string token) => !_tills.TryGetValue(deviceId, out var till) || !till.IsHere || Same(till.Token, token);
 
+    public bool IsConnected(Guid deviceId) => _tills.TryGetValue(deviceId, out var till) && till.IsHere;
+
     /// <summary>Asks the till. Null when it is not connected, the code is another one, or it does not answer in time.</summary>
     public async Task<PhoneAnswerDto?> AskAsync(Guid deviceId, string token, string method, string path, string phone, string address, byte[]? body, CancellationToken ct)
     {

@@ -101,7 +101,7 @@ public static class DeviceAuthorization
     /// One home or phone is handed a whole /64 of IPv6 addresses, so count those together; otherwise a single
     /// line could slip every limit by changing address each request. Mirrors UniversalPOS.Admin.Portal HumanChecks.Client.
     /// </summary>
-    private static string ClientIp(System.Net.IPAddress? address)
+    internal static string ClientIp(System.Net.IPAddress? address)
     {
         if (address is null)
         {
