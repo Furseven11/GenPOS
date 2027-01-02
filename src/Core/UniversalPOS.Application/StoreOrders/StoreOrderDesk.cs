@@ -1,5 +1,6 @@
 using System.Globalization;
 using UniversalPOS.Application.Abstractions;
+using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Abstractions.Persistence;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Identity;
@@ -72,6 +73,25 @@ public sealed class StoreOrderDesk(
         var (now, zone) = (clock.UtcNow, await ZoneAsync(actor, cancellationToken));
         var until = order.HeldUntil ?? HoldUntil(order, (await holds.StateAsync(cancellationToken))?.Rules, now);
         return new StoreOrderDetails(Row(order, now, zone), order.Mobile, order.Poster, Time(until, zone), await LinesAsync(actor, order, cancellationToken));
+    }
+
+    /// <summary>A small printed list to gather the items with. No name and no number on it: paper lies around.</summary>
+    public async Task<ReceiptDocument> PickListAsync(Guid orderId, PaperWidth width, CancellationToken cancellationToken = default)
+    {
+        var order = await GetAsync(orderId, cancellationToken);
+        List<ReceiptLine> lines =
+        [
+            new ReceiptTextLine($"QR ORDER {order.Row.Code}", ReceiptAlignment.Center, Bold: true, DoubleSize: true),
+            new ReceiptTextLine(order.Row.PickUp, ReceiptAlignment.Center, Bold: true),
+            new ReceiptTextLine(order.Row.Note, ReceiptAlignment.Center),
+            new ReceiptSeparatorLine('='),
+            .. order.Lines.Select(l => new ReceiptTextLine($"[ ] {l.Quantity} x {l.Name}", Bold: true)),
+            new ReceiptSeparatorLine(),
+            new ReceiptColumnsLine($"{order.Row.ItemCount} item{(order.Row.ItemCount == 1 ? string.Empty : "s")}", order.Row.Total.ToString("#,##0.00", CultureInfo.InvariantCulture)),
+            new ReceiptTextLine("PICKING LIST - NOT AN INVOICE", ReceiptAlignment.Center),
+            new ReceiptFeedLine(2),
+        ];
+        return new ReceiptDocument(width, lines);
     }
 
     /// <summary>Holds the items until some time after the pick-up. The server and the other counters hear of it at once, or as soon as there is internet.</summary>

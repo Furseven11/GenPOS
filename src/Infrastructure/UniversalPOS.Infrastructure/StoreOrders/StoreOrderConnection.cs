@@ -57,6 +57,9 @@ public sealed class StoreOrderConnection : IAsyncDisposable
     /// <summary>Why customers can't reach this counter now; null while it works or is not needed.</summary>
     public string? Problem { get; private set; }
 
+    /// <summary>Customers can order through this counter: the app has to stay awake.</summary>
+    public bool IsRunning => _stop is not null;
+
     public event EventHandler? StateChanged;
 
     private async void OnSettingsChanged(object? sender, EventArgs e) => await RefreshAsync();
@@ -99,11 +102,13 @@ public sealed class StoreOrderConnection : IAsyncDisposable
                 var ct = _stop.Token;
                 _holdsChanged = true;
                 _loops = Task.WhenAll(Task.Run(() => AnswerLoopAsync(ct), ct), Task.Run(() => HoldsLoopAsync(ct), ct));
+                StateChanged?.Invoke(this, EventArgs.Empty);
             }
             else if (!on && _stop is not null)
             {
                 await StopAsync();
-                Tell(null);
+                Problem = null;
+                StateChanged?.Invoke(this, EventArgs.Empty);
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

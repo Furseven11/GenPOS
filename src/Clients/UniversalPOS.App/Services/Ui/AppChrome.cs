@@ -54,7 +54,8 @@ public sealed partial class AppChrome : ObservableObject
     /// <summary>The service whose tools the sidebar shows; one at a time.</summary>
     private string? _openService;
 
-    public AppChrome(ICurrentSession session, CommandRunner runner, IAppEnvironment environment, INavigator navigator)
+    public AppChrome(ICurrentSession session, CommandRunner runner, IAppEnvironment environment, INavigator navigator,
+        UniversalPOS.Application.StoreOrders.StoreOrderSignal storeOrders)
     {
         _session = session;
         _runner = runner;
@@ -89,6 +90,7 @@ public sealed partial class AppChrome : ObservableObject
             Whole(Icons.Settings, "App settings", "Users, printer, BIR, backup and cloud.", Routes.Settings, _ => true),
         ];
         Current = this;
+        FollowStoreOrders(storeOrders);
         _session.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(() => _ = RefreshAsync());
         Tick();
     }
@@ -143,6 +145,12 @@ public sealed partial class AppChrome : ObservableObject
     {
         var isOn = service.Area is { } area ? (BusinessAreas.Active(_modules) & area) != 0 : _modules.EServices;
         var left = (service.Area == BusinessArea.Carinderia && _openOrdersLeft) || (service.Area == BusinessArea.Gadgets && _gadgetsLeft);
+        if (service.Area == BusinessArea.Store)
+        {
+            // Only the counter that gets the branch's QR orders has the list (docs/SPRINT-48.md).
+            return [.. service.Tools.Where(t => (t.Tool == ServiceTool.Orders ? _storeOrdersOn : isOn) && t.VisibleTo(user.Has))];
+        }
+
         return [.. service.Tools.Where(t => (isOn || (left && t.Tool == ServiceTool.Orders)) && t.VisibleTo(user.Has))];
     }
 
@@ -308,6 +316,7 @@ public sealed partial class AppChrome : ObservableObject
         }
 
         ShowItems(current);
+        await RefreshStoreOrdersAsync();
     }
 
     /// <summary>Shows the rows this user may open here; the first row of a group carries the group's name.</summary>
@@ -486,6 +495,7 @@ public sealed partial class AppChrome : ObservableObject
         [Routes.Reports] = Routes.Dashboard,
         [Routes.TodaysMenu] = "carinderia-products",
         [Routes.FoodSettings] = "carinderia-settings",
+        [Routes.StoreOrder] = Routes.StoreOrders,
         [Routes.Serials] = "gadgets-stock",
         [Routes.Jobs] = "gadgets-orders",
         [Routes.Job] = "gadgets-orders",
@@ -751,6 +761,14 @@ public sealed partial class NavItem(string icon, string title, string route, Fun
     public string Icon { get; } = icon;
 
     public string Title { get; } = title;
+
+    /// <summary>What waits there ("2 new"); null for nothing.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MenuText))]
+    public partial string? Count { get; set; }
+
+    /// <summary>The words in the sidebar.</summary>
+    public string MenuText => Count is null ? Title : $"{Title} · {Count}";
 
     public string Route { get; } = route;
 

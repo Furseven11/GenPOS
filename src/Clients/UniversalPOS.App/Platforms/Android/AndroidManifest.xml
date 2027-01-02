@@ -29,6 +29,11 @@
 	     asks the user to confirm, and refuses any APK not signed with this app's release key. -->
 	<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 	<queries>
+		<!-- QR orders: the Call button opens the phone's own dialler with the number. It needs no permission. -->
+		<intent>
+			<action android:name="android.intent.action.DIAL" />
+			<data android:scheme="tel" />
+		</intent>
 		<intent>
 			<action android:name="android.media.action.IMAGE_CAPTURE" />
 		</intent>

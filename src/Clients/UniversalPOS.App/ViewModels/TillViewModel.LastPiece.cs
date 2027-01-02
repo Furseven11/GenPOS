@@ -21,7 +21,8 @@ public sealed partial class TillViewModel
             return;
         }
 
-        var outcome = await Runner.RunQuietlyAsync(sp => sp.GetRequiredService<LastPieceCheck>().WatchCartAsync(cart));
+        var storeOrder = _storeOrderId;
+        var outcome = await Runner.RunQuietlyAsync(sp => sp.GetRequiredService<LastPieceCheck>().WatchCartAsync(cart, default, storeOrder));
         if (mine != _watch || cart is null || outcome is not { Notes.Count: > 0 } || Priced is not { } shown)
         {
             return;

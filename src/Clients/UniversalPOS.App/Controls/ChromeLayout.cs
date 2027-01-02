@@ -53,6 +53,7 @@ public sealed class ChromeLayout : Grid
     private readonly Border _searchBox;
     private readonly Entry _searchEntry;
     private readonly Grid _searchButton;
+    private readonly Grid _bagButton;
     private readonly Grid _searchRow;
     private readonly Border _results;
     private readonly BoxView _resultsShade;
@@ -122,6 +123,7 @@ public sealed class ChromeLayout : Grid
         };
         (_searchBox, _searchEntry) = BuildSearchBox(_search);
         _searchButton = PictureButton(Icons.Search, "Search the app", () => SetSearchRow(!_searchRowOpen));
+        _bagButton = BagButton(chrome);
         _searchRow = new Grid { Padding = new Thickness(12, 0, 12, 10), BackgroundColor = Colors.White, IsVisible = false };
         _results = BuildResults(_search);
         _resultsShade = new BoxView { Color = Colors.Transparent, IsVisible = false };
@@ -142,14 +144,16 @@ public sealed class ChromeLayout : Grid
                 new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Auto),
             },
         };
         _topBar.Add(_backButton, 0);
         _topBar.Add(_title, 1);
         _topBar.Add(_sellSwitch, 2);
         _topBar.Add(_chips, 4);
-        _topBar.Add(_searchButton, 5);
-        _topBar.Add(_profileButton, 6);
+        _topBar.Add(_bagButton, 5);
+        _topBar.Add(_searchButton, 6);
+        _topBar.Add(_profileButton, 7);
 
         _main = new Grid
         {
@@ -255,6 +259,7 @@ public sealed class ChromeLayout : Grid
         var fullScreen = !wide && AppChrome.IsFullScreen(_route ?? AppChrome.Current?.OpeningRoute);
         _places.IsVisible = !wide && room && !fullScreen;
         _backButton.IsVisible = _onTopOfMenuScreen || fullScreen;
+        _bagButton.IsVisible = AppChrome.IsSell(_route ?? AppChrome.Current?.OpeningRoute);
         _tabs.IsVisible = !wide && room && _tabs.Count > 0;
         if (AppChrome.TitleOf(_route, wide) is { } title)
         {
@@ -750,7 +755,7 @@ public sealed class ChromeLayout : Grid
         icon.Triggers.Add(When(typeof(AppIcon), IsTool(), OpacityProperty, 0d));
         var text = new Label { FontFamily = "InterMedium", FontSize = 14, TextColor = Res("SidebarText"), VerticalTextAlignment = TextAlignment.Center,
                                LineBreakMode = LineBreakMode.TailTruncation };
-        text.SetBinding(Label.TextProperty, static (NavItem i) => i.Title);
+        text.SetBinding(Label.TextProperty, static (NavItem i) => i.MenuText);
         text.Triggers.Add(When(typeof(Label), IsTool(), Label.FontSizeProperty, 13.5d));
         text.Triggers.Add(When(typeof(Label), IsOpen(), Label.TextColorProperty, Colors.White));
         text.Triggers.Add(When(typeof(Label), IsActive(), Label.TextColorProperty, Colors.White));
@@ -900,6 +905,35 @@ public sealed class ChromeLayout : Grid
         button.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(action) });
         SemanticProperties.SetDescription(button, says);
         return button;
+    }
+
+    /// <summary>QR orders on Sell: a bag with the number of new ones.</summary>
+    private static Grid BagButton(AppChrome chrome)
+    {
+        var button = new Grid { WidthRequest = 44, HeightRequest = 44, VerticalOptions = LayoutOptions.Center, BackgroundColor = Colors.Transparent };
+        button.SetBinding(IsVisibleProperty, static (AppChrome c) => c.StoreOrdersOn);
+        button.Add(new AppIcon { Name = Symbols.ShoppingBag, Size = 26 });
+        var number = new Label { FontFamily = "InterBold", FontSize = 11, TextColor = Colors.White, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center };
+        number.SetBinding(Label.TextProperty, static (AppChrome c) => c.NewStoreOrders);
+        var badge = new Border
+        {
+            BackgroundColor = Res("Danger"),
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = 9 },
+            MinimumWidthRequest = 18,
+            HeightRequest = 18,
+            Padding = new Thickness(4, 0),
+            HorizontalOptions = LayoutOptions.End,
+            VerticalOptions = LayoutOptions.Start,
+            Margin = new Thickness(0, 3, 1, 0),
+            Content = number,
+        };
+        badge.SetBinding(IsVisibleProperty, static (AppChrome c) => c.NewStoreOrders, converter: NotEmpty);
+        button.Add(badge);
+        button.GestureRecognizers.Add(new TapGestureRecognizer { Command = chrome.OpenStoreOrdersCommand });
+        SemanticProperties.SetDescription(button, "QR orders");
+        button.SetBinding(SemanticProperties.HintProperty, static (AppChrome c) => c.NewStoreOrders, stringFormat: "{0} new", targetNullValue: "No new ones");
+        return new Grid { IsVisible = false, Children = { button } };
     }
 
     private static Border Chip(string name, BindingBase text, BindingBase visible)

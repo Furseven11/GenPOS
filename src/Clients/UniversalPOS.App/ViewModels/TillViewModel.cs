@@ -432,6 +432,11 @@ public sealed partial class TillViewModel : PageViewModel
             };
         }
 
+        if (_storeOrderId is not null)
+        {
+            return true; // still held under QR orders
+        }
+
         if (_selfOrderId is not null)
         {
             return true; // still under Waiting to pay
@@ -922,6 +927,7 @@ public sealed partial class TillViewModel : PageViewModel
         SummaryText = string.Empty;
         ResetFood();
         ResetGadgets();
+        ForgetStoreOrder();
         OnPropertyChanged(nameof(HasLines));
         ResetFast();
         _ = WatchLastPiecesAsync(null);
@@ -940,7 +946,7 @@ public sealed partial class TillViewModel : PageViewModel
             string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim(), _customerId, _special, UsesOrderType ? CurrentOrderType : OrderType.None,
             UsesOrderType && CurrentOrderType == OrderType.Delivery ? _channelId : null,
             UsesOrderType && CurrentOrderType == OrderType.Delivery ? _channelOrderId : null, FastFood: _fastMode,
-            SalespersonId: _salespersonId, QuotationId: _quotationId, ReservationId: _reservationId, JobOrderId: _jobId, SelfOrderId: _selfOrderId);
+            SalespersonId: _salespersonId, QuotationId: _quotationId, ReservationId: _reservationId, JobOrderId: _jobId, SelfOrderId: _selfOrderId, StoreOrderId: lines.Count > 0 ? _storeOrderId : null);
     }
 
     /// <summary>Changes a copy of the lines, prices it, and keeps the change only if pricing accepts it.</summary>
@@ -966,6 +972,11 @@ public sealed partial class TillViewModel : PageViewModel
             }
 
             _lines = lines;
+            if (lines.Count == 0)
+            {
+                ForgetStoreOrder(); // what comes next is another customer's
+            }
+
             Show(priced, select);
             OnLinesChanged();
         }
@@ -1036,6 +1047,12 @@ public sealed partial class TillViewModel : PageViewModel
         if (HasOrder)
         {
             ErrorMessage = "This is an open order: tap Save order or Put away instead.";
+            return;
+        }
+
+        if (_storeOrderId is not null)
+        {
+            ErrorMessage = "This order is still held under QR orders. To put it away, tap Clear.";
             return;
         }
 

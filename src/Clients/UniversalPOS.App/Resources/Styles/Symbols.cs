@@ -22,6 +22,8 @@ public static class Symbols
     public const string Logout = "\uE9BA";
 
     // Things the set does not have yet.
+    public const string ShoppingBag = "\uF1CC";
+    public const string Call = "\uE0B0";
     public const string Info = "\uE88E";
     public const string Schedule = "\uEFD6";
     public const string CalendarMonth = "\uEBCC";

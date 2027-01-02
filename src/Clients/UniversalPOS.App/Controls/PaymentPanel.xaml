@@ -21,6 +21,9 @@
     <ScrollView>
         <VerticalStackLayout Spacing="10">
             <Label Text="Payment" Style="{StaticResource Title}" FontSize="24" />
+            <Border BackgroundColor="{StaticResource PrimarySoft}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="10,8" IsVisible="{Binding HasStoreOrderTag}">
+                <Label Text="{Binding StoreOrderTag}" FontFamily="InterBold" FontSize="15" TextColor="{StaticResource Primary}" />
+            </Border>
             <Border Style="{StaticResource SoftPanel}">
                 <Label Text="{Binding DueText, StringFormat='Amount due {0}'}" FontSize="{OnIdiom Phone=24, Default=30}" FontFamily="InterExtraBold" TextColor="{StaticResource Heading}" />
             </Border>

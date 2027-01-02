@@ -14,6 +14,7 @@ public sealed partial class StartupViewModel(
     IServiceScopeFactory scopes,
     IAppEnvironment environment,
     UniversalPOS.Infrastructure.SelfOrdering.SelfOrderServer selfOrdering,
+    UniversalPOS.Infrastructure.StoreOrders.StoreOrderConnection storeOrders,
     ILogger<StartupViewModel> logger) : ObservableObject
 {
     /// <summary>Set when this start finished restoring a backup file; the start page shows it once.</summary>
@@ -118,6 +119,7 @@ public sealed partial class StartupViewModel(
                 return (Routes.Kiosk, null);
             }
 
+            await storeOrders.RefreshAsync(); // and the branch's QR orders from the internet
             await selfOrdering.RefreshAsync(); // kiosks can order as soon as the till's app is open, also before someone signs in
             var state = await scope.ServiceProvider.GetRequiredService<FirstUserHandler>().GetStartupStateAsync();
             return (state switch

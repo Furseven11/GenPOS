@@ -149,6 +149,13 @@ public static class Routes
 
     // Computers and gadgets (docs/SPRINT-14.md).
     public const string Serials = "serials";
+    /// <summary>QR orders (docs/SPRINT-48.md): the list is a tool of the Store, one order is opened from it.</summary>
+    public const string StoreOrders = "store-orders";
+    public const string StoreOrder = "storeorder";
+
+    /// <summary>A held QR order the till opens to be paid.</summary>
+    public const string StoreOrderParameter = "storeorder";
+
     public const string Jobs = "jobs";
     public const string Job = "job";
     public const string Quotations = "quotations";

@@ -23,11 +23,12 @@ public sealed class ServiceMenuTests
 
         ServiceTool[] all = [ServiceTool.Products, ServiceTool.Categories, ServiceTool.Receive, ServiceTool.Stock, ServiceTool.Orders, ServiceTool.Sales,
             ServiceTool.Reports, ServiceTool.Settings];
-        ServiceMenu.Store.Tools.Select(t => t.Tool).ShouldBe(all.Where(t => t != ServiceTool.Orders)); // the Store has no open orders
-        foreach (var service in new[] { ServiceMenu.Carinderia, ServiceMenu.FastFood, ServiceMenu.Gadgets })
+        foreach (var service in new[] { ServiceMenu.Store, ServiceMenu.Carinderia, ServiceMenu.FastFood, ServiceMenu.Gadgets })
         {
             service.Tools.Select(t => t.Tool).ShouldBe(all);
         }
+
+        ServiceMenu.Store.Tool(ServiceTool.Orders)!.Title.ShouldBe("QR orders"); // the app shows it on the counter that gets them
         ServiceMenu.Gadgets.Tool(ServiceTool.Orders)!.Title.ShouldBe("Orders & repairs");
     }
 
@@ -50,7 +51,7 @@ public sealed class ServiceMenuTests
     {
         bool Cashier(string permission) => permission == Permissions.SalesSell;
         ServiceMenu.Carinderia.Tools.Where(t => t.VisibleTo(Cashier)).Select(t => t.Tool).ShouldBe([ServiceTool.Products, ServiceTool.Orders, ServiceTool.Sales]);
-        ServiceMenu.Store.Tools.Where(t => t.VisibleTo(Cashier)).Select(t => t.Tool).ShouldBe([ServiceTool.Products, ServiceTool.Sales]);
+        ServiceMenu.Store.Tools.Where(t => t.VisibleTo(Cashier)).Select(t => t.Tool).ShouldBe([ServiceTool.Products, ServiceTool.Orders, ServiceTool.Sales]);
     }
 
     [Fact]
