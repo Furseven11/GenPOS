@@ -16,7 +16,8 @@ using UniversalPOS.Domain.Identity;
 namespace UniversalPOS.Application.Cash;
 
 /// <summary>
-/// Z-readings (end of day, once per business day per terminal, all shifts closed, Z-counter never reset) and the
+/// Z-readings (end of day, once per business day per terminal, the day's shifts closed, Z-counter never reset; one Z covers
+/// one day and closes it) and the
 /// readings history with reprints marked REPRINT.
 /// </summary>
 public sealed class ReadingHandler(
@@ -28,6 +29,7 @@ public sealed class ReadingHandler(
     IDocumentSeriesRepository series,
     CashSupport support,
     ComplianceService compliance,
+    ReadingBreakdownBuilder breakdown,
     IUnitOfWork unitOfWork,
     IOutboxWriter outbox,
     IAuditLog auditLog,
@@ -37,60 +39,71 @@ public sealed class ReadingHandler(
     public async Task<ZCheck> CheckZAsync(CancellationToken cancellationToken = default)
     {
         var actor = authorization.RequireSignedIn();
-        var (blocked, entries, _, _, next) = await PrepareAsync(actor, cancellationToken);
-        return new ZCheck(blocked is null, blocked, entries.Count, next);
+        var (blocked, day, _, next) = await PrepareAsync(actor, cancellationToken);
+        return new ZCheck(blocked is null, blocked, day?.Entries.Count ?? 0, next, day?.Day,
+            day is not null && day.Day == StoreTime.Day(clock.UtcNow, await support.ZoneAsync(actor, cancellationToken)));
     }
 
-    private async Task<(string? Blocked, IReadOnlyList<TerminalTotalEntry> Entries, IReadOnlyList<CashSession> Shifts, Reading? Last, long Next)>
-        PrepareAsync(Actor actor, CancellationToken ct)
+    private async Task<(string? Blocked, OpenDay? Day, Reading? Last, long Next)> PrepareAsync(Actor actor, CancellationToken ct)
     {
         var last = await readings.GetLastZAsync(actor.DeviceId, ct);
-        var entries = await totals.ListEntriesAsync(actor.DeviceId, last?.ToSequence ?? 0, ct);
-        var shifts = await cash.ListUnreportedAsync(actor.DeviceId, ct);
         var next = ((await series.GetAsync(actor.DeviceId, SeriesType.ZReading, ct))?.LastNumber ?? 0) + 1;
-        var zone = await support.ZoneAsync(actor, ct);
+        var today = StoreTime.Day(clock.UtcNow, await support.ZoneAsync(actor, ct));
+        var day = await support.EarliestDayAsync(actor, last, ct);
         string? blocked = null;
-        if (await cash.GetOpenAsync(actor.DeviceId, ct) is { } open)
+        if (day?.OpenShift is { } open)
         {
             blocked = $"Shift {open.Number} is still open. Close it (count the cash) before the Z-reading.";
         }
-        else if (entries.Count == 0 && shifts.Count == 0)
+        else if (day is null && await cash.GetOpenAsync(actor.DeviceId, ct) is { } empty)
+        {
+            blocked = $"Shift {empty.Number} is still open. Close it (count the cash) before the Z-reading.";
+        }
+        else if (day is null)
         {
             blocked = "Nothing to report since the last Z-reading.";
         }
-        else if (last is not null && last.BusinessDate >= StoreTime.Day(clock.UtcNow, zone))
+        else if (day.Day > today)
         {
-            blocked = "Today's Z-reading was already taken. The next one covers everything after it.";
+            blocked = "Today's Z-reading was already taken. The next one covers the next day.";
         }
 
-        return (blocked, entries, shifts, last, next);
+        return (blocked, day, last, next);
     }
 
     public async Task<ZResult> TakeZAsync(PaperWidth width, Guid? approvalId = null, CancellationToken cancellationToken = default)
     {
         var actor = await authorization.EnsureAsync(Permissions.ReadingsZ, approvalId, cancellationToken);
-        var (blocked, entries, shifts, last, _) = await PrepareAsync(actor, cancellationToken);
-        if (blocked is not null)
+        var (blocked, day, last, _) = await PrepareAsync(actor, cancellationToken);
+        if (blocked is not null || day is null)
         {
-            throw new ValidationException(blocked);
+            throw new ValidationException(blocked ?? "Nothing to report since the last Z-reading.");
         }
 
+        var (businessDate, entries, shifts, movements) = (day.Day, day.Entries, day.Shifts, day.Movements);
         var balance = await totals.GetBalanceAsync(actor.DeviceId, cancellationToken);
         var now = clock.UtcNow;
         var zone = await support.ZoneAsync(actor, cancellationToken);
         var header = await support.HeaderAsync(actor, now, cancellationToken);
-        var movements = await cash.ListMovementsAsync(shifts.Select(s => s.Id).ToList(), cancellationToken);
         var names = await support.NamesAsync(movements.Select(m => m.UserId).Concat(shifts.Select(s => s.OpenedBy)).Append(actor.UserId),
             cancellationToken);
         var daySales = await sales.ListByIdsAsync(
-            movements.Where(m => m.Kind == CashMovementKind.Sale).Select(m => m.DocumentId).Distinct().ToList(), cancellationToken);
+            entries.Where(e => e.DocumentType == DocumentTypes.Sale).Select(e => e.DocumentId)
+                .Concat(movements.Where(m => m.Kind == CashMovementKind.Sale).Select(m => m.DocumentId)).Distinct().ToList(), cancellationToken);
+        var bir = await breakdown.ForEntriesAsync(actor.TenantId, entries, cancellationToken);
         var approver = actor.ApprovedBy is null ? null : await support.NameAsync(actor.ApprovedBy, cancellationToken);
         // Before this terminal's first Z, the grand total starts where it was carried over from a replaced terminal (0 otherwise).
-        var previous = last?.PresentGrandTotal.Amount ?? (balance?.GrandTotal.Amount ?? 0m) - entries.Sum(e => e.NetSales.Amount);
+        var previous = last?.PresentGrandTotal.Amount ?? (balance?.GrandTotal.Amount ?? 0m) - day.AllEntries.Sum(e => e.NetSales.Amount);
         var fromSequence = (last?.ToSequence ?? 0) + 1;
         var toSequence = entries.Count == 0 ? fromSequence - 1 : entries.Max(e => e.Sequence);
         var from = last?.PeriodTo ?? entries.Select(e => e.OccurredAt).Concat(shifts.Select(s => s.OpenedAt)).Min();
-        var businessDate = StoreTime.Day(now, zone);
+        // With later days still to report, the period ends at this day's last document or shift close.
+        var to = now;
+        if (day.MoreAfter)
+        {
+            to = entries.Select(e => e.OccurredAt).Concat(shifts.Select(s => s.ClosedAt ?? s.OpenedAt)).Append(from).Max();
+        }
+
         if (balance is not null && entries.Count > 0 && entries[^1].GrandTotalAfter.Amount != previous + entries.Sum(e => e.NetSales.Amount))
         {
             throw new InvalidOperationException("The terminal totals do not add up to the previous Z-reading. Do not continue; contact support.");
@@ -103,11 +116,11 @@ public sealed class ReadingHandler(
             var counter = long.Parse(await compliance.NextNumberAsync(actor, SeriesType.ZReading, ct), CultureInfo.InvariantCulture);
             var number = "Z-" + DocumentSeries.Format(counter);
             t = ReadingCalculator.Day(entries, shifts, movements, names, number, counter, businessDate, StoreTime.ToLocal(from, zone),
-                StoreTime.ToLocal(now, zone), previous, names[actor.UserId], approver, daySales);
+                StoreTime.ToLocal(to, zone), previous, names[actor.UserId], approver, daySales) with { Bir = bir };
             var journal = ReceiptBuilder.BuildReading(header, t, PaperWidth.Mm80);
             var totalsT = t;
             reading = Rule(() => new Reading(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, ReadingType.Z, number, counter, null, businessDate,
-                from, now, fromSequence, toSequence, new Money(previous), new Money(totalsT.PresentGrandTotal!.Value), new Money(totalsT.Gross),
+                from, to, fromSequence, toSequence, new Money(previous), new Money(totalsT.PresentGrandTotal!.Value), new Money(totalsT.Gross),
                 new Money(totalsT.Net), JsonSerializer.Serialize(totalsT, ShiftHandler.Json), ReceiptBuilder.JournalText(journal), actor.UserId,
                 actor.ApprovedBy, now));
             readings.Add(reading);

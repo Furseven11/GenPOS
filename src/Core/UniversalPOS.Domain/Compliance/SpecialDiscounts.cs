@@ -33,6 +33,9 @@ public sealed record SpecialDiscountRule(
     bool TinAsked,
     DateOnly? EffectiveFrom)
 {
+    /// <summary>Solo parents: the BIR's sales book also asks for the child.</summary>
+    public bool AsksChild() => string.Equals(Code, "SOLO", StringComparison.OrdinalIgnoreCase);
+
     public void Validate()
     {
         Guard.Code(Code, "Discount code");
@@ -185,6 +188,12 @@ public sealed class DiscountBeneficiary : Entity, ITenantOwned
 
     public string? TinProtected { get; private set; }
 
+    /// <summary>Solo parents only (BIR's solo parent sales book): the child's name, stored protected like the ID.</summary>
+    public string? ChildNameProtected { get; private set; }
+
+    /// <summary>Solo parents only: the child's birth date (yyyy-MM-dd), stored protected.</summary>
+    public string? ChildBirthProtected { get; private set; }
+
     public Guid? CustomerId { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -202,6 +211,14 @@ public sealed class DiscountBeneficiary : Entity, ITenantOwned
         IdLast4 = Guard.Required(idLast4, "ID", 4);
         TinProtected = Guard.Optional(tinProtected, "TIN", 500);
         CustomerId = customerId == Guid.Empty ? null : customerId;
+        RowVersion++;
+    }
+
+    /// <summary>Sets the solo parent's child (already protected values).</summary>
+    public void SetChild(string? nameProtected, string? birthProtected)
+    {
+        ChildNameProtected = Guard.Optional(nameProtected, "Child's name", 500);
+        ChildBirthProtected = Guard.Optional(birthProtected, "Child's birth date", 200);
         RowVersion++;
     }
 

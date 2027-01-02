@@ -3,6 +3,7 @@ using System.Text;
 using UniversalPOS.Application.Abstractions.Hardware;
 using UniversalPOS.Application.Common;
 using UniversalPOS.Application.Sales;
+using UniversalPOS.Domain.Compliance;
 using UniversalPOS.Domain.Customers;
 
 namespace UniversalPOS.Application.Customers;
@@ -19,7 +20,8 @@ public sealed record PaymentSlipData(
     string CashierName,
     DateTimeOffset LocalTime,
     string? VoidNumber,
-    DateTimeOffset? ReprintedAtLocal);
+    DateTimeOffset? ReprintedAtLocal,
+    TerminalRegistration? Registration = null);
 
 /// <summary>What a credit sale's receipt adds: the customer, the charged amount and the balance after the sale.</summary>
 public sealed record CreditReceiptInfo(string CustomerCode, string CustomerName, decimal Charged, decimal BalanceAfter);
@@ -33,8 +35,8 @@ public static class CustomerDocuments
     {
         ArgumentNullException.ThrowIfNull(data);
         var p = data.Payment;
-        var lines = Header(data.BusinessName, data.StoreName, data.Address);
-        lines.Add(new ReceiptTextLine(SlipTitle, ReceiptAlignment.Center, Bold: true, DoubleSize: true));
+        var header = new DocumentHeader(data.BusinessName, data.StoreName, data.Address, data.Registration);
+        var lines = Header(header, SlipTitle, doubleSize: true);
         if (data.ReprintedAtLocal is { } reprint)
         {
             lines.Add(new ReceiptTextLine($"REPRINT {Time(reprint)}", ReceiptAlignment.Center, Bold: true));
@@ -70,16 +72,15 @@ public static class CustomerDocuments
         }
 
         lines.Add(new ReceiptSeparatorLine());
-        lines.Add(new ReceiptTextLine(ReceiptBuilder.UnregisteredHeader, ReceiptAlignment.Center));
-        lines.Add(new ReceiptFeedLine(3));
+        End(lines, header);
         return new ReceiptDocument(width, lines);
     }
 
     public static ReceiptDocument Statement(CustomerStatement s, PaperWidth width)
     {
         ArgumentNullException.ThrowIfNull(s);
-        var lines = Header(s.BusinessName, s.StoreName, null);
-        lines.Add(new ReceiptTextLine("STATEMENT OF ACCOUNT", ReceiptAlignment.Center, Bold: true));
+        var header = new DocumentHeader(s.BusinessName, s.StoreName, null, s.Registration);
+        var lines = Header(header, "STATEMENT OF ACCOUNT", doubleSize: false);
         lines.Add(new ReceiptColumnsLine("Customer", $"{s.CustomerName} ({s.CustomerCode})"));
         lines.Add(new ReceiptColumnsLine("Period", $"{Day(s.From)} to {Day(s.To)}"));
         if (s.Filter != StatementFilter.All)
@@ -101,8 +102,7 @@ public static class CustomerDocuments
         lines.Add(new ReceiptColumnsLine("Total charges", Amount(s.TotalCharges)));
         lines.Add(new ReceiptColumnsLine("Total payments", Amount(s.TotalPayments)));
         lines.Add(new ReceiptColumnsLine(s.ClosingBalance < 0 ? "ADVANCE" : "BALANCE DUE", Amount(Math.Abs(s.ClosingBalance)), Bold: true));
-        lines.Add(new ReceiptTextLine(ReceiptBuilder.UnregisteredHeader, ReceiptAlignment.Center));
-        lines.Add(new ReceiptFeedLine(3));
+        End(lines, header);
         return new ReceiptDocument(width, lines);
     }
 
@@ -136,22 +136,27 @@ public static class CustomerDocuments
         yield return new ReceiptTextLine("Signature ____________________");
     }
 
-    private static List<ReceiptLine> Header(string business, string store, string? address)
+    private static List<ReceiptLine> Header(DocumentHeader header, string title, bool doubleSize)
     {
-        var lines = new List<ReceiptLine>
+        var lines = new List<ReceiptLine>();
+        ReceiptBuilder.Header(lines, header, title);
+        if (!header.Registered)
         {
-            new ReceiptTextLine(business, ReceiptAlignment.Center, Bold: true, DoubleSize: true),
-            new ReceiptTextLine(store, ReceiptAlignment.Center),
-        };
-        if (!string.IsNullOrWhiteSpace(address))
-        {
-            lines.Add(new ReceiptTextLine(address, ReceiptAlignment.Center));
+            lines.Add(new ReceiptTextLine(title, ReceiptAlignment.Center, Bold: true, DoubleSize: doubleSize));
         }
 
-        lines.Add(new ReceiptSeparatorLine('='));
-        lines.Add(new ReceiptTextLine(ReceiptBuilder.UnregisteredHeader, ReceiptAlignment.Center, Bold: true));
-        lines.Add(new ReceiptSeparatorLine('='));
         return lines;
+    }
+
+    private static void End(List<ReceiptLine> lines, DocumentHeader header)
+    {
+        ReceiptBuilder.NoInputTax(lines);
+        if (!header.Registered)
+        {
+            lines.Add(new ReceiptTextLine(ReceiptBuilder.UnregisteredHeader, ReceiptAlignment.Center));
+        }
+
+        lines.Add(new ReceiptFeedLine(3));
     }
 
     private static string Time(DateTimeOffset t) => t.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);

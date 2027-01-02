@@ -69,13 +69,32 @@ public enum BirReportKind
     Voids = 3,
     Returns = 4,
     Reprints = 5,
+
+    /// <summary>Annex E-1 of RMO 24-2023: one row per Z-reading.</summary>
+    SalesSummary = 6,
+
+    /// <summary>Annex E-2.</summary>
+    SeniorBook = 7,
+
+    /// <summary>Annex E-3.</summary>
+    PwdBook = 8,
+
+    /// <summary>Annex E-4.</summary>
+    AthleteBook = 9,
+
+    /// <summary>Annex E-5.</summary>
+    SoloParentBook = 10,
+
+    /// <summary>Printed documents replaced by handwritten ones (RR 16-2018).</summary>
+    ManualInvoices = 11,
 }
 
 /// <summary>A report as a table: the screen shows it, CSV exports it, the printer prints a summary.</summary>
 /// <param name="Columns">Column titles; money columns hold invariant "0.00" values.</param>
+/// <param name="Header">Lines above the table in exports and prints (the BIR reports: seller, terminal, software, time, user).</param>
 /// <param name="Totals">The totals row (same columns), or null.</param>
 public sealed record ReportTable(string Title, DateOnly From, DateOnly To, IReadOnlyList<string> Columns, IReadOnlyList<IReadOnlyList<string>> Rows,
-    IReadOnlyList<string>? Totals, string? Note);
+    IReadOnlyList<string>? Totals, string? Note, IReadOnlyList<string>? Header = null);
 
 public sealed record ReportOption(ReportKind Kind, string Group, string Title, bool NeedsProfit, bool UsesPeriod);
 

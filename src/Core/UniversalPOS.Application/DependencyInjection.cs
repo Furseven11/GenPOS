@@ -82,6 +82,8 @@ public static class DependencyInjection
         services.AddScoped<Compliance.ComplianceService>();
         services.AddScoped<Compliance.SpecialDiscountResolver>();
         services.AddScoped<Compliance.BirRegistrationHandler>();
+        services.AddScoped<Compliance.ManualInvoiceHandler>();
+        services.AddScoped<Cash.ReadingBreakdownBuilder>();
         services.AddScoped<Compliance.ComplianceSettingsHandler>();
         services.AddScoped<Compliance.EJournalHandler>();
         services.AddScoped<Compliance.DiscountRegisterHandler>();

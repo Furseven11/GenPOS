@@ -39,7 +39,11 @@ public static partial class ReceiptBuilder
 
         lines.Add(new ReceiptSeparatorLine());
         lines.Add(new ReceiptColumnsLine("VOIDED AMOUNT", Amount(data.Sale.Total.Amount), Bold: true));
-        lines.Add(new ReceiptColumnsLine("VAT", Amount(data.Sale.VatAmount.Amount)));
+        if (data.Header.ShowsVat)
+        {
+            lines.Add(new ReceiptColumnsLine("VAT", Amount(data.Sale.VatAmount.Amount)));
+        }
+
         lines.Add(new ReceiptTextLine("Reason: " + v.Reason));
         lines.Add(new ReceiptColumnsLine("Cashier", data.CashierName));
         if (data.ApprovedByName is not null)
@@ -47,6 +51,8 @@ public static partial class ReceiptBuilder
             lines.Add(new ReceiptColumnsLine("Approved by", data.ApprovedByName));
         }
 
+        lines.Add(new ReceiptSeparatorLine());
+        NoInputTax(lines);
         Footer(lines, data.Header);
         return new ReceiptDocument(width, lines);
     }
@@ -78,7 +84,11 @@ public static partial class ReceiptBuilder
 
         lines.Add(new ReceiptSeparatorLine());
         lines.Add(new ReceiptColumnsLine("REFUND", Amount(r.Total.Amount), Bold: true));
-        lines.Add(new ReceiptColumnsLine("VAT", Amount(r.VatAmount.Amount)));
+        if (data.Header.ShowsVat)
+        {
+            lines.Add(new ReceiptColumnsLine("VAT", Amount(r.VatAmount.Amount)));
+        }
+
         lines.Add(new ReceiptColumnsLine("Refunded by", r.RefundMethodName));
         if (data.CustomerBalance is { } balance)
         {
@@ -94,6 +104,8 @@ public static partial class ReceiptBuilder
 
         lines.Add(new ReceiptFeedLine(1));
         lines.Add(new ReceiptColumnsLine("Received by", "____________________"));
+        lines.Add(new ReceiptSeparatorLine());
+        NoInputTax(lines);
         Footer(lines, data.Header);
         return new ReceiptDocument(width, lines);
     }

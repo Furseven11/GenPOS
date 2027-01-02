@@ -3,6 +3,8 @@ using UniversalPOS.Domain.Common;
 namespace UniversalPOS.Domain.Compliance;
 
 /// <summary>What the owner enters for one terminal after BIR accreditation and the PTU.</summary>
+/// <param name="PercentageTax">Non-VAT sellers only: the seller pays percentage tax (Section 116). When false (for example the 8%
+/// income tax option) every sale is printed as EXEMPT.</param>
 public sealed record TerminalRegistrationDetails(
     string SellerName,
     string SellerAddress,
@@ -19,7 +21,8 @@ public sealed record TerminalRegistrationDetails(
     DateOnly? PtuDate,
     string Min,
     string SerialNumber,
-    string? FooterText);
+    string? FooterText,
+    bool PercentageTax = true);
 
 /// <summary>
 /// A terminal's BIR registration (append-only, effective-dated: a change writes a new row). Until a complete
@@ -28,7 +31,8 @@ public sealed record TerminalRegistrationDetails(
 public sealed class TerminalRegistration : Entity, ITenantOwned
 {
     public TerminalRegistration(Guid id, Guid tenantId, Guid branchId, Guid deviceId, TerminalRegistrationDetails details,
-        DateTimeOffset effectiveFrom, DateTimeOffset createdAt, Guid? createdBy, bool cleared = false)
+        DateTimeOffset effectiveFrom, DateTimeOffset createdAt, Guid? createdBy, bool cleared = false,
+        string? cancelledReference = null)
         : base(id)
     {
         ArgumentNullException.ThrowIfNull(details);
@@ -52,6 +56,8 @@ public sealed class TerminalRegistration : Entity, ITenantOwned
         Min = Guard.Optional(details.Min, "MIN", 40) ?? string.Empty;
         SerialNumber = Guard.Optional(details.SerialNumber, "Serial number", 60) ?? string.Empty;
         FooterText = Guard.Optional(details.FooterText, "Footer", 300);
+        PercentageTax = details.PercentageTax;
+        CancelledReference = Guard.Optional(cancelledReference, "Cancellation reference", 100);
         EffectiveFrom = Guard.Utc(effectiveFrom, nameof(effectiveFrom));
         CreatedAt = Guard.Utc(createdAt, nameof(createdAt));
         CreatedBy = createdBy;
@@ -68,11 +74,23 @@ public sealed class TerminalRegistration : Entity, ITenantOwned
     /// <summary>A row that removes the registration (e.g. test details taken off again).</summary>
     public bool Cleared { get; private set; }
 
+    /// <summary>
+    /// On a cleared row: the BIR's cancellation letter or reference. A counter that printed registered documents can only be
+    /// cleared with one, and it can't sell again until it is registered again.
+    /// </summary>
+    public string? CancelledReference { get; private set; }
+
+    /// <summary>The registration was cancelled with the BIR after registered documents were printed.</summary>
+    public bool IsCancelled => Cleared && CancelledReference is not null;
+
     public string SellerName { get; private set; } = string.Empty;
 
     public string SellerAddress { get; private set; } = string.Empty;
 
     public bool VatRegistered { get; private set; }
+
+    /// <summary>Non-VAT sellers: pays percentage tax. False = sales are printed as EXEMPT. Not used for VAT sellers.</summary>
+    public bool PercentageTax { get; private set; } = true;
 
     /// <summary>TIN with the 5-digit branch code, e.g. 123-456-789-00000.</summary>
     public string Tin { get; private set; } = string.Empty;
@@ -115,7 +133,37 @@ public sealed class TerminalRegistration : Entity, ITenantOwned
 
     public TerminalRegistrationDetails Details => new(SellerName, SellerAddress, VatRegistered, Tin, BusinessStyle, SupplierName,
         SupplierAddress, SupplierTin, AccreditationNumber, AccreditationValidFrom, AccreditationValidUntil, PtuNumber, PtuDate, Min,
-        SerialNumber, FooterText);
+        SerialNumber, FooterText, PercentageTax);
+
+    /// <summary>What a registration saved from now on must also have (older rows keep their layout; see <see cref="IsComplete"/>).</summary>
+    public static IReadOnlyList<string> StrictlyMissing(TerminalRegistrationDetails d)
+    {
+        ArgumentNullException.ThrowIfNull(d);
+        var missing = new List<string>();
+        if (!HasBranchCode(d.Tin))
+        {
+            missing.Add("TIN with the 5-digit branch code (14 digits)");
+        }
+
+        if (!HasBranchCode(d.SupplierTin))
+        {
+            missing.Add("Supplier TIN with the 5-digit branch code (14 digits)");
+        }
+
+        if (d.AccreditationValidFrom is null)
+        {
+            missing.Add("Accreditation date issued");
+        }
+
+        if (d.AccreditationValidUntil is null)
+        {
+            missing.Add("Accreditation valid until");
+        }
+
+        return missing;
+    }
+
+    private static bool HasBranchCode(string? tin) => (tin ?? string.Empty).Count(char.IsAsciiDigit) == 14;
 
     /// <summary>TIN as digits with dashes: 9 digits plus an optional 3- or 5-digit branch code (123-456-789-00000).</summary>
     public static string? TinText(string? value, string name)

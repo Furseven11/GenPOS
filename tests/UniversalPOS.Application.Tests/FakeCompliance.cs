@@ -8,7 +8,7 @@ namespace UniversalPOS.Application.Tests;
 
 /// <summary>Compliance repositories of the fake store (series, totals, registration, beneficiaries, settings, e-journal).</summary>
 internal sealed partial class FakeStore : ITerminalRegistrationRepository, IDocumentSeriesRepository, ITerminalTotalsRepository,
-    IDiscountBeneficiaryRepository, IComplianceSettingsRepository, IEJournal, IFieldProtector
+    IDiscountBeneficiaryRepository, IManualInvoiceRepository, IComplianceSettingsRepository, IEJournal, IFieldProtector
 {
     private readonly List<DiscountBeneficiary> _pendingBeneficiaries = [];
     private readonly List<DocumentSeries> _pendingSeries = [];
@@ -32,6 +32,27 @@ internal sealed partial class FakeStore : ITerminalRegistrationRepository, IDocu
     public Task<TerminalRegistration?> GetCurrentAsync(Guid deviceId, DateTimeOffset at, CancellationToken cancellationToken = default) =>
         Task.FromResult(Registrations.Where(r => r.DeviceId == deviceId && r.EffectiveFrom <= at).OrderBy(r => r.EffectiveFrom)
             .LastOrDefault());
+
+    Task<IReadOnlyList<TerminalRegistration>> ITerminalRegistrationRepository.ListAsync(Guid deviceId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<TerminalRegistration>>(Registrations.Where(r => r.DeviceId == deviceId).OrderBy(r => r.EffectiveFrom).ToList());
+
+    public List<ManualInvoice> ManualInvoices { get; } = [];
+
+    public Task<IReadOnlyList<ManualInvoice>> ListForSalesAsync(IReadOnlyCollection<Guid> saleIds, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ManualInvoice>>(ManualInvoices.Where(m => saleIds.Contains(m.SaleId)).ToList());
+
+    Task<IReadOnlyList<ManualInvoice>> IManualInvoiceRepository.ListAsync(Guid deviceId, DateTimeOffset fromUtc, DateTimeOffset toUtc,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ManualInvoice>>(ManualInvoices.Where(m => m.DeviceId == deviceId && m.OccurredAt >= fromUtc && m.OccurredAt < toUtc)
+            .OrderBy(m => m.OccurredAt).ToList());
+
+    public Task<bool> NumberUsedAsync(Guid tenantId, string manualNumber, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ManualInvoices.Any(m => m.TenantId == tenantId && m.ManualNumber == manualNumber));
+
+    public void Add(ManualInvoice invoice) => Stage(() => ManualInvoices.Add(invoice));
+
+    public Task<bool> AnyAsync(Guid deviceId, DateTimeOffset fromUtc, DateTimeOffset? toUtc, CancellationToken cancellationToken = default) =>
+        Task.FromResult(TotalEntries.Any(e => e.DeviceId == deviceId && e.OccurredAt >= fromUtc && (toUtc is null || e.OccurredAt < toUtc)));
 
     public void Add(TerminalRegistration registration) => Stage(() => Registrations.Add(registration));
 

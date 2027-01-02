@@ -37,6 +37,7 @@ public sealed class ShiftHandler(
     ISaleRepository sales,
     CashSupport support,
     ComplianceService compliance,
+    ReadingBreakdownBuilder breakdown,
     IUnitOfWork unitOfWork,
     IOutboxWriter outbox,
     IAuditLog auditLog,
@@ -88,6 +89,8 @@ public sealed class ShiftHandler(
         {
             throw new ValidationException("A shift is already open on this counter.");
         }
+
+        await support.EnsureDayOpenAsync(actor, null, cancellationToken);
 
         var now = clock.UtcNow;
         CashSession? shift = null;
@@ -238,13 +241,14 @@ public sealed class ShiftHandler(
         var names = await support.NamesAsync(shiftSales.Select(s => s.UserId).Append(actor.UserId), cancellationToken);
         var approver = actor.ApprovedBy is null ? null : await support.NameAsync(actor.ApprovedBy, cancellationToken);
         var number = "X-" + DocumentSeries.Format(shift.Number);
+        var bir = await breakdown.ForMovementsAsync(actor.TenantId, movements, shiftSales, cancellationToken);
         ReadingTotals? totals = null;
         Reading? reading = null;
         await unitOfWork.ExecuteAsync(async ct =>
         {
             Rule(() => shift.Close(expected, counted, command.Count.Lines, command.Reason, actor.UserId, actor.ApprovedBy, now));
             totals = ReadingCalculator.Shift(shift, movements, shiftSales, names, number, StoreTime.Day(shift.OpenedAt, zone),
-                StoreTime.ToLocal(shift.OpenedAt, zone), StoreTime.ToLocal(now, zone), names[actor.UserId], approver, soFar: false);
+                StoreTime.ToLocal(shift.OpenedAt, zone), StoreTime.ToLocal(now, zone), names[actor.UserId], approver, soFar: false) with { Bir = bir };
             var t = totals;
             reading = Rule(() => new Reading(ids.NewId(), actor.TenantId, actor.BranchId, actor.DeviceId, ReadingType.X, number, null, shift.Id,
                 t.BusinessDate, shift.OpenedAt, now, 0, 0, Money.Zero, Money.Zero, new Money(t.Gross), new Money(t.Net),
@@ -284,7 +288,10 @@ public sealed class ShiftHandler(
         var names = await support.NamesAsync(shiftSales.Select(s => s.UserId).Append(actor.UserId), cancellationToken);
         var number = "X-" + DocumentSeries.Format(shift.Number);
         var totals = ReadingCalculator.Shift(shift, movements, shiftSales, names, number, StoreTime.Day(shift.OpenedAt, zone),
-            StoreTime.ToLocal(shift.OpenedAt, zone), StoreTime.ToLocal(now, zone), names[actor.UserId], null, soFar: true);
+            StoreTime.ToLocal(shift.OpenedAt, zone), StoreTime.ToLocal(now, zone), names[actor.UserId], null, soFar: true) with
+        {
+            Bir = await breakdown.ForMovementsAsync(actor.TenantId, movements, shiftSales, cancellationToken),
+        };
         await unitOfWork.ExecuteAsync(ct => compliance.JournalAsync(actor, DocumentTypes.XReading, shift.Id, number,
             ReceiptBuilder.BuildReading(header, totals, PaperWidth.Mm80), ct), cancellationToken);
         return ReceiptBuilder.BuildReading(header, totals, width);

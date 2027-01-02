@@ -15,6 +15,12 @@ public interface ISaleRepository
 
     Task<SaleVoid?> GetVoidAsync(Guid saleId, CancellationToken cancellationToken = default);
 
+    /// <summary>Voids by their own ids.</summary>
+    Task<IReadOnlyList<SaleVoid>> ListVoidsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns by their own ids, with lines.</summary>
+    Task<IReadOnlyList<SaleReturn>> ListReturnsByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Sale>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
 
     void Add(Sale sale);

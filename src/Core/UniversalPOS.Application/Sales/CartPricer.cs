@@ -64,6 +64,8 @@ public sealed partial class CartPricer(
 
         var now = clock.UtcNow;
         var special = cart.Special is null ? null : await specialResolver.ResolveAsync(actor, cart.Special, ct);
+        // A counter registered as non-VAT charges no VAT: with a zero rate nothing is split off, and SC/PWD take no VAT exemption.
+        var nonVat = await compliance.RegistrationAsync(actor.DeviceId, now, ct) is { VatRegistered: false };
         var capLeft = special?.Request.BnpcCapRemaining.Amount ?? 0m;
         var ids = cart.Lines.Select(l => l.ProductId).Distinct().ToList();
         var productMap = (await products.ListByIdsAsync(ids, ct)).Where(p => p.TenantId == actor.TenantId).ToDictionary(p => p.Id);
@@ -227,7 +229,7 @@ public sealed partial class CartPricer(
             }
 
             var category = taxCategories.GetValueOrDefault(product.TaxCategoryId);
-            var rate = TaxRate.InForce(taxRates.Where(r => r.TaxCategoryId == product.TaxCategoryId), now)?.Rate ?? 0m;
+            var rate = nonVat ? 0m : TaxRate.InForce(taxRates.Where(r => r.TaxCategoryId == product.TaxCategoryId), now)?.Rate ?? 0m;
             var tracks = product.Type == ProductType.Stock;
             var unitCost = tracks && balances.TryGetValue(product.Id, out var b) ? b.AverageCost : Money.Zero;
             var name = isSize ? $"{product.ReceiptName} ({unit.Name})" : product.ReceiptName;
@@ -275,7 +277,7 @@ public sealed partial class CartPricer(
             serviceCharge = SaleMath.Centavos(baseAmount * food.ServiceChargePercent / 100m);
             if (serviceCharge > 0)
             {
-                var draft = await ServiceChargeDraftAsync(actor, food, serviceCharge, taxCategories, taxRates, unitMap, now, ct);
+                var draft = await ServiceChargeDraftAsync(actor, food, serviceCharge, taxCategories, taxRates, unitMap, nonVat, now, ct);
                 serviceLabel = draft.Name;
                 drafts.Add(draft);
                 (computed, totals) = Rule(() => SaleMath.Compute(drafts, saleDiscount, special?.Request));
@@ -392,7 +394,7 @@ public sealed partial class CartPricer(
 
     /// <summary>The service charge line: the built-in SVCCHG product's tax category, ₱ amount as its price, quantity 1.</summary>
     private async Task<SaleLineDraft> ServiceChargeDraftAsync(Actor actor, Domain.Food.FoodSettings food, decimal amount,
-        IReadOnlyDictionary<Guid, TaxCategory> taxCategories, IReadOnlyList<TaxRate> taxRates, IReadOnlyDictionary<Guid, UnitOfMeasure> unitMap,
+        IReadOnlyDictionary<Guid, TaxCategory> taxCategories, IReadOnlyList<TaxRate> taxRates, IReadOnlyDictionary<Guid, UnitOfMeasure> unitMap, bool nonVat,
         DateTimeOffset now, CancellationToken ct)
     {
         var product = await products.GetAsync(food.ServiceChargeProductId!.Value, ct);
@@ -402,7 +404,7 @@ public sealed partial class CartPricer(
         }
 
         var category = taxCategories.GetValueOrDefault(product.TaxCategoryId);
-        var rate = TaxRate.InForce(taxRates.Where(r => r.TaxCategoryId == product.TaxCategoryId), now)?.Rate ?? 0m;
+        var rate = nonVat ? 0m : TaxRate.InForce(taxRates.Where(r => r.TaxCategoryId == product.TaxCategoryId), now)?.Rate ?? 0m;
         var price = new Money(amount);
         var name = $"Service charge {food.ServiceChargePercent.ToString("0.##", CultureInfo.InvariantCulture)}%";
         return new SaleLineDraft(product.Id, product.Sku, name, unit.Id, unit.Code, new Quantity(1), new Quantity(1), price, price,

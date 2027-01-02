@@ -213,7 +213,8 @@ public sealed class CustomerPaymentHandler(
         var zone = StoreTime.Zone(branch?.TimeZone);
         return CustomerDocuments.PaymentSlip(new PaymentSlipData(profile?.DisplayName ?? "Store", branch?.Name ?? string.Empty, branch?.Address,
             payment, customer.Code, customer.Name, line.BalanceAfter.Amount - line.Amount.Amount, line.BalanceAfter.Amount, cashier,
-            StoreTime.ToLocal(payment.OccurredAt, zone), voidNumber, reprint ? StoreTime.ToLocal(clock.UtcNow, zone) : null), width);
+            StoreTime.ToLocal(payment.OccurredAt, zone), voidNumber, reprint ? StoreTime.ToLocal(clock.UtcNow, zone) : null,
+            await compliance.RegistrationAsync(payment.DeviceId, payment.OccurredAt, ct)), width);
     }
 
     private static object PaymentPayload(CustomerPayment p) => new

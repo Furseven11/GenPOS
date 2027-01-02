@@ -35,7 +35,9 @@ public sealed record CloseShiftResult(Guid ReadingId, long ShiftNumber, decimal 
 public sealed record CashSlipResult(string Number, ReceiptDocument Slip);
 
 /// <param name="Blocked">Why no Z-reading can be taken now, else null.</param>
-public sealed record ZCheck(bool CanTake, string? Blocked, int Documents, long NextZCounter);
+/// <param name="Day">The business day the next Z-reading covers.</param>
+/// <param name="ClosesToday">Taking it closes today: this counter can't sell again until the next day.</param>
+public sealed record ZCheck(bool CanTake, string? Blocked, int Documents, long NextZCounter, DateOnly? Day = null, bool ClosesToday = false);
 
 public sealed record ZResult(Guid ReadingId, string Number, long ZCounter, decimal NetSales, decimal PresentGrandTotal, ReceiptDocument Document);
 
@@ -104,7 +106,25 @@ public sealed record ReadingTotals(
     IReadOnlyList<OrderTypeTotal>? OrderTypes = null,
     decimal ServiceCharge = 0,
     IReadOnlyList<ChannelTotal>? Channels = null,
-    int Guests = 0);
+    int Guests = 0,
+    ReadingBreakdown? Bir = null);
+
+/// <summary>Sales split by tax, VAT-inclusive total = Vatable + Vat + Exempt + ZeroRated.</summary>
+public sealed record TaxSplit(decimal Vatable, decimal Vat, decimal Exempt, decimal ZeroRated)
+{
+    public static TaxSplit Zero { get; } = new(0, 0, 0, 0);
+
+    public TaxSplit Plus(TaxSplit o) => new(Vatable + o.Vatable, Vat + o.Vat, Exempt + o.Exempt, ZeroRated + o.ZeroRated);
+}
+
+/// <summary>One special-discount type on a reading: discounts given and the VAT taken off.</summary>
+public sealed record SpecialTotal(string Code, string Name, int Count, decimal Discount, decimal VatExemption);
+
+/// <summary>
+/// The parts of a reading the BIR asks for since version 0.50.0 (null on older readings): special discounts per type, and
+/// the taxes of the voids and returns, so net sales can be shown after them.
+/// </summary>
+public sealed record ReadingBreakdown(IReadOnlyList<SpecialTotal> Specials, TaxSplit Voids, TaxSplit Returns);
 
 /// <summary>Food sales of one order type on a reading (Sprint 08e Step 4); voided sales are left out.</summary>
 public sealed record OrderTypeTotal(string Name, int Count, decimal Amount);

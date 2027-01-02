@@ -12,8 +12,11 @@ namespace UniversalPOS.Application.Compliance;
 /// <param name="Others">More beneficiaries on the same bill (Sprint 08e Step 3 group bills), same discount type.</param>
 /// <param name="Split">How a group shares the discount; None = one beneficiary, every qualified item.</param>
 /// <param name="Diners">Pro-rata: how many people ate, beneficiaries included.</param>
+/// <param name="ChildName">Solo parents: the child's name, for the BIR's solo parent sales book (optional).</param>
+/// <param name="ChildBirthDate">Solo parents: the child's birth date (optional).</param>
 public sealed record SpecialDiscountInput(string TypeCode, string Name, string IdNumber, string? Tin = null,
-    IReadOnlyList<BeneficiaryInput>? Others = null, GroupSplit Split = GroupSplit.None, int Diners = 0)
+    IReadOnlyList<BeneficiaryInput>? Others = null, GroupSplit Split = GroupSplit.None, int Diners = 0,
+    string? ChildName = null, DateOnly? ChildBirthDate = null)
 {
     /// <summary>Everyone on the bill, first beneficiary first.</summary>
     public IReadOnlyList<BeneficiaryInput> People => [new BeneficiaryInput(Name, IdNumber, Tin), .. Others ?? []];
@@ -39,7 +42,9 @@ public sealed record SpecialResolution(
     string? Tin,
     DiscountBeneficiary? Existing,
     decimal BnpcUsedThisWeek,
-    IReadOnlyList<SpecialPerson>? Others = null)
+    IReadOnlyList<SpecialPerson>? Others = null,
+    string? ChildName = null,
+    DateOnly? ChildBirthDate = null)
 {
     /// <summary>Everyone on the bill, first beneficiary first.</summary>
     public IReadOnlyList<SpecialPerson> People => [new SpecialPerson(Name, NormalizedId, IdText, IdLookup, Tin, Existing), .. Others ?? []];
@@ -111,8 +116,19 @@ public sealed class SpecialDiscountResolver(
             throw new ValidationException(ex.Message, ex);
         }
 
+        var childName = string.IsNullOrWhiteSpace(input.ChildName) ? null : input.ChildName.Trim();
+        if (childName is { Length: > 100 })
+        {
+            throw new ValidationException("The child's name is too long (100 characters at most).");
+        }
+
+        if (input.ChildBirthDate is { } birth && (birth > StoreTime.Day(now, zone) || birth.Year < 1900))
+        {
+            throw new ValidationException("Check the child's birth date.");
+        }
+
         return new SpecialResolution(rule, request, first.Name, first.NormalizedId, first.IdText, first.IdLookup, first.Tin, first.Existing, used,
-            people.Skip(1).ToList());
+            people.Skip(1).ToList(), rule.AsksChild() ? childName : null, rule.AsksChild() ? input.ChildBirthDate : null);
     }
 
     private async Task<SpecialPerson> PersonAsync(Guid tenantId, SpecialDiscountRule rule, BeneficiaryInput input, CancellationToken ct)

@@ -466,6 +466,17 @@ public sealed class ReportsHandler(
     internal static ExportFile ToCsv(ReportTable table, string name)
     {
         var sb = new StringBuilder();
+        if (table.Header is { } header)
+        {
+            Csv.AppendRecord(sb, [table.Title]);
+            foreach (var line in header)
+            {
+                Csv.AppendRecord(sb, [Csv.ProtectText(line)]);
+            }
+
+            Csv.AppendRecord(sb, [$"Period {table.From:yyyy-MM-dd} to {table.To:yyyy-MM-dd}"]);
+        }
+
         Csv.AppendRecord(sb, table.Columns);
         foreach (var row in table.Rows)
         {
@@ -485,12 +496,13 @@ public sealed class ReportsHandler(
     {
         ArgumentNullException.ThrowIfNull(table);
         var cols = width == PaperWidth.Mm58 ? 32 : 48;
-        var lines = new List<ReceiptLine>
+        var lines = (table.Header ?? []).Select(h => (ReceiptLine)new ReceiptTextLine(h, ReceiptAlignment.Center)).ToList();
+        lines.AddRange(new List<ReceiptLine>
         {
             new ReceiptTextLine(table.Title.ToUpperInvariant(), ReceiptAlignment.Center, Bold: true),
             new ReceiptTextLine(table.From == table.To ? Day(table.From) : $"{Day(table.From)} to {Day(table.To)}", ReceiptAlignment.Center),
             new ReceiptTextLine(new string('-', cols)),
-        };
+        });
         static string Fit(string s, int n) => s.Length <= n ? s : s[..n];
         foreach (var row in table.Rows.Take(maxRows))
         {
