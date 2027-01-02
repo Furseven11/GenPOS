@@ -130,6 +130,35 @@ public sealed partial class PortalManagementPagesTests
     }
 
     [Fact]
+    public async Task The_products_list_shows_the_average_cost_beside_the_price()
+    {
+        var b = await SignedInAsync();
+        var coke = await AddCokeAsync(b); // 40 in the Store at 15
+        async Task<string> RowAsync(string service) =>
+            Regex.Match(Text(await b.Client.GetStringAsync("/products" + service)), $"<tr data-row=\"{coke}\".*?</tr>", RegexOptions.Singleline).Value;
+        (await RowAsync("?service=store")).ShouldContain("<td class=\"num wide\">₱15.00 / PC</td>");
+        (await RowAsync("?service=food")).ShouldContain("₱15.00 / PC"); // none of its own yet
+
+        await using (var db = factory.OpenAll())
+        {
+            void Balance(Guid branch, BusinessArea area, decimal onHand, decimal cost) => db.StockBalances.Add(new CloudStockBalanceRecord
+            {
+                TenantId = b.Tenant, BranchId = branch, ProductId = coke, Area = area, OnHand = onHand, AverageCost = cost, MovementCount = 1,
+            });
+            Balance(b.Branch2, BusinessArea.Store, 10, 20);
+            Balance(b.Branch2, BusinessArea.Carinderia, -2, 18); // sold below zero: the last known cost
+            db.Products.Add(new CloudProductRecord { Id = Guid.CreateVersion7(), TenantId = b.Tenant, Sku = "NOCOST", Name = "Never received", Type = "Stock", IsActive = true, RowVersion = 1 });
+            await db.SaveChangesAsync();
+        }
+
+        (await RowAsync("?service=store")).ShouldContain("₱16.00 / PC"); // (40 x 15 + 10 x 20) / 50
+        (await RowAsync("?service=food")).ShouldContain("₱18.00 / PC");
+        (await RowAsync(string.Empty)).ShouldContain("₱16.00 / PC");
+        var list = Text(await b.Client.GetStringAsync("/products"));
+        Regex.Match(list, "Never received.*?</tr>", RegexOptions.Singleline).Value.ShouldContain("<td class=\"num wide\">—</td>");
+    }
+
+    [Fact]
     public async Task The_menu_and_lists_of_a_service_hold_only_its_own()
     {
         var b = await SignedInAsync();

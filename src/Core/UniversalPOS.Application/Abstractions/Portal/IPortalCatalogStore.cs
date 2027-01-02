@@ -9,6 +9,9 @@ namespace UniversalPOS.Application.Abstractions.Portal;
 public sealed record PortalProductRow(Guid Id, string Sku, string Name, string? CategoryName, string? Unit, bool IsActive, decimal? Price,
     IReadOnlyList<PortalQuantityPrice> QuantityPrices)
 {
+    /// <summary>Average cost of one <see cref="Unit"/>, over what the branches have in stock; null when no cost is known.</summary>
+    public decimal? Cost { get; init; }
+
     /// <summary>The price is the service's own, not the first one.</summary>
     public bool OwnPrice { get; init; }
 
