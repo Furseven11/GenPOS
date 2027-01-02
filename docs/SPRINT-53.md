@@ -3,7 +3,7 @@
 The owner, Jan 2, 2027: "1 sack is 50kls and can be sold also 25KLs as sack is this not allowed?" It was not: a product could have each unit once, so a second SACK was
 refused.
 
-App **0.53.0 (64)**, on top of docs/SPRINT-51.md (Sprint 52 is another piece of work). Change class: **minor** (names of packs only; totals, tax, series and readings work as
+App **0.53.0 (64)**, on top of docs/SPRINT-51.md and docs/SPRINT-52.md, which goes out with it. Change class: **minor** (names of packs only; totals, tax, series and readings work as
 before). No migration and no new package. **Update the server before the app, and run `deployment/cloud/db-roles.sql` again in that update**: `tm_portal` gets INSERT and
 UPDATE on `reporting.units`.
 
@@ -38,3 +38,9 @@ The stock stays one number in the base unit. Selling one SACK 25 KG takes 25 KG.
 - Where only the unit is known and not the product (stock history, older delivery documents, the portal's product list), a plain SACK that has a second size next to it reads
   "SACK" and not "SACK 50 KG".
 - Not tried on a real Z108 or printer.
+
+## Update check
+
+Jan 2, 2027: a server database and two counters filled by the live 0.47.0 code (c77e5b6), one sale still waiting, were opened by this version. Migrations and rights ran straight
+through, the old sales and stock were unchanged, the waiting sale was sent, a delivery with an expiration date reached both counters, and two sizes added on one counter were sold
+on the other. So live can go from 0.47.0 to 0.53.0 in one install. Between 0.52.0 and 0.53.0 there is no migration.
