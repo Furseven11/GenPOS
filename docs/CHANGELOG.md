@@ -3,6 +3,14 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.53.0, server and owner portal: one pack in several sizes (unreleased) — minor
+
+- A product can have the same pack more than once: "SACK 25 KG" and "SACK 50 KG", each with its own price and barcode, both counted in kilos (docs/SPRINT-53.md).
+- A size smaller than the unit works too: add KG again with 0.5, and it is sold as "PACK 0.5 KG" at its own price.
+- The size is in the name on Sell, receipts, receiving, stock, purchase orders, the product list file and the portal.
+- What a size holds can't be changed, because its name says it: remove it and add the right one.
+- No migration, no new package. **Run `deployment/cloud/db-roles.sql` again in the server update**: the portal may now add units. Update the server before the app.
+
 ## App 0.52.0, server and owner portal: expiration dates (unreleased) — minor
 
 - *Receive delivery*, opening stock and *Add stock* take an optional expiration date for each line, in the app and on the portal (docs/SPRINT-51.md).
