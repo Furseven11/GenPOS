@@ -50,6 +50,7 @@ internal static class SharedStockRunner
                     {
                         var added = await sp.GetRequiredService<SharedStockApplier>().ApplyAsync(tenantId, branchId, steps.LastOrDefault() ?? [],
                             response.ServiceCosts ?? response.Costs, response.ServiceLevels ?? response.Levels, t);
+                        await sp.GetRequiredService<SharedStockApplier>().ApplyExpiriesAsync(tenantId, branchId, response.Expiries ?? [], t);
                         await sp.GetRequiredService<ISharedStockStore>().SetCursorAsync(Stream, response.Cursor, clock.UtcNow, t);
                         return added;
                     }, ct);
@@ -89,9 +90,13 @@ internal static class SharedStockRunner
         var applied = 0;
         foreach (var step in waiting.Chunk(StepSize))
         {
-            applied += await WriteAsync(scopes, (sp, t) => sp.GetRequiredService<SharedStockApplier>().ApplyAsync(tenantId, branchId,
-                step.Where(w => w.Movement is not null).Select(w => w.Movement!).ToList(), [],
-                step.Where(w => w.Level is not null).Select(w => w.Level!).ToList(), t), ct);
+            applied += await WriteAsync(scopes, async (sp, t) =>
+            {
+                var applier = sp.GetRequiredService<SharedStockApplier>();
+                await applier.ApplyExpiriesAsync(tenantId, branchId, step.Where(w => w.Expiry is not null).Select(w => w.Expiry!).ToList(), t);
+                return await applier.ApplyAsync(tenantId, branchId, step.Where(w => w.Movement is not null).Select(w => w.Movement!).ToList(), [],
+                    step.Where(w => w.Level is not null).Select(w => w.Level!).ToList(), t);
+            }, ct);
         }
 
         return applied;
@@ -107,6 +112,11 @@ internal static class SharedStockRunner
             if (response.Rules is { } rules)
             {
                 await settings.SetAsync(AppSettingKeys.StockRules, LastPieceSettingsHandler.Write(rules), t);
+            }
+
+            if (response.ExpiryDays is { } days)
+            {
+                await settings.SetAsync(AppSettingKeys.StockExpiryDays, days.ToString(CultureInfo.InvariantCulture), t);
             }
 
             return response.Orders is { } orders

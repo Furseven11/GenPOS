@@ -22,7 +22,7 @@ namespace UniversalPOS.App.ViewModels;
 
 /// <summary>A line being entered on a stock document.</summary>
 public sealed record StockLineRow(Guid ProductId, Guid UnitId, decimal Quantity, decimal? UnitCost, StockLineDirection Direction,
-    string Title, string Detail, IReadOnlyList<string>? Serials = null);
+    string Title, string Detail, IReadOnlyList<string>? Serials = null, DateOnly? ExpiresOn = null);
 
 /// <summary>
 /// Opening stock, delivery or adjustment: header, lines entered by scan or search, save as draft, post, delete, reverse.
@@ -59,7 +59,7 @@ public sealed partial class StockDocumentViewModel(
     public ObservableCollection<Option> Directions { get; } = new(DirectionOptions);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ScreenTitle), nameof(Heading), nameof(IsDelivery), nameof(IsAdjustment), nameof(HasCost), nameof(ShowPayment), nameof(CanReverse))]
+    [NotifyPropertyChangedFor(nameof(ScreenTitle), nameof(Heading), nameof(IsDelivery), nameof(IsAdjustment), nameof(HasCost), nameof(HasDates), nameof(ShowPayment), nameof(CanReverse))]
     public partial StockDocumentType Type { get; set; } = StockDocumentType.Delivery;
 
     [ObservableProperty]
@@ -137,6 +137,10 @@ public sealed partial class StockDocumentViewModel(
     [ObservableProperty]
     public partial string LineCost { get; set; } = string.Empty;
 
+    /// <summary>The expiration date on the pack; blank when there is none (docs/SPRINT-51.md).</summary>
+    [ObservableProperty]
+    public partial string LineExpires { get; set; } = string.Empty;
+
     [ObservableProperty]
     public partial string TotalLine { get; set; } = string.Empty;
 
@@ -168,6 +172,9 @@ public sealed partial class StockDocumentViewModel(
 
     public bool HasCost => Type is StockDocumentType.Delivery or StockDocumentType.Opening;
 
+    /// <summary>Goods with serial numbers don't expire.</summary>
+    public bool HasDates => HasCost && Area != BusinessArea.Gadgets;
+
     /// <summary>Goods moved between services go back with another move.</summary>
     public bool CanReverse => Status == StockDocumentStatus.Posted && !IsReversal && Type != StockDocumentType.ServiceTransfer;
 
@@ -198,6 +205,7 @@ public sealed partial class StockDocumentViewModel(
         }
 
         SelectedMethodName = _methods.FirstOrDefault(m => m.IsCash)?.Name ?? _methods.FirstOrDefault()?.Name;
+        OnPropertyChanged(nameof(HasDates)); // the service is known by now
         if (documentId is not { } id)
         {
             _isModule = type is null;
@@ -234,9 +242,10 @@ public sealed partial class StockDocumentViewModel(
         Lines.Clear();
         foreach (var l in d.Lines)
         {
-            Lines.Add(Row(l.ProductId, l.UnitId, l.Quantity, l.UnitCost, l.Direction, l.Name, l.UnitCode, l.Sku, l.Serials));
+            Lines.Add(Row(l.ProductId, l.UnitId, l.Quantity, l.UnitCost, l.Direction, l.Name, l.UnitCode, l.Sku, l.Serials, l.ExpiresOn));
         }
 
+        OnPropertyChanged(nameof(HasDates));
         UpdateTotal();
     }
 
@@ -288,7 +297,7 @@ public sealed partial class StockDocumentViewModel(
 
     protected override void OnChosen(StockProductPicker picker)
     {
-        LineQuantity = string.Empty;
+        LineQuantity = LineExpires = string.Empty;
         _ = OpenSerialsAsync(picker.Product!);
     }
 
@@ -356,6 +365,13 @@ public sealed partial class StockDocumentViewModel(
             cost = c;
         }
 
+        var expires = HasDates ? ExpiryText.Read(LineExpires) : null;
+        if (expires is { } day && day <= DateOnly.FromDateTime(DateTime.Today))
+        {
+            ErrorMessage = $"{ExpiryText.Date(day)} is not in the future. Look at the date on the pack again. Expired goods are not received.";
+            return;
+        }
+
         var direction = IsAdjustment && SelectedDirection == DirectionOptions[1] ? StockLineDirection.In : StockLineDirection.Out;
         if (!IsAdjustment)
         {
@@ -363,11 +379,11 @@ public sealed partial class StockDocumentViewModel(
         }
 
         Lines.Add(Row(product.Id, unit.Id, qty, cost, direction, product.Name, Picker.UnitCode(unit.Id), product.Sku,
-            LineSerials.IsOn ? LineSerials.Texts : null));
+            LineSerials.IsOn ? LineSerials.Texts : null, expires));
         Picker.Clear();
         LineSerials.Close();
         LineQuantity = string.Empty;
-        LineCost = string.Empty;
+        LineCost = LineExpires = string.Empty;
         UpdateTotal();
     }
 
@@ -414,7 +430,7 @@ public sealed partial class StockDocumentViewModel(
 
         var command = new EditStockDocumentCommand(DocumentId, Type, Supplier, Reference,
             IsAdjustment && SelectedReason is { } r ? ReasonValues[Reasons.IndexOf(r)] : null, Notes,
-            Lines.Select(l => new StockLineInput(l.ProductId, l.UnitId, l.Quantity, l.UnitCost, l.Direction, l.Serials)).ToList(), post,
+            Lines.Select(l => new StockLineInput(l.ProductId, l.UnitId, l.Quantity, l.UnitCost, l.Direction, l.Serials, l.ExpiresOn)).ToList(), post,
             SupplierId: IsDelivery ? SupplierId : null, PurchaseOrderId: IsDelivery ? PurchaseOrderId : null, Payment: payment,
             Width: printerSettings.Get().PaperWidth, Area: Area);
         var result = await RunAsync((sp, approvalId) =>
@@ -490,7 +506,7 @@ public sealed partial class StockDocumentViewModel(
         SlipText = Number = null;
         DocumentId = null;
         IsReversal = false;
-        Supplier = Reference = Notes = PaymentReference = LineQuantity = LineCost = string.Empty;
+        Supplier = Reference = Notes = PaymentReference = LineQuantity = LineCost = LineExpires = string.Empty;
         ErrorMessage = InfoMessage = null;
         Status = StockDocumentStatus.Draft;
         UpdateTotal();
@@ -516,12 +532,13 @@ public sealed partial class StockDocumentViewModel(
     }
 
     private StockLineRow Row(Guid productId, Guid unitId, decimal qty, decimal? cost, StockLineDirection direction, string name,
-        string unitCode, string sku, IReadOnlyList<string>? serials = null)
+        string unitCode, string sku, IReadOnlyList<string>? serials = null, DateOnly? expires = null)
     {
         var sign = IsAdjustment ? (direction == StockLineDirection.In ? "+" : "−") : string.Empty;
         var costText = cost is { } c && CanSeeCosts ? $" × {Numbers.Money(c)} = {Numbers.Money(c * qty)}" : string.Empty;
         return new StockLineRow(productId, unitId, qty, cost, direction, name, $"{sku} · {sign}{Numbers.Quantity(qty)} {unitCode}{costText}"
-            + (serials is { Count: > 0 } ? "\nSN " + string.Join(", ", serials.Select(s => SerialItem.From(s).Display)) : string.Empty), serials);
+            + (expires is { } day ? $" · expires {ExpiryText.Date(day)}" : string.Empty)
+            + (serials is { Count: > 0 } ? "\nSN " + string.Join(", ", serials.Select(s => SerialItem.From(s).Display)) : string.Empty), serials, expires);
     }
 
     private void UpdateTotal()

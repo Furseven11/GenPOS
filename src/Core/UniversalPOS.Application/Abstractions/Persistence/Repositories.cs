@@ -119,6 +119,9 @@ public static class AppSettingKeys
     /// <summary>JSON of the store's last-piece check as the server last said (docs/SPRINT-21.md).</summary>
     public const string StockRules = "sync.stock_rules";
 
+    /// <summary>How many days before an expiration date the branch wants to know (docs/SPRINT-51.md).</summary>
+    public const string StockExpiryDays = "stock.expiry_days";
+
     /// <summary>The branch's QR orders: the server's rules, what accepted orders hold, and a pause (JSON, docs/SPRINT-48.md).</summary>
     public const string StoreOrders = "store.orders";
 

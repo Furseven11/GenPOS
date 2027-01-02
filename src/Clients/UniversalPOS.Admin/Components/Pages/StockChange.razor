@@ -49,7 +49,7 @@ else if (View is { } v)
                     @foreach (var l in v.Lines.Where(l => d.ToService is null || l.Delta > 0))
                     {
                         <tr>
-                            <td><a class="row-link" href="@(Here.Many ? ServiceHere.In($"stock/{v.Store.Id}/{l.ProductId}", l.Service) : $"stock/{v.Store.Id}/{l.ProductId}")">@l.Name</a>@if (l.Remark is not null) { <p class="muted small">Remark: @l.Remark</p> }@if (l.Serials.Count > 0) { <SerialList Serials="l.Serials" /> }</td>
+                            <td><a class="row-link" href="@(Here.Many ? ServiceHere.In($"stock/{v.Store.Id}/{l.ProductId}", l.Service) : $"stock/{v.Store.Id}/{l.ProductId}")">@l.Name</a>@if (l.ExpiresOn is { } day) { <p class="muted small">Expires @Fmt.Day(day)</p> }@if (l.Remark is not null) { <p class="muted small">Remark: @l.Remark</p> }@if (l.Serials.Count > 0) { <SerialList Serials="l.Serials" /> }</td>
                             <td class="num">@(l.QuantityEntered is { } q ? FormNumbers.Text(q) + " " + l.Unit : "—")</td>
                             <td class="num"><strong>@(d.ToService is null ? StockWords.Change(l.Delta) : FormNumbers.Text(l.Delta))</strong></td>
                             <td class="num wide">@Fmt.Peso(l.UnitCost)</td>

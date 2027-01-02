@@ -30,29 +30,35 @@ internal static class PortalQuantityPrices
     /// <param name="price">The unit's normal price in all branches: buying more must cost less than that.</param>
     public static IReadOnlyList<ActiveBreak> Check(IEnumerable<PortalBreak> lines, PortalUnit unit, decimal? price)
     {
-        IReadOnlyList<ActiveBreak> breaks;
-        try
+        var sorted = lines.OrderBy(l => l.From).ToList();
+        IReadOnlyList<ActiveBreak> breaks = [];
+        for (var n = 1; n <= sorted.Count; n++) // one more each time: the first that the rules refuse is the line to mark
         {
-            breaks = PriceBreaks.Checked(lines.Select(l => new TypedBreak(l.From, l.Price, l.Bundle)), unit.Label, unit.DecimalPlaces);
-        }
-        catch (DomainException ex)
-        {
-            throw new PortalCatalogException($"Quantity prices for {unit.Label}: {ex.Message}");
+            try
+            {
+                breaks = PriceBreaks.Checked(sorted.Take(n).Select(l => new TypedBreak(l.From, l.Price, l.Bundle)), unit.Label, unit.DecimalPlaces);
+            }
+            catch (DomainException ex)
+            {
+                throw PortalCatalogException.At(sorted[n - 1], $"Quantity prices for {unit.Label}: {ex.Message}");
+            }
         }
 
         if (price is { } normal && breaks.FirstOrDefault(b => !b.IsBelow(new Money(normal))) is { } dear)
         {
-            throw new PortalCatalogException(string.Create(CultureInfo.InvariantCulture,
+            throw PortalCatalogException.At(Line(dear), string.Create(CultureInfo.InvariantCulture,
                 $"{Words(unit.Label, dear)} is not lower than the normal price of ₱{normal:#,0.00}. Change one of the two."));
         }
 
         if (price is { } one && breaks.FirstOrDefault(b => b.MinQuantity.Value > 1 && b.BundleTotal is { } t && t.Amount < one) is { } each)
         {
-            throw new PortalCatalogException(string.Create(CultureInfo.InvariantCulture,
+            throw PortalCatalogException.At(Line(each), string.Create(CultureInfo.InvariantCulture,
                 $"{Words(unit.Label, each)} is less than one {unit.Label} costs. Type the price of all {each.MinQuantity.Value:0.####} together."));
         }
 
         return breaks;
+
+        PortalBreak Line(ActiveBreak b) => sorted.First(l => l.From == b.MinQuantity.Value);
     }
 
     /// <summary>Branches whose own normal price is below a quantity price: that quantity price is not used there (PriceBreaks.Apply).</summary>

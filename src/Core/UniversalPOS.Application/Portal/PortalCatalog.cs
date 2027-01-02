@@ -80,7 +80,32 @@ public sealed record PortalProductSave(Guid Id, long RowVersion, string Name, st
     PortalBreaksSave? QuantityPrices = null, BusinessArea? Service = null, BusinessArea? Areas = null,
     IReadOnlyCollection<Guid>? SoldAt = null, bool AllBranches = false);
 
-public class PortalCatalogException(string message) : Exception(message);
+public class PortalCatalogException(string message) : Exception(message)
+{
+    /// <summary>The line of the form that it is about (a <see cref="PortalNewPack"/>, a <see cref="PortalPack"/> or a <see cref="PortalBreak"/>), so the page can mark it.</summary>
+    public object? Line { get; private set; }
+
+    /// <summary>Anything refused inside is about this line.</summary>
+    public static T For<T>(object line, Func<T> make)
+    {
+        ArgumentNullException.ThrowIfNull(make);
+        try
+        {
+            return make();
+        }
+        catch (PortalCatalogException ex)
+        {
+            ex.Line ??= line;
+            throw;
+        }
+        catch (DomainException ex)
+        {
+            throw new PortalCatalogException(ex.Message) { Line = line };
+        }
+    }
+
+    internal static PortalCatalogException At(object line, string message) => new(message) { Line = line };
+}
 
 /// <summary>What the account's plan leaves out on the portal (docs/SPRINT-11.md §4).</summary>
 public static class PortalPlan
@@ -474,9 +499,9 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         Dictionary<Guid, decimal?> pricesBefore, PortalPriceWrites newPrices, List<PortalMasterWrite> writes, List<string> changes, DateTimeOffset now, CancellationToken ct)
     {
         // Lines of a pack that is removed in the same form go with it; any other unit must be one of the product's.
-        if (typed.Lines.Any(l => !unitIds.Contains(l.UnitId) && !typed.Shown.Contains(l)))
+        if (typed.Lines.FirstOrDefault(l => !unitIds.Contains(l.UnitId) && !typed.Shown.Contains(l)) is { } stray)
         {
-            throw new PortalCatalogException("A quantity price is for a unit this product is not sold by.");
+            throw PortalCatalogException.At(stray, "A quantity price is for a unit this product is not sold by.");
         }
 
         var units = (await PortalUnit.ListAsync(store, tenantId, ct)).ToDictionary(u => u.Id);
@@ -550,6 +575,11 @@ public sealed class PortalCatalogHandler(IPortalCatalogStore store, IPortalQueri
         if (details.Packs.Except(madeNow).Any(u => !known.ContainsKey(u.UnitId)))
         {
             throw new PortalCatalogException("Choose a unit for each pack.");
+        }
+
+        foreach (var pack in details.Packs)
+        {
+            PortalNewProductHandler.CheckPack(pack, pack.Quantity, known.GetValueOrDefault(pack.UnitId)?.Label ?? "pack", known.GetValueOrDefault(old.BaseUnitId)?.Label ?? "base units");
         }
 
         var product = PortalNewProductHandler.Rule(() =>

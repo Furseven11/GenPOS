@@ -15,6 +15,7 @@ internal sealed class SharedStockStore(LocalDbContext db, IIdGenerator ids) : IS
 {
     private const string MovementStream = "stock";
     private const string LevelStream = "stock_level";
+    private const string ExpiryStream = "stock_expiry";
 
     public Task<long> CursorAsync(string stream, CancellationToken cancellationToken = default) =>
         db.SyncCursors.AsNoTracking().Where(c => c.Stream == stream).Select(c => c.LastSequence).FirstOrDefaultAsync(cancellationToken);
@@ -68,30 +69,31 @@ internal sealed class SharedStockStore(LocalDbContext db, IIdGenerator ids) : IS
     public async Task<IReadOnlyList<WaitingStock>> WaitingAsync(int max, CancellationToken cancellationToken = default)
     {
         // Only those whose product has arrived, so a long list that waits costs nothing on each run.
-        var rows = await db.SyncInbox.AsNoTracking().Where(x => x.Status == OutboxStatus.Pending && (x.Stream == MovementStream || x.Stream == LevelStream))
+        var rows = await db.SyncInbox.AsNoTracking().Where(x => x.Status == OutboxStatus.Pending && (x.Stream == MovementStream || x.Stream == LevelStream || x.Stream == ExpiryStream))
             .OrderBy(x => x.ReceivedAt).ThenBy(x => x.Id).ToListAsync(cancellationToken);
         if (rows.Count == 0)
         {
             return [];
         }
 
-        var items = rows.Select(x => x.Stream == LevelStream
-            ? new WaitingStock(null, JsonSerializer.Deserialize<StockLevelDto>(x.Payload!, OutboxWriter.PayloadJson))
-            : new WaitingStock(JsonSerializer.Deserialize<StockMovementDto>(x.Payload!, OutboxWriter.PayloadJson), null)).ToList();
-        var wanted = items.Select(ProductOf).ToHashSet();
+        var items = rows.Select(x => x.Stream switch
+        {
+            LevelStream => new WaitingStock(null, JsonSerializer.Deserialize<StockLevelDto>(x.Payload!, OutboxWriter.PayloadJson)),
+            ExpiryStream => new WaitingStock(null, null, JsonSerializer.Deserialize<StockExpiryDto>(x.Payload!, OutboxWriter.PayloadJson)),
+            _ => new WaitingStock(JsonSerializer.Deserialize<StockMovementDto>(x.Payload!, OutboxWriter.PayloadJson), null),
+        }).ToList();
+        var wanted = items.Select(i => i.ProductId).ToHashSet();
         var here = new HashSet<Guid>();
         foreach (var chunk in wanted.Chunk(500))
         {
             here.UnionWith(await db.Products.AsNoTracking().IgnoreAutoIncludes().Where(p => chunk.Contains(p.Id)).Select(p => p.Id).ToListAsync(cancellationToken));
         }
 
-        return items.Where(i => here.Contains(ProductOf(i))).Take(max).ToList();
+        return items.Where(i => here.Contains(i.ProductId)).Take(max).ToList();
     }
 
-    private static Guid ProductOf(WaitingStock item) => item.Movement?.ProductId ?? item.Level!.ProductId;
-
     public Task<int> CountWaitingAsync(CancellationToken cancellationToken = default) =>
-        db.SyncInbox.AsNoTracking().CountAsync(x => x.Status == OutboxStatus.Pending && (x.Stream == MovementStream || x.Stream == LevelStream), cancellationToken);
+        db.SyncInbox.AsNoTracking().CountAsync(x => x.Status == OutboxStatus.Pending && (x.Stream == MovementStream || x.Stream == LevelStream || x.Stream == ExpiryStream), cancellationToken);
 
     public async Task WaitAsync(WaitingStock item, string reason, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
@@ -102,11 +104,12 @@ internal sealed class SharedStockStore(LocalDbContext db, IIdGenerator ids) : IS
         {
             db.SyncInbox.Add(row = new InboxRecord
             {
-                Id = ids.NewId(), EventId = id, Stream = item.Movement is null ? LevelStream : MovementStream, ReceivedAt = now, Status = OutboxStatus.Pending,
+                Id = ids.NewId(), EventId = id, Stream = item.Movement is not null ? MovementStream : item.Expiry is not null ? ExpiryStream : LevelStream, ReceivedAt = now, Status = OutboxStatus.Pending,
             });
         }
 
-        row.Payload = item.Movement is null ? JsonSerializer.Serialize(item.Level, OutboxWriter.PayloadJson) : JsonSerializer.Serialize(item.Movement, OutboxWriter.PayloadJson);
+        row.Payload = item.Movement is not null ? JsonSerializer.Serialize(item.Movement, OutboxWriter.PayloadJson)
+            : item.Expiry is not null ? JsonSerializer.Serialize(item.Expiry, OutboxWriter.PayloadJson) : JsonSerializer.Serialize(item.Level, OutboxWriter.PayloadJson);
         row.Reason = reason.Length <= 300 ? reason : reason[..300];
         row.Status = OutboxStatus.Pending;
         row.ProcessedAt = null;

@@ -88,6 +88,25 @@ internal sealed class StockDocumentConfiguration : IEntityTypeConfiguration<Stoc
     }
 }
 
+/// <summary>Expiration dates; only ever closed. No key to the movement or document: another counter's come separately.</summary>
+internal sealed class StockExpiryConfiguration : IEntityTypeConfiguration<StockExpiry>
+{
+    public void Configure(EntityTypeBuilder<StockExpiry> b)
+    {
+        b.ToTable("stock_expiries");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Area).HasConversion<int>();
+        b.Ignore(x => x.IsOpen);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.BranchId, x.ProductId });
+        b.HasIndex(x => new { x.BranchId, x.ExpiresOn });
+        b.HasIndex(x => x.DocumentId);
+    }
+}
+
 internal sealed class CostLotConfiguration : IEntityTypeConfiguration<CostLot>
 {
     public void Configure(EntityTypeBuilder<CostLot> b)

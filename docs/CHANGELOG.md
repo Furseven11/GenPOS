@@ -3,6 +3,15 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.52.0, server and owner portal: expiration dates (unreleased) — minor
+
+- *Receive delivery*, opening stock and *Add stock* take an optional expiration date for each line, in the app and on the portal (docs/SPRINT-51.md).
+- *Stock › Expiring soon* lists what has expired or expires within 30 days (the owner can change the number of days), with *Take out of stock*. Home warns too.
+- Goods that are already in stock get a date on the item's own page.
+- *Sell* stops when an expired pack of an item may still be on the shelf, and asks the cashier to look at the date on the pack.
+- The dates are shared by the counters of a branch and the portal. Migration `S51_ExpiryDates` on the device and on the server, only adds. No new package. Update the server before the app.
+- Nothing changes in totals, tax, receipts, series or readings.
+
 ## App 0.51.0, server and owner portal: bundle prices (unreleased) — minor
 
 - A promo like "25 KG for ₱1,020": exactly that quantity at that total, and anything extra at the normal price (docs/SPRINT-50.md). 26 KG = ₱1,064.
@@ -20,6 +29,16 @@ re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 - Activity log: user names and values, export and print.
 - BIR details: dates and 14-digit TINs are needed. A counter that printed registered receipts is cleared only with the BIR's cancellation reference, and then can't sell until it is registered again.
 - Migration `S49_BirGaps` on the device only, adds and changes nothing that exists. No server change is needed, no new package.
+
+## Owner portal and app: the unit beside each quantity (unreleased) — minor
+
+- *Add product*: the opening stock shows the chosen unit beside the box ("498 KG"), its cost says "per KG", and both follow when another unit is chosen. So does how many
+  a pack holds, there, in the product's packs and in *New product* of a delivery.
+- *Add product* and a product's page: a pack line with only a unit chosen is skipped. Before, a second line left on "Sack" stopped the whole form with "The product already has
+  this unit." A pack or quantity price that is really wrong is marked in red, with the message beside it, and the form opens there. The message names the unit.
+- What was typed for a new pack on a product's page stays after an error.
+- App, with the next version: the low-stock warning, the cost when stock is added or received, and "holds how many" of a pack size name the unit.
+- Server and app, in either order. No migration, no new package. Nothing is saved or counted differently.
 
 ## Owner portal and app: only the services a business has, and the cost of each product (unreleased) — minor
 

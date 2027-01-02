@@ -65,7 +65,8 @@ public sealed record PortalReceiveForm(IReadOnlyList<PortalStore> Stores, IReadO
 /// <param name="Quantity">Empty only with serial numbers: then it is as many as those.</param>
 /// <param name="Remark">Only words: the whole quantity goes into the stock.</param>
 /// <param name="Serials">As typed, one unit per row (<see cref="PortalSerials.Read"/>).</param>
-public sealed record PortalReceiveLine(string Item, decimal? Quantity, decimal UnitCost, string? Remark = null, string? Serials = null);
+/// <param name="ExpiresOn">The date on the pack; an item with two dates gets two lines.</param>
+public sealed record PortalReceiveLine(string Item, decimal? Quantity, decimal UnitCost, string? Remark = null, string? Serials = null, DateOnly? ExpiresOn = null);
 
 public enum PortalDeliveryPaid
 {
@@ -232,12 +233,19 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
         var named = new List<PortalSerialChange>();
         var counted = new List<PortalReceiveLine>();
         var supplier = Clean(input.Supplier, 100, "supplier");
+        var today = ExpiryEstimate.Today(clock.UtcNow, PortalPeriod.Zone(store.TimeZone));
         foreach (var line in input.Lines)
         {
             var (product, unit) = Find(line.Item, products, choices);
             EnsureSoldAt(product.Product, store);
             EnsureUsedIn(places, product.Id, product.Product.Name, input.Service);
             CheckCost(line.UnitCost, product.Product.Name);
+            if (line.ExpiresOn is { } expires && (expires <= today || !StockExpiry.IsPossible(expires)))
+            {
+                throw new PortalCatalogException(string.Create(CultureInfo.InvariantCulture,
+                    $"{product.Product.Name}: the expiration date {expires:MMM d, yyyy} is not in the future. Check the pack."));
+            }
+
             var factor = Units(product.Product).First(u => u.UnitId == unit).Factor;
             var (quantity, received) = Counted(product.Product, line.Quantity, factor, line.Serials);
             var delta = InBase(product.Product.Name, quantity, unit, factor, units);
@@ -246,7 +254,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             named.AddRange(received.Select(u => new PortalSerialChange(product.Id, product.Product.Sku, product.Product.Name, u, SerialEntryType.Received,
                 PortalSerialNeeds.NotInStock, supplier)));
             lines.Add(new PortalStockLinePost(Guid.CreateVersion7(), product.Id, product.Product.Name, places.Receives(product.Id, input.Service), nameof(StockMovementType.Receipt), delta, unit, quantity,
-                new Money(line.UnitCost / factor).Amount, Remark: Clean(line.Remark, MaxRemark, "remark")));
+                new Money(line.UnitCost / factor).Amount, Remark: Clean(line.Remark, MaxRemark, "remark")) { ExpiresOn = line.ExpiresOn });
         }
 
         PortalSerials.CheckTotal(named.Count);
@@ -397,6 +405,17 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
                 .ToList(), Service: place), "stock.corrected", ct);
     }
 
+    /// <summary>Takes the goods of one expiration date out of stock.</summary>
+    internal async Task<string> TakeExpiredAsync(PortalActor actor, PortalStore store, Guid formId, PortalExpiry row, decimal found, CancellationToken ct)
+    {
+        var product = await ProductAsync(actor, row.ProductId, ct);
+        var amount = InBase(product.Name, found, product.BaseUnitId, 1, await UnitInfoAsync(actor, ct));
+        var why = nameof(AdjustmentReason.Expired);
+        var line = new PortalStockLinePost(Guid.CreateVersion7(), row.ProductId, product.Name, row.Service, nameof(StockMovementType.AdjustmentOut), -amount, product.BaseUnitId, amount, null, why);
+        return await PostAsync(actor, store, new PortalStockPost(formId, actor.TenantId, store.Id, actor.UserId, nameof(StockDocumentType.Adjustment), null, null, why,
+            string.Create(CultureInfo.InvariantCulture, $"Expiration date {row.ExpiresOn:MMM d, yyyy}"), [line], Service: row.Service) { ClosesExpiry = row.Id }, "stock.expired_out", ct);
+    }
+
     /// <summary>The first stock of a product just added on the portal, per store.</summary>
     internal async Task OpenAsync(PortalActor actor, Guid productId, BusinessArea? service, IReadOnlyList<PortalOpening> openings, CancellationToken ct)
     {
@@ -504,7 +523,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
             throw new PortalCatalogException("Open the page again and retry.");
         }
 
-        var posted = await stock.PostAsync(post, clock.UtcNow, ct);
+        var posted = await stock.PostAsync(post with { Zone = PortalPeriod.Zone(store.TimeZone) }, clock.UtcNow, ct);
         if (posted.Problem is { } problem)
         {
             throw new PortalCatalogException(problem);
@@ -559,7 +578,7 @@ public sealed class PortalStockHandler(IPortalStockStore stock, IPortalCatalogSt
     private async Task<PortalStore> StoreAsync(PortalActor actor, Guid storeId, CancellationToken ct) =>
         (await queries.StoresAsync(actor.TenantId, ct)).FirstOrDefault(s => s.Id == storeId) ?? throw new PortalNotFoundException("That branch is not in your business.");
 
-    private async Task<RemoteProduct> ProductAsync(PortalActor actor, Guid id, CancellationToken ct)
+    internal async Task<RemoteProduct> ProductAsync(PortalActor actor, Guid id, CancellationToken ct)
     {
         var found = await catalog.ProductAsync(actor.TenantId, id, ct) ?? throw new PortalNotFoundException("This product is not in your business.");
         using var doc = JsonDocument.Parse(found.PayloadJson);

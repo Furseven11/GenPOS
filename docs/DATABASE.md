@@ -426,3 +426,10 @@ services, `stock_transfers`, `price_lists` (a list of one service), and `areas` 
 
 **Sprint 44 (SQLite, migration `S44_SoldAt`)** — `products.sold_at`: the branches that sell the product, as `,ID,ID,` in capitals; null = every branch. In the cloud it is
 `soldAt` in the product's record (an array; empty = every branch), so no PostgreSQL migration. The migration forgets the sync place once, so products are read again.
+
+**Sprint 51 (SQLite and PostgreSQL, migration `S51_ExpiryDates`)** — `stock_expiries` (SQLite) and `reporting.stock_expiries` (PostgreSQL, row-level security): one row per
+expiration date of goods that came in: branch, product, area, `expires_on` (the last day it may be sold), quantity in base units, the movement and document it came with (null when
+the date was added later), `closed_at` (taken out, removed or the delivery cancelled; never reopened) and `used_up` (a note of that database only: sold out, not looked at any more).
+How much is left is **not stored**: it is worked out from the stock on hand and the movements. `stock_document_lines.expires_on` keeps the date of a draft.
+`sync.stock_rules.expiry_days` is the branch's warning (default 30). The counters write through `reporting.file_stock_expiry` and `sync.set_expiry_days`.
+The device migration reads the stock list from the server once more, for dates that an older version skipped (docs/SPRINT-51.md).
