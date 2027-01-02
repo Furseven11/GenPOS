@@ -3,6 +3,15 @@
 Every entry is marked **minor** or **major**. A **major** change to an accredited version needs BIR
 re-accreditation (docs/COMPLIANCE-PH.md). Nothing is accredited yet.
 
+## App 0.52.0, server and owner portal: expiration dates (unreleased) — minor
+
+- *Receive delivery*, opening stock and *Add stock* take an optional expiration date for each line, in the app and on the portal (docs/SPRINT-51.md).
+- *Stock › Expiring soon* lists what has expired or expires within 30 days (the owner can change the number of days), with *Take out of stock*. Home warns too.
+- Goods that are already in stock get a date on the item's own page.
+- *Sell* stops when an expired pack of an item may still be on the shelf, and asks the cashier to look at the date on the pack.
+- The dates are shared by the counters of a branch and the portal. Migration `S51_ExpiryDates` on the device and on the server, only adds. No new package. Update the server before the app.
+- Nothing changes in totals, tax, receipts, series or readings.
+
 ## App 0.51.0, server and owner portal: bundle prices (unreleased) — minor
 
 - A promo like "25 KG for ₱1,020": exactly that quantity at that total, and anything extra at the normal price (docs/SPRINT-50.md). 26 KG = ₱1,064.

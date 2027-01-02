@@ -602,7 +602,7 @@ html[data-busy]::before {
 .receive-table td { vertical-align: top; }
 .table--form .input--date { min-width: 148px; }
 .warn-days .input { flex: 0 0 64px; width: 64px; min-width: 0; text-align: center; }
-.stock-tabs { align-self: start; justify-self: start; width: fit-content; margin-bottom: var(--tm-space-4); }
+.stock-tabs { align-self: start; justify-self: start; width: fit-content; }
 .dates { list-style: none; margin: 0 0 var(--tm-space-3); padding: 0; }
 .dates li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: var(--tm-space-3); padding: var(--tm-space-3) 0; border-top: 1px solid var(--tm-border); }
 .dates li:first-child { border-top: 0; padding-top: 0; }
