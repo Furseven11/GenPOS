@@ -40,6 +40,11 @@ public sealed class CloudDbContext(DbContextOptions<CloudDbContext> options) : D
 
     public DbSet<PictureHolderRecord> PictureHolders => Set<PictureHolderRecord>();
 
+    public DbSet<StoreOrderBranchRecord> StoreOrderBranches => Set<StoreOrderBranchRecord>();
+    public DbSet<StoreOrderPosterRecord> StoreOrderPosters => Set<StoreOrderPosterRecord>();
+    public DbSet<StoreOrderLinkRecord> StoreOrderLinks => Set<StoreOrderLinkRecord>();
+    public DbSet<StoreOrderHoldRecord> StoreOrderHolds => Set<StoreOrderHoldRecord>();
+
     public DbSet<CloudStockHoldRecord> StockHolds => Set<CloudStockHoldRecord>();
 
     public DbSet<CloudStockRulesRecord> StockRules => Set<CloudStockRulesRecord>();

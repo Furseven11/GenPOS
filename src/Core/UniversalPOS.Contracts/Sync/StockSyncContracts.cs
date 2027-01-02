@@ -17,9 +17,12 @@ public sealed record StockLevelDto(Guid ProductId, decimal ReorderLevel, string?
 /// <param name="Costs">Per product, all services together: for apps before 0.42.0.</param>
 /// <param name="ServiceCosts">Per product and service; null from a server before docs/SPRINT-39.md.</param>
 /// <param name="Rules">The store's last-piece check; null from a server that does not have it.</param>
+/// <param name="Orders">The branch's QR orders (docs/SPRINT-48.md); null from a server that does not have them.</param>
+/// <param name="Held">What accepted QR orders of the branch hold now.</param>
 public sealed record StockPullResponse(long Cursor, bool HasMore, IReadOnlyList<StockMovementDto> Movements, IReadOnlyList<StockCostDto> Costs,
     IReadOnlyList<StockLevelDto> Levels, LastPieceRules? Rules = null,
-    IReadOnlyList<StockCostDto>? ServiceCosts = null, IReadOnlyList<StockLevelDto>? ServiceLevels = null);
+    IReadOnlyList<StockCostDto>? ServiceCosts = null, IReadOnlyList<StockLevelDto>? ServiceLevels = null,
+    StoreOrders.StoreOrderRulesDto? Orders = null, IReadOnlyList<StoreOrders.StoreHoldDto>? Held = null);
 
 public sealed record StockTotalDto(Guid ProductId, decimal OnHand, long MovementCount, decimal AverageCost = 0m, string? Area = null);
 

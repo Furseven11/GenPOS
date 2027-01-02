@@ -16,9 +16,10 @@ internal sealed class CloudStockLog(CloudDbContext db) : ICloudStockLog
     public async Task<StockPullResponse> AfterAsync(Guid tenantId, Guid branchId, long after, int max, CancellationToken cancellationToken = default)
     {
         var top = await TopAsync(tenantId, branchId, cancellationToken);
+        var (orders, held) = await CloudStoreOrders.ForCountersAsync(db, tenantId, branchId, DateTimeOffset.UtcNow, cancellationToken);
         if (top <= after)
         {
-            return new StockPullResponse(after, false, [], [], [], await CloudStockHolds.RulesAsync(db, tenantId, branchId, cancellationToken));
+            return new StockPullResponse(after, false, [], [], [], await CloudStockHolds.RulesAsync(db, tenantId, branchId, cancellationToken), Orders: orders, Held: held);
         }
 
         var rows = await db.StockMovements.AsNoTracking()
@@ -44,7 +45,7 @@ internal sealed class CloudStockLog(CloudDbContext db) : ICloudStockLog
             levels.GroupBy(l => l.ProductId).Select(g => new StockLevelDto(g.Key, g.MinBy(l => l.Area)!.ReorderLevel)).ToList(),
             await CloudStockHolds.RulesAsync(db, tenantId, branchId, cancellationToken),
             balances.ConvertAll(b => new StockCostDto(b.ProductId, b.AverageCost, b.Area.ToString())),
-            levels.ConvertAll(l => new StockLevelDto(l.ProductId, l.ReorderLevel, l.Area.ToString())));
+            levels.ConvertAll(l => new StockLevelDto(l.ProductId, l.ReorderLevel, l.Area.ToString())), orders, held);
     }
 
     /// <summary>One cost of a product for an app that knows one stock per branch: the average over what its services hold.</summary>
