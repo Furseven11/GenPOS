@@ -225,7 +225,10 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     public partial bool CanAdjust { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddCostLabel))]
     public partial Option? AddUnit { get; set; }
+
+    public string AddCostLabel => $"What one {AddUnit?.Title ?? "unit"} costs you (blank = same as now)";
 
     [ObservableProperty]
     public partial string AddQuantity { get; set; } = string.Empty;
@@ -383,7 +386,11 @@ public sealed partial class ProductEditViewModel(CommandRunner runner, INavigato
     public partial Option? SelectedType { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PackHoldsHint))]
     public partial Option? SelectedBaseUnit { get; set; }
+
+    /// <summary>A unit's title here is "KG — Kilogram"; the code alone fits the box.</summary>
+    public string PackHoldsHint => $"holds how many {SelectedBaseUnit?.Title.Split(' ')[0] ?? "base units"}";
 
     [ObservableProperty]
     public partial Option? SelectedTax { get; set; }

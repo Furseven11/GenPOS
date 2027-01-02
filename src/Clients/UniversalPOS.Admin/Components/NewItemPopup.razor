@@ -28,7 +28,7 @@
                 <label class="field">
                     <span class="field-label">Counted and sold by</span>
                     <select name="new.unit" class="input">
-                        @foreach (var u in Form.Units) { <option value="@u.Id" selected="@Chosen("new.unit", u.Id, u.Code == "PC")">@u.Name (@u.Code)</option> }
+                        @foreach (var u in Form.Units) { <option value="@u.Id" data-code="@u.Code" selected="@Chosen("new.unit", u.Id, u.Code == "PC")">@u.Name (@u.Code)</option> }
                     </select>
                 </label>
                 <label class="field">
@@ -79,7 +79,7 @@
                 </label>
                 <label class="field">
                     <span class="field-label">How many it holds</span>
-                    <input name="new.packholds" class="input" inputmode="decimal" value="@Typed("new.packholds")" placeholder="e.g. 24" autocomplete="off" />
+                    <span class="with-unit"><input name="new.packholds" class="input" inputmode="decimal" value="@Typed("new.packholds")" placeholder="e.g. 24" autocomplete="off" /><span data-unit-of="new.unit">@UnitCode</span></span>
                 </label>
                 <label class="field">
                     <span class="field-label">Selling price of the pack (₱)</span>
@@ -116,6 +116,10 @@
     private IReadOnlyList<PortalNamed> Categories => Offer.Of(PortalGroupKind.Category, Form.Categories);
 
     private IReadOnlyList<PortalNamed> Brands => Offer.Of(PortalGroupKind.Brand, Form.Brands);
+
+    /// <summary>The unit it is counted by, beside how many a pack holds; js/portal.js follows the choice.</summary>
+    private string UnitCode =>
+        (Form.Units.FirstOrDefault(u => u.Id == Picked("new.unit")) ?? Form.Units.FirstOrDefault(u => u.Code == "PC") ?? Form.Units.FirstOrDefault())?.Code ?? string.Empty;
 
     private Guid? Picked(string key) => Guid.TryParse(Typed(key), out var id) ? id : null;
 
