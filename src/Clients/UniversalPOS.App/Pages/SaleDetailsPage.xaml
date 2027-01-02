@@ -13,6 +13,8 @@
             <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
             <Label Text="{Binding VoidText}" TextColor="{StaticResource Danger}" FontAttributes="Bold"
                    IsVisible="{Binding VoidText, Converter={StaticResource IsNotNullConverter}}" />
+            <Label Text="{Binding ReplacedText}" TextColor="{StaticResource Primary}" FontAttributes="Bold"
+                   IsVisible="{Binding ReplacedText, Converter={StaticResource IsNotNullConverter}}" />
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding LineRows}" Spacing="6">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="vm:SaleLineRow">
@@ -76,6 +78,8 @@
                         IsVisible="{Binding CanReturn}" />
                 <Button Text="Void sale" Style="{StaticResource SecondaryButton}" Command="{Binding VoidCommand}"
                         IsVisible="{Binding CanVoid}" />
+                <Button Text="Handwritten copy" Style="{StaticResource SecondaryButton}" Command="{Binding ReplaceCommand}"
+                        SemanticProperties.Description="Record the handwritten document that replaced this receipt" IsVisible="{Binding CanReplace}" />
                 <Button Text="Print void slip" Style="{StaticResource SecondaryButton}" Command="{Binding PrintVoidCommand}"
                         IsVisible="{Binding IsVoided}" />
             </controls:EvenGrid>

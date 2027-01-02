@@ -22,7 +22,7 @@ public sealed partial class SalesTests
 
     private BirReportsHandler Bir => _app.Get<BirReportsHandler>();
 
-    private ManualInvoiceHandler Manuals => _app.Get<ManualInvoiceHandler>();
+    private HandwrittenDocumentHandler Manuals => _app.Get<HandwrittenDocumentHandler>();
 
     private DateOnly Today => DateOnly.FromDateTime(_app.Clock.UtcNow.AddHours(8).DateTime); // Manila
 
@@ -257,7 +257,7 @@ public sealed partial class SalesTests
         await Shifts.OpenAsync(new OpenShiftCommand(1000));
         await SellAsync(med, special: Senior());
         var sale = await SellAsync(coke, 2);
-        var record = new RecordManualInvoiceCommand(sale.SaleId, "B-0042", Today, "Buyer needs it for input tax");
+        var record = new RecordHandwrittenCommand(sale.SaleId, "B-0042", Today, "Buyer needs it for input tax");
         (await Manuals.RecordAsync(record)).Amount.ShouldBe(224m);
         (await Should.ThrowAsync<ValidationException>(() => Manuals.RecordAsync(record))).Message.ShouldContain("already replaced");
         (await Should.ThrowAsync<ValidationException>(() => Checkout.VoidAsync(new VoidSaleCommand(sale.SaleId, "x")))).Message.ShouldContain("B-0042");
@@ -285,6 +285,8 @@ public sealed partial class SalesTests
         table.Header!.ShouldContain(h => h.StartsWith("Generated "));
         var csv = (await Bir.ExportAsync(BirReportKind.SalesSummary, Today, Today)).Content;
         csv.ShouldContain("TindahanMate POS");
+        var printed = Reports.ReportsHandler.ToReceipt(table, PaperWidth.Mm58).Lines.OfType<ReceiptColumnsLine>().ToList();
+        printed.ShouldContain(l => l.Left.Contains("VAT adj. SC") && l.Right == "12.00"); // every column prints, not only the first and last
         (await Bir.RunAsync(BirReportKind.ManualInvoices, Today, Today)).Rows.Single().ShouldContain("B-0042");
     }
 

@@ -503,6 +503,42 @@ public sealed class ReportsHandler(
             new ReceiptTextLine(table.From == table.To ? Day(table.From) : $"{Day(table.From)} to {Day(table.To)}", ReceiptAlignment.Center),
             new ReceiptTextLine(new string('-', cols)),
         });
+        if (table.Header is not null && table.Columns.Count > 4)
+        {
+            // BIR reports print every column: one block per row.
+            void Block(IReadOnlyList<string> row, bool bold)
+            {
+                lines.Add(new ReceiptTextLine(row[0], Bold: true));
+                for (var i = 1; i < row.Count; i++)
+                {
+                    if (row[i].Length > 0)
+                    {
+                        lines.Add(new ReceiptColumnsLine("  " + table.Columns[i], row[i], bold));
+                    }
+                }
+
+                lines.Add(new ReceiptSeparatorLine());
+            }
+
+            foreach (var row in table.Rows)
+            {
+                Block(row, false);
+            }
+
+            if (table.Totals is { } sums)
+            {
+                Block(sums, true);
+            }
+
+            if (table.Note is not null)
+            {
+                lines.Add(new ReceiptTextLine(table.Note));
+            }
+
+            lines.Add(new ReceiptFeedLine(3));
+            return new ReceiptDocument(width, lines);
+        }
+
         static string Fit(string s, int n) => s.Length <= n ? s : s[..n];
         foreach (var row in table.Rows.Take(maxRows))
         {

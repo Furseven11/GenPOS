@@ -67,6 +67,13 @@ thresholds that are marked *configurable*.
   ending invoice numbers, previous and present accumulated grand total, gross sales, discounts by type,
   VATable sales, VAT amount, VAT-exempt sales, zero-rated sales, voids, returns/refunds, cancellations,
   net sales, payment-method breakdown. Must reconcile with the e-journal and backend reports.
+- **Closed day** (Sprint 49): after the Z of a day, that counter takes no sale, void, return, payment or new shift for it. One Z covers one day.
+- **Withholding tax** (RMC 112-2026): registered invoices print a "Less: Withholding Tax" line. Needed at once for POS registered from Oct 16, 2026,
+  and by Mar 31, 2027 for older ones.
+- **Not valid for claim of input tax**: printed on every document that isn't a VAT invoice.
+- **Handwritten replacement** (RR 16-2018): on the buyer's request, recorded with the booklet's number and deducted in the sales summary.
+- **Registration is protected**: after registered invoices were printed, it is cleared only with the BIR's cancellation reference, and the counter stops
+  until it is registered again.
 - **X-reading**: per-cashier/shift accountability report, can be printed any number of times.
 - **E-journal**: a copy of every document printed (invoices, voids, refunds, reprints, X/Z readings),
   exportable in a readable format (TXT/CSV/PDF) — not only a hidden database table.
@@ -242,8 +249,8 @@ RA 11360 (all service charges to covered employees, at least every two weeks).
 
 ## 4. Electronic invoicing (EIS) — design-ready, not yet built
 
-- RR 11-2025 as amended by RR 26-2025 and RMC 98-2026: covered taxpayers must issue e-invoices by
-  **31 December 2026**; micro taxpayers are exempt; mandatory sales-data transmission to the BIR EIS
+- RR 11-2025 as amended by RR 26-2025, RMC 98-2026 and RMC 123-2026: covered taxpayers (online sellers of ₱3M and more a year, large
+  taxpayers) must issue e-invoices by **30 April 2027** (was 31 December 2026); micro taxpayers are exempt; mandatory sales-data transmission to the BIR EIS
   starts only when the BIR issues further rules. POS users become subject when the BIR issues separate
   implementing rules.
 - Action now: keep invoice data fully structured (seller, buyer, lines, tax breakdown, totals,
@@ -350,3 +357,11 @@ and have their own numbers, outside the sales series.
   the old branch) and starts a new counter with new numbers, which prints `NOT AN INVOICE` until its own PTU and MIN are entered. Is that right, and what
   must be filed with the RDOs of the old and the new branch?
 - Is this a minor or a major change for an accredited version?
+
+### Questions for the tax practitioner (added in Sprint 49)
+
+- Annex E-1: the app counts "VAT payable" as output VAT less the VAT of returns, voids and handwritten replacements, and "Net sales" as sales with VAT included, after
+  discounts, returns, voids and replacements. Is that the reading the BIR uses?
+- The withholding tax line always prints 0.00, because the counter takes nothing off. Is that enough, or must the cashier enter the amount?
+- Is the business day allowed to follow the day a shift was opened, for a store that closes after midnight?
+- A handwritten replacement is dated from the day of the sale until the day it is recorded. Is a later date than the sale acceptable?

@@ -19,6 +19,10 @@
                         <Switch IsToggled="{Binding VatRegistered}" VerticalOptions="Center" />
                         <Label Grid.Column="1" Text="VAT-registered" VerticalOptions="Center" />
                     </Grid>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding IsNonVat}">
+                        <Switch IsToggled="{Binding PercentageTax}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="Pays percentage tax (off: sales print as EXEMPT)" VerticalOptions="Center" />
+                    </Grid>
                     <Label Text="Seller (registered name)" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding SellerName}" />
                     <Label Text="Seller address" Style="{StaticResource Caption}" />
@@ -31,11 +35,11 @@
                     <Entry Text="{Binding SupplierName}" />
                     <Label Text="Supplier address" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding SupplierAddress}" />
-                    <Label Text="Supplier TIN" Style="{StaticResource Caption}" />
+                    <Label Text="Supplier TIN with branch code" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding SupplierTin}" />
                     <Label Text="Accreditation number" Style="{StaticResource Caption}" />
                     <Entry Text="{Binding AccreditationNumber}" />
-                    <Label Text="Accreditation valid from" Style="{StaticResource Caption}" />
+                    <Label Text="Accreditation date issued" Style="{StaticResource Caption}" />
                     <controls:DateField Value="{Binding AccreditationValidFrom}" IsOptional="True" />
                     <Label Text="Accreditation valid until" Style="{StaticResource Caption}" />
                     <controls:DateField Value="{Binding AccreditationValidUntil}" IsOptional="True" />

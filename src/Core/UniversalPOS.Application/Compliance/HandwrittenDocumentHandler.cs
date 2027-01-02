@@ -12,15 +12,15 @@ using UniversalPOS.Domain.Sales;
 namespace UniversalPOS.Application.Compliance;
 
 /// <param name="ManualNumber">The number on the handwritten booklet.</param>
-public sealed record RecordManualInvoiceCommand(Guid SaleId, string ManualNumber, DateOnly ManualDate, string Reason, Guid? ApprovalId = null);
+public sealed record RecordHandwrittenCommand(Guid SaleId, string ManualNumber, DateOnly ManualDate, string Reason, Guid? ApprovalId = null);
 
-public sealed record ManualInvoiceView(string ManualNumber, DateOnly ManualDate, decimal Amount, string Reason);
+public sealed record HandwrittenView(string ManualNumber, DateOnly ManualDate, decimal Amount, string Reason);
 
 /// <summary>
 /// A buyer who needs a handwritten invoice returns the printed one (RR 16-2018). The cashier writes the booklet, and this
 /// records which number replaced the sale, so the BIR summary can deduct it. Needs sales.void (or a manager's approval).
 /// </summary>
-public sealed class ManualInvoiceHandler(
+public sealed class HandwrittenDocumentHandler(
     IAuthorizationService authorization,
     ISaleRepository sales,
     IManualInvoiceRepository manuals,
@@ -31,13 +31,13 @@ public sealed class ManualInvoiceHandler(
     IIdGenerator ids,
     IClock clock)
 {
-    public async Task<ManualInvoiceView?> GetAsync(Guid saleId, CancellationToken cancellationToken = default)
+    public async Task<HandwrittenView?> GetAsync(Guid saleId, CancellationToken cancellationToken = default)
     {
         authorization.RequireSignedIn();
         return (await manuals.ListForSalesAsync([saleId], cancellationToken)).Select(View).FirstOrDefault();
     }
 
-    public async Task<ManualInvoiceView> RecordAsync(RecordManualInvoiceCommand command, CancellationToken cancellationToken = default)
+    public async Task<HandwrittenView> RecordAsync(RecordHandwrittenCommand command, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
         var actor = await authorization.EnsureAsync(Permissions.SalesVoid, command.ApprovalId, cancellationToken);
@@ -119,5 +119,5 @@ public sealed class ManualInvoiceHandler(
         return View(record);
     }
 
-    private static ManualInvoiceView View(ManualInvoice m) => new(m.ManualNumber, m.ManualDate, m.Amount.Amount, m.Reason);
+    private static HandwrittenView View(ManualInvoice m) => new(m.ManualNumber, m.ManualDate, m.Amount.Amount, m.Reason);
 }

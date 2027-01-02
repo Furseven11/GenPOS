@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using UniversalPOS.App.Hardware;
 using UniversalPOS.App.Services.Ui;
 using UniversalPOS.Application.Abstractions.Hardware;
+using UniversalPOS.Application.Compliance;
 using UniversalPOS.Application.Sales;
 using UniversalPOS.Domain.Gadgets;
 using UniversalPOS.Domain.Sales;
@@ -62,6 +64,13 @@ public sealed partial class SaleDetailsViewModel(
 
     [ObservableProperty]
     public partial bool CanVoid { get; set; }
+
+    /// <summary>The buyer can still swap the printed receipt for a handwritten one.</summary>
+    [ObservableProperty]
+    public partial bool CanReplace { get; set; }
+
+    [ObservableProperty]
+    public partial string? ReplacedText { get; set; }
 
     [ObservableProperty]
     public partial string ReceiptText { get; set; } = string.Empty;
@@ -133,6 +142,61 @@ public sealed partial class SaleDetailsViewModel(
         }
 
         HasReturns = ReturnRows.Count > 0;
+        var replaced = await RunAsync((sp, _) => Maybe(sp.GetRequiredService<HandwrittenDocumentHandler>().GetAsync(id)));
+        ReplacedText = replaced?.Value is { } r1
+            ? $"Replaced by handwritten document {r1.ManualNumber} of {r1.ManualDate:MMM d, yyyy}: {r1.Reason}"
+            : null;
+        CanReplace = !d.IsVoided && !HasReturns && replaced is { Value: null };
+        CanVoid = CanVoid && ReplacedText is null;
+    }
+
+    private sealed record Found(HandwrittenView? Value);
+
+    private static async Task<Found> Maybe(Task<HandwrittenView?> find) => new(await find);
+
+    /// <summary>
+    /// The buyer gave the printed receipt back and got a handwritten one: note its number, so the BIR summary deducts this sale.
+    /// </summary>
+    [RelayCommand]
+    private async Task ReplaceAsync()
+    {
+        const string title = "Handwritten document";
+        var number = await navigator.PromptAsync(title,
+            "For a buyer who needs a handwritten document: take the printed receipt back and attach it to the booklet's copy. Enter the number on the booklet.",
+            "Next", 40);
+        if (string.IsNullOrWhiteSpace(number))
+        {
+            return;
+        }
+
+        var dateText = await navigator.PromptAsync(title, "Date on the handwritten document, like 2027-01-31. Leave blank for today.", "Next", 10);
+        if (dateText is null)
+        {
+            return;
+        }
+
+        var date = DateOnly.FromDateTime(DateTime.Today);
+        if (!string.IsNullOrWhiteSpace(dateText)
+            && !DateOnly.TryParseExact(dateText.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+        {
+            ErrorMessage = "Type the date like 2027-01-31.";
+            return;
+        }
+
+        var reason = await navigator.PromptAsync(title, "Why does the buyer need it? A manager must approve.", "Save");
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return;
+        }
+
+        var id = _id;
+        var saved = await RunAsync((sp, approvalId) => sp.GetRequiredService<HandwrittenDocumentHandler>().RecordAsync(
+            new RecordHandwrittenCommand(id, number, date, reason, approvalId)));
+        if (saved is not null)
+        {
+            await LoadAsync(id);
+            Notify.Show(NoticeKind.Success, $"Handwritten document {saved.ManualNumber} recorded.");
+        }
     }
 
     /// <summary>A claim for one unit of a line, with the sale already filled in (docs/SPRINT-14.md §2).</summary>

@@ -329,6 +329,10 @@ per store, type, supplier, reference, reason, notes, posted_at, posted_by, rever
 accepted orders hold now, replaced as one list per device). Device: `store_orders` on the ordering counter only, never uploaded; the name and number are erased 2 hours after the
 order ends, the rest after 30 days.
 
+**Sprint 49 BIR gaps (SQLite migration `S49_BirGaps`, docs/SPRINT-49.md)** — `manual_invoices` (append-only: sale, its numbers, the booklet's number unique per business, date, amount,
+VAT, reason, user, approver). `terminal_registrations` + `percentage_tax` (default true), `cancelled_reference`. `discount_beneficiaries` + `child_name_encrypted`, `child_birth_date_encrypted`.
+The new figures of a reading are kept in its totals; older readings have none. No change in PostgreSQL.
+
 **Sync & config (device)** — `sync_outbox` **S1** · `sync_inbox` **S1** · `sync_conflicts` **S1** ·
 `sync_cursors` **S1** · `document_sequences` **S1** (branch, terminal, doc type, prefix, next_value) ·
 `app_settings` **S1**.
