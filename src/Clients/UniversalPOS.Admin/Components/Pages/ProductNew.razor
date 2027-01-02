@@ -55,7 +55,7 @@
                         <select name="unit" class="input">
                             @foreach (var u in f.Units)
                             {
-                                <option value="@u.Id" selected="@Chosen("unit", u.Id.ToString(), u.Code == "PC")">@u.Name (@u.Code)</option>
+                                <option value="@u.Id" data-code="@u.Code" selected="@Chosen("unit", u.Id.ToString(), u.Code == "PC")">@u.Name (@u.Code)</option>
                             }
                         </select>
                     </label>
@@ -73,7 +73,7 @@
                 }
             </div>
             <label class="more-toggle">
-                <input type="checkbox" name="more" value="1" class="sr-only" checked="@IsTicked("more", "1")" />
+                <input type="checkbox" name="more" value="1" class="sr-only" checked="@(IsTicked("more", "1") || WrongBreak is not null || WrongPack is not null)" />
                 <span>More details</span><Icon Name="expand_more" />
             </label>
             <div class="step-grid more">
@@ -111,7 +111,7 @@
                         <select name="unit" class="input">
                             @foreach (var u in f.Units)
                             {
-                                <option value="@u.Id" selected="@Chosen("unit", u.Id.ToString(), u.Id == ServingUnit(f))">@u.Name (@u.Code)</option>
+                                <option value="@u.Id" data-code="@u.Code" selected="@Chosen("unit", u.Id.ToString(), u.Id == ServingUnit(f))">@u.Name (@u.Code)</option>
                             }
                         </select>
                     </label>
@@ -154,8 +154,8 @@
                                     <tr>
                                         <td>@s.Name</td>
                                         @if (f.Stores.Count > 1) { <td data-label="Own price (₱)" class="num"><input name="@($"price.{s.Id}")" class="input input--num" inputmode="decimal" value="@Typed($"price.{s.Id}")" aria-label="@($"Price at {s.Name}")" /></td> }
-                                        <td data-label="Opening stock" class="num"><input name="@($"open.{s.Id}")" class="input input--num" inputmode="decimal" value="@Typed($"open.{s.Id}")" aria-label="@($"Opening stock at {s.Name}")" /></td>
-                                        <td data-label="Cost of one (₱)" class="num"><input name="@($"cost.{s.Id}")" class="input input--num" inputmode="decimal" value="@Typed($"cost.{s.Id}")" aria-label="@($"Cost at {s.Name}")" /></td>
+                                        <td data-label="Opening stock" class="num"><span class="with-unit"><input name="@($"open.{s.Id}")" class="input input--num" inputmode="decimal" value="@Typed($"open.{s.Id}")" aria-label="@($"Opening stock at {s.Name}")" /><span data-unit-of="unit">@UnitCode(f)</span></span></td>
+                                        <td data-label="Cost of one (₱)" class="num"><span class="with-unit"><input name="@($"cost.{s.Id}")" class="input input--num" inputmode="decimal" value="@Typed($"cost.{s.Id}")" aria-label="@($"Cost at {s.Name}")" /><span>per <span data-unit-of="unit">@UnitCode(f)</span></span></span></td>
                                     </tr>
                                 }
                             </tbody>
@@ -167,7 +167,7 @@
                     <div class="wide-all">
                         <h3 class="field-label">Quantity prices (optional)</h3>
                         <p class="muted small">Cheaper when a customer buys more, in all branches. For a pack, add the pack below too.</p>
-                        <QuantityPriceLines Units="BreakUnits(f)" Lines="Again ? BreakLines.Typed(Http.Request.Form) : []" />
+                        <QuantityPriceLines Units="BreakUnits(f)" Lines="Again ? BreakLines.Typed(Http.Request.Form) : []" Wrong="WrongBreak" Message="@Error" />
                     </div>
                 }
                 <div class="wide-all">
@@ -180,7 +180,8 @@
                                 @for (var i = 0; i < PackRows; i++)
                                 {
                                     var n = i;
-                                    <tr>
+                                    @if (n == WrongPack) { <tr class="line-wrong"><td colspan="4" class="field-error">@Error</td></tr> }
+                                    <tr class="@(n == WrongPack ? "line-wrong" : null)">
                                         <td>
                                             <select name="@($"pack.unit.{n}")" class="input" aria-label="Pack">
                                                 <option value="">None</option>
@@ -190,7 +191,7 @@
                                                 }
                                             </select>
                                         </td>
-                                        <td data-label="Holds" class="num"><input name="@($"pack.holds.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"pack.holds.{n}")" placeholder="e.g. 24" aria-label="How many it holds" /></td>
+                                        <td data-label="Holds" class="num"><span class="with-unit"><input name="@($"pack.holds.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"pack.holds.{n}")" placeholder="e.g. 24" aria-label="How many it holds" /><span data-unit-of="unit">@UnitCode(f)</span></span></td>
                                         <td data-label="Price (₱)" class="num"><input name="@($"pack.price.{n}")" class="input input--num" inputmode="decimal" value="@Typed($"pack.price.{n}")" placeholder="0.00" aria-label="Price of the pack" /></td>
                                         <td data-label="Barcode"><input name="@($"pack.code.{n}")" class="input" value="@Typed($"pack.code.{n}")" maxlength="48" autocomplete="off" data-next aria-label="Barcode of the pack" /></td>
                                     </tr>
@@ -236,6 +237,11 @@
 
     private string? Error { get; set; }
 
+    /// <summary>The pack or quantity price that the error is about.</summary>
+    private int? WrongPack { get; set; }
+
+    private int? WrongBreak { get; set; }
+
     /// <summary>Only what the open service offers.</summary>
     private IReadOnlyList<PortalNamed> Categories { get; set; } = [];
 
@@ -250,6 +256,10 @@
     private bool Food(PortalProductForm f) => Service(f) is BusinessArea.Carinderia or BusinessArea.FastFood;
 
     private string? Fixed(PortalProductForm f) => Food(f) ? "is-food" : Service(f) == BusinessArea.Gadgets ? "is-gadgets" : null;
+
+    /// <summary>The code of the chosen unit, shown beside every box that counts in it; js/portal.js follows the choice.</summary>
+    private string UnitCode(PortalProductForm f) =>
+        (f.Units.FirstOrDefault(u => u.Id == Picked("unit")) ?? f.Units.FirstOrDefault(u => Food(f) ? u.Id == ServingUnit(f) : u.Code == "PC") ?? f.Units.FirstOrDefault())?.Code ?? string.Empty;
 
     private static Guid? ServingUnit(PortalProductForm f) => (f.Units.FirstOrDefault(u => u.Code == "ORDER") ?? f.Units.FirstOrDefault(u => u.Code == "PC"))?.Id;
 
@@ -290,6 +300,8 @@
         var form = Http.Request.Form;
         ProductId = Guid.TryParse(form["id"], out var id) ? id : ProductId;
         var (service, food) = (Here.InOne ? Here.Service : null, Food(Form!));
+        var (packs, packRows) = (new List<PortalNewPack>(), new List<int>());
+        IReadOnlyList<PortalBreak> breaks = [];
         try
         {
             var stores = Form!.Stores;
@@ -308,19 +320,29 @@
                 }
             }
 
-            var packs = new List<PortalNewPack>();
             for (var i = 0; i < PackRows; i++)
             {
+                if ($"{form[$"pack.holds.{i}"]}{form[$"pack.price.{i}"]}{form[$"pack.code.{i}"]}".Trim().Length == 0)
+                {
+                    continue; // nothing typed, also when a unit was chosen
+                }
+
+                WrongPack = i;
                 if (Guid.TryParse(form[$"pack.unit.{i}"], out var unit))
                 {
                     packs.Add(new PortalNewPack(unit, FormNumbers.Read(form[$"pack.holds.{i}"], "how many the pack holds") ?? 0,
                         FormNumbers.Money(form[$"pack.price.{i}"], "a price"), form[$"pack.code.{i}"]));
+                    packRows.Add(i);
                 }
-                else if ($"{form[$"pack.holds.{i}"]}{form[$"pack.price.{i}"]}{form[$"pack.code.{i}"]}".Trim().Length > 0)
+                else
                 {
                     throw new PortalCatalogException("Choose a unit for each pack.");
                 }
+
+                WrongPack = null;
             }
+
+            breaks = food ? [] : BreakLines.Read(form, Read("unit"));
 
             var areas = form["area"].Aggregate(BusinessArea.None, (all, a) => Enum.TryParse<BusinessArea>(a, out var one) ? all | one : all);
             areas |= service ?? BusinessArea.None;
@@ -336,11 +358,13 @@
                 Guid.TryParse(form["category"], out var category) ? category : null, Typed("newCategory"), areas == BusinessArea.None ? null : areas,
                 form["override"].ToString() == "true", Typed("barcode"), FormNumbers.Money(form["price"], "the price"), prices, packs, openings,
                 !food && Guid.TryParse(form["brand"], out var brand) ? brand : null, food ? null : Typed("newBrand"),
-                food ? [] : BreakLines.Read(form, Read("unit")), gadget, service, all ? null : chosen));
+                breaks, gadget, service, all ? null : chosen));
         }
         catch (PortalCatalogException ex)
         {
             Error = ex.Message;
+            WrongPack ??= packs.FindIndex(x => ReferenceEquals(x, ex.Line)) is var at and >= 0 ? packRows[at] : null;
+            WrongBreak = BreakLines.Wrong(ex, breaks);
             StepOn ??= "About the product";
             return;
         }

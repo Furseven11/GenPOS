@@ -179,6 +179,13 @@ kbd { font: inherit; font-size: var(--tm-text-xs); line-height: 18px; color: var
 .alert.before { margin-bottom: var(--tm-space-4); }
 .stock-now { font-size: var(--tm-text-2xl); line-height: var(--tm-leading-2xl, 38px); font-weight: 700; color: var(--tm-heading); font-variant-numeric: tabular-nums; margin: 0; }
 .input--num { text-align: right; max-width: 160px; margin-left: auto; font-variant-numeric: tabular-nums; }
+.with-unit { display: flex; align-items: center; justify-content: flex-end; gap: var(--tm-space-2); }
+.with-unit .input { flex: 1; }
+.with-unit .input--num { margin-left: 0; }
+.with-unit > span { white-space: nowrap; font-size: var(--tm-text-sm); font-weight: 500; color: var(--tm-text-2); }
+.line-wrong td { background: var(--tm-error-soft); }
+.table .line-wrong td.field-error { border-bottom: 0; color: var(--tm-error-text); font-weight: 500; }
+.line-wrong .input { border-color: var(--tm-error); }
 .inline-form { display: flex; flex-wrap: wrap; gap: var(--tm-space-3); align-items: center; }
 .inline-form .input { width: auto; flex: 0 1 260px; min-width: 0; }
 .inline-form label { font-size: var(--tm-text-sm); font-weight: 500; }
@@ -485,6 +492,7 @@ input[type="checkbox"]:not(.switch, .nav-toggle) { width: 18px; height: 18px; ma
   .table--form td:empty { display: none; }
   .table--form td[data-label]::before { content: attr(data-label); text-align: left; flex: 0 0 112px; font-size: var(--tm-text-sm); color: var(--tm-text-2); }
   .table--form td .input, .table--form td:first-child .input, .line-item .input { flex: 1; min-width: 0; max-width: none; margin: 0; }
+  .table--form .with-unit { flex: 1; min-width: 0; }
   .parts > span { display: block; }
   .parts > span + span::before { content: none; }
   .table--breaks thead { display: block; }

@@ -28,13 +28,17 @@ internal static class BreakLines
 
     /// <summary>The filled lines; one without a unit is for the unit the product is counted in.</summary>
     /// <exception cref="PortalCatalogException">A line is half filled, or holds something that is not a number.</exception>
-    public static IReadOnlyList<PortalBreak> Read(IFormCollection form, Guid baseUnit) => Typed(form).Select(l =>
+    public static IReadOnlyList<PortalBreak> Read(IFormCollection form, Guid baseUnit) => Typed(form).Select((l, i) => PortalCatalogException.For(i, () =>
     {
         var (from, price) = (FormNumbers.Read(l.From, "the quantity"), FormNumbers.Read(l.Price, "the price"));
         return from is null || price is null
             ? throw new PortalCatalogException("Type both the quantity and the price of a quantity price, or empty both to remove it.")
             : new PortalBreak(Guid.TryParse(l.Unit, out var unit) ? unit : baseUnit, from.Value, price.Value);
-    }).ToList();
+    })).ToList();
+
+    /// <summary>The line that an error is about, or null when it is about something else.</summary>
+    public static int? Wrong(PortalCatalogException error, IReadOnlyList<PortalBreak>? read) =>
+        error.Line as int? ?? (error.Line is PortalBreak && read is not null ? Enumerable.Range(0, read.Count).Where(i => ReferenceEquals(read[i], error.Line)).Select(i => (int?)i).FirstOrDefault() : null);
 
     public static string Shown(IEnumerable<PortalBreak> breaks) =>
         string.Join(';', breaks.Select(b => string.Create(CultureInfo.InvariantCulture, $"{b.UnitId}|{b.From}|{b.Price}")));

@@ -24,19 +24,23 @@ internal static class PortalQuantityPrices
     /// <param name="price">The unit's normal price in all branches: buying more must cost less than that.</param>
     public static IReadOnlyList<ActiveBreak> Check(IEnumerable<PortalBreak> lines, PortalUnit unit, decimal? price)
     {
-        IReadOnlyList<ActiveBreak> breaks;
-        try
+        var sorted = lines.OrderBy(l => l.From).ToList();
+        IReadOnlyList<ActiveBreak> breaks = [];
+        for (var n = 1; n <= sorted.Count; n++) // one more each time: the first that the rules refuse is the line to mark
         {
-            breaks = PriceBreaks.Checked(lines.Select(l => (l.From, l.Price)), unit.Code, unit.DecimalPlaces);
-        }
-        catch (DomainException ex)
-        {
-            throw new PortalCatalogException($"Quantity prices for {unit.Code}: {ex.Message}");
+            try
+            {
+                breaks = PriceBreaks.Checked(sorted.Take(n).Select(l => (l.From, l.Price)), unit.Code, unit.DecimalPlaces);
+            }
+            catch (DomainException ex)
+            {
+                throw PortalCatalogException.At(sorted[n - 1], $"Quantity prices for {unit.Code}: {ex.Message}");
+            }
         }
 
         if (breaks.Count > 0 && price is { } normal && breaks[0].Price.Amount >= normal)
         {
-            throw new PortalCatalogException(string.Create(CultureInfo.InvariantCulture,
+            throw PortalCatalogException.At(sorted[0], string.Create(CultureInfo.InvariantCulture,
                 $"{Words(unit.Code, breaks[0])} is not lower than the normal price of ₱{normal:#,0.00}. Change one of the two."));
         }
 

@@ -269,6 +269,26 @@
         body.append(row);
     });
 
+    // The unit beside a quantity follows the unit chosen in the same form: <span data-unit-of="name of the select">, <option data-code="KG">.
+    function followUnit(select) {
+        const option = select.form && select.selectedOptions[0];
+        if (!option || !option.dataset.code) { return; }
+        select.form.querySelectorAll('[data-unit-of="' + select.name + '"]').forEach(function (s) { s.textContent = option.dataset.code; });
+    }
+    document.addEventListener('change', function (e) { if (e.target.matches && e.target.matches('select')) { followUnit(e.target); } });
+
+    // After an error about one line of a form, that line is brought into sight; js/steps.js and js/popup.js start at the top.
+    function showWrong() {
+        requestAnimationFrame(function () {
+            const line = document.querySelector('.line-wrong');
+            if (!line) { return; }
+            const body = line.closest('.popup-body'); // scrollIntoView would move the pop-up itself too
+            if (body) { body.scrollTop += line.getBoundingClientRect().top - body.getBoundingClientRect().top - body.clientHeight / 3; } else { line.scrollIntoView({ block: 'center' }); }
+        });
+    }
+    document.addEventListener('tm:popup', showWrong);
+    showWrong();
+
     // What a fee comes to for a few amounts, while it is typed (the rule of ServiceFeeRule.FeeFor; shown only, the server counts again).
     function feeExample(e) {
         const fee = e.target.closest && e.target.closest('[data-fee]');
@@ -505,6 +525,7 @@
             showPopups();
             readClock();
             backToPlace();
+            showWrong();
             lastLoad = Date.now();
             const first = document.querySelector('main [autofocus]'); // the browser only does this on a full load
             if (first) { first.focus(); }
