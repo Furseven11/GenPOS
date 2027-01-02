@@ -121,6 +121,10 @@ internal sealed class CloudDeviceStore(CloudDbContext db) : ICloudDeviceStore
 
     public void Add(DeviceNonce nonce) => db.DeviceNonces.Add(nonce);
 
+    public Task PruneNoncesAsync(Guid deviceId, DateTimeOffset now, CancellationToken cancellationToken = default) =>
+        db.DeviceNonces.Where(n => n.DeviceId == deviceId && (n.UsedAt != null || n.ExpiresAt <= now))
+            .ExecuteDeleteAsync(cancellationToken);
+
     public async Task<IReadOnlyList<DeviceListItem>> ListDevicesAsync(CancellationToken cancellationToken = default) =>
         await (from d in db.Devices.AsNoTracking()
                join t in db.Tenants.AsNoTracking() on d.TenantId equals t.Id
